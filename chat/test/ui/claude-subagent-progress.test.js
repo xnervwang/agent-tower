@@ -30,9 +30,10 @@ const H = require('../../media/claude-call-head.js');
 const CLR = require('../../media/claude-running-rows.js');
 const P = require('../../media/chat.js');
 const O = require('../../media/agent-own.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const FILES = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'page-files.js'), 'utf8');
 
 const p = (step, tool, extra = {}) => ({ step, tool, ...extra });

@@ -16,11 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-/* The block of the page's OpenCode commands. */
+const PAGE = chatText.script();
+/* The block of the page's commands of an ACP program's page, an OpenCode one's among them. */
 const BLOCK = (() => {
-  const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
+  const i = PAGE.indexOf("    if (CAPS.has('acpCommands')) {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
   return i < 0 ? '' : PAGE.slice(i, PAGE.indexOf('\n    }\n', i));
 })();
 /* The page's four commands as it defines them, and a list of OpenCode's own commands. */

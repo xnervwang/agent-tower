@@ -67,12 +67,15 @@ function readCards() {
   const said = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const rect = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
   const overlap = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  /* Where the words of `n` start: the line under a conversation is indented by its padding, which leaves its box at the
+     row's edge. */
+  const wordsLeft = (n) => { const range = document.createRange(); range.selectNodeContents(n); const r = range.getClientRects()[0]; return r ? r.left : n.getBoundingClientRect().left; };
   const cards = [...document.querySelectorAll('#log details.aside.tower-notice')].filter(shown).map((d) => ({
     queued: !!d.closest('#queued'), name: said(d.querySelector('.tn-name')), words: said(d.querySelector('.tn-words')), all: d.textContent, open: d.open,
     mark: shown(d.querySelector('.tn-mark')),
     rows: [...d.querySelectorAll('.tn-row')].filter(shown).map((r) => ({ mark: said(r.querySelector('.peer-mark')), markRound: !!r.querySelector('.peer-mark') && getComputedStyle(r.querySelector('.peer-mark')).borderRadius !== '0px',
       link: said(r.querySelector('a.peer-name')), href: (r.querySelector('a.peer-name') || { getAttribute: () => '' }).getAttribute('href'), status: said(r.querySelector('.tn-status')),
-      subs: [...r.querySelectorAll('.tn-sub')].filter(shown).map((x) => ({ text: said(x), indent: x.getBoundingClientRect().left - r.getBoundingClientRect().left })) })),
+      subs: [...r.querySelectorAll('.tn-sub')].filter(shown).map((x) => ({ text: said(x), indent: wordsLeft(x) - r.getBoundingClientRect().left })) })),
   }));
   const waiting = [...document.querySelectorAll('#queued .queued-msg')].filter(shown).map((r) => {
     const state = r.querySelector('.queued-state');

@@ -14,8 +14,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const FR = require('../../media/tool-file-row.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LRI = String.fromCharCode(0x2066);
 
 test('a path with a dot segment or two separators in a row is written whole, with either slash', () => {
@@ -83,9 +85,12 @@ test('on a Claude Code page a character that turns the direction of the text is 
 
 test('chat.js writes a file\'s untidy path whole, and escapes, on a Claude Code page only', () => {
   const at = PAGE.indexOf("if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';");
-  const mine = PAGE.indexOf("if (FR && AGENT === 'Claude Code') {", at);
+  const mine = PAGE.indexOf("const fileWords = hook('fileRowWords');", at);
   assert.ok(at > 0 && mine > at && mine - at < 600, 'right after the row writes its words and folder as they are');
-  const block = PAGE.slice(mine, PAGE.indexOf('\n        }\n', mine));
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('fileRowWords'), null, 'a Claude Code page alone');
+  const from = PAGE.indexOf('  function fileRowWords(entry, item, { named, said, where, parts, search, FL }) {');
+  assert.ok(from >= 0, "claude-chat.js's hook");
+  const block = PAGE.slice(from, PAGE.indexOf('\n  }\n', from));
   assert.match(block, /const whole = !!item\.file && FR\.keepsWhole\(item\.name, item\.file\.path\);/);
   assert.match(block, /const at = whole \? item\.file\.path : where;/);
   assert.match(block, /put\(entry\.summary, FR\.escaped\(kept \? kept\.name \+ kept\.rest : shown\)\);/);

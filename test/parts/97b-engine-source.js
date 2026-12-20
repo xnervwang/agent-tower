@@ -93,7 +93,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const plus = ['xnervwang.claude-code-plus', 'xnervwang.codex-plus'];
     for (const id of plus) installedExt.set(id, tmp(id));
     const both = registerAll(deps);
-    eq(registered.map((s) => s.id), ['claude-code', 'codex'], 'with Claude Code Plus and Codex Plus installed, both sources register all the same');
+    eq(registered.map((s) => s.id), ['claude-code', 'codex', 'antigravity'], 'with Claude Code Plus and Codex Plus installed, the sources register all the same');
     both.dispose();
     for (const id of plus) installedExt.delete(id);
     eq(registered.length, 0, 'disposing takes the sources away again');

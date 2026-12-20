@@ -137,7 +137,7 @@ console.log(JSON.stringify(workplan.writeLauncher(${JSON.stringify(python)}, ${J
     const again = [pass(HERE, PY3), pass(THERE, ONLY_PYTHON), pass(C, null)];
     eq([first, again, fs.readdirSync(path.join(scripts, 'pythons')).sort(), Date.now() - fs.statSync(mine).mtimeMs < 60e3],
       [[true, true, true], [false, false, false], [HERE, THERE, C].map(nameOf).sort(), true],
-      'each machine keeps its own record, written once and then marked as rewritten on each pass, so another machine never takes it for one nobody uses');
+      'each machine keeps its own record, written once and then marked as rewritten on a pass once it is an hour old, so another machine never takes it for one nobody uses');
     eq([started(HERE), started(THERE), started(C), started(D)], [['python3'], ['/opt/py/bin/python'], null, ['python3']],
       'the plugin on each machine starts the first line of that machine\'s record, none on a machine whose record is empty, and python3 on one '
         + 'with no record');

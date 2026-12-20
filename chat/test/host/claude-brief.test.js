@@ -45,8 +45,20 @@ test('the Claude Code source lists brief while the plugin keeps one, and follows
   assert.deepEqual(sources(() => { throw new Error('x'); }), [false, false], 'nor when it throws');
 });
 
-test('the window gives the Claude Code and Codex sources their plugins\' plan and brief switches', () => {
-  assert.match(INDEX, /brief: \(engine\) => require\('\.\/src\/host\/plan-brief'\)\.keepsBrief\(engine, \{ claudePlan, codexPlan,\s+settingsValues: require\('\.\.\/src\/engines\/codex\/plugin'\)\.settingsValues \}\),/);
+test('the window gives the Claude Code, Codex and Antigravity sources their plugins\' plan and brief switches', () => {
+  assert.match(INDEX, /brief: \(engine\) => require\('\.\/src\/host\/plan-brief'\)\.keepsBrief\(engine, \{ claudePlan, codexPlan,\s+settingsValues: require\('\.\.\/src\/engines\/codex\/plugin'\)\.settingsValues, antigravityPlan \}\),/);
+});
+
+test('an Antigravity conversation keeps a brief while the values written for its plugin turn the plan and the brief on', () => {
+  const { keepsBrief } = require('../../src/host/plan-brief');
+  let v = { enabled: true, brief: true };
+  const antigravityPlan = { values: () => v };
+  const of = () => keepsBrief('antigravity', { claudePlan: { values: () => ({}) }, codexPlan: {}, settingsValues: () => ({}), antigravityPlan });
+  const was = of();
+  v = { enabled: true, brief: false };
+  const noBrief = of();
+  v = { enabled: false, brief: true };
+  assert.deepEqual([was, noBrief, of(), keepsBrief('antigravity', {})], [true, false, false, false]);
 });
 
 test('a Codex conversation keeps a brief while Codex\'s plugin is written the plan and the brief on', () => {

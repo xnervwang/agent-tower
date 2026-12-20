@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { buttonOf } = require('../../media/opencode-changes');
+const chatText = require('./page-text');
 
 const AT = new Date(2026, 11, 19, 14, 5).getTime();
 
@@ -59,7 +60,7 @@ test('while it counts, it says so and is busy', () => {
 });
 
 test('chat.js makes it for an OpenCode page only, and hands it its messages', () => {
-  const chat = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const chat = chatText.script();
   assert.match(chat, /const OCC = AGENT === 'OpenCode' && window\.OpenCodeChanges \? window\.OpenCodeChanges\.create\(/);
   assert.match(chat, /if \(OCC && OCC\.handles\(m\.type\)\) \{ OCC\.onMessage\(m\); return; \}/);
 });

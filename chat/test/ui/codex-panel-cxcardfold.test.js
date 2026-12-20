@@ -15,6 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -38,9 +39,9 @@ const LOOK = read('claude-look.css');
 const TITLE = 'body[data-look="codex"] .permission:not(.settled) .perm-title';
 
 test('the shared title wraps its parts and puts the fold button after them, which is why a Codex page needs its own layout', () => {
-  const shared = ruleOf(read('chat.css'), '.perm-title');
+  const shared = ruleOf(chatText.style(), '.perm-title');
   assert.equal(shared && shared['flex-wrap'], 'wrap');
-  assert.equal(ruleOf(read('chat.css'), '.perm-fold')['margin-left'], 'auto');
+  assert.equal(ruleOf(chatText.style(), '.perm-fold')['margin-left'], 'auto');
 });
 
 test('the open title on a Codex page takes the shared rule, which leaves room at its right for the fold button', () => {

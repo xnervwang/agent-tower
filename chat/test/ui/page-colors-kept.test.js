@@ -7,9 +7,11 @@
  * The colours each agent's page and the pages beside it are drawn in, worked out from the style sheets each page loads
  * as the browser cascades them (css-cascade.js), against the record of them in page-colors-kept.json. Whatever sheet
  * the rules that give them move to, and whatever variable they take a colour from, a page in each theme comes out in
- * the same colours: the Claude Code, Codex and OpenCode pages in a dark, a light, a high contrast and a light high
- * contrast theme; the session list; the sidebar's home page in either look; the plan preview tab; and the label the
- * plan bar draws for a supervisor of each kind.
+ * the same colours: the Claude Code, Codex, OpenCode and Antigravity pages in a dark, a light, a high contrast and a
+ * light high contrast theme; the session list; the sidebar's home page in either look; the plan preview tab; and the label the
+ * plan bar draws for a supervisor of each kind. And an Antigravity page draws in its magenta each part an OpenCode
+ * page draws in OpenCode's blue, the others alike: with palette.css's magentas given OpenCode's blues, the two pages
+ * come out the same.
  *
  * Each page's sheets are the ones it loads, read from the code that writes the page (src/ui/page-files.js STYLES and
  * the plan bar's own sheet, src/session-list-view.js, src/host/chat-sidebar.js with src/host/history-list.js, and
@@ -32,12 +34,12 @@ const RECORD = path.join(__dirname, 'page-colors-kept.json');
 const outside = (name) => (name.startsWith('--vscode-') ? `{${name}}` : undefined);
 
 const THEMES = Object.freeze({ dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], 'hc-light': ['vscode-high-contrast', 'vscode-high-contrast-light'] });
-const AGENTS = Object.freeze({ 'Claude Code': 'panel', Codex: 'codex', OpenCode: 'panel' });
+const AGENTS = Object.freeze({ 'Claude Code': 'panel', Codex: 'codex', OpenCode: 'panel', Antigravity: 'panel' });
 
 /* The page variables each agent's colours are given in, on the body. */
 const BODY_VARS = ['--at-page-mark', '--at-page-logo', '--at-page-fill', '--at-main-button-fill', '--at-main-button-hover',
   '--at-main-button-text', '--at-slider-fill', '--at-accent', '--cc-orange', '--cc-mark', '--cc-clay', '--cc-ivory', '--cc-edge',
-  '--cc-tint', '--oc-blue', '--oc-deep', '--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent',
+  '--cc-tint', '--oc-blue', '--oc-deep', '--ag-magenta', '--ag-deep', '--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent',
   '--cx-accent-hover', '--cc-working-mark', '--cu-orange', '--context-messages', '--context-prompt', '--context-tools',
   '--context-servers', '--context-server-text', '--context-agents', '--context-memory', '--context-skills',
   '--vscode-focusBorder', '--vscode-button-background', '--vscode-button-foreground', '--vscode-button-hoverBackground',
@@ -109,13 +111,13 @@ function chatPage(agent, theme) {
   const perch = el('div', { classes: ['cc-perch'] }, [el('div', { classes: ['cc-perch-stage'] }, [perchStageSvg])]);
   const mcpSend = k('MCP form send', 'button', { classes: ['primary'] });
   const card = el('div', { classes: ['permission', 'cl-mcp-form-card'] }, [el('div', { classes: ['perm-actions'] }, [mcpSend])]);
-  const leads = ['claude-code', 'codex', 'opencode'].map((kind) => k(`supervisor label, ${kind} lead`, 'span', { classes: ['apb-sup'], attrs: { 'data-lead': kind, role: 'button' } }));
+  const leads = ['claude-code', 'codex', 'opencode', 'antigravity'].map((kind) => k(`supervisor label, ${kind} lead`, 'span', { classes: ['apb-sup'], attrs: { 'data-lead': kind, role: 'button' } }));
   const bar = el('div', { attrs: { 'data-agent-tower-plan-bar': '1' } }, leads);
   const body = k('body', 'body', { classes: THEMES[theme], attrs: { 'data-agent': agent, 'data-look': AGENTS[agent] } },
     [log, dock, map, signin, dialog, perch, card, bar]);
   el('html', {}, [body]);
   const targets = [['body', body, BODY_VARS]];
-  for (const [name, e] of Object.entries(p)) if (e !== body) targets.push([name, e, ['--st-dots', '--map-working-mark', '--ring-mark', '--signin-working-mark', '--cl-usage-ring-ink', '--cl-working-ink', '--apb-lead', '--bg-ring', '--cc-clay', '--oc-deep', ...PAINT]]);
+  for (const [name, e] of Object.entries(p)) if (e !== body) targets.push([name, e, ['--st-dots', '--map-working-mark', '--ring-mark', '--signin-working-mark', '--cl-usage-ring-ink', '--cl-working-ink', '--apb-lead', '--bg-ring', '--cc-clay', '--oc-deep', '--ag-deep', ...PAINT]]);
   for (const [name, e] of [['running row', running], ['background command row', bgRow], ['running subagent row', agentRow], ['focus subagent row', focusSub],
     ['usage loading', usageLoading], ['dialog working mark', working]]) targets.push([`${name} ::before`, pseudo(e, 'before'), ['--bg-ring', ...PAINT]]);
   targets.push(['jump to the latest ::after', pseudo(toBottom, 'after'), PAINT]);
@@ -135,11 +137,11 @@ function sessionListRules() {
 }
 function sessionListPage(theme) {
   const fill = el('div', { classes: ['sl-fill', 'sl-high'] });
-  const dot = el('span', { classes: ['sl-unread-dot'] });
+  const envelope = el('svg', { classes: ['sl-icon'] });
   const loading = el('div', { classes: ['sl-usage-loading'] });
-  const body = el('body', { classes: THEMES[theme] }, [el('div', { id: 'root', classes: ['sl-root'] }, [fill, dot, loading])]);
+  const body = el('body', { classes: THEMES[theme] }, [el('div', { id: 'root', classes: ['sl-root'] }, [fill, el('span', { classes: ['sl-unread'] }, [envelope]), loading])]);
   el('html', {}, [body]);
-  return [['usage bar at its high share', fill, PAINT], ['unread dot', dot, PAINT], ['usage loading', loading, ['--sl-usage-ring-ink']],
+  return [['usage bar at its high share', fill, PAINT], ['unread envelope', envelope, PAINT], ['usage loading', loading, ['--sl-usage-ring-ink']],
     ['usage loading ::before', pseudo(loading, 'before'), PAINT]];
 }
 
@@ -151,10 +153,11 @@ function homeRules() {
   return [...rulesOf(style, 'home page'), ...linked(html).flatMap(sheetRules)];
 }
 function homePage(look, theme) {
-  const dot = el('span', { classes: ['sl-unread-dot'] });
-  const body = el('body', { classes: THEMES[theme], attrs: { 'data-look': look } }, [el('div', { id: 'recent' }, [dot])]);
+  const envelope = el('svg', { classes: ['sl-icon'] });
+  const list = el('div', { classes: ['hl-root'] }, [el('span', { classes: ['sl-unread'] }, [envelope])]);
+  const body = el('body', { classes: THEMES[theme], attrs: { 'data-look': look } }, [el('div', { id: 'recent' }, [list])]);
   el('html', {}, [body]);
-  return [['body', body, BODY_VARS], ['history unread dot', dot, PAINT]];
+  return [['body', body, BODY_VARS], ['history unread envelope', envelope, PAINT]];
 }
 
 function previewRules() {
@@ -166,6 +169,19 @@ function previewPage(theme) {
   const body = el('body', { classes: ['plan-preview', ...THEMES[theme]], attrs: { 'data-look': 'panel' } });
   el('html', {}, [body]);
   return [['body', body, BODY_VARS]];
+}
+
+/* What `targets` come out in under `rules`: { '<target>': { property: value } }, a value with its colours written as
+   rgba(). */
+function coloursOf(rules, targets) {
+  const out = {};
+  const { computed } = cascade(rules, { outside });
+  for (const [name, t, props] of targets) {
+    const got = {};
+    for (const prop of props) { const v = computed(t, prop); if (v !== undefined) got[prop] = colours(v); }
+    if (Object.keys(got).length) out[name] = got;
+  }
+  return out;
 }
 
 /* Every page's colours: { '<page> / <target>': { property: value } }, a value with its colours written as rgba(). */
@@ -197,9 +213,30 @@ test('every page comes out in the colours it was drawn in, in every theme', () =
   for (const where of Object.keys(kept)) assert.deepEqual(now[where], kept[where], where);
 });
 
+test("an Antigravity page draws in its magenta each part an OpenCode page draws in OpenCode's blue, and the others alike", () => {
+  /* palette.css's magentas given OpenCode's blues, by name. */
+  const blue = (name) => PAGE_RULES.find((r) => r.selector === ':root' && r.decl.some((d) => d.name === `--palette-opencode-${name}`))
+    .decl.find((d) => d.name === `--palette-opencode-${name}`).value;
+  const given = PAGE_RULES.map((r) => (r.selector !== ':root' ? r
+    : { ...r, decl: r.decl.map((d) => { const m = /^--palette-antigravity-([a-z]+)$/.exec(d.name); return m ? { ...d, value: blue(m[1]) } : d; }) }));
+  assert.notDeepEqual(given, PAGE_RULES, 'palette.css has the magentas to give the blues');
+  /* An Antigravity page's own variables by the names of an OpenCode page's. */
+  const named = (got) => Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Object.fromEntries(Object.entries(v)
+    .map(([p, x]) => [p === '--ag-magenta' ? '--oc-blue' : p === '--ag-deep' ? '--oc-deep' : p, x]))]));
+  for (const theme of Object.keys(THEMES)) {
+    const ag = named(coloursOf(given, chatPage('Antigravity', theme)));
+    const oc = coloursOf(given, chatPage('OpenCode', theme));
+    assert.deepEqual(Object.keys(ag).sort(), Object.keys(oc).sort(), `${theme}: the same parts have colours`);
+    for (const part of Object.keys(oc)) assert.deepEqual(ag[part], oc[part], `${theme}: ${part}`);
+  }
+});
+
 test('the record has each agent\'s own colours in it', () => {
   const kept = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
   const marks = Object.keys(AGENTS).map((a) => kept[`${a} page, dark / body`]['--at-page-mark']);
-  assert.equal(new Set(marks).size, 3, `three agents, three marks: ${marks.join(', ')}`);
+  assert.equal(new Set(marks).size, 4, `four agents, four marks: ${marks.join(', ')}`);
   for (const a of Object.keys(AGENTS)) for (const t of Object.keys(THEMES)) assert.ok(kept[`${a} page, ${t} / body`]['--at-page-mark'], `${a}, ${t}`);
+  const label = (kind) => kept[`OpenCode page, dark / supervisor label, ${kind} lead`].color;
+  assert.equal(label('antigravity'), kept['Antigravity page, dark / body']['--at-page-mark'], 'a label that opens an Antigravity lead is in its magenta');
+  assert.equal(new Set(['claude-code', 'codex', 'opencode', 'antigravity'].map(label)).size, 4, 'each kind of lead its own colour');
 });

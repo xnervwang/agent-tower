@@ -18,10 +18,11 @@ const path = require('path');
 const F = require('../../media/claude-find.js');
 const D = require('../../media/claude-diff-fold.js');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const FOLD_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-diff-fold.css'), 'utf8');
 const P = 'body[data-look="panel"]';
 

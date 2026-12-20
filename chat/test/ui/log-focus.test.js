@@ -14,10 +14,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const slice = (from, to) => {
   const a = PAGE.indexOf(from);
   const b = PAGE.indexOf(to, a + from.length);
@@ -49,7 +50,7 @@ test('Enter with the focus on the log answers the request waiting, as from nowhe
     "Claude Code's page: its card's lit answer, as from nowhere");
   assert.match(PAGE, /const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'the other pages: the oldest request waiting, unless its card is folded');
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const cxEnter = hook\('cxPageEnter'\);\n\s*const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : !!cxEnter && cxEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*const cxPick = hook\('cxPickFirst'\);\n\s*if \(reach && \(\(cxPick \? cxPick\(ask, at\) : false\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     "the answer picked on Claude Code's question card");
 });
 
@@ -68,12 +69,15 @@ function card() {
   return { actions: el('perm-actions'), decide, item: { kind: 'permission', decision: null }, choiceKey: '' };
 }
 const lit = (entry) => entry.decide.filter((b) => b.classList.contains('primary')).map((b) => b.dataset.decision);
-const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'AGENT',
+/* The abilities of the page of a program that speaks ACP (OpenCode's, Antigravity's), and those of a Codex page. */
+const ACP = new Set(['acpRequests', 'acpCommands']);
+const NONE = new Set();
+const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'CAPS',
   slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
 
-test("OpenCode's card lights the answer the focus is on and keeps it lit when the focus leaves, as Claude Code's does", () => {
+test("an OpenCode or Antigravity card lights the answer the focus is on and keeps it lit when the focus leaves, as Claude Code's does", () => {
   const entry = card();
-  wire(entry, null, true, null, 'OpenCode');
+  wire(entry, null, true, null, ACP);
   assert.equal(entry.actions.dataset.lit, '', 'the card says its answer lit moves');
   assert.deepEqual(lit(entry), ['allowOnce'], 'Allow once is lit first');
   fire(entry.actions, 'focusin', { target: entry.decide[2] });
@@ -90,22 +94,22 @@ test("OpenCode's card lights the answer the focus is on and keeps it lit when th
   fire(entry.actions, 'focusin', { target: entry.decide[0] });
   assert.deepEqual(lit(entry), ['allowSession'], 'nor does an answered request change');
   const codex = card();
-  wire(codex, null, true, null, 'Codex');
+  wire(codex, null, true, null, NONE);
   assert.deepEqual([codex.actions.dataset.lit, (codex.actions.listeners.focusin || []).length], [undefined, 0], "Codex's card keeps its first lit");
 });
 
-test("Enter gives the answer OpenCode's card has lit", () => {
+test("Enter gives the answer an OpenCode or Antigravity card has lit", () => {
   const answered = [];
-  const answerFirst = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'OpenCode', (e, d) => answered.push(d));
+  const answerFirst = new Function('RC', 'NEW_LOOK', 'CAPS', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, ACP, (e, d) => answered.push(d));
   const entry = card();
-  wire(entry, null, true, null, 'OpenCode');
+  wire(entry, null, true, null, ACP);
   fire(entry.actions, 'focusin', { target: entry.decide[2] });
   assert.equal(answerFirst(entry), true);
   assert.deepEqual(answered, ['deny'], 'Deny, lit');
   entry.decide[2].disabled = true;
   answerFirst(entry);
   assert.deepEqual(answered, ['deny', 'allowOnce'], 'one lit that cannot be pressed: the first that can');
-  const codexAnswer = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'Codex', (e, d) => answered.push(d));
+  const codexAnswer = new Function('RC', 'NEW_LOOK', 'CAPS', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, NONE, (e, d) => answered.push(d));
   const other = card();
   other.decide[0].classList.toggle('primary', false);
   other.decide[2].classList.toggle('primary', true);

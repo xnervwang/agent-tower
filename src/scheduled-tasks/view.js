@@ -55,6 +55,16 @@ const inside = (child, parent) => { const c = realish(child), p = realish(parent
 const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >= 0 ? item.unseen
   : item.unseen === true ? Math.max(1, runs.filter((r) => r.seen === false).length) : runs.filter((r) => r && r.seen === false && r.outcome !== 'dispatched').length);
 
+/* When task `item` (an entry of schedules.list) runs next, at `now`: the scheduler's next run, else its next slot with the
+   task's offset, else worked out here; 0 for a task that is not active. */
+function dueOf(item, now) {
+  const task = item.task, state = item.state || {};
+  if (String(state.status || 'active') !== 'active') return 0;
+  const given = Array.isArray(item.next) && item.next[0] && Number(item.next[0].at) > 0 ? Number(item.next[0].at)
+    : Number(state.nextDueAt) > 0 ? Number(state.nextDueAt) + (Number(state.offsetMs) || 0) : 0;
+  return given || nextRuns(task, { from: now, count: 1 })[0] || 0;
+}
+
 /*
  * The view's content for `list` (the scheduler's last answer to schedules.list, or null before one came) and `ctx`:
  *   now, folders (this window's folders), machine (this machine's id, when the list does not give it), trusted,
@@ -147,10 +157,7 @@ function model(list, ctx = {}) {
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
     const unseen = unseenOf(item, runs);
-    /* When it runs next: the scheduler's next run, else its next slot with the task's offset, else worked out here. */
-    const given = Array.isArray(item.next) && item.next[0] && Number(item.next[0].at) > 0 ? Number(item.next[0].at)
-      : Number(state.nextDueAt) > 0 ? Number(state.nextDueAt) + (Number(state.offsetMs) || 0) : 0;
-    const due = st === 'active' ? given || nextRuns(task, { from: now, count: 1 })[0] || 0 : 0;
+    const due = dueOf(item, now);
     const attention = (unseen > 0 && runs.some((r) => r.seen === false && words.unsuccessful(r))) || status.auto;
     if (st === 'active' && !readOnly) out.active++;
     out.unseen += unseen;
@@ -382,4 +389,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, create, model, body, shell, agoOf, VIEW, RUNS_SHOWN };
+module.exports = { entryLine, create, model, body, shell, agoOf, dueOf, lockWhy, VIEW, RUNS_SHOWN };

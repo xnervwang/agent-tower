@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -25,8 +26,8 @@ const RULES = rulesOf(CSS);
 /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
 const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
-const CHAT_CSS = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT_CSS = rulesOf(chatText.style());
+const PAGE = chatText.script();
 
 const P = 'body[data-look="panel"]';
 const TITLE = `${P} .permission.folded:not(.settled) > .perm-title`;

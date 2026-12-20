@@ -17,10 +17,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 /* Comments taken out, since one may name a class a rule elsewhere keys on. */
 const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -133,9 +134,11 @@ test('a request in the message box\'s place: the bar and the rail take rail-by w
     assert.equal(s.bar.classList.contains('rail-by'), true);
     assert.equal(s.rail.classList.contains('rail-by'), true);
     card.classList.add('settled');
+    /* Answered, the request leaves the bar, which is as high as the message box again. */
+    g.barTop = 400;
     t.paintItem({ el: card, railAsk: true }, { kind: 'question', requestId: 'q1', decision: 'accept' });
     assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, neither is marked');
-    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back, with room over the bar');
   } finally {
     done();
   }

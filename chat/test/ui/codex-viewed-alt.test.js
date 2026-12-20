@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const O = require('../../media/agent-own.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the small image of a look at an image is Inspected image', () => {
   assert.equal(O.viewedImage('Codex', 'read', { path: '/w/app/shot.png' }), '/w/app/shot.png', 'a Codex look at an image');

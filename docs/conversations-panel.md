@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has three views. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the current conversation has registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -22,13 +22,13 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
+Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold-framed letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
-A conversation without a plan shows `no work plan` after its state in place of the open count. An envelope at the end of the row means there's a reply you haven't read.
+A conversation without a plan shows `no work plan` after its state in place of the open count. A bell at the end of the row means there's a reply you haven't read.
 
 Hover over a conversation to see its title, agent, state, and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`. You'll also see `Folder: <path>` and, if there's an unread reply, `Has a reply you have not read`.
 
@@ -146,7 +146,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## The Resources view
 
-**Resources** shows the registered items for the same conversation you see in **Work plan**. You can remove an item now or unregister it. See [Resources](resources.md#the-resources-view).
+**Resources** and **Work plan** show the same conversation. You can remove an item now or unregister it. **Resources** is hidden while nothing is registered. See [Resources](resources.md#the-resources-view).
 
 ## Restricted Mode
 
@@ -162,7 +162,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 ## Limits
 
-Both views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
+The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
 A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 

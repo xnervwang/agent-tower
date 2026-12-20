@@ -9,7 +9,7 @@
  * a turn runs and opens the supervisor's conversation from the badge.
  */
 const test = require('node:test');
-const CSS_TEXT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS_TEXT = require('./page-text').style();
 const assert = require('node:assert/strict');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
@@ -18,6 +18,7 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation, streamText } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SUP = 'fa4efa4e-0000-4000-8000-000000000014';
@@ -214,8 +215,8 @@ test("a click on the badge opens the supervisor's conversation, and an error say
 });
 
 test("a message a supervisor passed on is drawn in the user's own box, with small grey words under it whose name opens the supervisor", () => {
-  const CSS = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  const PAGE = require('fs').readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const CSS = chatText.style();
+  const PAGE = chatText.script();
   assert.doesNotMatch(CSS, /\.msg\.user\.supervisor \.user-box/, 'no box of its own: the user\'s');
   assert.match(CSS, /\.relay-by \{\n\s*margin: 3px 2px 0;\n\s*font-size: var\(--small\);[^}]*color: var\(--vscode-descriptionForeground\);/);
   assert.match(PAGE, /const box = el\('div', 'relay-by'\);[\s\S]{0,200}entry\.box\.after\(box\);/, 'under the box');

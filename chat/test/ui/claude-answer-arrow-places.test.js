@@ -18,9 +18,10 @@ const RC = require('../../media/claude-request-card.js');
 const P = require('../../media/chat.js');
 const M = require('../../../src/engines/claude/mapper');
 const { el, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const PLACE_KEYS = 'Left or Right arrow changes where this is saved';
 

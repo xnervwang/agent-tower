@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl, el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-diff.css'), 'utf8');
 /* highlight.js's browser build, as the page loads it from Agent Tower's node_modules. */
 const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');

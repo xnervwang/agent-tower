@@ -21,10 +21,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model');
 const SB = require('../../media/claude-shell-box.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const CHAT_JS = read('chat.js');
+const CHAT_JS = chatText.script();
 const SHEET = read('claude-interrupted.css');
 
 /* The body of function `name` in chat.js. */
@@ -48,8 +49,9 @@ test('a call a hook, a rule or Don\'t ask mode refused keeps the line under its 
   for (const by of ['rule', 'hook', 'dont_ask', 'auto_mode']) assert.equal(SB.refused({ kind: 'tool', refusedBy: by }), true, by);
   assert.equal(SB.refused({ kind: 'tool', refusedBy: 'rule', outcome: 'declined' }), false, 'not one the user declined');
   for (const none of [{ kind: 'tool' }, { refusedBy: 'somebody' }, null, undefined, 'rule']) assert.equal(SB.refused(none), false, JSON.stringify(none));
-  const line = CHAT_JS.split('\n').find((l) => l.includes('ClaudeShellBox.refused'));
-  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(/, 'chat.js does not mark its command as one row, on a Claude Code page');
+  const line = CHAT_JS.split('\n').find((l) => l.includes('refusedOf(item)'));
+  assert.match(CHAT_JS, /function shellRefused\(item\) \{\n\s*return window\.ClaudeShellBox\.refused\(item\);/, "claude-chat.js's hook, a Claude Code page's alone");
+  assert.match(line, /ccShell && !blocked && !\(!!refusedOf && refusedOf\(item\)\) && window\.ClaudeShellBox\.oneRow\(/, 'chat.js does not mark its command as one row, on a Claude Code page');
   /* The row takes what refused it from the engine's toolResult. */
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   const at = 1000;
@@ -79,7 +81,7 @@ test('on a Claude Code or OpenCode page a stopped turn ends with an Interrupted 
   assert.equal(size, 12);
   assert.equal(5 + (size * 1.5) / 2 - 3.5, 10.5);
   assert.equal((size * 1.5) / 2, 9, 'the line from above ends 9px down, 1.5px over the dot');
-  const chat = rules(read('chat.css'));
+  const chat = rules(chatText.style());
   assert.ok(chat.some(([sel, d]) => sel === 'body .tl' && d.padding === '5px 0 5px 20px'), 'the row keeps chat.css\'s 5px above its line');
   assert.ok(chat.some(([sel, d]) => sel === 'body .interrupted-row::before' && d.border === '1.5px solid var(--muted)'), 'and its hollow dot');
   for (const other of ['claude-row-look.css', 'claude-look.css', 'claude-reply-room.css']) assert.doesNotMatch(read(other), /interrupted-(?:row|words)/, `${other} does not draw the row`);

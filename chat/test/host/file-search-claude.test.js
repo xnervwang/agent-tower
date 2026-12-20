@@ -14,9 +14,10 @@ const fs = require('fs');
 const path = require('path');
 const { claudeRank, fuzzyFind, nameTier, createFileSearch } = require('../../src/host/file-search');
 const { matchIn } = require('../../media/composer.js');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 

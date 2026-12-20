@@ -59,7 +59,7 @@ test('with the sources off the pages hold no id once started; start() registers 
   assert.deepStrictEqual([...held.keys()], [], 'started, the pages hold none of the ids, the OpenCode source\'s late registration given up too');
   assert.strictEqual(api.test.openCodeSource.start(), true);
   assert.strictEqual(api.test.engineSources.start(), true);
-  assert.deepStrictEqual([...held.keys()].sort(), ['claude-code', 'codex', require('../../src/host/agenttower-source').ID].sort(), 'start() registers the pages\' own sources');
+  assert.deepStrictEqual([...held.keys()].sort(), ['claude-code', 'codex', 'antigravity', require('../../src/host/agenttower-source').ID].sort(), 'start() registers the pages\' own sources');
   api.test.openCodeSource.dispose();
   api.test.engineSources.dispose();
   assert.deepStrictEqual([...held.keys()], [], 'and dispose() gives them up');

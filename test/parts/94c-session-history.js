@@ -90,6 +90,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
   {
+    /* Antigravity's conversations open in the chat pages alone, as Claude Code's and Codex's open there. */
+    const b = boot(root, tmp, {});
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-history-agy')) }];
+    const s = source(b.vscode, []);
+    b.api.registerSource({ ...s, id: 'antigravity', label: 'Antigravity' });
+    await wait(700);
+    const h = b.api.sessionHistory.snapshot();
+    const row = h && h.rows.find((r) => r.id === 'ask');
+    eq(row && [row.s, row.chatOpen], ['antigravity', true], "an Antigravity row is one the chat pages open");
+    b.close();
+  }
+  {
     const b = boot(root, tmp, { views: false });
     eq([b.api.sessionHistory.snapshot(), await b.api.sessionHistory.open('["codex","old"]', 'tab'), await b.api.sessionHistory.archive('["codex","old"]'),
       await b.api.sessionHistory.unarchive('["codex","old"]')], [null, 'gone', 'gone', 'gone'], 'without the views there is no history');

@@ -20,14 +20,16 @@ const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
 const LB = require('../../media/claude-live-box.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LIVE = read('claude-live-box.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
-const CHAT_JS = read('chat.js');
+const CHAT = chatText.style();
+const CHAT_JS = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The parts of selector list `head` between its commas outside brackets. */
@@ -328,12 +330,13 @@ test('the card joins the box under it as the panel\'s does: its lower edge the l
 test('chat.js draws the box on a Claude Code page only, for a shell call\'s card; the host answers what the conversation says', () => {
   assert.ok(pageAt('claude-live-box.js') >= 0 && pageAt('claude-live-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeLiveBox');
   const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeLiveBox'));
-  assert.equal(lines.length, 1, 'one line of chat.js reads it');
-  assert.equal(lines[0].trim(), "if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
+  assert.equal(lines.length, 1, 'one line reads it, the hook of a Claude Code page alone (claude-chat.js paintLiveBox)');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('paintLiveBox'), null);
+  assert.equal(lines[0].trim(), "if (window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
     'the box\'s growth scrolls a log at its end to it, as a message\'s changes do (scheduleEnd)');
   assert.match(CHAT_JS, /\n  function scheduleEnd\(\) \{\n    if \(endFrame\) return;\n    endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/,
     'which follows the log\'s end only while it is there');
-  assert.ok(CHAT_JS.indexOf(lines[0]) > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'));
+  assert.ok(CHAT_JS.indexOf('if (liveBox) liveBox(entry, item, ccShell);') > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'));
   assert.match(PANEL, /case 'commandOutput': \{[\s\S]{0,700}this\.conversation\.commandOutput\(toolId\)/, 'the host asks the conversation');
   assert.match(PANEL, /\{ type: 'commandOutput', toolId, failed: true \}/, 'and answers a failure when it has nothing');
 });

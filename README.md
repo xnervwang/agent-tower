@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code or `codex` for Codex; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in all three agents. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code, `codex` for Codex or `agy` for Antigravity; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in Claude Code, Codex and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
@@ -20,14 +20,14 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 ### Activity bar
 
-- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
+- [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
 - [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): below the conversation list while `agentTower.chat.scheduledTasks` is on, the prompts set to go to your conversations at set times; its badge counts run results you have not seen.
 
 ### Secondary side bar
 
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the three agents and works like a chat tab.
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): shows one conversation from any of the four agents and works like a chat tab.
 
 ### Bottom panel
 
@@ -75,9 +75,10 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation
 - [Coming from another extension](docs/migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
-- [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all three agents share
+- [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
+- [Antigravity](docs/antigravity.md): installing `agy`, signing it in with a Google account or an API key, and its channels
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them

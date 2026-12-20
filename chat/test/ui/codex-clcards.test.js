@@ -24,9 +24,10 @@ const path = require('path');
 const A = require('../../media/asks.js');
 const HK = require('../../media/codex-hooks.js');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const TL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 const CHROME = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 
@@ -39,12 +40,13 @@ test("a question Codex answers by itself shows a countdown only when Codex sends
   assert.equal(A.selfAnswerLine(asked({}), at + 1000, 'Codex'), 'Codex answers this itself if you do not.', 'no seconds without autoResolveMs');
 });
 
-/* chat.js's cxShownField, cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is
+/* codex-chat.js's cxShownField, cxFirstAnswers, cxPickFirst and chat.js's focusComingQuestion run on stand-ins for the page: `focus` is
    where the keyboard starts ('box', 'log' or 'nothing'); the card is one question (several, shown one at a time, when
    `one` is false) of `answers` answers, Other last, and a box for words when it has none. */
 function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' } = {}) {
   const a = PAGE.indexOf('  function cxShownField(ask) {');
-  const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
+  /* codex-chat.js holds them, cxShownField to cxPageArrow. */
+  const b = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function cxPageArrow(', a)) + 4;
   const i = PAGE.indexOf('  function focusComingQuestion(tries) {');
   const j = PAGE.indexOf("  /* Whether the page's Find in session bar is open. */", i);
   assert.ok(a > 0 && b > a && i > 0 && j > i, 'chat.js has the two pieces this cuts out');
@@ -63,7 +65,7 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' 
   const env = { AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
   // eslint-disable-next-line no-new-func
-  const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxShownField, cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
+  const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\nconst hook = (name) => ({ cxShownField, cxFirstAnswers })[name] || null;\n${PAGE.slice(i, j)}\nreturn { cxShownField, cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
   const fns = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : null;
   return { ...fns, ask, radios, own, doc, box, log, frames };
@@ -90,9 +92,9 @@ test("Enter on a Codex question with no answer picked chooses its first answer, 
 });
 
 test("chat.js answers a Codex question with its first answer on Enter from the card, the log or the page, and from the empty message box", () => {
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const cxEnter = hook\('cxPageEnter'\);\n\s*const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : !!cxEnter && cxEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*const cxPick = hook\('cxPickFirst'\);\n\s*if \(reach && \(\(cxPick \? cxPick\(ask, at\) : false\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     'the question shown has its first answer picked before Enter goes on, even with another question answered');
-  assert.match(PAGE, /const asked = LOOK === 'codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(cxPickFirst\(asked, null\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
+  assert.match(PAGE, /const asked = LOOK === 'codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*const cxPick = hook\('cxPickFirst'\);\n\s*if \(asked && !asked\.askFolded && \(\(cxPick \? cxPick\(asked, null\) : false\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
     'the empty box\'s Enter, after an approval\'s');
 });
 

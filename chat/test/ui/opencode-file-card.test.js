@@ -14,9 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
+const P = require('../../media/chat.js');
+const OC = require('../../media/opencode-chat.js');
 const { el, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* chat.js paintOcFileLine, run on the page's own source with stand-in elements, in a conversation in /w. */
 function painter() {
@@ -47,8 +50,18 @@ test("an OpenCode write's card has its folder and what the write does under the 
 });
 
 test('an OpenCode write or edit is asked about in the words of Claude Code\'s panel, its file named once', () => {
-  assert.match(PAGE, /else if \(NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines\.headed && \/\^\(write\|edit\)\$\/\.test\(String\(req\.kind \|\| ''\)\) && req\.path\) \{\n\s*Object\.assign\(lines, \{ label: req\.kind === 'write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{P\.pathParts\(req\.path\)\.name\}\?`, file: P\.pathParts\(req\.path\)\.name \}\);/);
+  /* The question of an open request's card, which chat.js asks the page for (opencode-chat.js askLines). */
+  assert.match(PAGE, /const askLines = NEW_LOOK && !decided && !lines\.headed \? hook\('askLines'\) : null;\n\s*if \(askLines\) \(\{ searchAsk, mcpAsk \} = askLines\(lines, req, commands\)\);/);
+  const { askLines } = OC.create({ AGENT: 'OpenCode', window: {}, P });
+  for (const [kind, label] of [['write', 'Allow write to'], ['edit', 'Make this edit to']]) {
+    const lines = { label: 'Allow', tool: kind, what: 'notes/a.txt' };
+    assert.deepEqual(askLines(lines, { kind, tool: kind, path: '/w/notes/a.txt' }), { searchAsk: null, mcpAsk: null });
+    assert.deepEqual([lines.label, lines.tool, lines.file], [label, 'a.txt?', 'a.txt'], kind);
+  }
+  const plain = { label: 'Allow', tool: 'webfetch' };
+  askLines(plain, { kind: 'other', tool: 'webfetch' });
+  assert.deepEqual(plain, { label: 'Allow', tool: 'webfetch' }, 'any other request keeps its words');
   /* A Codex page draws it with the same painter (codex-panel-cx101shared7.test.js). */
-  assert.match(PAGE, /if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| LOOK === 'codex'\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/, 'an OpenCode page draws the line with its own painter');
-  assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
+  assert.match(PAGE, /const cxFileAsks = hook\('fileLineAsks'\);\n\s*if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| \(cxFileAsks \? cxFileAsks\(\) : false\)\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/, 'an OpenCode page draws the line with its own painter');
+  assert.match(PAGE, /const OCFILE = \(CAPS\.has\('acpRequests'\) \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });

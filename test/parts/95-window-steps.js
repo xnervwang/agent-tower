@@ -28,6 +28,22 @@ module.exports = ({ eq, tmp, root }) => {
   eq([all.length > 40, new Set(all).size === all.length, steps.unknown({ names: all, needs: declared })], [true, true, []],
     'the window test\'s steps are read from it, each once, and every step it needs is one of them');
   eq(Object.entries(declared).filter(([x, ys]) => ys.some((y) => all.indexOf(y) >= all.indexOf(x))), [], 'and comes before the step that needs it');
+  /* A run of some steps (a shard, a segment of a plan) has only the conversations its own steps set up. A step that opens
+     a conversation by its session id, one that some step sets up with conv('<id>', …), needs a step that does. */
+  const text = fs.readFileSync(ui, 'utf8');
+  const at = [...text.matchAll(/await step\('((?:[^'\\]|\\.)+)'/g)];
+  const body = Object.fromEntries(at.map((m, i) => [m[1].replace(/\\'/g, "'"), text.slice(m.index, i + 1 < at.length ? at[i + 1].index : text.length)]));
+  const setUp = new Map();
+  for (const [name, b] of Object.entries(body)) for (const m of b.matchAll(/\bconv\('([^']+)'/g)) setUp.set(m[1], (setUp.get(m[1]) || new Set()).add(name));
+  const within = (name) => { const s = new Set([name]); const go = (x) => { for (const y of declared[x] || []) if (!s.has(y)) { s.add(y); go(y); } }; go(name); return s; };
+  const unmet = [];
+  for (const [name, b] of Object.entries(body)) {
+    for (const m of b.matchAll(/openConversation', \{[^}]*sessionId: '([^']+)'/g)) {
+      const by = setUp.get(m[1]);
+      if (by && ![...by].some((x) => within(name).has(x))) unmet.push(`${name} opens ${m[1]}, which ${[...by].join(', ')} set up`);
+    }
+  }
+  eq(unmet, [], 'a step that opens a conversation by its session id needs a step that sets that conversation up');
 
   const yml = fs.readFileSync(path.join(root, '.github', 'workflows', 'vscode.yml'), 'utf8');
   eq([/inputs:\s*\n\s+os:[\s\S]*options:\s*\[all,\s*ubuntu-latest,\s*macos-latest,\s*windows-latest\]/.test(yml), /\n\s+steps:\s*\n\s+description:/.test(yml),

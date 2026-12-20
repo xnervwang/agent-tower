@@ -22,6 +22,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
+| `agentTower.supervisors.noticeBatchMinutes` | `10` | User | [Supervisor panel](supervisor.md#see-when-a-conversation-needs-attention) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -59,6 +60,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
+| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity.md#channels) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | User or Remote | [Claude Code](claude.md#permission-modes) |
 | `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | User or Remote | [Claude Code](claude.md#permission-modes) |
@@ -117,6 +119,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.scheduleTools` | `true` | User | [Scheduled tasks](scheduled-tasks.md#tasks-a-model-asks-for), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
+| `agentTower.chat.tellAntigravityYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Antigravity](antigravity.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 
 | Set in | Where you can set it |
@@ -167,6 +170,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
 | **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New Antigravity Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |

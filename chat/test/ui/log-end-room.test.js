@@ -23,11 +23,12 @@ const { el } = require('./codex-fake-page');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const CHAT = rulesOf(CSS);
 const FOOT = rulesOf(read('claude-box-foot.css'));
 const GAPS = rulesOf(read('claude-log-gaps.css'));

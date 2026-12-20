@@ -21,6 +21,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-call-marks.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const SF = require('../../media/claude-shell-failure.js');
+const chatText = require('./page-text');
 
 /* The declarations of the rule whose selector list is exactly `selector`. */
 function decl(selector) {
@@ -106,7 +107,7 @@ test("the painter draws a span a line, the text unchanged, and once for the same
 });
 
 test("chat.js draws only a failed command's unfolded output a line at a time, on every page", () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !ended && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/,
     'on every page, where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
@@ -141,8 +142,8 @@ test("a shell command of one line marks the rows it wraps onto with an arrow und
   assert.equal(mark['width'], '1.5ch');
   assert.equal(mark['mask'], 'var(--wrap-mark) 0 0 / 100% 1lh repeat-y');
   assert.equal(mark['background'], 'var(--cc-control-border, var(--at-hairline-strong))');
-  assert.match(read('chat.css'), /:root \{\s*--wrap-mark: url\("data:image\/svg\+xml,/);
-  assert.match(read('chat.js'), /entry\.inBox\.classList\.toggle\('one-line', ccShell && !String\(shownInput\(entry, item\.input\) \|\| ''\)\.trimEnd\(\)\.includes\('\\n'\)\)/);
+  assert.match(chatText.style(), /:root \{\s*--wrap-mark: url\("data:image\/svg\+xml,/);
+  assert.match(chatText.script(), /entry\.inBox\.classList\.toggle\('one-line', ccShell && !String\(shownInput\(entry, item\.input\) \|\| ''\)\.trimEnd\(\)\.includes\('\\n'\)\)/);
 });
 
 test("a shell call's name is followed by 3px and a space in the page's font", () => {
@@ -152,7 +153,7 @@ test("a shell call's name is followed by 3px and a space in the page's font", ()
   assert.equal(sp['white-space'], 'pre');
   assert.equal(sp['font-family'], 'var(--at-page-font)', "the page's font: the chat's on a Claude Code or OpenCode page");
   /* The row's gap the 3px is taken from. */
-  assert.match(read('chat.css'), /\.tool-head \{\s*display: flex;\s*align-items: baseline;\s*gap: 6px;/);
+  assert.match(chatText.style(), /\.tool-head \{\s*display: flex;\s*align-items: baseline;\s*gap: 6px;/);
 });
 
 test('under a narrow box the count and Open in editor keep their words on a line, Open in editor wrapping to the right', () => {
@@ -160,5 +161,5 @@ test('under a narrow box the count and Open in editor keep their words on a line
   assert.equal(decl('body[data-agent] .out-foot > :is(.out-more, .out-open), body[data-agent] .tool-out .out-fold > :is(.out-more, .out-open)')['white-space'], 'nowrap');
   assert.equal(decl('body[data-agent] .tool-out .out-fold')['flex-wrap'], 'wrap');
   assert.equal(decl('body[data-agent] .tool-out .out-fold > .out-open')['margin-left'], 'auto');
-  assert.match(read('chat.css'), /\.out-open \{\s*margin: 0 4px 0 auto;/);
+  assert.match(chatText.style(), /\.out-open \{\s*margin: 0 4px 0 auto;/);
 });

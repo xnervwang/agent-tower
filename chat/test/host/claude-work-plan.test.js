@@ -426,8 +426,11 @@ test('when no window can be named, a window whose token mode is undone twice say
   assert.equal(notices.length, 1, w.control.state.said.map((s) => s.message).join('\n'));
   assert.match(notices[0].message, /Claude Code's work plan plugin was turned back off twice after this window turned it on for the token mode All features, most likely by a window that runs an earlier version of Agent Tower\. So this window now leaves Claude Code's settings as they are; reload or close that window, then change the token mode here, and this one follows it again\./);
   w.control.setConfig('agentTower.tokenMode', 'essential');
-  assert.ok(await until(() => w.toggles().length === 6), w.toggles().join('\n'));
-  assert.equal(w.toggles()[5], `plugin enable ${cw.REF}`);
+  /* The window follows the mode one change at a time, so the pass waited for here follows only after the change above
+     has: its plugin enable has exited and its line is in the log. Waiting for the call itself would not do, as the
+     stand-in claude notes it before it exits. */
+  await w.plan.sync();
+  assert.deepEqual(w.toggles().slice(5), [`plugin enable ${cw.REF}`]);
   assert.ok(w.logs.some((l) => l.includes('again, as it was changed in this window')), w.logs.join('\n'));
   w.plan.dispose();
 });

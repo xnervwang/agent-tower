@@ -16,9 +16,10 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 /* Waits until `done()` holds, at most 3 s: the picked files are read on a loaded machine too. */
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };

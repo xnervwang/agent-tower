@@ -21,9 +21,10 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const pageFiles = require('../../src/ui/page-files');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const ULTRACODE = 'var(--vscode-charts-purple, #a855f7)';
 
 /* ---------- the classes the page gives a switch's track ---------- */

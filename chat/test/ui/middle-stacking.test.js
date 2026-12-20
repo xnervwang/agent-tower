@@ -14,9 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT_CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const MENU_CSS = fs.readFileSync(path.join(MEDIA, 'claude-menu-look.css'), 'utf8');
 
 /* The declarations of every rule whose selector list has `selector` as one of its selectors, comments dropped. */

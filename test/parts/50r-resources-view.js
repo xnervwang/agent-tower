@@ -8,7 +8,9 @@
  * part with its kind and size, or `missing`, and says when nothing is registered. Remove Now asks first, naming the other
  * conversations that hold the item, removes it and takes it out of each registration; it is not offered for an item
  * another machine made. Unregister changes only this conversation's registration. In Restricted Mode neither does
- * anything. The manifest puts it third in the Conversations panel, named Resources, 资源 in Chinese.
+ * anything. The manifest puts it third in the Conversations panel, named Resources, 资源 in Chinese, there only while
+ * some conversation on this machine has registered something; a registration this extension takes away, as a deletion in
+ * the session list does, is read at once rather than at the window's next tick.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,8 +26,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const home = path.join(base, 'home'), temp = path.join(base, 'temp');
   for (const d of [home, temp]) fs.mkdirSync(d, { recursive: true });
   const ME = 'this-machine';
-  const reg = (sourceId, sessionId, list) => {
-    const f = path.join(home, 'resources', sourceId, `${sessionId}.json`);
+  const reg = (sourceId, sessionId, list, at = home) => {
+    const f = path.join(at, 'resources', sourceId, `${sessionId}.json`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, JSON.stringify({ format: 1, resources: list.map(([p, kind, more]) => {
       const s = fs.lstatSync(p);
@@ -50,6 +52,13 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const { vscode, control } = fake.create({ trusted: true });
   let trusted = true;
+  /* ── in the panel only while something is registered ── */
+  const emptyHome = path.join(base, 'empty-home');
+  fs.mkdirSync(emptyHome);
+  const bare = new V.ResourcesProvider(vscode, { resources: R.createResources({ home: () => emptyHome, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' }), hostname: () => ME });
+  bare.setFront('claude-code', A);
+  await bare.refresh();
+  eq(control.state.context[V.SHOWN], false, 'with nothing registered on this machine the view keeps out of the panel');
   const resources = R.createResources({ home: () => home, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' });
   const titles = { [A]: '“Conv A”', [B]: '“Conv B”' };
   const v = V.createResourcesView({ vscode, resources, trusted: () => trusted, hostname: () => ME, titleOf: (s, id) => titles[id] || `“${id}”` });
@@ -58,6 +67,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const p = v.provider;
   p.setFront('claude-code', A);
   await p.refresh();
+  eq(control.state.context[V.SHOWN], true, 'once a conversation has registered something it is in the panel');
   const drawn = () => p.getChildren().map((it) => { const t = p.getTreeItem(it); return [t.label, t.description, t.contextValue]; });
   eq(drawn(), [['big', 'dir · 3.9 KB', V.MINE], ['note.txt', 'file · 1 B', V.MINE], ['shared', 'dir · 0 B', V.MINE], ['far', 'dir · 0 B', V.THEIRS], ['gone', 'missing', V.THEIRS]],
     'each item is named by its last part and described by its kind and size, or missing; one another machine made has no Remove Now');
@@ -101,11 +111,40 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([await v.removeNow(item('big')), await v.unregister(item('big')), fs.existsSync(big)], ['restricted', 'restricted', true], 'in Restricted Mode neither does anything');
   v.dispose();
 
+  /* ── a registration this extension takes away is read at once ── */
+  const soleHome = path.join(base, 'sole-home');
+  fs.mkdirSync(soleHome);
+  const solo = path.join(temp, 'solo'), other = path.join(temp, 'other');
+  for (const d of [solo, other]) fs.mkdirSync(d);
+  reg('claude-code', A, [[solo, 'dir']], soleHome);
+  reg('codex', B, [[other, 'dir']], soleHome);
+  const soleRes = R.createResources({ home: () => soleHome, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' });
+  const sv = V.createResourcesView({ vscode, resources: soleRes, hostname: () => ME });
+  sv.provider.setFront('codex', B);
+  await sv.provider.refresh();
+  const shownSoon = async (want) => {
+    for (let i = 0; i < 100 && control.state.context[V.SHOWN] !== want; i++) await new Promise((r) => setTimeout(r, 10));
+    return control.state.context[V.SHOWN];
+  };
+  /* As the session list's deletion of a closed conversation does (src/session-list.js cleanUp): not the one in front. */
+  await soleRes.forget('claude-code', A);
+  eq(await shownSoon(false), true, 'a deletion that leaves another conversation\'s registration keeps the view in the panel');
+  await soleRes.unregister('codex', B, [other]);
+  eq(await shownSoon(false), false, 'and once the last registration is taken away the view leaves the panel then, not at the window\'s next tick');
+  reg('codex', B, [[other, 'dir']], soleHome);
+  await sv.provider.refresh();
+  await soleRes.forget('codex', B);
+  eq([await shownSoon(false), sv.provider.getChildren().length, sv.view.message], [false, 0, V.EMPTY],
+    'so does a deletion that removes the registration of the conversation in front, whose list then says it has nothing registered');
+  sv.dispose();
+
   /* ── the manifest ── */
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const nls = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.json'), 'utf8'));
   const zh = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.zh-cn.json'), 'utf8'));
   const panel = pkg.contributes.views.agentTowerPanel.map((x) => x.id);
+  const when = (pkg.contributes.views.agentTowerPanel.find((x) => x.id === V.VIEW_ID) || {}).when || '';
+  eq(when.split(' && ').includes(V.SHOWN), true, 'and the manifest shows it only while its context key says so', when);
   const inline = pkg.contributes.menus['view/item/context'].filter((m) => /view == agentTower\.resources/.test(m.when)).map((m) => [m.command, m.group]);
   eq([panel, nls['agentTower.resources.name'], zh['agentTower.resources.name'], inline],
     [['agentTower.conversations', 'agentTower.answer', 'agentTower.resources'], 'Resources', '资源',

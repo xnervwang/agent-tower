@@ -7,9 +7,11 @@
  * A message sent with a pasted picture while a turn runs, on its row at the end of the log until the agent takes it up,
  * for test/vscode/chat/run.js: step queued-pictures on a Claude Code page (the stand-in claude program,
  * lib/t3-replies-common.js, its turn held by host-mix's `hold`), queued-pictures-opencode on an OpenCode page (the fake
- * backend, whose turn waits as told) and cx-queued-pictures on a Codex page (the stand-in app-server,
- * test/fake-codex/conv.js, its turn held until the step releases it). Each runs in a window of its own on the run's
- * home with agentTower.chat.runInBackground on, so that the conversation and its queue live on through a reload.
+ * backend, whose turn waits until the release file its window's OpenCode environment names changes,
+ * chat/test/vscode/fake-backend.js AGENT_TOWER_CHAT_FAKE_RELEASE) and cx-queued-pictures on a Codex page (the stand-in
+ * app-server, test/fake-codex/conv.js, its turn held until the step releases it). Each runs in a window of its own on
+ * the run's home with agentTower.chat.runInBackground on, so that the conversation and its queue live on through a
+ * reload. Each step releases its turn at the same point, QP4.
  *
  *   QP1  the window's conversations run in the host;
  *   QP2  a turn starts and keeps running; a PNG pasted into the message box, larger than a head carries inline
@@ -18,7 +20,7 @@
  *        once taken up, as Claude Code's own page draws a held prompt (the row marked data-chips); on a Codex page it
  *        is 24px before the words, as Codex's own page draws its queue;
  *   QP3  after its tab is closed and opened again, and after the window reloads, the row still draws it;
- *   QP4  the turn released or waited out: the message the agent takes up has the picture in the log, and no row is
+ *   QP4  the turn released: the message the agent takes up has the picture in the log, and no row is
  *        left queued.
  * A picture of each page is taken at QP2, after the reload and at QP4.
  *
@@ -36,11 +38,14 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const LABEL = { claude: 'queued-pictures', opencode: 'queued-pictures-opencode', codex: 'cx-queued-pictures' };
 const AGENT = { claude: 'Claude Code', opencode: 'OpenCode', codex: 'Codex' };
-/* The words sent with the picture; `first` is what starts the turn that keeps running. */
+/* The words sent with the picture; `first` is what starts the turn that keeps running. OpenCode's waits at most 90
+   seconds, ended sooner by the release file. */
 const QUEUED = 'qpqueued what colours are in this picture';
 const FIRST = { opencode: 'Wait 90 seconds, then reply with only the word qpfirst.', codex: 'hold' };
-/* How long the first turn may still run once released or waited out, and the queued message's turn after it. */
-const ENDS_MS = { claude: 60000, opencode: 150000, codex: 60000 };
+/* How long the first turn may still run once released, and the queued message's turn after it. On each page the first
+   turn ends as soon as it is released (the fake backend reads its release file every 100 ms, as Codex's stand-in
+   does), so the queued message's turn follows within seconds, and the three pages share one bound. */
+const ENDS_MS = { claude: 60000, opencode: 60000, codex: 60000 };
 
 /* A PNG of `w` by `h` pixels of noise, the same each run, so that it does not compress below a head's inline length. */
 function noisyPng(w, h) {
@@ -125,7 +130,8 @@ async function run(t, engine) {
   const settings = engine === 'codex' ? { 'agentTower.chat.runInBackground': true, 'agentTower.chat.engine': 'codex',
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX],
       env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }
-    : { 'agentTower.chat.runInBackground': true };
+    : engine === 'opencode' ? { 'agentTower.chat.runInBackground': true, 'agentTower.chat.opencode.environment': { AGENT_TOWER_CHAT_FAKE_RELEASE: release } }
+      : { 'agentTower.chat.runInBackground': true };
   const w = await t.second(settings, name);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -210,13 +216,13 @@ async function run(t, engine) {
     await shoot(2, `The same ${AGENT[engine]} chat tab after the window reloaded, its turn still running: the queued message "${QUEUED}" still shows the picture's thumbnail ${engine === 'codex' ? 'before its words' : 'as a chip above its words'}.`);
 
     // QP4.
-    if (engine !== 'opencode') fs.writeFileSync(release, '1');
+    fs.writeFileSync(release, '1');
     const taken = await until(async () => { const s = await look(); return s && s.status === 'idle' && s.sent && s.queuedLeft === 0 ? s : null; }, ENDS_MS[engine], 500);
     check(!!taken && taken.sent.length === url.length && taken.sent.loaded, `${label}: once the turn ends the message taken up has the picture in the log, and nothing is left queued`, taken || await look());
     await w.page.mouse.move(2, 450);
     await shoot(3, `The same ${AGENT[engine]} chat tab once its turns ended: the message "${QUEUED}" in the log with the picture's chip, its reply under it, nothing queued.`);
   } finally {
-    if (engine !== 'opencode') { try { fs.writeFileSync(release, '1'); } catch (_) { /* none */ } }
+    try { fs.writeFileSync(release, '1'); } catch (_) { /* none */ }
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${label}-last.png`) }).catch(() => {});
     if (engine === 'codex') { try { fs.copyFileSync(codexLog, path.join(t.out, `${label}-codex.jsonl`)); } catch (_) { /* none */ } }
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, `${label}-host.log`)); } catch (_) { /* none */ }

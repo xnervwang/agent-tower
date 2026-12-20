@@ -52,7 +52,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
+      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read, and
+      # esbuild, with which build/pack-stage.js makes the page's bundle smaller; it runs without its install script.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
       # As in check.yml: the model endpoints are blocked before any test runs, and the job fails if the block is not

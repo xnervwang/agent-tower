@@ -18,9 +18,10 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Whether `n` matches one simple selector: `tag`, `.class`, `[attr]` or `[attr="value"]`, or a tag or class with one
    of those after it. */
@@ -112,7 +113,7 @@ test('layerShown: a dialog, a menu or a list shown on the page, not one in the c
 });
 
 /* A Codex question card of `questions` questions with `answers` answers each, of `kind` ('radio' or 'checkbox'), and
-   Other's text field, beside the log and the message box; cxCardKey, cxPageArrow and cxNoteTick of chat.js run on it, a
+   Other's text field, beside the log and the message box; cxCardKey, cxPageArrow and cxNoteTick of codex-chat.js run on it, a
    pick noted as its change event notes it. */
 function card({ questions = 1, answers = 3, kind = 'radio' } = {}) {
   const { doc, node } = page();
@@ -124,8 +125,9 @@ function card({ questions = 1, answers = 3, kind = 'radio' } = {}) {
   const form = node('form', 'q-form', { parent: el_ });
   const entry = { el: el_, form, qPage: 0, askFolded: false, sent: false, item: { kind: 'question' } };
   const a = PAGE.indexOf('  function cxShownField(ask) {');
-  const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
-  assert.ok(a > 0 && b > a, 'chat.js has cxShownField to cxPageArrow');
+  /* codex-chat.js holds them, cxShownField to cxPageArrow. */
+  const b = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function cxPageArrow(', a)) + 4;
+  assert.ok(a > 0 && b > a, 'codex-chat.js has cxShownField to cxPageArrow');
   // eslint-disable-next-line no-new-func
   const fns = new Function('AGENT', 'P', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(a, b)}\nreturn { cxCardKey, cxPageArrow, cxNoteTick, cxCurrent };`)('Codex', P, doc);
   const fields = Array.from({ length: questions }, () => {
@@ -262,11 +264,11 @@ test('Enter pressed outside the card answers it from the log, the page or a part
 });
 
 test('chat.js wires the page\'s arrows and Enter to the waiting question on a Codex page only, a waiting request first, and notes every tick', () => {
-  assert.match(PAGE, /if \(bgEl\.open\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*if \(asked && cxPageArrow\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
+  assert.match(PAGE, /if \(bgEl\.open\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*const cxArrowKey = hook\('cxPageArrow'\);\n\s*if \(asked && cxArrowKey && cxArrowKey\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
     'under the agent map nothing; a request waiting goes first');
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : !!cxEnter && cxEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'other pages keep their own rule');
-  assert.match(PAGE, /if \(LOOK === 'codex' && entry\.form\) entry\.form\.addEventListener\('change', \(e\) => cxNoteTick\(entry, e\.target\)\);/);
+  assert.match(PAGE, /if \(entry\.form\) entry\.form\.addEventListener\('change', \(e\) => cxNoteTick\(entry, e\.target\)\);/);
   assert.match(PAGE, /const picked = cxCurrent\(entry, answers\);\n\s*const at = on >= 0 \? on : picked >= 0 \? picked : single && !ownChosen \? 0 : -1;/);
   assert.match(PAGE, /function cxCovered\(card\) \{\n\s*return !!menu \|\| !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden \|\| \(outlineOpen && !outlineEl\.hidden\) \|\| P\.layerShown\(document, card\);/);
   assert.match(PAGE, /pageKey: \(e, card\) => P\.pageCardKey\(e, e\.target\) && !openPermission\(\) && !dockedAsk\(\) && !cxCovered\(card\)/);

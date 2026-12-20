@@ -18,12 +18,13 @@ const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
-const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
+const { fakeEl, fakeDocument, el, icon } = require('./codex-fake-page');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 
 const T = 1700000000000;
@@ -197,9 +198,8 @@ test('the page folds a Codex turn so and words its lines so', () => {
   assert.match(PAGE, /if \(out && LOOK === 'codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
   assert.match(PAGE, /const CX_WORDS = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
   assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
-  const pages = PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/);
-  assert.ok(pages, 'chat.js names the pages that take the folds in');
-  assert.doesNotMatch(pages[0], /Codex/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
+  assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/,
+    'the pages of the panel look take the folds in, not a Codex page: the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
 test('a thought with no call by it folds away with no line, as Codex\'s panel draws no thought', () => {
@@ -227,6 +227,35 @@ test("a narration between steps stays in view and parts them, as Codex's panel k
   assert.deepEqual([...P.focusLines(items, hidden).keys()], ['a', 'b'], 'one line before the narration and one after it');
   const only = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'a', kind: 'tool', turn: 't', name: 'shell', state: 'done' }, { id: 'c', kind: 'text', turn: 't', phase: 'commentary', text: 'All done.' }];
   assert.ok(!hiddenOf(only).has('c'), 'and the narration a turn ends with');
+});
+
+test("a turn's change card, which comes after the turn's first file change, does not part the steps around it into two lines", () => {
+  n = 0;
+  const diff = 'diff --git a/src/import/csv.js b/src/import/csv.js\n--- a/src/import/csv.js\n+++ b/src/import/csv.js\n@@ -1 +1 @@\n-a\n+b\n';
+  const files = [{ path: 'src/import/csv.js', kind: 'update', added: 1, removed: 1 }, { path: 'src/refunds.js', kind: 'update', added: 1, removed: 1 }];
+  const events = [
+    { type: 'userMessage', text: 'Fix the refund importer.', at: at() },
+    { type: 'turnStart', turnId: 't1', at: at() },
+    ...read('r1', 'src/import/csv.js'), ...run('c1', 'npm test -- refunds'),
+    { type: 'text', delta: 'The CSV importer drops the sign of a refund.', phase: 'commentary', at: at() },
+    think('**Editing the parser**'),
+    ...patch('p1', 'src/import/csv.js'),
+    /* Where a read-back turn has its card, as Codex sends it live: after the turn's first file change. */
+    { type: 'other', kind: 'turn/diff/updated', id: 'diff:t1', status: 'done', title: 'Changed 2 files (+2 -2)', text: diff, detail: { files }, at: at() },
+    ...patch('p2', 'src/refunds.js'), ...run('c2', 'npm test'),
+    { type: 'text', delta: 'The refunds keep their sign now, and the tests pass.', phase: 'final_answer', at: at() },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: at() },
+  ];
+  const items = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), T + 120000)).items;
+  const card = items.find((it) => it.kind === 'other' && it.otherKind === 'turn/diff/updated');
+  assert.ok(card && card.files.length === 2, 'the turn has its change card');
+  const hidden = hiddenOf(items);
+  assert.ok(!hidden.has(card.id), 'which Focus view keeps');
+  const lines = [...P.focusLines(items, hidden).entries()];
+  assert.equal(lines.length, 2, 'one line before the narration and one after it, as Codex\'s panel has one row on either side');
+  const [key, line] = lines[1];
+  assert.ok(!line.rows.includes(card.id), 'the card is no row of the line');
+  assert.equal(CT.focusWords(key, line.ids.map((id) => items.find((it) => it.id === id))).text, 'Edited 2 files, ran a command');
 });
 
 /* chat.js markLines on its own, on a Codex page whose log holds `rows`. */
@@ -257,6 +286,28 @@ test("a reply's time line goes over its words on a Codex page, its buttons under
   assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'and the lines drawn down the log keep it there');
   marker([el('div', 'msg user'), reply])();
   assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'each time they are drawn');
+});
+
+test("a Codex reply's time line stays over the heading only a screen reader reads, and that heading right before its words, however often either is put back", () => {
+  /* The stand-in's elements, with the parentElement codex-messages.js reads. */
+  const pel = (...a) => Object.defineProperty(el(...a), 'parentElement', { get() { return this.parent; } });
+  const CM = require('../../media/codex-messages.js').create({ el: pel, icon });
+  const reply = pel('div', 'msg reply tl');
+  const words = pel('div', 'md', 'Line 1 of the answer.');
+  /* Words with no links and no review comments: the stand-in knows no attribute selectors. */
+  words.querySelectorAll = () => [];
+  reply.append(pel('div', 'meta'), words, pel('div', 'reply-acts'));
+  const find = reply.querySelector.bind(reply);
+  reply.querySelector = (sel) => { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? reply.children.find((c) => c.classList.contains(m[1])) || null : find(sel); };
+  const order = () => reply.children.map((c) => c.className);
+  const want = ['meta', 'cx-role-heading', 'md', 'reply-acts'];
+  CM.fileLinks(words);
+  assert.deepEqual(order(), want, 'the heading goes in right before the words');
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(order(), want, 'the lines drawn down the log leave both where they are');
+  CM.fileLinks(words);
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(order(), want, 'and so each time the reply and the lines are drawn again');
 });
 
 test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {

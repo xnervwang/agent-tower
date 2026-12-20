@@ -16,11 +16,12 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
@@ -64,7 +65,7 @@ test("a Codex request asks in the Claude Code panel's words: Allow this command?
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', path: '/w/a.py' }), { label: 'Make these edits?', tool: '' });
   assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), { label: 'Allow Codex to connect to example.com?', tool: '' });
   assert.equal(CT.askWords({ heading: 'Ledger' }), null);
-  assert.match(PAGE, /const cxAsk = LOOK === 'codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
+  assert.match(PAGE, /const cxWords = decided \? null : hook\('requestWords'\);\n\s*const cxAsk = cxWords \? cxWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
     'a subagent\'s request names it in its question, its tag hidden');
   /* A subagent's request in Codex's own words for one, which name it. */
   const sub = { childId: 'th-9', title: 'Test runner' };

@@ -15,9 +15,10 @@ const { colour, resolve } = require('./palette');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const MODEL = { id: 'us.xai.grok-4.7', name: 'Grok 4.7', vendor: 'xAI', contextWindow: 200000 };
 
 function setup({ engine = 'claude', inSidebar = false } = {}) {
@@ -49,7 +50,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page, on every page');
 });
 
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title and Bookmarks', () => {
@@ -116,8 +117,8 @@ test('the button back to the end shows once the log leaves its end, round over t
   const dot = rule('body #toBottom.has-new::after');
   for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
   assert.equal(resolve((/\n\s*background: ([^;]+);/.exec(dot) || [])[1]), colour('claude-code', 'icon'), 'its dot in the icon\'s orange');
-  assert.match(PAGE, /toBottom\.hidden = atBottom\(\);/, 'away from the end however short the log, not only from a log half a page taller than the panel');
-  assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
+  assert.match(PAGE, /const end = atBottom\(\);\n {4}toBottom\.hidden = end \|\| jumpRoom\(\) < JUMP_ROOM;/, 'away from the end however short the log, not only from a log half a page taller than the panel, with room under the log\'s top');
+  assert.match(PAGE, /if \(end\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
   assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
   assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/,

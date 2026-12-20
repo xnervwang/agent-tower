@@ -2037,6 +2037,9 @@ function create(host, opts = {}) {
     announcesWaits() { const s = notifySettings(); return !closing && !!active && trusted() && s.enabled && s.waiting; },
     /* The session list, for the interface sources are given (src/host.js). */
     sessionList: sessionList.list,
+    /* What this window's chat pages show of the scheduled tasks that send to their conversations, and their buttons
+       (src/scheduled-tasks/window.js page), for the core's scheduledTasks (src/host.js); null without that part. */
+    scheduledPages: () => (scheduledHere ? scheduledHere.page : null),
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, needs, opener, answerView, focus, courier: () => courier,
       mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere, scheduledTasks: () => scheduledHere,

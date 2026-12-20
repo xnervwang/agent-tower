@@ -18,10 +18,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MESSAGES = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
-const SHARED = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const SHARED = chatText.style();
 const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 

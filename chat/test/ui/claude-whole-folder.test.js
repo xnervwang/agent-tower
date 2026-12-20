@@ -17,10 +17,11 @@ const path = require('path');
 const SR = require('../../media/claude-status-room.js');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const TEXT = read('claude-whole-folder.css');
 const SCOPED = '@supports (anchor-scope: all) {';
 /* What the block that starts with `prelude` in `css` holds, '' for no such block. */

@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'claude-own-message.css'), 'utf8');
@@ -78,6 +79,6 @@ test('the plus of the message box moves half a pixel right and down on a one-to-
 
 test('when the log\'s first row is a message you sent, it adds 18px to the log\'s 12px above it, so its box is 30px down', () => {
   assert.equal(css.of(RULES, `${P} #log > .msg.user:first-child`)['margin-top'], '18px');
-  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log has 12px of padding above its rows');
 });

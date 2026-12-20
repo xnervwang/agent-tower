@@ -1,6 +1,6 @@
 {
   "id": "supervisors",
-  "what": "One of the chat's conversations supervising another: supervise_list and supervise_relay through the shared scripts, the relayed message as the user's, the supervisor's gold letter icon and its own label, and a notice reaching the supervisor",
+  "what": "One of the chat's conversations supervising another: supervise_list and supervise_relay through the shared scripts, the relayed message as the user's, the supervisor's gold-framed letter icon and its own label, and a notice reaching the supervisor",
   "steps": [
     "supervisors"
   ],

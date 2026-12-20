@@ -24,8 +24,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       line.cleanTitle('\u{1F451}', 'ses_2'), Array.from(line.cleanTitle('\u4E2D'.repeat(250))).length, line.cleanTitle(`${'x'.repeat(199)} y`)],
     ["Fix 'the' parser now", 'Temp title', 'ses_1', 'ses_2', 200, 'x'.repeat(199)],
     'the title loses its marks, line breaks and tabs become spaces, " becomes \', it is cut to 200 code points and trimmed, and an empty one gives the session id');
-    eq(['Crowned \u{1F451}', '\u23F3 Temporary', 'Unread \u2709\uFE0E'].map((t) => line.cleanTitle(t)),
-      ['Crowned \u{1F451}', '\u23F3 Temporary', 'Unread \u2709\uFE0E'].map((t) => marks.withoutMarks(t)), 'the marks taken out are the ones src/title-marks.js draws');
+    eq(['Crowned \u{1F451}', '\u23F3 Temporary', 'Unread \u2709\uFE0E', 'Rung \u{1F514}\uFE0F now'].map((t) => line.cleanTitle(t)),
+      ['Crowned \u{1F451}', '\u23F3 Temporary', 'Unread \u2709\uFE0E', 'Rung \u{1F514}\uFE0F now'].map((t) => marks.withoutMarks(t)), 'the marks taken out are the ones src/title-marks.js draws');
     eq([line.firstLine({ title: 't', sourceId: 'has space', sessionId: 'x' }), line.firstLine({ title: 't', sourceId: 'codex', sessionId: ' x' }),
       line.firstLine({ title: 't', sourceId: 'codex', sessionId: 'a\nb' }), line.firstLine({ title: 't', sourceId: 'codex', sessionId: 'y'.repeat(201) })],
     ['', '', '', ''], 'no first line for a source id or a session id it cannot carry');

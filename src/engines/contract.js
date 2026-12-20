@@ -894,7 +894,11 @@
  *                    not say how long the model thought: for a live thought its engine gives `durationMs` the same way,
  *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
  *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
- *                    came as `at` (see `at`).
+ *                    came as `at` (see `at`). Claude Code's `besideWords` is true on a thought with words of the
+ *                    conversation's own that came in one message with words of the model's (a transcript record that
+ *                    holds text alongside the thinking block, live and replayed), which Claude Code's panel draws in
+ *                    the row of those words and its Focus view keeps, as it keeps a call there (toolCall); live, a
+ *                    thought whose words streamed gets it on the reasoning event without words its whole block brings.
  *   textEnd          the text the page is writing as its reply's last row (the last text since the turn's last other
  *                    row) is whole: the agent finished that block of its reply, as Claude Code's content_block_stop of a
  *                    text block says, and a page that holds back part of a reply still being written (by paragraphs
@@ -1200,7 +1204,7 @@
  *   { type: 'sendWait', reason: 'stale' | 'elsewhere' | '', waitsFor?: 'turn' | 'answer' | '', canSwitch?: boolean, where?: string, at?: number } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
- *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
+ *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string, besideWords?: boolean } |
  *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },

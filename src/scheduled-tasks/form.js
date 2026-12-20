@@ -41,7 +41,7 @@
  *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task) }) -> { open(item, opts), dispose }
+ *     confirmUnasked(task) }) -> { open(item, opts), isOpen(id), dispose }
  */
 const crypto = require('crypto');
 const path = require('path');
@@ -412,19 +412,22 @@ const zones = () => {
  * deps: vscode, client (client.js), choices() (choicesOf's list now), readerZone() ('' when not known), front() (the
  * choice key of the conversation in front, '' for none), now(), say(line), onSaved(id) (after a create or a save).
  * open(item, opts) shows the form for item (an entry of schedules.list, null for a new task), the one already open
- * for it when there is one; opts.reopen(id) gives the task's entry as it is now, for Open It Again.
+ * for it when there is one; opts.reopen(id) gives the task's entry as it is now, for Open It Again. For a new task
+ * opts.target, a choice key, is the conversation chosen to start with in place of the one in front: a chat page's
+ * Schedule a task for this conversation.
  */
 function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
   newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false }) {
   const open = new Map();
-  function show(item) {
+  function show(item, opts = {}) {
     const task = item && item.task ? item.task : null;
     const key = task ? task.id : '';
     if (open.has(key)) { try { open.get(key).panel.reveal(); } catch (_) { /* closed meanwhile */ } return open.get(key); }
     let zone = readerZone();
     let places = [];
     try { places = (folders() || []).filter((f) => f && typeof f.path === 'string' && path.isAbsolute(f.path)); } catch (_) { places = []; }
-    const start = startOf(task, { readerZone: zone, front: front(), now: now(), folder: (places[0] || {}).path || '' });
+    const start = startOf(task, { readerZone: zone, front: opts && typeof opts.target === 'string' ? opts.target : front(), now: now(),
+      folder: (places[0] || {}).path || '' });
     const offerNew = (() => { try { return newOn() === true; } catch (_) { return false; } })();
     const list = choices();
     /* A task names its conversation by engine and session id; the one of the list that is it, else one kept as it was. */
@@ -499,7 +502,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     return entry;
   }
   return {
-    open: (item) => show(item || null),
+    open: (item, opts) => show(item || null, opts && typeof opts === 'object' ? opts : {}),
     isOpen: (id) => open.has(id || ''),
     dispose() { for (const e of [...open.values()]) { try { e.panel.dispose(); } catch (_) { /* closed */ } } open.clear(); },
   };

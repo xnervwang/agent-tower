@@ -22,8 +22,9 @@
  *
  * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()),
  * whether that host handed over or ended without doing so (a crash): those whose program its engine checkpointed are
- * offered to that engine's adopt() at the first configure, the others are stopped, and one whose checkpoint another host
- * that still runs holds is left to it. A conversation an engine takes on gets its record back from its journal, under
+ * offered to that engine's adopt() at the first configure, the others are stopped, and one another host that still runs
+ * holds is left to it, as is the journal of each conversation that host has open (runners.js heldBy(), by the stamp
+ * each journal's meta.json carries). A conversation an engine takes on gets its record back from its journal, under
  * the same epoch, so that a window catches up from the number it last saw. When the engine says a turn was running
  * (replaysTurn), the logged events of that turn are dropped, the engine sends them again, and the record goes on under
  * a new epoch, which its windows read whole. When it gives where the journal stood as it wrote the checkpoint it took
@@ -188,6 +189,7 @@ const { lineReader, write, errorOut, settle, FRAME_MAX, BUFFER_MAX } = require('
 const { EngineError } = require('../engines/contract');
 const { createRing } = require('./ring');
 const { createJournal } = require('./journal');
+const { heldBy } = require('./runners');
 const { createLeases } = require('./leases');
 const { createState } = require('./state');
 const { privateDir, writeSecret, readJson, writeAtomic, proof, sameProof, processAlive, removeAside } = require('./files');
@@ -403,6 +405,9 @@ function createHost(deps) {
   const journal = createJournal({ dir: d.conversations, log, maxBytes: deps.journalBytes > 0 ? deps.journalBytes : undefined });
   /* The runners an earlier host left that an engine may take on, until the first configure offers them. */
   let kept = [];
+  /* This host's stamp on its checkpoints and journals (listen()), by which a host that takes the lock from this one
+     while it still runs leaves them to it; null until it listens. */
+  let stamp = null;
   const state = createState({ file: inst.state, self, now, log });
   const runners = deps.runners || null;
 
@@ -1240,8 +1245,7 @@ function createHost(deps) {
     if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
     try { rec.unsub(); } catch (_) { /* gone */ }
-    if (keep) rec.journal.close();
-    else {
+    if (keep) { rec.journal.handOver(); rec.journal.close(); } else {
       const told = why === STOPPING ? 'the conversation host stopped' : why || 'the conversation host let go of it';
       try { if (typeof rec.conv.dispose === 'function') rec.conv.dispose({ why: told }); } catch (e) { log(`closing ${rec.key}: ${(e && e.message) || e}`); }
       rec.journal.remove();
@@ -1529,7 +1533,10 @@ function createHost(deps) {
    * { conversations: [{ conv, replaysTurn }], start() }: each conversation gets its record back from its journal, and
    * start() lets the engine read its programs' output on. The engines do this side by side, so that one slow to take
    * its programs on keeps no other engine's conversations waiting. Runners no engine took and journals no conversation
-   * came back for are let go of.
+   * came back for are let go of, but for the journals another host that still runs writes (heldBy()): a host whose lock
+   * this one took while it did not answer still has those conversations open, and the programs it holds were left to
+   * it (runners.js inventory()). They are neither read nor removed; a host that starts after that one has gone removes
+   * them.
    */
   async function adoptLeft() {
     const began = now();
@@ -1537,14 +1544,25 @@ function createHost(deps) {
     /* The journals of the conversations this host has open already (after an earlier host that handed them over one at a
        time has gone, predecessorGone()) are its own. */
     const own = new Set([...records.values()].filter((r) => !r.relay).map((r) => path.basename(journal.folderOf(r.key))));
-    for (const f of journal.list()) { if (own.has(f)) continue; const m = readJson(path.join(d.conversations, f, 'meta.json')); if (m && m.key) folders.set(m.key, f); }
+    const held = new Set();
+    for (const f of journal.list()) {
+      if (own.has(f)) continue;
+      const m = readJson(path.join(d.conversations, f, 'meta.json'));
+      const holder = heldBy(m, stamp);
+      if (holder) {
+        held.add(f);
+        log(`leaving the journal of ${(m && m.key) || f} to the host ${holder.instance || 'unknown'} (process ${holder.pid}), which still runs and has not let go of it`);
+        continue;
+      }
+      if (m && m.key) folders.set(m.key, f);
+    }
     const taken = new Set();
     const byEngine = new Map();
     for (const k of kept.splice(0)) { if (!byEngine.has(k.engine)) byEngine.set(k.engine, []); byEngine.get(k.engine).push(k.child); }
     const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
     await Promise.all(ids.map((eid) => adoptBy(eid, byEngine, folders, taken)));
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
-    for (const f of journal.list()) if (!taken.has(f) && !own.has(f)) journal.remove(f);
+    for (const f of journal.list()) if (!taken.has(f) && !own.has(f) && !held.has(f)) journal.remove(f);
     await goOnCarried();
     log(`took on what an earlier host left in ${now() - began} ms`);
   }
@@ -2354,12 +2372,14 @@ function createHost(deps) {
   /* Resolves { listening: true } once the host listens, or { listening: false } when another host answers. */
   async function listen() {
     if (!(await takeLock())) return { listening: false };
-    /* Each checkpoint this host's programs keep says that this host wrote it, so that a host that takes the lock from this
-       one while it still runs leaves them to it (runners.js inventory()). */
-    if (runners && typeof runners.setWriter === 'function') {
+    /* Each checkpoint this host's programs keep, and each journal it writes, says that this host wrote it, so that a host
+       that takes the lock from this one while it still runs leaves them to it (runners.js inventory(), adoptLeft()). */
+    {
       let start = null;
       try { start = procStart.startOf(process.pid); } catch (_) { start = null; }
-      runners.setWriter({ instance: instanceId, pid: process.pid, start, build: self.build, version: self.version, installed: self.installed });
+      stamp = { instance: instanceId, pid: process.pid, start, build: self.build, version: self.version, installed: self.installed };
+      if (runners && typeof runners.setWriter === 'function') runners.setWriter(stamp);
+      journal.setWriter(stamp);
     }
     /* An earlier host that hands its conversations over to this one one at a time (retire()) still runs them: what it
        leaves is taken on once it has gone (predecessorGone()), not now. */

@@ -33,7 +33,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
+      # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read, and
+      # esbuild, with which build/pack-stage.js makes the page's bundle smaller; it runs without its install script.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
       # From here on the public model endpoints of .github/netblock/hosts.txt resolve to this machine, where nothing

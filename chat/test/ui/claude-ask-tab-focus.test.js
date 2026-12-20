@@ -14,8 +14,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
 
 function mk(tag, cls, text) {
@@ -63,8 +65,8 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent);
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent, pageHook({ AGENT: agent }));
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;
   return {
@@ -78,7 +80,7 @@ function card(agent = 'Claude Code') {
 }
 
 test('the pager is read from the page, its headers moving the focus', () => {
-  assert.ok(PAGER.includes("if (LOOK === 'panel' && entry.qPage !== from) focusAnswer(entry.qPage);"), PAGER.slice(0, 200));
+  assert.ok(PAGER.includes("const tabFocus = hook('headerFocus');\n        if (tabFocus) tabFocus(entry, from, focusAnswer);"), PAGER.slice(0, 200));
 });
 
 test('a click on another question\'s header puts the focus on its first answer while none is picked, not on Other\'s box', () => {

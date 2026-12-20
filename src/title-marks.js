@@ -6,22 +6,24 @@
 'use strict';
 /*
  * The marks shown with a conversation's title: before it, the hourglass of a temporary conversation; after it, the
- * envelope of a reply not read yet. A supervisor's title has no mark: its letter icon shows it (chat/src/host/logo.js).
- * Earlier builds put a crown after a supervisor's title, and before that a bell. The marks are drawn, never stored: a
- * title typed in a rename box, written by an earlier build, or set by Claude Code is stripped of all of them, the crown
- * and the bell included, wherever they stand, and withMarks() and withTemporary() put back one of each that applies.
- * No dependency on Claude Code or VS Code. The envelope to draw is passed in (src/envelope.js). The plain envelope that
- * earlier builds drew is taken off in both its forms as well, since titles saved then still carry it.
+ * bell of a reply not read yet (named the envelope in the code, after the mark earlier builds drew). A supervisor's
+ * title has no mark: its letter icon shows it (chat/src/host/logo.js). Earlier builds put a crown after a supervisor's
+ * title, and before that a service bell. The marks are drawn, never stored: a title typed in a rename box, written by
+ * an earlier build, or set by Claude Code is stripped of all of them, the crown and the service bell included, wherever
+ * they stand, and withMarks() and withTemporary() put back one of each that applies. No dependency on Claude Code or
+ * VS Code. The mark to draw is passed in (src/envelope.js). The envelopes that earlier builds drew for a reply not
+ * read, the one with an arrow and the plain one in both its forms, are taken off as well, since titles saved then
+ * still carry them.
  */
 
 /* The crown earlier builds put after a supervisor's title, which titles they wrote may still carry. */
 const CROWN = '\u{1F451}';
 const HOURGLASS = '\u23F3';
-const ENVELOPE = require('./envelope').COLOUR;
+const ENVELOPE = require('./envelope').BELL;
 /* Each mark with the emoji or the text variation selector after it, or neither. */
-const ENVELOPES = /(?:\u{1F4E9}|\u2709)[\uFE0E\uFE0F]?/gu;
+const ENVELOPES = /(?:\u{1F514}|\u{1F4E9}|\u2709)[\uFE0E\uFE0F]?/gu;
 const HOURGLASSES = /\u23F3[\uFE0E\uFE0F]?/gu;
-const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
+const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F514}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
 
 /* `text` with what `re` matches taken out, each run of spaces left in it joined into one, and the ends trimmed. */
 function strip(text, re) {
@@ -32,23 +34,23 @@ function strip(text, re) {
   return s.split(re).map((p) => p.trim()).filter(Boolean).join(' ').replace(/\s{2,}/g, ' ');
 }
 
-/** `title` without any envelope. */
+/** `title` without the bell of a reply not read, or an envelope an earlier build drew for one. */
 function withoutEnvelope(title) {
   return strip(title, ENVELOPES);
 }
 
-/** `title` without any hourglass, crown, envelope or bell. */
+/** `title` without any hourglass, crown, bell or envelope. */
 function withoutMarks(title) {
   return strip(title, MARKS);
 }
 
-/** `title`, stripped of envelopes, with one envelope (`envelope`, the colour form unless given) last when `unseen`. */
+/** `title`, stripped of those marks, with one (`envelope`, the bell unless given) last when `unseen`. */
 function withEnvelope(title, unseen, envelope = ENVELOPE) {
   const t = withoutEnvelope(title);
   return unseen ? (t ? t + ' ' + envelope : envelope) : t;
 }
 
-/** `title` stripped of every mark, with one envelope (`envelope`, the colour form unless given) last when `unseen`. */
+/** `title` stripped of every mark, with one bell (`envelope`, the bell unless given) last when `unseen`. */
 function withMarks(title, { unseen = false, envelope = ENVELOPE } = {}) {
   return withEnvelope(withoutMarks(title), unseen, envelope);
 }

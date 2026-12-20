@@ -18,8 +18,10 @@ const RC = require('../../media/claude-request-card.js');
 const vm = require('../../src/ui/view-model');
 const { SCRIPTS } = require('../../src/ui/page-files');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MINUS = '−';
 
 /* The text of chat.js from the line that starts with `from` up to the one that starts with `to`. */
@@ -41,7 +43,7 @@ const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text =
 /* chat.js's diffCell, fileHead, splitRows, drawChange and changeLabel, on a page of `agent`. */
 function pageOf(agent) {
   const code = slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list');
-  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { drawChange, changeLabel };`)(document, el, (t) => t, agent, marksOn(agent));
+  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { drawChange, changeLabel };`)(document, el, (t) => t, agent, marksOn(agent), pageHook({ AGENT: agent }));
 }
 const OPENCODE = pageOf('OpenCode');
 const CODEX = pageOf('Codex');

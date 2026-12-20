@@ -777,24 +777,12 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
     display: none;
   }
 }
-/* IDE context shows only its icon where the row is no wider than 325px: Codex's composer footer shows its label on a
-   page 393px wide but not on one 346px wide. In a wider row the label shows in full where it fits (below). */
-@container tools (max-width: 325px) {
-  body.cx-chrome #tools #ideCtx > span:not(.codicon) {
-    display: none;
-  }
-}
-@container tools (max-width: 325px) {
-  body.cx-chrome #tools #ideCtx {
-    justify-content: center;
-    padding: 0;
-    width: 28px;
-  }
-}
 /* In a wider row with no room for all of its parts whole, Codex's own buttons show their words whole where they fit,
    the approval mode's first, then Plan's, then IDE context's in the room left (codex-chrome.js wordsOff, which marks
    #tools data-cx-icons with the words given up): each other one shows its icon alone, as Codex's composer footer
-   shows a control's words whole or not at all, and none is left as a letter or two and an ellipsis. */
+   shows a control's words whole or not at all, and none is left as a letter or two and an ellipsis. In the narrow box
+   IDE context's words go by the same room Codex's footer would leave them (codex-chrome.js footerFits), the same mark
+   giving them up. */
 body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),
 body.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon),
 body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {

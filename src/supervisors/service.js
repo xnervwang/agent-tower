@@ -245,7 +245,7 @@ function create(deps) {
     const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
       : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
-    const tools = keys.isOther(c.to);
+    const tools = keys.usesTools(c.to);
     notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
       + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Tower starts that `
       + 'message with a line saying how you came to lead it.');

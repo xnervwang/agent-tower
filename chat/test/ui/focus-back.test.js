@@ -21,8 +21,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Something listeners are added to, as a document or a window is, and that fires them. */
 function target(extra = {}) {

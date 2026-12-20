@@ -73,7 +73,11 @@ const LONG = Array.from({ length: 30 }, (_, i) => {
 }).join('\n');
 const MESSAGES = ['Look at the first batch of pin notes.', 'Now the second batch of pin notes.', 'And the third batch of pin notes.', LONG,
   'Check the fifth batch of pin notes.', 'Last, the sixth batch of pin notes.'];
-const OPENING = (i) => `Reading batch ${i + 1}. `.concat('The notes are listed one by one, each with its owner and the day it was written, so that the reader can follow them. '.repeat(3));
+/* The last turn's reply opens with more sentences, so that with the log at its end the sixth message's box is well past
+   the pin's place in either theme and the pin shows it (PF1). A last turn about as tall as the log's view leaves that box
+   just under the place, where the page rightly shows no pin, the sixth message having pushed the fifth's out of sight;
+   a reply's time line over its words made each turn taller and brought the box there. */
+const OPENING = (i) => `Reading batch ${i + 1}. `.concat('The notes are listed one by one, each with its owner and the day it was written, so that the reader can follow them. '.repeat(i === MESSAGES.length - 1 ? 12 : 3));
 const CLOSING = (i) => `Batch ${i + 1} is read: the notes agree with the totals.\n\n\`\`\`\n${Array.from({ length: 8 }, (_, k) => `note ${i + 1}.${k + 1}  owner ${k}  ok`).join('\n')}\n\`\`\``;
 const OUTPUT = (i) => Array.from({ length: 24 }, (_, k) => `pin-${i + 1}/note-${String(k + 1).padStart(2, '0')}.txt`).join('\n');
 const CARD = (i) => `List the pin ${i + 1} files`;
@@ -102,7 +106,8 @@ function viewFor(engine, short) {
 }
 
 /* In the page: whether the log is at its end, the pin and what it shows, and the box of yours it should show (the last
-   one whose top is past the pin's place), each measured from the log's top. */
+   one whose top is past the pin's place), each measured from the log's top; and whether the pointer or the keyboard's
+   focus is on the pin (`held`), which keeps it where the log has no room for it (chat.js updatePin). */
 function readPin() {
   const log = document.getElementById('log');
   const pin = document.getElementById('pinned');
@@ -120,6 +125,7 @@ function readPin() {
     atEnd: log.scrollHeight - log.scrollTop - log.clientHeight <= 2, scrollTop: log.scrollTop, place,
     pin: p ? { id: pin.dataset.item || '', words: ((pin.querySelector('.pinned-text') || pin).textContent || '').slice(0, 40), top: p.top - lt, bottom: p.bottom - lt } : null,
     want: past.length ? past[past.length - 1] : null, next: boxes[past.length] || null, boxes,
+    held: !!pin && !pin.hidden && pin.matches(':hover, :focus-within'),
   };
 }
 
@@ -455,9 +461,16 @@ async function run(t) {
           await settle();
           await sleep(400);
         };
-        /* Moves the pointer off the page, so that no row shows its hover state. Not a hover over the log: one there
-           scrolls the log to the point it is given, as Playwright brings that point into view. */
-        const away = () => page.mouse.move(2, 2).catch(() => {});
+        /* Moves the pointer off the page, so that no row shows its hover state: first onto the bottom bar's corner, then
+           off the window's tab. Not a hover over the log: one there scrolls the log to the point it is given, as
+           Playwright brings that point into view. Going over the bar first leaves the page's last pointer place there,
+           never on the pin: a page the pointer leaves at a single move can keep its last hover, which keeps the pin
+           where the log has no room for it (chat.js updatePin, PF6). */
+        const away = async () => {
+          const bar = await chat.locator('#bottom').boundingBox().catch(() => null);
+          if (bar) await page.mouse.move(bar.x + 2, bar.y + bar.height - 2).catch(() => {});
+          await page.mouse.move(2, 2).catch(() => {});
+        };
         await inTheme(DARK, 'dark');
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
         const drawn = await until(() => chat.evaluate((n) => document.querySelectorAll('#log > .msg.user').length >= n || null, MESSAGES.length).catch(() => null), 15000, 200);
@@ -594,7 +607,13 @@ async function run(t) {
 
           await chat.evaluate(toEnd);
           await settle();
-          await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+          /* A click on the log beside the rows, clear of the pin, whose strip reaches the log's edges: one on it would
+             go to its message and leave the pointer on it. */
+          const spot = await chat.evaluate(() => {
+            const l = document.getElementById('log').getBoundingClientRect(), p = document.getElementById('pinned');
+            return { x: 4, y: p && !p.hidden ? Math.ceil(p.getBoundingClientRect().bottom - l.top) + 30 : 24 };
+          }).catch(() => ({ x: 4, y: 24 }));
+          await chat.click('#log', { position: spot, timeout: 5000 }).catch(() => {});
           await page.keyboard.press(FIND_KEY);
           const bar = await until(() => chat.evaluate(() => { const b = document.getElementById('claudeFind'); return (b && !b.hidden) || null; }).catch(() => null), 5000, 200);
           if (check(!!bar, at('Ctrl+F opens Find in session'), bar)) {
@@ -687,12 +706,13 @@ async function run(t) {
         await away();
         const room = await chat.evaluate(growBar, 0).catch(() => null);
         const before = await read();
+        check(!!before && !before.held, at('the pointer and the keyboard\'s focus are off the pinned message, which keeps a pin they are on'), before && { held: before.held, pin: before.pin });
         if (check(!!before && !!before.pin && typeof room === 'number' && room > 160, at('a message is pinned, the log showing more than 160px above the bottom bar'), { room, before })) {
           const short = await chat.evaluate(growBar, room - 120).catch(() => null);
           await settle();
           const r = await until(async () => { const x = await read(); return x && !x.pin ? x : null; }, 3000, 200) || await read();
           check(typeof short === 'number' && Math.abs(short - 120) < 4 && !!r && !r.pin,
-            at(`the bottom bar grown until the log shows ${Math.round(short)}px above it: no message is pinned over the turn`), { short, pin: r && r.pin, want: r && r.want });
+            at(`the bottom bar grown until the log shows ${Math.round(short)}px above it: no message is pinned over the turn`), { short, pin: r && r.pin, want: r && r.want, held: r && r.held });
           await chat.evaluate(growBar, 0).catch(() => {});
           await settle();
           const back = await until(async () => { const x = await read(); return x && x.pin ? x : null; }, 3000, 200) || await read();

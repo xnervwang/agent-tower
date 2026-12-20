@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const Claude = require('../../media/claude-signin.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const EMPTY = read('media', 'claude-empty-page.css');
-const CHAT = read('media', 'chat.css');
+const CHAT = chatText.style();
 const LOOK = read('media', 'claude-look.css');
 const FOOTER = read('media', 'claude-composer-footer.css');
 const SIGNIN_JS = read('media', 'claude-signin.js');

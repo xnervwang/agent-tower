@@ -16,10 +16,11 @@ const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
 
@@ -215,7 +216,7 @@ test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
-  assert.match(PAGE, /if \(change\.kind === 'write' && LOOK === 'codex'\)/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
+  assert.match(PAGE, /const cxWrite = change\.kind === 'write' && typeof hook === 'function' \? hook\('writeLabel'\) : null;/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
 });
 
 test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked again as the turn goes on", () => {

@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const COMPOSER = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer.js'), 'utf8');
 
 const AGENT_COMMANDS = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', aliases: ['squash'] },
@@ -89,7 +90,7 @@ test('the / button opens the menu over words in the box with no row lit outside 
 });
 
 test('the page gives slashEnter the row lit and whether taking an agent\'s command fills the box, and keeps no mark of a moved highlight', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box in an OpenCode conversation \(accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT === 'OpenCode', around: !!menu\.around \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && e\.key === 'Enter'\) \{\n\s*\/\* Taking an agent's command only puts it in the box where its commands are ACP's, which take what is typed\n\s*after them \(CAPS acpCommands: an OpenCode or Antigravity conversation; accept\)\. \*\/\n\s*const how = C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: CAPS\.has\('acpCommands'\), around: !!menu\.around \}\);\n\s*if \(how\.stay\) return;\n\s*if \(how\.send\) \{ closeMenu\(\); submit\(\); return; \}\n\s*accept\(how\.pick\);/);
   assert.match(PAGE, /const index = kept >= 0 \? kept : C\.slashLit\(items, slash\.query, \{ agentName: AGENT, around \}\) \? 0 : -1;\n\s*menu = \{ kind: 'slash', items, index, token: slash, around \};/,
     'typing more lets the highlight go, and lights the first row for a good match');
   assert.match(PAGE, /menu\.index = menu\.index < 0 \? \(e\.key === 'ArrowDown' \? 0 : n - 1\) : \(menu\.index \+ \(e\.key === 'ArrowDown' \? 1 : n - 1\)\) % n;\n\s*renderMenu\(\);/,

@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
 const BOX = 'body[data-look="panel"] .tool-out.out-lined';
 
@@ -159,7 +160,8 @@ test('a PowerShell output folds as a command\'s: a listing under its count, anot
 test('a Claude Code page draws a PowerShell call\'s output as a command\'s, with its lines for the listing\'s test', () => {
   const i = PAGE.indexOf('function showOutput(');
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /const ps = AGENT === 'Claude Code' && it\.name === 'PowerShell';/);
+  assert.match(body, /const psOut = hook\('powerShellOut'\);\n\s*const ps = !!psOut && psOut\(it\);/);
+  assert.match(PAGE, /function powerShellOut\(it\) \{\n\s*return it\.name === 'PowerShell';/);
   assert.match(body, /const shell = P\.isShell\(it\.name\) \|\| ps;/);
   assert.match(body, /CF\.foldOf\(command, text, ps\)/);
   assert.match(body, /\.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\)/);

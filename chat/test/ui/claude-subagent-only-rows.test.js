@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('the figures row and the Interrupted row of a row the filter leaves out are left out with it', () => {
   const mark = PAGE.slice(PAGE.indexOf('  function markSubOut(e) {'), PAGE.indexOf('  function paintSubFilter(entries) {'));

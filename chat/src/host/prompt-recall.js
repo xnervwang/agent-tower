@@ -28,9 +28,11 @@
  *
  * The global state is written at most once every `flushMs` while something new was recorded, the new messages put
  * after what the state then holds (another window may have written it since), and on flush(), which the window calls as
- * it closes. Until then list() includes them.
+ * it closes. Until then list() includes them, and for SENT_MS after a write it still puts in those of the write that the
+ * state does not hold: for a moment after a window writes its global state, VS Code can give it back the state as it was
+ * before, without the list just written.
  *
- * createPromptRecall({ memo, file, timers, flushMs }) gives
+ * createPromptRecall({ memo, file, timers, flushMs, now }) gives
  *   record(kind, text, folder)  keeps a message typed in a conversation of `kind` working in `folder`
  *   recordEvent(kind, ev, folder)  the same for a conversation's event, when it is a message the user typed
  *   list(kind, folder)          Promise of the texts a page of `kind` in `folder` goes through, oldest first
@@ -50,6 +52,8 @@ const MAX = Object.freeze({ claude: 200, opencode: 100, codex: 100 });
 const SHOWN = 100;
 const MAX_TEXT = 20000;
 const FLUSH_MS = 60000;
+/* How long the messages of a write are put back into a list read without them. */
+const SENT_MS = 30000;
 /* OpenCode keeps its last 50 prompts; at most TAIL bytes of the end of its file are read. */
 const OPENCODE_KEPT = 50;
 const TAIL = 256 * 1024;
@@ -134,8 +138,10 @@ function ownWords(ev) {
   } catch (_) { return ''; }
 }
 
-function createPromptRecall({ memo = null, file = openCodeFile(), timers = { setTimeout, clearTimeout }, flushMs = FLUSH_MS } = {}) {
+function createPromptRecall({ memo = null, file = openCodeFile(), timers = { setTimeout, clearTimeout }, flushMs = FLUSH_MS, now = Date.now } = {}) {
   const pending = { claude: [], opencode: [], codex: [] };
+  /* The messages of each kind written in the last SENT_MS, and when the last of those writes was. */
+  const sent = { claude: { entries: [], at: 0 }, opencode: { entries: [], at: 0 }, codex: { entries: [], at: 0 } };
   let timer = null;
   let written = 0;
   /* VS Code's global state holds a value written at once, and stores it in the background. */
@@ -166,7 +172,16 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
     write(old, undefined);
     return next;
   };
-  const read = (kind) => adopt(kind) || stored(kind);
+  /* The stored list with the messages written here in the last SENT_MS that it does not hold put after it; once it holds
+     them all, or SENT_MS has gone by, it is taken as it is. */
+  const read = (kind) => {
+    const held = adopt(kind) || stored(kind);
+    const s = sent[kind];
+    if (!s.entries.length) return held;
+    const missing = now() - s.at <= SENT_MS ? s.entries.filter((e) => !held.some((x) => same(kind, x, e))) : [];
+    if (!missing.length) { sent[kind] = { entries: [], at: 0 }; return held; }
+    return missing.reduce((l, e) => withEntry(kind, l, e), held);
+  };
   const all = (kind) => pending[kind].reduce((l, e) => withEntry(kind, l, e), read(kind));
 
   /* OpenCode's prompt history as last read, read again only when the file changed. */
@@ -203,6 +218,7 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
       if (!pending[kind].length) continue;
       const before = read(kind);
       const next = pending[kind].reduce((l, e) => withEntry(kind, l, e), before);
+      sent[kind] = { entries: [...sent[kind].entries, ...pending[kind]], at: now() };
       pending[kind] = [];
       if (!memo || typeof memo.update !== 'function' || JSON.stringify(next) === JSON.stringify(before)) continue;
       writes.push(write(KEYS[kind], next));
@@ -237,4 +253,4 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
   };
 }
 
-module.exports = { createPromptRecall, openCodeFile, openCodePrompts, promptOf, withEntry, typed, ownWords, KEYS, OLD_KEYS, MAX, SHOWN, FLUSH_MS, OPENCODE_KEPT, TAIL };
+module.exports = { createPromptRecall, openCodeFile, openCodePrompts, promptOf, withEntry, typed, ownWords, KEYS, OLD_KEYS, MAX, SHOWN, FLUSH_MS, SENT_MS, OPENCODE_KEPT, TAIL };

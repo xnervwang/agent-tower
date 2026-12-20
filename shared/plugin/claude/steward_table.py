@@ -134,6 +134,18 @@ def allowed(key):
     return bool(p) and p[0] in OTHER_SOURCES
 
 
+# The other agents whose supervisors ask with steward-relay.py from a shell tool, as Claude Code's do, and have no
+# supervise_* tools (src/supervisors/keys.js SCRIPT_SOURCES).
+SCRIPT_SOURCES = ("antigravity",)
+
+
+def uses_tools(key):
+    """Whether supervisor `key` asks with the supervise_* tools: another agent's, other than those of SCRIPT_SOURCES
+    (src/supervisors/keys.js usesTools)."""
+    p = parse(key)
+    return bool(p) and p[0] != CLAUDE and p[0] not in SCRIPT_SOURCES
+
+
 def managed_id(x):
     p = parse(x)
     if not p:

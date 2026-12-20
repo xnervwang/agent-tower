@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/claude-command-cap.js');
 const PM = require('../../media/claude-permission-mode.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CAP_CSS = fs.readFileSync(path.join(MEDIA, 'claude-command-cap.css'), 'utf8');
 
 /* An element with what the scripts read of one: its class, hidden, its place on the page, its children. */

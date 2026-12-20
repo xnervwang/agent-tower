@@ -56,6 +56,14 @@
  * background or stopped), `lastActiveMs`, `unseen` (a reply nobody has read, src/host/codex-map.js) and `source`
  * ('codex', for opening it in a tab).
  *
+ * Agent Tower's scheduled tasks that send their prompt to the conversation (`schedules`, from the core through
+ * src/host/scheduled-page.js mapPart, shaped by src/scheduled-tasks/page.js) are in the map only when it has some, every
+ * agent's conversation alike, and a task alone shows the map as a scheduled prompt does. Each is { key, kind:
+ * 'schedule', id (the task's), name, revision, dot ('timer' while it will run, 'failed' once the scheduler paused it,
+ * else 'idle'), status { text, tone }, next { text, zone, local, localZone }, last { text, tone, why, ago } or null,
+ * actions (its card's buttons: run, pause or resume, edit, remove), off (why each that cannot be used now cannot),
+ * readOnly }.
+ *
  * A wake-up is { key, kind: 'wakeup', id (the conversation's), prompt, everyMinutes, nextMs (0 while paused), expiresMs,
  * paused }. The goal is { key: 'goal', kind: 'goal', status, objective, tokensUsed, tokenBudget (0 without a budget),
  * timeUsedSeconds, updatedAt (epoch milliseconds, when Codex last counted the time), actions }: `status` is Codex's,
@@ -96,6 +104,13 @@ const MAX_NAME = 200;
 const MAX_TEXT = 10000;
 /* The most of the end of a background command's output that its details show. */
 const MAX_OUTPUT_TAIL = 64 * 1024;
+/* A scheduled task's id, the buttons its card can have, its dots and the tones of its words (src/scheduled-tasks/
+   page.js). */
+const TASK_ID = /^[0-9a-f]{12}$/;
+const SCHEDULE_ACTIONS = Object.freeze(['run', 'pause', 'resume', 'edit', 'remove']);
+const SCHEDULE_DOTS = Object.freeze(['timer', 'idle', 'failed']);
+const TONES = Object.freeze(['ok', 'busy', 'warn', 'bad']);
+const MAX_WORDS = 300;
 
 const num = (v) => {
   const n = Number(v);
@@ -195,6 +210,30 @@ function wakeupsOf(list) {
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+/* The map's scheduled tasks for the core's, in the order given, each once, with only what its card shows. */
+function schedulesOf(list) {
+  const out = [];
+  const seen = new Set();
+  const tone = (v) => (TONES.includes(v) ? v : 'ok');
+  for (const x of objects(list)) {
+    const id = typeof x.id === 'string' && TASK_ID.test(x.id) ? x.id : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const st = x.status && typeof x.status === 'object' ? x.status : {};
+    const nx = x.next && typeof x.next === 'object' ? x.next : {};
+    const ls = x.last && typeof x.last === 'object' ? x.last : null;
+    const actions = (Array.isArray(x.actions) ? x.actions : []).filter((a, i, all) => SCHEDULE_ACTIONS.includes(a) && all.indexOf(a) === i);
+    const off = {};
+    if (x.off && typeof x.off === 'object') for (const a of actions) if (typeof x.off[a] === 'string' && x.off[a]) off[a] = str(x.off[a], MAX_WORDS);
+    out.push({ key: `schedule:${id}`, kind: 'schedule', id, name: str(x.name, MAX_NAME) || 'Untitled task', revision: num(x.revision),
+      dot: SCHEDULE_DOTS.includes(x.dot) ? x.dot : 'idle', status: { text: str(st.text, MAX_WORDS), tone: tone(st.tone) },
+      next: { text: str(nx.text, MAX_NAME), zone: str(nx.zone, MAX_NAME), local: str(nx.local, MAX_NAME), localZone: str(nx.localZone, MAX_NAME) },
+      last: ls ? { text: str(ls.text, MAX_NAME), tone: tone(ls.tone), why: str(ls.why, MAX_WORDS), ago: str(ls.ago, 40) } : null,
+      actions, off, readOnly: str(x.readOnly, MAX_WORDS) });
+  }
+  return out;
+}
+
 /*
  * `snapshot` is the session manager's snapshot of the conversation, or null when it is not open, with `asks: true`
  * when its plan asks a question that makes its dot red (src/host/plan-asks.js); `found` the last
@@ -202,10 +241,10 @@ function wakeupsOf(list) {
  * codexExec: [{ pid, command, startedAt }] }, or the detached list alone. `signals` is whether processes can be stopped
  * by signal on this system; `engine` true when the conversation's engine stops its work instead (src/host/codex-map.js),
  * or the table of the kinds it stops itself (BACKGROUND_STOPS).
- * `goal` is the conversation's Goal or null, `wakeups` its WakeUps. NO_MAP when there is no conversation or nothing of
- * it runs, is set or has a goal.
+ * `goal` is the conversation's Goal or null, `wakeups` its WakeUps, `schedules` the scheduled tasks that send to it.
+ * NO_MAP when there is no conversation or nothing of it runs, is set or has a goal.
  */
-function mapOf(snapshot, found, { signals = false, engine = false, goal = null, wakeups = [], subagents: listed = null } = {}) {
+function mapOf(snapshot, found, { signals = false, engine = false, goal = null, wakeups = [], subagents: listed = null, schedules = [] } = {}) {
   if (!snapshot || typeof snapshot !== 'object') return NO_MAP;
   const stops = { signals, engine };
   const own = objects(snapshot.background);
@@ -246,8 +285,9 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
     ...own.filter((b) => b.kind === 'session').map((b) => sessionOf(b, stops, false))].sort(order);
   const scheduled = scheduledOf(snapshot.scheduled);
   const timers = wakeupsOf(wakeups);
+  const tasks = schedulesOf(schedules);
   const target = goalOf(goal);
-  if (![background, subagents, detached, runs, execs, claudeWorkers, claudeBg, workers, sessions, scheduled, timers].some((l) => l.length) && !target) return NO_MAP;
+  if (![background, subagents, detached, runs, execs, claudeWorkers, claudeBg, workers, sessions, scheduled, timers, tasks].some((l) => l.length) && !target) return NO_MAP;
   const me = { title: str(snapshot.title, MAX_NAME), dot: dotOf(snapshot.activity, snapshot.asks) };
   const map = { type: TYPE, shown: true, me, background, detached, runs, subagents };
   if (execs.length) map.codexExec = execs;
@@ -257,6 +297,7 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
   if (sessions.length) map.sessions = sessions;
   if (scheduled.length) map.scheduled = scheduled;
   if (timers.length) map.wakeups = timers;
+  if (tasks.length) map.schedules = tasks;
   if (target) map.goal = target;
   return map;
 }
@@ -276,7 +317,7 @@ function find(map, key) {
   if (!map || typeof key !== 'string' || !key) return null;
   if (map.goal && map.goal.key === key) return map.goal;
   for (const list of [map.background, map.detached, map.runs, map.subagents, map.codexExec, map.claudeWorkers, map.claudeBg, map.workers, map.sessions,
-    map.scheduled, map.wakeups]) {
+    map.scheduled, map.wakeups, map.schedules]) {
     const e = Array.isArray(list) ? list.find((x) => x && x.key === key) : null;
     if (e) return e;
   }
@@ -317,4 +358,5 @@ function taskOutputOf(map, key, { read = tailOf, max = MAX_OUTPUT_TAIL } = {}) {
   return { type: 'taskOutput', key: k, output: got.text, totalBytes: size, truncated: size > num(got.read) };
 }
 
-module.exports = { mapOf, NO_MAP, stopOf, find, taskOutputOf, tailOf, MAX_OUTPUT_TAIL, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, SUBAGENT_STOPS, GOAL_ACTIONS, TYPE };
+module.exports = { mapOf, NO_MAP, stopOf, find, taskOutputOf, tailOf, MAX_OUTPUT_TAIL, STOP_BY_KIND, ENGINE_STOPS, BACKGROUND_STOPS, REPORTED_STOPS, SUBAGENT_STOPS, GOAL_ACTIONS,
+  SCHEDULE_ACTIONS, TYPE };

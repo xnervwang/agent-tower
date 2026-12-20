@@ -19,13 +19,14 @@ const fs = require('fs');
 const path = require('path');
 const { at: pageAt, ORDER } = require('./page-order');
 const SB = require('../../media/claude-shell-box.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
-const CHAT_JS = read('chat.js');
+const CHAT = chatText.style();
+const CHAT_JS = chatText.script();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -142,11 +143,12 @@ test('a command takes one row when it is one line of 40 characters at most, as t
 
 test('the page loads claude-shell-box.js before chat.js, and chat.js marks a shell call\'s command row with it', () => {
   assert.ok(pageAt('claude-shell-box.js') >= 0 && pageAt('claude-shell-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeShellBox');
-  const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeShellBox'));
+  assert.match(CHAT_JS, /function shellRefused\(item\) \{\n\s*return window\.ClaudeShellBox\.refused\(item\);/, "claude-chat.js's hook, a Claude Code page's alone");
+  const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeShellBox') && !l.includes('return window.ClaudeShellBox.refused(item);'));
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
   const line = lines[0].trim();
   assert.match(line, /^if \(window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on every agent\'s page, the input row\'s `one-row`');
-  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
+  assert.match(line, /ccShell && !blocked && !\(!!refusedOf && refusedOf\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
     'for a shell call\'s row, not one auto mode refused, nor on a Claude Code page one a hook, a rule or Don\'t ask mode refused, from the command it shows');
   const at = CHAT_JS.indexOf(lines[0]);
   assert.ok(at > CHAT_JS.indexOf('const blocked = CL ? CL.blockOf(item) : null;') && at > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'), 'after the row knows whether it is a shell call\'s and whether auto mode refused it');

@@ -15,9 +15,10 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 test('the list of your messages is 280 pixels wide, a row of at most 44 characters', () => {
@@ -35,10 +36,10 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
     ['rule', 'Context compacted 14:05', 'u2'], ['bookmark', 'Why it failed', undefined], ['user', 'second', undefined], ['rule', 'Context compacted 14:09', '']]);
   assert.deepEqual(C.outlineRows(items, new Set(['t1'])).map((r) => [r.kind, r.label]), [['user', 'first'], ['compaction', 'Compacted'],
     ['compaction', 'Compacting…'], ['bookmark', 'Why it failed'], ['user', 'second'], ['compaction', 'Compacted']], 'other agents as before');
-  const JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const JS = chatText.script();
   assert.match(JS, /LOOK === 'codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
   assert.match(JS, /if \(row\.classList\.contains\('outline-rule'\)\) \{\n\s*if \(row\.dataset\.target\) jumpTo\(nodes\.get\(row\.dataset\.target\)\);\n\s*else \{ scrollEnd\(\);/);
-  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', LOOK === 'panel' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
+  assert.match(JS, /const markTip = hook\('markTip'\);\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', markTip \? markTip\(false\) : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*const cxMore = hook\('replyMore'\);\n\s*if \(cxMore\) cxMore\(host\);/,
     'a Codex reply has Bookmark too');
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });
@@ -69,7 +70,7 @@ test('on Codex\'s page the rail\'s buttons and its list rows show their hover te
   assert.deepEqual(C.railRowTip('10:02', 'short one'), [['cx-tip-sub', '10:02'], ['cx-tip-main', 'short one']]);
   const long = C.railRowTip('10:02', 'x'.repeat(300))[1][1];
   assert.equal(long, 'x'.repeat(220), 'the first 220 characters, with no ellipsis after them');
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   const part = PAGE.slice(PAGE.indexOf("if (LOOK === 'codex') {\n    let tipBox = null"), PAGE.indexOf("outlineList.addEventListener('scroll', hideTip);"));
   assert.ok(part.length > 0, 'the page has that part');
   assert.match(part, /b\.removeAttribute\('title'\);\n\s+b\.setAttribute\('aria-label', C\.CODEX_RAIL_WORDS\[id\]\);/, 'no title of the browser\'s own');

@@ -7,5 +7,5 @@ module.exports = {
   order: 590,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, ext, check, shot, until, sleep, frameWith, w, p, chatUris }) => require('../lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris }),
+  run: ({ page, call, ext, check, shot, until, sleep, frameWith, w, p, chatUris, root }) => require('../lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, root }),
 };

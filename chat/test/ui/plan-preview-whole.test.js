@@ -11,9 +11,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CHAT = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 const TAB = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8'));
 const LIFT = 'body.plan-preview .plan-md';
 

@@ -18,9 +18,10 @@ const OL = require('../../media/claude-out-lines.js');
 const CD = require('../../media/claude-card-diff.js');
 const { OUTPUTS } = require('../../../test/vscode/chat/helper/stand-in-turns/claude-call-outputs.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-diff.css'), 'utf8');
 const LINES = OUTPUTS.diff.output.split('\n');
 

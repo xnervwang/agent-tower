@@ -29,10 +29,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 const OWN = read('media', 'codex-chrome.js');
 
@@ -130,9 +131,8 @@ test('codex-chrome.css: with the line under the row, the information, Focus view
   assert.equal(value(rule(CHROME, `${LINE} .model-pill`), 'max-width'), 'max-content', 'never wider than its name');
 });
 
-test('codex-chrome.css: IDE context drops its words in a row no wider than 325px, and the approval mode and Plan drop theirs at 440px', () => {
-  const ide = 'body.cx-chrome #tools #ideCtx > span:not(.codicon)';
-  assert.equal(value(rule(atRules(CHROME, '@container tools (max-width: 325px)'), ide), 'display'), 'none', 'IDE context at 325px');
+test('codex-chrome.css: the approval mode and Plan drop their words at 440px, and IDE context by no width of the row', () => {
+  assert.doesNotMatch(CHROME, /@container tools \(max-width: \d+px\) \{\n\s*body\.cx-chrome #tools #ideCtx/, 'IDE context\'s words by the room Codex\'s footer would leave them (codex-chrome.js footerFits)');
   const at440 = atRules(CHROME, '@container tools (max-width: 440px)');
   assert.equal(value(rule(at440, 'body.cx-chrome #tools #planToggle > span:not(.codicon)'), 'display'), 'none', 'Plan at 440px');
   assert.equal(value(rule(at440, 'body.cx-chrome #tools .cx-mode .cx-mode-words'), 'display'), 'none', 'the approval mode at 440px');
@@ -176,7 +176,7 @@ test('codex-chrome.css: the agent map\'s pill on a line of its own over the mode
 });
 
 test('codex-chrome.js: outside the narrow box, the row is laid out again from no marks (no words given up, no line under it) whenever its width or its parts change', () => {
-  assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
+  assert.match(OWN, /const was = row\.dataset\.cxIcons \|\| '';\n\s*mark\(\[\]\);\n\s*markLine\(false\);\n(\s*(\/\*|\*|[A-Za-z(]).*\n)*?\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) \{\n\s*mark\(footerFits\(\) \? \[\] : \['ide'\]\);\n\s*const fit = window\.ComposerFit;\n\s*if \(\(row\.dataset\.cxIcons \|\| ''\) !== was && fit && typeof fit\.fitNow === 'function'\) fit\.fitNow\(\);\n\s*return;\n\s*\}/, 'from none; in the narrow box only IDE context\'s words, by the room Codex\'s footer would leave them, composer-fit.js laying the lines out after them where they changed');
   assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : keep\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/,
     'the line and the words from rowLayout');
   assert.match(OWN, /if \(oneLine && Number\(c\.order\) === 0\) \{/, 'what is left in the row on its one line');

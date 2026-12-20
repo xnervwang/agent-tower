@@ -114,9 +114,9 @@ const TAB_IN_FRONT = `${brand.prefix}.codexTabInFront`;
 const COMPOSER_FOCUS = `${brand.prefix}.codexComposerFocus`;
 /* The chat sidebar shows a Codex conversation. */
 const SIDEBAR_CODEX = `${brand.prefix}.sidebarCodex`;
-/* The engine ids agentTower.chat.commentCodeLens can name, those package.json declares (src/engines/registry.js
-   settingsDeclared), each with the agent name the TODO link shows; the setting's only other value is `off`. */
-const LENS_AGENTS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.settingsDeclared).map((d) => [d.id, d.label])));
+/* The engine ids agentTower.chat.commentCodeLens can name (src/engines/registry.js commentLens), each with the agent
+   name the TODO link shows; the setting's only other value is `off`. */
+const LENS_AGENTS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.commentLens).map((d) => [d.id, d.label])));
 const LENS_SETTING = 'commentCodeLens';
 const LENS_DEFAULT = 'codex';
 const lensTitle = (engine) => `Implement with ${LENS_AGENTS[engine] || LENS_AGENTS[LENS_DEFAULT]}`;

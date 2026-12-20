@@ -14,6 +14,7 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const FF = require('../../media/focus-folds.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const read = (id, path, at) => ({ id, kind: 'tool', turn: 't1', name: 'Read', state: 'done', file: { path }, at, doneAt: at + 1000, callFigures: `ctx ${at / 1000}% · stand-in-1` });
 const bash = (id, at, extra = {}) => ({ id, kind: 'tool', turn: 't1', name: 'Bash', state: 'done', at, doneAt: at + 2000, callFigures: `ctx ${at / 1000}% · stand-in-1`, ...extra });
@@ -246,7 +247,7 @@ test('without the hooks rows() draws as before: no time line in the row', () => 
 const fs = require('fs');
 const path = require('path');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(MEDIA, 'focus-folds.css'), 'utf8');
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const FILES = require('../../src/ui/page-files.js');
@@ -258,8 +259,8 @@ test('the page loads the folds after focus-view.js and before chat.js, their she
   assert.ok(at('focus-folds.css') > at('chat.css'), 'focus-folds.css after chat.css');
 });
 
-test("chat.js takes the folds in on the pages FOLD_PAGES names, and on the others keeps its runs of calls", () => {
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[[^\]]*\]\);\n\s*const FF = FOLD_PAGES\.has\(AGENT\) && window\.FocusFolds \? window\.FocusFolds : null;/);
+test("chat.js takes the folds in on the pages of the panel look, and on a Codex page keeps its runs of calls", () => {
+  assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/);
   assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;/, 'every thought folds away there');
   assert.match(PAGE, /FF \? FF\.lines\(items, out, \{ busy: !!head && head\.status !== 'idle', thoughtMs: foldThoughtMs \}\) : P\.focusLines\(items, out\)/, 'one fold for every step between two kept rows');
   assert.match(PAGE, /\(e\.item\.kind === 'reasoning' && \(!!FF \|\| !P\.thoughtSaid\(e\.item\)\)\)/, 'a thought is hidden from its first drawing there');

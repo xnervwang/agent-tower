@@ -1,0 +1,12 @@
+{
+  "id": "antigravity-work-plan",
+  "what": "Antigravity's work plan plugin, agent-work-plan in Antigravity's plugins folder: installed at start, what the token mode gives it, with agentTower.chat.tellAntigravityYourTimeZone in Custom",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.tellAntigravityYourTimeZone"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test has no Antigravity stand-in yet: every window installs the plugin into its home's Antigravity folder as it starts, and version-side-by-side and version-side-by-side-builds watch that copy and config.json, but no step runs an Antigravity conversation on it. chat/test/host/antigravity-work-plan.test.js covers installing it, what the token mode and agentTower.chat.tellAntigravityYourTimeZone write into its config.json, the notice for that setting outside Custom and a newer build's copy left in place; test/parts/96mb-antigravity-plugin-install.js covers the engine's methods and two builds installing in turn."
+}

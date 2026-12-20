@@ -21,9 +21,10 @@ const S = require('../../media/claude-card-states.js');
 const RailOver = require('../../media/rail-over.js');
 const Room = require('../../media/claude-ask-room.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const resetDock = () => require('../../media/reset-dock.js');
 
 /* ---------- the states of the request cards across a reset ---------- */
@@ -248,7 +249,8 @@ test('once the view is drawn the rail is measured again; with no rail or states 
 
 const rect = (top, height) => ({ top, height, bottom: top + height });
 function railStage() {
-  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
+  /* The bar at the window's foot, far under the rail. */
+  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(800, 60) }, status: { id: 'status' } };
   const style = new Map();
   ids.middle = { id: 'middle', getBoundingClientRect: () => rect(60, 800) };
   ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, classList: classes(), getBoundingClientRect: () => rect(300, 166),

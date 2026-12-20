@@ -17,16 +17,19 @@ const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FL = require('../../media/claude-file-name-link.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const T = 1700000000000;
 const rule = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return SHEET.slice(i, SHEET.indexOf('}', i)); };
 
 test('a call row\'s head has no hover on a Claude Code page, set after every title the row gives it', () => {
   const titles = [...PAGE.matchAll(/entry\.head\.title = /g)].map((m) => m.index);
-  const gone = PAGE.indexOf("if (AGENT === 'Claude Code') entry.head.removeAttribute('title');");
+  const gone = PAGE.indexOf("if (headNoTip) headNoTip(entry);");
+  assert.match(PAGE, /const headNoTip = hook\('headNoTip'\);\n\s*if \(headNoTip\) headNoTip\(entry\);/);
+  assert.match(PAGE, /function headNoTip\(entry\) \{\n\s*entry\.head\.removeAttribute\('title'\);/, "claude-chat.js's hook, which a Claude Code page alone has");
   assert.ok(gone > 0, 'the head\'s title removed on a Claude Code page');
   const inRow = titles.filter((i) => i > PAGE.indexOf("if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt'") - 1 && i < gone + 2000);
   assert.ok(inRow.length >= 5 && inRow.every((i) => i < gone), 'after the titles the call\'s row sets');
@@ -73,6 +76,6 @@ test('Open diff shows while the pointer is anywhere on a Claude Code row, and ev
   assert.match(edge, /border-color: var\(--cc-well-border\);/);
   const look = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
   assert.match(look, /body\[data-look="panel"\]\.vscode-light \{\n\s*--cc-well-border: var\(--at-hairline\);/, 'a light theme\'s well edge is the hairline');
-  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /--at-hairline: color-mix\(in srgb, var\(--at-fg\) 11%, transparent\);/, 'the text colour at 11%');
 });

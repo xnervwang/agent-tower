@@ -10,6 +10,10 @@
  * of the channels starts agy again once no turn runs. ctx.dataDir keeps the model list agy last gave; ctx.home, for
  * the checks, is the home folder agy and its data folder (~/.gemini/antigravity-cli) are looked for under.
  *
+ * In the conversation host, ctx.inConversation and ctx.windowOfConversation go to the engine core: a start of agy made
+ * for a conversation reads the channels and environment of the window it is in, and the log names that window
+ * (chat/src/antigravity/handle.js). One agy still runs every conversation of the host.
+ *
  * agy signs in with `agy acp --login` in a terminal, which works over SSH too. Its conversation ids are UUIDs of
  * version 4, the shape of Claude Code's, so owns() goes by what agy listed and what it keeps on disk, never by the
  * shape.
@@ -21,6 +25,8 @@ function createEngine(ctx = {}) {
   const ag = mod.createAntigravity({
     channels: typeof ctx.channels === 'function' ? () => ctx.channels() : undefined,
     baseEnv: () => ctx.env || process.env,
+    inConversation: typeof ctx.inConversation === 'function' ? (id, fn) => ctx.inConversation(id, fn) : undefined,
+    windowOfConversation: typeof ctx.windowOfConversation === 'function' ? (id) => ctx.windowOfConversation(id) : undefined,
     root: ctx.dataDir,
     home: ctx.home || os.homedir(),
     spawn: typeof ctx.spawn === 'function' ? ctx.spawn : undefined,
@@ -44,6 +50,9 @@ function createEngine(ctx = {}) {
     /* One agy runs every conversation of a host, and a host that runs one of its own cannot take another on (adopt()),
        as with OpenCode (src/agent-host/host.js leavesNow()). */
     sharedProgram: true,
+    /* The engine's own call a window reaches through the conversation host (src/engines/contract.js): Show Status's
+       lines about agy (src/engine-status.js). */
+    remoteCalls: ['statusRows'],
     loginArgs: ['acp', '--login'],
     program: async () => {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }

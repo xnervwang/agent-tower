@@ -16,9 +16,10 @@ const path = require('path');
 const R = require('../../media/rewind-list.js');
 const C = require('../../media/composer.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The page loads as a script, which a second declaration of a name of its would stop. */
 require('../../media/chat.js');
 
@@ -228,9 +229,9 @@ test('an OpenCode page makes its own list, reading its messages as a Claude Code
     'loaded after the marks it draws, before claude-extras.js and chat.js');
 });
 
-/* The block of the page's OpenCode commands (pageCommands). */
+/* The block of the page's commands of an ACP program's page, an OpenCode one's among them (pageCommands). */
 const BLOCK = (() => {
-  const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
+  const i = PAGE.indexOf("    if (CAPS.has('acpCommands')) {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
   return i < 0 ? '' : PAGE.slice(i, PAGE.indexOf('\n    }\n', i));
 })();
 

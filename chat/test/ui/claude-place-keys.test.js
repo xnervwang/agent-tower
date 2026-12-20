@@ -18,10 +18,11 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { rulesOf, of: ofRules, specificity, compare } = require('./css-rules');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const RULES = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8'));
-const CHAT_RULES = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
+const CHAT_RULES = rulesOf(chatText.style());
 const of = (selector, rules = RULES) => ofRules(rules, selector);
 /* The place in the sheet of the last rule for `selector`, -1 for none. */
 const at = (selector) => RULES.map((r) => r.selector).lastIndexOf(selector);

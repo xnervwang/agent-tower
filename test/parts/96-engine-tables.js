@@ -52,12 +52,12 @@ module.exports = async ({ eq, root, tmp }) => {
     'the reopened tabs are named for Claude Code or Codex, as their own extensions word it, and as conversation tabs for any other');
     const splash = R('chat', 'src', 'ui', 'opening-splash.js');
     eq([splash.AGENT_NAMES, ...[...FOUR, 'nope'].map((e) => [splash.nameLine(e, 'T'), (/data-engine="([^"]*)"/.exec(splash.markup({ engine: e })) || [])[1]])],
-      [{ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' }, ['OpenCode · T', 'opencode'], ['Claude Code · T', 'claude'], ['Codex · T', 'codex'],
-        ['Agent Tower · T', ''], ['Agent Tower · T', '']],
-      "the opening block names the three agents with a page of their own, and Agent Tower for any other");
+      [{ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }, ['OpenCode · T', 'opencode'], ['Claude Code · T', 'claude'], ['Codex · T', 'codex'],
+        ['Antigravity · T', 'antigravity'], ['Agent Tower · T', '']],
+      "the opening block names the four agents, each with a page of its own, and Agent Tower for any other");
     const vm = R('chat', 'src', 'ui', 'view-model.js');
-    eq([...FOUR, 'nope'].map((e) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: e }).engine), ['opencode', 'claude', 'codex', 'opencode', 'opencode'],
-      "a page's state takes the agent of a page of its own; an Antigravity page is drawn as OpenCode's, and so is one of an agent not known");
+    eq([...FOUR, 'nope'].map((e) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: e }).engine), ['opencode', 'claude', 'codex', 'antigravity', 'opencode'],
+      "a page's state takes the agent of a page of its own, Antigravity's too; one of an agent not known is drawn as OpenCode's");
     const { notOffered } = R('chat', 'src', 'host', 'set-model.js');
     eq([...FOUR, 'nope'].map((e) => notOffered(e, 'm', []).split(' ')[0]), ['OpenCode', 'Claude', 'Codex', 'Antigravity', 'This'],
       "a refused model change names the conversation's agent, and none for an agent not known");
@@ -85,20 +85,24 @@ module.exports = async ({ eq, root, tmp }) => {
       ['opencode', 'opencode', 'claude', 'codex', 'antigravity', '', ''], 'the engine of each source id, OpenCode under either of its ids');
     const ne = R('chat', 'src', 'host', 'new-engine.js');
     eq([ne.ORDER, [...FOUR, 'nope'].map(ne.sourceOf), ['opencode', 'opencode-plus', 'claude-code', 'codex', 'antigravity', 'nope'].map(ne.engineOfSource)],
-      [['claude', 'codex', 'opencode'], ['opencode', 'claude-code', 'codex', '', ''], ['opencode', 'opencode', 'claude', 'codex', '', '']],
-      'a new conversation starts with Claude Code, Codex or OpenCode, in that order, each under its source id; Antigravity is not offered');
+      [['claude', 'codex', 'antigravity', 'opencode'], ['opencode', 'claude-code', 'codex', 'antigravity', ''], ['opencode', 'opencode', 'claude', 'codex', 'antigravity', '']],
+      'a new conversation starts with Claude Code, Codex, Antigravity or OpenCode, in that order, each under its source id');
     const keys = R('src', 'supervisors', 'keys.js');
     eq([keys.CLAUDE, keys.OTHER_SOURCES, sorted(keys.LABELS)],
-      ['claude-code', ['codex', 'opencode', 'opencode-plus', 'antigravity'], sorted({ codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', 'opencode-plus': 'OpenCode' })],
+      ['claude-code', ['codex', 'antigravity', 'opencode', 'opencode-plus'], sorted({ codex: 'Codex', antigravity: 'Antigravity', opencode: 'OpenCode', 'opencode-plus': 'OpenCode' })],
       "the supervisors' keys: Claude Code's are its session ids alone, the other agents' are keyed by source id, each with its name");
     const { NEW_ORDER } = R('src', 'session-list.js');
-    eq(NEW_ORDER, ['claude-code', 'codex', 'opencode', 'opencode-plus'], "the New bar's agents, by source id");
+    eq(NEW_ORDER, ['claude-code', 'codex', 'antigravity', 'opencode', 'opencode-plus'], "the New bar's agents, by source id");
     const es = R('chat', 'src', 'host', 'engine-source.js');
     const home = path.join(os.tmpdir(), 'h');
     eq(es.AGENTS.map((a) => [a.engine, a.id, a.label, a.planDir, a.home({}, home), a.home({ CLAUDE_CONFIG_DIR: '/c', CODEX_HOME: '/x' }, home)]),
       [['claude', 'claude-code', 'Claude Code', 'agent-work-plan-agent-tower', path.join(home, '.claude'), '/c'],
-        ['codex', 'codex', 'Codex', 'agent-work-plan-agent-tower', path.join(home, '.codex'), '/x']],
-      'the chat pages register a source of their own for Claude Code and Codex, each with its plans folder in its home');
+        ['codex', 'codex', 'Codex', 'agent-work-plan-agent-tower', path.join(home, '.codex'), '/x'],
+        ['antigravity', 'antigravity', 'Antigravity', 'agent-work-plan-agent-tower', path.join(home, '.gemini'), path.join(home, '.gemini')]],
+      'the chat pages register a source of their own for Claude Code, Codex and Antigravity, each with its plans folder in its home');
+    eq(es.AGENTS.map((a) => [a.engine, a.rename, a.remove, a.temporary]),
+      [['claude', undefined, undefined, undefined], ['codex', undefined, undefined, undefined], ['antigravity', false, false, false]],
+      "Antigravity's rows offer no Rename, no Delete and no temporary conversation, as agy can neither rename nor delete one; the others' offer all three");
     eq(es.AGENTS.find((a) => a.engine === 'codex').extension, 'openai.chatgpt', "the notice that Codex is missing points at OpenAI's extension");
     const { sessionOf } = R('src', 'session-list.js');
     const s = sessionOf({ sessionId: 'x1', title: 't', elsewhere: [...FOUR, 'nope'].map((e) => ({ kind: 'panel', label: e, official: e })) });
@@ -119,7 +123,7 @@ module.exports = async ({ eq, root, tmp }) => {
       "every agent's chat tab has the conversation's find bar; one that names no engine has none");
     const { byAgent } = R('chat', 'src', 'host', 'models.js');
     eq(byAgent(['antigravity/g', 'amazon-bedrock/m', 'codex/c', 'claude/o'].map((id) => ({ id }))).map((m) => m.id),
-      ['antigravity/g', 'claude/o', 'codex/c', 'amazon-bedrock/m'], "the model picker lists Claude Code's, Codex's and OpenCode's models in that order");
+      ['claude/o', 'codex/c', 'antigravity/g', 'amazon-bedrock/m'], "the model picker lists Claude Code's, Codex's, Antigravity's and OpenCode's models in that order");
   }
 
   /* ── Other tables by engine ── */

@@ -5,8 +5,9 @@
 'use strict';
 /*
  * Finds agy, the command line of Google Antigravity, whose `agy acp` the Antigravity engine runs: the program a channel
- * names, else the first agy on PATH, then ~/.local/bin/agy (where the install script puts it) and ~/.gemini/bin/agy
- * (where Antigravity's VS Code extension puts it). Each use looks again, so one installed meanwhile needs no reload.
+ * names, else the first agy on PATH, then on Windows %LOCALAPPDATA%\agy\bin\agy.exe (where Google's PowerShell installer
+ * puts it), then ~/.local/bin/agy (where the install script puts it) and ~/.gemini/bin/agy (where Antigravity's VS Code
+ * extension puts it). Each use looks again, so one installed meanwhile needs no reload.
  * When there is none it says so as the Codex engine does of codex (src/engines/codex/program-check.js): an EngineError
  * 'notFound' that says how to install agy or which setting names it.
  *
@@ -43,6 +44,7 @@ function unusable(p, platform) {
 function candidates({ env, platform, home }) {
   const name = platform === 'win32' ? 'agy.exe' : 'agy';
   const dirs = String(env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
+  if (platform === 'win32') dirs.push(path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'agy', 'bin'));
   dirs.push(path.join(home, '.local', 'bin'), path.join(home, '.gemini', 'bin'));
   const out = [];
   for (const d of dirs) { const p = path.join(d, name); if (!out.includes(p)) out.push(p); }
@@ -99,7 +101,8 @@ function findAgy(opts = {}) {
   for (const p of candidates({ env, platform, home })) {
     if (usable(p)) return { path: p, version: version(p, args) };
   }
-  throw new EngineError('notFound', `Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. ${INSTALL}`);
+  const where = platform === 'win32' ? 'on PATH, in %LOCALAPPDATA%\\agy\\bin, in ~/.local/bin or in ~/.gemini/bin' : 'on PATH, in ~/.local/bin or in ~/.gemini/bin';
+  throw new EngineError('notFound', `Antigravity is not installed: no agy program ${where}. ${INSTALL}`);
 }
 
 module.exports = { findAgy, candidates, createVersionReader, readVersion, parseVersion, INSTALL, SETTING };

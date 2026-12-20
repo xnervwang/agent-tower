@@ -23,6 +23,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const G = require(path.join(ROOT, 'media', 'claude-card-gap.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
 const P = require(path.join(ROOT, 'media', 'chat.js'));
+const chatText = require('./page-text');
 
 const CC = 'body[data-agent="Claude Code"]';
 const CARD = `${CC} #log > .permission:not(.settled)`;
@@ -163,7 +164,7 @@ test('any other grant names its rule', () => {
 });
 
 test('the answer draws "this tool" as a span of its own with its tooltip, in the answer\'s weight', () => {
-  const page = read('chat.js');
+  const page = chatText.script();
   const start = page.indexOf('function putGrant(entry, grant)');
   const body = page.slice(start, page.indexOf('\n  }\n', start));
   /* A piece that is not bold, the place or a count is a plain span with the piece's title. */

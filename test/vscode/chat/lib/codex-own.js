@@ -26,7 +26,8 @@ const os = require('os');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { REFRONT_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'host', 'plan-preview.js'));
-const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
+const { codexPage, dropStandIn, pngOf } = require('./cx-timeline-rows');
+const PA = require('./pointer-away');
 const ICONS = require('./cx-icons');
 
 const WAKEUP = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
@@ -115,7 +116,14 @@ function readPage() {
     files: [...c.querySelectorAll('.changes-files .changes-file')].map((f) => text(f)) }));
   const calls = [...document.querySelectorAll('#log .tool.tl:not(.other)')].filter(shown).map((r) => ({ name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')),
     photo: !!r.querySelector('.tool-head > .cx-photos svg') }));
-  const asides = [...document.querySelectorAll('#log details.aside > summary')].map((n) => text(n.querySelector('.label')));
+  /* Each aside's folded line: a hook's feedback's label; Agent Tower's notice, which every page draws as Agent Tower's
+     card (chat.js towerCard), its name and its line of what happened, and whether it is folded with that line shown. */
+  const asides = [...document.querySelectorAll('#log details.aside')].map((d) => {
+    const s = d.querySelector(':scope > summary');
+    if (!d.classList.contains('tower-notice')) return { label: text(s && s.querySelector('.label')) };
+    const words = s && s.querySelector('.tn-words');
+    return { name: text(s && s.querySelector('.tn-name')), words: text(words), folded: !d.open, lineShown: shown(words) };
+  });
   const wake = text(document.querySelector('#log .wake-badge'));
   const note = text(document.querySelector('#log .todo-note'));
   const req = [...document.querySelectorAll('.permission:not(.settled)')].filter(shown).pop();
@@ -401,6 +409,19 @@ const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filt
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  /* The pointer off the rows, and a press on the page away from the held reply's menu, on the page's left margin where
+     it has only the log or the body under the pointer (pointer-away.js): a fixed point near the log's top is under the
+     pin of the message being read (chat.css #pinned, over the log but not part of it) once the log is scrolled, and
+     the pin takes the pointer there, so neither the hover nor the press would reach the log. */
+  const pointerAway = (f) => PA.pointerAway(t.page, f, until);
+  const pressAway = async (f) => {
+    const frame = await f.frameElement().catch(() => null);
+    const box = frame && await frame.boundingBox().catch(() => null);
+    const size = box && await f.evaluate(() => [innerWidth, innerHeight]).catch(() => null);
+    const at = size && await f.evaluate(PA.quietPoint, PA.HEIGHTS.map((h) => [PA.MARGIN_X, Math.round(size[1] * h)])).catch(() => null);
+    if (at) await t.page.mouse.click(box.x + at[0] * box.width / size[0], box.y + at[1] * box.height / size[1]);
+    return !!at;
+  };
   /* The window asks once in a dialog over the whole window to trust the work plan's hooks in Codex, when the first
      Codex conversation starts; nothing here is about it, so it is answered with Cancel before a click, as another step
      that meets it does, and when the step ends, so that the next step's clicks reach their page. */
@@ -501,8 +522,10 @@ async function run(t) {
   await post(viewOf(now, false, image));
   const later = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length ? r : null; }, 10000);
   if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
-  check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Tower notice: The command `make serve`/.test(later.asides[1]),
-    "a hook's feedback and an Agent Tower notice are each one folded line", later.asides);
+  const [feedback, notice] = later.asides;
+  check(later.asides.length === 2 && !!feedback && /^Hook feedback: Stop hook: the lint still fails\.$/.test(feedback.label || '')
+    && !!notice && notice.name === 'Agent Tower notice' && /^The command `make serve` this conversation left running has ended\.$/.test(notice.words) && notice.folded && notice.lineShown,
+    "a hook's feedback is one folded line, and an Agent Tower notice is Agent Tower's card folded to its name over one line of what happened", later.asides);
   await pointerAway(chat);
   const hook = await chat.evaluate(hookLook);
   check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
@@ -533,7 +556,7 @@ async function run(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await pointerAway(chat);
   await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
-    expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small hook icon and "Hook feedback" under it; centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` this conversation left running has ended."; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
+    expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small hook icon and "Hook feedback" under it; then Agent Tower\'s notice, folded: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line, The command `make serve` this conversation left running has ended.; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
   const pressed = await pressInPage(t, chat, '3');
   const answered = pressed && await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
   check(!!answered, 'the key 3 answers the request with the third of its answers', answered || { pressed, page: await chat.evaluate(readPage) });
@@ -608,7 +631,7 @@ async function run(t) {
     const escaped = await shut();
     check(!!escaped && escaped.focus === 'dismiss', 'Esc on one of its options puts it away and gives the focus back to Dismiss', escaped || await chat.evaluate(heldLook));
     const open2 = await openNow();
-    await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+    await pressAway(chat);
     const pressed = open2 && await shut();
     check(!!pressed, 'a click elsewhere on the page puts it away', pressed || { open2, now: await chat.evaluate(heldLook) });
     const open3 = await openNow();

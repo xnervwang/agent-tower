@@ -16,11 +16,18 @@
  *             command in the Command Palette, and the chat sidebar's New Session) is temporary as one from the bar is:
  *             registered as temporary, its tab (the chat sidebar's New Session opens none) titled with the hourglass,
  *             and the hourglass off
- *             once it has started
+ *             once it has started. Codex takes every entry. The entries that pass the agent on as a value
+ *             (src/session-list.js takeTemporaryNext and create, chat/index.js newConversationId) are taken once
+ *             between Claude Code and OpenCode: New Session in the title bar and Ctrl+N by Claude Code, New Conversation
+ *             by OpenCode, whose agent it reads off the New bar; each takes its own command, and OpenCode the chat
+ *             sidebar's New Session, which Claude Code has none of. The session list's create with the hourglass on,
+ *             which New Session in the title bar runs, starts each agent's temporary conversation in `again`
  *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
- *             a day
+ *             a day. A Claude Code or Codex conversation renames itself by running retitle.py, as the stand-ins do, so
+ *             on a machine with no Python (python on Windows, python3 elsewhere) that rename is left out, said in a
+ *             note, and the conversation keeps its title for what follows
  *   restored  after VS Code quits and opens the folder again, every temporary conversation's tab is back, for each
  *             agent, with the hourglass before its title: the one in front, the ones behind it whose pages are not
  *             made yet, and any VS Code dropped, which the record of the window's chat tabs opens again; each is
@@ -28,6 +35,7 @@
  *             a minute after the start none has a countdown, a countdown line or a notification. Once those tabs are
  *             closed, each one's countdown of 10 minutes starts, with its line at the top of the Conversations list
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const sessionList = require('./session-list');
@@ -35,6 +43,14 @@ const sessionList = require('./session-list');
 const CORE_ID = 'xnervwang.agent-tower';
 const HOURGLASS = '\u23F3';
 const marked = (label) => typeof label === 'string' && label.startsWith(`${HOURGLASS} `);
+/* Whether this machine has the Python the stand-ins run retitle.py with (test/vscode/chat/helper/stand-in-turns/
+   tempmark-retitle.js, test/fake-codex/tempmark.js). */
+function havePython() {
+  try {
+    const r = cp.spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+    return r.status === 0 && /Python 3/.test(`${r.stdout || ''}${r.stderr || ''}`);
+  } catch (_) { return false; }
+}
 
 /* t: { check, shot, until, sleep, open } */
 async function run(t) {
@@ -110,8 +126,8 @@ async function run(t) {
 
     const AGENTS = [
       { key: 'claude', src: 'claude-code', label: 'Claude Code', quick: 'Reply with the single word ready', self: (title) => `[turn:tempmark-retitle] ${title}`,
-        own: 'agentTower.chat.newClaudeConversation', sidebar: false },
-      { key: 'codex', src: 'codex', label: 'Codex', quick: 'hello', self: (title) => `tempmark retitle ${title}`, own: 'agentTower.chat.newCodexConversation', sidebar: true },
+        own: 'agentTower.chat.newClaudeConversation', sidebar: false, python: true },
+      { key: 'codex', src: 'codex', label: 'Codex', quick: 'hello', self: (title) => `tempmark retitle ${title}`, own: 'agentTower.chat.newCodexConversation', sidebar: true, python: true },
       { key: 'opencode', src: 'opencode', label: '', quick: 'Say: ready', self: (title) => `Use the set_title tool to rename this conversation to ${title}.`,
         own: 'agentTower.chat.newOpenCodeConversation', sidebar: true },
     ];
@@ -122,6 +138,9 @@ async function run(t) {
        (chat/src/host/title-record.js). */
     const kept = {};
     const outside = {};
+    /* The title each kept conversation has once it renamed itself, or kept when it could not. */
+    const keptTitle = {};
+    const python = havePython();
 
     // again
     for (const A of AGENTS) {
@@ -167,9 +186,9 @@ async function run(t) {
       + ' if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preview: false }); return !!t;', id).catch(() => false); };
     const command = (name, arg) => call(`return !!(await vscode.commands.executeCommand(${JSON.stringify(name)}${arg === undefined ? '' : `, ${JSON.stringify(arg)}`}));`).catch((e) => String(e && e.message));
     const ENTRIES = [
-      { name: 'New Session in the Conversations title bar', where: 'tab', go: () => command('agentTower.newSession') },
-      { name: 'Ctrl+N on a chat page', where: 'tab', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
-      { name: 'New Conversation in the Command Palette', where: 'tab', go: () => command('agentTower.chat.newConversation') },
+      { name: 'New Session in the Conversations title bar', where: 'tab', only: (A) => A.key !== 'opencode', go: () => command('agentTower.newSession') },
+      { name: 'Ctrl+N on a chat page', where: 'tab', only: (A) => A.key !== 'opencode', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
+      { name: 'New Conversation in the Command Palette', where: 'tab', only: (A) => A.key !== 'claude', go: () => command('agentTower.chat.newConversation') },
       { name: "the agent's own New Conversation command", where: 'tab', go: (A) => command(A.own) },
       { name: "the chat sidebar's New Session", where: 'sidebar', only: (A) => A.sidebar, go: () => command('agentTower.chat.sidebarNewSession') },
     ];
@@ -201,11 +220,17 @@ async function run(t) {
       if (!id) continue;
       await front(id);
       const self = `${A.key} self title`;
-      const s = await sendWait(id, A.self(self), 40000);
-      const l1 = await labelWhen(id, (l) => marked(l) && l.includes(self), 20000);
-      console.log(`  note  temp-mark: ${A.label}: after renaming itself: ${JSON.stringify({ label: l1, title: s && s.title })}`);
-      check(marked(l1) && l1.includes(self) && (await isTemp(A.src, id)) === true,
-        `${A.label}: a temporary conversation that renames itself keeps the hourglass before its new title`, { label: l1, snap: await snap(id) });
+      if (A.python && !python) {
+        keptTitle[A.key] = ((await snap(id)) || {}).title || '';
+        console.log(`  note  temp-mark: ${A.label}: this machine has no Python to run retitle.py with, so the conversation does not rename itself here; it keeps ${JSON.stringify(keptTitle[A.key])}`);
+      } else {
+        keptTitle[A.key] = self;
+        const s = await sendWait(id, A.self(self), 40000);
+        const l1 = await labelWhen(id, (l) => marked(l) && l.includes(self), 20000);
+        console.log(`  note  temp-mark: ${A.label}: after renaming itself: ${JSON.stringify({ label: l1, title: s && s.title })}`);
+        check(marked(l1) && l1.includes(self) && (await isTemp(A.src, id)) === true,
+          `${A.label}: a temporary conversation that renames itself keeps the hourglass before its new title`, { label: l1, snap: await snap(id) });
+      }
       const third = await fromBar(A.label);
       const answered = third.id ? await sendWait(third.id, A.quick) : null;
       if (!third.id || !answered) { check(false, `${A.label}: a third temporary conversation, the one a supervisor will rename, answers`, third); continue; }
@@ -325,7 +350,7 @@ async function run(t) {
       for (const [, id] of ids) await h.close(id);
       const recs = await until(() => { const r = ids.map(([, id]) => tempRecord(id)); return r.every((x) => x && x.closedAt > 0) ? r : null; }, 15000, 300)
         || ids.map(([, id]) => tempRecord(id));
-      const titles = ids.map(([A, id]) => (id === kept[A.key] ? `${A.key} self title` : `${A.key} renamed outside`));
+      const titles = ids.map(([A, id]) => (id === kept[A.key] ? keptTitle[A.key] || `${A.key} self title` : `${A.key} renamed outside`));
       const linesClosed = (await until(async () => { const l = await countdownLines(); return titles.every((x) => l.some((y) => y.includes(`"${x}"`))) ? l : null; }, 15000, 300)) || await countdownLines();
       await h.away();
       console.log(`  note  temp-mark: once their tabs are closed: ${JSON.stringify({ recs, lines: linesClosed })}`);

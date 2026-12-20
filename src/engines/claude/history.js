@@ -1319,8 +1319,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
           if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
-        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply });
-        else if (b.type === 'tool_use') {
+        } else if (b.type === 'thinking') {
+          /* A thought with words in a record that holds words of the model's too stays in view with them, as a call
+             there does (besideWordsOf). */
+          const words = typeof b.thinking === 'string' ? b.thinking : '';
+          out.push({ type: 'reasoning', delta: words, at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply, ...(words ? beside : {}) });
+        } else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));

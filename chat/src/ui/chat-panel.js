@@ -106,6 +106,11 @@
  *              'mapAction' { key, action }, and the page gets 'mapAction' { key, action, ok } back, an error's message
  *              going to the user; onDidChange(fn) calls fn('work') when the work that left the agent changed, which is
  *              looked for again, and fn() when the goal, a wake-up or a subagent did
+ *   schedules  { schedules(), act(entry, action), onDidChange(fn) }: Agent Tower's scheduled tasks that send their prompt
+ *              to the conversation (src/host/scheduled-page.js mapPart), which the agent map lists (`schedules`, every
+ *              agent's alike). act() does a button of a task's card when the page sends 'mapAction' { key, action } for
+ *              one the card has and can use now, and the page gets 'mapAction' { key, action, ok } back; onDidChange(fn)
+ *              calls fn() when the tasks may differ, and the map is sent again
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -175,9 +180,9 @@
  * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
  * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
  * { message }) is called with them, and without the third argument for a denial with none; a Codex card's decline and
- * cancel carry them as well (CODEX_DENIALS). An OpenCode request is denied without them, its answer having no room for
- * them, and the words then go as the user's next message, which OpenCode holds behind the turn the denial ends
- * (DENY_NEXT_MESSAGE_ENGINES).
+ * cancel carry them as well (CODEX_DENIALS). An OpenCode or Antigravity request is denied without them, its answer
+ * having no room for them, and the words then go as the user's next message, which OpenCode holds behind the turn the
+ * denial ends and Antigravity takes into that turn (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -277,17 +282,19 @@ const MAX_PATHS = 200;
 const ENGINE_PAGES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, Object.freeze({ name: engineRegistry.labelOf(id), look: engineRegistry.byId(id).look })])));
 const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
-   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
-   next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
-   the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
-const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex']);
+   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's and Antigravity's
+   words go as the next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends
+   them itself once the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
+const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex', 'antigravity']);
 /* The answers of a Codex request that deny it besides Deny itself: Codex's decline and cancel (Deny and stop the turn),
    which carry the box's words as Deny does. */
 const CODEX_DENIALS = new Set(['decline', 'cancel']);
-/* Those whose answer only picks one of the options the agent offered, OpenCode's: the request is denied without the
-   words, and they are then sent as a message, which OpenCode holds while a turn runs until it is over
-   (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over. */
-const DENY_NEXT_MESSAGE_ENGINES = new Set(['opencode']);
+/* Those whose answer only picks one of the options the agent offered, OpenCode's and Antigravity's: the request is
+   denied without the words, and they are then sent as a message. OpenCode holds one sent while a turn runs until the
+   turn is over (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over;
+   Antigravity's engine sends it into the turn that runs (chat/src/antigravity/handle.js steer), so that the model reads
+   them in that turn. */
+const DENY_NEXT_MESSAGE_ENGINES = new Set(['opencode', 'antigravity']);
 const MAX_DENY_MESSAGE = 4000;
 /* The engines whose command an allow can change, and the tools whose command it changes (chat/media/claude-command-edit.js). */
 const EDIT_COMMAND_ENGINES = new Set(['claude']);
@@ -745,6 +752,16 @@ async function focusGroupOf(vscode, right) {
 function capsWordsOf(caps) {
   return Object.keys(caps || {}).filter((k) => caps[k] === true).join(' ');
 }
+/* The caps fields of a conversation of engine `engine` whose program speaks ACP (src/engines/registry.js acp), both
+   false for any other: acpRequests, its requests as ACP gives them (a write or an edit naming the file it changes, the
+   answers the agent's options, one of them marked as the one it offers first), which media/chat.js asks and answers as
+   the panel asks and answers its own; and acpCommands, its commands as ACP gives them (the agent's own, offered once it
+   lists them, each taking what is typed after it), beside which the page offers its own /effort, /bookmarks, /mention
+   and /help. */
+function acpCapsOf(engine) {
+  const acp = !!(engineRegistry.byId(engine) || {}).acp;
+  return { acpRequests: acp, acpCommands: acp };
+}
 
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
@@ -1038,6 +1055,7 @@ class ChatPanel {
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
+    this.schedules = opts.schedules && typeof opts.schedules.schedules === 'function' ? opts.schedules : null;
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -1199,6 +1217,9 @@ class ChatPanel {
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
       this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else { this.mapAskedAt = {}; this.postMap(); } })));
     }
+    if (this.schedules && typeof this.schedules.onDidChange === 'function') {
+      this.subs.push(toOff(this.schedules.onDidChange(() => this.postMap())));
+    }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
     }
@@ -1227,7 +1248,7 @@ class ChatPanel {
     /* The words of the abilities the page's first caps message turns on (capsOf), on its body as data-caps, which the
        page writes again on each caps message (media/chat.js noteCaps). */
     let capWords = '';
-    try { capWords = this.conversation ? capsWordsOf(this.capsOf()) : ''; } catch (_) { capWords = ''; }
+    try { capWords = this.conversation ? capsWordsOf(this.capsOf()) : ''; } catch (_) { capWords = capsWordsOf(acpCapsOf(this.conversation && this.conversation.engine)); }
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
@@ -1258,13 +1279,15 @@ class ChatPanel {
        conversation's title (chat.js paintPageHead) and Bookmarks; the conversation list and the tab's title bar open
        the folder's other conversations and start a new one. In the sidebar a Codex page draws Codex's own header
        (codex-chrome.js). */
-    /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
-       button that renames the conversation. In the sidebar it is the panel's there: the title and Bookmarks. A Codex
-       one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose page heads it with the
-       sub-agent's name and has no Rename (codex-chrome.js), has the same buttons and the title a heading. A Codex one's
-       takes Codex's own More and Settings before them (codex-chrome.js). */
+    /* The header of a page of the panel look (a Claude Code, OpenCode or Antigravity page) is the panel's new look's
+       (claude-page-head.js), its title a button that renames the conversation, or a heading where the agent's program
+       cannot rename one (src/engines/registry.js renames: Antigravity's). In the sidebar it is the panel's there: the
+       title and Bookmarks. A Codex one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose
+       page heads it with the sub-agent's name and has no Rename (codex-chrome.js), has the same buttons and the title a
+       heading. A Codex one's takes Codex's own More and Settings before them (codex-chrome.js). */
     const sideBar = place === 'sidebar';
-    const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html({ sideBar })
+    const panelLook = ENGINE_PAGES[engine].look === 'panel';
+    const pageHead = panelLook ? (engineRegistry.byId(engine).renames ? claudePageHead.html({ sideBar }) : claudePageHead.heading({ sideBar }))
       : sideBar ? '' : !this.parentOf() ? claudePageHead.html() : claudePageHead.heading();
     /* A conversation with messages, in its view or in what it is given once the page is made (`opensOnMessages`), has
        its page built without the empty page, a new conversation's wordmark, hint and latest conversations: the page
@@ -1287,11 +1310,11 @@ class ChatPanel {
        first frame is then the page as it stays, not its header without the title, an empty log and an empty message
        box. */
     const wholePage = engine === 'codex' && heldWelcome;
-    /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
-       until they are drawn ('title'). Its header there is drawn only once the conversation has a title
+    /* A page of the panel look in the sidebar that opens on a conversation's messages holds back the whole page until
+       they are drawn ('title'). Its header there is drawn only once the conversation has a title
        (media/claude-side-head.css), and the title comes with the messages; without the hold, its first frames would
        have no header and the log would sit at the page's top, and both would move once the messages came. */
-    const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
+    const sideHeld = sideBar && panelLook && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
     /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
@@ -1888,7 +1911,14 @@ ${files.scripts}
     const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     return agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
-      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null), schedules: this.scheduleList() });
+  }
+
+  /* The scheduled tasks that send their prompt to the conversation, which the agent map lists; none without them. */
+  scheduleList() {
+    let list = [];
+    try { list = this.schedules ? this.schedules.schedules() : []; } catch (_) { list = []; }
+    return Array.isArray(list) ? list : [];
   }
 
   /* The item of this conversation's open plan request `requestId`, with its plan, or null. */
@@ -2077,10 +2107,17 @@ ${files.scripts}
     });
   }
 
-  /* A button of the goal's or a wake-up's card: `action` is one the entry offers now. */
+  /* A button of the goal's, a wake-up's or a scheduled task's card: `action` is one the entry offers now. */
   actOnMap(key, action) {
     const entry = agentMap.find(this.map, key);
     const done = (ok) => { if (this.ready) this.post({ type: 'mapAction', key, action, ok }); };
+    if (entry && entry.kind === 'schedule') {
+      const can = entry.actions.includes(action) && !entry.off[action] && !!this.schedules && typeof this.schedules.act === 'function';
+      if (!can) { done(false); return; }
+      Promise.resolve().then(() => this.schedules.act(entry, action)).then((ok) => done(ok !== false), (err) => { this.showError(err); done(false); })
+        .then(() => this.postMap());
+      return;
+    }
     const x = this.mapExtras;
     const offered = !!entry && (entry.kind === 'goal' ? entry.actions.includes(action) : entry.kind === 'wakeup' && action === 'remove');
     if (!offered || !x || typeof x.act !== 'function') { done(false); return; }
@@ -2628,6 +2665,7 @@ ${files.scripts}
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
       reviewBranches: this.conversation.engine === 'codex', contextUsage: typeof this.conversation.contextUsage === 'function',
       sideQuestion: typeof this.conversation.sideQuestion === 'function',
+      ...acpCapsOf(this.conversation.engine),
       sendBlock: sendBlocked.blockOf(this.conversation),
       /* The system this extension host runs on, which stops the agent map's work: the page words a worker's Stop by it. */
       hostOs: process.platform };
@@ -2776,8 +2814,8 @@ ${files.scripts}
   }
 
   /* Posts the conversations a reply may link to, with this one as `self` so the page can leave it out: under the source
-     that lists it, a Claude Code or Codex conversation's own (src/agent-host/module-api.js sourceIdOf), as the list
-     names it. */
+     that lists it, a Claude Code, Codex or Antigravity conversation's own (src/agent-host/module-api.js sourceIdOf), as
+     the list names it. */
   postConversations() {
     if (!this.links) return;
     let got = null;
@@ -4006,7 +4044,7 @@ ${files.scripts}
 
   agentName() {
     const e = this.conversation && this.conversation.engine;
-    return e === 'codex' ? 'Codex' : e === 'claude' ? 'Claude Code' : 'OpenCode';
+    return (typeof e === 'string' && AGENT_NAMES[e]) || AGENT_NAMES.opencode;
   }
 
   /* Whether the conversation's agent can take back the messages it holds while a turn runs, or send them at once

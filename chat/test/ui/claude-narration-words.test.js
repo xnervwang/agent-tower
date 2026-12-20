@@ -31,9 +31,11 @@ const { fakeEl } = require('./codex-fake-page');
 const M = require('../../../src/engines/claude/mapper.js');
 const vmod = require('../../src/ui/view-model.js');
 const TURN = require('../../../test/vscode/chat/helper/stand-in-turns/claude-narration-words.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PROSE = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-prose.css'), 'utf8');
 
 function slice(from, to) {
@@ -75,7 +77,7 @@ const has = (n, cls) => String(n.className || '').split(/\s+/).includes(cls);
  */
 function page() {
   const code = [
-    /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    /\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     HELPERS(),
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain'),
     slice('\n  function metaRow(cls, stamped) {', '\n  /* The time each turn\'s message was sent'),
@@ -107,9 +109,11 @@ function page() {
     /* The page's textGrew with no turn being written (head idle): the row takes all its text and is drawn. */
     textGrew: (e) => { e.text = e.full; rendered.push(e.item.id); }, CT: null, RO: null, CM: null, C: { subagentShare: () => '' },
     markSubOut() {}, markFocusOut() {}, view: { focus: false }, scheduleSide() {}, schedulePin() {}, refillChildCalls() {},
+    pageHookOf: (given) => pageHook({ AGENT: 'Claude Code', ...given }),
   };
   const names = Object.keys(env);
-  const rows = new Function(...names, `${code}\nreturn { upsert, thinking };`)(...names.map((k) => env[k]));
+  /* The hooks of a Claude Code page's part (claude-chat.js), with the page's own functions they call. */
+  const rows = new Function(...names, `const hook = pageHookOf({ el, put, P, api, callFiguresInto, replyActions });\n${code}\nreturn { upsert, thinking };`)(...names.map((k) => env[k]));
   const row = (id) => log.children.find((c) => c.dataset.id === id);
   return { ...env, upsert: rows.upsert, thinking: rows.thinking, rendered, acts, errors, row, ids: () => log.children.map((c) => c.dataset.id) };
 }

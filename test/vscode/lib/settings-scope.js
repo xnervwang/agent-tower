@@ -15,6 +15,8 @@ const APPLICATION = Object.freeze([
   'agentTower.tokenMode',
   'agentTower.skillSearch',
   'agentTower.webviewRequestLimit',
+  /* Beside the supervisors' table, which every window shares (src/supervisors/notice-batch.js). */
+  'agentTower.supervisors.noticeBatchMinutes',
   'agentTower.chat.openCodeModels',
   'agentTower.chat.scheduledTasks',
   'agentTower.chat.scheduledNewConversations',
@@ -53,6 +55,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellAntigravityYourTimeZone',
 ]);
 const MACHINE = Object.freeze([
   'agentTower.chat.opencode.path',
@@ -65,6 +68,7 @@ const MACHINE = Object.freeze([
   'agentTower.chat.claude.allowDangerouslySkipPermissions',
   'agentTower.chat.claude.processWrapper',
   'agentTower.chat.codex.channels',
+  'agentTower.chat.antigravity.channels',
 ]);
 const WINDOW = Object.freeze([
   /* As Codex's own chatgpt.followUpQueueMode and chatgpt.reviewDelivery, which a workspace can set. */

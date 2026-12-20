@@ -20,11 +20,12 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { STYLES, FOLDERS } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (folder, file) => fs.readFileSync(path.join(ROOT, ...FOLDERS[folder], file), 'utf8');
 const SHEET = read('media', 'claude-scrollbar-colors.css');
-const CHAT_CSS = read('media', 'chat.css');
+const CHAT_CSS = chatText.style();
 const LOOK = read('media', 'claude-look.css');
 
 const PAGE = 'body[data-look="panel"]';
@@ -81,7 +82,7 @@ test('the log keeps chat.css\'s 10px lane without arrows, the room the log\'s sc
   assert.equal(of(chat, '#log')['scrollbar-gutter'], 'stable');
   for (const [folder, file] of STYLES.filter(([f]) => f === 'media' || f === 'rows')) {
     if (file === 'chat.css') continue;
-    const set = rulesOf(read(folder, file)).filter((r) => /#log::-webkit-scrollbar$/.test(r.selector) && ('width' in r.decl || 'height' in r.decl));
+    const set = rulesOf(chatText.sheet(file) ?? read(folder, file)).filter((r) => /#log::-webkit-scrollbar$/.test(r.selector) && ('width' in r.decl || 'height' in r.decl));
     assert.deepEqual(set.map((r) => r.selector), [], `${file} sets the log's lane`);
   }
 });

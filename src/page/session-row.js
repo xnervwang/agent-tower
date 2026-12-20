@@ -7,7 +7,7 @@
  * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
  * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, or its icon
  * for its state, a supervisor's gold one for a supervisor, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
+ * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
  * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
@@ -30,7 +30,8 @@
     pencil: ['M10.5 2.5l3 3-7.5 7.5H3v-3z'],
     archive: ['M2.5 3.5h11v3h-11z', 'M3.5 6.5v6h9v-6', 'M6.5 9h3'],
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
-    mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
+    /* A bell, the mark of a reply not read. */
+    mail: ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
   };
@@ -196,7 +197,7 @@
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
-        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
       }
       setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');

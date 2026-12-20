@@ -20,10 +20,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT_CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT_JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
+const CHAT_JS = chatText.script();
 
 /* Each rule of `css` (no at-rules inside it) as { selector, decls: Map }. */
 function rules(css) {

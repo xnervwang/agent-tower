@@ -22,11 +22,13 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { STYLES } = require('../../src/ui/page-files');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
-const CHAT_CSS = read('chat.css');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CARD_CSS = read('claude-card-diff.css');
 const CSS = read('claude-diff-colors.css');
 const LOOK_CSS = read('claude-look.css');
@@ -227,7 +229,7 @@ function labelOf(agent, change) {
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
-  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);
+  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null, pageHook({ AGENT: agent }));
   const target = el('span', 'tool-state');
   changeLabel(target, change);
   return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]) };

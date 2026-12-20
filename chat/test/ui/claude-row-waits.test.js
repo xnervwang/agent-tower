@@ -18,9 +18,10 @@ const path = require('path');
 const vm = require('../../src/ui/view-model');
 const HR = require('../../media/claude-row-waits.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-waits.css'), 'utf8');
 
 const FILE = '/w/proj/rates.py';
@@ -156,6 +157,6 @@ test('a command\'s row shows its command while its request waits folded to its t
   assert.equal(RW.waitsFolded({ decided: false, folded: false }), false);
   assert.equal(RW.waitsFolded({ decided: true, folded: true }), false);
   assert.equal(RW.waitsFolded(null), false);
-  const page = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = require('./page-text').script();
   assert.match(page, /const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);/);
 });

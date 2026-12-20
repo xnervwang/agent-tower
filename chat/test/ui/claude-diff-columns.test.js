@@ -18,10 +18,11 @@ const DC = require('../../media/claude-diff-columns.js');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const rows = (...nums) => nums.map(([k, o, n]) => ({ k, t: 'x', ...(o ? { o } : {}), ...(n ? { n } : {}) }));
 

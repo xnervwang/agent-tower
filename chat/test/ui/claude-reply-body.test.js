@@ -22,11 +22,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const BODY = fs.readFileSync(path.join(MEDIA, 'claude-reply-body.css'), 'utf8');
 const TAIL = fs.readFileSync(path.join(MEDIA, 'claude-reply-tail.css'), 'utf8');
-const CHAT_JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT_JS = chatText.script();
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /* Every rule of `css` as [selector list, declarations, the media query it is in], with comments removed first. */

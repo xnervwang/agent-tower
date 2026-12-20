@@ -16,14 +16,15 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const DOTS = rulesOf(read('claude-folded-dot.css'));
 const WAITS = rulesOf(read('claude-row-waits.css'));
 const LOOK = rulesOf(read('claude-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 const CC = 'body[data-agent="Claude Code"]';
 
@@ -50,7 +51,8 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
     assert.ok(compare(specificity(sel), specificity(shown)) > 0, `the blank row's rule outweighs ${shown}`);
   }
   /* Any MCP call is marked, the editor's problems too, whose row is not an MCP tool's row. */
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && \/\^mcp__\/\.test\(String\(item\.name \|\| ''\)\)\);/);
+  assert.match(PAGE, /const mcpCall = hook\('mcpCallRow'\);\n\s*entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && !!mcpCall && mcpCall\(item\)\);/);
+  assert.match(PAGE, /function mcpCallRow\(item\) \{\n\s*return \/\^mcp__\/\.test\(String\(item\.name \|\| ''\)\);/);
   assert.match(PAGE, /const waiting = item\.state === 'running' && !!item\.permissionItem;/);
   assert.match(PAGE, /const blank = entry\.el\.classList\.contains\('mcp-call'\) && \(waiting \|\| \(!!declined && !result\)\);\s*entry\.el\.classList\.toggle\('mcp-blank', blank\);/);
   /* Such a row opens nothing, so it says nothing of opening. */

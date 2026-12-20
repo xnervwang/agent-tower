@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 function rule(selector) {
   const at = CSS.indexOf(`\n${selector} {\n`);
@@ -84,7 +85,8 @@ test("a row of text has the turn's model with its effort, the row right after th
 });
 
 test('the page writes it after the delay, except over the reply that carries the turn\'s figures, which name the model', () => {
-  assert.match(PAGE, /if \(\(item\.kind === 'text' \|\| entry\.narration === true\) && LOOK === 'panel'\) callFiguresInto\(entry, item\);/);
+  assert.match(PAGE, /const textFigures = hook\('textFigures'\);\n\s*if \(textFigures\) textFigures\(entry, item\);/);
+  assert.match(PAGE, /function textFigures\(entry, item\) \{\n\s*if \(item\.kind === 'text' \|\| entry\.narration === true\) callFiguresInto\(entry, item\);/);
   assert.match(PAGE, /const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/);
   assert.match(rule('.with-figures > .call-figures'), /display: none;/);
 });

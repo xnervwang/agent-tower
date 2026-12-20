@@ -38,7 +38,8 @@ function visibleModels(list, mode, current) {
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
-/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, OpenCode), each agent's models in listed order. */
+/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, Antigravity, OpenCode), each agent's models in
+   listed order. */
 const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
 const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m.invokeId === name);
 

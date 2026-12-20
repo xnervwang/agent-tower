@@ -5,6 +5,8 @@
 'use strict';
 /*
  * Usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look] [--corpus <dir>]
+ *        [--shard <index>/<count> [--shard-times <files or folders>]] [--plan-file <plan> --segment <name>] [--reruns <n>]
+ *        node test/vscode/run.js --plan (--shard <index>/<count> | --within <minutes>) [--shard-times <files or folders>]
  *
  * Downloads the newest stable VS Code (unless --vscode names one), installs the .vsix into a profile of its own, and
  * runs ui.js against that install: it opens real windows with this extension and the stand-in source in source/,
@@ -25,6 +27,21 @@
  * AGENT_TOWER_UI_STEPS, a regular expression of step names, runs only the steps it picks (ui.js). One that picks none of
  * them runs nothing and fetches no VS Code, and still passes with its summary line.
  *
+ * --shard <index>/<count> (or AGENT_TOWER_UI_SHARD) takes that shard of those steps, split by the step times in the
+ * records --shard-times names (or AGENT_TOWER_UI_SHARD_TIMES: files, or folders to search, separated as in PATH), and
+ * with no record by their number (lib/shards.js); the window stage is given the shard's steps by name. ui.js writes
+ * each step's time into <out>/step-times.json as it ends, a record a later split reads. --plan prints that split, or
+ * with --within <minutes> the fewest shards that keep each within that time, and fetches nothing. --plan-file <plan>
+ * --segment <name> runs that segment of a plan of a whole run (test/vscode/full-plan.js): its steps, and its options,
+ * such as --look.
+ *
+ * After the summary line each step with a failed check runs once more alone, with the steps it needs, in windows of
+ * its own: run.js again with AGENT_TOWER_UI_STEPS naming that step, the run's options (--look, so it keeps its
+ * pictures too, and a segment's), the same .vsix and VS Code, and its results in <out>/rerun/<n>-<step>, what it
+ * printed beside them in <n>-<step>.txt. Up to --reruns <n> of them run so (AGENT_TOWER_UI_RERUNS; 10, and 0 runs
+ * none). The steps are then listed as passed alone, failing alone or not run alone, after the summary line and in
+ * <out>/reruns.json (lib/reruns.js). The exit status stays that of the run's own steps.
+ *
  * --corpus <folder> (or AGENT_TOWER_TEST_CORPUS) gives a conversation corpus (lib/corpus.js): it is copied into the
  * temporary root as the home folder, and moved to that path, before VS Code starts; Claude Code's, Codex's and Agent
  * Tower's folders are then the corpus's. The folder given is not changed.
@@ -41,13 +58,16 @@ const os = require('os');
 const path = require('path');
 
 const steps = require('./lib/steps');
+const shards = require('./lib/shards');
+const common = require('../lib/shards');
 const corpusHome = require('./lib/corpus');
 const { windowStage } = require('./lib/stage');
+const reruns = require('./lib/reruns');
 const { lookFonts } = require('./lib/look-fonts');
 
 const HERE = __dirname;
 const args = process.argv.slice(2);
-const flag = (name) => { const i = args.indexOf(name); if (i < 0) return ''; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
+const flag = (name, d = '') => { const i = args.indexOf(name); if (i < 0) return d; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 const NO_PROXY_TO = 'http://127.0.0.1:9';
 
@@ -89,12 +109,18 @@ async function fetchStage() {
   /* A pattern that picks none of the steps runs nothing. Its summary line is printed all the same, so that the job's
      annotations (test/vscode/annotate.js) read it as a run that ended, not as one cut short before its first step. */
   const only = process.env.AGENT_TOWER_UI_STEPS || '';
-  if (only) {
-    const ui = path.join(HERE, 'ui.js');
-    if (!steps.chosen({ names: steps.namesIn(ui), only: new RegExp(only), needs: steps.needsIn(ui) }).size) {
-      console.log(`  note  AGENT_TOWER_UI_STEPS (${only}) picks none of the window test's steps; nothing to run`);
+  if (only || SHARD) {
+    const { picked, by, note } = shards.choose({ only, shard: SHARD, paths: timesPaths(), look: LOOK });
+    if (note) console.log(`  note  ${note}`);
+    if (!picked.size) {
+      console.log(`  note  ${by} picks none of the window test's steps; nothing to run`);
       console.log(`\n${LOOK ? 'look run' : 'VS Code window'}: 0 passed, 0 failed, 1 notes; nothing to run`);
       return;
+    }
+    /* The window stage takes the shard's steps by name, with no records to read. */
+    if (SHARD) {
+      process.env.AGENT_TOWER_UI_STEPS = shards.exact(picked);
+      console.log(`  note  ${by} picks ${[...picked].join(', ')}`);
     }
   }
   const te = require('@vscode/test-electron');
@@ -123,8 +149,14 @@ async function fetchStage() {
   if (r.status !== 0) throw new Error(`installing ${vsix} failed (${r.status})`);
   console.log('installed:\n' + code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
 
+  const failed = new Map();
   process.exitCode = await windowStage(__filename, ['--stage', 'test', '--root', root, '--exe', exe, '--vsix', vsix, '--out', out, ...(LOOK ? ['--look'] : [])],
-    { label: LOOK ? 'look run' : 'VS Code window', shots: path.join(out, 'shots') });
+    { label: LOOK ? 'look run' : 'VS Code window', shots: path.join(out, 'shots'), failed });
+  /* Each failed step alone, before the root goes: the VS Code fetched into it runs them. What happens there leaves the
+     exit status as it is. */
+  try {
+    await reruns.afterStage({ failed, limit: Number(RERUNS), argv: ARGV, out, exe, script: __filename, look: LOOK, say: (line) => console.log(line) });
+  } catch (e) { console.log(`  note  the failed steps were not run alone: ${(e && e.message) || e}`); }
   /* On a developer's machine the root is removed once the results are copied out; a CI runner is thrown away. */
   if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_TOWER_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
 }
@@ -195,14 +227,67 @@ function keepLogs(user, to) {
   }
 }
 
+/* --plan: prints the split of the steps --shard or --within asks for, by the records of --shard-times. A command line it
+   cannot read is said in one line, with exit status 2. */
+function printPlan() {
+  try { plainPlan(); } catch (e) { console.error(`test/vscode/run.js: ${e.message}`); process.exitCode = 2; }
+}
+function plainPlan() {
+  const only = process.env.AGENT_TOWER_UI_STEPS || '';
+  const t = shards.table();
+  const subset = steps.chosen({ names: t.names, only: only ? new RegExp(only) : null, needs: t.needs });
+  const read = shards.readTimes(timesPaths(), { look: LOOK });
+  const times = Object.keys(read.steps).length ? read.steps : null;
+  if (WITHIN) {
+    const minutes = Number(WITHIN);
+    if (!(minutes > 0)) throw new Error(`--within takes a number of minutes, not ${WITHIN}`);
+    if (!times) throw new Error('--within needs records of step times: name them with --shard-times');
+    const f = shards.fewest({ limit: minutes * 60, times, subset, t, outside: read.outside || 0 });
+    const top = common.longest(f.plan.shards) + (read.outside || 0);
+    const fits = top <= minutes * 60;
+    console.log(fits ? `${f.count} shard${f.count === 1 ? ' keeps' : 's keep'} each within ${WITHIN} min: the longest is about ${(Math.round(top / 6) / 10).toFixed(1)} min with the time outside the steps`
+      : `no number of shards keeps each within ${WITHIN} min: with ${f.count} the longest is about ${(Math.round(top / 6) / 10).toFixed(1)} min with the time outside the steps, which no more shards make shorter`);
+    for (const line of shards.describe(f.plan, { read })) console.log(line);
+    return;
+  }
+  if (!SHARD) throw new Error('--plan needs --shard <index>/<count>, or --within <minutes>');
+  const { index, count } = common.parse(SHARD);
+  for (const line of shards.describe(shards.plan({ count, times, subset, t }), { index, read })) console.log(line);
+}
+
+/* --plan-file <plan> --segment <name>: the segment's options in their place on the command line, and its steps in
+   AGENT_TOWER_UI_STEPS (test/lib/shards.js withSegment()). */
+const SEGMENT = (() => {
+  try {
+    const { argv, segment } = common.withSegment(args, 'core');
+    if (!segment) return null;
+    args.splice(0, args.length, ...argv);
+    if (segment.pattern) process.env.AGENT_TOWER_UI_STEPS = segment.pattern;
+    else delete process.env.AGENT_TOWER_UI_STEPS;
+    return segment;
+  } catch (e) { console.error(`test/vscode/run.js: ${e.message}`); process.exit(2); }
+})();
+/* The command line with a segment's options in it, which a failed step run alone is given (lib/reruns.js). */
+const ARGV = [...args];
 const CORPUS = corpusHome.given(args);
 const STAGE = flag('--stage');
 const OUT = flag('--out');
 const VSCODE = flag('--vscode');
 const LOCAL = has('--local');
 const LOOK = has('--look');
+/* The shard of the steps this run takes, and the records of step times its split reads (lib/shards.js). */
+const SHARD = flag('--shard', process.env.AGENT_TOWER_UI_SHARD || '');
+const SHARD_TIMES = flag('--shard-times', process.env.AGENT_TOWER_UI_SHARD_TIMES || '');
+const PLAN = has('--plan');
+const WITHIN = flag('--within');
+/* How many failed steps run alone after the summary line (lib/reruns.js). */
+const RERUNS = flag('--reruns', process.env.AGENT_TOWER_UI_RERUNS || '10');
+const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
 (async () => {
   if (STAGE === 'test') return testStage();
+  if (PLAN) return printPlan();
+  if (SEGMENT && SHARD) throw new Error('--segment names its steps itself: it takes no --shard');
+  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'every step'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}`);
   if (process.env.CI !== 'true' && !LOCAL) throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   return fetchStage();
 })().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });

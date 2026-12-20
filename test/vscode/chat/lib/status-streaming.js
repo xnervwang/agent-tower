@@ -7,8 +7,9 @@
  * Step status-streaming, for test/vscode/chat/run.js: the item at the right of the status bar for
  * agentTower.chat.replyStreaming (chat/src/host/reply-streaming-item.js), in the window's English interface.
  *   SS1  it says By paragraphs, the default, where the item that opened the chat stood, which is gone
- *   SS2  a click on it opens a list titled Reply streaming of By paragraphs, By lines and As it arrives, each with its
- *        description from the Settings editor, By paragraphs marked current and under the cursor
+ *   SS2  a click on it opens a list titled Reply streaming of By paragraphs, By lines and As it arrives, each with the
+ *        first part of its description from the Settings editor, none of it cut off, By paragraphs marked current and
+ *        under the cursor
  *   SS3  a click on By lines writes lines to the user settings, and the item then says By lines
  *   SS4  on an OpenCode page (the fake backend, lib/opencode-turns.js), a reply by paragraphs whose second paragraph's
  *        first line waits six seconds for its end: while it waits no frame shows any of that paragraph; As it arrives,
@@ -45,13 +46,15 @@ function itemWords(sel) {
   const e = document.querySelector(sel);
   return e && e.getClientRects().length ? e.textContent.replace(/\s+/g, ' ').trim() : '';
 }
-/* The open quick pick's title and rows, null while none shows. */
+/* The open quick pick's title and rows, null while none shows; a row's `cut` holds the words of it ended by an ellipsis. */
 function listShown(sel) {
   const w = document.querySelector(sel);
   if (!w || w.style.display === 'none' || !w.getClientRects().length) return null;
   const text = (r, q) => ((r.querySelector(q) || {}).textContent || '').replace(/\s+/g, ' ').trim();
   const rows = [...w.querySelectorAll('.quick-input-list .monaco-list-row')].filter((r) => r.getClientRects().length)
-    .map((r) => ({ label: text(r, '.label-name'), description: text(r, '.label-description'), focused: r.classList.contains('focused') }));
+    .map((r) => ({ label: text(r, '.label-name'), description: text(r, '.label-description'), focused: r.classList.contains('focused'),
+      cut: [...r.querySelectorAll('*')].filter((e) => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.textContent.replace(/\s+/g, ' ').trim()) }));
   return { title: text(w, '.quick-input-title'), rows };
 }
 
@@ -108,6 +111,7 @@ async function run(t) {
       const marked = shown.rows.filter((r) => /current/.test(r.description)).map((r) => r.label);
       check(marked.join() === 'By paragraphs', 'By paragraphs, the way in effect, is marked current', shown.rows);
       check(shown.rows.filter((r) => r.focused).map((r) => r.label).join() === 'By paragraphs', 'and is under the cursor', shown.rows);
+      check(shown.rows.every((r) => !r.cut.length), 'no row\'s words are cut off by an ellipsis', shown.rows);
       await shot('status-streaming-02-list', { part: LIST, features: ['status-streaming'],
         expect: 'The list at the top of the window titled "Reply streaming": "By paragraphs" with "current" and a tick after it, highlighted, then "By lines" and "As it arrives", each with a line under it saying how replies show. Nothing is cut off.' });
 

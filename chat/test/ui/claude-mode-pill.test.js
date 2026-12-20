@@ -19,13 +19,14 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const PILL = css.rulesOf(read('claude-mode-pill.css'));
-const CHAT = css.rulesOf(read('chat.css'));
+const CHAT = css.rulesOf(chatText.style());
 const MODEL = css.rulesOf(read('claude-model-pill.css'));
-const chatJs = read('chat.js');
+const chatJs = chatText.script();
 const H = require(path.join(ROOT, 'media', 'claude-mode-hold.js'));
 
 const NC = 'body[data-look="panel"]';

@@ -18,12 +18,13 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
 const FILES = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, ...f.split('/')), 'utf8');
-const PAGE = read('media/chat.js');
+const PAGE = chatText.script();
 const PANEL = read('src/ui/chat-panel.js');
-const CSS = read('media/chat.css');
+const CSS = chatText.style();
 const FOOTER = read('media/claude-composer-footer.css');
 const MODES = read('media/claude-send-modes.css');
 const PLAN = read('media/claude-plan-states.css');

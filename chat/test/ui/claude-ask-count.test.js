@@ -19,11 +19,12 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl, el } = require('./codex-fake-page');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 /* The chat's text size the lengths below are worked out at, the usual one. */
 const TEXT = 13;
 
@@ -171,7 +172,7 @@ const PAGER = PAGE.slice(from, to);
    (`tabs`) or not; answered(i) says whether question i is answered. */
 function card(n, tabs, answered) {
   const timers = [];
-  const deps = { el, put: (node, text) => { if (node.textContent !== text) node.textContent = text; }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: () => {} };
+  const deps = { el, put: (node, text) => { if (node.textContent !== text) node.textContent = text; }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: () => {}, hook: () => null };
   const pageQuestions = new Function(...Object.keys(deps), `${PAGER}\nreturn pageQuestions;`)(...Object.values(deps));
   const entry = { el: fakeEl('div'), form: fakeEl('form'), actions: fakeEl('div'), submit: fakeEl('button'), hint: fakeEl('div'), ccTabs: tabs };
   entry.actions.append(entry.submit);

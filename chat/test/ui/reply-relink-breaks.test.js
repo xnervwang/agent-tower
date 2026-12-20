@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const WB = require('../../media/claude-word-breaks.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const fn = (name) => new RegExp(`\\n  function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(PAGE)[0];
 
 /* ---- a DOM of its own: elements, text nodes, a tree walker over the text, and normalize() ---- */

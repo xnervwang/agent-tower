@@ -34,10 +34,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 const OWN = read('media', 'codex-chrome.js');
 
@@ -241,7 +242,7 @@ test("the information, Focus view and sound buttons go into the … button's men
 test("codex-chrome.css: IDE context's words depend on the row's own width, with no rule keyed to the window's width", () => {
   assert.doesNotMatch(CHROME, /@media \(max-width: 302px\)/);
   assert.doesNotMatch(CHROME, /@media[^{]*\{\n\s*body\.cx-chrome #ideCtx/);
-  assert.equal(value(rule(atRule(CHROME, '@container tools (max-width: 325px)'), 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
+  assert.doesNotMatch(CHROME, /@container tools \(max-width: \d+px\) \{\n\s*body\.cx-chrome #tools #ideCtx/, 'nor keyed to the row\'s width: the room Codex\'s footer would leave them decides (codex-chrome.js footerFits)');
 });
 
 /* ---- Work locally ---- */

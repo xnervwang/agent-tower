@@ -11,7 +11,9 @@
  * setModel(), answerDraft(), archive(), confirmRequest(), and a new conversation through its source's session actions).
  * It acts for the supervisors it shows: their requests, notices and switches. It also writes its window entry beside
  * the table (<dir>/windows/<pid>.json: its name, folders and the conversations it shows, by key), which the shared
- * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js).
+ * Python reads to find the windows, and shows the Supervisor panel (src/supervisors/view.js). It writes the length of a
+ * batch of notices, agentTower.supervisors.noticeBatchMinutes, beside the table as well (notice-batch.js), when it
+ * starts keeping the supervisors and whenever the setting changes, for whichever place sends the notices.
  *
  * The conversation host runs the service itself (src/agent-host/modules.js) while agentTower.chat.runInBackground is on
  * and every conversation on this machine is one of this extension's chat pages, of an agent that runs there
@@ -39,8 +41,10 @@ const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
 const { mergeEnded } = require('./turn-ends');
+const noticeBatch = require('./notice-batch');
 
 const CONTEXT = 'agentTower.supervisorsKept';
+const BATCH_SETTING = 'agentTower.supervisors.noticeBatchMinutes';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
 const STEP_MS = 30000;
@@ -279,9 +283,19 @@ function create(deps) {
     return out;
   };
 
+  const writeBatch = () => {
+    let v = noticeBatch.DEFAULT_MINUTES;
+    try { v = vscode.workspace.getConfiguration('agentTower.supervisors').get('noticeBatchMinutes', noticeBatch.DEFAULT_MINUTES); } catch (_) { /* the default */ }
+    try { noticeBatch.write(dir, v); } catch (e) { say(`supervisors: the length of a batch of notices could not be written: ${(e && e.message) || e}`); }
+  };
+
   const start = () => {
     if (svc || closed) return;
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
+    writeBatch();
+    if (typeof vscode.workspace.onDidChangeConfiguration === 'function') {
+      subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && e.affectsConfiguration(BATCH_SETTING)) writeBatch(); }));
+    }
     /* The messages this window's chat pages get: which one a supervisor got last, and when a supervisor's message
        reached a conversation, as the host keeps them for its own (host-supervisors.js). */
     typedLast = createLastTyped({ onEvent: deps.onEvent || windowEvents.onEvent, dir });

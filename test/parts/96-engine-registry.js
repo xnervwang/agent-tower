@@ -23,15 +23,19 @@ const path = require('path');
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
   'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/media/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable: a copy of shared/page/plan-bar.js",
+  'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable, in a page script every package's pages load and none of which loads the registry",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
   'chat/src/host/logo.js LOGO_FILES': "each agent's logo files; the icons and colours are not in the registry yet",
-  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from; the icons and colours are not in the registry yet",
+  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from, or for Antigravity's the colour itself, and its letter; the icons and colours are not in the registry yet",
   'chat/src/host/prompt-recall.js KEYS': "the global state keys each agent's typed messages are stored under, which earlier builds wrote",
   'chat/src/host/prompt-recall.js MAX': "how many typed messages are kept for each agent's list",
   'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",
+  'chat/src/host/prompt-recall.js sent': "the typed messages of each agent's list written in the last SENT_MS, put back into a list read without them",
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
   'src/schedules/permission.js UNASKED_STEP': "the steps of each agent's permission modes at which its program runs every tool without asking: what its modes mean, not who it is",
+  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity), and for the entry that starts the conversation host with no window: code, not facts",
 });
 
 /* The text with its comments blanked out, the strings and template literals kept, each line where it was. */
@@ -148,17 +152,21 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { for (const d of l) d.isDefault = false; }, 'nor a registry without a default engine', /exactly one engine is the default; none are/);
     fails((l) => { l[0].isDefault = true; }, 'nor one with two', /exactly one engine is the default; claude and opencode are/);
     fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
-    fails((l) => { l[3].page = 'nope'; }, 'nor a page that is no engine\'s own', /drawn on the page of "nope"/);
+    fails((l) => { l[1].page = 'nope'; }, 'nor a page that is no engine\'s own', /engine codex is drawn on the page of "nope"/);
     fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
-    fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
-    fails((l) => { l[2].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);
+    fails((l) => { Object.assign(l[2], { page: 'opencode', look: 'codex' }); }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    eq(registry.PAGE_ENGINES, ['opencode', 'claude', 'codex', 'antigravity'], 'each of the four engines has a chat page of its own');
+    eq(registry.ids((d) => d.acp), ['antigravity', 'opencode'], 'the engines whose programs speak ACP through the shared client are Antigravity and OpenCode');
+    fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
+      /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
+    fails((l) => { l[3].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);
     fails((l) => { l[0].resumesWithoutWindow = 'yes'; }, 'nor whether the host continues a conversation with no window as anything but true or false', /resumesWithoutWindow of engine claude is not a boolean/);
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.resumesWithoutWindow, d.midTurnMessage]])),
-      { claude: [true, 'steer'], codex: [true, 'steer'], opencode: [true, 'queue'], antigravity: [false, 'steer'] },
+      { claude: [true, 'steer'], codex: [true, 'steer'], antigravity: [false, 'steer'], opencode: [true, 'queue'] },
       'with no window the host continues a conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity; Claude Code, Codex and Antigravity take a message into the turn that runs, OpenCode keeps it for the next');
     fails((l) => { l[1].startsWithoutWindow = 1; }, 'nor whether the host starts a new conversation with no window as anything but true or false', /startsWithoutWindow of engine codex is not a boolean/);
-    fails((l) => { delete l[2].startsWithoutWindow; }, 'nor a description that does not say it', /engine opencode has no startsWithoutWindow/);
-    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.startsWithoutWindow])), { claude: true, codex: true, opencode: true, antigravity: false },
+    fails((l) => { delete l[3].startsWithoutWindow; }, 'nor a description that does not say it', /engine opencode has no startsWithoutWindow/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.startsWithoutWindow])), { claude: true, codex: true, antigravity: false, opencode: true },
       'with no window the host starts a new conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity');
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
@@ -172,10 +180,13 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     const conf = pkg.contributes.configuration;
     const props = Object.assign({}, ...(Array.isArray(conf) ? conf : [conf]).map((c) => c.properties || {}));
     const declared = registry.ids((d) => d.settingsDeclared);
+    const lens = registry.ids((d) => d.commentLens);
     const enumOf = (key, but) => (props[key] && Array.isArray(props[key].enum) ? props[key].enum.filter((v) => v !== but) : null);
-    eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), [...(enumOf('agentTower.chat.commentCodeLens', 'off') || [])].sort()], [[...declared].sort(), [...declared].sort()],
-      `agentTower.chat.engine and agentTower.chat.commentCodeLens offer the engines the registry says package.json declares (${declared.join(', ')}); `
-        + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither`);
+    eq([...(enumOf('agentTower.chat.commentCodeLens', 'off') || [])].sort(), [...lens].sort(),
+      `agentTower.chat.commentCodeLens offers the engines the registry says the link over TODO comments offers (${lens.join(', ')})`);
+    eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), lens.filter((id) => !declared.includes(id))], [[...declared].sort(), []],
+      `agentTower.chat.engine offers the engines the registry says package.json declares (${declared.join(', ')}); `
+        + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither setting`);
   }
 
   /* ── No table written out by engine outside the registry ── */

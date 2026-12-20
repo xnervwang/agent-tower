@@ -14,9 +14,10 @@ const path = require('path');
 const CX = require('../../media/codex-composer.js');
 const X = require('../../src/host/codex-composer');
 const VM = require('../../src/ui/view-model.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = () => new Promise((r) => setTimeout(r, 15));
 
 /* A small stand-in for the elements the part makes: children, classes, attributes, listeners and the text in them. */

@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* A chat tab's state dot (its icon), the envelope after its title while a reply is unread, and a supervisor's gold
+/* A chat tab's state dot (its icon), the bell after its title while a reply is unread, and a supervisor's gold
    letter icon, with no crown in its title. */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -54,7 +54,7 @@ function setup(title = 'Saved title') {
 
 const open = (provider, uri, panel) => provider.resolveCustomEditor(provider.openCustomDocument(uri), panel);
 
-test('the tab icon follows working, waiting and stopped; an unread reply puts an envelope after the title until seen', async () => {
+test('the tab icon follows working, waiting and stopped; an unread reply puts a bell after the title until seen', async () => {
   const s = setup();
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
@@ -68,12 +68,12 @@ test('the tab icon follows working, waiting and stopped; an unread reply puts an
   assert.strictEqual(panel.iconPath, s.icons.working);
   s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
   assert.strictEqual(panel.iconPath, s.icons.stopped);
-  assert.strictEqual(panel.title, 'Saved title \u{1F4E9}', 'a dark theme draws the envelope with the arrow');
+  assert.strictEqual(panel.title, 'Saved title \u{1F514}', 'a reply not read is the bell after the title');
   s.setTheme(1);
-  assert.strictEqual(panel.title, 'Saved title ✉︎', 'a light theme draws the plain envelope as text');
+  assert.strictEqual(panel.title, 'Saved title \u{1F514}', 'a light theme draws the same bell');
   panel.setActive(false);
   panel.setActive(true);
-  assert.strictEqual(panel.title, 'Saved title', 'coming to the front takes the envelope away');
+  assert.strictEqual(panel.title, 'Saved title', 'coming to the front takes the bell away');
   panel.dispose();
   assert.strictEqual(s.looks(), 0, 'the theme listener goes with the tab');
 });
@@ -126,19 +126,19 @@ test("once no turn runs, a plan question asked after the user's last message tur
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a title that already carries an envelope or a crown shows without them, and one envelope while unread', async () => {
-  const s = setup('Report \u{1F4E9} draft \u{1F451}');
+test('a title that already carries a bell, an earlier build\'s envelope or a crown shows without them, and one bell while unread', async () => {
+  const s = setup('Report \u{1F4E9} draft \u{1F451} \u{1F514}');
   const panel = control.panel();
   await open(s.provider, uriOf(A), panel);
   assert.strictEqual(panel.title, 'Report draft');
   s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
-  assert.strictEqual(panel.title, 'Report draft \u{1F4E9}');
+  assert.strictEqual(panel.title, 'Report draft \u{1F514}');
   s.convs[0].fire({ type: 'turnStart', at: 6 });
   s.convs[0].fire({ type: 'turnEnd', reason: 'aborted', at: 7 });
-  assert.strictEqual(panel.title, 'Report draft \u{1F4E9}', 'a stopped turn leaves the earlier unread reply unread');
+  assert.strictEqual(panel.title, 'Report draft \u{1F514}', 'a stopped turn leaves the earlier unread reply unread');
 });
 
-test("a supervisor's tab: its state's gold letter icon while the table names it, and no crown in its title", async () => {
+test("a supervisor's tab: its state's gold-framed letter icon while the table names it, and no crown in its title", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-steward-'));
   const table = path.join(dir, 'stewards.json');
   const supervisorMarks = createSupervisorMarks({ file: table });
@@ -179,7 +179,7 @@ test("a supervisor's tab: its state's gold letter icon while the table names it,
     convs[0].fire({ type: 'turnStart', at: 1 });
     assert.strictEqual(panel.iconPath, 'stewardWorking', 'a running turn: the supervisor\'s icon with the green dot');
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 2 });
-    assert.strictEqual(panel.title, 'Report \u{1F4E9}', 'the envelope of an unread reply is the one mark after the title');
+    assert.strictEqual(panel.title, 'Report \u{1F514}', 'the bell of an unread reply is the one mark after the title');
     assert.strictEqual(panel.iconPath, 'stewardStopped');
     write({});
     supervisorMarks.check();
@@ -196,7 +196,7 @@ test("a supervisor's tab: its state's gold letter icon while the table names it,
     assert.strictEqual(supervisorMarks.has(A), true);
     convs[0].fire({ type: 'turnStart', at: 3 });
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 4 });
-    assert.strictEqual(panel.title, '\u23F3 Report \u{1F4E9}', 'a temporary supervisor: the hourglass before the title and the envelope after it');
+    assert.strictEqual(panel.title, '\u23F3 Report \u{1F514}', 'a temporary supervisor: the hourglass before the title and the bell after it');
     assert.strictEqual(panel.iconPath, 'stewardStopped');
     panel.dispose();
   } finally {
@@ -216,9 +216,9 @@ test("tab icons: the agent's letter, a green dot for a turn or background work, 
     /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
     const dots = ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444'];
     assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), [...dots, ...dots], "a supervisor's with the same dots");
-    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><path d="[^"]+" fill="none" stroke="#000000" stroke-width="4\.9"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="3\.4"/,
-      "a supervisor's: a gold frame, then its letter gold over black");
-    assert.match(read(files.stopped.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
+    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="4\.552"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFFFFF" stroke-width="2\.897"/,
+      "a supervisor's: a gold frame, then its letter white over gold");
+    assert.match(read(files.stopped.dark), /<rect x="0" y="0" width="24" height="24" rx="4" fill="#[0-9A-F]{6}"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
     assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);
     for (const f of [files.stopped.light, files.working.dark]) assert.match(path.basename(f), /^tab-(stopped|working)-(light|dark)-[0-9a-f]{10}\.svg$/);

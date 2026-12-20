@@ -12,10 +12,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const BAR = fs.readFileSync(path.join(ROOT, 'media', 'plan-bar.js'), 'utf8');
 
 const rule = (selector) => {
@@ -34,18 +36,19 @@ test('in a high contrast theme the stop button of a Claude Code page is clay wit
 
 test('a turn whose last row is a call you stopped has no Interrupted row, on a Claude Code page only', () => {
   assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
-  const at = PAGE.indexOf('function stoppedCallEnds(turn) {');
+  assert.match(PAGE, /function stoppedCallEnds\(turn\) \{\n\s*const ends = hook\('stoppedLastCall'\);\n\s*return !!ends && ends\(turn\);/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('stoppedLastCall'), null, 'a Claude Code page alone');
+  const at = PAGE.indexOf('function stoppedLastCall(turn) {');
   assert.ok(at >= 0);
   const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(body, /if \(AGENT !== 'Claude Code'\) return false;/);
   assert.match(body, /last\.item\.kind === 'permission' && last\.item\.toolItem\) last = nodes\.get\(last\.item\.toolItem\);/, 'a request stands for its call');
   assert.match(body, /last\.item\.kind !== 'tool'/, 'any call: Edit, Write, Bash');
   assert.match(body, /o\.label === 'Stopped' \|\| o\.label === 'Interrupted'/);
   assert.doesNotMatch(body, /Declined/, 'a declined call keeps the Interrupted row');
 });
 
-test('the plan bar of a Claude Code or OpenCode page is on the menu background with 8px corners; Codex keeps its look', () => {
-  assert.match(BAR, /'body\[data-agent="Claude Code"\] \[' \+ MARK \+ '\],body\[data-agent="OpenCode"\] \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
+test('the plan bar of a Claude Code, OpenCode or Antigravity page is on the menu background with 8px corners; Codex keeps its look', () => {
+  assert.match(BAR, /'body\[data-agent="Claude Code"\] \[' \+ MARK \+ '\],body\[data-agent="OpenCode"\] \[' \+ MARK \+ '\],body\[data-agent="Antigravity"\] \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
   assert.match(BAR, /background:var\(--vscode-input-background, #252526\);'\n\s*\+ 'border:1px solid [^']*border-radius:6px;'/, 'the base rule, which Codex keeps');
 });
 

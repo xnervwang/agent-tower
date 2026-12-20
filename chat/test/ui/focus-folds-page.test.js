@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How media/chat.js wires Focus view's folds (media/focus-folds.js) into a page, its part cut out and run on a stand-in
- * page with folds taken in on the page under test whichever pages FOLD_PAGES names now:
+ * page with folds taken in on the page under test whatever its look:
  *
  *   - a click on a fold's row logs the calls the row counts, on every page: a Claude Code page counts the calls of the
  *     subagents the fold's calls started (focusSubOf) on the row and in the log alike, the others count the fold's own
@@ -22,8 +22,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const FF = require('../../media/focus-folds.js');
 const { fakeEl, fakeDocument, matches } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element of the stand-in page: its document, appendChild, and `:scope > .x` for a child of its own. */
 function make(doc, tag) {
@@ -49,7 +50,7 @@ const cut = (from, to) => {
  * thoughtLive, thoughtEnd). A row's time line writes its span, else `at` and its time (stampIn).
  */
 function page(agent, items, { status = 'idle', seen = {} } = {}) {
-  const pages = /const FOLD_PAGES = new Set\(\[[^\]]*\]\);/;
+  const pages = /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/;
   const focus = cut("  /* Whether rows carry Focus view's focus-out mark", "  /* Focus view's rows read again once what the turn in progress does changes");
   assert.match(focus, pages);
   const marks = cut("    const focusing = view.focus && (subView === 'all' || subView === 'main');", '    if (CX) CX.paintTimeline();');
@@ -79,7 +80,7 @@ function page(agent, items, { status = 'idle', seen = {} } = {}) {
     stampIn: (target, item, shown) => { target.textContent = shown || `at ${item.at}`; },
     stamp: (ms) => `${ms}`, clock: (ms) => `${ms}`, partsOff: () => [],
   };
-  vmod.runInNewContext(`${focus.replace(pages, `const FOLD_PAGES = new Set([${JSON.stringify(agent)}]);`)}\n${placing}\n${agents}\n${runs}\n`
+  vmod.runInNewContext(`${focus.replace(pages, 'const FF = window.FocusFolds;')}\n${placing}\n${agents}\n${runs}\n`
     + `function renderSide() {\n  const entries = ordered;\n${marks}}\n`
     + 'this.renderSide = renderSide; this.folds = () => focusLinesNow;', ctx);
   ctx.renderSide();

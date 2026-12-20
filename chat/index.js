@@ -103,6 +103,8 @@ const { logoFiles, tabIconSets, stewardOf } = require('./src/host/logo');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
+/* The scheduled tasks that send their prompt to a chat page's conversation, as the core has them (core.scheduledTasks). */
+const scheduledPage = require('./src/host/scheduled-page');
 const officialTabs = require('./src/host/official-tabs');
 /* How long after the start the offer to move Claude Code's and Codex's open tabs waits, so that the window's tabs and
    Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
@@ -114,6 +116,7 @@ const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
+const { createAntigravityWorkPlan } = require('./src/host/antigravity-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
 const { takeRenamedSettings } = require('./src/host/renamed-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
@@ -854,21 +857,30 @@ function start(context, log, gate, channel, core) {
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
+  /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
+     mode's Interface features. */
+  const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
+  subs.push(antigravityPlan, plan.onDidChangeNotice(() => { if (plan.python && !antigravityPlan.python) antigravityPlan.sync(); }));
+  antigravityPlan.start().catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
-  /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
-     plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
-     Codex loads this copy of the plugin (nothing on the row
-     above the plan). OpenCode's plugin gives its tools in every mode, so an OpenCode conversation is listed in every mode. */
+  /* Whether a Claude Code, Codex or Antigravity conversation can be a supervisor here: the token mode does not unload the
+     work plan plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is
+     on and Codex loads this copy of the plugin (nothing on the row above the plan); for Antigravity, while the work plan
+     is on and Antigravity loads this build's copy (planOn with `full`). OpenCode's plugin gives its tools in every mode,
+     so an OpenCode conversation is listed in every mode. */
   const supervisesWith = (engine) => {
     try {
       if (engine === 'opencode') return true;
       if (tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))) return false;
       if (engine === 'codex') return codexPlan.settings().workPlan !== false && !codexPlan.planNotice();
+      if (engine === 'antigravity') return antigravityPlan.planOn(true);
       return true;
     } catch (_) { return true; }
   };
+  /* The plugins that can be off where their agent has a work plan, each with whether it runs (the sources' planOn). */
+  const pluginPlanOn = Object.freeze({ codex: (full) => codexPlanOn(full), antigravity: (full) => antigravityPlan.planOn(full) });
   /* Codex reading config.toml again once the hooks are trusted, which the messages the window sends wait for. */
   const trustReload = createTrustReload(require('./src/host/codex-config-reload').createConfigReload({ engine: () => backend.statusEngine('codex'), log }));
   const codexPlan = createCodexWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone,
@@ -900,13 +912,14 @@ function start(context, log, gate, channel, core) {
   subs.push(codexPlanOnChanged, codexPlan.onDidChangeNotice(planOnChanged), codexPlan.onDidChangePlansFrom(planOnChanged),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.tokenMode') || e.affectsConfiguration(CODEX_PLAN_KEYS.workPlan)) planOnChanged(); }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(planOnChanged));
-  /* For OpenCode's plugin, Claude Code's (claudePlan) and Codex's (codexPlan). */
+  /* For OpenCode's plugin, Claude Code's (claudePlan), Codex's (codexPlan) and Antigravity's (antigravityPlan). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dir = workplan.planDir();
     try { if (hookSettings.writeClientZone(dir, zone, { machine: machineName() })) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     claudePlan.writeZone(zone);
     codexPlan.writeZone(zone);
+    antigravityPlan.writeZone(zone);
   };
   writeZone(timeZone);
 
@@ -1260,6 +1273,8 @@ function start(context, log, gate, channel, core) {
        front of the first and leave the first empty: the page gets the first. Once it has started, New starts another.
        Not in newConversationId, which a supervisor asking for several new conversations at once calls once for each. */
     let newFromPage = null;
+    /* The conversation's key as a scheduled task's target names it, for the tasks that send to it. */
+    const taskKey = scheduledPage.keyOf(conv.engine, entry.id);
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -1451,6 +1466,7 @@ function start(context, log, gate, channel, core) {
           : { ok: false, said: 'This cannot be stopped from here.' }),
       signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : conv.engine === 'opencode' ? openCodeMap(entry.id) : undefined,
+      schedules: scheduledPage.mapPart(core && core.scheduledTasks, taskKey),
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -1489,6 +1505,9 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
+       their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
+    panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
@@ -2542,11 +2561,11 @@ function start(context, log, gate, channel, core) {
   /* The agent of a new conversation when nothing names one (New Conversation and the like; src/host/new-engine.js
      chosen): the agent the session list's New bar shows, which the core gives (its newAgent). In a window with no
      session list it is the engine setting's agent; at auto, the agent new-engine.js picks from the programs found,
-     looked for before each new conversation (not at activation, which loads no backend: until the first, auto names the
-     first agent of that order). While nothing is picked in the New bar, the bar shows the agent the settings pick, so
-     the two are one value. The model setting picks no agent. The context key NEW_ENGINE has it, so that the editor
-     title bar leaves out its New Codex Conversation button while the New Conversation button beside it starts Codex as
-     well. */
+     looked for once this window has started, again when the engine setting goes back to auto, and before each new
+     conversation (until the first look ends, auto names the first agent of that order). While nothing is picked in the
+     New bar, the bar shows the agent the settings pick, so the two are one value. The model setting picks no agent.
+     The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation button while
+     the New Conversation button beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
   const newAgentOf = core && core.newAgent && typeof core.newAgent.now === 'function' ? core.newAgent : null;
   const engineSetting = () => vscode.workspace.getConfiguration(brand.prefix).get('engine');
@@ -2564,7 +2583,9 @@ function start(context, log, gate, channel, core) {
     noteNewEngine();
     try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
   };
-  const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
+  /* The last look's Promise of the agent it found, for the window tests (autoLook). */
+  let looked = Promise.resolve(autoEngine);
+  const lookAuto = () => (looked = newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
       if (id !== autoEngine) {
         autoEngine = id;
@@ -2572,9 +2593,17 @@ function start(context, log, gate, channel, core) {
         newEngineMoved();
       }
       return id;
-    }, () => autoEngine);
+    }, () => autoEngine));
+  /* Whether the user stopped the conversation host (src/agent-host/stopped.js): with the engines there, none can say
+     where its program is until a host runs again, and a look would take each for one with no program. */
+  const hostStopped = () => { try { return inHost && require('../src/agent-host/stopped').marked(require('../src/agent-host/dirs').dirs()); } catch (_) { return false; } };
+  /* The look for the New bar, at auto alone and not while the user has the host stopped; it gives the agent found. */
+  const lookForBar = () => (!newEnginePick.ORDER.includes(String(engineSetting() || 'auto')) && !hostStopped() ? lookAuto() : Promise.resolve(autoEngine));
   offerDefault();
   noteNewEngine();
+  /* The first look waits for start() to return: by then every part the engines' contexts read is made, and so is the
+     backend. */
+  looked = Promise.resolve().then(lookForBar);
   if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
@@ -2583,6 +2612,8 @@ function start(context, log, gate, channel, core) {
       /* Setting an agent in the engine setting also picks it in the New bar; at auto the bar's pick stays. */
       const set = String(engineSetting() || 'auto');
       if (newAgentOf && newEnginePick.ORDER.includes(set)) { try { newAgentOf.choose(newEnginePick.sourceOf(set)); } catch (_) { /* the bar keeps its own */ } }
+      /* Back at auto, a program may have come or gone since the last look. */
+      if (!newEnginePick.ORDER.includes(set)) lookForBar();
     }
     noteNewEngine();
   }));
@@ -3490,6 +3521,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newAntigravityConversation`, () => newConversationId({ engine: 'antigravity', user: true }).then((id) => inNewTab(!!id))),
     /* On the sidebar's own page for a new conversation it keeps that page (newConversationId `keepsOwn`), as do the +
        below, Ctrl+N there and the session list's New in sidebar. */
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),
@@ -4513,13 +4545,22 @@ function start(context, log, gate, channel, core) {
            no page of this window shows, as for the OpenCode source. */
         hosted: async (engine) => hostStates(engine),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
+        /* Claude Code's, Codex's and Antigravity's plugins keep a brief while the token mode gives them the plan and the
+           brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
-          settingsValues: require('../src/engines/codex/plugin').settingsValues }),
-        /* No work plan plugin runs in Antigravity (src/engines/registry.js workPlan): there is no plan to read, nor a
-           supervisor's request to confirm. */
-        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : !engineRegistry.byId(engine) || engineRegistry.byId(engine).workPlan),
-        onDidChangePlanOn: (fn) => codexPlanOnChanged.event(fn),
+          settingsValues: require('../src/engines/codex/plugin').settingsValues, antigravityPlan }),
+        /* Where a work plan runs in an agent (src/engines/registry.js workPlan), Codex's and Antigravity's plugins can
+           still be off: those two have a plan to read, and a supervisor's request to confirm, only while their plugin
+           runs (codexPlanOn, src/host/antigravity-work-plan.js planOn). */
+        planOn: (engine, full) => {
+          const d = engineRegistry.byId(engine);
+          if (d && !d.workPlan) return false;
+          return Object.prototype.hasOwnProperty.call(pluginPlanOn, engine) ? pluginPlanOn[engine](full) : true;
+        },
+        onDidChangePlanOn: (fn) => {
+          const both = [codexPlanOnChanged.event(fn), antigravityPlan.onDidChange(fn)];
+          return { dispose() { for (const d of both) d.dispose(); } };
+        },
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };
@@ -4588,6 +4629,8 @@ function start(context, log, gate, channel, core) {
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => hookSettings.zoneFile(workplan.planDir(), machineName()), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
       backendInfo: () => backend.info(), usesHost: () => backend.usesHost, hostStarts: () => backend.hostStarts(), downloadOffered: () => fetcher.offered,
+      /* Resolves with the agent the last look for auto's agent found (lookAuto), once it is done. */
+      autoLook: () => looked,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),

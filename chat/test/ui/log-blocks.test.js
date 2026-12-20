@@ -21,11 +21,12 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const { Doc } = require('./home-dom');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT_JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT_JS = chatText.script();
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT_CSS = strip(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT_CSS = strip(chatText.style());
 const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).sort()
   .map((f) => ({ file: f, css: strip(fs.readFileSync(path.join(MEDIA, f), 'utf8')) }));
 
@@ -401,9 +402,12 @@ const LOG_CHILDREN = new Set([
   '.cc-perch + :is(.permission, .question):not(.settled)', '.cc-perch[data-off]',
   '.notice.level-local.panel-note', '.notice.level-local.panel-note::before',
   '.msg.user + .notice.turn-error.tl', '.msg.user + .compaction', '.msg.user + .notice.prompt-blocked', '.msg.user:first-child',
-  '.msg.user + #status[data-retry-note]',
-  '.msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting])', '.msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting])',
-  '.msg.reply:not(.remark) + #status[data-compacting]',
+  '.msg.user + #status[data-retry-note]', '.msg.user + .msg.reply[hidden] + #status[data-retry-note]',
+  '.msg.reply:not(.remark):not([hidden]) + #status:not([data-retry-note]):not([data-compacting])', '.msg.reply:not(.remark):not([hidden]) + #status[data-retry-note]:not([data-compacting])',
+  '.msg.reply:not(.remark):not([hidden]) + #status[data-compacting]',
+  '.msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status:not([data-retry-note]):not([data-compacting])',
+  '.msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status[data-retry-note]:not([data-compacting])',
+  '.msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status[data-compacting]',
   '[data-log-end]:not(#status)', '.msg.reply[data-log-end]:not(.remark)',
 ]);
 /* A rule that gives a row room beside it to show what stands out of its box only (overflow-clip-margin), which matters

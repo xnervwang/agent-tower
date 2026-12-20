@@ -46,7 +46,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── The form's fields ── */
-  eq(F.newAgents(), [{ engine: 'claude', label: 'Claude Code' }, { engine: 'codex', label: 'Codex' }, { engine: 'opencode', label: 'OpenCode' }],
+  eq(F.newAgents(), [{ engine: 'claude', label: 'Claude Code' }, { engine: 'codex', label: 'Codex' }, { engine: 'antigravity', label: 'Antigravity' },
+    { engine: 'opencode', label: 'OpenCode' }],
     'a new conversation can be of each agent the background host runs whose settings are declared');
   const folders = [{ path: '/w/budget', here: true }, { path: '/w/notes', here: false }];
   const htmlOf = (newOn, task = null) => F.formHtml({ title: 'New Scheduled Task', editing: !!task, start: F.startOf(task, { readerZone: LA, front: '', now: NOW, folder: '/w/budget' }),
@@ -54,7 +55,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([/<option value="new"/.test(htmlOf(false)), /id="folder"/.test(htmlOf(false))], [false, false], 'with the setting off the form offers no new conversation');
   const on = htmlOf(true);
   eq([/<optgroup label="Each time"><option value="new">Start a new conversation<\/option><\/optgroup>/.test(on), /<option value="\/w\/budget" selected>budget \(this window\) — \/w\/budget<\/option>/.test(on),
-    /<option value="\/w\/notes">notes — \/w\/notes<\/option>/.test(on), /<select name="engine" id="engine"><option value="claude" selected>Claude Code<\/option><option value="codex">Codex<\/option><option value="opencode">OpenCode<\/option><\/select>/.test(on),
+    /<option value="\/w\/notes">notes — \/w\/notes<\/option>/.test(on), /<select name="engine" id="engine"><option value="claude" selected>Claude Code<\/option><option value="codex">Codex<\/option><option value="antigravity" data-closed-why="[^"]+">Antigravity<\/option><option value="opencode">OpenCode<\/option><\/select>/.test(on),
     /<input id="mode" name="mode" type="text" list="modes" value="" placeholder="The agent's default"/.test(on)],
   [true, true, true, true, true], 'with it on, it does: this window\'s folder first and chosen, then the trusted ones, the agents, and blank run settings for the agent\'s defaults');
   const kept = { id: 'aaaaaaaaaab1', revision: 3, name: 'Fresh start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: true,
@@ -67,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([made.target, made.whenClosed], [{ kind: 'new', engine: 'codex', cwd: '/w/budget', settings: { model: 'gpt-x', effort: 'high', permissionMode: 'ask' } }, true],
     'the task names the folder, the agent and the run settings, and runs while VS Code is closed where the host can start that agent then');
   const paths = folders.map((f) => f.path);
-  eq([F.draftError(d(), { folders: paths, now: NOW }), F.draftError(d({ folder: '/w/elsewhere' }), { folders: paths, now: NOW }), F.draftError(d({ engine: 'antigravity' }), { folders: paths, now: NOW })],
+  eq([F.draftError(d(), { folders: paths, now: NOW }), F.draftError(d({ folder: '/w/elsewhere' }), { folders: paths, now: NOW }), F.draftError(d({ engine: 'gemini' }), { folders: paths, now: NOW })],
     ['', 'Choose the folder the new conversation works in.', 'Choose the agent of the new conversation.'], 'a folder or an agent the form does not offer is refused');
   eq([F.patchOf(kept, F.taskOf(d({ folder: '/w/notes', prompt: 'Look.', name: 'Renamed' }), null)), Object.keys(F.patchOf(kept, F.taskOf(d({ folder: '/w/notes', prompt: 'Look.', effort: 'low' }), null)))],
     [{ name: 'Renamed' }, ['target']], 'an edit changes the target only when the agent, folder or run settings change');

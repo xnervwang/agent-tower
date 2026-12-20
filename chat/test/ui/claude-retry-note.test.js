@@ -18,10 +18,11 @@ const M = require('../../../src/engines/claude/mapper.js');
 const vm = require('../../src/ui/view-model');
 const RN = require('../../media/retry-note.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '../../media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'retry-note.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT = chatText.script();
 const T = '2026-03-04T05:06:07.000Z';
 const AT = Date.parse(T);
 
@@ -99,6 +100,9 @@ test('the row names the reason with its dots still until 2 seconds after the ret
   assert.deepEqual(RN.reasonOf({ ...r, hears: true }, 12000), { words: 'No answer from the server', warns: true, still: false },
     'one that says when it sends keeps the reason, its dots moving');
   assert.equal(RN.lapsed({ ...r, hears: true }, 60000), false);
+  assert.equal(RN.overAt(r), 12000, 'when it is over');
+  assert.equal(RN.overAt({ ...r, hears: true }), Infinity);
+  assert.equal(RN.overAt(null), Infinity);
   assert.deepEqual(RN.reasonOf({ ...r, reason: 'overloaded' }, 0), { words: 'Server overloaded', warns: false, still: true });
   assert.deepEqual(RN.reasonOf({ ...r, reason: 'serverError' }, 0), { words: 'Server error', warns: false, still: true });
   assert.equal(RN.reasonOf({ ...r, reason: undefined }, 0), null);
@@ -169,9 +173,13 @@ test('the page paints its working line with it on a Claude Code or OpenCode page
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
   assert.match(CHAT, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
+  /* The note goes when the retry is over, in a redraw timed for it, not at the next tick of the once-a-second clock. */
+  assert.match(CHAT, /RN\.lapsed\(head\.retry, now\) \? null : head\.retry;\n\s*redrawAt\(r \? RN\.overAt\(r\) - now : Infinity\);/);
+  assert.match(CHAT, /RN\.paint\(statusEl, null, 0\); \}\n\s*redrawAt\(Infinity\);/, 'and none is left set once no turn runs');
+  assert.match(CHAT, /retryTimer = setTimeout\(\(\) => \{ retryTimer = 0; renderStatus\(\); \}, Math\.min\(Math\.max\(0, ms\) \+ 10, 0x7fffffff\)\);/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
-  assert.doesNotMatch(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'), /#status\.retry\b/);
+  assert.doesNotMatch(chatText.style(), /#status\.retry\b/);
 });
 
 const ruleOf = (sel) => {
@@ -185,7 +193,7 @@ test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with t
   const note = ruleOf('body[data-look="panel"] #status > .st-note');
   for (const d of ['flex: 0 0 100%;', 'padding-left: 20px;', 'color: var(--cc-quiet);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);',
     'font-variant-numeric: tabular-nums;']) assert.ok(note.includes(d), d);
-  const dots = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const dots = chatText.style();
   assert.match(dots, /#status \.st-dots \{[^}]*width: 13px;[^}]*margin-right: 7px;/, 'the dots and the room after them make the 20px');
 });
 

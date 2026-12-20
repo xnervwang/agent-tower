@@ -86,7 +86,7 @@ Agent Tower skips the `"<title>" finished.` notification in these cases:
 - It's a [temporary conversation](temporary-conversations.md).
 - A supervisor sent the message that started the turn, and you didn't write anything before the turn ended.
 
-The reply still counts as unread, and its row in the [Conversations sidebar](conversations.md#read-a-row) keeps the unread envelope. These cases don't change the notification you get when a conversation starts waiting for you.
+The reply still counts as unread, and its row in the [Conversations sidebar](conversations.md#read-a-row) keeps the unread bell.
 
 ### What the notification says
 

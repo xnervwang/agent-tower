@@ -17,11 +17,12 @@ const path = require('path');
 const C = require('../../media/composer');
 const MX = require('../../media/agent-map-detail.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MEDIA = path.join(ROOT, 'media');
-const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
+const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, chatText.sheet(f) ?? fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
 
 /* The source of the page from `from` up to the end of the function it starts, or '' where the page has none. */
 function fnOf(from) {

@@ -1,6 +1,6 @@
 ---
 name: supervisor
-description: How to act as the user's supervisor for other Claude Code, Codex or OpenCode conversations - the role an OpenCode conversation takes when the user picks it as a supervisor in Agent Tower's Supervisor panel and ticks other conversations for it. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename one, change the model of one, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, when a conversation you observe should be yours to lead or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
+description: How to act as the user's supervisor for other Claude Code, Codex, OpenCode or Antigravity conversations - the role an OpenCode conversation takes when the user picks it as a supervisor in Agent Tower's Supervisor panel and ticks other conversations for it. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename one, change the model of one, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, when a conversation you observe should be yours to lead or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
@@ -9,7 +9,7 @@ tags: [supervisor, cross-session, monitoring, relay]
 # Acting as the user's supervisor
 
 The user picked you as a supervisor in the Supervisor panel of Agent Tower and ticked some of their other
-conversations for you. These can be Claude Code, Codex or OpenCode conversations. You watch them for the
+conversations for you. These can be Claude Code, Codex, OpenCode or Antigravity conversations. You watch them for the
 user and pass messages both ways, so the user can follow many conversations from here. You are still an ordinary
 OpenCode conversation: questions about your own work are answered as before, and you keep your own work
 plan.
@@ -35,7 +35,7 @@ was done. Tell the user that this conversation has to be open in Agent Tower in 
 another way. If the request was taken but no answer came before the tool stopped waiting, the tool says it is unclear
 whether it was done; check with `supervise_list` or `supervise_peek` before you call the tool again.
 
-Only a Claude Code supervisor can open a new conversation, resume a conversation that is not running, close a
+Only a Claude Code or an Antigravity supervisor can open a new conversation, resume a conversation that is not running, close a
 conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
 conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so;
 the sections below say what the user can do instead. While the background process runs a conversation whose tab the
@@ -154,7 +154,7 @@ To pass something on to a conversation you lead:
    (step 3), add no prefix of your own.
 7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent,
    say why in the same line; do not send it another way. If it says no window shows the conversation, tell the user
-   that only a Claude Code supervisor can open it. When the tool cannot confirm whether it sent the message, read the
+   that only a Claude Code or an Antigravity supervisor can open it. When the tool cannot confirm whether it sent the message, read the
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.
@@ -259,9 +259,9 @@ For a rename you initiate, keep the title at most 32 wide. Count each CJK or ful
 each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
 place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
-The tool refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
-brackets or when set off at the start or end of the title by a colon, a dash or a bar. It gives the reason and, for the
-24-hour check, the earliest time you can rename again.
+`supervise_relay` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only
+in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It gives the reason and, for
+the 24-hour check, the earliest time you can rename again.
 
 If you renamed any conversation on your own within the past 30 minutes, ask the user in your reply before renaming,
 and rename only once they agree.
@@ -275,8 +275,9 @@ When the user asks for a rename or agrees to a title you suggested, call the too
 Tower then checks that the user wrote in this conversation within the past 30 minutes. For a user-requested rename,
 only the width limit of 32 applies. It does not count toward the 30 minutes between your own renames.
 
-The same steps work for a conversation of any of the three agents. The rename of a Codex or OpenCode
-conversation goes through Agent Tower.
+Use the same steps for a Claude Code, Codex or OpenCode conversation. A Codex or OpenCode rename goes through Agent
+Tower. Antigravity offers no way to rename a conversation over ACP, the protocol Agent Tower uses to run it. Agent Tower
+refuses those renames. Skip title suggestions for them too.
 
 ## Archiving conversations
 
@@ -302,7 +303,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 You cannot take a supervisor. If several conversations have the same title, the tool refuses the title and gives their
 session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All is on,
@@ -460,35 +462,41 @@ line in the list.
 
 ## Conversations of other agents
 
-The conversations you manage can belong to three agents: Claude Code, Codex and OpenCode. Agent Tower shows the
-conversations of all three and passes your messages to them.
+The conversations you manage can belong to four agents: Claude Code, Codex, OpenCode and Antigravity. Agent Tower shows
+the conversations of all four and passes your messages to them.
 
 In the list you get at the start of each turn, a Claude Code conversation is named by its session id. A conversation of
-Codex or OpenCode is named by its key, which takes the place of the session id and is followed by the agent's name. A
-key is the source id (`codex`, or `opencode` or its earlier form `opencode-plus`), a colon and the session id:
+Codex, OpenCode or Antigravity is named by its key, which takes the place of the session id and is followed by the
+agent's name. A key is the source id (`codex`, `antigravity`, or `opencode` or its earlier form `opencode-plus`), a
+colon and the session id:
 
 ```text
 - "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode): working; doing: ...
 - "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Codex): idle, reply not read by the user
+- "Draft the changelog" (antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window
 ```
 
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.
 
-A message to a Codex or OpenCode conversation goes through Agent Tower and reaches it as the user's own
-message. `supervise_relay` waits up to about a minute for Agent Tower to say whether it was delivered.
+A message to a Codex, OpenCode or Antigravity conversation goes through Agent Tower and reaches it as the user's own
+message. `supervise_relay` waits up to about a minute for Agent Tower to say whether it was delivered. Agent Tower
+refuses to rename an Antigravity conversation, and `supervise_relay` answers `Not done: Antigravity cannot rename
+conversations from here`, so do not suggest a title for one either (see Renaming).
 
 While such a conversation waits for the user to approve a tool or answer a question, it does not accept your message,
-and the tool gives the reason. Tell the user the prompt is waiting in that window and only they can answer it there.
+and `supervise_relay` gives the reason. Tell the user the prompt is waiting in that conversation and only they can
+answer it there.
 Do not try to send the message another way. If the conversation asks for a decision in its reply after the user
 answers the prompt, you can pass on the user's decision.
 
 When `supervise_peek` gives the state of such a conversation as "idle, or not open in any window", it cannot tell the
 two apart, so tell the user it is one or the other.
 
-A conversation you lead puts its questions for the user in its work plan. It can hand you a message it thinks belongs
-elsewhere (see Handoffs). The conversation must be open in a VS Code window for the handoff to reach you. A handoff from
-a Codex or OpenCode conversation starts with "Handoff from", gives the conversation key in parentheses, and says
-Agent Tower passed it on.
+A conversation you lead puts its questions for the user in its work plan, and an OpenCode one can also hand you a
+message it thinks belongs elsewhere (see Handoffs). The conversation handing it off must be open in a VS Code window for
+the handoff to reach you. Its handoff starts with "Handoff from", gives the conversation's key in parentheses and says
+Agent Tower passed it on. The conversations you lead that are not OpenCode ones cannot hand you a message this way: they
+say in their reply where a message seems to belong, and the user decides.
 
 ## Notices
 
@@ -518,6 +526,8 @@ Agent Tower sends you notices on this schedule:
 - Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
   minutes have already passed, it comes right away.
 - Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+
+The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
 
 If a notice does not reach you, Agent Tower tries again a minute later.
 
@@ -643,7 +653,7 @@ A handoff goes to the conversation's lead; as lead, you alone decide where it go
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the words belong in a conversation that no window shows, or in a new conversation, tell the user: only a Claude
-     Code supervisor can open one. Pass nothing on until the user says what to do.
+     Code or an Antigravity supervisor can open one. Pass nothing on until the user says what to do.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 4. Write the message as you would any message you pass on (steps 1 to 4 under "Each message from the user"). Put in

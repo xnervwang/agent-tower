@@ -18,12 +18,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const LINE = read('switch-line.css');
 const SHEETS = fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css')).map((n) => [n, read(n)]);
 

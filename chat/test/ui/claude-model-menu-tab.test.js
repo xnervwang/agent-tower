@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const ES = require('../../media/effort-slider.js');
 const { el } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
@@ -48,7 +49,7 @@ test('on a Claude Code or OpenCode page the list is no stop of Tab; a Codex page
 });
 
 test('the Effort label stays a button for the pointer and is no stop of Tab where the levels are a slider', () => {
-  const render = partOf('function renderEffort() {', '/* A Claude Code or OpenCode page\'s levels are one slider');
+  const render = partOf('function renderEffort() {', '/* The levels of `e`, one each, the one in use lit');
   assert.match(render, /const label = el\('button', 'model-effort-label'\);\n\s*label\.type = 'button';\n[\s\S]*?\n\s*if \(AGENT !== 'Claude Code'\) label\.title = 'Click for the next effort level';/);
   assert.match(render, /\n\s*if \(ES\) label\.tabIndex = -1;\n\s*label\.append\('Effort ', el\('span', 'model-effort-now', `\(\$\{e\.name\}\)`\)\);/);
   assert.ok(render.indexOf('if (ES) label.tabIndex = -1;') < render.indexOf('effortBox.replaceChildren(label, steps'), 'set before the label is put in the menu');

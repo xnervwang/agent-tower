@@ -29,6 +29,7 @@ const { createScheduleCalls } = require('./schedule-calls');
 const confirmRequest = require('../confirm-request');
 const sourceIds = require('../source-ids');
 const codexPlanOn = require('../codex-plan-on');
+const antigravityPlanOn = require('../antigravity-plan-on');
 const engineRegistry = require('../engines/registry');
 
 /* The environments the conversation host's engine `engine` runs its programs with for conversation `id`, one per
@@ -59,13 +60,21 @@ function codexHomeIn(api) {
   return require('../engines/codex/plugin-names').codexHomeIn(env && typeof env === 'object' ? env : process.env);
 }
 
+/* The Antigravity folder of its first channel in the machine's environment (moduleApi engineEnv), else this process's. */
+function antigravityHomeIn(api) {
+  let env = null;
+  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('antigravity', '', '') : null; } catch (_) { env = null; }
+  return require('../engines/antigravity/plugin').homeIn(env && typeof env === 'object' ? env : process.env);
+}
+
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
- * codexHome() (a test seam), the Codex home whose plugin and work plan settings the Codex source's 'supervise' follows,
- * by default codexHomeIn(api); transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript, by
- * default claudeTranscriptIn(api, id).
+ * codexHome() and antigravityHome() (test seams), the Codex home and the Antigravity folder whose plugin and work plan
+ * settings the Codex and Antigravity sources' 'supervise' follow, by default codexHomeIn(api) and antigravityHomeIn(api);
+ * transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript, by default
+ * claudeTranscriptIn(api, id).
  */
-function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, transcriptOf = (id) => claudeTranscriptIn(api, id) } = {}) {
+function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, antigravityHome, transcriptOf = (id) => claudeTranscriptIn(api, id) } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   /* session id -> engine, for the conversations the host has open */
   const engineById = new Map();
@@ -122,15 +131,24 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
 
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
-  /* A Codex conversation supervises while the work plan runs in Codex: the plugin is installed and the settings a
-     window wrote for its hooks keep the plan on. In Antigravity no work plan runs, so its conversations make no
-     supervisor's requests (chat/index.js planOn, as a window has it). */
+  /* A Codex or Antigravity conversation supervises while the work plan runs in its agent: the plugin is installed (in
+     Antigravity, this build's copy, and loaded) and the settings a window wrote for its hooks keep the plan on, as a
+     window's planOn with `full` has it (chat/index.js). Both homes are read from the environment the host runs that
+     agent's programs with (moduleApi engineEnv), not the host's own, which a launcher may have started bare. */
   const homeOfCodex = codexHome || (() => codexHomeIn(api));
   const codexPlan = codexPlanOn.createCodexPlanOn({ home: homeOfCodex });
+  const homeOfAntigravity = antigravityHome || (() => antigravityHomeIn(api));
+  const agyPlan = antigravityPlanOn.createAntigravityPlanOn({ home: homeOfAntigravity });
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
+  /* Where a work plan runs in an agent (src/engines/registry.js workPlan), Codex's and Antigravity's plugins can still be
+     off or not loaded: whether each runs. */
+  const PLUGIN_RUNS = Object.freeze({
+    codex: () => codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded(),
+    antigravity: () => agyPlan.on(antigravityPlanOn.valuesIn(homeOfAntigravity())) && agyPlan.loaded(),
+  });
   const planOff = (engine) => !!engineRegistry.byId(engine) && !engineRegistry.byId(engine).workPlan;
-  const featuresOf = (engine) => (!planOff(engine) && (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded())) ? BOTH : MESSAGES);
+  const featuresOf = (engine) => (!planOff(engine) && (!Object.prototype.hasOwnProperty.call(PLUGIN_RUNS, engine) || PLUGIN_RUNS[engine]()) ? BOTH : MESSAGES);
   const sourceFor = (engine) => {
     if (sourceOf.has(engine)) return sourceOf.get(engine);
     const id = api.sourceIdOf(engine);
@@ -223,4 +241,4 @@ function createScheduleChecks(api, { confirmMs, pollMs, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomeIn };
+module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomeIn, antigravityHomeIn };

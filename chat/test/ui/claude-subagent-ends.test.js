@@ -29,9 +29,10 @@ const CR = require('../../media/claude-running-rows.js');
 const EW = require('../../media/claude-end-words.js');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const ROWS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 
 /* Just enough of a document for paintAll() and paintAgent(): elements with classes, attributes, text and children. */

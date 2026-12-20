@@ -21,12 +21,13 @@ const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const P = require('../../media/chat.js');
 const CEW = require('../../media/claude-end-words.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT = rulesOf(chatText.style());
+const PAGE = chatText.script();
 
 const PG = 'body[data-look="panel"]';
 const RING = [

@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const MR = require('../../media/claude-monitor-row.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INPUT = JSON.stringify({ description: 'Ping localhost twice', timeout_ms: 300000, command: 'ping -c 2 127.0.0.1' });
 const STARTED = 'Monitor started (task b7xk2q9mw, expires in 5m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.';
 

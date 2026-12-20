@@ -16,11 +16,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
 
 test("a Codex page's toolbar is the other pages' row, the model going over its buttons in a narrow box and the information, Focus view and sound buttons staying", () => {
-  const css = read('media', 'chat.css');
+  const css = chatText.style();
   assert.match(css, /\nbody\[data-agent\] #tools \{\n\s*flex-wrap: nowrap;\n\s*container: tools \/ inline-size;\n\}/);
   assert.match(css, /\nbody\[data-agent\] #tools \.model-pill \{\n\s*flex: 0 1 auto;\n\s*min-width: 40px;\n\s*overflow: hidden;/);
   assert.match(css, /\nbody\[data-agent\] #tools \.model-pill #model \{\n\s*max-width: 100%;\n\s*overflow: hidden;\n\s*white-space: nowrap;\n\s*text-overflow: ellipsis;/);
@@ -36,5 +37,5 @@ test("a Codex page's toolbar is the other pages' row, the model going over its b
   assert.doesNotMatch(css, /#tools :is\(#infoBtn, #focusBtn, #sound\) \{\n\s*display: none;/, 'those three stay on every page');
   assert.doesNotMatch(css, /data-look="(?:codex|panel)"\] #tools \{\n\s*flex-wrap: nowrap;/, 'no row of Codex\'s own');
   const own = read('media', 'codex-chrome.css');
-  assert.ok(own.includes('@container tools (max-width: 440px) {') && own.includes('@container tools (max-width: 325px) {'), 'the approval mode\'s icon alone in a row no wider than 440px; IDE context\'s icon in a narrow row');
+  assert.ok(own.includes('@container tools (max-width: 440px) {') && !own.includes('@container tools (max-width: 325px) {'), 'the approval mode\'s icon alone in a row no wider than 440px; IDE context\'s by the room Codex\'s footer would leave its words, not by a width');
 });

@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const PLAN = '# Import refunds\n\n1. Read the export\n2. Write the rows';
 const OTHER = '# Rename the columns\n\n1. Map the old names';

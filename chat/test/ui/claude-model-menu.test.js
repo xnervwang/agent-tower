@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MENU = PAGE.slice(PAGE.indexOf('  function renderModelMenu() {'), PAGE.indexOf('  const modelRows = () =>'));
 const LIST = [{ id: 'claude/default' }, { id: 'claude/claude-sonnet-5-5' }, { id: 'claude/claude-opus-5-5[1m]' }, { id: 'claude/opus' }];
 

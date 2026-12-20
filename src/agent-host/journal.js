@@ -8,7 +8,9 @@
  * crash, an upgrade or a restart) takes the conversation on with the same numbers. One folder per conversation,
  * run/<host>/conversations/<hash of "<engine>:<id>">/ (0700, files 0600):
  *
- *   meta.json              { format, key, engine, id, epoch, cwd, at }
+ *   meta.json              { format, key, engine, id, epoch, cwd, at, writer?, handedOver? }: `writer` the stamp of
+ *                          the host that writes the folder (setWriter(), as runners.js stamps a checkpoint), and
+ *                          `handedOver` set once that host let go of the conversation for the next host (handOver())
  *   history-<epoch>.jsonl  the events the conversation had when the host opened it, one per line ({ e }), then the
  *                          events trimmed off the log ({ s, e })
  *   events-<epoch>.jsonl   one line per event since then, { s: seq, e: event }, written before any window gets it
@@ -18,7 +20,9 @@
  *
  * Seq numbers run on from 1 within an epoch. When the log passes maxBytes (32 MB) the oldest whole turns (up to a
  * turnEnd) move into the history file, so that the newest turn always stays in the log. A host that finds a folder
- * reads it with load(); a folder whose files do not agree (a seq missing, an epoch with no history) is not taken.
+ * reads it with load(); a folder whose files do not agree (a seq missing, an epoch with no history) is not taken. A host
+ * that takes a folder on (load()'s writer()) writes its own stamp into meta.json, so that the folder names the host
+ * that writes it now.
  *
  * A conversation a host relays from an earlier host that still runs it (relay.js) keeps no folder: that host writes
  * the conversation's own, and memory() gives a writer of the same calls that keeps the open requests and the
@@ -190,13 +194,30 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       /* The open requests and running background commands, as events. */
       pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
       close() { closed = true; if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closed */ } fd = null; } },
+      /* Notes that this host lets go of the conversation for the next host, which may remove the folder when it does not
+         take the conversation on, whether this host still runs or not. */
+      handOver() {
+        if (closed || !meta.writer || meta.handedOver === true || !fs.existsSync(folder)) return;
+        meta = { ...meta, handedOver: true };
+        try { writeAtomic(path.join(folder, 'meta.json'), JSON.stringify(meta)); } catch (e) { log(`noting that ${key} was handed over: ${e.message}`); }
+      },
       /* Removes the folder: the conversation is no longer open in any host. */
       remove() { this.close(); try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* left for the next host */ } },
     };
   }
 
+  /* The stamp each meta.json written from now on carries (setWriter()), null until it is set. */
+  let stamp = null;
+  /* `meta` as this host writes it: with its stamp, and not handed over. */
+  const stamped = (meta) => {
+    const { writer: _w, handedOver: _h, ...rest } = meta;
+    return stamp ? { ...rest, writer: stamp } : rest;
+  };
+
   return {
     folderOf,
+    /* The stamp of this host (runners.js setWriter()), which the folders it writes carry. */
+    setWriter(s) { stamp = s && typeof s === 'object' ? { ...s } : null; },
     /*
      * Starts the files of a conversation opened with `base` as its history, under `epoch`; the folder's earlier
      * files go. Returns its writer.
@@ -205,7 +226,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const folder = folderOf(key);
       try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* none */ }
       privateDir(folder);
-      const meta = { format: FORMAT, key, engine, id: String(id), epoch, cwd: String(cwd || ''), at: Date.now() };
+      const meta = stamped({ format: FORMAT, key, engine, id: String(id), epoch, cwd: String(cwd || ''), at: Date.now() });
       try {
         fs.writeFileSync(path.join(folder, `history-${safeEpoch(epoch)}.jsonl`), base.map((e) => `${JSON.stringify({ e })}\n`).join(''), { mode: 0o600 });
         fs.writeFileSync(path.join(folder, `events-${safeEpoch(epoch)}.jsonl`), '', { mode: 0o600 });
@@ -277,7 +298,13 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const ops = opsFile && Array.isArray(opsFile.ops) ? opsFile.ops.map(String) : [];
       let bytes = 0;
       try { bytes = fs.statSync(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`)).size; } catch (_) { bytes = 0; }
-      return { meta: m, base, start, events: kept, ops, writer: () => writer(m.key, m, { bytes, pending, ops }), ...(cut ? { cut: true } : {}), ...(unplaced ? { unplaced: true } : {}) };
+      /* Taken on: the folder names this host from now on. */
+      const take = () => {
+        const own = stamped(m);
+        if (own.writer || m.writer || m.handedOver) { try { writeAtomic(path.join(at, 'meta.json'), JSON.stringify(own)); } catch (e) { log(`noting that this host has ${m.key}: ${e.message}`); } }
+        return writer(own.key, own, { bytes, pending, ops });
+      };
+      return { meta: m, base, start, events: kept, ops, writer: take, ...(cut ? { cut: true } : {}), ...(unplaced ? { unplaced: true } : {}) };
     },
 
     /* A writer that writes nothing to disk, for a conversation relayed from an earlier host (relay.js). */
@@ -295,6 +322,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
         ops: () => kept.slice(),
         pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
         close() { closed = true; },
+        handOver() {},
         remove() { closed = true; },
       };
     },

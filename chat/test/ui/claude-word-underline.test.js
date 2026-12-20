@@ -23,11 +23,12 @@ const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl, el, findAll } = require('./codex-fake-page');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const read = (file) => fs.readFileSync(path.join(MEDIA, file), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 /* highlight.js's browser build, as the page loads it; without it the marks are drawn all the same, uncoloured. */
 const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
 const hl = fs.existsSync(HLJS) ? require(HLJS) : null;

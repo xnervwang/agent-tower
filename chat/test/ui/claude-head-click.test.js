@@ -19,11 +19,12 @@ const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
 const { fakeEl } = require('./codex-fake-page');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const FOLD_SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-ended-fold.css'), 'utf8'));
-const CHAT_SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT_SHEET = rulesOf(chatText.style());
 const PG = 'body[data-look="panel"]';
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };
 

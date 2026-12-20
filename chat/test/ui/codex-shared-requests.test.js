@@ -18,11 +18,12 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
 

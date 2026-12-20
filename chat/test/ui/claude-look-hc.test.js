@@ -17,11 +17,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -167,8 +168,8 @@ function card() {
   entry.askHead.append(entry.askTitle);
   entry.el.append(entry.askHead, form, entry.actions);
   const answered = (n) => boxes[n].children.some((r) => r.children[0].checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', `${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {});
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'hook', `${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {}, () => null);
   pageQuestions(entry, boxes, ['Drink', 'Color'], answered);
   const input = (n, a) => boxes[n].children.map((r) => r.children[0]).find((i) => i.value === a);
   const fire = (type, target) => { for (const fn of (form.listeners[type] || []).slice()) fn({ type, target }); };

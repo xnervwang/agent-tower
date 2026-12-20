@@ -21,6 +21,7 @@ const C = require('../../media/composer.js');
 const H = require('../../src/host/session-export');
 const { createFakeVscode } = require('./fake-vscode');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -230,7 +231,7 @@ test("the command menu's Export session opens the dialog at once on an OpenCode 
   assert.equal(ex.opensAtOnce({ name: 'export', page: true }), false, "only the panel's action");
   const claude = C.slashItems([], commands, 'export', { agentName: 'Claude Code' })[0];
   assert.equal(claude.note, 'Copy or save as text', "a Claude Code page's words stay");
-  const PAGE_JS = read('media', 'chat.js');
+  const PAGE_JS = chatText.script();
   assert.match(PAGE_JS, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\([^\n]*\n(?:\s*\/\*[^]*?\*\/\n)?\s*: AGENT === 'OpenCode' && window\.SessionExport \? window\.SessionExport\.create\(/,
     "an OpenCode page's is the page's EX, as a Claude Code page's is, so that the code that takes either needs no other name");
   assert.ok(PAGE_JS.indexOf("AGENT === 'OpenCode' && window.SessionExport") > PAGE_JS.indexOf('const AGENT = '), 'made once the page knows its agent');

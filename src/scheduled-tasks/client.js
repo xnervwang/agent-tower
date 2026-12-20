@@ -18,8 +18,11 @@
  *   remove(id)                    { deleted: true }
  *   pause(id), resume(id)         the task's new state
  *   runNow(id)                    { runId }, refused for a task that waits for approval
- *   approve(id, revision), reject(id, revision)   the task's new state, or { conflict: the revision now } when it
- *                                 changed since `revision` was read
+ *   approve(id, revision), reject(id, revision)
+ *                                 the task's new state, or { conflict: the revision now } when it changed since
+ *                                 `revision`, the one the user was shown, was read: the view's Approve… and Reject, and a
+ *                                 chat page's card for a task a model made or changed (chat/src/host/scheduled-page.js);
+ *                                 `revision` a whole number from 1, else { failed }
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
  *   entry()                       the host's entry that starts it while VS Code is closed, made again now
@@ -50,6 +53,8 @@ function createClient({ link, log = () => {} }) {
       return { failed: reason };
     });
   const byId = (op) => (id) => (idOk(id) ? ask(op, { id }) : Promise.resolve({ failed: 'no task was named' }));
+  const decide = (op, id, revision) => (!idOk(id) ? Promise.resolve({ failed: 'no task was named' })
+    : !Number.isInteger(revision) || revision < 1 ? Promise.resolve({ failed: 'no revision was named' }) : ask(op, { id, revision }));
   return {
     list: (folder) => ask('list', folder ? { folder: String(folder) } : {}),
     create: (task) => ask('create', { task }),
@@ -58,8 +63,8 @@ function createClient({ link, log = () => {} }) {
     pause: byId('pause'),
     resume: byId('resume'),
     runNow: byId('runNow'),
-    approve: (id, revision) => (idOk(id) && Number.isInteger(revision) ? ask('approve', { id, revision }) : Promise.resolve({ failed: 'no task was named' })),
-    reject: (id, revision) => (idOk(id) && Number.isInteger(revision) ? ask('reject', { id, revision }) : Promise.resolve({ failed: 'no task was named' })),
+    approve: (id, revision) => decide('approve', id, revision),
+    reject: (id, revision) => decide('reject', id, revision),
     pauseAll: () => ask('pauseAll', {}),
     entry: () => ask('entry', {}),
     newChoices: (engine) => (typeof engine === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(engine) ? ask('newChoices', { engine }) : Promise.resolve({ failed: 'no agent was named' })),

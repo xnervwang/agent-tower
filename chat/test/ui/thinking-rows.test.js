@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a thinking row says Thinking… while it runs, then Thought for Ns when how long is known, else Thought', () => {
   assert.equal(P.thoughtLabel(true, 4000), 'Thinking…');
@@ -118,7 +119,7 @@ test("the pinned copy's time is its own inline box, so a line can break between 
     'with an empty time it is inline, not a box, which would leave the first line empty above a word too long for it');
   const MEDIA = path.join(__dirname, '..', '..', 'media');
   for (const f of fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css'))) {
-    const text = fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const text = (chatText.sheet(f) ?? fs.readFileSync(path.join(MEDIA, f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/([^{}]*\.pinned-text[^{}]*::before[^{}]*)\{([^}]*)\}/g)) {
       if (!/\bdisplay\s*:/.test(m[2])) continue;
       const head = m[1].trim().replace(/\s+/g, ' ');

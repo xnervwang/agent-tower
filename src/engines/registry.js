@@ -11,8 +11,9 @@
  *
  * The descriptions are checked as this file loads: a field missing or of the wrong kind, two engines with one id,
  * source id or model prefix, no default engine or two, a page that names an engine without one of its own, a look
- * other than panel or codex or other than the look of the page it is drawn on, and a midTurnMessage other than steer
- * or queue each stop the load with an error that names what is wrong.
+ * other than panel or codex or other than the look of the page it is drawn on, an engine the link over TODO comments
+ * offers that package.json does not declare, and a midTurnMessage other than steer or queue each stop the load with an
+ * error that names what is wrong.
  *
  * ENGINES is in listing order, the order the New bar, the model picker and every list of the agents in a window give
  * them (src/session-list.js NEW_ORDER, chat/src/host/new-engine.js ORDER). ENGINE_IDS is the order the router loads
@@ -59,10 +60,13 @@ const FIELDS = Object.freeze({
   /* It runs in the conversation host when agentTower.chat.runInBackground is on (src/agent-host/remote.js
      HOST_ENGINES), and a host takes its programs on from one that hands over (src/agent-host/handoff.js TAKES). */
   inHost: 'boolean',
-  /* package.json declares it: agentTower.chat.engine and agentTower.chat.commentCodeLens offer it, the windows load it
-     (chat/index.js) and a new conversation can start with it. One whose settings are not declared yet is left out of
-     the windows: its engine and its entries here wait for the release that declares them. */
+  /* package.json declares it: agentTower.chat.engine offers it, the windows load it (chat/index.js) and a new
+     conversation can start with it. One whose settings are not declared yet is left out of the windows: its engine and
+     its entries here wait for the release that declares them. */
   settingsDeclared: 'boolean',
+  /* agentTower.chat.commentCodeLens offers it: the link over a TODO comment can start its conversation
+     (chat/src/host/codex-cmds.js LENS_AGENTS). Only an engine package.json declares can be offered. */
+  commentLens: 'boolean',
   /* The field of its EngineContext that gives its own settings object (claudeSettings, codexSettings), which the
      conversation host carries for each window (src/agent-host/context.js); '' for none. */
   ownSettings: 'string',
@@ -81,10 +85,21 @@ const FIELDS = Object.freeze({
      drawn as Codex's own panel, or 'panel', drawn as the Claude Code panel. One drawn on another engine's page has that
      page's look. */
   look: 'string',
+  /* Its program speaks the Agent Client Protocol through the client and the mapper chat/src/opencode/ has for it
+     (client.js, mapper.js), so its requests, its commands and its options come as ACP gives them: its chat page has the
+     abilities acpRequests and acpCommands (chat/src/ui/chat-panel.js capsOf), and its state marks a call denied on its
+     card declined (chat/src/ui/view-model.js). */
+  acp: 'boolean',
   /* It signs in from a terminal with its program's loginArgs (chat/src/host/sign-in.js). */
   signIn: 'boolean',
-  /* Its program can rename a conversation, so a work plan's title request is carried out (chat/src/host/retitle.js). */
+  /* Its program can rename a conversation, so a work plan's title request is carried out (chat/src/host/retitle.js)
+     and, for an engine with a source of its own, its rows offer Rename (chat/src/host/engine-source.js). */
   renames: 'boolean',
+  /* Its program can delete a conversation. For an engine with a source of its own, its rows offer Delete and a
+     temporary conversation can start with it, which is deleted when its tab closes (chat/src/host/engine-source.js). */
+  deletes: 'boolean',
+  /* Its engine gives Show Status lines of its own (statusRows(), src/engine-status.js). */
+  statusLines: 'boolean',
   /* A work plan plugin runs in it: its conversations have plans and make supervisors' requests. */
   workPlan: 'boolean',
   /* Its work plan plugin runs the shared Python hooks through shared/plugin/hooks/hook_runner.py, under its id. */
@@ -134,14 +149,18 @@ const ENGINES_GIVEN = [
     oldRecords: false,
     inHost: true,
     settingsDeclared: true,
+    commentLens: true,
     ownSettings: 'claudeSettings',
     instructions: 'CLAUDE.md',
     officialExtension: 'anthropic.claude-code',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
     page: 'claude',
     look: 'panel',
+    acp: false,
     signIn: true,
     renames: true,
+    deletes: true,
+    statusLines: true,
     workPlan: true,
     planHooks: true,
     standby: true,
@@ -170,14 +189,18 @@ const ENGINES_GIVEN = [
     oldRecords: false,
     inHost: true,
     settingsDeclared: true,
+    commentLens: true,
     ownSettings: 'codexSettings',
     instructions: 'AGENTS.md',
     officialExtension: 'openai.chatgpt',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CODEX_HOME || path.join(home, '.codex') },
     page: 'codex',
     look: 'codex',
+    acp: false,
     signIn: true,
     renames: true,
+    deletes: true,
+    statusLines: true,
     workPlan: true,
     planHooks: true,
     standby: true,
@@ -189,6 +212,47 @@ const ENGINES_GIVEN = [
        settings before the first message. */
     startsWithoutWindow: true,
     /* The host hands it every message by turn/steer, into the turn that runs (src/agent-host/codex-deliver.js). */
+    midTurnMessage: 'steer',
+  },
+  {
+    id: 'antigravity',
+    label: 'Antigravity',
+    module: './antigravity',
+    sourceIds: ['antigravity'],
+    bareKey: false,
+    modelPrefix: 'antigravity/',
+    idShape: null,
+    isDefault: false,
+    oldRecords: false,
+    inHost: true,
+    settingsDeclared: true,
+    /* The link over TODO comments does not offer it. */
+    commentLens: false,
+    ownSettings: '',
+    /* agy reads a folder's GEMINI.md, and its AGENTS.md as well. */
+    instructions: 'GEMINI.md',
+    officialExtension: '',
+    ownSource: { planDir: PLAN_DIR, home: (env, home) => path.join(home, '.gemini') },
+    page: 'antigravity',
+    look: 'panel',
+    acp: true,
+    signIn: true,
+    renames: false,
+    deletes: false,
+    statusLines: true,
+    workPlan: true,
+    planHooks: true,
+    standby: false,
+    listsQuietly: false,
+    plusFolder: false,
+    /* Its handle opens a conversation with session/load (chat/src/antigravity/handle.js), which has not been tried with
+       no window open: until then its tasks run only while VS Code is open. Change this once that has been measured. */
+    resumesWithoutWindow: false,
+    /* Its handle starts a conversation with session/new, which has not been tried with no window open either: until
+       then its tasks that start a new conversation run only while VS Code is open. Change this once measured. */
+    startsWithoutWindow: false,
+    /* Its handle sends a message that comes during a turn as a session/prompt of its own, which agy takes into the turn
+       that runs (chat/src/antigravity/handle.js). */
     midTurnMessage: 'steer',
   },
   {
@@ -205,14 +269,18 @@ const ENGINES_GIVEN = [
     oldRecords: true,
     inHost: true,
     settingsDeclared: true,
+    commentLens: true,
     ownSettings: '',
     instructions: 'AGENTS.md',
     officialExtension: '',
     ownSource: null,
     page: 'opencode',
     look: 'panel',
+    acp: true,
     signIn: false,
     renames: true,
+    deletes: true,
+    statusLines: false,
     workPlan: true,
     planHooks: false,
     standby: false,
@@ -225,44 +293,6 @@ const ENGINES_GIVEN = [
     /* A message sent during a turn is held, shown at the end of the conversation, until a turn of its own takes it up
        (chat/src/opencode/index.js send). */
     midTurnMessage: 'queue',
-  },
-  {
-    id: 'antigravity',
-    label: 'Antigravity',
-    module: './antigravity',
-    sourceIds: ['antigravity'],
-    bareKey: false,
-    modelPrefix: 'antigravity/',
-    idShape: null,
-    isDefault: false,
-    oldRecords: false,
-    inHost: true,
-    /* Its settings (agentTower.chat.antigravity.channels, its choice in agentTower.chat.engine) come with 2.0. */
-    settingsDeclared: false,
-    ownSettings: '',
-    /* agy reads a folder's GEMINI.md, and its AGENTS.md as well. */
-    instructions: 'GEMINI.md',
-    officialExtension: '',
-    ownSource: null,
-    /* Its conversations are drawn on OpenCode's page until it has one of its own. */
-    page: 'opencode',
-    look: 'panel',
-    signIn: true,
-    renames: false,
-    workPlan: false,
-    planHooks: false,
-    standby: false,
-    listsQuietly: false,
-    plusFolder: false,
-    /* Not until its own session handle (ACP session/load) is in and has been tried with no window open: until then its
-       tasks run only while VS Code is open. Change this once that has been measured. */
-    resumesWithoutWindow: false,
-    /* Not until its own session handle is in and starting a conversation with it has been tried with no window open:
-       until then its tasks that start a new conversation run only while VS Code is open. Change this once measured. */
-    startsWithoutWindow: false,
-    /* As its design has it, agy takes a prompt sent during a turn into that turn; to be measured with its session
-       handle as well. */
-    midTurnMessage: 'steer',
   },
 ];
 
@@ -296,6 +326,7 @@ function check(list) {
     for (const s of d.sourceIds) sources(s, name);
     if (d.modelPrefix && !d.modelPrefix.endsWith('/')) throw new Error(`the model prefix of engine ${name} does not end with /`);
     prefixes(d.modelPrefix, name);
+    if (d.commentLens && !d.settingsDeclared) throw new Error(`the link over TODO comments offers engine ${name}, whose settings package.json does not declare`);
   }
   const defaults = list.filter((d) => d.isDefault);
   if (defaults.length !== 1) throw new Error(`exactly one engine is the default; ${defaults.length ? defaults.map((d) => d.id).join(' and ') : 'none'} ${defaults.length === 1 ? 'is' : 'are'}`);

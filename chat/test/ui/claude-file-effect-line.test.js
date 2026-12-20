@@ -14,11 +14,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => ({ file: f, text: fs.readFileSync(path.join(MEDIA, f), 'utf8') }));
+const CSS = chatText.style();
+const PAGE = chatText.script();
+const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => ({ file: f, text: chatText.sheet(f) ?? fs.readFileSync(path.join(MEDIA, f), 'utf8') }));
 const SUPPORTED = '@supports (flex-basis: calc-size(max-content, size))';
 const UNSUPPORTED = '@supports not (flex-basis: calc-size(max-content, size))';
 

@@ -16,9 +16,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-agent]';
 const ANSWER = `${P} .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]`;
 const NUMBER = `${ANSWER}::before`;
@@ -44,7 +45,7 @@ function pageRules() {
   const out = [];
   for (const [folder, file] of pageFiles.STYLES) {
     if (folder !== 'media' || !file.endsWith('.css')) continue;
-    const text = fs.readFileSync(path.join(ROOT, 'media', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const text = (chatText.sheet(file) ?? fs.readFileSync(path.join(ROOT, 'media', file), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
     let i = 0;
     while (i < text.length) {
       const open = text.indexOf('{', i);

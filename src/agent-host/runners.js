@@ -19,14 +19,17 @@
  * handedOver }: `writer` the host that wrote it (setWriter(): its instance, process and the start of that process, its
  * build, version and install stamp), `handedOver` set once that host let go of the program (detach()). A program this
  * host asks to stop (stop(), or kill() with SIGTERM or SIGKILL) has its checkpoint removed, and checkpoint() writes no
- * more: no later host takes on a program on its way out.
+ * more: no later host takes on a program on its way out. Before the program starts, host.json in the same folder gets
+ * { writer } of the host that starts it, and `handedOver` too once that host let go of it, so that a program with no
+ * checkpoint yet still names its host.
  *
  * A host that starts finds the runners an earlier one left (inventory()): each whose program still runs and has a
  * checkpoint comes back as a RunnerChild on a new connection, `kept` holding the checkpoint's state and `handedOver`
  * whether that host let go of it, that reads nothing until the engine calls follow(from) with the byte of the output it
- * goes on from. One whose checkpoint names another host that still runs and has not let go of it (a host whose lock was
- * taken as stale while it did not answer) is left to that host, neither taken nor stopped. The others are stopped and
- * their folders removed. A host that hands over calls detach() on each: the connection closes and the program goes on.
+ * goes on from. One that another host that still runs holds and has not let go of (heldBy(): a host whose lock was
+ * taken as stale while it did not answer), by its checkpoint or, with none that names a host, by host.json, is left to
+ * that host, neither taken nor stopped, its folder as it is. The others are stopped and their folders removed. A host
+ * that hands over calls detach() on each: the connection closes and the program goes on.
  */
 const childProcess = require('child_process');
 const crypto = require('crypto');
@@ -51,6 +54,18 @@ const CARRY_MS = 5000;
 /* How many programs a runner process being started is taken to hold until it says (runner.js CARRY_MAX): the
    programs started meanwhile wait for it rather than each starting one. */
 const CARRY_GUESS = require('./runner').CARRY_MAX;
+
+/* The stamp of the host that holds `x` ({ writer, handedOver }: a runner's checkpoint or host.json, a conversation's
+   journal meta.json) when that is another host that still runs: one whose stamp names a process that is not this one,
+   of another instance than `self` (this host's stamp, or null), started when the stamp says, and that has not let go of
+   it; null otherwise. One host runs in a process, so a stamp of this process is of a host that is no longer one. */
+function heldBy(x, self) {
+  const w = x && x.writer && typeof x.writer === 'object' ? x.writer : null;
+  if (!w || x.handedOver === true) return null;
+  const pid = Number(w.pid);
+  if (!(pid > 0) || pid === process.pid || (self && w.instance === self.instance)) return null;
+  return procStart.alive(pid, w.start) ? w : null;
+}
 
 /* Copies runner.js to d.runner/<hash of its bytes>/runner.js unless the same file is there; returns its path. Each
    build's runner script has a file of its own, which no other build writes: two builds whose runner scripts differ,
@@ -158,6 +173,8 @@ class RunnerChild extends EventEmitter {
     /* Set once this host asked the program to stop: its checkpoint is gone and no other is written. */
     this.stopAsked = false;
     this.checkpointFile = '';
+    /* host.json in the runner's folder, which names the host that started the program (createRunners spawn()). */
+    this.hostFile = '';
     /* The writer stamp of the host (createRunners setWriter()), or null. */
     this.stampOf = () => null;
     /* The runner's socket and key, by which another program is started in the same process (createRunners). */
@@ -202,7 +219,8 @@ class RunnerChild extends EventEmitter {
     if (this.checkpointFile) { try { fs.unlinkSync(this.checkpointFile); } catch (_) { /* none written */ } }
   }
 
-  /* Lets go of the program without stopping it: the next host takes it on, its checkpoint marked as handed over. */
+  /* Lets go of the program without stopping it: the next host takes it on, its checkpoint and host.json marked as
+     handed over. */
   detach() {
     if (this.detached) return;
     this.detached = true;
@@ -210,6 +228,10 @@ class RunnerChild extends EventEmitter {
     if (this.checkpointFile && !this.stopAsked) {
       const cp = readJson(this.checkpointFile);
       if (cp && cp.format === CHECKPOINT_FORMAT && cp.state) { try { writeAtomic(this.checkpointFile, JSON.stringify({ ...cp, handedOver: true })); } catch (_) { /* read as a crash's */ } }
+    }
+    if (this.hostFile) {
+      const h = readJson(this.hostFile);
+      if (h && h.writer) { try { writeAtomic(this.hostFile, JSON.stringify({ ...h, handedOver: true })); } catch (_) { /* read as a crash's */ } }
     }
     if (this.conn) { try { this.conn.sock.end(); } catch (_) { /* gone */ } }
   }
@@ -342,6 +364,7 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     const rd = runnerDirs(d, id);
     child.runnerId = id;
     child.checkpointFile = rd.checkpoint;
+    child.hostFile = rd.host;
     child.stampOf = stampOf;
     const key = crypto.randomBytes(32).toString('hex');
     const name = path.basename(String(command));
@@ -363,6 +386,8 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       if (!script) script = installRunner(d);
       privateDir(d.runners);
       privateDir(rd.dir);
+      /* Before the key, which a host that looks at the folder meanwhile would otherwise read as a runner left over. */
+      if (writer) { try { writeAtomic(rd.host, JSON.stringify({ writer })); } catch (e) { log(`${name} (runner ${id}): writing which host started it: ${e.message}`); } }
       fs.writeFileSync(rd.key, `${key}\n`, { mode: 0o600 });
     } catch (e) { fail(e); return child; }
     /* opts.keepSegments: how many segments of the output the runner keeps (runner.js), for a program whose output many
@@ -450,22 +475,15 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     return false;
   }
 
-  /* Whether checkpoint `cp` is held by another host that still runs: one whose stamp names a process that is not this
-     one, of another instance, started when the stamp says, and that has not let go of the program. One host runs in a
-     process, so a stamp of this process is of a host that is no longer one. */
-  function heldElsewhere(cp) {
-    const w = cp && cp.writer && typeof cp.writer === 'object' ? cp.writer : null;
-    if (!w || cp.handedOver === true) return null;
-    const pid = Number(w.pid);
-    if (!(pid > 0) || pid === process.pid || (writer && w.instance === writer.instance)) return null;
-    return procStart.alive(pid, w.start) ? w : null;
-  }
+  /* The stamp of another host that still runs and holds the runner of folder `rd` (heldBy()), by its checkpoint `cp`
+     when that names a host, else by its host.json; null when none does. */
+  const holderOf = (rd, cp) => heldBy(cp && cp.writer ? cp : readJson(rd.host), writer);
 
   /*
    * The runners a host that is gone left behind: [{ engine, child }] for each whose program runs and whose engine
    * checkpointed it (`child` a RunnerChild with `kept`, `handedOver` and follow(from), counted as this host's), all at
-   * once; one whose checkpoint another host that still runs holds (heldElsewhere()) is left alone; the others are
-   * stopped and their folders removed.
+   * once; one that another host that still runs holds (holderOf()) is left alone, with a checkpoint or not; the others
+   * are stopped and their folders removed.
    */
   async function inventory() {
     let names = [];
@@ -475,20 +493,21 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
       const meta = readJson(rd.meta);
       const cp = readJson(rd.checkpoint);
       const state = cp && cp.format === CHECKPOINT_FORMAT && cp.state && typeof cp.state === 'object' ? cp.state : null;
+      const holder = holderOf(rd, cp);
+      if (holder) {
+        log(`leaving the runner of ${(meta && meta.command) || 'a program'} (runner ${name}${state ? '' : ', no checkpoint'}) to the host ${holder.instance || 'unknown'} (process ${holder.pid}), which still runs and has not let go of it`);
+        return null;
+      }
       let key = '';
       try { key = fs.readFileSync(rd.key, 'utf8').trim(); } catch (_) { key = ''; }
       if (!state || typeof state.engine !== 'string' || !meta || !meta.socket || !key) { await stopLeft(name).catch(() => false); return null; }
-      const holder = heldElsewhere(cp);
-      if (holder) {
-        log(`leaving the runner of ${meta.command} (runner ${name}) to the host ${holder.instance || 'unknown'} (process ${holder.pid}), which still runs and has not let go of it`);
-        return null;
-      }
       let conn;
       try { conn = await connectRunner(meta.socket, key, { timeoutMs: 1500 }); } catch (_) { await stopLeft(name).catch(() => false); return null; }
       if (conn.ready.exit) { conn.send({ t: 'release' }); conn.sock.end(); return null; }
       const child = new RunnerChild();
       child.runnerId = name;
       child.checkpointFile = rd.checkpoint;
+      child.hostFile = rd.host;
       child.stampOf = stampOf;
       child.kept = state;
       child.handedOver = cp.handedOver === true;
@@ -504,12 +523,13 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
     return found.filter(Boolean);
   }
 
-  /* Stops the runners a host that is gone left behind, all at once, and removes their folders; resolves how many
-     answered. */
+  /* Stops the runners a host that is gone left behind, all at once, and removes their folders, leaving those another
+     host that still runs holds (holderOf()); resolves how many answered. */
   async function cleanup() {
     let names = [];
     try { names = fs.readdirSync(d.runners); } catch (_) { return 0; }
-    const done = await Promise.all(names.filter((name) => !live.has(name)).map((name) => stopLeft(name).catch(() => false)));
+    const left = names.filter((name) => !live.has(name)).filter((name) => { const rd = runnerDirs(d, name); return !holderOf(rd, readJson(rd.checkpoint)); });
+    const done = await Promise.all(left.map((name) => stopLeft(name).catch(() => false)));
     return done.filter(Boolean).length;
   }
 
@@ -539,4 +559,4 @@ function createRunners({ d, node = process.execPath, nodeEnv = {}, log = () => {
   };
 }
 
-module.exports = { createRunners, installRunner, connectRunner, RunnerChild, CHECKPOINT_FORMAT };
+module.exports = { createRunners, installRunner, connectRunner, heldBy, RunnerChild, CHECKPOINT_FORMAT };

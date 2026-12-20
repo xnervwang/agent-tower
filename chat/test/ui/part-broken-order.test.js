@@ -21,9 +21,10 @@ const { fakeEl, matches } = require('./codex-fake-page');
 const P = require('../../media/chat.js');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const WORD = 'BOOM';
 
 function slice(from, to) {
@@ -75,7 +76,7 @@ function node(tag = 'div', cls = '', text) {
    while they are drawn, as Markdown a page cannot draw does. */
 function page(agent) {
   const code = [
-    /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    /\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  function drawEntry(e) {', '\n  function drawFrame() {'),
     slice('\n  const NEW_LOOK = !CH;', '\n  /* A streaming reply is drawn at the pace P.pacer sets'),
     slice('\n  function upsert(item) {', '\n  /* ---------- links to other conversations ---------- */'),

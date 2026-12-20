@@ -22,9 +22,10 @@ const MM = require('../../media/claude-model-more.js');
 const MN = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(MEDIA, 'claude-model-more.css'), 'utf8');
 const FILES = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'page-files.js'), 'utf8');
 
@@ -110,7 +111,8 @@ ${grab('  function renderModelMenu() {', '  /* On a Claude Code or OpenCode page
 function rows() { return modelList.kids.flatMap((g) => g.kids).map((k) => (k.classList.contains('model-more') ? k : k.kids[0])); }`;
 function page(list, current, { selection = 'claude/default', saved = 'claude/default' } = {}) {
   const modelList = new El('div');
-  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, MM, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
+  /* RM, an OpenCode page's Recent models, is the OpenCode page part's (opencode-chat.js): none on a Claude Code page. */
+  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, MM, RM: null, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     modelFilter: { value: '', hidden: true }, modelActions: new El('div'), modelMenu: { hidden: false }, modelList, titled: (r) => r,
     renderEffort: () => {}, renderSwitches: () => {}, markModel: () => {},
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },

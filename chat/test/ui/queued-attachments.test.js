@@ -24,10 +24,11 @@ const { createHeldPage } = require('../../src/host/held-page');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { Doc } = require('./home-dom');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const T = 1700000000000;
 /* A picture of one pixel, as a page pastes one. */
@@ -260,8 +261,10 @@ function codexQueue() {
     function drawAttImage() {}
     function openQueueMenu() {}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('paintAgentQueue')}
+    /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
+    const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
-  const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', body)(doc, P, { postMessage() {} }, QUEUE_WORDS, asked);
+  const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', 'CXP', body)(doc, P, { postMessage() {} }, QUEUE_WORDS, asked, require('../../media/codex-chat.js'));
   return { ...page, asked };
 }
 

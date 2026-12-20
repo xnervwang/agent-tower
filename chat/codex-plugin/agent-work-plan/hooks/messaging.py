@@ -35,7 +35,7 @@ MAX_ID = 200
 MAX_TEXT = 19000
 SOURCE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # The marks of Agent Tower's src/title-marks.js, each with an optional variation selector.
-MARKS = re.compile(u"(?:\U0001F451|\U0001F6CE|\U0001F4E9|\u2709|\u23F3)[\uFE0E\uFE0F]?")
+MARKS = re.compile(u"(?:\U0001F451|\U0001F6CE|\U0001F514|\U0001F4E9|\u2709|\u23F3)[\uFE0E\uFE0F]?")
 
 
 def _breaks(c):

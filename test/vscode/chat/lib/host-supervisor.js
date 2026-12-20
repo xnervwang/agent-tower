@@ -12,11 +12,23 @@
  * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than a
  * palette colour, and beside the name a note saying it is the supervisor's and not the user's. The setting goes back
  * off.
+ *
+ * The stand-ins' conversations are another extension's, which the conversation host can neither confirm nor reach, so
+ * with them listed the windows carry the requests out (src/supervisors/window.js judge()). A window that has already
+ * asked the host to take them over, as one may while the chat's own sources give way to the stand-ins, asks it to hand
+ * them back only once its next judgment, a few seconds later, agrees (CONFIRM_MS there). Fleet lead's message waits
+ * for that: the host would take it and find no record that Fleet lead asked to send it.
  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { STAND_INS, DISPOSE } = require('./messages');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+/* How long the host is to have left the requests to the windows before Fleet lead's message goes: a window's ask is
+   one round trip, so a take-over asked for just before the stand-ins were listed has landed by then. */
+const BACK_MS = 2000;
 
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -59,7 +71,24 @@ async function run(t) {
     const ready = await until(() => f.evaluate(() => document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => /ready/.test(r.textContent)) || null), 30000);
     check(!!ready, 'the conversation answers in the host', id);
 
-    // HS3. Fleet lead's message, through Agent Tower's request folder.
+    // HS3. Once the window lists Fleet lead and the host has left the requests to the windows, Fleet lead's message,
+    // through Agent Tower's request folder.
+    const owner = require(path.join(ROOT, 'src', 'agent-host', 'owner.js'));
+    const modules = path.join(home, 'host-modules');
+    const hostKeeps = () => {
+      let names = [];
+      try { names = fs.readdirSync(modules).filter((n) => n.endsWith('.json')); } catch (_) { names = []; }
+      return names.some((n) => !!owner.holder(path.join(modules, n)));
+    };
+    const listed = await until(() => call(`${CORE} return ap.allConversations().some((c) => c.sourceId === "claude-code" && c.sessionId === arg) || null;`, LEAD).catch(() => null), 20000, 200);
+    let since = 0;
+    const back = listed ? await until(() => {
+      if (hostKeeps()) { since = 0; return null; }
+      if (!since) since = Date.now();
+      return Date.now() - since >= BACK_MS ? true : null;
+    }, 30000, 200) : null;
+    check(!!listed && !!back, "with Fleet lead, another extension's conversation, listed, the conversation host leaves the requests to the windows",
+      { listed: !!listed, hostKeeps: hostKeeps() });
     const at = Date.now();
     const key = at.toString(16) + crypto.randomBytes(6).toString('hex');
     fs.mkdirSync(mail, { recursive: true });

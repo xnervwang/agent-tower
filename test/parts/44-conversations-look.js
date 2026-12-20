@@ -5,8 +5,8 @@
 'use strict';
 /*
  * How the Conversations view draws a conversation's activity and a reply not seen (src/conversations-view.js): a dot in
- * the icon place for the activity, only the same blank space for one that has stopped, and an envelope as a file
- * decoration badge at the end of the row, so the two show together and a long title is cut before the envelope is.
+ * the icon place for the activity, only the same blank space for one that has stopped, and a bell as a file decoration
+ * badge at the end of the row, so the two show together and a long title is cut before the bell is.
  * With more than one source the dot is drawn on the source's logo (src/sourceicons.js).
  */
 const fs = require('fs');
@@ -14,8 +14,7 @@ const path = require('path');
 const fake = require('../fake-vscode');
 const { boot } = require('../boot');
 
-const ENVELOPE = '\u{1F4E9}';
-const ENVELOPE_TEXT = '\u2709\uFE0E';
+const ENVELOPE = '\u{1F514}';
 
 module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
   {
@@ -44,15 +43,15 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const deco = tree.decorations;
     const badge = (it) => { const d = it.resourceUri ? deco.provideFileDecoration(it.resourceUri) : undefined; return d ? d.badge : ''; };
     eq(items.map(badge).slice(0, 8), ['', ENVELOPE, '', ENVELOPE, '', '', ENVELOPE, ENVELOPE],
-      'a reply not seen is an envelope badge at the row end, beside whatever the icon place shows, the logo included');
+      'a reply not seen is a bell badge at the row end, beside whatever the icon place shows, the logo included');
     const long = 'A conversation title far longer than any side bar is wide, '.repeat(6).trim();
     const longTree = new cv.ConversationsProvider();
     longTree.set({ running: [row('long', 'stopped', true, { title: long })], stopped: [] }, '', 'en');
     const longItem = longTree.getTreeItem(longTree.getChildren().filter((e) => e.kind === 'conversation')[0]);
     const longText = [typeof longItem.label === 'string' ? longItem.label : longItem.label.label, longItem.description || ''].join(' ');
     const longBadge = longItem.resourceUri ? longTree.decorations.provideFileDecoration(longItem.resourceUri) : undefined;
-    eq([longText.includes(long.slice(0, 40)), /\u{1F4E9}|\u2709/u.test(longText), longBadge && longBadge.badge], [true, false, ENVELOPE],
-      'a title too long for the row keeps the envelope out of the label VS Code cuts short: it is a badge drawn after the cut');
+    eq([longText.includes(long.slice(0, 40)), /\u{1F514}|\u{1F4E9}|\u2709/u.test(longText), longBadge && longBadge.badge], [true, false, ENVELOPE],
+      'a title too long for the row keeps the bell out of the label VS Code cuts short: it is a badge drawn after the cut');
     {
       const order = new cv.ConversationsProvider();
       const parked = row('parked', 'stopped', false, { running: false, hasPlan: true, open: 1 });
@@ -70,17 +69,17 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     let redrawn = 0;
     deco.onDidChangeFileDecorations(() => { redrawn++; });
     control.setTheme(1);
-    eq([redrawn, items.map(badge).slice(0, 8)], [1, ['', ENVELOPE_TEXT, '', ENVELOPE_TEXT, '', '', ENVELOPE_TEXT, ENVELOPE_TEXT]],
-      'in a light theme the envelope is the plain one in its text form, since a colour font draws both envelopes white there, and a theme change redraws it');
+    eq([redrawn, items.map(badge).slice(0, 8)], [1, ['', ENVELOPE, '', ENVELOPE, '', '', ENVELOPE, ENVELOPE]],
+      'a light theme draws the same bell, which a colour font draws golden on either background; a theme change still redraws the badges');
     control.setTheme(4);
-    eq(badge(items[1]), ENVELOPE_TEXT, 'and so in a high contrast light theme');
+    eq(badge(items[1]), ENVELOPE, 'and so in a high contrast light theme');
     control.setTheme(2);
     const d = deco.provideFileDecoration(items[1].resourceUri);
     eq([d.color, typeof d.tooltip === 'string' && d.tooltip.length > 0, deco.provideFileDecoration(vscode.Uri.file('/w/a.txt')),
       new Set(items.filter((it) => it.resourceUri).map((it) => String(it.resourceUri))).size],
     [undefined, true, undefined, 4], 'the badge has no colour of its own, so the title keeps its colour; other resources get nothing; each row has its own address');
     eq([/reply you have not read/.test(items[1].tooltip), /reply you have not read/.test(items[0].tooltip), /only background work/i.test(items[2].tooltip)],
-      [true, false, true], 'the tooltip says in words what the envelope and the ring mean');
+      [true, false, true], 'the tooltip says in words what the bell and the ring mean');
     const conversations = require(path.join(root, 'src', 'conversations.js'));
     const now = Date.now();
     const at = (o, plan) => conversations.entry(Object.assign({ sessionId: 'x', cwd: '/w', running: true, state: 'working', activity: 'working', lastUserAt: now - 60e3 }, o), plan, true).dot;
@@ -146,7 +145,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     if (control.state.decorations.length === 1 && claude && codex && claude.resourceUri && !codex.resourceUri
       && provider.provideFileDecoration(claude.resourceUri).badge === ENVELOPE
       && /stroke=/.test(fs.readFileSync(codex.iconPath.light.fsPath, 'utf8'))) {
-      ok('a running window registers the envelope badges, and draws a source\'s logo with the ring of its activity');
+      ok('a running window registers the bell badges, and draws a source\'s logo with the ring of its activity');
     } else bad(`rows ${JSON.stringify([control.state.decorations.length, rows])}`);
     b.close();
     eq(control.state.decorations.length, 0, 'closing the window takes the badges away');

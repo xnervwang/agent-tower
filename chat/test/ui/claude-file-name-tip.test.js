@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const FL = require('../../media/claude-file-name-link.js');
 const RL = require('../../media/claude-read-lines.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const fnSrc = (name) => {
   const m = new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\1\\}\\n`).exec(PAGE);
   assert.ok(m, `function ${name} in chat.js`);

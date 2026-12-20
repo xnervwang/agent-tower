@@ -16,9 +16,10 @@ const path = require('path');
 const SR = require('../../media/claude-search-row.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
 
 /* The words a call's row shows, as the view model writes them. */
@@ -142,7 +143,7 @@ test("a search's words are in the text's weight and the quiet ink, and its patte
   assert.deepEqual(rule(`${ROW}:not(.file-link):not(.plan-link)`).decls, { color: 'var(--cc-quiet, var(--at-ink-quiet))' });
   assert.deepEqual(rule(`${ROW} > .tool-pattern`).decls, { 'font-family': 'var(--mono)', 'font-size': '0.9em', 'font-weight': '500' });
   assert.deepEqual(rule(`${ROW}:not(.file-link) > .tool-pattern`).decls, { color: 'var(--cc-primary, var(--at-ink-read))' });
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /--mono: var\(--vscode-editor-font-family, monospace\);/,
+  assert.match(chatText.style(), /--mono: var\(--vscode-editor-font-family, monospace\);/,
     "--mono is the panel's monospaced font, the editor's");
 });
 

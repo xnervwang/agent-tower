@@ -130,8 +130,8 @@ const embeddedScripts = () => {
    rows take theirs from; media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
    builds as a conversation's page does (codex-composer.js feedbackDialog); media/codex-model-popup.css, the model
    popup (codex-chrome.js pickerShell); and media/codex-accent.css, the tokens of a Codex page's green, without the rule
-   of chat.css that points the theme's colours at them. The tokens take effect while the page is Codex's home page (its
-   body's data-look, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
+   of codex-chat.css that points the theme's colours at them. The tokens take effect while the page is Codex's home
+   page (its body's data-look, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
    (codex-signin.css), as do the home page's own buttons (emptyPage). A conversation's page loads each in its place
    among its sheets (src/ui/page-files.js STYLES). */
 const HOME_STYLES = Object.freeze(['palette.css', 'codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);

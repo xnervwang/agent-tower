@@ -20,11 +20,12 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { withModelChoice } = require('../../src/host/model-choice');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const begin = () => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 }], vm.initialState(), 10);
@@ -165,6 +166,23 @@ test('an OpenCode page offers the deny box; its words, which OpenCode\'s answer 
   await settle();
   assert.deepEqual([gone.answers, gone.sent], [[['p9', 'deny']], []], 'a request no longer open sends nothing: the words were for it');
   gone.chat.dispose();
+});
+
+test('an Antigravity page offers the deny box; its words, which agy\'s answer cannot carry either, go as the next message once the request is denied', async () => {
+  const { panel, chat, answers, sent, order, fire } = setup('antigravity');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, true, 'the page shows the box');
+  fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  fire({ type: 'userMessage', text: 'go', at: 10 });
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: '  Use yarn test instead  ' });
+  await settle();
+  assert.deepEqual(answers, [['p1', 'deny']], 'the request is denied with no words');
+  assert.deepEqual(order, ['respond p1', 'send Use yarn test instead'], 'the words, trimmed, are sent as a message of their own after the denial');
+  panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'deny' });
+  await settle();
+  assert.deepEqual([answers.pop(), sent.length], [['p2', 'deny'], 1], 'a plain denial alone');
+  chat.dispose();
 });
 
 test('on an OpenCode page Stop gives the words in the box for other words to the message box, as on a Claude Code page', () => {
@@ -362,8 +380,9 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; entry\.decide\[1\]\.removeAttribute\('data-names-rules'\); put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const alwaysOf = hook\('alwaysWords'\);\n\s*const words = grant \? grant\.text : alwaysOf \? alwaysOf\(\) : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; entry\.decide\[1\]\.removeAttribute\('data-names-rules'\); put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
+  assert.match(PAGE, /function alwaysWords\(\) \{\n\s*return CLAUDE_ALWAYS;/, "a Claude Code page's words without a grant (claude-chat.js)");
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
 

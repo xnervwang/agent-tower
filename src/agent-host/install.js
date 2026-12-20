@@ -27,6 +27,8 @@ const COPIED = Object.freeze([
   'src/list-wanted.js',
   /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
   'src/build-order.js',
+  /* The build id the Antigravity copy of the work plan plugin names its build by (src/engines/antigravity/plugin.js). */
+  'src/build-id.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',
@@ -62,7 +64,7 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
-  /* The supervisor's gold letter icon the Supervisor panel draws (src/supervisors/view.js). */
+  /* The supervisor's gold-framed letter icon the Supervisor panel draws (src/supervisors/view.js). */
   'chat/src/host/logo.js',
   'src/source-ids.js',
   'src/sources.js',
@@ -71,8 +73,9 @@ const COPIED = Object.freeze([
   'src/session-store.js',
   /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
   'src/temp-words.js',
-  /* Whether the work plan runs in Codex, for the Codex source's 'supervise' (checks.js). */
+  /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */
   'src/codex-plan-on.js',
+  'src/antigravity-plan-on.js',
   'src/envelope.js',
   'src/process-lines.js',
   'src/wait-reason.js',

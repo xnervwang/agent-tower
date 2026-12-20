@@ -17,9 +17,10 @@ const L = require('../../media/history-list');
 const host = require('../../src/host/codex-chrome');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const COMPOSER_HOST = fs.readFileSync(path.join(ROOT, 'src', 'host', 'codex-composer.js'), 'utf8');
@@ -210,7 +211,7 @@ test("a Codex page's slash menu names the rows Codex's own panel names by their 
   assert.deepEqual(['ide', 'fork', 'compact', 'feedback', 'goal', 'init', 'mcp', 'plan', 'status', 'new', 'review', 'reasoning', 'history'].map((name) => X.slashTitle({ name })),
     ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', 'New chat', 'Code review', 'Reasoning', '']);
   assert.equal(X.slashTitle({ name: 'toString' }), '', 'only its own names');
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   assert.match(PAGE, /const title = CH \? \(typeof it\.displayTitle === 'string' && it\.displayTitle\) \|\| CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), matchDesc\(title \|\| it\.name, it\.description, menu\.token\.query\)\);/,
     'only on a Codex page, whose chrome is CH');
 });

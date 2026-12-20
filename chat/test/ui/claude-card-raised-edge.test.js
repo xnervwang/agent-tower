@@ -18,10 +18,11 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const LOOK = read('claude-look.css');
 const ROW = read('claude-row-look.css');
-const CHAT = read('chat.css');
+const CHAT = chatText.style();
 
 /* The rules of style sheet `css`, { selector, decl, media } for each rule, in order; selectors are kept whole. */
 function rulesOf(css) {

@@ -21,10 +21,11 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { historyFor } = require('../../src/host/history');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const users = (items) => items.filter((i) => i.kind === 'user').map((i) => i.text);
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `Message ${a + i}`);
 

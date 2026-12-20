@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -105,9 +106,9 @@ test('words in it: .74 to .78 light over the dark page\'s lift, .76 to .82 in a 
 test('an error\'s severity in a getDiagnostics call\'s box is drawn in the panel\'s error ink; a Codex page and the other severities keep chat.css\'s colours', () => {
   assert.equal(of(`${P} .tool-out .sev-error`).color, 'var(--cc-error-text)');
   assert.deepEqual(RULES.filter((r) => /\.sev-/.test(r.selector)).map((r) => r.selector), [`${P} .tool-out .sev-error`], 'no other severity');
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   assert.equal(of('.tool-out .sev-error', chat).color, 'var(--vscode-errorForeground)', 'the theme\'s error colour where the sheet does not reach');
   assert.equal(of('.tool-out .sev-warning', chat).color, 'var(--vscode-editorWarning-foreground)');
-  const page = read('chat.js');
+  const page = chatText.script();
   assert.match(page, /el\('span', `problem-sev sev-\$\{r\.severity\.toLowerCase\(\)\}`, r\.severity\)/, 'a problem\'s severity is a span of class sev-<severity>, lower case');
 });

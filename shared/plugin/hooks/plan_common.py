@@ -463,7 +463,7 @@ def side_file(plan, suffix):
 
 """The conversation's skill list, <session id>.skills beside its plan, written by the extension that hosts the agent:
 
-  {"format": 1, "agent": "claude-code" | "codex" | "opencode", "writtenAt": TIME, "fits": true | false, "why": TEXT,
+  {"format": 1, "agent": "claude-code" | "codex" | "opencode" | "antigravity", "writtenAt": TIME, "fits": true | false, "why": TEXT,
    "skills": [{"name": NAME, "path": ABSOLUTE PATH OF ITS SKILL.md, "invoke": NAME THE MODEL CALLS IT BY}]}
 
 `skills` names everything the model can load in that conversation, in the format skillfind reads as a catalog; `invoke`

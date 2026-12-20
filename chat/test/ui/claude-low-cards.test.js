@@ -66,6 +66,7 @@ function page({ view = 340, natural = 320, room = 300, bottom = 360, logTop = 35
   return { doc, log, card, row, actions };
 }
 const R = require('../../media/claude-card-rise.js');
+const chatText = require('./page-text');
 
 test('a request card over its room on a view under 360 rises up to 2px under the top of the log', () => {
   const p = page({ view: 317, natural: 312, room: 261, bottom: 321, logTop: 35 });
@@ -241,7 +242,7 @@ test('the room under the message box is 16px, and 8px on a page at most 350px hi
   const css = fs.readFileSync(path.join(MEDIA, 'claude-view-under.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /body\[data-agent\] \{\s*--below-box: 16px;\s*\}/);
   assert.match(css, /@media \(max-height: 350px\) \{\s*body\[data-agent\] \{\s*--below-box: 8px;\s*\}\s*\}/);
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /@media \(max-height: 350px\) \{[^@]*#bottom \{\s*padding-bottom: 8px;/, 'where the message box stands 8px over the page\'s foot');
 });
 
@@ -335,7 +336,7 @@ test('a folded question card\'s fold button stands at the row\'s end, without th
 });
 
 test('a file card\'s review note is drawn like the panel\'s card notes, and its button like their buttons', () => {
-  const rules = sheet('chat.css');
+  const rules = rulesOf(chatText.style());
   const note = of(rules, '.cc-file-note');
   assert.deepEqual([note.margin, note.color, note['font-size'], note['line-height']],
     ['2px 0', 'var(--cc-ink-read, var(--vscode-foreground))', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', '1.5']);

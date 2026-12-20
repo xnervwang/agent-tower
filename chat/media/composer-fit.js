@@ -726,6 +726,10 @@
     F.fits = (F.fits || 0) + 1;
     fitRow();
   };
+  /* For codex-chrome.js: the row fitted at once, as a change to its parts is, once a Codex page's IDE context has taken
+     or given up its words in the narrow box (codex-chrome.js footerFits), which this hears of only by the part's size,
+     a frame later. */
+  F.fitNow = now;
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {

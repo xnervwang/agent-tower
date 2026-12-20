@@ -19,8 +19,10 @@ const path = require('path');
 const vmod = require('vm');
 const vm = require('../../src/ui/view-model');
 const KIT = require('../../media/kit.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const TEXT = 'Read the README first.';
 const users = (s) => s.items.filter((i) => i.kind === 'user' && i.hidden !== true).map((i) => ({ at: i.at, messageId: i.messageId || null, sending: !!i.sending }));
 
@@ -79,7 +81,7 @@ function pageTime(agent) {
   };
   const times = cut("  const p2 = (n) => String(n).padStart(2, '0');", '  const DAYS = [');
   const rows = cut("  /* The time each turn's message was sent", "  /* The figures over a call's row");
-  const ctx = { KIT, AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', el: (tag, cls) => node(cls) };
+  const ctx = { KIT, AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', hook: pageHook({ AGENT: agent }), el: (tag, cls) => node(cls) };
   vmod.runInNewContext(`${times}\n${rows}\nthis.stampIn = stampIn; this.turnSent = turnSent; this.sentMoved = sentMoved; this.delaysAgain = delaysAgain;`, ctx);
   return ctx;
 }

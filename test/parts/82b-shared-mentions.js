@@ -22,7 +22,7 @@ module.exports = async ({ eq, root }) => {
   const TEST = '测试', LQ = '「', RQ = '」';
 
   {
-    const inputs = ['\u{1F451} Steward', 'Plain ✉️', 'a \u{1F6CE}️ b  c', 'none', ' ✉︎ ', ''];
+    const inputs = ['\u{1F451} Steward', 'Plain ✉️', 'a \u{1F6CE}️ b  c', 'none', ' ✉︎ ', 'Rung \u{1F514}\uFE0F now', ''];
     eq(inputs.map((t) => kit.withoutMarks(t)), inputs.map((t) => marks.withoutMarks(t)), 'marks are taken off a title the same way src/title-marks.js does');
   }
 

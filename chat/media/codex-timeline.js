@@ -538,7 +538,7 @@
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
-  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:|antigravity:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   /* Whether chat.js draws `item` as Agent Tower's card (its fillAside, which matches ChatPage.TOWER_CARD): a line
      from the program with such a label. The tests require chat.js; the page loads it after this file, so it is read
      when an aside is drawn. */
@@ -902,8 +902,8 @@
   /* Changes `hidden`, the ids Focus view hides (chat.js focusHidden), as Codex's panel groups a turn's work: takes the
      narrations (texts of phase 'commentary') out of it, so that each stays in view and ends a run, and puts every thought
      in it, those of a run with no call too, which then has no line (chat.js focusLines). A run is as focusLines takes
-     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it.
-     Returns `hidden`. */
+     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it,
+     nor the turn's change card, which the page puts after the turn's last reply. Returns `hidden`. */
   function focusFold(items, hidden) {
     if (!(hidden instanceof Set)) return hidden;
     focusTitles.clear();
@@ -919,6 +919,7 @@
     };
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length && !hidden.has(it.id)) continue;
       const thought = it.kind === 'reasoning' && !hidden.has(it.id);
       if (!thought && !hidden.has(it.id)) { end(); continue; }
       if (it.turn == null) { if (thought) hidden.add(it.id); continue; }

@@ -15,8 +15,8 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
-  const PAGE = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8');
+  const PAGE = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  const CSS = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).style();
   const use = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, cacheRead: contextUsed - 15, cacheWrite: 0, contextUsed, contextWindow: 1000000, model: 'claude-opus-5-5', ...more });
   const reduce = (engine, evs) => VM.reduceAll([{ type: 'ui.agent', engine }, ...evs], null, () => 9000);
   /* Each row of words, thinking or a call with the figures over it, and the turn's own figures. */
@@ -128,8 +128,8 @@ module.exports = async ({ eq, root }) => {
     'a thinking row whose figures are written part by part may break after the dot that follows each of them');
   const narrow = CSS.indexOf('\n@container (max-width: 600px) {\n  body .msg.reply.tl.remark > .meta {');
   const words = narrow >= 0 ? CSS.slice(narrow, CSS.indexOf('\n}\n', narrow)) : '';
-  eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl\.remark > \.meta \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
-    'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s line with its time sits one line below its text');
+  eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\], \[data-agent="Antigravity"\]\) \.msg\.reply\.tl\.remark > \.meta \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
+    'in a narrow log a Claude Code, OpenCode or Antigravity page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s line with its time sits one line below its text');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
   eq(/const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
     'a row of words writes its figures where a call writes its own');

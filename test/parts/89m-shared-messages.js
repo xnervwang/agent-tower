@@ -45,7 +45,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   /* ── One set of examples for both readings of the first line ── */
   {
     const titles = ['Release notes', 'Fix "the" parser\nnow\u{1F451} \u{1F4E9}️', ' ⏳ Temp\ttitle  ', '', '\u{1F451}', '中'.repeat(250),
-      `${'x'.repeat(199)} y`, 'Tabs and\u0085breaks\r\nhere', 'Emoji \u{1F600} kept', 'a\u0000b\u007Fc', 'Unread ✉︎'];
+      `${'x'.repeat(199)} y`, 'Tabs and\u0085breaks\r\nhere', 'Emoji \u{1F600} kept', 'a\u0000b\u007Fc', 'Unread ✉︎', 'Rung \u{1F514}\uFE0F now'];
     const ids = [['codex', 'abc-1'], ['claude-code', S(1)], ['opencode-plus', 'ses_X1'], ['has space', 'x'], ['codex', ' x'], ['codex', 'a\nb'],
       ['codex', 'y'.repeat(201)], ['codex', '\u{1F600}'.repeat(200)], ['', 'x']];
     const lines = ['Message from "A" (codex:x), not from the user:', 'Message from "A" (codex:x), not from the user', 'Message from "A" (codex:x), not from the user: more',

@@ -14,10 +14,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { el, icon } = require('./codex-fake-page.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
-const WORDS = line(/\n {2}const REPLY_COPY = [^\n]*\n/);
+/* The button's words, from the hook the page has (opencode-chat.js replyCopy on an OpenCode page). */
+const WORDS = line(/\n {2}const replyCopy = hook\('replyCopy'\);\n {2}const REPLY_COPY = [^\n]*\n/);
 /* The click's branch for the Copy button, up to the one for Bookmark. */
 const CLICK = line(/\n( *)if \(act\.classList\.contains\('reply-copy'\)\) \{\n[\s\S]*?\n\1\} else toggleMark\(entry\);\n/);
 
@@ -28,9 +31,9 @@ function press(agent) {
   const said = [];
   const sent = [];
   const timers = [];
-  const run = new Function('AGENT', 'act', 'entry', 'api', 'icon', 'sayToReader', 'toggleMark', 'setTimeout',
+  const run = new Function('AGENT', 'hook', 'act', 'entry', 'api', 'icon', 'sayToReader', 'toggleMark', 'setTimeout',
     `${WORDS} act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); ${CLICK}`);
-  run(agent, act, { item: { id: 'r-1', text: 'The answer.' } }, { postMessage: (m) => sent.push(m) }, icon, (w) => said.push(w), () => assert.fail('not Bookmark'),
+  run(agent, pageHook({ AGENT: agent }), act, { item: { id: 'r-1', text: 'The answer.' } }, { postMessage: (m) => sent.push(m) }, icon, (w) => said.push(w), () => assert.fail('not Bookmark'),
     (fn, ms) => timers.push({ fn, ms }));
   const shown = { name: act.getAttribute('aria-label'), title: act.title, copied: act.classList.contains('copied'), said, sent, ms: timers.map((t) => t.ms) };
   for (const t of timers) t.fn();

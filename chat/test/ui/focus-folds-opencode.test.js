@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Focus view's folds on an OpenCode page (media/focus-folds.js, which media/chat.js takes in on the pages FOLD_PAGES
- * names): every step between two replies, its thoughts among its calls, is one row named as the Claude Code panel
+ * Focus view's folds on an OpenCode page (media/focus-folds.js, which media/chat.js takes in on the pages of the panel
+ * look): every step between two replies, its thoughts among its calls, is one row named as the Claude Code panel
  * names a fold, with one time line for the whole fold; a click shows each step under it and tells the host. How long
  * the model thought comes from the rows' durationMs, which OpenCode's events carry live (src/opencode/mapper.js) and a
  * replay takes from the export (src/opencode/times.js), else from the page's own measure of a row it saw while it ran;
@@ -26,8 +26,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const FF = require('../../media/focus-folds.js');
 const { fakeEl, fakeDocument, matches } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const T0 = Date.parse('2026-12-01T10:00:00.000Z');
 const chunk = (kind, messageId, text) => ({ sessionUpdate: kind, messageId, content: { type: 'text', text } });
 const think = (mid, text) => chunk('agent_thought_chunk', mid, text);
@@ -150,8 +151,8 @@ function page(agent, s, { seen = {} } = {}) {
 }
 const idsOf = (s, kind) => s.items.filter((it) => it.kind === kind).map((it) => it.id);
 
-test("an OpenCode page names itself among the pages whose Focus view folds a turn's thinking with its calls", () => {
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[[^\]]*'OpenCode'[^\]]*\]\);/);
+test("an OpenCode page, of the panel look, is among the pages whose Focus view folds a turn's thinking with its calls", () => {
+  assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/);
 });
 
 test("the rows OpenCode's events give carry how long each thought took, live and replayed", () => {
@@ -177,7 +178,7 @@ test('on an OpenCode page the steps between two replies are one row, its thought
   for (const id of [k1, r1, k2, c1, k3, e1]) assert.ok(p.out(id), `${id} folds away`);
   for (const id of [...idsOf(s, 'user'), ...idsOf(s, 'text')]) assert.ok(!p.out(id), `${id} stays`);
   const other = page('Codex', s);
-  assert.equal(other.rows().length, 3, 'a page FOLD_PAGES does not name keeps a row for each run of calls between two thoughts');
+  assert.equal(other.rows().length, 3, 'a Codex page keeps a row for each run of calls between two thoughts');
   assert.ok(![k1, k2, k3].some(other.out), 'and each thought with words in a row of its own');
 });
 

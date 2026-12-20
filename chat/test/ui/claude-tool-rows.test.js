@@ -14,10 +14,12 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const O = require('../../media/agent-own.js');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* Just enough of a document for P.findingsInto and P.foldFindings. */
 function makeDoc() {
@@ -58,7 +60,8 @@ test('getDiagnostics: the row is named as the Claude Code panel names a server\'
     'the server this extension gives the program is `ide`, written with its first letter a capital');
   assert.deepEqual(O.diagnosticsView(diag({}, [], { name: 'mcp__claude-vscode__getDiagnostics' })).head.name, 'Claude-vscode MCP');
   assert.match(CSS, /body \.tool\.diag-row > \.tool-head \.tool-name::after \{\n\s*content: '\\00a0\\00b7\\0020';/, 'a dot before "get diagnostics", at the end of the name\'s text');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && LOOK === 'panel'\);/);
+  assert.match(PAGE, /const problemsRow = hook\('problemsRow'\);\n\s*if \(problemsRow\) problemsRow\(entry, problems, review\);\n\s*else \{ entry\.el\.classList\.toggle\('diag-row', false\); entry\.el\.classList\.toggle\('tool-card', false\); \}/);
+  assert.match(PAGE, /function problemsRow\(entry, problems, review\) \{\n\s*entry\.el\.classList\.toggle\('diag-row', !!problems\);/);
 });
 
 test('getDiagnostics: none is a line ending in an underlined "No problems reported" that opens the result in an editor', () => {
@@ -69,7 +72,8 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
   assert.deepEqual([one.none, one.label, one.rows.length], [false, '1 problem', 2]);
   assert.equal(O.diagnosticsView(diag({ minSeverity: 'Error' }, [])).none, false, 'a call that asked for more than a file is not "none"');
   assert.match(PAGE, /const label = problems && problems\.label \? \(problems\.none \? problems\.label : ''\) :/, 'the count is not written when the problems are listed');
-  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && LOOK === 'panel' && \(\(!!problems && problems\.none\)/);
+  assert.match(PAGE, /const oneLineOf = hook\('wholeRowLine'\);\n\s*const oneLine = item\.state === 'done' && !declined && !!oneLineOf && oneLineOf\(item, problems, own, review\);/);
+  assert.match(PAGE, /function wholeRowLine\(item, problems, own, review\) \{\n\s*return \(!!problems && problems\.none\)/);
   assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : entersOpen \? 'output' : '';/,
     'No findings opens the input, also above a result of its own');
   assert.match(PAGE, /const part = entry\.state\.dataset\.opens;\n\s*if \(!part \|\| !entry\.item\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/,
@@ -84,7 +88,7 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
 test('getDiagnostics: the problems show without a count or an OUT label, the arrow only while pointed at', () => {
   assert.match(CSS, /body \.tool\.diag-row \.tool-out > \.tool-row-label \{\n\s*position: absolute;\n\s*width: 1px;\n\s*height: 1px;\n\s*padding: 0;\n\s*overflow: hidden;\n\s*clip-path: inset\(50%\);/,
     'hidden from sight, still read by a screen reader');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('tool-card', LOOK === 'panel' && \(\(!!problems && problems\.rows\.length > 0\) \|\| \(!!review && !!review\.view\)\)\);/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('tool-card', \(!!problems && problems\.rows\.length > 0\) \|\| \(!!review && !!review\.view\)\);/, "the panel look's hook (problemsRow)");
   assert.match(CSS, /body \.tool\.tool-card\.open > \.tool-head:not\(:hover\):not\(:focus-visible\) \.chev::before \{\n\s*opacity: 0;/);
 });
 
@@ -192,7 +196,8 @@ test('ReportFindings: the card drawn: a row each, the place a link to the file a
 });
 
 test('ReportFindings: the page draws the card in place of the input, its clicks open the input, and the CSS folds it', () => {
-  assert.match(PAGE, /const review = AGENT === 'Claude Code' \? P\.codeReview\(item, inFolder, CWDS\.length > 0\) : null;/);
+  assert.match(PAGE, /const reviewOf = hook\('findingsCard'\);\n\s*const review = reviewOf \? reviewOf\(item\) : null;/);
+  assert.match(PAGE, /function findingsCard\(item\) \{\n\s*return P\.codeReview\(item, inFolder, CWDS\.length > 0\);/);
   assert.match(PAGE, /else if \(review && review\.view\) entry\.state\.textContent = review\.view\.label;/);
   assert.match(PAGE, /entry\.findingsMore = P\.findingsInto\(entry\.reviewBox, findings\);\n\s*P\.foldFindings\(entry\.reviewBox, entry\.findingsMore, !!entry\.findingsOpen\);/);
   assert.match(PAGE, /if \(t\.closest\('\.findings-more'\)\) \{ entry\.findingsOpen = !entry\.findingsOpen; P\.foldFindings\(entry\.reviewBox, entry\.findingsMore, entry\.findingsOpen\); return; \}/);
@@ -242,8 +247,10 @@ test('Web fetch: Fetched is underlined at the right end of a line with nothing t
 /* ---------- a Codex page keeps its own ---------- */
 
 test('a Codex page draws these as before: no Claude Code card, link or line', () => {
-  assert.match(PAGE, /const review = AGENT === 'Claude Code' \?/, 'findings are a card on a Claude Code page only');
-  assert.match(PAGE, /const own = NEW_LOOK && AGENT === 'Claude Code' \? ownRow\(item\) : null;/, 'the web link and Fetched line hang on ownRow, a Claude Code page\'s');
+  assert.equal(pageHook({ AGENT: 'Codex' })('findingsCard'), null, 'findings are a card on a Claude Code page only');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('findingsCard'), null);
+  assert.match(PAGE, /const ownOf = hook\('ownCallRow'\);\n\s*const own = NEW_LOOK && ownOf \? ownOf\(item\) : null;/, 'the web link and Fetched line hang on ownRow, a Claude Code page\'s');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('ownCallRow'), null);
   assert.match(PAGE, /const CODEX_CALL_NAMES = Object\.freeze\(\{ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search',/, 'Codex\'s web search row keeps its name');
-  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && LOOK === 'panel'/);
+  assert.equal(pageHook({ AGENT: 'Codex' })('wholeRowLine'), null, "the panel look's line, not a Codex page's");
 });

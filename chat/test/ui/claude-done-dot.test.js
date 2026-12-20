@@ -15,10 +15,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
 const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
@@ -46,7 +47,7 @@ test("a Claude Code page sets Claude's green for it, and no other page sets one"
   /* Each sheet's rules inside @media blocks set none either. */
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
     const n = (read(f).match(/--done-dot\s*:/g) || []).length;
-    assert.equal(n, f === 'chat.css' ? 1 : 0, f);
+    assert.equal(n, f === 'claude-chat.css' ? 1 : 0, f);
   }
 });
 
@@ -61,7 +62,7 @@ test("Claude's green is the panel's in each theme: lighter in a dark one, darker
 });
 
 test("the rows that carry the rule's classes: a call's, the focus view's line, a settled request and question", () => {
-  const page = read('chat.js');
+  const page = chatText.script();
   assert.match(page, /`tool tl state-\$\{item\.state\}/, "a call's row");
   assert.match(page, /` settled tl decision-\$\{item\.decision\}`/, 'a settled request or question');
   assert.match(read('focus-view.js'), /`focus-line tl state-\$\{w\.state\}/, "the focus view's line");

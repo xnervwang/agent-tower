@@ -17,10 +17,11 @@ const vm = require('../../src/ui/view-model.js');
 const O = require('../../media/agent-own.js');
 const R = require('../../media/context-ring.js');
 const { rowOf } = require('../../../src/engines/codex/missing-cwd.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const T = 1700000000000;
 function codex(events) {

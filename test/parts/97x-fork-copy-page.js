@@ -59,7 +59,7 @@ module.exports = async ({ eq, root }) => {
   eq([M.take('copy-0'), M.take('copy-59') !== null], [null, true], 'at most fifty copies wait for their pages, the oldest going first');
 
   /* The page */
-  const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const tells = page.split("api.postMessage({ type: 'bookmarks', ids: [...marked] });").length - 1;
   eq([tells, page.includes("api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });"), /m\.type === 'marks'\) \{[\s\S]{0,900}marked\.add\(id\)[\s\S]{0,200}keep\(\{ bookmarks/.test(page)],
     [3, true, true], 'the page tells the host its bookmarks when it starts and each time they change, and takes a copy\'s');

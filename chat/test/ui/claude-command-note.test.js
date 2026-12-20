@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const X = require('../../media/page-extras.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-note.css'), 'utf8');

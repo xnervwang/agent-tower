@@ -44,8 +44,8 @@ import sys
 import time
 
 # Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
-# Claude Code reads both on every event; Codex reads only decision and reason on Stop.
-HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("Stop",)}}
+# Claude Code reads both on every event; Codex and Antigravity read only decision and reason on Stop.
+HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("Stop",)}, "antigravity": {"context_in_reason": ("Stop",)}}
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 KNOWN = ("hookSpecificOutput", "decision", "reason", "systemMessage")
 # A script's seconds are only an allowance. With the budget at their sum, an event that runs one script would otherwise
@@ -185,8 +185,8 @@ def run(payload, event, scripts, host, args=(), budget=None, folder=HOOKS, clock
 
 def main(table, host, argv=None, budget=None, folder=HOOKS):
     """Called by an extension's own entry script, which runs as `<entry> [<data directory>]` with the event on
-    standard input. `table` maps an event name (hook_event_name) to [(script file name, seconds)]; `host` is "claude"
-    or "codex"."""
+    standard input. `table` maps an event name (hook_event_name) to [(script file name, seconds)]; `host` is "claude",
+    "codex" or "antigravity"."""
     args = list(sys.argv if argv is None else argv)[1:]
     try:
         payload = sys.stdin.buffer.read()

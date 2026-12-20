@@ -22,6 +22,7 @@ const path = require('path');
 const MU = require('../../src/host/menu-undo.js');
 const EH = require('../../media/edit-history.js');
 const pageFiles = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 const VIEW = 'agentTower.chat.chat';
 
 /* A stand-in for the parts of the vscode module menu-undo.js uses: the tab in front, and the command registry, in
@@ -334,7 +335,7 @@ test('every chat page loads edit-history.js before chat.js, which attaches it', 
   assert.ok(at >= 0, 'listed');
   assert.ok(at < names.indexOf('media/chat.js'), 'before chat.js');
   assert.ok(at < names.indexOf('media/kit.js'), 'outside the files from kit.js to chat.js, which other checks read as one run');
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /if \(window\.EditHistory\) window\.EditHistory\.attach\(\{ win: window, doc: document \}\);/);
 });
 

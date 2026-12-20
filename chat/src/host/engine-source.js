@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Agent Tower sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
- * as 'claude-code' and 'codex'. An agent whose program cannot rename or delete a conversation, nor start a temporary
- * one, has rows that offer none of these (its rename, remove and temporary false).
+ * Agent Tower sources (docs/protocol.md) for the Claude Code, Codex and Antigravity conversations these chat pages run,
+ * registered as 'claude-code', 'codex' and 'antigravity'. An agent whose program cannot rename or delete a
+ * conversation, nor start a temporary one, has rows that offer none of these (its rename, remove and temporary false),
+ * as Antigravity's agy cannot.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
@@ -182,11 +183,13 @@ const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
-/* The agents these pages register a source of their own for (src/engines/registry.js ownSource): Claude Code and
-   Codex, OpenCode's being the pages' own source. `extension` is the agent's own extension, which the notice that Codex
-   is missing shows. */
+/* The agents these pages register a source of their own for (src/engines/registry.js ownSource): Claude Code, Codex
+   and Antigravity, OpenCode's being the pages' own source. `extension` is the agent's own extension, which the notice
+   that Codex is missing shows. Rename and remove are false for an agent whose program cannot rename or delete a
+   conversation (renames, deletes), and temporary false for one that cannot delete it. */
 const AGENTS = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).map((d) => Object.freeze({ engine: d.id, id: d.sourceIds[0], label: d.label,
-  planDir: d.ownSource.planDir, home: d.ownSource.home, ...(d.officialExtension ? { extension: d.officialExtension } : {}) })));
+  planDir: d.ownSource.planDir, home: d.ownSource.home, ...(d.officialExtension ? { extension: d.officialExtension } : {}),
+  ...(d.renames ? {} : { rename: false }), ...(d.deletes ? {} : { remove: false, temporary: false }) })));
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out

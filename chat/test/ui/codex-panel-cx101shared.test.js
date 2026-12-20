@@ -34,11 +34,13 @@ const { createFakeConversation } = require('./fake-conversation');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
 const { el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const HEAD_CSS = read('media', 'claude-page-head.css');
 /* The body of rule `sel` in `css`, from its selector line to its closing brace. */
 const rule = (css, sel) => { const i = css.indexOf(`\n${sel} {\n`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('\n}', i)); };
@@ -292,7 +294,7 @@ function drawer(agent) {
   const inFolderLine = PAGE.slice(PAGE.indexOf('  const inFolder = '), PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ')) + 1);
   const draw = slice('  function diffCell(', '\n  }\n  function changeLabel(').replace(/\n {2}function changeLabel\($/, '');
   const document = { body: { dataset: { cwd: WS } }, createTextNode: (t) => ({ textContent: String(t), parent: null, remove() { this.parent = null; } }) };
-  return new Function('document', 'el', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent);
+  return new Function('document', 'el', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent, pageHook({ AGENT: agent }));
 }
 const patch = () => vm.changeOf(...(({ name, input }) => [name, input])(toolCallOf({ type: 'fileChange', id: 'p1', status: 'completed', changes: [
   { path: `${WS}/NOTES.md`, kind: { type: 'update' }, diff: '@@ -5,2 +5,3 @@\n-Keep one statement per file.\n+Keep one statement per file, named by month.\n+Name it by month.\n context\n' },

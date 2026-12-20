@@ -162,7 +162,7 @@ Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because those
 | Token mode | [Token costs](token-costs.md) |
 | Agent Plus's session list, which Claude Code Plus used | The [Conversations sidebar](conversations.md) |
 | Kept from Claude Code's cleanup | `agentTower.sessions.claudeCleanupMarginDays` ([Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations)) |
-| Status dots on tabs, notices of waits, the unread envelope | [The chat tab's icon](chat.md#a-chat-tabs-icon), and [Notifications and the status bar](notifications.md) |
+| Status dots on tabs, notices of waits, the unread bell | [The chat tab's icon](chat.md#a-chat-tabs-icon), and [Notifications and the status bar](notifications.md) |
 | Tabs back after a restart | `agentTower.chat.reopenDroppedTabs` |
 | Agent map, detached commands, background sessions, scheduled prompts, workers | [Background work](claude.md#background-work) |
 | Steward | [Supervisor panel](supervisor.md) |

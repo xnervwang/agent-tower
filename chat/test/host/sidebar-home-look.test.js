@@ -118,7 +118,7 @@ test('on Codex\'s home page the send button, the dialogs\' main buttons and the 
   assert.equal(rule('#home:focus-within'), '#home:focus-within { border-color: var(--vscode-focusBorder); }');
   /* Only on Codex's home page are the theme's button colours set to the green tokens: on the send button, the Share
      feedback dialog and the prompt to reconnect an MCP server, as on a Codex conversation's page (chat.css). */
-  const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CHAT = require('../ui/page-text').style();
   const PAGE = CHAT.slice(CHAT.indexOf('\nbody[data-look="codex"]:not(.vscode-high-contrast) {'));
   const page = PAGE.slice(0, PAGE.indexOf('}') + 1);
   const green = rule('body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts)');

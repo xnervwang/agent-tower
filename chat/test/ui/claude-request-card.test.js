@@ -23,10 +23,12 @@ const { ChatPanel, decideChange } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
 const BEFORE = [
@@ -266,7 +268,8 @@ test('the question card is headed by its headers beside the fold and cancel butt
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs \.q-card-title \{\n\s*display: none;/);
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field legend \{\n\s*padding: 0;\n\s*margin-bottom: 8px;\n\s*border-bottom: none;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \+ 1px\);\n\s*line-height: 1\.4;\n\s*font-weight: 600;/, 'the question in bold, not underlined');
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs\.docked\.q-one \.q-field legend \{\n\s*display: block;/, 'one question is read under its header too');
-  assert.match(PAGE, /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/, 'a Claude Code page in the new look only');
+  assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/, 'a Claude Code page in the new look only');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
 });
 
 test('Other is a choice named Other whose box opens once it is picked, and it is answered once the box has words', () => {
@@ -307,8 +310,10 @@ test("the Codex page's question card keeps its look: its headers over the questi
   fire(box, 'input', { target: box });
   assert.equal(pick.checked, false, 'and emptying the box takes the pick back');
   assert.match(PAGE, /if \(askedMany > 1\) entry\.name\.textContent = `\$\{askedMany\} questions`;/);
-  assert.match(PAGE, /const askedMany = asking && NEW_LOOK && AGENT === 'Claude Code' && asked && asked\.item \? \(asked\.item\.fields \|\| \[\]\)\.length : 0;/,
+  assert.match(PAGE, /const manyOf = hook\('askedCount'\);\n\s*const askedMany = asking && NEW_LOOK && manyOf \? manyOf\(asked\) : 0;/,
     'several questions waiting are "N questions" on a Claude Code page only');
+  assert.match(PAGE, /function askedCount\(asked\) \{\n\s*return asked && asked\.item \? \(asked\.item\.fields \|\| \[\]\)\.length : 0;/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askedCount'), null);
 });
 
 /* ---------- the diff tab's bars are numbered as Claude Code's own diff numbers them ---------- */

@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-lines.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-look="panel"] .tool-out.out-lined';
 
 /* ---------- which commands list what they found ---------- */
@@ -378,7 +379,8 @@ test('the page draws a command\'s output line by line on a Claude Code or OpenCo
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.match(body, /const OL = LOOK === 'panel' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/);
+  assert.match(body, /const linesOf = hook\('outLines'\);\n\s*const OL = linesOf \? linesOf\(shell, it\) : null;/);
+  assert.match(PAGE, /function outLines\(shell, it\) \{\n\s*return shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/);
   assert.match(body, /if \(!OL\) \{\n\s*if \(window\.ClaudeOutLines\) window\.ClaudeOutLines\.clear\(entry\);\n\s*(?:if \(!FO\) )?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}/,
     'any other box gets its text as one run, its lines cleared');
   /* The lines are painted after the page has set the box's foot, which paint may show Show more in. */

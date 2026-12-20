@@ -20,12 +20,13 @@ const fs = require('fs');
 const path = require('path');
 const PT = require('../../media/claude-page-tip.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = read('claude-page-tip.css');
 const HOVER = read('claude-ask-hover.css');
-const CHAT = read('chat.js');
+const CHAT = chatText.script();
 const EXTRAS = read('claude-extras.js');
 const VIEW = Object.freeze({ width: 373, height: 899 });
 const near = (a, b) => Math.abs(a - b) < 0.01;

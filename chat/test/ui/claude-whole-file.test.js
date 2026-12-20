@@ -17,9 +17,10 @@ const path = require('path');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-whole-file.css'), 'utf8');
 
 /* An element as the page makes one, its style taking custom properties. */

@@ -28,9 +28,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   /* ── Keys ── */
   eq([keys.OTHER_SOURCES, keys.LABELS.antigravity, keys.keyOf('antigravity', AGID), keys.parse(AG), keys.isClaude(AG), keys.isOther(AG),
     keys.allowed(AG), keys.labelOf(AG), keys.fileNameOf(AG), keys.managedId(AG), keys.parse(AGID).sourceId],
-  [['codex', 'opencode', 'opencode-plus', 'antigravity'], 'Antigravity', AG, { sourceId: 'antigravity', sessionId: AGID }, false, true,
+  [['codex', 'antigravity', 'opencode', 'opencode-plus'], 'Antigravity', AG, { sourceId: 'antigravity', sessionId: AGID }, false, true,
     true, 'Antigravity', `antigravity__${AGID}`, AG, 'claude-code'],
-  'an Antigravity conversation is keyed antigravity:<session id>, a source supervisors reach, after the others, labelled Antigravity and '
+  'an Antigravity conversation is keyed antigravity:<session id>, a source supervisors reach, after Codex and before OpenCode, labelled Antigravity and '
     + 'its files named antigravity__<session id>; its session id alone is a Claude Code one\'s');
 
   /* ── The table ── */

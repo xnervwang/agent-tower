@@ -7,7 +7,8 @@
  * Antigravity in the conversation host (src/agent-host/): a window's Antigravity context crosses the line with its
  * channels as they are, and a later configure with other channels reaches the engine; its conversations have the
  * source id 'antigravity' in the host's modules, its state file and its checks; a copy of the host's files loads the
- * engine; the window's view of the host's engine has none of the calls only OpenCode answers. Then real hosts, each a
+ * engine; the window's view of the host's engine has none of the calls only OpenCode answers, and through a host in this
+ * process it gives Show Status agy's program and process lines (src/engine-status.js). Then real hosts, each a
  * process of its own, running the Antigravity engine on test/fake-agy.js through runners: one is killed while a turn
  * waits on a permission request and the next takes agy on, the request still open; the restart command leaves a turn
  * running, and a message sent after it joins that turn; agy is the same process throughout.
@@ -83,7 +84,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(source ? [source.id, source.label] : null, ['antigravity', 'Antigravity'], "the host's checks give the Antigravity source");
     eq(checks.registry.list().map((x) => x.id).includes('antigravity'), true, 'and list it with the others');
     eq([source && source.features, checks.registry.get(require(path.join(root, 'src', 'source-ids.js')).opencodeId()).features], [['messages'], ['messages', 'supervise']],
-      'with messages alone, as in a window, where no work plan runs in Antigravity to make a supervisor\'s requests; OpenCode keeps both');
+      'with messages alone while Antigravity holds no work plan plugin to make a supervisor\'s requests, as in a window; OpenCode keeps both');
     checks.dispose();
   }
 
@@ -134,6 +135,46 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq(ag ? ['renameSession', 'forkSession', 'userMessages', 'keepSupervisorChoice'].filter((n) => typeof ag[n] === 'function') : null,
         ['renameSession', 'forkSession', 'userMessages', 'keepSupervisorChoice'], "and the calls that go by a conversation's engine stay on Antigravity's view");
     } finally { await w.dispose(); }
+  }
+
+  /* ── Show Status through the host: the window's view of the engine gives agy's own lines ── */
+  if (process.platform === 'win32') note('the stand-in agy runs as a shell script, on Linux and macOS here');
+  else {
+    const { createHost } = H('host.js');
+    const { createRunners } = H('runners.js');
+    const { createContexts } = H('context.js');
+    const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+    const engineStatus = require(path.join(root, 'src', 'engine-status.js'));
+    const base = tmp('agy-status');
+    const d = dirs(base);
+    const hostLines = [];
+    const runners = createRunners({ d, node: process.execPath, log: (l) => hostLines.push(l) });
+    const contexts = createContexts({ log: (l) => hostLines.push(l), spawn: runners.spawn, d });
+    let router = null;
+    const host = createHost({ d, version: 't', log: (l) => hostLines.push(l), runners, idleConversationMs: 60000, idleHostMs: 60000,
+      makeBackend: () => { router = createRouter({ engines: contexts.contexts(), log: (l) => hostLines.push(l) }); return router; },
+      onConfigure: (p) => { contexts.update(p); }, onExit: () => {} });
+    eq(await host.listen(), { listening: true }, 'a host with the Antigravity engine listens');
+    const { exe } = standIn(base);
+    const w = remote.createBackend({ dirs: d, version: 't', start: () => {}, reconnectMs: 100, connectMs: 5000,
+      engines: { antigravity: { channels: () => [{ name: 'Status', program: exe }], storageDir: base } } });
+    /* Show Status's part as the chat pages hand it over with the setting on (chat/src/host/backend.js statusEngine). */
+    const part = { engine: (id) => (id === 'antigravity' ? w.engine(id) : null), started: () => true };
+    const agyLines = async () => (await engineStatus.engineLines(part, { waitMs: 10000 })).filter((l) => l.startsWith('Antigravity'));
+    try {
+      eq(await w.engine('antigravity').connect(), true, 'the window reaches the host');
+      eq(await agyLines(), [`Antigravity program: ${exe}, version 1.5.32`, 'Antigravity agy acp: not running in this window'],
+        "Show Status gives the program the host's engine runs and that no agy runs yet, from the window's view of that engine");
+      const c = await w.createSession(base, { engine: 'antigravity' });
+      await c.history();
+      const info = router && router.engine('antigravity') ? router.engine('antigravity').info() : null;
+      eq([!!info, await agyLines()], [true, [`Antigravity program: ${exe}, version 1.5.32`, `Antigravity agy acp: running as process ${info && info.pid}, channel Status`]],
+        'once a conversation started agy in the host, Show Status names its process and channel');
+      c.dispose();
+    } finally {
+      await w.dispose();
+      await host.close({});
+    }
   }
 
   /* ── Real hosts on a stand-in agy: killed, restarted, and agy taken on each time ── */

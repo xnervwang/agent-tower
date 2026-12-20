@@ -41,3 +41,11 @@ body[data-agent="Claude Code"] #bottom.cc-holds-card {
 body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
   bottom: calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
 }
+
+/* An OpenCode page holds its request card or question waiting in the log right on the bar (chat.css .permission and
+   .question, sticky on the log's bottom padding, which is the bar's height), with no gap of its own: the card's foot is
+   --float-h over the page's foot. media/claude-card-gap.js marks the bar and gives the button the card's height there
+   too, and the button stands 8px over the card, as the panel's stands over its stack, not on the card's lower edge. */
+body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom {
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
+}

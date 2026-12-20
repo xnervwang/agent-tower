@@ -23,6 +23,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -337,7 +338,7 @@ test('the box, the views\' motion and the list drawn at Codex\'s sizes and colou
 });
 
 test('a Codex conversation\'s page draws its own popup as every agent\'s page; the home page builds Codex\'s views and embeds their style', () => {
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /modelList\.replaceChildren\(\.\.\.titled\(CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\)\);/, 'its list\'s rows Codex\'s');
   assert.doesNotMatch(page, /CH\.paintModels|CH\.modelsOpened/);
   assert.match(page, /const CH = LOOK === 'codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');

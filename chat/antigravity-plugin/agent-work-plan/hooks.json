@@ -1,0 +1,37 @@
+{
+  "agent-work-plan": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/run-event.py",
+        "timeout": 20
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/run-event.py",
+        "timeout": 50
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/run-event.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/run-event.py",
+        "timeout": 40
+      }
+    ]
+  }
+}

@@ -17,9 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The page's text from `from` up to `to`, the first `to` after it. */
 function slice(from, to, after = 0) {
@@ -115,6 +117,8 @@ function page(agent) {
     /* The page's log, which Enter treats as nothing on the page focused (log-focus.test.js); never focused here. */
     log: mk('div', 'log'),
   };
+  /* hook() as the page has it: on a Codex page the hooks of codex-chat.js. */
+  deps.hook = pageHook(deps);
   const names = Object.keys(deps);
   const body = `${PARTS}
 function create(entry, item) { switch (item.kind) {

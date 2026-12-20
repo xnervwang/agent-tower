@@ -9,6 +9,8 @@
  * to do first? …", and a new conversation opened after one has been sent shows one of the panel's tips instead. The
  * keys a tip names are drawn as key caps: in the line's colour, a little smaller than the chat's text, framed in that
  * colour and thicker at the foot, as wide as their words at least, a little apart. In Dark Modern. Positions within NEAR.
+ * A window zoomed out (screen-px.js), as the macOS runners' is, draws an edge on whole screen pixels, one at least, so a
+ * foot thinner than two screen pixels is drawn as thin as the top; there the frame is right with both one screen pixel.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const TIPS = require('../../../../chat/media/claude-empty-tips.js');
@@ -17,7 +19,7 @@ const SP = require('./screen-px');
 /* One screen pixel in page pixels (screen-px.js), read once a run starts. */
 let PX = 1;
 /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
-const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+const tol = (d, px = PX) => (px > 1 ? Math.max(d, px) : d);
 
 const NEAR = 0.5;
 const KEY = TIPS.KEY;
@@ -47,6 +49,18 @@ function readTip({ mode, key, pick, count }) {
   });
   return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0, caps,
     sent: localStorage.getItem(key), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+}
+
+/* Whether a cap's frame is thicker at its foot than at its top, where the screen can draw it so. In a window zoomed out to
+   level -2 a screen pixel is 1.44 page pixels, and the panel's 1px top and 2px foot are drawn one screen pixel each and
+   read 1.44px each: a foot as thick as the top is right there while both are one screen pixel, the thinnest edge the
+   screen draws. */
+const footed = (x, px) => x.bottom > x.top || (px > 1 && SP.isEdge(x.top, 1, px) && SP.isEdge(x.bottom, 1, px));
+
+/* Whether each of the caps read by readTip is framed, thicker at its foot where the screen can draw it so, and as wide as
+   its words at least, in a window whose screen pixel is `px` page pixels. */
+function capsFramed(caps, px = 1) {
+  return caps.every((x) => x.top > 0 && footed(x, px) && x.width >= x.textWidth - tol(NEAR, px));
 }
 
 async function run(t) {
@@ -82,8 +96,8 @@ async function run(t) {
         'claude-empty-tips: the caps\' words and frames are in the line\'s colour', c);
       check(c.caps.every((x) => x.size < c.chat && x.size >= c.chat * 0.7 && Number(x.weight) >= 400 && Number(x.weight) <= 600),
         "claude-empty-tips: the caps' words are a little smaller than the chat's text, not bold", { caps: c.caps, chat: c.chat });
-      check(c.caps.every((x) => x.top > 0 && x.bottom > x.top && x.width >= x.textWidth - tol(NEAR)),
-        'claude-empty-tips: each cap is framed, the frame thicker at its foot, the cap as wide as its words at least', c.caps);
+      check(capsFramed(c.caps, PX),
+        'claude-empty-tips: each cap is framed, the frame thicker at its foot where the screen can draw it thicker, the cap as wide as its words at least', c.caps);
       check(k.left - s.right > NEAR && k.left - s.right <= c.chat, 'claude-empty-tips: the two caps are a little apart, clear of each other', { shift: s, tab: k, chat: c.chat });
     }
     await shot('claude-empty-tips-01-dark', { features: ['claude-empty-tips'], part: EDITOR,
@@ -97,4 +111,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTip };
+module.exports = { run, readTip, capsFramed };

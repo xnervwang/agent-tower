@@ -8,9 +8,10 @@
  * colour it expects from here rather than writing it out, so that a colour is written in palette.css alone.
  *
  *   PALETTE              { 'claude-code': { icon, deep, orange, clay }, codex: { icon, deep }, opencode: { icon, mid,
- *                        deep } }: each named colour of palette.css's root (--palette-<agent>-<name>), as '#rrggbb'
+ *                        deep }, antigravity: { icon, mid, deep } }: each named colour of palette.css's root
+ *                        (--palette-<agent>-<name>), as '#rrggbb'
  *   colour(agent, name)  one of them; `agent` a key of PALETTE or a page's data-agent ('Claude Code', 'Codex',
- *                        'OpenCode')
+ *                        'OpenCode', 'Antigravity')
  *   page(agent, theme)   a page's own colours on its body, as palette.css cascades them for a page of `agent` in
  *                        `theme` ('dark', 'light', 'hc', 'hc-light'): { mark, logo, fill, mainFill, mainText, mainHover },
  *                        each with its var()s written out, undefined where the page has none
@@ -25,15 +26,15 @@ const { rulesOf, el, cascade } = require('./css-cascade');
 const FILE = path.join(__dirname, '..', '..', 'media', 'palette.css');
 const CSS = fs.readFileSync(FILE, 'utf8');
 const RULES = rulesOf(CSS, 'palette.css');
-const AGENTS = Object.freeze({ 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
-const LOOKS = Object.freeze({ 'Claude Code': 'panel', Codex: 'codex', OpenCode: 'panel' });
+const AGENTS = Object.freeze({ 'claude-code': 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' });
+const LOOKS = Object.freeze({ 'Claude Code': 'panel', Codex: 'codex', OpenCode: 'panel', Antigravity: 'panel' });
 const THEMES = Object.freeze({ dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], 'hc-light': ['vscode-high-contrast', 'vscode-high-contrast-light'] });
 
 const PALETTE = (() => {
   const out = {};
   for (const r of RULES.filter((x) => x.selector === ':root')) {
     for (const d of r.decl) {
-      const m = /^--palette-(claude-code|codex|opencode)-([a-z]+)$/.exec(d.name);
+      const m = /^--palette-(claude-code|codex|opencode|antigravity)-([a-z]+)$/.exec(d.name);
       if (!m) continue;
       if (!/^#[0-9a-f]{6}$/.test(d.value)) throw new Error(`palette.css: ${d.name} is ${d.value}, not a #rrggbb colour`);
       (out[m[1]] = out[m[1]] || {})[m[2]] = d.value;
@@ -51,7 +52,7 @@ function colour(agent, name) {
   return c;
 }
 
-const resolve = (value) => String(value).replace(/var\(--palette-(claude-code|codex|opencode)-([a-z]+)\)/g, (_, a, n) => colour(a, n));
+const resolve = (value) => String(value).replace(/var\(--palette-(claude-code|codex|opencode|antigravity)-([a-z]+)\)/g, (_, a, n) => colour(a, n));
 
 const pages = new Map();
 function page(agent, theme) {

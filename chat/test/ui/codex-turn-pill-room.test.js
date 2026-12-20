@@ -26,14 +26,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const FIT = read('media', 'composer-fit.js');
 const OWN = read('media', 'codex-chrome.js');
 const CHROME = read('media', 'codex-chrome.css');
-const PAGE = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of the first rule whose selector is exactly `sel`, at any depth of `css`, or null. */
@@ -84,8 +85,8 @@ test('composer-fit.js: in the narrow box a passing pill that does not go up is l
 test('codex-chrome.js: in a wider box the row is laid out without a passing pill, which is put back only if it then fits on the row\'s lines', () => {
   const fit = body(OWN, 'const fitWords = () => {');
   assert.ok(fit, 'fitWords');
-  const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') return;");
-  assert.ok(narrowAt > 0 && fit.indexOf('mapOff(false);') > narrowAt, 'the mark left alone in the narrow box, where composer-fit.js keeps it');
+  const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') {");
+  assert.ok(narrowAt > 0 && fit.indexOf('return;', narrowAt) < fit.indexOf('mapOff(false);') && fit.indexOf('mapOff(false);') > narrowAt, 'the mark left alone in the narrow box, where composer-fit.js keeps it');
   assert.match(fit, /const hold = shownEl\(bg\) && !bg\.classList\.contains\('solo'\) && !bg\.open && !bg\.contains\(document\.activeElement\);\n\s*const passing = hold && bg\.hasAttribute\('data-turn-only'\);/,
     'not while it is open or has the keyboard');
   assert.match(fit, /if \(passing\) mapOff\(true\);/, 'taken out while the row is laid out');
@@ -121,8 +122,8 @@ test('composer-fit.js and codex-chrome.js place that pill with its shorter words
   const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(now)')));
   assert.ok(watched && !/turn-off|turnOff/.test(watched[1]), 'the mark does not fit the row again');
   const fit = body(OWN, 'const fitWords = () => {');
-  const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') return;");
-  assert.ok(narrowAt > 0 && fit.indexOf('turnOff(false);') > narrowAt, 'wider box: the mark left alone in the narrow box, where composer-fit.js keeps it');
+  const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') {");
+  assert.ok(narrowAt > 0 && fit.indexOf('return;', narrowAt) < fit.indexOf('turnOff(false);') && fit.indexOf('turnOff(false);') > narrowAt, 'wider box: the mark left alone in the narrow box, where composer-fit.js keeps it');
   assert.match(fit, /const longer = hold && !passing && !!bg\.querySelector\(':scope > summary > \.cx-pill-own'\);/);
   assert.ok(fit.indexOf('if (longer) turnOff(true);') > 0 && fit.indexOf('if (longer) turnOff(true);') < fit.indexOf('rowLayout('), 'the row laid out with the shorter words');
   assert.match(fit, /if \(!passing && !longer\) return;/, 'then tries the longer ones the way it tries a passing pill');

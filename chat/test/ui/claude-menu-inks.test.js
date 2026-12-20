@@ -16,11 +16,12 @@ const PL = require('../../media/claude-pointer-leads.js');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEETS = ['chat.css', 'claude-look.css', 'claude-menu-hover.css', 'claude-menu-inks.css'];
-const RULES = Object.fromEntries(SHEETS.map((f) => [f, rulesOf(read(f))]));
+const RULES = Object.fromEntries(SHEETS.map((f) => [f, rulesOf(chatText.sheet(f) ?? read(f))]));
 const set = (selector, sheet = 'claude-menu-inks.css') => {
   assert.ok(RULES[sheet].some((r) => r.selector === selector), `${selector}: in ${sheet}`);
   return of(RULES[sheet], selector);
@@ -145,12 +146,12 @@ test('a list with no rowOf lights nothing over what is in none of its rows', () 
 });
 
 test('the page wires the effort slider to the Effort row of its model list', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /rowOf: \(t\) => \(effortBox\.contains\(t\) && modelRows\(\)\.find\(\(r\) => effortBox\.contains\(r\)\)\) \|\| null/);
 });
 
 test('the model in use is checked with a drawn check in the strong ink on a Claude Code or OpenCode page, the codicon on a Codex page', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /if \(current\) row\.append\(LOOK === 'codex' \? icon\('check'\) : drawnCheck\(\)\);/);
   assert.match(js, /function drawnCheck\(\) \{[^}]*'model-check'[^}]*'stroke-width', '1\.25'[^}]*'M2\.625 8L6\.75 12\.375L13\.375 3\.625'/, 'the panel\'s check, in 1.25px strokes');
   const CHECK = set(`${CC} #modelMenu .model-check`);
@@ -158,7 +159,7 @@ test('the model in use is checked with a drawn check in the strong ink on a Clau
 });
 
 test('Plan\'s icon is the panel\'s scroll and Manual\'s its raised hand, drawn on 20 units through a 16-unit view box; the other modes keep their icons', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /plan: 'plan', auto: 'auto'/);
   /* Each in its own box and line width (claude-official-glyphs.test.js checks how modeIcon draws them). */
   assert.match(js, /\n    plan: Object\.freeze\(\{ view: '2 2 16 16', line: 1\.25, d: \['M14\.375 12\.62L14\.375 5\.22C/);

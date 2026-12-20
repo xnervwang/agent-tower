@@ -59,7 +59,12 @@ function serversText(got, cwd = '') {
   return lines.join('\n');
 }
 
-function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {} }) {
+/* How long after an editor opened for a pick the window may still put the focus back on the page the pick was opened
+   from: on Windows the page's frame takes it back after the editor has it, as the window hands it back to the frame
+   that had it before the pick. */
+const REFOCUS_MS = 2000;
+
+function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => false, log = () => {}, fail = () => {}, note = () => {}, refocusMs = REFOCUS_MS }) {
   const w = vscode.window;
   const folder = () => { const c = cwd(); return typeof c === 'string' ? c : ''; };
   const read = (op, args = {}) => backend.savedData(op, { cwd: folder(), ...args });
@@ -96,12 +101,28 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
     /* A file that is not there is opened as an editor of that path that nothing writes until it is saved. */
     const doc = await vscode.workspace.openTextDocument(there ? uri : uri.with({ scheme: 'untitled' }));
     const editor = await w.showTextDocument(doc, { preview: false, preserveFocus: false });
+    if (!editor) return true;
+    const again = () => Promise.resolve(w.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preview: false, preserveFocus: false }));
     /* The page the pick was opened from can still take the focus back as the editor opens; the editor is then shown
        again where it is, which gives it the focus. */
-    if (editor && w.activeTextEditor !== editor) {
-      await w.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preview: false, preserveFocus: false });
-    }
+    if (w.activeTextEditor !== editor) { await again(); return true; }
+    keepFocus(editor, again);
     return true;
+  }
+  /* For refocusMs after `editor` opened, the first time the focus leaves it for an editor that is not a text editor,
+     such as the page, `again()` shows it again; the focus moved to another text editor is left there. */
+  function keepFocus(editor, again) {
+    if (typeof w.onDidChangeActiveTextEditor !== 'function' || !(refocusMs > 0)) return;
+    let sub = null;
+    let timer = null;
+    const done = () => { if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } } sub = null; clearTimeout(timer); };
+    sub = w.onDidChangeActiveTextEditor((e) => {
+      if (e === editor) return;
+      done();
+      if (e === undefined) again().catch((err) => log(`opening ${editor.document.uri.fsPath} again: ${(err && err.message) || err}`));
+    });
+    timer = setTimeout(done, refocusMs);
+    if (timer.unref) timer.unref();
   }
 
   /* ---------- /permissions ---------- */
@@ -243,4 +264,4 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
   };
 }
 
-module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde };
+module.exports = { createOpenCodeStore, serversText, COMMANDS, tilde, REFOCUS_MS };

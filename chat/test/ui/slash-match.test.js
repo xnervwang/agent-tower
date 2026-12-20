@@ -21,6 +21,7 @@ const HOME = require('../../media/codex-home.js');
 const CH = require('../../media/codex-chrome.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -90,7 +91,7 @@ test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
 test('both pages load the matcher, and a conversation\'s page tells it the agent', () => {
   assert.ok(pageAt('slash-match.js') > 0 && pageAt('slash-match.js') < pageAt('composer.js'), 'before composer.js');
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'[,\]]/);
-  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null, idOf: CH \? CH\.slashId : null, box, afterSlash \}\)/);
+  assert.match(chatText.script(), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, look: LOOK, titleOf: CH \? CH\.slashTitle : null, idOf: CH \? CH\.slashId : null, box, afterSlash \}\)/);
 });
 
 test('a Codex page finds Goal by "goo" and "gooal", as Codex takes the words for it', () => {

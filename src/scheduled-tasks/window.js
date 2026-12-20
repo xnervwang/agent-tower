@@ -42,6 +42,15 @@
  * to do the same (schedules.entry); the view shows the result. The summary also tells what the launcher could not do
  * while nobody looked (summary.js launcherNews, from run/<host>/launcher.log).
  *
+ * This window's chat pages show the tasks that send their prompt to their conversation, in their agent map and, for a
+ * task a model made or changed, in a card over the message box (`page`, which src/host.js hands them as
+ * scheduledTasks; page.js shapes what they show). page.of(key) is what the page of the conversation with key `key`
+ * (`<engine>:<session id>`) shows; page.act(id, action, revision) does one of a task's buttons, those of the view
+ * (run, pause, resume, edit, remove) as the view does them and Approve or Reject (approve, reject) for the revision the
+ * card showed, resolving to whether it was done; page.schedule(key) opens the form for a new task with that
+ * conversation chosen; page.onDidChange(fn) fires each time the view is drawn again, which follows every reading of the
+ * list, and when the setting changes.
+ *
  * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
  * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
  * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known); test seams: link() (in place of a
@@ -56,6 +65,7 @@ const summary = require('./summary');
 const enabledFile = require('./enabled');
 const { createClient } = require('./client');
 const { machineId } = require('./from-core');
+const pagePart = require('./page');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
 
@@ -130,6 +140,9 @@ function create(deps) {
   const open = new Set();
   /* The runs this window has marked seen, so that a task left open does not ask again for the same ones. */
   const marked = new Set();
+  /* The chat pages that follow what page.of() gives. */
+  const pageHeard = new Set();
+  const tellPages = () => { for (const fn of [...pageHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: a chat page: ${(e && e.message) || e}`); } } };
 
   const allRows = () => {
     let a = [], b = [];
@@ -181,6 +194,7 @@ function create(deps) {
     const m = model();
     view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
     view.paint();
+    tellPages();
     return m;
   };
   const itemOf = (id) => (list && Array.isArray(list.tasks) ? list.tasks.find((x) => x && x.task && x.task.id === id) || null : null);
@@ -421,12 +435,58 @@ function create(deps) {
   }
   const show = () => (on() ? showView() : offNotice());
 
+  /* ── The chat pages ── */
+  const pageOf = (key) => pagePart.pageOf(on() ? list : null, key, { on: on(), now: now(), machine, trusted: trusted(), background: background(), host, titleOf,
+    readerZone: readerZone() });
+  const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
+  async function pageAct(id, action, revision) {
+    if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
+    const name = String(itemOf(id).task.name || 'Untitled task');
+    if (Object.prototype.hasOwnProperty.call(ANSWERED, action)) {
+      if (!Number.isInteger(revision)) return false;
+      if (!trusted()) { noticeTime.info(vscode, 'Trust this workspace to approve or reject a scheduled task.'); return false; }
+      const r = await ask()[action](id, revision);
+      const done = !!r && !!r.state && typeof r.state === 'object';
+      if (!done) {
+        const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'
+          : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+            : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || 'no answer';
+        noticeTime.warning(vscode, `"${name}" was not ${ANSWERED[action]}: ${why}.`);
+      }
+      await refresh();
+      return done;
+    }
+    if (!['run', 'pause', 'resume', 'edit', 'remove'].includes(action) || !trusted()) return false;
+    await act({ type: 'act', act: action, id });
+    return true;
+  }
+  /* The form for a new task, the conversation of `key` chosen when the form offers it. */
+  function scheduleFor(key) {
+    const k = typeof key === 'string' ? key : '';
+    const at = k.indexOf(':');
+    const engine = at > 0 ? k.slice(0, at) : '', sessionId = at > 0 ? k.slice(at + 1) : '';
+    if (!engine || !sessionId) return undefined;
+    if (!on()) return offNotice();
+    if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
+    const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
+    forms.open(null, { target: choice ? choice.key : '' });
+    return undefined;
+  }
+  const page = Object.freeze({
+    of: pageOf, act: pageAct, schedule: scheduleFor,
+    onDidChange(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      pageHeard.add(fn);
+      return { dispose: () => { pageHeard.delete(fn); } };
+    },
+  });
+
   /* ── The setting ── */
   const changes = vscode.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration(NEW_SETTING) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
-      if (on()) { told = false; ask(); refresh(); } else { stop(); forms.dispose(); paint(); }
+      if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
     } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) { writeEnabled(); paint(); }
   });
   /* While the view is hidden the list is read only until a host has answered once and the summary has been looked at:
@@ -437,9 +497,10 @@ function create(deps) {
   if (on()) { ask(); ask().running().then(() => refresh()); }
 
   return {
-    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry,
+    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page,
     dispose() {
       closed = true;
+      pageHeard.clear();
       clearInterval(timer); timer = 0;
       try { changes.dispose(); } catch (_) { /* gone */ }
       stop();

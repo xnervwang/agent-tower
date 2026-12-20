@@ -17,9 +17,10 @@ const path = require('path');
 const DCP = require('../../media/claude-diff-copy.js');
 const WF = require('../../media/claude-whole-file.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SRC = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -90,5 +91,5 @@ test("a copy of a Write's whole box: its lines hidden for that copy, the text in
 test('the page follows it and keeps the text of each row, loading it before chat.js', () => {
   assert.ok(at('claude-diff-copy.js') > at('claude-diff-fold.js') && at('claude-diff-copy.js') < at('chat.js'));
   assert.match(PAGE, /const DCP = LOOK === 'panel' && window\.ClaudeDiffCopy \? window\.ClaudeDiffCopy\.follow\(window\) : null;/);
-  assert.match(PAGE, /if \(DN\) DN\.nameRow\(entry\.diffBox, change, item, [^\n]*\n\s*if \(DCP\) DCP\.keep\(entry\.diffBox, window\.ClaudeDiffCopy\.copyOf\(item, change, WF\)\);/);
+  assert.match(PAGE, /const nameChange = hook\('nameRowChange'\);\n\s*if \(nameChange\) nameChange\(entry, change, item\);\n\s*if \(DCP\) DCP\.keep\(entry\.diffBox, window\.ClaudeDiffCopy\.copyOf\(item, change, WF\)\);/);
 });

@@ -1104,6 +1104,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         [['claude-code', 'codex', 'opencode', 'other', 'zeta'], ['claude-code', 'codex', 'opencode', 'other', 'zeta']],
         "the three agents come first in all three places, in that order, then the others");
       eq(L.byAgent([{ id: 'opencode-plus' }, { id: 'x' }, { id: 'codex' }]).map((x) => x.id), ['codex', 'opencode-plus', 'x'], "OpenCode's earlier id goes in OpenCode's place");
+      eq([L.NEW_ORDER, L.byAgent([{ id: 'opencode' }, { id: 'x' }, { id: 'antigravity' }, { id: 'claude-code' }]).map((x) => x.id)],
+        [['claude-code', 'codex', 'antigravity', 'opencode', 'opencode-plus'], ['claude-code', 'antigravity', 'opencode', 'x']],
+        'Antigravity comes after Codex and before OpenCode, the order auto looks for the programs in (chat/src/host/new-engine.js)');
       l2.dispose();
     }
 

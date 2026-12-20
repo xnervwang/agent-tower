@@ -43,8 +43,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const sup = read(`${ROOT}/agent-work-plan/skills/supervisor/SKILL.md`).toString('utf8');
     eq([/sends this notice for Claude Code, Codex and OpenCode conversations/.test(sup), /an OpenCode conversation "has been idle/.test(sup)], [true, false],
       'the supervisor skill says a waiting row\'s notice comes for all three agents\' conversations, not only OpenCode\'s');
-    eq([/archive conversations, move conversations to another supervisor, or put a suggested answer/.test(sup), /No supervisor can move conversations/.test(sup)], [true, false],
-      'and lists moving conversations to another supervisor among what only a Claude Code supervisor does');
+    eq([/Only a Claude Code or an Antigravity supervisor can open a new conversation/.test(sup.replace(/\s+/g, ' ')),
+      /archive conversations, move conversations to another supervisor, or put a suggested answer/.test(sup), /No supervisor can move conversations/.test(sup)],
+    [true, true, false], 'and lists moving conversations to another supervisor among what only a Claude Code or an Antigravity supervisor does');
     eq(/including a background session or `claude -p` worker of its own that ended without finishing/.test(sup.replace(/\s+/g, ' ')), true,
       'and says a lead is told when a background session or claude -p worker of a conversation ended without finishing');
   }

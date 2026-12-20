@@ -19,9 +19,10 @@ const CT = require('../../media/codex-timeline.js');
 const CA = require('../../media/codex-ask.js');
 const vm = require('../../src/ui/view-model.js');
 const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('numberInCard: a number answers only with the focus on the card or inside it, and not in its text fields or on the text that describes the request', () => {
   const log = el('div', 'log');

@@ -33,12 +33,15 @@
  * In the side bar's first moment of each conversation, and from the first frame a page shows rows in where it is
  * shown again (tab, here, reload, winreload, switch, back), the page never shows its message box without the box's row
  * of buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
- * not first in the restored tab and then in another (lib/flicker-watch.js openings()). The parts inside rows built
+ * not first in the restored tab and then in another (lib/flicker-watch.js openings()), and the Claude Code page shows
+ * its conversation's rows again, as many messages sent and the same last reply as before. The parts inside rows built
  * again with the same words are counted and noted, not checked. The frames, each moment's record and its judgement,
  * and the frames
  * around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
  *   claude-reply-flicker     a Claude Code page on the stand-in claude program (its turn helper/stand-in-turns/
- *                            claude-page-steady.js)
+ *                            claude-page-steady.js), which keeps the conversation's transcript as Claude Code does, so
+ *                            that the window's reload brings the conversation back and `here` finds its Recent
+ *                            sessions row
  *   cx-reply-flicker         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turns driven
  *                            by lib/cx-composer-steady.js
  *   opencode-reply-flicker   an OpenCode page on the fake backend, its turns played from a script
@@ -188,11 +191,13 @@ function oneOpening(t, label, name, id, m) {
   t.check(o.ok && o.tabs.length === 1, `${label}, ${name}: the opening block shows once, in the one tab that gets the conversation's page, not first in the restored tab and again in another (${o.tabs.length} tab(s))`, o);
 }
 
-/* Moment `winreload` of a page (`d` as for tabMoments): the window reloaded, then the conversation's tab shown again. */
+/* Moment `winreload` of a page (`d` as for tabMoments): the window reloaded, then the conversation's tab shown again.
+   With `d.rows()`, what the page shows of its conversation ({ sent, last }), the page shows the same after the reload. */
 async function windowReload(t, S, label, d) {
   const id = await d.id();
   const before = (await chatTabs(t.call)).find((x) => x.id === id);
-  console.log(`  note  ${label}, winreload: before the reload the tab is ${JSON.stringify(before || null)}`);
+  const rows = d.rows ? await d.rows() : null;
+  console.log(`  note  ${label}, winreload: before the reload the tab is ${JSON.stringify(before || null)}${d.rows ? `; the page shows ${JSON.stringify(rows)}` : ''}`);
   const m = await S.moment('winreload', d.f, async () => {
     await t.reload();
     await S.restart();
@@ -205,6 +210,13 @@ async function windowReload(t, S, label, d) {
   }, { after: 3000 });
   verdict(t.check, label, 'winreload', m);
   oneOpening(t, label, 'winreload', id, m);
+  if (d.rows) {
+    /* What was kept of the conversation (a Claude Code one's transcript) is all the reloaded window has to draw it from. */
+    const same = (x) => !!x && !!rows && x.sent === rows.sent && x.last === rows.last;
+    const after = (await t.until(async () => { const x = await d.rows(); return same(x) ? x : null; }, 15000, 500)) || await d.rows();
+    t.check(!!rows && rows.sent > 0 && same(after), `${label}, winreload: the page shows the conversation's rows again, as many messages sent (${rows ? rows.sent : '?'}) and the same last reply (${rows ? rows.last : '?'}) as before the reload`,
+      { before: rows, after });
+  }
   console.log(`  note  ${label}, winreload: after the reload the tab is ${JSON.stringify((await chatTabs(t.call)).find((x) => x.id === id) || null)}; the chat tabs: ${JSON.stringify(await chatTabs(t.call))}`);
   return m;
 }
@@ -213,6 +225,14 @@ const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) =>
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
 }, test).catch(() => null), ms).then((x) => !!x);
+/* What the log of page `f` shows of a conversation on the stand-in's turn helper/stand-in-turns/claude-page-steady.js:
+   the messages sent in it and the last word that ends one of its replies (its wordOf()), or null. */
+const claudeRows = (f) => (f ? f.evaluate(() => {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const ends = log.textContent.match(/done-[a-z0-9]+\./g) || [];
+  return { sent: log.querySelectorAll('.msg.user').length, last: ends.length ? ends[ends.length - 1] : '' };
+}).catch(() => null) : Promise.resolve(null));
 const shows = (until, f, words, ms = 30000) => until(() => f().evaluate((x) => (document.getElementById('log').textContent.includes(x) ? true : null), words).catch(() => null), ms).then((x) => !!x);
 /* Scrolls the log of page `f` to its end. */
 const toEnd = (f) => f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; return l.scrollHeight - l.scrollTop - l.clientHeight; }).catch(() => null);
@@ -389,7 +409,7 @@ async function runClaude(t) {
   const ctl = path.join(dir, 'turn.txt');
   fs.writeFileSync(ctl, '');
   const say = (line) => fs.appendFileSync(ctl, `${line}\n`);
-  const c = await common.open(t, 'reply-flicker', { CLAUDE_PAGE_STEADY: ctl });
+  const c = await common.open(t, 'reply-flicker', { CLAUDE_PAGE_STEADY: ctl, CLAUDE_STAND_IN_TRANSCRIPT: '1' });
   if (!c) return;
   const S = session(t, 'claude', label);
   let k = 0;
@@ -422,7 +442,7 @@ async function runClaude(t) {
       shot: () => t.shot('reply-flicker-claude-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
-    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id });
+    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id, rows: () => claudeRows(c.f) });
     other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', CLAUDE_ROW);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');

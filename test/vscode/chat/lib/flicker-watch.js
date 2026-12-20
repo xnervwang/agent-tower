@@ -28,7 +28,8 @@
  * watch() in every frame the window loads from then on, so that a page built again (a tab shown again, a reload) is
  * read from its start. It also puts openingWatch() in every page of a webview: that tells the test through a binding
  * each time the page shows or stops showing the opening block, with the webview's origin (one for each tab) and the
- * conversation, so that the tabs which showed it are known after those pages are gone (openings()).
+ * conversation, so that the tabs which showed it are known after those pages are gone (openings()). It reads the block
+ * from the changes to the document, which come as the page makes them, rather than from a timer of the page's.
  *
  * In the test, judge() reads one stretch of such a record:
  *   cls        the sum of the layout-shift scores with no input just before them, and the largest one
@@ -264,26 +265,62 @@ function stop() {
 
 /* Runs in every page of a webview until `cfg.until`. Each time the page starts or stops showing the opening block
    (#atSplash), it calls the binding __fwOpening with the time, the webview (the id its frames' addresses carry, since
-   every webview of a window has the same origin), the conversation the block or the page names, and whether the page is
-   a chat page. */
+   every webview of a window has the same origin), the conversation the block or the page names, whether the page is
+   a chat page, and what saw it (`by`: a change to the document, or a look every 8 ms).
+   The changes to the document are what it goes by: as a webview's page opens, its timers can be held back for most of
+   a second while the page goes on drawing, long enough for the page to show the block and take it away before the
+   next look. The frame this script starts in gets a blank page of the webview's own, which keeps the frame's window
+   and so this script, and the page is written into that page's document once it has loaded; so the observer moves to
+   the document the frame has as that page loads (its DOMContentLoaded reaches the window), and at each look besides.
+   It is let go of once the page has its log and no block, and a block put in and taken out again between two of its
+   readings is read from the changes themselves. */
 function openingWatch(cfg) {
   if (typeof window === 'undefined' || typeof document === 'undefined' || location.protocol === 'vscode-file:') return false;
   if (cfg.until && Date.now() > cfg.until) return false;
   const epoch = () => Math.round((performance.timeOrigin + performance.now()) * 10) / 10;
+  const end = Date.now() + (cfg.maxMs || 120000);
   let was = null;
-  const tell = (gone = false) => {
-    const sp = document.getElementById && document.getElementById('atSplash');
-    const on = !gone && !!sp;
-    if (on === was) return;
+  const send = (on, sp, by) => {
     was = on;
-    const conv = (sp && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
+    const conv = (sp && sp.dataset && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
     /* Every webview of the window has the same origin; its frames' addresses name the webview (id=). */
     let view = '';
     try { view = new URLSearchParams(location.search).get('id') || ''; } catch (_) { view = ''; }
-    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log') }); } catch (_) { /* gone */ }
+    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log'), by }); } catch (_) { /* gone */ }
   };
-  const end = Date.now() + (cfg.maxMs || 120000);
-  const look = () => { if (Date.now() > end) return; tell(); setTimeout(look, 8); };
+  const tell = (gone = false, by = 'look') => {
+    const sp = document.getElementById && document.getElementById('atSplash');
+    const on = !gone && !!sp;
+    if (on !== was) send(on, sp, by);
+  };
+  const putIn = (recs) => {
+    for (const r of recs) {
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        const b = n.id === 'atSplash' ? n : n.querySelector('#atSplash');
+        if (b) return b;
+      }
+    }
+    return null;
+  };
+  let mo = null, reading = null, done = false;
+  const letGo = () => { done = true; mo.disconnect(); };
+  /* Puts the observer on the document the frame has now. */
+  const read = () => {
+    if (!mo || done || reading === document) return;
+    try { mo.disconnect(); mo.observe(document, { childList: true, subtree: true }); reading = document; } catch (_) { /* the looks only */ }
+  };
+  try {
+    mo = new MutationObserver((recs) => {
+      if (Date.now() > end) { letGo(); return; }
+      if (was !== true && !document.getElementById('atSplash')) { const b = putIn(recs); if (b) send(true, b, 'change'); }
+      tell(false, 'change');
+      if (!was && document.getElementById('log')) letGo();
+    });
+  } catch (_) { mo = null; }
+  read();
+  addEventListener('DOMContentLoaded', read);
+  const look = () => { if (Date.now() > end) return; read(); tell(); setTimeout(look, 8); };
   look();
   addEventListener('pagehide', () => tell(true));
   return true;
@@ -325,7 +362,7 @@ function openings(page, conv, from, to) {
     x.last = offs.length ? offs[offs.length - 1].t : null;
   }
   return { ok: true, tabs: [...tabs.values()].sort((a, b) => a.first - b.first), events: evs.length,
-    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat })) };
+    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat, by: e.by || '' })) };
 }
 const begin = (f, opts = {}) => f.evaluate(watch, { log: '#log', maxMs: 10 * 60000, ...opts });
 

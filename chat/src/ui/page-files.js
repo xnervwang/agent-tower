@@ -49,9 +49,30 @@ const STYLES = Object.freeze([
   /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
   ['media', 'palette.css'],
   ['media', 'chat.css'],
+  /* The rest of chat.css, cut at its section heads into sheets that follow it in its order, so that each rule keeps
+     its place: the conversation, what the log shows beside its rows, the bottom of the page, the blocks a row or a
+     reply holds, the message box, and the page's looks. */
+  ['media', 'chat-log.css'],
+  ['media', 'chat-media.css'],
+  ['media', 'chat-composer.css'],
+  ['media', 'chat-blocks.css'],
+  ['media', 'chat-box.css'],
+  ['media', 'chat-look.css'],
+  /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it and
+     the sheets cut from it, where they keep their place before every other sheet. */
+  ['media', 'claude-chat.css'],
+  /* An OpenCode page's own rules from chat.css, right after chat.css, the sheets cut from it and the panel look's,
+     where they keep their place before every other sheet and after the panel look's. */
+  ['media', 'opencode-chat.css'],
+  /* An Antigravity page's own rules, its magenta where an OpenCode page has its blue, right after opencode-chat.css,
+     each where its OpenCode rule is: no rule of either reaches the other's page. */
+  ['media', 'antigravity-chat.css'],
+  /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
+     every other sheet. */
+  ['media', 'codex-chat.css'],
   /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
-     chat.css: on a Codex page in a light or a high contrast theme they replace the accent chat.css gives the page. The
-     sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
+     chat.css and the sheets cut from it: on a Codex page in a light or a high contrast theme they replace the accent
+     chat.css gives the page. The sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
   ['media', 'codex-accent.css'],
   ['rows', 'session-row.css'],
   ['media', 'history-list.css'],
@@ -232,6 +253,10 @@ const STYLES = Object.freeze([
   ['media', 'claude-trust-line.css'],
   /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
   ['media', 'token-ask.css'],
+  /* The scheduled tasks of the conversation: their cards in the agent map, after chat.css, whose map cards they are, and
+     the card over the message box for one that waits for approval, before dock-yield.css, which hides that card while a
+     request waits. */
+  ['media', 'scheduled-tasks.css'],
   /* The cards over the message box that ask about a setting stepping aside for a request, after token-ask.css and
      codex-composer.css, which draw two of them. */
   ['media', 'dock-yield.css'],
@@ -261,7 +286,8 @@ const STYLES = Object.freeze([
      and its row of headers and whose ink for one question's header it replaces there. */
   ['media', 'claude-folded-ask.css'],
   /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
-     bar's fade and the button to the latest message it replaces. */
+     bar's fade and the button to the latest message it replaces; and that button 8px over an OpenCode page's request
+     held in the log. */
   ['media', 'claude-card-gap.css'],
   /* A Claude Code question's card over the message box: its room, its questions scrolling in their own box and the row
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
@@ -566,6 +592,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'token-ask.js'],
+  /* The scheduled tasks of the conversation in the agent map and over the message box, after token-ask.js, whose parts
+     joined to the box it reads, and before chat.js, which makes it (window.ScheduledTasks). */
+  ['media', 'scheduled-tasks.js'],
   /* Those cards stepping aside for a request, after rail-over.js, whose requests it counts, and before chat.js, which
      makes it. */
   ['media', 'dock-yield.js'],
@@ -717,7 +746,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
   ['media', 'claude-card-states.js'],
-  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
+  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself on a Claude
+     Code and an OpenCode page. */
   ['media', 'claude-card-gap.js'],
   /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
   ['media', 'claude-page-head.js'],
@@ -776,8 +806,18 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
+  /* What chat.js does on a page in Codex's look that no other page does (window.CodexChat): its pure functions, and the
+     hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
+  /* What chat.js does on an OpenCode page that no other page does (window.OpenCodeChat): the hooks and the modules
+     chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'opencode-chat.js'],
   ['media', 'plan-notes.js'],
+  /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,
+     which chat.js makes as window.ClaudeChat and the logic module of chat.js reads claudeImageFile from: right before
+     chat.js. */
+  ['media', 'claude-chat.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
@@ -785,6 +825,24 @@ const SCRIPTS = Object.freeze([
   ['media', 'pick-room.js'],
   ['media', 'working-room.js'],
 ].map(Object.freeze));
+
+/*
+ * What chat.css and chat.js hold is cut into style sheets and scripts of their own, each listed in STYLES or SCRIPTS at
+ * its place: the parts every page shares are named chat-<part>.css and chat-<part>.js, and one page's parts after the
+ * page, claude-chat.css, codex-chat.css, opencode-chat.css and antigravity-chat.css (or <page>-chat-<part>.css), the
+ * same for scripts. No other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold
+ * what chat.css held, in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's
+ * tab (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as
+ * one text (test/ui/page-text.js).
+ */
+const PARTS = Object.freeze({
+  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.css$/,
+  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.js$/,
+});
+function chatParts(kind) {
+  if (!Object.prototype.hasOwnProperty.call(PARTS, kind)) throw new Error(`chatParts: no such kind ${kind}`);
+  return (kind === 'style' ? STYLES : SCRIPTS).filter((e) => e[0] === 'media' && PARTS[kind].test(e[1]));
+}
 
 /* The two files the package makes of them, in FOLDERS.bundle. */
 const BUNDLE = Object.freeze({ style: 'page.css', script: 'page.js' });
@@ -860,10 +918,10 @@ function inExtension(folder, file) {
   return path.posix.normalize(['chat', ...FOLDERS[folder], file].join('/'));
 }
 
-/* Where each file's text starts in the bundle's script `text`: [[line, file name]], lines counted from 1. Each file
-   follows a comment line naming it ("page file: <path>"), and a file run in a function of its own a line more
-   (build/pack-stage.js). */
-const MARK = /^\/\* page file: (\S+) \*\/$/;
+/* Where each file's text starts in the bundle's script `text`, the files joined as they are: [[line, file name]], lines
+   counted from 1. Each file follows a comment line naming it ("page file: <path>"), and a file run in a function of its
+   own a line more (build/pack-stage.js). */
+const MARK = /^\/\*! page file: (\S+) \*\/$/;
 function starts(text) {
   const lines = String(text).split('\n');
   const out = [];
@@ -885,17 +943,83 @@ function placed(list, at) {
 }
 const placeIn = (text, at) => placed(starts(text), at);
 
-/* The same for the bundle in the chat folder `chatDir`, read once. */
-const startsOf = new Map();
-function place(chatDir, at) {
-  if (!AT.test(String(at || '')) || typeof chatDir !== 'string' || !chatDir) return at;
-  const file = path.join(chatDir, ...FOLDERS.bundle, BUNDLE.script);
-  if (!startsOf.has(file)) {
-    let list = [];
-    try { list = starts(fs.readFileSync(file, 'utf8')); } catch (_) { list = []; }
-    startsOf.set(file, list);
+/*
+ * A source map, read for finding places (build/pack-stage.js writes one beside each of the package's scripts):
+ * { sources, lines, from, asIs }, `lines` each line's segments as written, `from` the source, line and column each line
+ * starts counting from, since a segment's numbers count from the segment before, across lines, and `asIs` the sources
+ * put in the script as they are (x_asIs), a line of which is the file's line, column for column.
+ */
+const B64_OF = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]));
+function unvlq(text) {
+  const out = [];
+  let v = 0, shift = 0;
+  for (const c of text) {
+    const digit = B64_OF.get(c);
+    if (digit === undefined) return [];
+    v += (digit & 31) << shift;
+    if (digit & 32) shift += 5;
+    else { out.push(v & 1 ? -(v >>> 1) : v >>> 1); v = 0; shift = 0; }
   }
-  return placed(startsOf.get(file), at);
+  return out;
+}
+function mapOf(text) {
+  const map = JSON.parse(text);
+  if (!map || map.version !== 3 || !Array.isArray(map.sources) || typeof map.mappings !== 'string') return null;
+  const lines = map.mappings.split(';');
+  const from = [];
+  let source = 0, line = 0, column = 0;
+  for (const l of lines) {
+    from.push([source, line, column]);
+    for (const seg of l.split(',')) {
+      const f = seg ? unvlq(seg) : [];
+      if (f.length >= 4) { source += f[1]; line += f[2]; column += f[3]; }
+    }
+  }
+  return { sources: map.sources, lines, from, asIs: new Set(Array.isArray(map.x_asIs) ? map.x_asIs : []) };
+}
+/* Where the column `column` of the line `line` (both from 0) came from: [source, line, column], from the segment that
+   starts there or the last one before it, or in a file put in as it is, the same column of its line. null where no
+   segment names a place. */
+function sourceOf(map, line, column) {
+  if (!map || line < 0 || line >= map.lines.length) return null;
+  let [source, l, c] = map.from[line];
+  const segs = map.lines[line].split(',').filter(Boolean);
+  let at = 0, found = null;
+  for (const seg of segs) {
+    const f = unvlq(seg);
+    if (!f.length) return null;
+    at += f[0];
+    if (f.length >= 4) { source += f[1]; l += f[2]; c += f[3]; }
+    if (at > column) break;
+    found = f.length >= 4 ? [source, l, c, at] : null;
+  }
+  if (!found) return null;
+  return [found[0], found[1], map.asIs.has(found[0]) ? found[2] + column - found[3] : found[2]];
 }
 
-module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn, place };
+/* The same for the bundle in the chat folder `chatDir`, read once: by the source map beside the script, the page's or
+   the Sketch editor's, where there is one, and else by the page's script's file marks. */
+const AT_BUNDLE = new RegExp(`^(${[BUNDLE.script, SKETCH.bundle.script].map((f) => f.replace(/\./g, '\\.')).join('|')}):(\\d+):(\\d+)$`);
+const readOf = new Map();
+function place(chatDir, at) {
+  const m = AT_BUNDLE.exec(String(at || ''));
+  if (!m || typeof chatDir !== 'string' || !chatDir) return at;
+  const file = path.join(chatDir, ...FOLDERS.bundle, m[1]);
+  if (!readOf.has(file)) {
+    let map = null;
+    try { map = mapOf(fs.readFileSync(`${file}.map`, 'utf8')); } catch (_) { map = null; }
+    let list = [];
+    if (!map && m[1] === BUNDLE.script) {
+      try { list = starts(fs.readFileSync(file, 'utf8')); } catch (_) { list = []; }
+    }
+    readOf.set(file, { map, list });
+  }
+  const { map, list } = readOf.get(file);
+  if (!map) return m[1] === BUNDLE.script ? placed(list, at) : at;
+  const from = sourceOf(map, Number(m[2]) - 1, Number(m[3]) - 1);
+  if (!from || typeof map.sources[from[0]] !== 'string') return at;
+  return `${map.sources[from[0]].split('/').pop()}:${from[1] + 1}:${from[2] + 1}`;
+}
+
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, PARTS, chatParts, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn,
+  place };

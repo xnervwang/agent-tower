@@ -23,13 +23,14 @@ const VR = require('../../media/claude-version-row.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-sections.css'), 'utf8');
 const ROWS_SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-rows.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const LOOK_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const RULES = rulesOf(SHEET);
 const ROWS = rulesOf(ROWS_SHEET);
 
@@ -188,7 +189,8 @@ test('the version row is drawn for the command menu of a Claude Code or OpenCode
 });
 
 test('the page keeps the version the commands message gives and puts the row after the menu\'s other rows', () => {
-  assert.match(PAGE, /let programVersion = '';\n\s*const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
+  assert.match(PAGE, /\n {2}let programVersion = '';\n/);
+  assert.match(PAGE, /\n {2}const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;\n/);
   assert.match(PAGE, /hostCommands = Array\.isArray\(m\.page\)[^\n]*\n\s*programVersion = typeof m\.version === 'string' \? m\.version : '';/);
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
   const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, look: LOOK, version: programVersion }, el) : null;");
