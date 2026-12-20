@@ -11855,9 +11855,10 @@ body.vscode-high-contrast .part-broken-logs {
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* A Codex page's green: the theme's focus, button and progress colours pointed at its accent's tokens, which
-   codex-accent.css sets and a page loads right after this sheet; the stop button and the context ring in that green in
-   a high contrast theme. The sidebar's home page embeds codex-accent.css but not these rules, pointing only its own
-   parts at the tokens (chat/src/host/chat-sidebar.js). */
+   codex-accent.css sets and a page loads after this sheet, with only the sheets cut from it between them
+   (src/ui/page-files.js chatParts); the stop button and the context ring in that green in a high contrast theme. The
+   sidebar's home page embeds codex-accent.css but not these rules, pointing only its own parts at the tokens
+   (chat/src/host/chat-sidebar.js). */
 body[data-look="codex"]:not(.vscode-high-contrast) {
   --vscode-focusBorder: var(--cx-accent);
   --vscode-button-background: var(--cx-accent-fill);
