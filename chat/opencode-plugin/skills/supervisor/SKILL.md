@@ -158,9 +158,9 @@ To pass something on to a conversation you lead:
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.
-8. Record it in your own work plan as a row waiting on that conversation. Close the row when the conversation hands the
-   work back: once it has done what you asked, it sends you one message through Agent Tower saying what it did and what
-   came of it.
+8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
+   it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
+   message.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
 message only to conversations that still have work. A conversation has work if:
@@ -511,8 +511,8 @@ user's own words in this conversation, including any approval it gives.
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
 
-A "finished its turn." line is followed by one of two lines: "Its plan says:" when the conversation wrote its plan's
-status during that turn, and otherwise "Its reply began:", the first lines of what it wrote in that turn. For a Codex or
+After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
+Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or
 OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.
 
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
@@ -542,9 +542,9 @@ restart or close the conversation because of this notice.
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
 after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
-conversation has gone 5 minutes without starting a turn of its own, which it usually does to look at how its work
-ended. When some of that work ended without finishing, the line goes on with "Of that work, its" and names each such
-job and how it ended. If one of the conversation's plan rows is in progress or waits on that work, send the conversation
+conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result. If some
+of that work did not finish, the line goes on with "Of that work, its" and names each such job and how it ended. If one
+of the conversation's plan rows is in progress or waits on that work, send the conversation
 a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often

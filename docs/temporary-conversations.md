@@ -19,7 +19,7 @@ You can start it in any way this window starts a new conversation:
 
 A Claude Code conversation started this way opens in a tab, even if you started it from the chat sidebar.
 
-The hourglass stays on while you hide and show the **Conversations** sidebar. It is filled with your theme's button colour while it's on. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`.
+When the hourglass is on, your theme's button colour fills it. It stays on even if you hide and show the **Conversations** sidebar. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`.
 
 Choose **New in tab** for Claude Code, Codex or OpenCode. Codex and OpenCode also let you choose **New in sidebar**. Pointing at the disabled **New in sidebar** button shows `Claude Code starts temporary conversations only in a tab`. The **New** bar disables the hourglass when the agent it shows can't start temporary conversations. The hourglass's tooltip then says `<Agent> cannot start temporary conversations`. While the hourglass is on, the bar disables **New in tab** or **New in sidebar** for any location where the agent can't start a temporary conversation.
 
@@ -51,15 +51,15 @@ In the last VS Code window that showed the conversation, you'll see `Temporary c
 - **Delete Now**: Delete the conversation without waiting.
 - **Open**: Reopening the conversation from the notification or anywhere else in VS Code or a terminal cancels the countdown. It's still temporary. Closing it again starts a new countdown.
 
-While the countdown runs, the conversation refuses messages from a [supervisor](supervisor.md), a scheduled wake-up or another conversation. Agent Tower tells the sender that the conversation is closed and waiting to be deleted. If the conversation starts a turn on its own, Agent Tower stops it immediately. This includes turns triggered by a wake-up that Claude Code scheduled. Once you choose **Keep**, the conversation accepts messages again.
+While the countdown runs, the conversation refuses messages from a [supervisor](supervisor.md), a scheduled wake-up or another conversation. Agent Tower tells the sender that the conversation is closed and waiting to be deleted. Agent Tower immediately stops any turn the conversation starts on its own, including one triggered by a wake-up that Claude Code scheduled. Once you choose **Keep**, the conversation accepts messages again.
 
 Agent Tower deletes the conversation once those `<n>` minutes have passed. For a temporary conversation from another extension, that extension deletes it when the wait ends.
 
 ### At the top of the Conversations list
 
-While its countdown runs, a temporary conversation has a line above the list's sections in the windows of the project where it became temporary: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center.
+While a temporary conversation's countdown runs, you see this line above the list's sections: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line appears in the windows of the project where the conversation became temporary. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center.
 
-If you choose any option on an old notification or list line after the conversation has been deleted, Agent Tower tells you it's been deleted and makes no changes. You also get a message and nothing changes if you choose **Keep** for a conversation you've already kept or **Delete Now** while it's open again.
+If you choose any option on an old notification or list line for a conversation that has since been deleted, Agent Tower says so and makes no changes. Choosing **Keep** for a conversation you've already kept, or **Delete Now** while it's open again, also only shows a message.
 
 ### What is deleted
 
@@ -75,7 +75,7 @@ For OpenCode, Agent Tower deletes the conversation's session, which also deletes
 
 Agent Tower saves the deletion time on disk with the records for the project where the conversation became temporary. If that time passes while VS Code is closed, deletion happens the next time you open the same project in a trusted VS Code window. Changing the number of minutes affects only conversations you close afterward.
 
-If VS Code closes with a temporary conversation still open, its tab comes back when you reopen the project. This is the same for Claude Code, Codex and OpenCode: if VS Code doesn't restore the tab, Agent Tower reopens it, as [Chat tabs after you reopen a window](chat.md#chat-tabs-after-you-reopen-a-window) describes. The conversation is still open, so its countdown starts only when you close the tab. If its tab doesn't come back, for example because `agentTower.chat.reopenDroppedTabs` is off, the wait starts about a minute after the window starts. You won't get a notification, but you can choose **Keep** at the top of the **Conversations** list while the countdown runs. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
+If VS Code closes with a temporary conversation still open, its tab comes back when you reopen the project. This is the same for Claude Code, Codex and OpenCode: if VS Code doesn't restore the tab, Agent Tower reopens it, as described in [Chat tabs after you reopen a window](chat.md#chat-tabs-after-you-reopen-a-window). The conversation is still open, so its countdown starts only when you close the tab. If its tab doesn't come back, for example because `agentTower.chat.reopenDroppedTabs` is off, the wait starts about a minute after the window starts. You won't get a notification, but you can choose **Keep** at the top of the **Conversations** list while the countdown runs. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
 
 ## Settings
 
