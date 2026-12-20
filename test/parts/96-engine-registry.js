@@ -27,7 +27,7 @@ const KEPT = Object.freeze({
   'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable, in a page script every package's pages load and none of which loads the registry",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
   'chat/src/host/logo.js LOGO_FILES': "each agent's logo files; the icons and colours are not in the registry yet",
-  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from; the icons and colours are not in the registry yet",
+  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from, or for Antigravity's the colour itself, and its letter; the icons and colours are not in the registry yet",
   'chat/src/host/prompt-recall.js KEYS': "the global state keys each agent's typed messages are stored under, which earlier builds wrote",
   'chat/src/host/prompt-recall.js MAX': "how many typed messages are kept for each agent's list",
   'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",

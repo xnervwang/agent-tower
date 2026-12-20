@@ -62,7 +62,7 @@ const MARKS = {
 };
 /* Each agent's colour on its tabs: that of its block in Agent Tower's icon (images/icon.svg). */
 const BLOCKS = towerBlocks(path.join(ROOT, 'chat'));
-const COLOURS = Object.fromEntries(Object.entries(TAB_BLOCKS).map(([agent, k]) => [agent, BLOCKS ? BLOCKS[k.block].fill : '']));
+const COLOURS = Object.fromEntries(Object.entries(TAB_BLOCKS).map(([agent, k]) => [agent, k.colour || (BLOCKS ? BLOCKS[k.block].fill : '')]));
 /* The figure the words of the pictures describe: the agent's letter icon. */
 const LETTER = { claude: 'C', codex: 'X', opencode: 'O' };
 const FIGURE = (agent) => `a rounded square filled ${{ claude: 'orange', codex: 'green', opencode: 'blue' }[agent]} with a bold white capital ${LETTER[agent]}`;
