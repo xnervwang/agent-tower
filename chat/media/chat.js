@@ -17390,7 +17390,12 @@
      your messages) would take as a click elsewhere. */
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
-    before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
+    before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } })
+    /* An OpenCode page's, which its /help opens: the same dialog over its menu's Slash Commands section, OpenCode's
+       commands among them, listing the commands alone, since OpenCode has no Claude Code skills to ask the host for. */
+    : AGENT === 'OpenCode' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
+      commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
+      before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); }, skills: false }) : null;
   /* The menu's row is picked with the mouse on mousedown: the click that follows lands beside the menu, so a box that
      closes on a click elsewhere opens once that click has gone through the page (openAfterPick), at the latest a
      second on, and at once for the keyboard. A box the host opens for the pick (/tasks) waits for it as well, however
@@ -17469,8 +17474,8 @@
     /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
        standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
        commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
-       OpenCode conversation's effort option; /help the menu a slash in the box opens, which lists every command this
-       page has and OpenCode's, as a Claude Code page's /help does where it has no Slash commands dialog. */
+       OpenCode conversation's effort option; /help the Slash commands dialog (SD), as a Claude Code page's /help does,
+       and where the page has none the menu a slash in the box opens. */
     if (AGENT === 'OpenCode') {
       if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
         own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
@@ -17487,7 +17492,7 @@
           run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       }
       own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
-        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+        run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       /* /rewind, the command menu's Rewind under Session, and /checkpoint and /undo, as a Claude Code page has them:
          the list of your messages (REW), where the conversation can rewind. */
       if (REW && caps.rewind) {

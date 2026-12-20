@@ -161,7 +161,7 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Choose one with the arrow keys and Enter, or click it, to rewind to before it. In OpenCode, that does what **Rewind to here** on the message does. Pressing Esc twice in the empty message box while no turn runs opens the list too. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, and `/undo` and `/checkpoint` find it there |
 | `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
 | `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens its Slash commands dialog |
+| `/help` | In Claude Code and OpenCode, opens the Slash commands dialog, which in OpenCode lists the page's commands and OpenCode's own, without skills |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
