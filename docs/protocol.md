@@ -533,7 +533,7 @@ When `agentTower.chat.runInBackground` is on and every conversation on this mach
 | Source feature `'supervise'` | The source gives its model the supervisor skill (`shared/plugin/skills/supervisor/SKILL.md`, which `sync-shared.js` fills in from the agent's `supervisor-skill.txt`) and the seven tools in Supervisor tools. Its `madeRequest` recognises `relay`, `manage`, `take-lead`, `hand-over` and `model` (see Confirming a request), and a Claude Code conversation's source also `close`, `open`, `resume`, `handoff`, `draft`, `archive` and `transfer`, which only `steward-relay.py` makes. |
 | Core feature `'supervise'` | An entry of `allConversations()` has `supervises: true` when its source lists `'supervise'` in its `features`. The field is absent otherwise. |
 | Core feature `'confirmRequest'` | The core provides `confirmRequest(sourceId, sessionId, kind, text, details)`. Agent Tower calls it for every supervisor (see Confirming a request). |
-| Codex and OpenCode supervisors | When the windows carry out requests, the supervisor must be open in a VS Code window. Without such a window, a request that passes the shared functions' checks comes back `untaken`, and the `reason` says why. When the conversation host carries out requests, it takes them whether or not a window shows the supervisor. |
+| Codex, OpenCode and Antigravity supervisors | When the windows carry out requests, the supervisor must be open in a VS Code window. Without such a window, a request that passes the shared functions' checks comes back `untaken`, and the `reason` says why. When the conversation host carries out requests, it takes them whether or not a window shows the supervisor. |
 
 ### Conversation keys and the supervisors' table
 
