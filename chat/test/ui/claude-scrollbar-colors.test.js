@@ -25,10 +25,10 @@ const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8'
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const TEXT = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const LIT = `${PAGE}:not(.vscode-high-contrast)`;
-const LIGHT = 'body.vscode-light:not([data-agent="Codex"])';
-const HCL = 'body.vscode-high-contrast-light:not([data-agent="Codex"])';
+const LIGHT = 'body.vscode-light[data-look="panel"]';
+const HCL = 'body.vscode-high-contrast-light[data-look="panel"]';
 const HELD = `${PAGE} #log::-webkit-scrollbar-thumb:active`;
 const SUPPORTS = '@supports (width: round(1px, 1px))';
 
@@ -56,8 +56,8 @@ test('every rule is for a Claude Code or OpenCode page, none for a Codex page', 
   /* The colours' five, and the three of the log's shape (claude-scrollbar-shape.test.js). */
   assert.equal(heads.length, 8, heads.join('\n'));
   for (const h of heads) for (const sel of topLevel(h)) {
-    assert.match(sel.trim(), /^body[.:]/, sel);
-    assert.ok(sel.includes(':not([data-agent="Codex"])'), sel);
+    assert.match(sel.trim(), /^body(?:[.:]|\[data-look="panel"\])/, sel);
+    assert.ok(sel.includes('[data-look="panel"]'), sel);
   }
   const ats = [...TEXT.matchAll(/(@[^{]+)\{/g)].map((m) => m[1].trim());
   assert.deepEqual(ats, [SUPPORTS, '@media (forced-colors: active)']);
@@ -103,7 +103,7 @@ test('the inks are claude-look.css\'s: the quiet ink, the text colour and a cont
   const base = of(look, PAGE);
   for (const k of ['--cc-quiet', '--cc-primary', '--cc-control-border']) assert.ok(base[k], `${k} on ${PAGE}`);
   assert.equal(base['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
-  const hc = of(look, 'body.vscode-high-contrast:not([data-agent="Codex"])');
+  const hc = of(look, 'body.vscode-high-contrast[data-look="panel"]');
   assert.equal(hc['--cc-control-border'], 'var(--vscode-contrastBorder)');
   assert.equal(hc['--cc-primary'], 'var(--vscode-foreground)');
 });

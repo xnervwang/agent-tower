@@ -18,7 +18,7 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ONLY = `${P} .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden])))`;
 const SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-diff-box-edge.css'), 'utf8'));
 const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));

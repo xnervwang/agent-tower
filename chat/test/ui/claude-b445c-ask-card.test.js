@@ -28,7 +28,7 @@ function rule(sheet, selector) {
   return sheet.slice(at + selector.length + 2, sheet.indexOf('}', at));
 }
 
-const OPEN = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field';
+const OPEN = 'body[data-look="panel"] .question.cc-ask.cc-tabs:not(.settled) .q-field';
 
 test('the question and the answers\' descriptions use text-wrap: pretty, as in the panel\'s new look', () => {
   const body = rule(LOOK, `${OPEN} legend,\n${OPEN} .q-option .q-hint`);
@@ -38,11 +38,11 @@ test('the question and the answers\' descriptions use text-wrap: pretty, as in t
 
 test('in a high contrast theme the answers are 8px below the question, 1px more than in other themes', () => {
   assert.match(rule(LOOK, `${OPEN} legend`), /margin-bottom: 7px;/);
-  assert.match(rule(LOOK, `body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend`), /margin-bottom: 8px;/);
+  assert.match(rule(LOOK, `body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs:not(.settled) .q-field legend`), /margin-bottom: 8px;/);
 });
 
 test('in a high contrast theme the header shown keeps the 2px underline every header has, with a 1px line inside it', () => {
-  const body = rule(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active');
+  const body = rule(LOOK, 'body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active');
   assert.match(body, /box-shadow: inset 0 -1px currentColor;/);
   assert.doesNotMatch(body, /border-bottom:|border-bottom-width/);
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
@@ -50,28 +50,28 @@ test('in a high contrast theme the header shown keeps the 2px underline every he
 });
 
 test('a declined row\'s pill text is 12/13 of the chat text size, with .5em (6px at a 13px chat font) of padding on each side', () => {
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-state'), /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child'), /padding-inline: \.5em;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-state'), /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-state > span:first-child'), /padding-inline: \.5em;/);
 });
 
 test('its name and its questions are in a medium weight', () => {
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-title .perm-label'), /font-weight: 500;/);
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend'), /font-weight: 500;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined > .perm-title .perm-label'), /font-weight: 500;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-box legend'), /font-weight: 500;/);
 });
 
 test('its arrow points right while its box is shown, and down once the box is closed', () => {
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined:not(.q-shut) .q-state .chev::before'), /content: '\\eab6';/);
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-state .chev::before'), /content: '\\eab4';/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined:not(.q-shut) .q-state .chev::before'), /content: '\\eab6';/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined.q-shut .q-state .chev::before'), /content: '\\eab4';/);
 });
 
 test('once opened, its box stays open and shows each question\'s answers, with Other only where text was typed into it', () => {
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut > .q-box'), /display: block;/);
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other))'), /display: grid;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined.q-shut > .q-box'), /display: block;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other))'), /display: grid;/);
 });
 
 test('its box holds only the questions, with just its padding above the first and below the last', () => {
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-form'), /margin: 0;/);
-  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box .q-field:last-of-type'), /margin-bottom: 0;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-box > .q-form'), /margin: 0;/);
+  assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-box .q-field:last-of-type'), /margin-bottom: 0;/);
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(CHAT, /\n\.q-field \{\n  margin: 0 0 8px;/, 'two questions stay 8px apart');
 });
@@ -79,7 +79,7 @@ test('its box holds only the questions, with just its padding above the first an
 test('none of these rules reaches a Codex page', () => {
   for (const sheet of [LOOK, ROW]) {
     for (const line of sheet.split('\n').filter((l) => /q-declined|text-wrap: pretty/.test(l) && /\{\s*$|,\s*$/.test(l))) {
-      assert.ok(/^body(\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\)/.test(line), line);
+      assert.ok(/^body(\.vscode-high-contrast)?\[data-look="panel"\]/.test(line), line);
     }
   }
 });

@@ -62,7 +62,7 @@ function mapPage(agent) {
   const document = { createElementNS: (ns, tag) => mk(tag) };
   const make = new Function('el', 'icon', 'hoverOn', 'bgList', 'C', 'MX', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'UNSEEN_NOTE',
     'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML', 'document', 'SVG_NS', 'SPROG',
-    `${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
   const page = make(el, icon, (node, text) => { node.dataset.tip = text || ''; }, bgList, C, MX, KIT, () => clock.now, agent,
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, 'Has a reply you have not read.', 'Click to read its report.', null, () => '',
     () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'),

@@ -181,7 +181,7 @@ function styleOf(e, props, { forced = false } = {}) {
    panel row of its command menu and in a slash row of it. */
 function tracksOf(agent, kind, classes) {
   const themes = { dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], hcLight: ['vscode-high-contrast', 'vscode-high-contrast-light'] }[kind];
-  const body = node('body', { classes: themes, attrs: { 'data-agent': agent } });
+  const body = node('body', { classes: themes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } });
   const box = node('div', { classes: ['model-switch-box'] }, node('div', { id: 'modelMenu', classes: ['model-menu'] }, body));
   const slash = node('div', { id: 'menu', attrs: { role: 'listbox', 'data-kind': 'slash' } }, body);
   const rows = { 'model menu': node('button', { classes: ['model-switch'], attrs: { role: 'switch' } }, box),

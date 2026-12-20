@@ -174,11 +174,11 @@ body.vscode-high-contrast ::highlight(plan-found-now) {
   color: var(--vscode-editor-background);
 }
 
-/* ---------- the tab of a Claude Code or OpenCode page (src/host/plan-preview.js data-look) ---------- */
+/* ---------- the tab of a Claude Code or OpenCode page (src/host/plan-preview.js data-plan-look) ---------- */
 
 /* The plan in a centred column, as the Claude Code panel's new look draws its plan preview; a Codex page's tab keeps
    the rules above. */
-body.plan-preview[data-look] {
+body.plan-preview[data-plan-look] {
   box-sizing: border-box;
   max-width: 54em;
   margin-inline: auto;
@@ -190,15 +190,15 @@ body.plan-preview[data-look] {
 }
 /* VS Code's markdown font, as the panel's preview has it; the fonts the tab takes from src/ui/chat-fonts.js would give
    it the chat's. */
-body.plan-preview[data-look] {
+body.plan-preview[data-plan-look] {
   --at-page-font: var(--vscode-markdown-font-family, var(--vscode-font-family));
 }
-body.plan-preview[data-look] #holder {
+body.plan-preview[data-plan-look] #holder {
   max-width: none;
 }
 /* The banner a strip at the top of the column, its hint on the same line as "Ready for review". It keeps its room while
    comments are off, so that the plan stays where it is when they go on or off. */
-body.plan-preview[data-look] #banner {
+body.plan-preview[data-plan-look] #banner {
   max-width: none;
   margin: 0;
   padding: 8px 0;
@@ -210,35 +210,35 @@ body.plan-preview[data-look] #banner {
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
 }
-body.plan-preview[data-look] #banner[hidden] {
+body.plan-preview[data-plan-look] #banner[hidden] {
   display: block !important;
   visibility: hidden;
 }
-body.plan-preview[data-look] #banner strong {
+body.plan-preview[data-plan-look] #banner strong {
   margin-right: 4px;
 }
-body.plan-preview[data-look] #banner .banner-hint {
+body.plan-preview[data-plan-look] #banner .banner-hint {
   display: inline-block;
   margin-top: 0;
   color: var(--at-ink-quiet);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   opacity: 1;
 }
-body.plan-preview[data-look] #content {
+body.plan-preview[data-plan-look] #content {
   padding: 22px 0 0;
   line-height: inherit;
 }
-body.plan-preview[data-look] strong {
+body.plan-preview[data-plan-look] strong {
   font-weight: 600;
 }
-body.plan-preview[data-look] :not(a) > strong {
+body.plan-preview[data-plan-look] :not(a) > strong {
   color: var(--at-ink-strong);
 }
 /* The spacing of blocks and the sizes of headings, as the panel's preview has them. */
-body.plan-preview[data-look] #content :is(p, ul, ol, blockquote) {
+body.plan-preview[data-plan-look] #content :is(p, ul, ol, blockquote) {
   margin-block: 0.7em 0;
 }
-body.plan-preview[data-look] #content :is(h1, h2, h3, h4, h5, h6) {
+body.plan-preview[data-plan-look] #content :is(h1, h2, h3, h4, h5, h6) {
   margin-block: 1.5em 0;
   padding: 0;
   border: none;
@@ -247,86 +247,86 @@ body.plan-preview[data-look] #content :is(h1, h2, h3, h4, h5, h6) {
   font-weight: 600;
   line-height: 1.35;
 }
-body.plan-preview[data-look] #content h1 {
+body.plan-preview[data-plan-look] #content h1 {
   padding-bottom: 0.1em;
   font-size: 1.6em;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-body.plan-preview[data-look] #content h2 {
+body.plan-preview[data-plan-look] #content h2 {
   margin-top: 1.6em;
   font-size: 1.3em;
   letter-spacing: -0.008em;
 }
-body.plan-preview[data-look] #content h3 {
+body.plan-preview[data-plan-look] #content h3 {
   font-size: 1.07em;
 }
-body.plan-preview[data-look] #content :is(h5, h6) {
+body.plan-preview[data-plan-look] #content :is(h5, h6) {
   font-size: 0.93em;
 }
-body.plan-preview[data-look] #content h6 {
+body.plan-preview[data-plan-look] #content h6 {
   font-size: 0.86em;
 }
-body.plan-preview[data-look] #content :is(h1, h2, h3, h4, h5, h6) + * {
+body.plan-preview[data-plan-look] #content :is(h1, h2, h3, h4, h5, h6) + * {
   margin-top: 0.5em;
 }
-body.plan-preview[data-look] #content > :first-child {
+body.plan-preview[data-plan-look] #content > :first-child {
   margin-top: 0;
 }
-body.plan-preview[data-look] #content :not(pre) > code {
+body.plan-preview[data-plan-look] #content :not(pre) > code {
   padding: 1px 4px;
   border-radius: 4px;
   font-size: 0.9em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-body.plan-preview[data-look]:not(.vscode-high-contrast) #content :not(pre) > code {
+body.plan-preview[data-plan-look]:not(.vscode-high-contrast) #content :not(pre) > code {
   background: var(--at-fill);
 }
-body.plan-preview[data-look]:not(.vscode-high-contrast) #content :not(pre, a) > code {
+body.plan-preview[data-plan-look]:not(.vscode-high-contrast) #content :not(pre, a) > code {
   color: inherit;
 }
-body.plan-preview[data-look]:not(.vscode-high-contrast) #content a code {
+body.plan-preview[data-plan-look]:not(.vscode-high-contrast) #content a code {
   color: color-mix(in srgb, currentColor 75%, var(--at-fg));
 }
-body.plan-preview[data-look].vscode-high-contrast #content :not(pre) > code {
+body.plan-preview[data-plan-look].vscode-high-contrast #content :not(pre) > code {
   color: var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground));
   background: var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15));
 }
 /* Lists spaced as the panel's preview spaces them, a third level marked with a dash. */
-body.plan-preview[data-look] #content :is(ul, ol) {
+body.plan-preview[data-plan-look] #content :is(ul, ol) {
   padding-left: 1.7em;
 }
-body.plan-preview[data-look] #content li {
+body.plan-preview[data-plan-look] #content li {
   margin: 0;
 }
-body.plan-preview[data-look] #content :is(li + li, li > ul, li > ol) {
+body.plan-preview[data-plan-look] #content :is(li + li, li > ul, li > ol) {
   margin-top: 0.3em;
 }
-body.plan-preview[data-look] #content li > p:first-child {
+body.plan-preview[data-plan-look] #content li > p:first-child {
   margin-top: 0;
 }
-body.plan-preview[data-look] #content li:has(> p) + li {
+body.plan-preview[data-plan-look] #content li:has(> p) + li {
   margin-top: 0.7em;
 }
-body.plan-preview[data-look] #content li li ul {
+body.plan-preview[data-plan-look] #content li li ul {
   list-style-type: "\2013\2002";
 }
-body.plan-preview[data-look] #content li::marker {
+body.plan-preview[data-plan-look] #content li::marker {
   font-variant-numeric: tabular-nums;
 }
 /* The page's well, as the chat page's is in an editor tab (claude-look.css --cc-well). */
-body.plan-preview[data-look] {
+body.plan-preview[data-plan-look] {
   --cc-well: #ffffff0b;
 }
-body.plan-preview[data-look].vscode-light {
+body.plan-preview[data-plan-look].vscode-light {
   --cc-well: #00000008;
 }
-body.plan-preview[data-look].vscode-high-contrast {
+body.plan-preview[data-plan-look].vscode-high-contrast {
   --cc-well: transparent;
 }
 /* A code block on the well, as the panel's preview draws one. */
-body.plan-preview[data-look] #content pre {
+body.plan-preview[data-plan-look] #content pre {
   margin-block: 0.9em;
   padding: 10px 12px;
   border: 1px solid var(--at-box-border);
@@ -336,13 +336,13 @@ body.plan-preview[data-look] #content pre {
   line-height: 1.5;
   tab-size: 4;
 }
-body.plan-preview[data-look] #content pre code {
+body.plan-preview[data-plan-look] #content pre code {
   font-size: var(--vscode-editor-font-size, 13px);
   line-height: inherit;
 }
 /* A table boxed on the well as the panel's preview boxes one; its lines and its head's type are chat.css's. Too wide
    for the column, it runs past it and the page scrolls. */
-body.plan-preview[data-look] #content table {
+body.plan-preview[data-plan-look] #content table {
   display: table;
   box-sizing: border-box;
   width: 100%;
@@ -356,38 +356,38 @@ body.plan-preview[data-look] #content table {
   font-size: var(--vscode-chat-font-size, 13px);
   overflow: visible;
 }
-body.plan-preview[data-look] #content :is(th, td) {
+body.plan-preview[data-plan-look] #content :is(th, td) {
   padding: 6px 7px;
 }
-body.plan-preview[data-look] #content :is(th, td):first-child {
+body.plan-preview[data-plan-look] #content :is(th, td):first-child {
   padding-left: 12px;
 }
-body.plan-preview[data-look] #content :is(th, td):last-child {
+body.plan-preview[data-plan-look] #content :is(th, td):last-child {
   padding-right: 12px;
 }
 /* A link's underline as the panel's preview draws one. */
-body.plan-preview[data-look] #content a[data-href] {
+body.plan-preview[data-plan-look] #content a[data-href] {
   text-decoration: underline 1px;
   text-underline-offset: 2px;
 }
-body.plan-preview[data-look] #content a[data-href]:not(:hover) {
+body.plan-preview[data-plan-look] #content a[data-href]:not(:hover) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
 /* A quote as the panel's preview draws one, after a line in the colour of a control's edge (the quiet ink at 75%). */
-body.plan-preview[data-look] #content blockquote {
+body.plan-preview[data-plan-look] #content blockquote {
   padding: 0 0 0 12px;
   border-left: 2px solid color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
   background: none;
   color: var(--at-fg);
 }
-body.plan-preview[data-look].vscode-high-contrast #content blockquote {
+body.plan-preview[data-plan-look].vscode-high-contrast #content blockquote {
   border-left-color: var(--vscode-contrastBorder);
 }
-body.plan-preview[data-look] #content blockquote > :first-child {
+body.plan-preview[data-plan-look] #content blockquote > :first-child {
   margin-top: 0;
 }
 /* The editor's background, which the panel's editor tabs have and a chat page in a tab takes too (chat.css). It is set
    on the root so that the inks and the raised surface worked out from it follow. */
-:root:has(> body.plan-preview[data-look]) {
+:root:has(> body.plan-preview[data-plan-look]) {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }

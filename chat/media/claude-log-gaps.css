@@ -7,7 +7,7 @@
 
 /* A command that runs on in the background keeps 5px under its open box before a reply, over the 14.5px
    claude-box-foot.css leaves under another call's; a reply that remarks on it keeps its own room there too. */
-body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
+body[data-look="panel"] .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 5px;
 }
 
@@ -15,22 +15,22 @@ body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[da
    and the line of a finished compaction sit as far under your message as on the panel: 20.75px from the message box to
    the words of the retrying line (which then start at the line's top), about 21px while compacting, and 30px to the
    wavy line of a finished compaction. */
-body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
+body[data-look="panel"] #log > .msg.user + #status[data-retry-note] {
   margin-top: 12.75px;
 }
-body:not([data-agent="Codex"]) #log > #status[data-compacting] {
+body[data-look="panel"] #log > #status[data-compacting] {
   margin-top: 11px;
 }
-body:not([data-agent="Codex"]) #log > .msg.user + .notice.turn-error.tl {
+body[data-look="panel"] #log > .msg.user + .notice.turn-error.tl {
   margin-top: 9.5px;
 }
-body:not([data-agent="Codex"]) #log > .msg.user + .compaction {
+body[data-look="panel"] #log > .msg.user + .compaction {
   margin-top: 6.5px;
 }
 
 /* Try again under a failed reply: at 12/13 of the chat's size with no room over and under its words, on the
    secondary button's ground in a light theme. */
-body:not([data-agent="Codex"]) .turn-error .error-way {
+body[data-look="panel"] .turn-error .error-way {
   box-sizing: border-box;
   height: 24px;
   padding: 0 8px;
@@ -38,42 +38,42 @@ body:not([data-agent="Codex"]) .turn-error .error-way {
 }
 /* Its row of buttons laid out like the panel's under a reply: 15px in from the log's edge, Copy and Bookmark 24px
    square side by side with no gap, their icons 16px, as the panel's under a failed reply, and 4px before Try again. */
-body:not([data-agent="Codex"]) .turn-error.tl .error-ways {
+body[data-look="panel"] .turn-error.tl .error-ways {
   margin-left: -5px;
   gap: 4px;
 }
-body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy {
+body[data-look="panel"] .turn-error.tl .error-ways > .error-copy {
   box-sizing: border-box;
   width: 24px;
   height: 24px;
 }
-body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-bookmark {
+body[data-look="panel"] .turn-error.tl .error-ways > .error-bookmark {
   box-sizing: border-box;
   width: 24px;
   height: 24px;
   margin-left: -4px;
 }
-body:not([data-agent="Codex"]) .turn-error .error-bookmark > .codicon {
+body[data-look="panel"] .turn-error .error-bookmark > .codicon {
   font-size: 16px;
 }
-body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way {
+body.vscode-light[data-look="panel"] .turn-error .error-way {
   border-color: var(--vscode-button-secondaryBackground, var(--at-hairline-strong));
   background: var(--vscode-button-secondaryBackground, transparent);
 }
-body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
+body.vscode-light[data-look="panel"] .turn-error .error-way:hover {
   background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
 }
 
 /* A message a hook blocked: 14.5px under your message, its title 7px under the block's top, and the warning sign
    centred on the title's line. */
-body:not([data-agent="Codex"]) .notice.prompt-blocked {
+body[data-look="panel"] .notice.prompt-blocked {
   padding-top: 5px;
   padding-bottom: 5px;
 }
-body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked {
+body[data-look="panel"] #log > .msg.user + .notice.prompt-blocked {
   margin-top: 6.5px;
 }
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+body[data-look="panel"] .notice.level-warning .blocked-head .codicon {
   align-self: flex-start;
   width: 15px;
   height: 15px;
@@ -81,7 +81,7 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
   font-size: 15px;
   margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2);
 }
-body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source {
+body[data-look="panel"] .notice.prompt-blocked .blocked-source {
   margin-left: 20px;
 }
 
@@ -89,7 +89,7 @@ body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source {
    ground, its words at 12/13 of the chat's size in a mix of three parts quiet ink to one part strong ink; the tree's
    name in code type on a faint fill with 4px corners; Open a bordered button on the controls' faint fill in the reading
    ink. */
-body:not([data-agent="Codex"]) #worktreeBar {
+body[data-look="panel"] #worktreeBar {
   box-sizing: border-box;
   min-height: 36px;
   margin: 8px 16px 4px;
@@ -103,7 +103,7 @@ body:not([data-agent="Codex"]) #worktreeBar {
 /* Its sign, the Claude Code panel's own GitBranch drawing: lines 1.25 wide with round ends in the quiet ink, at the size
    of the panel's icons (16px up to a 13px chat font, 20px at most), 12px in from the card's left edge and 8px before
    its words. */
-body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch {
+body[data-look="panel"] #worktreeBar > .codicon-git-branch {
   --wt-sign: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
   flex: none;
   width: var(--wt-sign);
@@ -114,14 +114,14 @@ body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
-body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch::before {
+body[data-look="panel"] #worktreeBar > .codicon-git-branch::before {
   content: none;
 }
 /* In a high contrast theme the card's words are a little closer to the strong ink, as the panel's are there. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar {
+body.vscode-high-contrast[data-look="panel"] #worktreeBar {
   color: color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong));
 }
-body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
+body[data-look="panel"] #worktreeBar .worktree-name {
   padding: 1px 3px;
   border-radius: 4px;
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -130,7 +130,7 @@ body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
   font-size: 0.975em;
   font-weight: normal;
 }
-body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
+body[data-look="panel"] #worktreeBar .worktree-open {
   box-sizing: border-box;
   height: 24px;
   margin-right: 5px;
@@ -141,14 +141,14 @@ body:not([data-agent="Codex"]) #worktreeBar .worktree-open {
   color: var(--at-ink-read, var(--at-ink-strong));
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
+body[data-look="panel"] #worktreeBar .worktree-open:hover {
   background: color-mix(in srgb, var(--at-fg) 20%, transparent);
 }
 
 /* The words you gave when you declined a call, under its command, in a box of your message's fill with a 1px edge and
    the page's large corners. "You:" before them is for a screen reader only, shown in a high contrast theme and with
    forced colours. */
-body:not([data-agent="Codex"]) .declined-words {
+body[data-look="panel"] .declined-words {
   position: relative;
   box-sizing: border-box;
   margin: 8px 0 4px;
@@ -164,28 +164,28 @@ body:not([data-agent="Codex"]) .declined-words {
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
-body.vscode-light:not([data-agent="Codex"]) .declined-words {
+body.vscode-light[data-look="panel"] .declined-words {
   background: color-mix(in srgb, var(--at-fg) 7%, var(--page-bg));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .declined-words {
+body.vscode-high-contrast[data-look="panel"] .declined-words {
   background: var(--page-bg);
 }
-body:not([data-agent="Codex"]) .declined-words[hidden] {
+body[data-look="panel"] .declined-words[hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) .declined-lead {
+body[data-look="panel"] .declined-lead {
   position: absolute;
   clip-path: inset(50%);
 }
-body:not([data-agent="Codex"]) .declined-lead > b {
+body[data-look="panel"] .declined-lead > b {
   font-weight: 600;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
+body.vscode-high-contrast[data-look="panel"] .declined-lead {
   position: static;
   clip-path: none;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .declined-lead {
+  body[data-look="panel"] .declined-lead {
     position: static;
     clip-path: none;
   }
@@ -194,31 +194,31 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
 /* Open artifact ↗ in an Artifact call's body, over its output: the call's description and a colon, then the link in
    code type at 0.85 of the size, in the link colour, underlined only under the pointer; the line at half strength, 4px
    over and under it. */
-body:not([data-agent="Codex"]) .tool-artifact-line {
+body[data-look="panel"] .tool-artifact-line {
   margin: 4px 0;
   opacity: 0.5;
   word-break: break-word;
 }
-body:not([data-agent="Codex"]) .tool-artifact-line[hidden] {
+body[data-look="panel"] .tool-artifact-line[hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) .tool-artifact-tail {
+body[data-look="panel"] .tool-artifact-tail {
   font-family: var(--mono, var(--vscode-editor-font-family));
   font-size: 0.85em;
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact {
+body[data-look="panel"] .tool-artifact-line .tool-artifact {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
 }
-body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact:hover {
+body[data-look="panel"] .tool-artifact-line .tool-artifact:hover {
   text-decoration: underline;
 }
 
 /* The line /copy leaves (chat.js fillOther, a note the host writes itself), as the panel's new look draws a note of its
    own: no time, in the quiet ink, close under the reply; a short dash in the column of the dots, level with the middle
    of its first line's capitals. */
-body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note {
+body[data-look="panel"] #log > .notice.level-local.panel-note {
   position: relative;
   margin: 4.75px 0 0;
   padding: 3px 0 5px 20px;
@@ -226,7 +226,7 @@ body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note {
   line-height: 1.5;
   color: var(--at-ink-quiet, var(--muted));
 }
-body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before {
+body[data-look="panel"] #log > .notice.level-local.panel-note::before {
   content: '';
   position: absolute;
   top: 9px;

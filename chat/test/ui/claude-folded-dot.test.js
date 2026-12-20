@@ -23,12 +23,12 @@ const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-folded-dot.css');
 const RULES = rulesOf(CSS);
 /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
 const CHAT_CSS = rulesOf(read('chat.css'));
 const PAGE = read('chat.js');
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const TITLE = `${P} .permission.folded:not(.settled) > .perm-title`;
 const DOT = `${TITLE}::before`;
 const QDOT = `${P} .question.cc-ask.cc-tabs.q-folded > .q-card-head::before`;
@@ -54,7 +54,7 @@ test('the panel\'s blue and the mark drawn in it are claude-look.css\'s, the lig
   assert.equal(page['--cc-status-pending'], '#3b82f6');
   assert.equal(page['--cc-waiting-mark'], 'oklch(from var(--cc-status-pending) .7 .16 h)');
   const light = LOOK.filter((r) => r.decl['--cc-waiting-mark'] === 'oklab(from var(--cc-status-pending) .55 a b)').map((r) => r.selector);
-  assert.deepEqual(light, ['body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast-light:not([data-agent="Codex"])']);
+  assert.deepEqual(light, ['body.vscode-light[data-look="panel"]', 'body.vscode-high-contrast-light[data-look="panel"]']);
   /* A high contrast dark theme's body has neither class, and so keeps the dark formula. */
   assert.ok(!LOOK.some((r) => '--cc-waiting-mark' in r.decl && /vscode-high-contrast(?!-light)/.test(r.selector)), 'no value for a high contrast dark theme of its own');
   assert.ok(!RULES.some((r) => '--cc-status-pending' in r.decl || '--cc-waiting-mark' in r.decl), 'the sheet declares neither');
@@ -109,5 +109,5 @@ test('only a card that waits is folded and dotted, and no rule of the sheet is f
   assert.match(PAGE, /const folded = !decided && foldedAsks\.includes\(item\.requestId\);/);
   assert.match(PAGE, /entry\.el\.className = `permission\$\{decided \? ` settled tl decision-\$\{item\.decision\}` : ''\}\$\{folded \? ' folded' : ''\}`;/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-folded', !decided && !!entry\.askFolded\);/);
-  for (const r of [...RULES, ...forcedRules()]) assert.match(r.selector, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\)/, r.selector);
+  for (const r of [...RULES, ...forcedRules()]) assert.match(r.selector, /^body(\.[\w-]+)?\[data-look="panel"\]/, r.selector);
 });

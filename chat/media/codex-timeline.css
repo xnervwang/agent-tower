@@ -15,7 +15,7 @@
    (.tool.asking, .plan-row[data-asked]). A reply's buttons and Hook feedback reach 5px and 6px into the log's padding
    with their rows (below), which a block's box does not: in a block this room is what keeps them whole. The rule
    names every child of the log, the blocks with the rows. */
-body[data-agent="Codex"] #log > * {
+body[data-look="codex"] #log > * {
   overflow-clip-margin: var(--page-side, 16px);
 }
 
@@ -288,8 +288,8 @@ body.cx-tl #log .cx-num .cx-place {
 /* In Focus view a turn keeps one time line, its reply's, the last of the turn with its buttons (or the log's last
    reply while it comes in), over its words: the steps a run's line opens, their thoughts and the replies before it
    have none, as Codex's panel writes no time, context or model on a step. */
-body.focus-view[data-agent="Codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,
-body.focus-view[data-agent="Codex"] #log details.reasoning > summary > :is(.time, .elapsed, .call-figures) {
+body.focus-view[data-look="codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,
+body.focus-view[data-look="codex"] #log details.reasoning > summary > :is(.time, .elapsed, .call-figures) {
   display: none;
 }
 /* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
@@ -298,8 +298,8 @@ body.cx-tl #log .cx-unshown {
   display: none !important;
 }
 
-/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words (chat.js
-   META_OVER, markLines), and the row of its buttons under them. A Codex page has no room marks (chat.js
+/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words (chat.js,
+   as on every page, markLines), and the row of its buttons under them. A Codex page has no room marks (chat.js
    markLines gives those to the other pages alone). The buttons' row of a reply that has them (the last of its turn)
    is as high as the reply's line (1.2em, at least 24px). Pages no wider than 380px take the other pages' narrower
    buttons.
@@ -307,7 +307,7 @@ body.cx-tl #log .cx-unshown {
    past its box (chat.css #log > *), so the row itself reaches that far into the log's left padding and gives it back
    as its own padding: the words stay where they were, and the first button's hover fill and focus ring are inside the
    row. */
-body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
+body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
   --acts-height: max(24px, 1.2em);
   --act-width: 24px;
   --acts-out: 5px;
@@ -315,7 +315,7 @@ body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(
   padding-left: var(--acts-out);
 }
 @media (max-width: 380px) {
-  body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
+  body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
     --act-width: 20px;
     --acts-out: 3px;
   }
@@ -323,12 +323,12 @@ body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(
 /* The time line keeps the 3px it had from the words, now under it, and its height of one line whether or not the
    buttons have come, so that the words under it stay put: the values the Claude Code page's line over its reply takes
    (claude-reply-tail.css). */
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .meta {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .meta {
   height: 20px;
   margin: 0 0 3px;
   line-height: 20px;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts {
   box-sizing: border-box;
   align-items: center;
   width: max-content;
@@ -336,34 +336,34 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts {
   gap: 0;
   margin: 3px 0 0 calc(-1 * var(--acts-out));
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
   width: var(--act-width);
   height: min(var(--acts-height), 24px);
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
 }
 /* Goal achieved (chat.js paintAchieved, goal-bar.js) has a line of its own under the row, from the row's start and as
    high, since the time line takes the row after the buttons; with nothing before it on that line it has no rule before
    it. The buttons' box then reaches over the time line, and lets the pointer through to it. */
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) {
   flex-wrap: wrap;
   max-width: calc(100% + var(--acts-out));
   height: auto;
   pointer-events: none;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) > * {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) > * {
   pointer-events: auto;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved)::after {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved)::after {
   content: none;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved {
   flex-basis: 100%;
   height: var(--acts-height);
   margin: 0;
 }
-body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved > .goal-achieved-rule {
+body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved > .goal-achieved-rule {
   display: none;
 }
 /* The reply's time, at the end of its time line after the figures (codex-timeline.js): the buttons leave no room for it
@@ -374,7 +374,7 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achiev
   color: var(--muted);
   opacity: 0;
 }
-body[data-agent="Codex"] .msg.reply > .meta > .cx-reply-time {
+body[data-look="codex"] .msg.reply > .meta > .cx-reply-time {
   margin-left: 0.5em;
   font-size: inherit;
   color: var(--at-ink-read);
@@ -916,7 +916,7 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 }
 /* On a Codex page a pending permission request's title hides the tool name when the request has none. The card, its
    title and its fold button are drawn as on the other agents' pages (claude-look.css, the request card). */
-body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
+body[data-look="codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
   display: none;
 }
 /* An MCP server's request to open a link, as the Claude Code panel draws it (codex-timeline.js paintLink): its title
@@ -1246,7 +1246,7 @@ body.cx-tl .question:focus {
   color: var(--muted);
   font-size: 0.85em;
 }
-body[data-agent="Codex"] .cx-impl-yes.picked::before {
+body[data-look="codex"] .cx-impl-yes.picked::before {
   border-color: var(--cx-accent-fill, var(--vscode-button-background));
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));
@@ -2244,18 +2244,18 @@ body.cx-tl #log .forked-from .forked-link:hover {
 /* A thinking row already says how long the model thought (Thought for 12s), and an answered request's time is when
    it was asked and when it was answered: the delay since your message that the time line adds would read as a second
    duration, so these rows show the time alone (chat.js stampIn). */
-body[data-agent="Codex"] details.reasoning > summary > .elapsed,
-body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
+body[data-look="codex"] details.reasoning > summary > .elapsed,
+body[data-look="codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
 /* In a narrow log a thinking row leaves out the model after its time, and the "·" before it, as the time line under a
    reply does (chat.css), so no "·" is left at the end of a line.
    The time's own margin is 0 here because the hidden delay follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
 @container (max-width: 600px) {
-  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .call-figures {
+  body[data-look="codex"] details.reasoning:not(.aside) > summary > .call-figures {
     display: none;
   }
-  body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .time {
+  body[data-look="codex"] details.reasoning:not(.aside) > summary > .time {
     margin-right: 8px;
   }
 }

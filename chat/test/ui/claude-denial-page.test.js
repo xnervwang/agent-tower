@@ -65,11 +65,11 @@ const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]
 
 test('on a Claude Code or OpenCode page a stopped turn ends with an Interrupted row at 12/13 of the chat font size', () => {
   assert.deepEqual(rules(SHEET), [
-    ['body:not([data-agent="Codex"]) .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
-    ['body:not([data-agent="Codex"]) .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
-    ['body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
-    ['body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
-    ['body:not([data-agent="Codex"]) #log .interrupted-row', { 'margin-bottom': '5px' }],
+    ['body[data-look="panel"] .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
+    ['body[data-look="panel"] .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
+    ['body[data-look="panel"] .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
+    ['body[data-look="panel"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
+    ['body[data-look="panel"] #log .interrupted-row', { 'margin-bottom': '5px' }],
   ], 'only the type size, the dot and the line down to it, on every page but a Codex one, plus 5px of padding on an MCP row above it and 5px of margin under it');
   assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');

@@ -35,7 +35,7 @@ function decls(sel) {
   return out;
 }
 
-const CARD = 'body[data-agent="Codex"] #attachments .att-card.att-paste';
+const CARD = 'body[data-look="codex"] #attachments .att-card.att-paste';
 
 test('the message box\'s paste card is 6px around with 24px kept for the ×, 10px gaps and 13px type, at most 256px wide', () => {
   const c = decls(CARD);
@@ -58,18 +58,18 @@ test('its icon sits in a 40px rounded square with a 24px glyph, its title is the
   assert.equal(i['justify-content'], 'center');
   assert.equal(i['font-size'], '24px');
   assert.ok(i.background && i['border-radius'], 'the square has a fill and round corners');
-  const t = decls('body[data-agent="Codex"] #attachments .att-paste .att-name');
+  const t = decls('body[data-look="codex"] #attachments .att-paste .att-name');
   assert.equal(t['max-width'], '144px');
   assert.equal(t['font-size'], 'inherit');
   assert.equal(t['font-weight'], '500');
   assert.equal(t.color, 'var(--vscode-foreground)');
-  const s = decls('body[data-agent="Codex"] #attachments .att-paste .cx-paste-show');
+  const s = decls('body[data-look="codex"] #attachments .att-paste .cx-paste-show');
   assert.equal(s['font-size'], '12px');
   assert.match(s.color || '', /descriptionForeground/);
 });
 
 test('its × is a 16px round button in the top right corner, hidden until the pointer or the focus is on the card', () => {
-  const x = decls('body[data-agent="Codex"] #attachments .att-paste .att-remove');
+  const x = decls('body[data-look="codex"] #attachments .att-paste .att-remove');
   assert.equal(x.position, 'absolute');
   assert.equal(x.top, '4px');
   assert.equal(x.right, '4px');
@@ -79,7 +79,7 @@ test('its × is a 16px round button in the top right corner, hidden until the po
   assert.equal(x.opacity, '0');
   assert.equal(decls(`${CARD}:hover .att-remove`).opacity, '1');
   assert.equal(decls(`${CARD}:focus-within .att-remove`).opacity, '1');
-  assert.match(CSS, /@media \(hover: none\) \{\s*body\[data-agent="Codex"\] #attachments \.att-paste \.att-remove \{\s*opacity: 1;/);
+  assert.match(CSS, /@media \(hover: none\) \{\s*body\[data-look="codex"\] #attachments \.att-paste \.att-remove \{\s*opacity: 1;/);
 });
 
 test('a sent message shows a paste as the page\'s own file chip: none of the message box\'s card rules reaches it', () => {

@@ -47,9 +47,9 @@ test('the page\'s colours: the icon\'s orange, and a deeper orange in a light th
 });
 
 test('outside a high contrast theme a switch that is on and the effort slider beside it use the page\'s fill', () => {
-  const on = 'body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';
+  const on = 'body[data-look="panel"] .switch-track.on:not(.ultracode)';
   assert.equal(of(LOOK, on).background, 'var(--at-page-fill)');
-  const hcOn = 'body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';
+  const hcOn = 'body.vscode-high-contrast[data-look="panel"] .switch-track.on:not(.ultracode)';
   const hcFill = 'var(--vscode-inputOption-activeBorder, var(--at-accent))';
   assert.equal(of(LOOK, hcOn).background, hcFill, 'a high contrast theme keeps the theme\'s colour for an active option');
   /* Every other rule for the track is less specific, or a high contrast one, or Ultracode's. */
@@ -57,10 +57,10 @@ test('outside a high contrast theme a switch that is on and the effort slider be
     assert.ok(/ultracode|forced|high-contrast/.test(r.selector) || compare(specificity(r.selector), specificity(on)) < 0, r.selector);
   }
   /* The effort slider in that menu has the switch's fill, in a high contrast theme too. */
-  const slider = 'body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
+  const slider = 'body[data-look="panel"] .model-effort-steps[role="slider"]';
   assert.equal(of(SLIDER, slider)['--effort-fill'], 'var(--at-page-fill)');
-  assert.deepEqual(SLIDER.filter((x) => x.decl['--effort-fill']).map((x) => x.selector), [slider, `body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]`]);
-  assert.equal(of(SLIDER, `body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]`)['--effort-fill'], hcFill);
+  assert.deepEqual(SLIDER.filter((x) => x.decl['--effort-fill']).map((x) => x.selector), [slider, `body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"]`]);
+  assert.equal(of(SLIDER, `body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"]`)['--effort-fill'], hcFill);
   const at = (f) => pageFiles.STYLES.findIndex(([, name]) => name === f);
   assert.ok(at('chat.css') < at('claude-look.css') && at('claude-look.css') < at('effort-slider.css'));
 });
@@ -88,7 +88,7 @@ test('the sign-in page\'s busy mark in a high contrast theme and its main sign-i
 });
 
 test('an MCP form\'s Send button is in the main button\'s colours: white text on the page\'s deeper orange at 4.5 to 1 or more', () => {
-  const card = 'body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary';
+  const card = 'body[data-look="panel"] .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary';
   assert.deepEqual(of(MCP, card), { color: 'var(--at-main-button-text)', background: 'var(--at-main-button-fill)', 'border-color': 'var(--at-main-button-fill)' });
   assert.deepEqual(of(MCP, `${card}:hover:not(:disabled)`), { background: 'var(--at-main-button-hover)', 'border-color': 'var(--at-main-button-hover)' });
   assert.equal(PAGE['--at-main-button-fill'], '#c35422');

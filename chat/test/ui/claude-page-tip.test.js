@@ -70,6 +70,7 @@ function page(agent = 'Claude Code', { classes = [] } = {}) {
   }
   const body = node('body');
   body.dataset.agent = agent;
+  body.dataset.look = agent === 'Codex' ? 'codex' : 'panel';
   class MO {
     constructor(f) { this.f = f; this.on = new Map(); this.queue = []; observers.push(this); }
     observe(t, o) { this.on.set(t, o); }
@@ -369,7 +370,7 @@ test('a Codex page, and a page read by a screen reader, keep the browser\'s tool
     assert.equal(b.getAttribute('title'), 'Open diff');
     assert.equal(p.tip(), undefined);
   }
-  assert.match(SHEET, /body\[data-agent="Codex"\] \.cc-page-tip \{\s*display: none;/);
+  assert.match(SHEET, /body\[data-look="codex"\] \.cc-page-tip \{\s*display: none;/);
 });
 
 test('the tip is drawn as the panel draws a tip, as a popover whose sheet loads after the sheets it builds on', () => {
@@ -400,7 +401,7 @@ test('a Monitor\'s name shows itself as its hover text, as the panel\'s does', (
 test('a request card\'s second answer leaves its hover fill to the part naming where it is kept and to its arrow; in a high contrast theme the fold button has a ring', () => {
   assert.match(HOVER, /button\[data-decision\]:not\(\.primary\):not\(:focus\):has\(\.perm-place:hover, > \.perm-more:hover\) \{\s*background: transparent;/);
   assert.match(HOVER, /button\[data-decision\]:has\(\.perm-place-at:hover\) > \.perm-more \{\s*background: color-mix\(in srgb, currentColor 12%, transparent\);/);
-  assert.match(HOVER, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-fold:hover \{\s*background: transparent;/);
+  assert.match(HOVER, /body\.vscode-high-contrast\[data-look="panel"\] \.permission:not\(\.settled\) \.perm-fold:hover \{\s*background: transparent;/);
   assert.match(HOVER, /\.perm-fold:hover:not\(:focus-visible\) \{\s*outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/);
   assert.ok(at('claude-ask-hover.css') > at('claude-look.css') && at('claude-ask-hover.css') > at('claude-place-menu.css'), 'after the sheets whose rules it follows');
 });

@@ -30,7 +30,7 @@
 /* A Claude Code or OpenCode page in an editor tab takes the editor's background, as Claude Code's panel does there,
    and the side bar's in the sidebar (html[data-place], which the host writes into the page). Set on the root, so that
    the colours worked out from it follow; a Codex page takes its own (codex-chrome.css). */
-:root[data-place="tab"]:has(> body:not([data-agent="Codex"])) {
+:root[data-place="tab"]:has(> body[data-look="panel"]) {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
 /* The boxes in the log that take the editor's background to stand out from the side bar's (a call's output, the
@@ -55,33 +55,33 @@
    ink is the theme's text colour at a lightness of at least .79 in a dark theme and at most .5 in a light one, and so
    is its icons', and a light page's well is the faint one. The background and the ink are set on the root, so that the
    colours worked out from them follow. */
-:root:has(> body[data-ground="editor"]:not([data-agent="Codex"])) {
+:root:has(> body[data-ground="editor"][data-look="panel"]) {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
-:root:has(> body[data-ground="side-bar"]:not([data-agent="Codex"])) {
+:root:has(> body[data-ground="side-bar"][data-look="panel"]) {
   --page-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
 }
-:root:has(> body.vscode-dark[data-ground]:not([data-agent="Codex"])) {
+:root:has(> body.vscode-dark[data-ground][data-look="panel"]) {
   --at-fg: oklab(from var(--vscode-foreground) max(l, 0.79) a b);
 }
-:root:has(> body.vscode-light[data-ground]:not([data-agent="Codex"])) {
+:root:has(> body.vscode-light[data-ground][data-look="panel"]) {
   --at-fg: oklab(from var(--vscode-foreground) min(l, 0.5) a b);
 }
-body[data-ground]:not([data-agent="Codex"]) {
+body[data-ground][data-look="panel"] {
   --vscode-foreground: var(--at-fg);
   --vscode-icon-foreground: var(--at-fg);
 }
-body[data-ground="side-bar"]:not([data-agent="Codex"]) {
+body[data-ground="side-bar"][data-look="panel"] {
   --vscode-editor-background: var(--vscode-sideBar-background);
   --vscode-editor-foreground: var(--at-fg);
 }
-body[data-ground="both"]:not([data-agent="Codex"]) {
+body[data-ground="both"][data-look="panel"] {
   --vscode-editor-foreground: var(--at-ink-strong);
 }
-body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"]) {
+body:is([data-ground="side-bar"], [data-ground="both"])[data-look="panel"] {
   color: var(--vscode-editor-foreground);
 }
-body.vscode-light[data-ground]:not([data-agent="Codex"]) {
+body.vscode-light[data-ground][data-look="panel"] {
   --at-well: #00000008;
 }
 /* In the side bar the boxes that take the editor's background to stand out from the side bar's would not stand out
@@ -89,13 +89,13 @@ body.vscode-light[data-ground]:not([data-agent="Codex"]) {
    editor's is the other kind's: on any ground they take the page's well there, as the panel's boxes do. With both on
    the other side a call's box and a code block keep their text, and the text of code (--cc-code-foreground,
    claude-card-diff.css), in the page's ink rather than the strong ink of the page's other text, as the panel's do. */
-:root:not([data-place="tab"]) body[data-ground]:not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
+:root:not([data-place="tab"]) body[data-ground][data-look="panel"] :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--at-well);
 }
-body[data-ground="both"]:not([data-agent="Codex"]) {
+body[data-ground="both"][data-look="panel"] {
   --cc-code-foreground: var(--at-fg);
 }
-body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
+body[data-ground="both"][data-look="panel"] :is(.tool-body, .md pre) {
   color: var(--at-fg);
 }
 /* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box, the box of a
@@ -103,8 +103,8 @@ body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
    darker than the side bar's background, as the panel's new look draws them there. In a light theme's side bar a
    command's box is that well too, the editor's background, inside the thin line the panel draws round it there. On a
    Codex page only the command's box is (claude-look.css gives the well in a shell call's row). */
-:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre),
-:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-agent="Codex"] .tool.cc-shell > .tool-body {
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-look="panel"] :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre),
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-look="codex"] .tool.cc-shell > .tool-body {
   background: var(--cc-well);
 }
 :root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast)[data-agent] .tool.cc-shell > .tool-body {
@@ -213,14 +213,14 @@ body.vscode-high-contrast {
 /* A high contrast theme gives a quiet button no fill under the pointer, as the Claude Code panel does (the theme has no
    hover colour of its own for one there); a light one fills what else is under the pointer with the list's hover
    fill. A Codex page keeps its own (codex-*.css). */
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="panel"] {
   --at-quiet-button-hover: transparent;
 }
-body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+body.vscode-high-contrast-light[data-look="panel"] {
   --at-fill-hover: var(--vscode-list-hoverBackground);
 }
 /* The lines and fills the page's rules already use, from the tokens. */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --line: var(--at-hairline);
   --rule: var(--at-box-border);
   --box-edge: var(--at-box-border);
@@ -229,11 +229,11 @@ body:not([data-agent="Codex"]) {
   /* The keyboard's focus ring, as the Claude Code panel draws it: 1px of the accent, 2px in a high contrast theme. */
   --at-focus-outline: 1px solid var(--at-accent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="panel"] {
   --at-focus-outline: 2px solid var(--at-accent);
 }
 /* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --at-raised: var(--vscode-editorWidget-background, var(--vscode-input-background));
   --at-float-border: var(--rule);
   --at-float-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
@@ -242,23 +242,23 @@ body[data-agent="Codex"] {
   --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
 }
 /* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
-:root:has(> body[data-agent="Codex"]) {
+:root:has(> body[data-look="codex"]) {
   --at-accent-alpha: alpha;
 }
 /* A Codex page in a tab says on its body that the colour under it is the editor's (codex-chrome.css), which the root's
    --at-bg, worked out from the root's --page-bg, does not follow; a dark theme's quiet ink shows its ground where the
    text colour is above the .72 it is held to. So a Codex page works the quiet ink out again on its body, by the same
    formulas, from the colour it is drawn on. */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--page-bg));
   --at-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
   --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
 }
-body.vscode-light[data-agent="Codex"] {
+body.vscode-light[data-look="codex"] {
   --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--page-bg));
   --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
 }
-body.vscode-high-contrast[data-agent="Codex"] {
+body.vscode-high-contrast[data-look="codex"] {
   --at-ink-quiet: var(--vscode-descriptionForeground);
 }
 /* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.png): its
@@ -284,14 +284,14 @@ body.vscode-high-contrast[data-agent="Codex"] {
   --at-theme-accent: var(--vscode-focusBorder);
 }
 /* A Codex page's keyboard focus ring is the theme's, as the other pages' are, not its green. */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --at-focus-outline: 1px solid var(--at-theme-accent);
 }
 body[data-agent="Claude Code"] {
   --at-page-mark: #ff8a5b;
   --at-page-logo: #ff8a5b;
 }
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --at-page-mark: #3dd68c;
   --at-page-logo: #3dd68c;
 }
@@ -302,7 +302,7 @@ body[data-agent="OpenCode"] {
 body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
   --at-page-mark: #c35422;
 }
-body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Codex"] {
+body:is(.vscode-light, .vscode-high-contrast-light)[data-look="codex"] {
   --at-page-mark: #147f4e;
 }
 body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="OpenCode"] {
@@ -314,10 +314,10 @@ body[data-agent="Claude Code"]:is(.vscode-dark, .vscode-light) {
   --at-main-button-text: #ffffff;
   --at-main-button-hover: color-mix(in srgb, #c35422 88%, black);
 }
-body[data-agent="Codex"]:is(.vscode-dark, .vscode-light) {
+body[data-look="codex"]:is(.vscode-dark, .vscode-light) {
   --at-page-fill: #3dd68c;
 }
-body[data-agent="Codex"].vscode-light {
+body[data-look="codex"].vscode-light {
   --at-page-fill: #147f4e;
 }
 body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
@@ -365,7 +365,7 @@ body {
 }
 /* A Claude Code or OpenCode page's is VS Code's chat font and size, as the Claude Code panel's: chat.fontFamily and
    chat.fontSize, which the host writes into the page (src/ui/chat-fonts.js). */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --at-page-font: var(--vscode-chat-font-family, var(--vscode-font-family));
   font-size: var(--vscode-chat-font-size, 13px);
 }
@@ -405,7 +405,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-:where(body:not([data-agent="Codex"])) a:focus-visible {
+:where(body[data-look="panel"]) a:focus-visible {
   outline: var(--at-focus-outline);
   outline-offset: 1px;
   border-radius: 4px;
@@ -1268,14 +1268,14 @@ body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
 }
 /* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel: the
    theme's own focus colour, not the page's green of a running call. */
-body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Codex"] .tool.asking::before {
+body[data-look="codex"] .tl.state-running.waiting::before, body[data-look="codex"] .tool.asking::before {
   background: var(--at-theme-focus, var(--vscode-focusBorder));
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder));
 }
 /* In a Claude Code or an OpenCode conversation it has the dot the Claude Code panel's new look gives a call that needs
    input: the panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off
    the dot, the page showing between. */
-body:not([data-agent="Codex"]) .tl.state-running.waiting::before, body:not([data-agent="Codex"]) .tool.asking::before {
+body[data-look="panel"] .tl.state-running.waiting::before, body[data-look="panel"] .tool.asking::before {
   background: var(--cc-waiting-mark);
   box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
 }
@@ -1576,10 +1576,10 @@ body .md .md-table.boxed {
 }
 /* A cell with a long word (chat.js wrapTables, data-long-word) breaks inside it where it must and keeps 12ch, as the
    panel's, so that a wide table fits the reply. */
-body:not([data-agent="Codex"]) .md .md-table td[data-long-word] {
+body[data-look="panel"] .md .md-table td[data-long-word] {
   min-width: 12ch;
 }
-body:not([data-agent="Codex"]) .md .md-table td[data-long-word="unbroken"] {
+body[data-look="panel"] .md .md-table td[data-long-word="unbroken"] {
   overflow-wrap: anywhere;
 }
 /* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
@@ -1706,23 +1706,23 @@ body.vscode-high-contrast .md .md-table.boxed {
    are hidden otherwise, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them,
    the last reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still
    coming in. Each rule is on body[data-agent], which every chat page's body has: it weighs as much as the
-   body:not([data-agent="Codex"]) that the rules for these buttons in the claude-*.css sheets after this one start with,
+   body[data-look="panel"] that the rules for these buttons in the claude-*.css sheets after this one start with,
    so that those still win. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
-body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
+body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
 }
 /* On a Codex page also while the reply's … menu is open, and on a screen with no pointer to hover, as on Codex's. */
-body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {
+body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {
   opacity: 1;
 }
 @media (hover: none) {
-  body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {
+  body[data-look="codex"] .msg.reply > .reply-acts > .reply-act {
     opacity: 1;
   }
 }
@@ -2020,30 +2020,30 @@ body.vscode-high-contrast .exit-code {
    planFeedbackList): "Comments (N)" in the quiet ink at 12/13 of the text's size, 6px over the first comment, and each
    comment's number in a pill of the controls' fill in the text's colour (no fill in a high contrast theme, its edge
    kept); Show more under them. */
-body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered {
+body[data-look="panel"] .tool-out .plan-feedback.numbered {
   margin-bottom: 0;
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-notes-title {
+body[data-look="panel"] .tool-out .plan-feedback.numbered > .plan-notes-title {
   margin-bottom: 6px;
   color: var(--at-ink-quiet);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered > .plan-note[hidden] {
+body[data-look="panel"] .tool-out .plan-feedback.numbered > .plan-note[hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered:not([data-numbered]) .plan-note-body {
+body[data-look="panel"] .tool-out .plan-feedback.numbered:not([data-numbered]) .plan-note-body {
   padding-left: 0;
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+body[data-look="panel"] .tool-out .plan-feedback.numbered .plan-note-n {
   background: var(--at-fill-control);
   color: var(--vscode-foreground);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .plan-feedback.numbered .plan-note-n {
+body.vscode-high-contrast[data-look="panel"] .tool-out .plan-feedback.numbered .plan-note-n {
   background: transparent;
   color: var(--vscode-foreground);
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback-more {
+body[data-look="panel"] .tool-out .plan-feedback-more {
   margin-top: 6px;
   padding: 0;
   border: none;
@@ -2052,7 +2052,7 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more {
   font: inherit;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
+body[data-look="panel"] .tool-out .plan-feedback-more:hover {
   color: var(--vscode-foreground);
 }
 /* A long output's middle folds behind a button, with its last lines under it. */
@@ -3173,24 +3173,24 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
 /* On a Claude Code or OpenCode page, as the Claude Code panel draws it: the title in the strong ink at weight 500, the
    reason on a line of its own in the chat's ink, the hook under them in the quiet ink at the chat's size, and the sign
    in the panel's warning colour. */
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+body[data-look="panel"] .notice.level-warning .blocked-head .codicon {
   color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
 }
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-title {
+body[data-look="panel"] .notice.level-warning .blocked-title {
   color: var(--at-ink-strong);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-reason {
+body[data-look="panel"] .notice.level-warning .blocked-reason {
   display: block;
   color: var(--at-fg);
 }
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
+body[data-look="panel"] .notice.level-warning .blocked-source {
   color: var(--at-ink-quiet);
   font-size: 1em;
 }
 /* The sign is placed as the panel's new look places a warning's sign: on the title's line and 1px out into the column's
    edge, the words after it 20px in, and the hook's line under them at the same left. */
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+body[data-look="panel"] .notice.level-warning .blocked-head .codicon {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -3200,7 +3200,7 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
   margin-left: -1px;
   font-size: 15px;
 }
-body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
+body[data-look="panel"] .notice.level-warning .blocked-source {
   margin-left: 20px;
 }
 .notice.level-error {
@@ -3256,11 +3256,11 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
    the quiet ink at 12/13 of the chat's size on 18px lines, centred and balanced where they wrap, between two wavy lines
    7px high in the strong hairline, each clipped away where it would be under 26px, 12px left before the words and 8px
    after them. Its summary opens 20px in, after a 1px rule and 10px, at the chat's size. */
-body:not([data-agent="Codex"]) .compaction {
+body[data-look="panel"] .compaction {
   margin: 0;
   padding: 8px 0;
 }
-body:not([data-agent="Codex"]) .compaction-line {
+body[data-look="panel"] .compaction-line {
   gap: 0;
   margin: -4px 0;
   padding: 4px 0;
@@ -3268,18 +3268,18 @@ body:not([data-agent="Codex"]) .compaction-line {
   line-height: 18px;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .compaction-label {
+body[data-look="panel"] .compaction-label {
   flex: 0 1 auto;
   min-width: 0;
   text-align: center;
   text-wrap: balance;
 }
 /* The arrow after the words stays inside their 18px line. */
-body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+body[data-look="panel"] .compaction.has-summary .compaction-label::after {
   line-height: 1;
 }
-body:not([data-agent="Codex"]) .compaction-line::before,
-body:not([data-agent="Codex"]) .compaction-line::after {
+body[data-look="panel"] .compaction-line::before,
+body[data-look="panel"] .compaction-line::after {
   flex: 1 1 0;
   height: 7px;
   border-top: none;
@@ -3287,21 +3287,21 @@ body:not([data-agent="Codex"]) .compaction-line::after {
   mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / auto 7px round no-repeat;
   clip-path: inset(0 max(12px, (26px - 100%) * 99) 0 0);
 }
-body:not([data-agent="Codex"]) .compaction-line::after {
+body[data-look="panel"] .compaction-line::after {
   clip-path: inset(0 0 0 max(8px, (26px - 100%) * 99));
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .compaction-line::before,
-  body:not([data-agent="Codex"]) .compaction-line::after {
+  body[data-look="panel"] .compaction-line::before,
+  body[data-look="panel"] .compaction-line::after {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
 }
-body:not([data-agent="Codex"]) .compaction-summary {
+body[data-look="panel"] .compaction-summary {
   margin-top: 0;
   font-size: var(--vscode-chat-font-size, 13px);
 }
-body:not([data-agent="Codex"]) .compaction-summary .md {
+body[data-look="panel"] .compaction-summary .md {
   margin-left: 20px;
   padding: 6px 0 6px 10px;
   border-left: 1px solid var(--rule);
@@ -3567,7 +3567,7 @@ body.vscode-high-contrast .plan-notes.numbered .plan-note-remove:hover:not(:focu
 /* The button by the text selected in a plan, as the Claude Code panel's new look draws it: the main button's colours
    with its edge and a menu's shadow, none in a high contrast theme, whose edge is the focus colour under the pointer.
    Not on a Codex page, which keeps its own. */
-body:not([data-agent="Codex"]) .plan-note-btn {
+body[data-look="panel"] .plan-note-btn {
   padding: 4px 12px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -3579,17 +3579,17 @@ body:not([data-agent="Codex"]) .plan-note-btn {
   box-shadow: 0 1px 3px #0003, 0 8px 24px #00000052;
   cursor: pointer;
 }
-body.vscode-light:not([data-agent="Codex"]) .plan-note-btn {
+body.vscode-light[data-look="panel"] .plan-note-btn {
   box-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;
 }
-body:not([data-agent="Codex"]) .plan-note-btn:hover {
+body[data-look="panel"] .plan-note-btn:hover {
   background: var(--at-main-button-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn {
+body.vscode-high-contrast[data-look="panel"] .plan-note-btn {
   border-color: var(--vscode-contrastBorder);
   box-shadow: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn:hover {
+body.vscode-high-contrast[data-look="panel"] .plan-note-btn:hover {
   border-color: var(--at-accent);
 }
 /* A turn's changes (chat.js createChanges), as Codex's own page closes a turn: a card with an icon, what was edited and
@@ -3605,12 +3605,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn:hover {
 /* On a Codex page a turn's card is in its last reply (chat.js placeChanges): under the reply's words, its box 16px
    below them as Codex's page puts it, at their left and without the dot and line a row of its own would have; the
    reply's Copy and the buttons after it come under the card. */
-body[data-agent="Codex"] .msg.reply > .changes-card.tl {
+body[data-look="codex"] .msg.reply > .changes-card.tl {
   margin: 12px 0 0;
   padding: 0;
 }
-body[data-agent="Codex"] .msg.reply > .changes-card.tl::before,
-body[data-agent="Codex"] .msg.reply > .changes-card.tl::after {
+body[data-look="codex"] .msg.reply > .changes-card.tl::before,
+body[data-look="codex"] .msg.reply > .changes-card.tl::after {
   display: none;
 }
 .changes-head {
@@ -4293,11 +4293,11 @@ button.iv-ctl:disabled {
 }
 /* A Claude Code or OpenCode page's view: the image in its box (below), 16px clear of the panel's edges, on black at
    78%. */
-body:not([data-agent="Codex"]) #imageView {
+body[data-look="panel"] #imageView {
   padding: 16px;
   background: color-mix(in srgb, black 78%, transparent);
 }
-body:not([data-agent="Codex"]) .image-view-img {
+body[data-look="panel"] .image-view-img {
   border: none;
   border-radius: 4px;
   background: none;
@@ -4308,7 +4308,7 @@ body:not([data-agent="Codex"]) .image-view-img {
    the image's name one pixel larger than the chat's text, in weight 600 and cut short with an ellipsis, then Open in
    editor and Close preview, 28px buttons in the quiet ink with no fill until pointed at; under the head the image, on a
    checkerboard where it is transparent, as large as the page leaves room for. A click in the box does not close it. */
-body:not([data-agent="Codex"]) #imageView.iv-boxed {
+body[data-look="panel"] #imageView.iv-boxed {
   align-items: center;
   justify-content: center;
   cursor: default;
@@ -4367,7 +4367,7 @@ body.vscode-high-contrast .iv-head button.iv-ctl:hover:not(:focus-visible) {
   align-items: center;
   justify-content: center;
 }
-body:not([data-agent="Codex"]) .iv-card .image-view-img {
+body[data-look="panel"] .iv-card .image-view-img {
   max-width: calc(100vw - 34px);
   max-height: calc(100vh - 34px - var(--iv-head, 36px));
   border-radius: 0;
@@ -4425,7 +4425,7 @@ body:not([data-agent="Codex"]) .iv-card .image-view-img {
 /* On a Claude Code or OpenCode page in the middle of the whole panel: #middle starts
    --mid-top under the page's top (its header and the bars over the log, chat.js floatH), so the panel's middle is half
    that above #middle's. The same limits keep it 4px clear of the bottom bar and of the log's top. */
-body:not([data-agent="Codex"]) #rail {
+body[data-look="panel"] #rail {
   top: max(calc(var(--rail-h) / 2 + 4px), min(calc(50% - var(--mid-top, 0px) / 2),
     calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2)));
 }
@@ -4456,12 +4456,12 @@ body.vscode-light .rail-btn {
    is drawn by the other kind's rules, which the theme's widget, link and hover colours are not drawn for: there the
    buttons are on the page's raised surface inside its strong hairline, their marks in its accent, and the fill of a
    control under the pointer is layered over that surface. */
-body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn {
+body[data-ground="both"][data-look="panel"] .rail-btn {
   color: var(--at-accent);
   border-color: var(--at-hairline-strong);
   background: var(--at-raised);
 }
-body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn:hover {
+body[data-ground="both"][data-look="panel"] .rail-btn:hover {
   background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
 }
 #navBtn {
@@ -4494,7 +4494,7 @@ body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn:hover {
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
 }
 /* On Codex's page the list leaves 12px on its left in a narrow panel, the rail on its right. */
-body[data-agent="Codex"] #outline {
+body[data-look="codex"] #outline {
   width: min(280px, calc(100% - 48px));
 }
 .outline-filter {
@@ -4798,15 +4798,15 @@ body[data-agent="Codex"] #outline {
 /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: VS Code's own drop colour over the
    page with no frame, a dashed frame in the accent inside its edge only in a high contrast theme, and a small label in
    regular weight on the raised fill. */
-body:not([data-agent="Codex"]) #dropCover {
+body[data-look="panel"] #dropCover {
   background: var(--vscode-editorGroup-dropBackground);
   border: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dropCover {
+body.vscode-high-contrast[data-look="panel"] #dropCover {
   outline: 2px dashed var(--at-accent);
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #dropCover span {
+body[data-look="panel"] #dropCover span {
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--at-raised);
@@ -5448,14 +5448,14 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
 body[data-agent]:not(.vscode-high-contrast) #dock > .trust-line {
   --cc-trust-at-rest: color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised));
 }
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+body[data-look="panel"] #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
   --box-mode: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+body[data-look="panel"] #composer:has(#mode option[value="plan"]:checked) {
   --box-mode: var(--at-accent);
   --box-at-rest: color-mix(in srgb, var(--box-mode) 30%, var(--box-raised));
 }
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
   --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
 /* On a Claude Code page a button in the box with the keyboard focus takes the box's edge back to its edge at rest, as
@@ -5491,10 +5491,10 @@ body.vscode-high-contrast #composer:focus-within {
   outline: 2px solid var(--box-mode);
   outline-offset: -1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
+body.vscode-high-contrast[data-look="panel"] #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
   --box-mode: var(--at-accent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked) {
+body.vscode-high-contrast[data-look="panel"] #composer:has(#mode option[value="plan"]:checked) {
   --box-at-rest: var(--at-hairline-strong);
 }
 #input {
@@ -5517,10 +5517,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode option[v
 /* How tall the box's words grow before they scroll, the padding over and under them aside (claude-composer-rows.css on
    a Claude Code or OpenCode page): there 36% of the page's height, as the Claude Code panel's new look lets its own
    grow; on a Codex page a quarter of it in whole lines, as Codex's does. */
-body:not([data-agent="Codex"]) #input {
+body[data-look="panel"] #input {
   max-height: calc(36vh + 22px);
 }
-body[data-agent="Codex"] #input {
+body[data-look="codex"] #input {
   max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px);
 }
 /* On a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the Claude
@@ -5529,24 +5529,24 @@ body[data-agent="Codex"] #input {
    panel's column ends where it did before its box moved down. #composer puts these over the rows' spacing, which
    claude-composer-rows.css gives after this sheet. */
 @media (max-height: 350px) {
-  body:not([data-agent="Codex"]) #pageHead {
+  body[data-look="panel"] #pageHead {
     height: 31px;
   }
-  body:not([data-agent="Codex"]) #bottom {
+  body[data-look="panel"] #bottom {
     padding-bottom: 8px;
   }
-  body:not([data-agent="Codex"]) #welcome {
+  body[data-look="panel"] #welcome {
     bottom: calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px);
   }
-  body:not([data-agent="Codex"]) #composer :is(#input, .input-marks) {
+  body[data-look="panel"] #composer :is(#input, .input-marks) {
     padding-top: 6px;
     padding-bottom: 8px;
   }
-  body:not([data-agent="Codex"]) #composer #input {
+  body[data-look="panel"] #composer #input {
     min-height: 0;
     max-height: calc(36vh + 14px);
   }
-  body:not([data-agent="Codex"]) #composer #input:placeholder-shown + .input-hint {
+  body[data-look="panel"] #composer #input:placeholder-shown + .input-hint {
     top: 6px;
   }
 }
@@ -5596,13 +5596,13 @@ body.vscode-high-contrast .input-marks .mention {
 }
 /* A Claude Code or OpenCode page's placeholder, drawn by the page over the empty box (chat.js input-hint) on one line
    with an ellipsis, as Claude Code's panel draws its own; the textarea's own is unseen. */
-body:not([data-agent="Codex"]) #input::placeholder {
+body[data-look="panel"] #input::placeholder {
   color: transparent;
 }
 .input-hint {
   display: none;
 }
-body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
+body[data-look="panel"] #input:placeholder-shown + .input-hint {
   display: block;
   position: absolute;
   top: 10px;
@@ -5621,7 +5621,7 @@ body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {
    side 12px apart on one line's height, as Claude Code's panel's new look lays them out: where both do not fit, the
    keys wrap onto the line shown and the placeholder goes out of sight. The keys are 85% of the box's type, on a line
    as tall as the placeholder's. */
-body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-keys {
+body[data-look="panel"] #input:placeholder-shown + .input-hint.has-keys {
   display: flex;
   flex-wrap: wrap-reverse;
   align-content: flex-end;
@@ -6018,7 +6018,7 @@ body.vscode-high-contrast .mode-menu .mode-row:not(.off):is(:hover, :focus-visib
 }
 /* A Claude Code or Codex page's menu has no filter box and takes the keys itself, with no ring around it, as the
    panel's. */
-body[data-agent="Claude Code"] #modelMenu:focus, body[data-agent="Codex"] #modelMenu:focus {
+body[data-agent="Claude Code"] #modelMenu:focus, body[data-look="codex"] #modelMenu:focus {
   outline: none;
 }
 .model-effort-box {
@@ -6126,7 +6126,7 @@ body.vscode-high-contrast .send-btn {
 /* With nothing to send in a high contrast theme, a Claude Code or OpenCode page's send button is the Claude Code
    panel's: no fill, its edge dashed in the theme's contrast border, its arrow the disabled ink 60% of the way over the
    page. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
+body.vscode-high-contrast[data-look="panel"] #send.empty {
   opacity: 1;
   background: transparent;
   border-style: dashed;
@@ -6224,17 +6224,17 @@ html body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
 }
 /* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
    (its accent, codex-accent.css): a faint green fill with a dimmed green mark. */
-body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
+body[data-look="codex"]:not(.vscode-high-contrast) #send.empty {
   opacity: 1;
   background: color-mix(in srgb, var(--cx-green) 18%, transparent);
   color: color-mix(in srgb, var(--cx-green) 64%, transparent);
 }
-body.vscode-light[data-agent="Codex"] #send.empty {
+body.vscode-light[data-look="codex"] #send.empty {
   background: color-mix(in srgb, var(--cx-green) 16%, transparent);
 }
 /* In a high contrast theme the Codex page's empty send button matches the other pages' too: no fill, a dashed edge, the
    arrow dimmed. */
-body.vscode-high-contrast[data-agent="Codex"] #send.empty {
+body.vscode-high-contrast[data-look="codex"] #send.empty {
   opacity: 1;
   background: transparent;
   border-style: dashed;
@@ -6304,7 +6304,7 @@ body.vscode-high-contrast .ring .fill {
   border-radius: 50%;
 }
 /* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px. */
-body[data-agent="Codex"] .ring.low {
+body[data-look="codex"] .ring.low {
   outline-offset: 1px;
   border-radius: 4px;
 }
@@ -6327,7 +6327,7 @@ body[data-agent="Codex"] .ring.low {
 }
 /* On a Claude Code or OpenCode page a row of the / or @ list is padded as Claude Code's panel's new look pads its own,
    26px high at the usual font size: the smaller the font, the more padding. */
-body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .menu-item {
+body[data-look="panel"] #menu:is([data-kind="slash"], [data-kind="at"]) .menu-item {
   padding-block: max(.5em - 2.5px, 9.5px - .5em);
   line-height: calc(1em + 5px);
 }
@@ -6597,17 +6597,17 @@ body[data-agent="Claude Code"] #menu[data-kind="slash"] .menu-name {
 /* The command menu's words at the sizes Claude Code's panel's new look gives its own, on a Claude Code or OpenCode
    page: a section's name at 12/13 of the rows' text in a medium weight (heavier in a high contrast theme), the words
    beside a row's name at .85 of it, and what an action shows at its right (Switch model's model) at 12/13 of it. */
-body:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+body[data-look="panel"] #menu .model-group-label.panel-section {
   font-size: calc(1em * 12 / 13);
   font-weight: 500;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #menu .model-group-label.panel-section {
+body.vscode-high-contrast[data-look="panel"] #menu .model-group-label.panel-section {
   font-weight: 600;
 }
-body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
+body[data-look="panel"] #menu .menu-item.slash.panel .menu-desc {
   font-size: .85em;
 }
-body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
+body[data-look="panel"] #menu .menu-item.slash.panel .menu-trail {
   font-size: calc(1em * 12 / 13);
   flex: 0 1 auto;
   min-width: 0;
@@ -6617,19 +6617,19 @@ body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
 }
 /* What an action shows at its right is cut with an ellipsis when the row is too narrow for it (a long model name of an
    OpenCode conversation in a narrow side bar), and the list never scrolls sideways, as on Claude Code's panel. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+body[data-look="panel"] #menu[data-kind="slash"] {
   overflow-x: hidden;
 }
 /* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
    rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
-body[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
+body[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
   font-size: calc(1em * 12 / 13);
   font-weight: 500;
 }
-body.vscode-high-contrast[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
+body.vscode-high-contrast[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
   font-weight: 600;
 }
-body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
+body[data-look="codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
   font-size: .85em;
 }
 
@@ -6689,16 +6689,16 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
 /* On a Claude Code or OpenCode page the cards stay on one row, as the Claude Code panel's row of pills over the box:
    a card that does not fit is narrowed, its name cut short with an ellipsis while its icon and × keep their size, and
    the row scrolls sideways once the cards are as narrow as they go. A Codex page keeps its own (codex-messages.css). */
-body:not([data-agent="Codex"]) #attachments {
+body[data-look="panel"] #attachments {
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: thin;
 }
-body:not([data-agent="Codex"]) #attachments > .att-chip {
+body[data-look="panel"] #attachments > .att-chip {
   min-width: 0;
   overflow: hidden;
 }
-body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
+body[data-look="panel"] #attachments > .att-chip > :not(.att-name) {
   flex-shrink: 0;
 }
 .att-chip.att-image {
@@ -7436,28 +7436,28 @@ button.map-card {
 /* A Codex conversation's map: the page's green (--cx-green) and a red of its own on the pill and the cards' dots,
    corners of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only
    for work that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
-body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
-body[data-agent="Codex"] .map-dot.dot-working {
+body[data-look="codex"] #background[data-dot="working"] > summary::before,
+body[data-look="codex"] .map-dot.dot-working {
   background: var(--cx-green);
 }
-body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
-body[data-agent="Codex"] .map-dot.dot-waiting {
+body[data-look="codex"] #background[data-dot="waiting"] > summary::before,
+body[data-look="codex"] .map-dot.dot-waiting {
   background: #ef4444;
 }
-body[data-agent="Codex"] .map-dot.dot-background {
+body[data-look="codex"] .map-dot.dot-background {
   border-color: var(--cx-green);
 }
-body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
+body[data-look="codex"] :is(.map-card, .map-act, .map-close) {
   border-radius: 4px;
 }
-body[data-agent="Codex"] .map-full-wrap {
+body[data-look="codex"] .map-full-wrap {
   box-sizing: border-box;
   width: 300px;
   max-width: 100%;
   margin: 6px 0 2px;
   padding-left: 14px;
 }
-body[data-agent="Codex"] .map-full-wrap > .map-full {
+body[data-look="codex"] .map-full-wrap > .map-full {
   width: 100%;
   margin: 0;
   border-radius: 4px;
@@ -7577,22 +7577,22 @@ body[data-agent="Codex"] .map-full-wrap > .map-full {
    claude-diff-columns.js; none when no line has a number), then three columns for its sign, the sign one column in when
    there are numbers, then its text. An edit's row that keeps its numbers' room (keeps-room) leaves two columns before
    the signs of lines that have no number. */
-body:not([data-agent="Codex"]) .diff-rows {
+body[data-look="panel"] .diff-rows {
   --digits: 0;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row.keeps-room > .diff-rows {
+body[data-look="panel"] .tool-diff.cc-row.keeps-room > .diff-rows {
   --digits: 2;
 }
-body:not([data-agent="Codex"]) .diff-n {
+body[data-look="panel"] .diff-n {
   min-width: calc(var(--digits) * 1ch);
   padding-right: 0;
 }
-body:not([data-agent="Codex"]) .diff-sign {
+body[data-look="panel"] .diff-sign {
   box-sizing: border-box;
   width: 3ch;
   padding-left: min(calc(var(--digits) * 1ch), 1ch);
 }
-body:not([data-agent="Codex"]) .diff-sign:first-child {
+body[data-look="panel"] .diff-sign:first-child {
   margin-left: calc(var(--digits) * 1ch);
 }
 .diff-row.d-add {
@@ -8424,7 +8424,7 @@ button.fork.msg-actions.open {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
 }
-body[data-agent="Codex"]:not(.vscode-high-contrast) .ctx-pill.on {
+body[data-look="codex"]:not(.vscode-high-contrast) .ctx-pill.on {
   background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
   color: var(--vscode-foreground);
 }
@@ -8483,7 +8483,7 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) .ctx-pill.on {
 /* On a Claude Code or OpenCode page the mode and channel pickers keep, to their left, the room their widest choice
    takes over the one they show (pick-room.js), so that another choice moves only the picker's own left edge and none
    of the buttons before it. Not on the narrow box's lines, where composer-fit.js fits the row part by part (below). */
-body:not([data-agent="Codex"]) #tools .mode-pick {
+body[data-look="panel"] #tools .mode-pick {
   margin-left: var(--pick-room, 0px);
 }
 
@@ -8523,22 +8523,22 @@ body:not([data-agent="Codex"]) #tools .mode-pick {
 }
 /* Each "·" stays with the part before it, so that a wrapped line never begins with one: on a Claude
    Code or OpenCode page the figures break only at a break that shows nothing after each "·", as a thinking row's do. */
-body:not([data-agent="Codex"]) .meta > .call-figures {
+body[data-look="panel"] .meta > .call-figures {
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .meta > .call-figures::before,
-body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig, .dur) {
+body[data-look="panel"] .meta > .call-figures::before,
+body[data-look="panel"] .meta > .call-figures > :is(.fig, .dur) {
   white-space: normal;
 }
-body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before {
+body[data-look="panel"]:not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before {
   content: '\00a0\00b7\00a0\200b';
 }
 /* A row whose time is a span from its start to its end has no delay after it (chat.js stampIn): its figures follow the
    span after the same "·". */
-body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .time.spans + .call-figures::before {
+body[data-look="panel"]:not([data-off~="timestamps"]) .meta > .time.spans + .call-figures::before {
   content: '\00a0\00b7\00a0\200b';
 }
-body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
+body[data-look="panel"] .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
   content: '\200b';
   white-space: normal;
 }
@@ -8733,10 +8733,10 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 /* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
    page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as
    large as the drawn mark. */
-body[data-agent="Codex"] #pageHead.cc-head {
+body[data-look="codex"] #pageHead.cc-head {
   --chat-edge: var(--page-side);
 }
-body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon {
+body[data-look="codex"] #pageHead.cc-head .head-btn > .codicon {
   font-size: var(--cc-head-icon);
 }
 /* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it
@@ -8754,7 +8754,7 @@ body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon {
 /* Needs input in a row of the Claude Code and OpenCode pages' list is the Claude Code panel's pill there, the one its
    ended calls have: the reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half
    its size wide, its weight 500; in a high contrast theme the theme's contrast border instead of the fill. */
-body:not([data-agent="Codex"]) #recent .recent-needs {
+body[data-look="panel"] #recent .recent-needs {
   --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
   --cc-outcome-share: 17%;
   padding-inline: .5em;
@@ -8766,11 +8766,11 @@ body:not([data-agent="Codex"]) #recent .recent-needs {
   font-weight: 500;
   box-decoration-break: clone;
 }
-body:not([data-agent="Codex"]).vscode-light #recent .recent-needs {
+body[data-look="panel"].vscode-light #recent .recent-needs {
   --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
   --cc-outcome-share: 15%;
 }
-body:not([data-agent="Codex"]).vscode-high-contrast #recent .recent-needs {
+body[data-look="panel"].vscode-high-contrast #recent .recent-needs {
   padding-block: 1px;
   outline-color: var(--vscode-contrastBorder);
   background: none;
@@ -8896,7 +8896,7 @@ body #toBottom.has-new::after {
 body[data-agent="OpenCode"] #toBottom.has-new::after {
   background: #5aa9ff;
 }
-body[data-agent="Codex"] #toBottom.has-new::after {
+body[data-look="codex"] #toBottom.has-new::after {
   background: #3dd68c;
 }
 /* The channel picker, hidden when the agent has only one channel. */
@@ -8913,33 +8913,33 @@ body[data-agent="Codex"] #toBottom.has-new::after {
    on the block's own fill, which is the theme's there); under the pointer, on the fill of a control there, its icon in
    the panel's text colour, and a high contrast theme draws its edge in the focus colour. Pressed, it stays so. Just
    after a copy its tick keeps the colour of success. */
-body:not([data-agent="Codex"]) .code > .copy {
+body[data-look="panel"] .code > .copy {
   border-color: transparent;
   border-radius: 4px;
   background: none;
   opacity: 1;
 }
-body:not([data-agent="Codex"]) .code > .copy:not(.copied) {
+body[data-look="panel"] .code > .copy:not(.copied) {
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) .code:is(:hover, :focus-within) > .copy {
+body[data-look="panel"] .code:is(:hover, :focus-within) > .copy {
   background: linear-gradient(var(--cc-well) 0 0) var(--at-bg);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .code:is(:hover, :focus-within) > .copy:not(:hover) {
+body.vscode-high-contrast[data-look="panel"] .code:is(:hover, :focus-within) > .copy:not(:hover) {
   background: linear-gradient(var(--vscode-textCodeBlock-background) 0 0) var(--at-bg);
 }
-body:not([data-agent="Codex"]) .code > .copy:hover {
+body[data-look="panel"] .code > .copy:hover {
   background: linear-gradient(var(--at-fill-hover) 0 0) var(--at-bg);
 }
-body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
+body[data-look="panel"] .code > .copy:not(.copied):hover {
   color: var(--cc-primary);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
+body.vscode-high-contrast[data-look="panel"] .code > .copy:hover {
   border-color: var(--at-accent);
 }
 /* Its icon is the panel's 16px one, over the button's padding as the panel's is drawn at that size (chat.js
    copySquares). */
-body:not([data-agent="Codex"]) .code > .copy > .copy-squares {
+body[data-look="panel"] .code > .copy > .copy-squares {
   flex: none;
 }
 .code .code-lang {
@@ -9444,7 +9444,7 @@ body.read-only #welcome {
    button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and Retry is
    in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
    meanwhile. */
-body[data-agent="Codex"] .held-bar.held-box {
+body[data-look="codex"] .held-bar.held-box {
   container-type: inline-size;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -9455,18 +9455,18 @@ body[data-agent="Codex"] .held-bar.held-box {
   border: 1px solid var(--at-hairline-strong);
   border-radius: 24px;
 }
-body[data-agent="Codex"] .held-bar.held-box > .codicon {
+body[data-look="codex"] .held-bar.held-box > .codicon {
   color: var(--muted);
 }
-body[data-agent="Codex"] .held-bar.held-box .held-text {
+body[data-look="codex"] .held-bar.held-box .held-text {
   flex: 1 1 0;
   color: var(--muted);
   line-height: 20px;
 }
-body[data-agent="Codex"] .held-bar.held-box .held-text::first-line {
+body[data-look="codex"] .held-bar.held-box .held-text::first-line {
   color: var(--vscode-foreground);
 }
-body[data-agent="Codex"] .held-bar.held-box::after {
+body[data-look="codex"] .held-bar.held-box::after {
   content: '';
   order: 1;
   flex: none;
@@ -9475,7 +9475,7 @@ body[data-agent="Codex"] .held-bar.held-box::after {
   margin: 2px 0;
   background: var(--at-hairline-strong);
 }
-body[data-agent="Codex"] .held-bar.held-box > .held-retry {
+body[data-look="codex"] .held-bar.held-box > .held-retry {
   order: 2;
   padding: 4px 8px;
   border: none;
@@ -9483,30 +9483,30 @@ body[data-agent="Codex"] .held-bar.held-box > .held-retry {
   color: var(--vscode-foreground);
   background: transparent;
 }
-body[data-agent="Codex"] .held-bar.held-box > .held-retry:hover:not(:disabled) {
+body[data-look="codex"] .held-bar.held-box > .held-retry:hover:not(:disabled) {
   background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
 }
-body[data-agent="Codex"] .held-bar.held-box > .held-retry:disabled {
+body[data-look="codex"] .held-bar.held-box > .held-retry:disabled {
   opacity: 0.5;
 }
 @container (max-width: 400px) {
-  body[data-agent="Codex"] .held-bar.held-box > .held-retry {
+  body[data-look="codex"] .held-bar.held-box > .held-retry {
     margin-inline: auto;
   }
 }
 @container (max-width: 400px) {
-  body[data-agent="Codex"] .held-bar.held-box::after {
+  body[data-look="codex"] .held-bar.held-box::after {
     flex-basis: 100%;
     width: auto;
     height: 1px;
     margin: 0;
   }
 }
-body[data-agent="Codex"].cx-held-box #composer,
-body[data-agent="Codex"].cx-held-box #dock > .cx-where,
-body[data-agent="Codex"].cx-held-box #dock > .goal-bar,
-body[data-agent="Codex"].cx-held-box .cx-upgrade-wrap,
-body[data-agent="Codex"].cx-held-box #implementAsk {
+body[data-look="codex"].cx-held-box #composer,
+body[data-look="codex"].cx-held-box #dock > .cx-where,
+body[data-look="codex"].cx-held-box #dock > .goal-bar,
+body[data-look="codex"].cx-held-box .cx-upgrade-wrap,
+body[data-look="codex"].cx-held-box #implementAsk {
   display: none !important;
 }
 /* The box over the log once the agent's program quit while a turn ran (chat.js applyExit), as the Claude Code panel's
@@ -9652,7 +9652,7 @@ body[data-agent]:not(.vscode-high-contrast) #tools .turn-toggle.on {
   box-shadow: inset 0 0 0 1px var(--at-page-mark);
 }
 /* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
-body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
+body[data-look="codex"] #tools #planToggle.turn-toggle.on {
   background: transparent;
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
@@ -9970,17 +9970,17 @@ body #log > #status {
    or a compaction coming and going moves the line's words and the rows over it together. The line ends where the log's
    rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of the turn's
    figures that come in its place (.figures-row). */
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
+body[data-look="panel"] #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
   min-height: 20px;
   margin-top: -4px;
 }
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
+body[data-look="panel"] #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
   margin-top: -6px;
 }
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-compacting] {
+body[data-look="panel"] #log > .msg.reply:not(.remark) + #status[data-compacting] {
   margin-top: 1px;
 }
-body[data-agent="Codex"] #log > #status {
+body[data-look="codex"] #log > #status {
   min-height: 20px;
 }
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
@@ -10004,7 +10004,7 @@ body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
   --st-dots: #2a78cc;
 }
 /* On a Codex page they are the page's green, a deep green in a light theme. */
-body[data-agent="Codex"] #status.working {
+body[data-look="codex"] #status.working {
   --st-dots: var(--at-page-mark);
 }
 body #status.working::before {
@@ -10086,22 +10086,22 @@ body #pinned {
 }
 /* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
    theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
-body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before {
+body:not(.vscode-high-contrast)[data-look="codex"] #pinned::before {
   top: -9px;
   height: 9px;
 }
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned {
+body.vscode-high-contrast[data-look="panel"] #pinned {
   border-width: 1px 1px 1px 3px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervisor) {
+body.vscode-high-contrast[data-look="panel"][data-off~="userMessageEdge"] #pinned:not(.supervisor) {
   border-left-width: 1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {
+body.vscode-high-contrast[data-look="panel"] #pinned::before {
   top: -9px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
+body.vscode-high-contrast[data-look="panel"] #pinned::after {
   top: calc(100% + 1px);
 }
 /* Your pinned message's time at the start of its first line, the words wrapping under it; chat.js puts it in the
@@ -10179,23 +10179,23 @@ details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
    dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
    page keeps Codex's room. Under an open call the 2.4px comes off the call's own room, so that the two rows meet and
    the line through them is not drawn twice where they would overlap. */
-body:not([data-agent="Codex"]) details.reasoning.tl {
+body[data-look="panel"] details.reasoning.tl {
   padding-bottom: 5.5px;
 }
-body:not([data-agent="Codex"]) details.reasoning.tl[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
+body[data-look="panel"] details.reasoning.tl[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 10.25px;
 }
-body:not([data-agent="Codex"]) .msg.user + details.reasoning.tl {
+body[data-look="panel"] .msg.user + details.reasoning.tl {
   margin-top: 6.75px;
 }
-body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+body[data-look="panel"] :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl) {
   padding-bottom: 9.6px;
 }
 /* Under an open call's box or an answered question's form the next call starts where the Claude Code panel's new look
    starts any row there, with the room it gives a thinking row: its dot 24px below the box when nothing is written
    over its name, and lower by the height of the time line written there. A Codex page keeps its room. */
-body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+body[data-look="panel"] :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] {
   padding-bottom: 9.6px;
 }
@@ -10203,7 +10203,7 @@ body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt
    that row ends in: 14.5px of room, the reply's words 12px into their row. claude-box-foot.css gives an open call's box
    this room; here it also goes to a call whose subagent's steps are hidden and to an answered question's form. A reply
    that remarks on the call after it keeps its own room. */
-body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidden]))),
+body[data-look="panel"] :is(.tool.has-prompt:not(:has(> .child:not([hidden]))),
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 14.5px;
 }
@@ -10212,25 +10212,25 @@ body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidde
    failed reply or a turn's end, in place of the row's own room under it, so that the conversation's end does not sit on
    the strip. Any other row keeps the bar's room alone. The working line, never marked, in the selector only so that the
    rule wins over a row's own rule for its room. */
-body:not([data-agent="Codex"]) #log > [data-log-end]:not(#status) {
+body[data-look="panel"] #log > [data-log-end]:not(#status) {
   margin-bottom: 16px;
 }
 /* On a Codex page a reply that ends its turn keeps the room of the working line it follows while the turn runs, a row
    20px high 4px under it (#status), since the turn's figures then go on the reply's own time line rather than in a row
    of their own in the line's place (chat.js placeFigures): the log scrolled to its end stays where it was as the line
    goes. Any other last row keeps the bar's room alone, a turn's figures row taking the line's room itself. */
-body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark) {
+body[data-look="codex"] #log > .msg.reply[data-log-end]:not(.remark) {
   margin-bottom: 24px;
 }
 /* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's,
    claude-call-heads.css) wraps its parts: where the run does not fit beside the row's state, counts and buttons, they
    go on a line of their own under it, so that the run is never pressed into a narrow column beside them, and wraps
    between its words over the row's whole width instead. */
-body:not([data-agent="Codex"]) :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]), .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
+body[data-look="panel"] :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]), .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
   flex-wrap: wrap;
   row-gap: 0;
 }
-body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
+body[data-look="panel"] .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;
 }
 /* Nor over a call, as the Claude Code panel's new look draws a call's row: its name first, no line of times over it.
@@ -10273,13 +10273,13 @@ body .interrupted-row::before {
 /* On a Codex page the Interrupted row also follows the Claude Code panel's new look, as claude-interrupted.css draws it
    on a Claude Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle
    of that line and the line down from the step above it ending half a line down the row. */
-body[data-agent="Codex"] .interrupted-row {
+body[data-look="codex"] .interrupted-row {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-body[data-agent="Codex"] .interrupted-row::before {
+body[data-look="codex"] .interrupted-row::before {
   top: calc(5px + 0.5lh - 3.5px);
 }
-body[data-agent="Codex"] .interrupted-row[data-steps="last"]::after {
+body[data-look="codex"] .interrupted-row[data-steps="last"]::after {
   height: 0.5lh;
 }
 body .tl::after {
@@ -10343,26 +10343,26 @@ body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[d
    anchors, and the dot falls back to the middle of the row's first line under the time line, whose height the page
    gives the row as --cc-meta-h (claude-dot-meta.js). */
 @supports (anchor-scope: all) {
-  body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl {
+  body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl {
     anchor-scope: --cc-row-name;
   }
-  body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label) {
+  body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label) {
     anchor-name: --cc-row-name;
   }
 }
-body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl::before {
+body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl::before {
   top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) - 3.5px);
 }
-body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
+body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
   top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) + 7px);
 }
-body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
+body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
   top: 0;
   bottom: calc(anchor(--cc-row-name center, calc(100% - var(--cc-meta-h, 0px) - 14.5px)) + 7px);
   height: auto;
   background: var(--line);
 }
-body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
+body:not([data-look="codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
   content: '';
   position: absolute;
   left: 6px;
@@ -10534,14 +10534,14 @@ body .notice.level-error.turn-error.tl > .meta {
    a failed row other than the latest (.last-fail, chat.js markLines) Copy and Bookmark show while the pointer or the
    focus is on the row, keeping their place, or at rest once the row is bookmarked, as under a reply; the way on not at
    all. */
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-way {
+body[data-look="panel"] .turn-error:not(.last-fail) .error-way {
   display: none;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark) {
+body[data-look="panel"] .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark) {
   opacity: 0;
 }
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),
-body:not([data-agent="Codex"]) .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark) {
+body[data-look="panel"] .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),
+body[data-look="panel"] .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark) {
   opacity: 1;
 }
 
@@ -11215,10 +11215,10 @@ body[data-agent] #tools .send-group {
 }
 /* On a Codex page Retry loading models is written in full, the row going on to a second line where it has no room, as
    Codex's composer footer does. */
-body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) {
+body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) {
   flex-wrap: wrap;
 }
-body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
+body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
   min-width: max-content;
 }
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the Claude
@@ -11234,7 +11234,7 @@ body[data-agent="Codex"] #tools:has(#model[data-cx-model-state="failed"]) .model
 body[data-agent] #composer {
   container: composer / inline-size;
 }
-body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
+body[data-look="panel"] #composer[data-fit="lines"] {
   --fit-lines: 1;
 }
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
@@ -11285,7 +11285,7 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
-  body:not([data-agent="Codex"]) #tools[data-lowered] > [data-up] {
+  body[data-look="panel"] #tools[data-lowered] > [data-up] {
     order: 3;
   }
   /* The … button gone up (composer-fit.js), after what went up before it, on every agent's page. */
@@ -11304,14 +11304,14 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   /* On a Claude Code or OpenCode page it is the last part of the model's line whatever steps are taken, as the panel
      puts its Agents pill after the model's name: coming and going with the subagents, it moves none of the buttons
      under it (composer-fit.js leaves it out of that line's room). */
-  body:not([data-agent="Codex"]) #tools #subBtn {
+  body[data-look="panel"] #tools #subBtn {
     order: -2;
   }
-  body:not([data-agent="Codex"]) #tools[data-lowered] #subBtn {
+  body[data-look="panel"] #tools[data-lowered] #subBtn {
     order: 5;
   }
   /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
-  body:not([data-agent="Codex"]) #tools .mode-pick {
+  body[data-look="panel"] #tools .mode-pick {
     margin-left: 0;
   }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
@@ -11323,11 +11323,11 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
      growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
      tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
-  body[data-agent]:not([data-agent="Codex"]) #tools {
+  body[data-agent][data-look="panel"] #tools {
     --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
     row-gap: var(--tools-row-gap);
   }
-  body[data-agent]:not([data-agent="Codex"]) #tools::before {
+  body[data-agent][data-look="panel"] #tools::before {
     height: 4px;
     margin-bottom: calc(-1 * var(--tools-row-gap));
   }
@@ -11337,7 +11337,7 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
      readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …" while the
      panel's chip shows its words in full. A selection's pill on a line of its own drops its last word when that lets it
      fit after the model's name again (composer-fit.js). */
-  body:not([data-agent="Codex"]) #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
+  body[data-look="panel"] #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
     flex: 0 1 auto;
   }
 }
@@ -11911,7 +11911,7 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 }
 /* A notice on a Codex page. On every page, once opened, its whole text takes the line's place as one block (chat.js
    asideWords); on a Codex page a click on the text folds it too. */
-body[data-agent="Codex"] #log .sys-line > summary {
+body[data-look="codex"] #log .sys-line > summary {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -11922,7 +11922,7 @@ body[data-agent="Codex"] #log .sys-line > summary {
 #log details.sys-line[open] > .aside-text {
   margin-top: 0;
 }
-body[data-agent="Codex"] #log details.sys-line[open] > .aside-text {
+body[data-look="codex"] #log details.sys-line[open] > .aside-text {
   cursor: pointer;
 }
 
@@ -12016,7 +12016,7 @@ body.vscode-high-contrast .part-broken-logs {
    codex-accent.css sets and a page loads right after this sheet; the stop button and the context ring in that green in
    a high contrast theme. The sidebar's home page embeds codex-accent.css but not these rules, pointing only its own
    parts at the tokens (chat/src/host/chat-sidebar.js). */
-body[data-agent="Codex"]:not(.vscode-high-contrast) {
+body[data-look="codex"]:not(.vscode-high-contrast) {
   --vscode-focusBorder: var(--cx-accent);
   --vscode-button-background: var(--cx-accent-fill);
   --vscode-button-foreground: var(--cx-on-accent);
@@ -12026,21 +12026,21 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) {
   --at-main-button-text: var(--cx-on-accent);
   --at-main-button-hover: var(--cx-accent-hover);
 }
-body.vscode-high-contrast[data-agent="Codex"] #stop {
+body.vscode-high-contrast[data-look="codex"] #stop {
   background: var(--cx-green);
   border-color: var(--cx-green);
   color: #07210f;
 }
-body.vscode-high-contrast-light[data-agent="Codex"] #stop {
+body.vscode-high-contrast-light[data-look="codex"] #stop {
   background: var(--cx-green-deep);
   border-color: var(--cx-green-deep);
   color: #ffffff;
 }
 /* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
    the text colour above. */
-body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
+body[data-look="codex"]:not(.vscode-high-contrast) .ring .fill {
   stroke: var(--cx-accent);
 }
-body.vscode-high-contrast[data-agent="Codex"] .ring .fill {
+body.vscode-high-contrast[data-look="codex"] .ring .fill {
   stroke: var(--at-page-mark);
 }

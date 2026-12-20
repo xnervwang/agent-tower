@@ -67,7 +67,7 @@ function rulesOf(css) {
 /* What the rules of `css` for `selector` set, the later over the earlier. */
 const of = (css, selector) => Object.assign({}, ...rulesOf(css).filter((r) => r.selector === selector).map((r) => r.decl));
 
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 const COMMAND = 'body[data-agent] .tool.cc-shell .tool-in pre';
 
 /* ---------- the inks, worked out from the sheet's formulas for a grey text colour ---------- */
@@ -114,7 +114,7 @@ const ink = (kind, fg) => levelOf(resolve(TOKENS[kind], '--cc-ink-read', lightne
 test('a shell call\'s command is drawn in the panel\'s reading ink, on every agent\'s page', () => {
   const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && r.decl.color !== undefined);
   assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, on a Codex page too');
-  assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-agent="Codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
+  assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-look="codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
     'a Codex page sets that ink on a shell call\'s row');
   assert.deepEqual(of(ROW, COMMAND), { color: 'var(--cc-ink-read, var(--vscode-foreground))' }, 'its colour alone, the reading ink');
 });

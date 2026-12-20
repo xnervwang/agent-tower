@@ -116,7 +116,7 @@ test('Continued from chat has a branch icon before it on a Codex page, once, the
   assert.equal(entry.link.textContent, 'Continued from chat');
   assert.equal(entry.link.dataset.session, 'thr_src', 'the link still opens the conversation it came from');
   /* A Claude Code or OpenCode page has no page part of Codex's, so no icon. */
-  assert.match(PAGE, /const CT = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
+  assert.match(PAGE, /const CT = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.create\(/);
   assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);/);
 });
 

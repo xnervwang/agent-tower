@@ -85,7 +85,7 @@ test('while a call runs the line says what it does, as the panel words its folde
 test('the page places the line in Focus view and opens the turn on a click', () => {
   /* Not while one subagent is shown, whose rows show alone (claude-subagent-only-rows.test.js). */
   assert.match(PAGE, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);/);
-  assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;\n(?:\s*\/\*[^\n]*\*\/\n\s*if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n)?\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
+  assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;\n(?:\s*\/\*[^\n]*\*\/\n\s*if \(out && LOOK === 'codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n)?\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
   assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(focusRunOf\.get\(e\.item\.id\)\)/, "an opened run's rows show");
   assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*let at = r\.bg;[\s\S]{0,200}if \(at\.previousElementSibling !== r\.el\) at\.before\(r\.el\);/, 'the line, the page\'s own rows under it and Run in background, in front of the run');
   assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'turning Focus view off clears the list of opened runs');

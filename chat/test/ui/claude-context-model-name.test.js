@@ -49,7 +49,7 @@ test('without an account the head names the model as before', () => {
 
 test('the page gives the dialog its model list', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
-  const at = src.indexOf("const usage = AGENT !== 'Codex' && CU ? CU.create({");
+  const at = src.indexOf("const usage = LOOK === 'panel' && CU ? CU.create({");
   assert.ok(at > 0, 'the page makes the dialog');
   assert.match(src.slice(at, src.indexOf('}) : null;', at)), /near: \(p\) => inFolder\(p\), models: \(\) => models\.list,/);
   const own = fs.readFileSync(path.join(__dirname, '../../media/context-usage.js'), 'utf8');

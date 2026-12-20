@@ -14,8 +14,8 @@
    mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
    label's colour at 12/13 of the chat's text and weight 500, its ends round. A high contrast theme draws no fill, a
    ring of the error text's colour around the word in that colour. */
-body:not([data-agent="Codex"]) .tool-head > .exit-code,
-body[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
+body[data-look="panel"] .tool-head > .exit-code,
+body[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   line-height: normal;
   font-weight: 500;
@@ -28,12 +28,12 @@ body[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
   background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);
   color: var(--ef-error-label);
 }
-body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code,
-body.vscode-light[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
+body.vscode-light[data-look="panel"] .tool-head > .exit-code,
+body.vscode-light[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code {
   background: color-mix(in srgb, var(--ef-error-mark) 15%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code,
-body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code {
+body.vscode-high-contrast[data-look="panel"] .tool-head > .exit-code,
+body.vscode-high-contrast[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code {
   background: none;
   padding-block: 1px;
   outline-color: var(--cc-error-text);
@@ -70,10 +70,10 @@ body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
    page the theme's link colour as claude-page-inks.css already lifts it for the page, so it is not lifted again here;
    on a Codex page, which that sheet leaves, the theme's link colour mixed half with the faint light that lifts a
    middling dark page, as the panel draws its links. */
-body.vscode-dark:not([data-agent="Codex"]) .tool-head {
+body.vscode-dark[data-look="panel"] .tool-head {
   --cm-link: var(--vscode-textLink-foreground);
 }
-body.vscode-dark[data-agent="Codex"] .tool-head {
+body.vscode-dark[data-look="codex"] .tool-head {
   --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), oklch(from var(--at-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / calc(alpha * 2));
 }
 body.vscode-dark[data-agent] .tool-head .tool-summary.file-link,
@@ -127,24 +127,24 @@ body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
    a space after the name, where the row's gap put it before. The space can end the line, so a description that does not
    fit on the name's line starts right under the name, and the description wraps between its words as the panel's does,
    rather than keep chat.css's one line, which ran past the row's end in a narrow page. */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
+body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: break-word;
   text-wrap: pretty;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary) {
+body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary) {
   display: inline;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-name {
+body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-name {
   margin-right: 3px;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty) {
+body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty) {
   margin-left: 0;
   white-space: normal;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before {
+body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before {
   white-space: normal;
 }
 

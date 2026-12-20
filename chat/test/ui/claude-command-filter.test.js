@@ -186,7 +186,7 @@ test('the field and the list in the menu: open, drawn, closed', () => {
 });
 
 test('the / button opens the filtered menu on a Claude Code or OpenCode page and leaves the box as it is', () => {
-  assert.match(PAGE, /CF = AGENT !== 'Codex' && NEW_LOOK && window\.ClaudeCommandFilter \? window\.ClaudeCommandFilter\.create\(/);
+  assert.match(PAGE, /CF = LOOK === 'panel' && NEW_LOOK && window\.ClaudeCommandFilter \? window\.ClaudeCommandFilter\.create\(/);
   const click = PAGE.slice(PAGE.indexOf("slashBtn.addEventListener('click'"), PAGE.indexOf("slashBtn.addEventListener('click'") + 900);
   assert.match(click, /if \(menu && menu\.filter\) \{ closeMenu\(\); return; \}/, 'pressed again it closes the menu');
   assert.match(click, /if \(CF && !input\.value\.startsWith\('\/'\)\) \{\s*CF\.open\(\);\s*filterMenu\(\);\s*CF\.focus\(\);\s*return;\s*\}/,
@@ -225,15 +225,15 @@ test('the field and its list are drawn as the panel\'s new look draws them', () 
     assert.ok(i >= 0, `a rule for ${sel}`);
     return CSS.slice(i, CSS.indexOf('}', i));
   };
-  const field = rule('body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter');
+  const field = rule('body[data-look="panel"] #menu[data-filter] > .menu-filter');
   for (const d of ['padding: 8px var(--keyline, 12px);', 'border-bottom: 1px solid var(--at-hairline);', 'background: transparent;', 'color: var(--cc-menu-strong);',
     'font: inherit;', 'line-height: calc(1em + 5px);', 'border-radius: 0;', 'margin: 0;']) assert.ok(field.includes(d), d);
-  assert.ok(rule('body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:is(:focus, :focus-visible)').includes('border-bottom-color: var(--cc-control-border);'));
-  assert.ok(rule('body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter::placeholder').includes('color: var(--cc-menu-quiet);'));
-  const hc = rule('body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter');
+  assert.ok(rule('body[data-look="panel"] #menu[data-filter] > .menu-filter:is(:focus, :focus-visible)').includes('border-bottom-color: var(--cc-control-border);'));
+  assert.ok(rule('body[data-look="panel"] #menu[data-filter] > .menu-filter::placeholder').includes('color: var(--cc-menu-quiet);'));
+  const hc = rule('body.vscode-high-contrast[data-look="panel"] #menu[data-filter] > .menu-filter');
   for (const d of ['margin: var(--inset, 5px) var(--inset, 5px) 4px;', 'padding: 4px 6px;', 'border: 1px solid var(--at-hairline-strong);', 'border-radius: 6px;']) assert.ok(hc.includes(d), d);
-  assert.ok(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"])').includes('border-color: var(--at-accent);'));
-  const list = rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list');
+  assert.ok(rule('body.vscode-high-contrast[data-look="panel"] #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"])').includes('border-color: var(--at-accent);'));
+  const list = rule('body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list');
   assert.ok(list.includes('overflow-y: auto;') && list.includes('padding: 4px 0 var(--inset, 5px);'));
   assert.ok(list.includes('background: inherit;'), 'the list has the menu\'s background, the colour its end fades are drawn in');
   /* The fades at the ends of the list (claude-menu-look.css) are on the list under the field, which is what scrolls.
@@ -247,11 +247,11 @@ test('the field and its list are drawn as the panel\'s new look draws them', () 
     assert.ok(sels.includes(`#menu[data-kind="slash"][data-filter] > .menu-list${end}`), `the ${end} fade on the list under the field`);
     assert.equal(sels.includes(`#menu[data-kind="slash"]${end}`), false, `no ${end} fade on the menu itself while it holds the field`);
   }
-  const box = rule('body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter]');
+  const box = rule('body[data-look="panel"] #menu[data-kind="slash"][data-filter]');
   assert.ok(box.includes('overflow: hidden;') && box.includes('padding: 0;') && box.includes('flex-direction: column;'));
-  const pressed = rule('body:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"]');
+  const pressed = rule('body[data-look="panel"] #tools #slashBtn[aria-expanded="true"]');
   assert.ok(pressed.includes('background: var(--cc-ghost-hover);') && pressed.includes('box-shadow: inset 0 0 0 1px var(--cc-fill-border);'));
-  assert.doesNotMatch(CSS, /body\[data-agent="Codex"\]/, 'a Codex page keeps its own');
+  assert.doesNotMatch(CSS, /body\[data-look="codex"\]/, 'a Codex page keeps its own');
 });
 
 test('the page loads the field before chat.js and its look after the sheets whose rules it replaces', () => {

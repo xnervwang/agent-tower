@@ -34,11 +34,11 @@ const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8')
 /* ---- the scrollbar ---- */
 
 test("on a Codex page the log's scrollbar track stops above the bottom bar", () => {
-  assert.equal(CH.trackFootRule(142), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }');
-  assert.equal(CH.trackFootRule(141.6), 'body[data-agent="Codex"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
-  assert.equal(CH.trackFootRule(-3), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  assert.equal(CH.trackFootRule(undefined), 'body[data-agent="Codex"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
-  assert.equal(CH.trackFootRule(5000), 'body[data-agent="Codex"] #log[data-cx-foot="2000"]::-webkit-scrollbar-track { margin-bottom: 2000px; }', 'at most 2000px');
+  assert.equal(CH.trackFootRule(142), 'body[data-look=\"codex\"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }');
+  assert.equal(CH.trackFootRule(141.6), 'body[data-look=\"codex\"] #log[data-cx-foot="142"]::-webkit-scrollbar-track { margin-bottom: 142px; }', 'whole pixels');
+  assert.equal(CH.trackFootRule(-3), 'body[data-look=\"codex\"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(undefined), 'body[data-look=\"codex\"] #log[data-cx-foot="0"]::-webkit-scrollbar-track { margin-bottom: 0px; }');
+  assert.equal(CH.trackFootRule(5000), 'body[data-look=\"codex\"] #log[data-cx-foot="2000"]::-webkit-scrollbar-track { margin-bottom: 2000px; }', 'at most 2000px');
   /* chat.css, shared by every page, lets the log run behind the bar and styles its scrollbar, which the track's margin
      needs. */
   assert.match(SHARED_CSS, /#log \{\n\s*flex: 1 1 auto;[\s\S]*?padding: 12px 35px var\(--float-h, var\(--fade\)\) var\(--page-side\);/);
@@ -49,7 +49,7 @@ test("on a Codex page the log's scrollbar track stops above the bottom bar", () 
 test('chat.js passes the bar\'s height to a Codex page each time it lays the bar out, and the page names its rule in one adopted style sheet written once', () => {
   assert.match(PAGE, /if \(log\.style\.paddingBottom !== h\) \{ log\.style\.paddingBottom = h; log\.style\.scrollPaddingBottom = h; \}\n\s*\/\*[^*]*\*\/\n\s*if \(CH\) CH\.trackFoot\(bottom\.offsetHeight\);/,
     'in floatH, beside the log\'s padding under its last row');
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
+  assert.match(PAGE, /const CH = LOOK === 'codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
   /* trackFoot run on a stand-in document. */
   const sheets = [];
   class Sheet { constructor() { this.text = ''; this.sets = 0; sheets.push(this); } replaceSync(t) { this.text = t; this.sets++; } }
@@ -358,7 +358,7 @@ test('answer() on a Codex page redraws its card as answered, which hides it when
     'at once on a Codex page, after 100 ms otherwise');
   /* fill: an answered request leaves no row once the host says so; on a Codex page, a request answered here goes at
      once if its call has a row. */
-  assert.match(PAGE, /if \(!decided && AGENT === 'Codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /if \(!decided && LOOK === 'codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
   /* codex-timeline.js: such a card is not marked open for its keys (cx-asking), nor shown over the next one. */
   const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(TL, /function paintPermission\(entry, item\) \{\n\s*const open = !item\.decision && !entry\.sent;\n[\s\S]*?entry\.el\.classList\.toggle\('cx-asking', open\);/);
@@ -504,8 +504,8 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.equal(CH.questionCovers({ el: { hidden: true } }), false, 'its card hidden');
   assert.match(body, /bottom\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
   assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again when a card is folded or opened with its button');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
 });
 
@@ -518,7 +518,7 @@ test('while an approval has the message box out of the page, its row keeps its l
   assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
     'out of the page, its width of 0 is not recorded');
   /* composer-fit.js, the narrow box's row. */
-  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
+  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.look === 'codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*boxWait = false;\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
   assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else \{ boxWait = true; later\(\); \} \}/,
     'while out of the page its width of 0 is not recorded; when it is back, the observer lays out what it missed at once, and a width it was never laid out at is laid out only with the page\'s root (composer-fit-frame.test.js)');

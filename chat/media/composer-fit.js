@@ -258,7 +258,7 @@
 
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
-  const whole = document.body.dataset.agent !== 'Codex';
+  const whole = document.body.dataset.look !== 'codex';
   /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
   const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
   const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
@@ -421,7 +421,7 @@
   /* The narrow box's rules are on: they put a break before the buttons' line. */
   const narrow = () => getComputedStyle(tools, '::before').content !== 'none';
   /* A Codex page keeps its own row in a wider box (codex-chrome.css). */
-  const squeezes = document.body.dataset.agent !== 'Codex';
+  const squeezes = document.body.dataset.look !== 'codex';
   const stageAt = (stage, squeeze) => {
     if (stage === 1) { if (tools.dataset.fit !== '1') tools.dataset.fit = '1'; } else if (tools.dataset.fit !== undefined) delete tools.dataset.fit;
     const v = stage === 1 ? squeeze.join(' ') : '';
@@ -674,7 +674,7 @@
      row is not fitted meanwhile: that would fit it to no room at all, and it would be drawn that way for a frame when
      the box returns. If the box comes back at the same width, the steps already taken are still right; a change it
      missed meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
-  const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
+  const outOfPage = () => !!document.body && document.body.dataset.look === 'codex' && composer.getClientRects().length === 0;
   let missed = false;
   /* Whether the row waits for the next animation frame to be fitted to a width only the box took (the box's observer,
      below). A change to its parts or the page's looks meanwhile waits for that fitting rather than fitting the row at

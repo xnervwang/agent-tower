@@ -405,7 +405,7 @@ test('a reply\'s time is at the end of the time line under its words, after the 
   p.paintTimeline();
   assert.equal(meta.children[meta.children.length - 1], t, 'and still last after call figures are added');
   /* In the time line's font size and colour. */
-  assert.match(CSS, /\nbody\[data-agent="Codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
+  assert.match(CSS, /\nbody\[data-look="codex"\] \.msg\.reply > \.meta > \.cx-reply-time \{\n\s*margin-left: 0\.5em;\n\s*font-size: inherit;\n\s*color: var\(--at-ink-read\);\n\}/);
 });
 
 test('a Codex page draws no separator of its own between messages far apart: the page\'s date line goes where the day changes', () => {

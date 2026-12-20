@@ -123,5 +123,5 @@ test('a failed Read says Failed, its OUT label for a screen reader, the edge of 
   assert.ok(classes.has('ef-failed'));
   assert.equal(diffBox.hidden, false);
   assert.match(CSS, /\.tool\.ef-failed:not\(\.ef-with-input\) \.tool-out > \.tool-row-label \{\n\s*position: absolute;/);
-  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.tool\.ef-failed > \.tool-body,/);
+  assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] \.tool\.ef-failed > \.tool-body,/);
 });

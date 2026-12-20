@@ -73,7 +73,7 @@ function card(agent = 'Claude Code') {
   log.append(entry.el);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `${PAGER}\nreturn pageQuestions;`)(
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
     mk, (node, text) => { node.textContent = text; }, (fn) => { timers.push(fn); return timers.length; }, () => {}, agent);
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;

@@ -21,7 +21,7 @@ const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-open-diff.css'), 'utf8');
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const T = 1700000000000;
 
 /* Each rule of a sheet: its selectors, one string each, and its declarations as a map; the rules inside an @media or

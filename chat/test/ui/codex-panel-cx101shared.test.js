@@ -81,13 +81,13 @@ test("the Claude Code and OpenCode pages have the panel's header, whose title is
 });
 
 test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from the page's sides", () => {
-  assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no header rule excludes a Codex page');
+  assert.doesNotMatch(HEAD_CSS, /\[data-look="panel"\]/, 'no header rule excludes a Codex page');
   /* Review changes is a button only a Claude Code page has (claude-extras.js), and it has rules of its own as well. */
   const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
   assert.equal(sels.length, 12, "the rules for the header's box and buttons, all set on the body");
-  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as :not([data-agent="Codex"])`);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings icons are the same size as the drawn marks");
+  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as [data-look="panel"]`);
+  assert.match(rule(CSS, 'body[data-look="codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/);
+  assert.match(rule(CSS, 'body[data-look="codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings icons are the same size as the drawn marks");
 });
 
 /* A stand-in page with the elements codex-chrome.js create() needs. Its header is the one src/ui/chat-panel.js writes
@@ -228,7 +228,7 @@ function marker(agent, rows, bodyClasses = []) {
   const bodyEl = el('body', bodyClasses.join(' '));
   const document = { body: bodyEl };
   const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
-    `${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set(), logRows(log));
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set(), logRows(log));
   return fn;
 }
 const reply = (id) => { const r = el('div', 'msg reply tl'); r.dataset.id = id; r.append(el('div', 'reply-acts')); return r; };
@@ -242,11 +242,11 @@ test('a Codex page shows the reply actions at rest only under the last reply, as
   assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page does not reserve the panel\'s space under the replies (claude-reply-room.css)');
   const css = rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act');
   assert.match(css, /opacity: 0;/, 'hidden at rest on every page');
-  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.match(shown, /^\nbody\[data-agent="Codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
+  const shown = CSS.slice(CSS.indexOf('\nbody[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.match(shown, /^\nbody\[data-look="codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]\[data-look="panel"\] \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
     'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
-  assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
+  assert.match(rule(CSS, 'body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
 });
 
 test('on a Claude Code or OpenCode page markLines marks the last reply and the space under the other replies', () => {
@@ -292,7 +292,7 @@ function drawer(agent) {
   const inFolderLine = PAGE.slice(PAGE.indexOf('  const inFolder = '), PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ')) + 1);
   const draw = slice('  function diffCell(', '\n  }\n  function changeLabel(').replace(/\n {2}function changeLabel\($/, '');
   const document = { body: { dataset: { cwd: WS } }, createTextNode: (t) => ({ textContent: String(t), parent: null, remove() { this.parent = null; } }) };
-  return new Function('document', 'el', 'AGENT', `${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent);
+  return new Function('document', 'el', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent);
 }
 const patch = () => vm.changeOf(...(({ name, input }) => [name, input])(toolCallOf({ type: 'fileChange', id: 'p1', status: 'completed', changes: [
   { path: `${WS}/NOTES.md`, kind: { type: 'update' }, diff: '@@ -5,2 +5,3 @@\n-Keep one statement per file.\n+Keep one statement per file, named by month.\n+Name it by month.\n context\n' },
@@ -364,7 +364,7 @@ function lockPage(agent) {
   const sent = [];
   const api = { postMessage: (m) => sent.push(m) };
   const fns = new Function('document', 'window', 'el', 'icon', 'api', '$', 'form', 'AGENT', 'placeholder',
-    `${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {});
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {});
   return { ...fns, body, middle, dock, form, where, sent };
 }
 const HELD = 'This is open in another app\nClose it there to continue here.';
@@ -393,8 +393,8 @@ test("a Codex conversation open in another app shows its notice in place of the 
   p.releaseReadOnly();
   assert.equal(p.body.classList.contains('cx-held-box'), false, 'gone once the conversation opens here');
   assert.equal(p.dock.children.length, 2);
-  for (const sel of ['body[data-agent="Codex"].cx-held-box #composer,', 'body[data-agent="Codex"].cx-held-box #dock > .cx-where,']) assert.ok(CSS.includes(`\n${sel}\n`), sel);
-  const box = rule(CSS, 'body[data-agent="Codex"] .held-bar.held-box');
+  for (const sel of ['body[data-look="codex"].cx-held-box #composer,', 'body[data-look="codex"].cx-held-box #dock > .cx-where,']) assert.ok(CSS.includes(`\n${sel}\n`), sel);
+  const box = rule(CSS, 'body[data-look="codex"] .held-bar.held-box');
   assert.match(box, /padding: 16px 12px 16px 20px;/);
   assert.match(box, /border: 1px solid var\(--at-hairline-strong\);\n {2}border-radius: 24px;/);
 });

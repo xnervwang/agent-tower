@@ -50,7 +50,7 @@ module.exports = async ({ eq, root }) => {
   const start = page.indexOf('  function fillTurnError(entry, item) {');
   const body = start >= 0 ? page.slice(start, page.indexOf('\n  }\n', start)) : '';
   eq([
-    /ways\.append\(copy\);\s+if \(AGENT !== 'Codex'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again\);/.test(body),
+    /ways\.append\(copy\);\s+if \(LOOK === 'panel'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again\);/.test(body),
     /if \(entry\.markBtn\) paintMark\(entry, item\);/.test(body),
     /function paintMark\(host, item = host\.item\) \{\s+const on = marked\.has\(item\.id\);/.test(page),
   ], [true, true, true],
@@ -76,17 +76,17 @@ module.exports = async ({ eq, root }) => {
   };
   const gaps = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   eq([
-    rule(gaps, 'body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy'),
-    rule(gaps, 'body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-bookmark'),
-    rule(gaps, 'body:not([data-agent="Codex"]) .turn-error .error-bookmark > .codicon'),
-    rule(gaps, 'body:not([data-agent="Codex"]) .turn-error.tl .error-ways').gap,
+    rule(gaps, 'body[data-look="panel"] .turn-error.tl .error-ways > .error-copy'),
+    rule(gaps, 'body[data-look="panel"] .turn-error.tl .error-ways > .error-bookmark'),
+    rule(gaps, 'body[data-look="panel"] .turn-error .error-bookmark > .codicon'),
+    rule(gaps, 'body[data-look="panel"] .turn-error.tl .error-ways').gap,
   ], [{ 'box-sizing': 'border-box', width: '24px', height: '24px' }, { 'box-sizing': 'border-box', width: '24px', height: '24px', 'margin-left': '-4px' },
     { 'font-size': '16px' }, '4px'],
   'Copy and Bookmark are 24px square side by side with no gap, Bookmark\'s icon 16px, and Try again 4px after them');
   const chat = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8');
   eq([
-    rule(chat, 'body:not([data-agent="Codex"]) .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark)'),
-    rule(chat, 'body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),\nbody:not([data-agent="Codex"]) .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark)'),
+    rule(chat, 'body[data-look="panel"] .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark)'),
+    rule(chat, 'body[data-look="panel"] .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),\nbody[data-look="panel"] .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark)'),
   ], [{ opacity: '0' }, { opacity: '1' }],
   'under an earlier failed row Copy and Bookmark show with the pointer or the focus on it, or once it is bookmarked');
 };

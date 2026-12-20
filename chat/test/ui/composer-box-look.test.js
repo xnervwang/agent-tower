@@ -107,14 +107,14 @@ test("while the focus is in it the edge is the mode's colour: by default the pag
 });
 
 test("on a Claude Code or OpenCode page the edge follows the mode as the panel's does: the text colour with edits accepted, the accent in plan mode, a red with permissions bypassed", () => {
-  const accept = only(`body:not([data-agent="Codex"]) #composer:has(#mode ${ACCEPT})`);
+  const accept = only(`body[data-look="panel"] #composer:has(#mode ${ACCEPT})`);
   assert.equal(value(accept, '--box-mode'), 'var(--cc-primary)');
-  const plan = only(`body:not([data-agent="Codex"]) #composer:has(#mode ${PLAN})`);
+  const plan = only(`body[data-look="panel"] #composer:has(#mode ${PLAN})`);
   assert.equal(value(plan, '--box-mode'), 'var(--at-accent)');
   assert.equal(value(plan, '--box-at-rest'), 'color-mix(in srgb, var(--box-mode) 30%, var(--box-raised))', 'its edge at rest a third of the way to the accent');
-  const bypass = only(`body:not([data-agent="Codex"]) #composer:has(#mode ${BYPASS})`);
+  const bypass = only(`body[data-look="panel"] #composer:has(#mode ${BYPASS})`);
   assert.equal(value(bypass, '--box-mode'), 'oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)))');
-  assert.ok(!ALL.some(([s]) => /data-agent="Codex"\][^,]*#composer:has\(#mode/.test(s) && !/:not\(\[data-agent="Codex"\]\)/.test(s)), 'a Codex page has modes of its own');
+  assert.ok(!ALL.some(([s]) => /data-look="(?:codex|panel)"\][^,]*#composer:has\(#mode/.test(s) && !/\[data-look="panel"\]/.test(s)), 'a Codex page has modes of its own');
 });
 
 test("the red of a bypassed mode is the panel's error mark, worked out from the theme's error colour in each kind of theme", () => {
@@ -132,6 +132,6 @@ test('in high contrast the edge at rest is the contrast border, and the focused 
   const ring = only('body.vscode-high-contrast #composer:focus-within');
   assert.equal(value(ring, 'outline'), '2px solid var(--box-mode)');
   assert.equal(value(ring, 'outline-offset'), '-1px');
-  assert.equal(value(only(`body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode ${ACCEPT})`), '--box-mode'), 'var(--at-accent)', 'edits accepted: the focus colour');
-  assert.equal(value(only(`body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode ${PLAN})`), '--box-at-rest'), 'var(--at-hairline-strong)', 'plan mode: the contrast border at rest');
+  assert.equal(value(only(`body.vscode-high-contrast[data-look="panel"] #composer:has(#mode ${ACCEPT})`), '--box-mode'), 'var(--at-accent)', 'edits accepted: the focus colour');
+  assert.equal(value(only(`body.vscode-high-contrast[data-look="panel"] #composer:has(#mode ${PLAN})`), '--box-at-rest'), 'var(--at-hairline-strong)', 'plan mode: the contrast border at rest');
 });

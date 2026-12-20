@@ -190,7 +190,7 @@ test('a short command, or one of three short lines, is left as it was, and a fol
 });
 
 test('chat.js folds a shell call\'s command on a Claude Code or OpenCode page after writing it, and a folded box opens the command', () => {
-  assert.match(PAGE, /const CFD = AGENT !== 'Codex' && window\.ClaudeCommandFold \? window\.ClaudeCommandFold : null;/);
+  assert.match(PAGE, /const CFD = LOOK === 'panel' && window\.ClaudeCommandFold \? window\.ClaudeCommandFold : null;/);
   const sw = PAGE.indexOf("if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');");
   const fold = PAGE.indexOf("if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });");
   assert.ok(sw > 0 && fold > sw, 'after the command is written');
@@ -231,24 +231,24 @@ test('the host opens a shell call\'s command alone, in a tab labelled Command', 
 });
 
 test('the folded command and the row under it take the Claude Code panel\'s look', () => {
-  const pre = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds pre');
+  const pre = rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-folds pre');
   for (const d of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: calc(var(--rows, 4) + var(--spare, 0));',
     'line-clamp: calc(var(--rows, 4) + var(--spare, 0));', 'max-height: none;', 'overflow: hidden;']) assert.ok(pre.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds'), /flex-wrap: wrap;/);
-  const foot = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot');
+  assert.match(rule('body[data-look="panel"] .tool.cc-shell .tool-in.cmd-folds'), /flex-wrap: wrap;/);
+  const foot = rule('body[data-look="panel"] .tool.cc-shell .tool-in > .cmd-foot');
   for (const d of ['display: flex;', 'flex: 0 0 100%;', 'align-items: baseline;', 'column-gap: 10px;', 'row-gap: 8px;', 'margin-top: 3px;',
     'padding: 0 4px 0 calc(4px + 2ch);', 'color: var(--cc-quiet, var(--at-ink-quiet));', 'font-family: var(--mono);', 'font-size: var(--small);',
     'line-height: 1.5;', 'white-space: nowrap;', 'user-select: none;']) assert.ok(foot.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
-  const more = rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more');
+  assert.match(rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
+  const more = rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > .cmd-more');
   for (const d of ['margin: -4px 0 -4px -8px;', 'padding: 3px 5px 3px 7px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: transparent;']) assert.ok(more.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more::after'), /content: '\\eab4';\s*margin: 0 1px 0 3px;[\s\S]*font-size: 12px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more.cmd-less::after'), /content: '\\eab7';/);
-  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more:hover'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/);
-  const open = rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open');
+  assert.match(rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > .cmd-more::after'), /content: '\\eab4';\s*margin: 0 1px 0 3px;[\s\S]*font-size: 12px;/);
+  assert.match(rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > .cmd-more.cmd-less::after'), /content: '\\eab7';/);
+  assert.match(rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > .cmd-more:hover'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/);
+  const open = rule('body[data-look="panel"] :is(.cmd-foot, .cmd-mid) > .cmd-open');
   for (const d of ['order: 1;', 'margin: 0 0 0 auto;', 'text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);', 'text-underline-offset: 2px;']) assert.ok(open.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /text-decoration-color: currentColor;/);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-more'), /text-decoration: underline;/);
+  assert.match(rule('body[data-look="panel"].vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /text-decoration-color: currentColor;/);
+  assert.match(rule('body[data-look="panel"].vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-more'), /text-decoration: underline;/);
 });
 
 test('the page loads the module before chat.js and its sheet after the sheets whose rules for the box it replaces', () => {

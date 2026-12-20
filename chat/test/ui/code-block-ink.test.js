@@ -35,7 +35,7 @@ function pageFor(agent) {
   const code = take(/\n {2}let blockKinds = null;\n {2}function codeHtml\(str, lang\) \{\n[\s\S]*?\n {2}\}\n/, 'codeHtml');
   const cd = take(/\n {2}const CD = [^\n]+;\n/, 'CD');
   const kinds = take(/\n {2}if \(CD\) blockKinds = [^\n]+;\n/, 'the line that sets blockKinds');
-  const ctx = { AGENT: agent, window: { ClaudeCardDiff: CD }, HL: hl, P, asked: 0 };
+  const ctx = { AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', window: { ClaudeCardDiff: CD }, HL: hl, P, asked: 0 };
   ctx.themeColors = () => { ctx.asked++; };
   const codeHtml = vmod.runInNewContext(`(() => {${cache}${code}${cd}${kinds}return codeHtml; })()`, ctx);
   return { codeHtml, asked: () => ctx.asked };
@@ -101,7 +101,7 @@ test("in a terminal session, and in a shell block that starts at a prompt, only 
 });
 
 test('the page sets the kinds on every page but Codex\'s, with no other condition', () => {
-  assert.match(PAGE, /\n {2}const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;\n/);
+  assert.match(PAGE, /\n {2}const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;\n/);
   assert.match(PAGE, /\n {2}if \(CD\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};\n/);
   assert.doesNotMatch(PAGE, /blockKinds = [^\n]*AGENT/, 'no agent named where the kinds are set');
 });
@@ -127,7 +127,7 @@ function ruleBody(css, sel) {
 }
 
 test("a code block's plain text is the editor's text colour on every page but Codex's, over chat.css's", () => {
-  const SEL = 'body:not([data-agent="Codex"]) .md pre code';
+  const SEL = 'body[data-look="panel"] .md pre code';
   assert.equal(ruleBody(CSS, SEL), 'color: var(--cc-code-foreground);');
   assert.match(CSS, /\nbody \{\n {2}--cc-code-foreground: var\(--vscode-editor-foreground\);\n/, "the plain text's colour is the editor's text colour");
   assert.doesNotMatch(CSS, /\nbody\.vscode-[^{]*\{[^}]*--cc-code-foreground:/, 'in every kind of theme');

@@ -131,21 +131,21 @@ test("an MCP server's form and link: their answers side by side, and the card go
   const fill = EXTRAS.slice(EXTRAS.indexOf('function fillMcp('), EXTRAS.indexOf('function fillMcp(') + 400);
   assert.match(fill, /entry\.el\.classList\.add\('cl-mcp-card'\);\s*entry\.el\.classList\.toggle\('settled', settled\);\s*entry\.el\.hidden = settled;/);
   const rule = (sel) => { const i = EXTRAS_CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return EXTRAS_CSS.slice(i, EXTRAS_CSS.indexOf('}', i)); };
-  const row = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions');
+  const row = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions');
   for (const d of ['flex-direction: row;', 'flex-wrap: wrap;', 'gap: 8px;', 'margin-top: 2px;', 'padding: 6px 0 11px;']) assert.ok(row.includes(d), d);
-  const button = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button');
+  const button = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button');
   for (const d of ['flex: none;', 'width: auto;', 'min-width: 7em;', 'min-height: 28px;', 'padding: 4px 12px;', 'border: 1px solid var(--at-hairline-strong);', 'border-radius: 4px;',
     'background: var(--at-fill-control);', 'color: var(--at-fg);', 'line-height: normal;']) assert.ok(button.includes(d), d);
-  const first = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
+  const first = rule('body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
   for (const d of ['border-color: var(--cc-main-button-border);', 'background: var(--at-main-button-fill);', 'color: var(--at-main-button-text);']) assert.ok(first.includes(d), d);
-  assert.ok(rule('body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
+  assert.ok(rule('body.vscode-light[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
     "in a light theme the other buttons sit on the card's raised ground");
   /* The card has a class of its own because ".cl-mcp" is the group of MCP servers in the list of what loaded. */
   assert.doesNotMatch(EXTRAS, /classList\.add\('cl-mcp'\)/);
 });
 
 test("a plan's second answer keeps 4px at its right end, as a request's second answer does", () => {
-  assert.match(LOOK, /body\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
+  assert.match(LOOK, /body\[data-agent="Claude Code"\]\[data-look="panel"\] \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
 });
 
 test('claude-search-card.js and .css hold no invisible or direction-changing characters', () => {

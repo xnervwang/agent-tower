@@ -11,7 +11,7 @@
    in, where a second line of an MCP tool's question starts too, as the panel's new look sets them. The fold button
    inside it is placed in the card, so the title is not positioned: the dot floats in those 14px at the start of the
    first line, centred on it, where the panel places it, and takes no room from the lines. */
-body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
+body[data-look="panel"] .permission.folded:not(.settled) > .perm-title {
   padding-top: 4px;
   padding-bottom: 0;
   padding-left: 14px;
@@ -22,11 +22,11 @@ body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
 /* What the title names runs on in its one line, cut by the ellipsis where the line ends: the panel sets a tool's name
    apart as a block of balanced lines only while the card is open, and a file's name never (claude-look.css .perm-title
    .tool-name). */
-body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title .tool-name {
+body[data-look="panel"] .permission.folded:not(.settled) > .perm-title .tool-name {
   display: inline;
   text-wrap: inherit;
 }
-body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::before {
+body[data-look="panel"] .permission.folded:not(.settled) > .perm-title::before {
   content: '';
   float: left;
   width: 6px;
@@ -36,7 +36,7 @@ body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::b
   background: var(--cc-waiting-mark);
 }
 /* A folded question's card keeps the row of its headers, whose items are centred on it: the dot is the first of them. */
-body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
+body[data-look="panel"] .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
   content: '';
   flex: none;
   width: 6px;
@@ -47,8 +47,8 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head:
 }
 /* With forced colours the dot keeps its fill, in the text colour. */
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::before,
-  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
+  body[data-look="panel"] .permission.folded:not(.settled) > .perm-title::before,
+  body[data-look="panel"] .question.cc-ask.cc-tabs.q-folded > .q-card-head::before {
     forced-color-adjust: none;
     background: CanvasText;
   }

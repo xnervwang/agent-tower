@@ -158,7 +158,7 @@ test('the range is in the panel\'s quiet ink at its secondary size, and the line
   assert.match(rule[1], /font-weight: 400;/);
   assert.match(rule[1], /color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(rule[1], /white-space: pre;/, 'its space before it kept, in a row whose name and file\'s name are a box of their own too');
-  const state = /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-state \{([^}]*)\}/.exec(ROW_LOOK);
+  const state = /body\[data-look="panel"\] \.tool-head > \.tool-state \{([^}]*)\}/.exec(ROW_LOOK);
   assert.ok(state && /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/.test(state[1]) && /font-variant-numeric: tabular-nums;/.test(state[1])
     && /color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/.test(state[1]), 'the state words: the secondary size, figures of one width, the quiet ink');
 });

@@ -11,7 +11,7 @@
    in from each end; the knob and the fill slide there. The marks under the fill are in the button's text colour, the
    others in the menu's quiet ink. A Codex page keeps Codex's buttons (codex-chrome.css). The sheet comes after chat.css
    and claude-look.css, whose rules for the steps it replaces. */
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
+body[data-look="panel"] .model-effort-steps[role="slider"] {
   --track-width: 76px;
   --track-height: 18px;
   --thumb-size: 14px;
@@ -30,7 +30,7 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
   background: var(--at-hairline-strong);
   box-shadow: inset 0 0 0 1px var(--effort-edge);
 }
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill {
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-fill {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -40,8 +40,8 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill
   background: var(--effort-fill);
   transition: width .15s;
 }
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step,
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step,
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
   position: absolute;
   top: 50%;
   left: calc(var(--thumb-inset) + var(--notch-at, 0) * var(--travel) + var(--thumb-size) / 2);
@@ -54,13 +54,13 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step
   transform: translate(-50%, -50%);
   background: color-mix(in srgb, var(--cc-menu-quiet) 40%, transparent);
 }
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step::after {
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step::after {
   content: none;
 }
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step[data-passed] {
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step[data-passed] {
   background: color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent);
 }
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-thumb {
+body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-thumb {
   position: absolute;
   top: var(--thumb-inset);
   left: calc(var(--thumb-inset) + var(--effort-at, 0) * var(--travel));
@@ -73,7 +73,7 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-thum
 }
 /* With the keys on it, a ring of the theme's accent 1px outside it (2px in a high contrast theme), as the panel draws
    one round a button. */
-body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:focus-visible {
+body[data-look="panel"] .model-effort-steps[role="slider"]:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: 1px;
 }
@@ -81,22 +81,22 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:focus-visible 
 /* In a high contrast theme the track is not filled but framed in the contrast border, the fill is the theme's colour
    for an active option, the marks are in the contrast border and those under the fill in the page's colour; while the
    slider has the keys the model in use is framed too. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
+body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"] {
   --effort-fill: var(--vscode-inputOption-activeBorder, var(--at-accent));
   --effort-edge: var(--vscode-contrastBorder);
   background: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step,
-body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
+body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step,
+body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step:is(:hover, .current, .filled, :first-child) {
   background: var(--vscode-contrastBorder);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-step[data-passed] {
+body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"] > .effort-step[data-passed] {
   background: var(--at-bg);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:focus-visible {
+body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"]:focus-visible {
   outline-width: 2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active {
+body.vscode-high-contrast[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active {
   outline: 1px solid var(--vscode-contrastBorder);
   outline-offset: -1px;
 }
@@ -106,17 +106,17 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort
    fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection
    colour. */
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]:not(:focus-visible) {
+  body[data-look="panel"] .model-effort-steps[role="slider"]:not(:focus-visible) {
     outline: 1px solid CanvasText !important;
     outline-offset: -1px !important;
   }
-  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > :is(.effort-step, .effort-thumb) {
+  body[data-look="panel"] .model-effort-steps[role="slider"] > :is(.effort-step, .effort-thumb) {
     background: CanvasText !important;
   }
-  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill {
+  body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-fill {
     background: Highlight !important;
   }
-  body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] > .effort-fill ~ .effort-thumb {
+  body[data-look="panel"] .model-effort-steps[role="slider"] > .effort-fill ~ .effort-thumb {
     outline: 1px solid Highlight;
     background: HighlightText !important;
   }

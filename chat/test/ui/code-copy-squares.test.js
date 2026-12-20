@@ -62,10 +62,10 @@ test('the square behind shows from the front one\'s right side across and down t
 });
 
 test('a code block\'s copy button draws it on a Claude Code or OpenCode page and keeps Codex\'s icon on a Codex page', () => {
-  assert.match(body('codeCopyIcon'), /return AGENT === 'Codex' \? icon\('copy'\) : copySquares\(\);/);
+  assert.match(body('codeCopyIcon'), /return LOOK === 'codex' \? icon\('copy'\) : copySquares\(\);/);
   assert.match(PAGE, /const btn = el\('button', 'copy'\);[\s\S]{0,200}btn\.appendChild\(codeCopyIcon\(\)\);/);
   assert.match(PAGE, /copy\.replaceChildren\(icon\('check'\)\);[\s\S]{0,120}copy\.replaceChildren\(codeCopyIcon\(\)\); copy\.title = 'Copy code';/,
     'back to the same icon after the tick');
   assert.ok(!PAGE.includes("btn.appendChild(icon('copy'));\n      wrap.appendChild(btn);"));
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.code > \.copy > \.copy-squares \{\n\s*flex: none;/);
+  assert.match(CSS, /body\[data-look="panel"\] \.code > \.copy > \.copy-squares \{\n\s*flex: none;/);
 });

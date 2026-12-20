@@ -104,7 +104,7 @@ test('the goal bar is the row over Work locally, the two one panel over the mess
 
 test('on a Codex page a command of the agent\'s own picked from the / menu is sent at once, as Claude Code\'s panel sends it', () => {
   const pick = body('accept');
-  assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(AGENT === 'Codex' \|\| /);
+  assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(LOOK === 'codex' \|\| /);
   assert.match(pick, /if \(sendsPick\) \{\n\s*const rest = \(input\.value\.slice\(0, menu\.token\.start\) \+ input\.value\.slice\(menu\.token\.end\)\.replace\(\/\^ \/, ''\)\)\.trim\(\);\n\s*closeMenu\(\);\n\s*sendPicked\(`\/\$\{it\.name\}`, rest, AGENT === 'Claude Code'\);/);
   assert.match(body('sendPicked'), /input\.value = command;\n\s*submit\(\);/);
   assert.ok(pick.indexOf('const sendsPick') < pick.indexOf("r = C.insertToken(input.value, menu.token, `/${it.name}`)"), 'before the command would be put in the box');
@@ -112,7 +112,7 @@ test('on a Codex page a command of the agent\'s own picked from the / menu is se
 });
 
 test('an MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel shows an MCP call\'s', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
+  assert.match(PAGE, /if \(LOOK === 'codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
 });
 
 test('messages that could not be read are a warning line at the top of the log, as the Claude Code panel says it, with Retry after the words', () => {

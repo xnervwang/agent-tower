@@ -61,9 +61,9 @@ const RULES = rulesOf(CSS);
 const CHAT_RULES = rulesOf(CHAT_CSS);
 /* What the rules for `selector` set, the later over the earlier. */
 const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-const HCD = 'body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
+const HCD = 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"]';
 const ANSWER = '.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
 
 test('in a dark high contrast theme an Edit\'s −N is in the panel\'s error ink; a light one keeps the deleted colour mixed into the text colour', () => {
@@ -93,7 +93,7 @@ test('in a high contrast theme the answers are 2px apart and 5px over and under 
   assert.deepEqual([a['--q-mark'], a['padding-block']], ['max(18px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px))', '5px']);
   assert.equal(of(`${HC} ${ANSWER} + .q-option`)['margin-top'], '2px');
   assert.equal(of(`${HC} ${ANSWER} > input:not(.q-other):not(:checked)`)['border-color'], 'var(--cc-control-border)');
-  assert.equal(of('body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-control-border'], 'var(--vscode-contrastBorder)');
+  assert.equal(of('body.vscode-high-contrast[data-look="panel"]')['--cc-control-border'], 'var(--vscode-contrastBorder)');
   /* Picked, the button is the main button: its edge, filled with its colour, a dot of its words' colour 40% across;
      on a dark high contrast theme's card the text colour with the page's colour for its words. */
   const on = of(`${ANSWER} > input[type="radio"]:checked`, CHAT_RULES);
@@ -120,7 +120,7 @@ test('the answer with the focus is ringed, not its round button: 1px of the quie
 test('none of these rules applies to a Codex page except the error text colour on its request card, for the counts and the change\'s red', () => {
   const mine = RULES.filter((r) => /vscode-high-contrast/.test(r.selector) && /\.cc-place-item|\.q-option|--cc-error/.test(r.selector + JSON.stringify(r.decl)));
   assert.ok(mine.length >= 5);
-  for (const r of mine) assert.match(r.selector, /:not\(\[data-agent="Codex"\]\)|^body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\)\[data-agent="Codex"\] \.permission$/, r.selector);
+  for (const r of mine) assert.match(r.selector, /\[data-look="panel"\]|^body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\)\[data-look="codex"\] \.permission$/, r.selector);
 });
 
 /* ---------- the focus going on to the next question (pageQuestions, run over fake elements) ---------- */

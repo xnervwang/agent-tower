@@ -92,8 +92,8 @@ function specificity(sel) {
 }
 const above = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const STATUS = '.cl-cover > .cl-status-box:not(.cl-mcp-box)';
 const STATUS_BOX = '.cl-cover > .cl-dialog-box.cl-status-box:not(.cl-mcp-box)';
 const SANDBOX = '.cl-cover > .cl-dialog-box.cl-sandbox-box';
@@ -180,7 +180,7 @@ test('how far a key scrolls what is in a dialog that scrolls inside, as the pane
 
 test('the Codex page, Status\'s MCP servers page and the other dialogs keep their rules', () => {
   for (const r of RULES.filter((x) => /cl-sandbox-box/.test(x.selector))) {
-    assert.ok(/^body(\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\) /.test(r.selector), `not on a Codex page: ${r.selector}`);
+    assert.ok(/^body(\.vscode-high-contrast)?\[data-look="panel"\] /.test(r.selector), `not on a Codex page: ${r.selector}`);
     assert.ok(r.selector.includes(` ${SANDBOX}`) && !/cl-status-box|cl-mcp-box/.test(r.selector), `on the Sandbox box alone: ${r.selector}`);
   }
   assert.equal(of('.cl-dialog-box', SHARED).overflow, 'hidden', 'no dialog box scrolls itself');

@@ -32,10 +32,10 @@ test("a code block's copy leaves out the line break at its end, as the Claude Co
 });
 
 test("on Codex's page a code block's copy leaves out only the line break that ends it, as Codex takes a block's code", () => {
-  assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python', 'Codex'), 'x = 1\nprint(x)');
-  assert.equal(P.codeCopyText('total 0\n\n', '', 'Codex'), 'total 0\n');
-  assert.equal(P.codeCopyText('a  \n', '', 'Codex'), 'a  ');
-  assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff', 'Codex'), '-a\n+b');
+  assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python', 'codex'), 'x = 1\nprint(x)');
+  assert.equal(P.codeCopyText('total 0\n\n', '', 'codex'), 'total 0\n');
+  assert.equal(P.codeCopyText('a  \n', '', 'codex'), 'a  ');
+  assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff', 'codex'), '-a\n+b');
   for (const agent of ['Claude Code', 'OpenCode']) assert.equal(P.codeCopyText('total 0\n\n', '', agent), 'total 0', agent);
 });
 
@@ -52,7 +52,7 @@ test('a diff or a patch is copied whole, by its language or its first lines', ()
 });
 
 test("the copy button posts the block's text through codeCopyText, with its <code>'s class", () => {
-  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', AGENT\) : '' \}\);/);
+  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', LOOK\) : '' \}\);/);
 });
 
 test("an image at a web address is a link whose hover says it is not loaded here, on every page", () => {

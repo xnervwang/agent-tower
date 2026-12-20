@@ -60,7 +60,7 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' 
   const box = node('textarea', { value: '' });
   const log = node('div');
   const frames = [];
-  const env = { AGENT: agent, document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
+  const env = { AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxShownField, cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
@@ -90,9 +90,9 @@ test("Enter on a Codex question with no answer picked chooses its first answer, 
 });
 
 test("chat.js answers a Codex question with its first answer on Enter from the card, the log or the page, and from the empty message box", () => {
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     'the question shown has its first answer picked before Enter goes on, even with another question answered');
-  assert.match(PAGE, /const asked = AGENT === 'Codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(cxPickFirst\(asked, null\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
+  assert.match(PAGE, /const asked = LOOK === 'codex' && !waiting && !String\(input\.value \|\| ''\)\.trim\(\) && !\(menu && menu\.items\.length\) \? dockedAsk\(\) : null;\n\s*if \(asked && !asked\.askFolded && \(cxPickFirst\(asked, null\) \|\| asked\.form\.querySelector\('input:checked'\)\)\) \{ e\.preventDefault\(\); answerAsk\(asked, true\); return; \}/,
     'the empty box\'s Enter, after an approval\'s');
 });
 
@@ -153,7 +153,7 @@ test("a file's row keeps the file's name whole: its folder gives up its room fir
 /* ---- Full access ---- */
 
 test("Shift+Tab's change to Full access asks in the page's own dialog, as the approval menu's does, and gives the box the focus back", () => {
-  assert.match(PAGE, /else (?:\{\n\s*)?api\.postMessage\(\{ type: 'setOption', id, value: sel\.value, \.\.\.\(id === 'mode' && AGENT === 'Codex' && CH \? \{ inPage: true \} : \{\}\) \}\);/);
+  assert.match(PAGE, /else (?:\{\n\s*)?api\.postMessage\(\{ type: 'setOption', id, value: sel\.value, \.\.\.\(id === 'mode' && LOOK === 'codex' && CH \? \{ inPage: true \} : \{\}\) \}\);/);
   const body = CHROME.slice(CHROME.indexOf('    function askFullAccess(m) {'));
   assert.match(body, /const from = document\.activeElement;\n\s*const fromBox = !!from && from\.id === 'input';/);
   assert.match(body, /api\.postMessage\(\{ type: 'fullAccessAnswer', id, ok: yes === true \}\);\n\s*if \(fromBox && from\.isConnected\) from\.focus\(\);\n\s*else if \(!yes && modeBtn && modeBtn\.isConnected\) modeBtn\.focus\(\);/);

@@ -209,13 +209,13 @@ test('what a subagent sends while it runs is the subagent\'s message without its
 
 test("on a Codex page the hover of a conversation's name, a supervisor's included, is Codex's Open this conversation", () => {
   const peer = { sourceId: 'codex', sessionId: CX };
-  assert.deepEqual([P.speakerTip('en', peer, false, 'Codex'), P.speakerTip('en', peer, true, 'Codex'), P.speakerTip('zh', peer, true, 'Codex'), P.speakerTip('zh-tw', peer, false, 'Codex')],
+  assert.deepEqual([P.speakerTip('en', peer, false, 'codex'), P.speakerTip('en', peer, true, 'codex'), P.speakerTip('zh', peer, true, 'codex'), P.speakerTip('zh-tw', peer, false, 'codex')],
     ['Open this conversation', 'Open this conversation', '打开这个对话', '打開這個對話']);
-  assert.equal(P.speakerTip('en', peer, false, 'Claude Code'), "Click to open the sender's conversation.");
-  assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'Codex'), 'Click to show its card.', 'a subagent is no conversation');
-  assert.deepEqual([P.relayWords('en', 'Fleet lead', 'Codex').tip, P.relayWords('zh', 'Fleet lead', 'Codex').tip, P.relayWords('en', 'Fleet lead', 'OpenCode').tip],
+  assert.equal(P.speakerTip('en', peer, false, 'panel'), "Click to open the sender's conversation.");
+  assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'codex'), 'Click to show its card.', 'a subagent is no conversation');
+  assert.deepEqual([P.relayWords('en', 'Fleet lead', 'codex').tip, P.relayWords('zh', 'Fleet lead', 'codex').tip, P.relayWords('en', 'Fleet lead', 'panel').tip],
     ['Open this conversation', '打开这个对话', "Click to open the supervisor's conversation."]);
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, AGENT\);/);
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, LOOK\);/);
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
 });

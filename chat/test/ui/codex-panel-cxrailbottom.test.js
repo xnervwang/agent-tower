@@ -36,7 +36,7 @@ function value(body, prop) {
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
 }
 
-const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
+const BAR_BY = 'body[data-look="codex"] #bottom.rail-by';
 
 test("as on every agent's page, the rail is hidden when there is no room for it above the bottom bar, and the bar keeps its usual width and background", () => {
   assert.equal(rule(CHROME, BAR_BY), null, 'no rule of a Codex page narrows the bar marked rail-by');

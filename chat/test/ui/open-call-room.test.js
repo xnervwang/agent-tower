@@ -20,7 +20,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const RULES = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
 const OWN = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8'));
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 /* An open call, a call whose subagent's steps are not shown under it, and an answered question, before another row. */
 const OPEN = ':is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))), body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]';
 const THINKING = `${PAGE} ${OPEN}:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl)`;

@@ -24,8 +24,8 @@ const CHAT_CSS = read('media', 'chat.css');
 const PAGE = read('media', 'chat.js');
 const RULES = css.rulesOf(CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 
 test("a Claude Code or OpenCode page's ring is a circle 6/16 of a mark across in strokes of 1.75px, its track the text colour at 16%, its share in the working mark with flat ends", () => {
   assert.deepEqual(of(`${P} #ring circle`), { r: 'calc(var(--cc-icon) * 6 / 16)', 'stroke-width': '1.75' });
@@ -51,7 +51,7 @@ test('in high contrast the track is the contrast border 0.75px wide, and the sha
 
 test('a full window draws the share in the error red, and no other share changes colour', () => {
   assert.deepEqual(of(`${P} #ring.full .fill`), { stroke: 'var(--box-error)' });
-  assert.match(PAGE, /ring\.classList\.toggle\('full', AGENT !== 'Codex' && pct != null && Math\.round\(pct\) >= 100\);/);
+  assert.match(PAGE, /ring\.classList\.toggle\('full', LOOK === 'panel' && pct != null && Math\.round\(pct\) >= 100\);/);
   assert.doesNotMatch(PAGE, /classList\.toggle\('high'/, 'no warning colour from 85% on');
   assert.doesNotMatch(CHAT_CSS, /\.ring\.high/);
   /* The rule for a full window comes after those that colour the share by theme, which it overrides. */
@@ -61,8 +61,8 @@ test('a full window draws the share in the error red, and no other share changes
 
 test('the share is drawn in hundredths of the circle, at least 6 of them, also before anything is used, as the panel draws a new conversation\'s ring; a Codex page keeps its dash shortened by its round caps, and none while nothing is used', () => {
   assert.match(PAGE, /const RING_LEAST = 6;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{Math\.max\(pct \|\| 0, RING_LEAST\)\} 100`\);\n\s*\}/);
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| AGENT !== 'Codex' \? '' : 'hidden';/, 'drawn on a Claude Code or OpenCode page with nothing used');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{Math\.max\(pct \|\| 0, RING_LEAST\)\} 100`\);\n\s*\}/);
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| LOOK === 'panel' \? '' : 'hidden';/, 'drawn on a Claude Code or OpenCode page with nothing used');
   /* The same dash worked out as the page does for a few shares, none known (a new conversation's) the first; the panel
      draws "6 100" on a new conversation's page, its ring titled "0% context used". */
   const dash = (pct) => `${Math.max(pct || 0, 6)} 100`;
@@ -73,5 +73,5 @@ test('the share is drawn in hundredths of the circle, at least 6 of them, also b
 
 test('the sheet comes after chat.css and claude-look.css, whose rules and inks it uses, and nothing in it reaches a Codex page', () => {
   assert.ok(at('claude-composer-footer.css') > at('chat.css') && at('claude-composer-footer.css') > at('claude-look.css'));
-  for (const r of RULES) assert.match(r.selector, /^body(\.[\w-]+)*(:not\(\[data-agent="Codex"\]\)|\[data-agent="(Claude Code|OpenCode)"\])/, r.selector);
+  for (const r of RULES) assert.match(r.selector, /^body(\.[\w-]+)*(\[data-look="panel"\]|\[data-agent="(Claude Code|OpenCode)"\])/, r.selector);
 });

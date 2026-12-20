@@ -40,7 +40,7 @@ test('the menu holds the list of models after the filter box and the actions, al
 test('on a Claude Code or OpenCode page the list is no stop of Tab; a Codex page\'s is left as it is', () => {
   const menu = partOf('const modelList = modelMenu.querySelector(\'.model-list\');', 'const modelTitle = ');
   const filter = menu.indexOf("if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }");
-  const list = menu.indexOf("if (AGENT !== 'Codex') modelList.tabIndex = -1;");
+  const list = menu.indexOf("if (LOOK === 'panel') modelList.tabIndex = -1;");
   assert.ok(filter >= 0, 'with no filter box the menu itself takes the keys, and no stop of Tab');
   assert.ok(list > filter, 'the list passed over by Tab, on every page but a Codex page\'s');
   assert.equal((PAGE.match(/modelList\.tabIndex\b/g) || []).length, 1, 'set once, nowhere put back');
@@ -52,7 +52,7 @@ test('the Effort label stays a button for the pointer and is no stop of Tab wher
   assert.match(render, /const label = el\('button', 'model-effort-label'\);\n\s*label\.type = 'button';\n[\s\S]*?\n\s*if \(AGENT !== 'Claude Code'\) label\.title = 'Click for the next effort level';/);
   assert.match(render, /\n\s*if \(ES\) label\.tabIndex = -1;\n\s*label\.append\('Effort ', el\('span', 'model-effort-now', `\(\$\{e\.name\}\)`\)\);/);
   assert.ok(render.indexOf('if (ES) label.tabIndex = -1;') < render.indexOf('effortBox.replaceChildren(label, steps'), 'set before the label is put in the menu');
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a slider on a Claude Code or OpenCode page, a Codex page\'s buttons left as they are');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a slider on a Claude Code or OpenCode page, a Codex page\'s buttons left as they are');
   assert.match(PAGE, /if \(e\.target\.closest\('\.model-effort-label'\)\) \{\s*const next = now \? C\.nextEffort\(now\) : '';\s*if \(next\) pickEffort\(next\);/, 'a click on it still takes the next level');
   assert.match(PAGE, /modelMenu\.addEventListener\('mousedown', \(e\) => \{ if \(e\.target !== modelFilter\) e\.preventDefault\(\); \}\);/,
     'a press in the menu leaves the focus where it is, so the label and the list, focusable by the pointer now, never take it');

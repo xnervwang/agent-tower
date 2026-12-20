@@ -116,7 +116,7 @@ test("on every agent's page: no other rule puts either menu back in the flow or 
 test("each keeps the gap to the box's panel it had over it in the flow", () => {
   assert.equal(ruleOf('#menu')['margin-bottom'], '7px', 'the / and @ lists 7px over the box');
   assert.equal(ruleOf('#modelMenu')['margin-bottom'], '4px', "the model menu 4px over it on a Codex page");
-  const cc = rules(LOOK).find((r) => r.selectors.join(', ') === 'body:not([data-agent="Codex"]) #modelMenu');
+  const cc = rules(LOOK).find((r) => r.selectors.join(', ') === 'body[data-look="panel"] #modelMenu');
   assert.ok(cc, 'claude-look.css has the model menu of a Claude Code or OpenCode page');
   assert.equal(cc.decls['margin-bottom'], '8px', 'and 8px over it on a Claude Code or OpenCode page');
 });

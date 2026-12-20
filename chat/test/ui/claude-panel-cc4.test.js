@@ -43,7 +43,7 @@ function pickFromMenu(agent, { box, item, tab = false, refuse = false, attachmen
     menu: { kind: 'slash', items: [item], index: 0, token: { start: at, end, query: box.slice(at + 1, end) } },
     log: [],
   };
-  const make = new Function('AGENT', 'env', 'C', 'X', 'sent', 'refuse', `
+  const make = new Function('AGENT', 'env', 'C', 'X', 'sent', 'refuse', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n
     let menu = env.menu;
     let picked = env.picked;
     let keepSlashOpen = false;
@@ -170,7 +170,7 @@ test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot
   assert.match(PAGE, /const own = NEW_LOOK && AGENT === 'Claude Code' \? ownRow\(item\) : null;\n(?:[^\n]*\n){2}\s*const mcp = !!own && own\.mcp === true && !asking;\n\s*entry\.el\.classList\.toggle\('mcp-row', mcp\);\n\s*if \(mcp\) entry\.name\.title = item\.name; else entry\.name\.removeAttribute\('title'\);/);
   assert.match(PAGE, /if \(mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'opened once when it ends; closed by the user it stays closed');
-  assert.match(PAGE, /if \(AGENT === 'Codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a Codex page\'s as before');
+  assert.match(PAGE, /if \(LOOK === 'codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a Codex page\'s as before');
   assert.match(CSS, /body \.tool\.mcp-row > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\n  content: '\\00a0\\00b7\\0020' \/ ': ';\n  color: var\(--at-ink-quiet, var\(--muted\)\);\n  font-weight: 400;\n\}/);
 });
 
@@ -180,7 +180,7 @@ function wrapOne(agent, cells = []) {
   let put = null;
   table.replaceWith = (b) => { put = b; };
   table.querySelectorAll = (sel) => (sel === 'td' ? cells : []);
-  const make = new Function('AGENT', 'el', 'requestAnimationFrame', `${fnSrc('wrapTables')}${line(/\n {2}const TABLE_STEP = 40;\n/)}${line(/\n {2}const LONG_WORD = [^\n]*\n/)} return wrapTables;`);
+  const make = new Function('AGENT', 'el', 'requestAnimationFrame', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fnSrc('wrapTables')}${line(/\n {2}const TABLE_STEP = 40;\n/)}${line(/\n {2}const LONG_WORD = [^\n]*\n/)} return wrapTables;`);
   const mk = (tag, cls, text) => { const e = el(tag, cls, text); e.appendChild = (k) => e.append(k); return e; };
   make(agent, mk, () => {})({ querySelectorAll: (sel) => (sel === 'table' ? [table] : []) });
   return { box: put, table };
@@ -210,7 +210,7 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   const cx = cells();
   wrapOne('Codex', cx);
   assert.deepEqual(cx.map((x) => x.dataset.longWord), [undefined, undefined, undefined], 'no cell of a Codex page is marked');
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="panel"\] \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody\[data-look="panel"\] \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');
   for (const want of ['width: fit-content;', 'max-width: 100%;', 'border-radius: 8px;', 'background: var(--at-well);', 'margin: 0.85em 0 4px;']) assert.ok(boxed.includes(want), want);
@@ -224,7 +224,7 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
 
 /* The Copy button's words on the page of `agent`, as the page's line declares them. */
 function copyWords(agent) {
-  return new Function('AGENT', `${line(/\n {2}const REPLY_COPY = [^\n]*\n/)} return [REPLY_COPY, REPLY_COPY_NAME];`)(agent);
+  return new Function('AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line(/\n {2}const REPLY_COPY = [^\n]*\n/)} return [REPLY_COPY, REPLY_COPY_NAME];`)(agent);
 }
 
 test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: Copy response, Copy response to clipboard for a screen reader, a check for two seconds', () => {
@@ -233,7 +233,7 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   assert.deepEqual(copyWords('OpenCode'), ['Copy the reply', 'Copy the reply'], 'an OpenCode page keeps its words');
   const host = { el: el('div', 'msg reply tl'), item: { id: 'r-1' } };
   host.el.appendChild = (k) => host.el.append(k);
-  const make = new Function('AGENT', 'el', 'icon', 'addBranchButton', 'MP', `let marked = new Set(); const MARK_TIP = 'Bookmark the reply';
+  const make = new Function('AGENT', 'el', 'icon', 'addBranchButton', 'MP', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet marked = new Set(); const MARK_TIP = 'Bookmark the reply';
     ${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fnSrc('actButton')}${fnSrc('replyActions')}${fnSrc('paintMark')} return replyActions;`);
   make('Claude Code', el, icon, () => {}, null)(host);
   assert.equal(host.copyBtn.title, 'Copy response');
@@ -247,12 +247,12 @@ test('on a Claude Code or OpenCode page Copy and Bookmark always show under the 
   const at = CSS.indexOf('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'),
+  assert.ok(shown.includes('body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'),
     'under the last reply once it ends its turn (chat.js replyActions); a queued message after it does not count (sibling-rules.test.js)');
   assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'under a reply that is pointed at or has the focus');
   assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'under a bookmarked reply');
   assert.ok(!/body\[data-agent="(OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'an OpenCode page as a Claude Code one');
-  assert.deepEqual([...CSS.matchAll(/^\s*body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
-    ['body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {'],
+  assert.deepEqual([...CSS.matchAll(/^\s*body\[data-look="codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
+    ['body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-look="codex"] .msg.reply > .reply-acts > .reply-act {'],
     "a Codex page shows them the same way, and also while its … menu is open or when there is no pointer to hover, as Codex's own page does");
 });

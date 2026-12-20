@@ -10,8 +10,9 @@
  * engine anywhere else is caught by test/parts/96-engine-registry.js.
  *
  * The descriptions are checked as this file loads: a field missing or of the wrong kind, two engines with one id,
- * source id or model prefix, no default engine or two, and a page that names an engine without one of its own each
- * stop the load with an error that names what is wrong.
+ * source id or model prefix, no default engine or two, a page that names an engine without one of its own, and a look
+ * other than panel or codex or other than the look of the page it is drawn on each stop the load with an error that
+ * names what is wrong.
  *
  * ENGINES is in listing order, the order the New bar, the model picker and every list of the agents in a window give
  * them (src/session-list.js NEW_ORDER, chat/src/host/new-engine.js ORDER). ENGINE_IDS is the order the router loads
@@ -76,6 +77,10 @@ const FIELDS = Object.freeze({
   /* The engine whose chat page its conversations get: its own, or for one without a page of its own yet, the engine
      named. The page's body names that engine (data-agent). */
   page: 'string',
+  /* The look its chat page is drawn in, which the page's body carries as data-look (chat/src/ui/chat-panel.js): 'codex',
+     drawn as Codex's own panel, or 'panel', drawn as the Claude Code panel. One drawn on another engine's page has that
+     page's look. */
+  look: 'string',
   /* It signs in from a terminal with its program's loginArgs (chat/src/host/sign-in.js). */
   signIn: 'boolean',
   /* Its program can rename a conversation, so a work plan's title request is carried out (chat/src/host/retitle.js). */
@@ -111,6 +116,7 @@ const ENGINES_GIVEN = [
     officialExtension: 'anthropic.claude-code',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
     page: 'claude',
+    look: 'panel',
     signIn: true,
     renames: true,
     workPlan: true,
@@ -139,6 +145,7 @@ const ENGINES_GIVEN = [
     officialExtension: 'openai.chatgpt',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CODEX_HOME || path.join(home, '.codex') },
     page: 'codex',
+    look: 'codex',
     signIn: true,
     renames: true,
     workPlan: true,
@@ -166,6 +173,7 @@ const ENGINES_GIVEN = [
     officialExtension: '',
     ownSource: null,
     page: 'opencode',
+    look: 'panel',
     signIn: false,
     renames: true,
     workPlan: true,
@@ -194,6 +202,7 @@ const ENGINES_GIVEN = [
     ownSource: null,
     /* Its conversations are drawn on OpenCode's page until it has one of its own. */
     page: 'opencode',
+    look: 'panel',
     signIn: true,
     renames: false,
     workPlan: false,
@@ -244,6 +253,8 @@ function check(list) {
   for (const d of list) {
     const p = list.find((x) => x.id === d.page);
     if (!p || p.page !== p.id) throw new Error(`engine ${d.id} is drawn on the page of ${JSON.stringify(d.page)}, which is no engine with a page of its own`);
+    if (d.look !== 'panel' && d.look !== 'codex') throw new Error(`the look of engine ${d.id} is neither "panel" nor "codex"`);
+    if (d.look !== p.look) throw new Error(`engine ${d.id} is drawn on the page of ${JSON.stringify(d.page)}, whose look is ${JSON.stringify(p.look)}, in the look ${JSON.stringify(d.look)}`);
   }
   return Object.freeze(list.map((d) => Object.freeze({ ...d, sourceIds: Object.freeze([...d.sourceIds]), ownSource: d.ownSource ? Object.freeze({ ...d.ownSource }) : null })));
 }

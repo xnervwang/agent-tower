@@ -7,7 +7,7 @@
  * What comes first on a Claude Code reply's first line, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-time-line-prefix.js; chat/media/chat.css and
  * claude-time-line.css): the reply's words, and its time line on a line of its own over them, Copy and Bookmark under
- * them (chat.js puts the line before the words, META_OVER), in Dark 2026 and Light 2026:
+ * them (chat.js puts the line before the words on every page), in Dark 2026 and Light 2026:
  *   a reply that starts with a heading
  *                        the heading's first letter at the column's edge, with nothing before it on its line; the time
  *                        line over the reply's words, not beside them, in the reading ink (--at-ink-read, which

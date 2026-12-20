@@ -58,7 +58,7 @@ test('the sign-in box\'s border while it has the focus is the same colour as its
 });
 
 test('the bar of the account and usage meter is in the page\'s colour, not the theme\'s chart blue', () => {
-  const fill = declarations(fs.readFileSync(path.join(MEDIA, 'codex-chrome.css'), 'utf8')).filter(([s, p]) => s === 'body[data-agent="Codex"] .cx-meter-fill' && p === 'background');
+  const fill = declarations(fs.readFileSync(path.join(MEDIA, 'codex-chrome.css'), 'utf8')).filter(([s, p]) => s === 'body[data-look="codex"] .cx-meter-fill' && p === 'background');
   assert.equal(fill.length, 1);
   assert.match(fill[0][2], /^var\(--cx-accent\b/);
 });

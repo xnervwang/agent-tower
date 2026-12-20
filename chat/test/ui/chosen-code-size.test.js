@@ -33,7 +33,7 @@ function vscodeWith(size, user) {
    has loaded. */
 function pageWith({ agent = 'Claude Code', ua = 'Mozilla/5.0 (X11; Linux x86_64)', size = 14, set = false, loading = false } = {}) {
   const props = new Map();
-  const body = { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) }, getAttribute: (k) => (k === 'data-agent' ? agent : null), props };
+  const body = { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) }, getAttribute: (k) => (k === 'data-agent' ? agent : k === 'data-look' ? (agent === 'Codex' ? 'codex' : 'panel') : null), props };
   const attrs = { 'data-code-size': String(size), 'data-code-size-set': String(set) };
   const style = { textContent: '', getAttribute: (k) => attrs[k], setAttribute: (k, v) => { attrs[k] = v; } };
   const on = { message: [], DOMContentLoaded: [] };

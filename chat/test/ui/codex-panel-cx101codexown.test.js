@@ -34,16 +34,16 @@ function rule(css, sel) {
 }
 
 test("a reply's table on a Codex page is at least the reply's width, with no box, a line under its head and between rows", () => {
-  const table = rule(MESSAGES, 'body[data-agent="Codex"] .md .md-table > .table-scroll > table');
+  const table = rule(MESSAGES, 'body[data-look="codex"] .md .md-table > .table-scroll > table');
   assert.ok(table, 'a rule of its own for a Codex page');
   assert.deepEqual([table.display, table.width, table['min-width'], table['max-width'], table.border, table['border-radius'], table.background],
     ['table', 'fit-content', '100%', 'none', 'none', '0', 'none']);
-  const cell = rule(MESSAGES, 'body[data-agent="Codex"] .md .md-table > .table-scroll :is(th, td)');
+  const cell = rule(MESSAGES, 'body[data-look="codex"] .md .md-table > .table-scroll :is(th, td)');
   assert.deepEqual([cell.padding, cell.border], ['0.625em 1.5em 0.625em 0', 'none'], 'room after the words only, a row 2.5 quarters above and below');
-  const head = rule(MESSAGES, 'body[data-agent="Codex"] .md .md-table > .table-scroll th');
+  const head = rule(MESSAGES, 'body[data-look="codex"] .md .md-table > .table-scroll th');
   assert.deepEqual([head['padding-block'], head['border-bottom'], head['font-size']], ['0.5em', '1px solid var(--at-hairline-strong)', 'inherit']);
-  assert.equal(rule(MESSAGES, 'body[data-agent="Codex"] .md .md-table > .table-scroll tr:not(:last-child) > td')['border-bottom'], '1px solid var(--at-box-border)');
-  assert.equal(rule(MESSAGES, 'body[data-agent="Codex"] .md .md-table > .table-scroll tbody > tr:last-child > td')['padding-bottom'], '1.5em');
+  assert.equal(rule(MESSAGES, 'body[data-look="codex"] .md .md-table > .table-scroll tr:not(:last-child) > td')['border-bottom'], '1px solid var(--at-box-border)');
+  assert.equal(rule(MESSAGES, 'body[data-look="codex"] .md .md-table > .table-scroll tbody > tr:last-child > td')['padding-bottom'], '1.5em');
   /* The other pages keep the shared box: chat.css's rules are as they were. */
   const shared = rule(SHARED, 'body .md table');
   assert.deepEqual([shared['border-radius'], shared.background], ['8px', 'var(--at-well)']);
