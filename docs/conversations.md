@@ -20,7 +20,7 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 You see Claude Code, Codex, Antigravity and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
 
-A Claude Code, Codex or OpenCode conversation from another project is listed too while its page is open in a tab or in the **Agent Tower Chat** view in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
+A Claude Code, Codex, Antigravity or OpenCode conversation from another project is listed too while its page is open in a tab or in the **Agent Tower Chat** view in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
 
 The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder. VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
 
@@ -237,7 +237,7 @@ Click the × button (**Clear search**) or press Escape to empty the box. Press E
 
 ### Show only some agents
 
-To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex and OpenCode in that order.
+To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex, Antigravity and OpenCode in that order.
 
 When the search or agent filter leaves no rows, you see `No conversations match`.
 
@@ -281,7 +281,7 @@ By default, the list archives a conversation after 14 days without a message. [A
 
 ## Account & usage
 
-You see one block in `Account & usage` for each agent that reports account and usage information, in the order Claude Code, Codex, OpenCode. The section is hidden when no agent reports it.
+You see one block in `Account & usage` for each agent that reports account and usage information, in the order Claude Code, Codex, OpenCode. Antigravity doesn't report it. The section is hidden when no agent reports it.
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
@@ -293,7 +293,7 @@ At the end of each agent's block, `This conversation` shows details for the last
 
 ## Restricted Mode
 
-Until you trust the workspace, you can see and open conversations that other extensions add, but you can't change them. The list doesn't show Agent Tower's Claude Code, Codex or OpenCode conversations because their chat pages start only in a trusted workspace.
+Until you trust the workspace, you can see and open conversations that other extensions add, but you can't change them. The list doesn't show Agent Tower's Claude Code, Codex, Antigravity or OpenCode conversations because their chat pages start only in a trusted workspace.
 
 You can still use the filter menu, search box, agent filter and **Agent Tower: Find Conversation by Title or ID...**. **Mark as Unread** and **Mark as Read** take effect only in this window. Once you trust the workspace, Agent Tower saves your read and unread marks in the list's records.
 

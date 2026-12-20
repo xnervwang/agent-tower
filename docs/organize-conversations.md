@@ -149,7 +149,7 @@ For the extensions Agent Tower replaces, see [Coming from another extension](mig
 
 Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
 
-Agent Tower writes nothing back to Claude Code, Codex, OpenCode or the extensions it replaces. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces). In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
+Agent Tower writes nothing back to Claude Code, Codex, Antigravity, OpenCode or the extensions it replaces. Claude Code's panel keeps its lists in VS Code's global state (where VS Code keeps an extension's data for all workspaces). In a remote window, VS Code keeps that state on your local computer, so Agent Tower on the remote machine cannot find or copy those settings.
 
 ## Settings
 

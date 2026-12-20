@@ -83,7 +83,7 @@ Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns ski
 
 OpenCode doesn't filter its list by the conversation's permissions, so a result can name a skill it then refuses to load.
 
-You need Python 3 for skill search, just as you do for the work plan. Skill search isn't available on OpenCode 1, where the work plan plugin does nothing.
+You need Python 3 for skill search, just as you do for the work plan. Skill search isn't available on OpenCode 1, where the work plan plugin does nothing, or in Antigravity conversations, for which Agent Tower keeps no skill list.
 
 ## See also
 

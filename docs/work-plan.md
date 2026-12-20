@@ -100,7 +100,7 @@ Use **Agent Tower: Refresh** to read every plan again, even if a rewrite left a 
 
 ### Where closed rows go
 
-Once a row and all the rows under it have been closed for more than a day, they move to a file of the same name in a `closed` folder beside the plan file. The move happens the next time the agent changes the plan through the row command, or through its plan tools in Codex and OpenCode. Editing the file directly doesn't move any rows.
+Once a row and all the rows under it have been closed for more than a day, they move to a file of the same name in a `closed` folder beside the plan file. The move happens the next time the agent changes the plan through the row command, or through its plan tools in Codex, Antigravity and OpenCode. Editing the file directly doesn't move any rows.
 
 The plan file keeps a placeholder in the row's place with its state and up to the first 80 characters of its title, so row numbers stay the same. Changing a moved row or adding a row under it puts that row back in the plan first. The **Work plan** view reads both files, so moved rows still appear in their places.
 

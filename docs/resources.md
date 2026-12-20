@@ -1,6 +1,6 @@
 # Resources
 
-A Claude Code, Codex or OpenCode conversation in Agent Tower can register files, folders and git worktrees it makes on this machine for its own work. When you delete the conversation, you can choose which of those items to remove along with its scratch folder.
+A Claude Code, Codex or OpenCode conversation in Agent Tower can register files, folders and git worktrees it makes on this machine for its own work. An Antigravity conversation can't register them. When you delete the conversation, you can choose which of those items to remove along with its scratch folder.
 
 ## How a conversation registers what it made
 
