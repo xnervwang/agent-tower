@@ -1061,6 +1061,8 @@
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
+  /* Whether `it` is a turn's change card, the files the turn changed (Codex's turn/diff/updated with files). */
+  const changeCard = (it) => !!it && it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length > 0;
   function focusHidden(items) {
     const also = focusKept(items);
     const narration = new Map();
@@ -1086,7 +1088,7 @@
          each block of a model call as a message of its own (src/engines/contract.js toolCall besideWords). */
       if (it.kind === 'tool' && it.besideWords === true && !it.subagent) continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
-      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
+      if (changeCard(it)) continue;
       if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
       /* A notice sent into the conversation (a supervisor's, a hand-off, Agent Tower's own), also one the program took
          up while the turn ran, is a message to the agent, not its work. */
@@ -1136,7 +1138,9 @@
   /* Focus view's line for each run of rows it hides, as the Claude Code panel folds each run of a turn's calls between
      two of the rows it keeps into one row: by the id of the run's first row. A run is rows of one turn that Focus view
      hides with none it keeps between them; a row the page never shows (a hidden row, a quiet reply, a quiet turn's
-     work, the figures) neither ends a run nor is in one. `before` and `last`, the ids of the run's first and last rows,
+     work, the figures) neither ends a run nor is in one, and nor does a turn's change card, which comes after the
+     turn's first file change and goes after its last reply once it has ended (changesSpot), where Codex's page closes
+     the turn with it. `before` and `last`, the ids of the run's first and last rows,
      which the line goes in front of and its Collapse row after; `rows`, the ids of all its rows; `turn`, its turn;
      `ids`, its calls in order; `calls`, `running` and `failed`, how many calls it holds, how many of them still run and
      how many failed; `latest`, the one started last of those still running, else the one started last; and `until`,
@@ -1151,6 +1155,7 @@
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
       /* The todo list Focus view keeps (focusKept) stays after the line of the run it is in, as the panel keeps it. */
       if (it.kind === 'tool' && it.name === 'TodoWrite' && !hidden.has(it.id)) continue;
+      if (changeCard(it) && !hidden.has(it.id)) continue;
       if (!hidden.has(it.id)) {
         if (line && line.turn === it.turn && Number(it.at) > 0) line.until = Number(it.at);
         line = null;

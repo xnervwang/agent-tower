@@ -229,6 +229,35 @@ test("a narration between steps stays in view and parts them, as Codex's panel k
   assert.ok(!hiddenOf(only).has('c'), 'and the narration a turn ends with');
 });
 
+test("a turn's change card, which comes after the turn's first file change, does not part the steps around it into two lines", () => {
+  n = 0;
+  const diff = 'diff --git a/src/import/csv.js b/src/import/csv.js\n--- a/src/import/csv.js\n+++ b/src/import/csv.js\n@@ -1 +1 @@\n-a\n+b\n';
+  const files = [{ path: 'src/import/csv.js', kind: 'update', added: 1, removed: 1 }, { path: 'src/refunds.js', kind: 'update', added: 1, removed: 1 }];
+  const events = [
+    { type: 'userMessage', text: 'Fix the refund importer.', at: at() },
+    { type: 'turnStart', turnId: 't1', at: at() },
+    ...read('r1', 'src/import/csv.js'), ...run('c1', 'npm test -- refunds'),
+    { type: 'text', delta: 'The CSV importer drops the sign of a refund.', phase: 'commentary', at: at() },
+    think('**Editing the parser**'),
+    ...patch('p1', 'src/import/csv.js'),
+    /* Where a read-back turn has its card, as Codex sends it live: after the turn's first file change. */
+    { type: 'other', kind: 'turn/diff/updated', id: 'diff:t1', status: 'done', title: 'Changed 2 files (+2 -2)', text: diff, detail: { files }, at: at() },
+    ...patch('p2', 'src/refunds.js'), ...run('c2', 'npm test'),
+    { type: 'text', delta: 'The refunds keep their sign now, and the tests pass.', phase: 'final_answer', at: at() },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: at() },
+  ];
+  const items = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), T + 120000)).items;
+  const card = items.find((it) => it.kind === 'other' && it.otherKind === 'turn/diff/updated');
+  assert.ok(card && card.files.length === 2, 'the turn has its change card');
+  const hidden = hiddenOf(items);
+  assert.ok(!hidden.has(card.id), 'which Focus view keeps');
+  const lines = [...P.focusLines(items, hidden).entries()];
+  assert.equal(lines.length, 2, 'one line before the narration and one after it, as Codex\'s panel has one row on either side');
+  const [key, line] = lines[1];
+  assert.ok(!line.rows.includes(card.id), 'the card is no row of the line');
+  assert.equal(CT.focusWords(key, line.ids.map((id) => items.find((it) => it.id === id))).text, 'Edited 2 files, ran a command');
+});
+
 /* chat.js markLines on its own, on a Codex page whose log holds `rows`. */
 function marker(rows) {
   const from = PAGE.indexOf('  function markLines() {');
