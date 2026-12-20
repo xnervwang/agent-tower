@@ -27,8 +27,9 @@
  *      its uninstall hook did not run. That alone says so: a host's copy or a Node it cannot find is a problem it logs
  *      (step 4), which the next window to open puts right, and the log is where that window tells the user of it. The
  *      entry is its crontab lines (those ending in its id), or with "launchd" its LaunchAgent's file, after which it
- *      unloads the agent, the last thing it does, as that ends the job it runs in. bin/extension-dirs, bin/run-folder
- *      and the Node noted in run/<host> and in the old folder go with it. It goes before the stop check below, so that
+ *      unloads the agent, the last thing it does, as that ends the job it runs in. bin/extension-dirs, bin/run-folder,
+ *      bin/launchd-loaded (launchd.js: the machines the agent was seen loaded on) and the Node noted in run/<host> and
+ *      in the old folder go with it. It goes before the stop check below, so that
  *      a host the user stopped does not keep the entry forever.
  *   3. Leaves when run/<host>/stopped.json is there: the user stopped the host (stopped.js).
  *   4. Starts the host as launch.js does: the main.js of run/<host>/build.json (handoff.js) with the Node copied under
@@ -381,7 +382,7 @@ forget() {
     if [ -n "$why" ]; then tell remove-failed "$why: the crontab is left alone"; return 1; fi
     forget_crontab || return 1
   fi
-  rm -f "$bin/extension-dirs" "$bin/run-folder" "$run/host-node" "$0"
+  rm -f "$bin/extension-dirs" "$bin/run-folder" "$bin/launchd-loaded" "$run/host-node" "$0"
   [ -z "$old" ] || rm -f "$old/host-node"
   say removed "$1"
   # Unloading the agent ends the job this launcher runs in, so it comes last; a login no longer loads it either way.
@@ -634,12 +635,12 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
 }
 
 /* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs,
-   run/<host>/host-node, bin/run-folder and the host-node of the folder it names, and bin/ when nothing else is in it;
-   returns whether anything went. */
+   run/<host>/host-node, bin/run-folder and the host-node of the folder it names, bin/launchd-loaded elsewhere, and bin/
+   when nothing else is in it; returns whether anything went. */
 function remove(d, platform = process.platform) {
   let changed = false;
   const was = notedRun(d);
-  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : []), dirsFileOf(d), nodeFileOf(d), runFileOf(d)];
+  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : [require('./launchd').loadedFileOf(d)]), dirsFileOf(d), nodeFileOf(d), runFileOf(d)];
   if (was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
   for (const f of files) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }

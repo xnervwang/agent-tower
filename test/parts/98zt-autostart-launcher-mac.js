@@ -169,15 +169,18 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
       const w = world(name, { extension: false });
       fs.writeFileSync(L.dirsFileOf(w.d), '/nowhere/extensions\n');
       fs.writeFileSync(L.nodeFileOf(w.d), 'command=/nowhere/node\n');
+      fs.writeFileSync(LD.loadedFileOf(w.d), `# agent-tower launchd loaded format=1\n${LD.labelOf(w.id)} platform-uuid:00\n`);
       const tools = toolsOf(`${name}-tools`, { dsclHome: dsclHome === null ? w.home : dsclHome });
       const r = run(w, tools, { env });
-      return { w, r, tools, plist: fs.existsSync(w.plist), launcher: fs.existsSync(w.launcher), dirs: fs.existsSync(L.dirsFileOf(w.d)), noted: fs.existsSync(L.nodeFileOf(w.d)), words: words(w) };
+      return { w, r, tools, plist: fs.existsSync(w.plist), launcher: fs.existsSync(w.launcher), dirs: fs.existsSync(L.dirsFileOf(w.d)), noted: fs.existsSync(L.nodeFileOf(w.d)), words: words(w),
+        seen: fs.existsSync(LD.loadedFileOf(w.d)) };
     };
     const uid = String(process.getuid());
     const g = removal('mac-uninstalled', { env: { [C.TEST_MACHINE]: '1' } });
-    eq([g.r.status, g.plist, g.launcher, g.dirs, g.noted, g.words, g.tools.calls().filter((c) => !c.startsWith('dscl'))],
-      [0, false, false, false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${uid}/${LD.labelOf(g.w.id)}`]],
-      'no copy of Agent Tower left: the launcher deletes its LaunchAgent\'s file, itself, its list and the noted Node, logs it, then unloads the agent with bootout, the last thing it does; the crontab is not touched');
+    eq([g.r.status, g.plist, g.launcher, g.dirs, g.noted, g.seen, g.words, g.tools.calls().filter((c) => !c.startsWith('dscl'))],
+      [0, false, false, false, false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${uid}/${LD.labelOf(g.w.id)}`]],
+      'no copy of Agent Tower left: the launcher deletes its LaunchAgent\'s file, itself, its list, the note that the agent was loaded and the noted Node, logs it, '
+        + 'then unloads the agent with bootout, the last thing it does; the crontab is not touched');
     const own = removal('mac-uninstalled-own-home');
     eq([own.plist, own.launcher, own.words.map((x) => x[0]), own.tools.calls()],
       [false, false, ['removed'], [`dscl . -read /Users/${require('os').userInfo().username} NFSHomeDirectory`, `launchctl bootout gui/${uid}/${LD.labelOf(own.w.id)}`]],
