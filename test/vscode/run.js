@@ -155,7 +155,13 @@ async function fetchStage() {
   /* Each failed step alone, before the root goes: the VS Code fetched into it runs them. What happens there leaves the
      exit status as it is. */
   try {
-    await reruns.afterStage({ failed, limit: Number(RERUNS), argv: ARGV, out, exe, script: __filename, look: LOOK, say: (line) => console.log(line) });
+    /* A step's time alone: this run's record (ui.js writes it as each step ends), else those --shard-times names. A
+       segment that runs one step alone (full-plan.js --reruns-from) is itself that step's run alone, and runs none. */
+    const timesOf = (paths) => { try { return paths.length ? shards.readTimes(paths, { look: LOOK }).steps : {}; } catch (_) { return {}; } };
+    const times = { ...timesOf(timesPaths()), ...timesOf([path.join(out, shards.RECORD)]) };
+    const needs = shards.table().needs;
+    await reruns.afterStage({ failed, limit: SEGMENT && SEGMENT.alone ? 0 : Number(RERUNS), argv: ARGV, out, exe, script: __filename, look: LOOK,
+      say: (line) => console.log(line), seconds: (name) => reruns.aloneSeconds(name, times, needs), elsewhere: () => ({ runner: 'core', args: LOOK ? ['--look'] : [] }) });
   } catch (e) { console.log(`  note  the failed steps were not run alone: ${(e && e.message) || e}`); }
   /* On a developer's machine the root is removed once the results are copied out; a CI runner is thrown away. */
   if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_TOWER_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
@@ -287,7 +293,7 @@ const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
   if (STAGE === 'test') return testStage();
   if (PLAN) return printPlan();
   if (SEGMENT && SHARD) throw new Error('--segment names its steps itself: it takes no --shard');
-  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'every step'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}`);
+  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'every step'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}${SEGMENT.alone ? ': the run alone of a step that failed in another run, so its failed steps do not run alone again' : ''}`);
   if (process.env.CI !== 'true' && !LOCAL) throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   return fetchStage();
 })().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });

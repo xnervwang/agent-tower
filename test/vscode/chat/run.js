@@ -462,18 +462,26 @@ function plainPlan() {
 }
 
 /* After main(): the last step's time, then each step with a failed check run alone (lib/reruns.js), which sets the exit
-   status by what failed alone. */
+   status by what failed alone. A segment of a plan that runs one step alone (`alone`, full-plan.js --reruns-from) is
+   itself that step's run alone, and runs none. */
 async function afterRun() {
   CLOCK.stop();
   saveTimes();
-  const limit = Number(RERUNS);
+  const limit = SEGMENT && SEGMENT.alone ? 0 : Number(RERUNS);
   if (!RESULT.failed.size || !(limit > 0) || !RESULT.vsix) return;
   /* Each step alone is run.js again, in a process of its own; one that stops moving is stopped after 45 minutes, so that
      the steps after it still run alone. */
   const spawnOne = (name, n, dir) => reruns.spawnRun({ script: __filename, dir, env: reruns.envFor(process.env, name),
     args: reruns.argsFor(ARGV, { out: dir, vsix: RESULT.vsix, exe: RESULT.exe }) });
+  /* A step's time alone: this run's times, else those of the records --shard-times names. */
+  let recorded = {};
+  try { recorded = timesPaths().length ? shards.readTimes(timesPaths()).steps : {}; } catch (_) { recorded = {}; }
+  const times = { ...recorded, ...CLOCK.steps() };
+  const needs = stepFilter.NEEDS;
+  const own = RESTRICTED ? ['--restricted'] : STEWARD_RUN ? ['--steward'] : TITLE_ORDER ? ['--title-order'] : [];
   console.log('');
-  const got = await reruns.rerunAll({ failed: RESULT.failed, limit, out: OUT, spawnOne, say: (line) => console.log(line) });
+  const got = await reruns.rerunAll({ failed: RESULT.failed, limit, out: OUT, spawnOne, say: (line) => console.log(line),
+    seconds: (name) => reruns.aloneSeconds(name, times, needs), elsewhere: () => ({ runner: 'chat', args: own }) });
   for (const line of reruns.lines(got, { out: OUT })) console.log(line);
   try { fs.writeFileSync(path.join(OUT, 'reruns.json'), `${JSON.stringify(got, null, 2)}\n`); } catch (e) { console.log(`  note  reruns.json was not written: ${e.message}`); }
   process.exitCode = reruns.exitCode(got);
@@ -482,7 +490,7 @@ async function afterRun() {
 async function main() {
   if (PLAN) return printPlan();
   if (SEGMENT && SHARD) throw new Error('--segment names its steps itself: it takes no --shard');
-  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'its own run'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}`);
+  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'its own run'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}${SEGMENT.alone ? ': the run alone of a step that failed in another run, so its failed steps do not run alone again' : ''}`);
   if (!LOCAL && process.env.CI !== 'true') throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   if (!EXE && process.env.CI !== 'true') throw new Error('--vscode <executable> is needed: only a CI=true run downloads VS Code');
   if (EXE && !fs.existsSync(EXE)) throw new Error(`no VS Code at ${EXE}`);

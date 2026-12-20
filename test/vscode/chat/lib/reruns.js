@@ -11,6 +11,11 @@
  * they left, or a moment that came out otherwise), and one that fails alone too fails by itself. A failure before the
  * first step, a step past the limit, and a step that alone ran no check are said apart, as not run alone. Only what
  * fails alone or was not run alone fails the run.
+ *
+ * A step whose time alone, by the step times (aloneSeconds()), is above MOST_ALONE is not run alone here: on this
+ * machine it would hold up the end of the run. Its entry of notRerun says why and keeps, in `elsewhere`, what another
+ * machine needs to run it alone, which test/vscode/full-plan.js --reruns-from makes into a segment of a plan. A step
+ * with no time runs alone here as before.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -86,25 +91,52 @@ function spawnRun({ script, args, env, dir, limitMs = 45 * 60 * 1000 }) {
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const minutes = (s) => `${Math.round(s / 60)} min`;
+
+/* The most seconds a step may take alone, by the step times, to run alone in the run that failed it. */
+const MOST_ALONE = 10 * 60;
+
+/** The seconds `step` takes alone: its time in `times` (seconds by step name) and those of the steps it needs, followed
+    through `needs` (an object of step name to the names it needs), a step it needs with no time counting nothing.
+    null when `times` has no time for `step` itself. */
+function aloneSeconds(step, times, needs = {}) {
+  const t = (n) => (times && typeof times[n] === 'number' && times[n] >= 0 ? times[n] : null);
+  if (t(step) === null) return null;
+  const seen = new Set();
+  const add = (n) => { if (seen.has(n)) return; seen.add(n); for (const m of (needs && needs[n]) || []) add(m); };
+  add(step);
+  return [...seen].reduce((sum, n) => sum + (t(n) || 0), 0);
+}
 
 /**
  * Runs alone each step of `failed` (a Map of step name to its failed checks, in the order they failed), up to `limit`
  * of them, with `spawnOne(step, n, dir)`, which resolves to { status, text, file } of run.js run with the step alone,
  * its results in `dir` (<out>/rerun/<n>-<step>). `say(line)` hears each one start, and `read(text)` gives the counts of
  * the summary line in what a step alone printed (summaryOf() by default; the core window test's lib/reruns.js reads its
- * own). Resolves to { passedAlone, failsAlone, notRerun }.
+ * own). `seconds(step)` gives the step's time alone (aloneSeconds()), or null when it has none; one above `most` is not
+ * run alone, and `elsewhere(step)` gives what another machine needs to run it ({ runner, args }), which its entry of
+ * notRerun keeps with its name, pattern and seconds. Resolves to { passedAlone, failsAlone, notRerun }.
  */
-async function rerunAll({ failed, limit, out, spawnOne, say = () => {}, read = summaryOf }) {
+async function rerunAll({ failed, limit, out, spawnOne, say = () => {}, read = summaryOf, seconds = () => null, most = MOST_ALONE, elsewhere = () => ({}) }) {
   const got = { passedAlone: [], failsAlone: [], notRerun: [] };
   const steps = [...failed.keys()].filter((s) => s !== 'start');
   if (failed.has('start')) got.notRerun.push({ step: 'start', failedInRun: failed.get('start'), why: 'it failed before the first step, which cannot run alone' });
+  const took = new Map(steps.map((s) => { let v = null; try { v = seconds(s); } catch (_) { v = null; } return [s, typeof v === 'number' && v >= 0 ? v : null]; }));
+  const tooLong = (s) => took.get(s) !== null && took.get(s) > most;
+  const here = Math.min(limit, steps.filter((s) => !tooLong(s)).length);
   let n = 0;
   for (const step of steps) {
     const failedInRun = failed.get(step);
+    if (tooLong(step)) {
+      const t = Math.round(took.get(step));
+      got.notRerun.push({ step, failedInRun, seconds: t, why: `about ${minutes(t)} alone by the step times, more than ${minutes(most)}: it runs alone on another machine (test/vscode/full-plan.js --reruns-from)`,
+        elsewhere: { ...(elsewhere(step) || {}), step, pattern: pattern(step), seconds: t } });
+      continue;
+    }
     if (n >= limit) { got.notRerun.push({ step, failedInRun, why: `more than ${limit} steps failed, and only the first ${limit} run alone` }); continue; }
     n++;
     const dir = path.join(out, 'rerun', `${String(n).padStart(2, '0')}-${step.replace(/[^\w.-]/g, '_')}`);
-    say(`  rerun  ${step} runs alone (${n} of ${Math.min(limit, steps.length)}), its results in ${dir}`);
+    say(`  rerun  ${step} runs alone (${n} of ${here}), its results in ${dir}`);
     let r;
     try { r = await spawnOne(step, n, dir); } catch (e) {
       got.failsAlone.push({ step, failedInRun, why: `it could not be started: ${e && e.message || e}`, file: '' });
@@ -141,4 +173,4 @@ function lines(got, { out, label = 'VS Code window' }) {
   ];
 }
 
-module.exports = { summaryOf, firstFail, argsFor, pattern, envFor, spawnRun, rerunAll, exitCode, lines };
+module.exports = { MOST_ALONE, summaryOf, firstFail, argsFor, pattern, envFor, spawnRun, aloneSeconds, rerunAll, exitCode, lines };
