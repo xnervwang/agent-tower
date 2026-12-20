@@ -1,0 +1,19 @@
+{
+  "id": "reply-flicker",
+  "what": "No chat page flickers as replies come in: recorded frame by frame on a Claude Code, a Codex and an OpenCode page in a tab and an OpenCode page in the side bar while a reply streams in, a turn ends, a command's card comes in running and takes its output, that card is opened and closed, a log longer than its view takes a reply at its end, another conversation's tab is shown over the page and then the page again, the tab is handed to the conversation from an empty tab's Recent sessions, the side bar moves to a new conversation and back, and the webviews or the window reload, no row the page had drawn is taken out and put in again, the layout shifts with no input before them add up to 0.05 at most in each, a log at its end stays at its end, never scrolled up nor left behind, and a page shown again never shows its message box without the buttons under it; and over several switches between a page's tab and another conversation's tab of the same group, the window's frames are read for those that show the editor area empty.",
+  "steps": [
+    "claude-reply-flicker",
+    "cx-reply-flicker",
+    "side-reply-flicker",
+    "opencode-reply-flicker"
+  ],
+  "looks": [
+    "reply-flicker-claude-01",
+    "reply-flicker-cx-01",
+    "reply-flicker-side-01",
+    "reply-flicker-opencode-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

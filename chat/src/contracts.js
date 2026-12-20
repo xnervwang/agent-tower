@@ -215,6 +215,7 @@
  *   { type: 'queue', messageIds: string[] } |
  *   { type: 'text', delta: string, at?: number } |
  *   { type: 'reasoning', delta: string, at?: number } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, subagent?: { childId: string, title: string }, namespace?: string } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: object, at: number } |

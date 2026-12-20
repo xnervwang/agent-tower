@@ -1,0 +1,16 @@
+{
+  "id": "claude-card-numbers",
+  "what": "The numbers of the lines of the change on Claude Code's request card for a Write of a file that is there, as Claude Code's panel draws them in its new look: the number of a line added or removed in the text colour, fully opaque, also when Show Claude's version shows the change not applied; the number of an unchanged line in the page's dimmer colour for a number, as a call's row draws every number; in a dark, a light and a high contrast theme. An Edit's card draws its own strings, unnumbered, as the panel's does",
+  "steps": [
+    "claude-card-numbers"
+  ],
+  "looks": [
+    "card-numbers-01-write-dark",
+    "card-numbers-02-write-light",
+    "card-numbers-03-write-high-contrast",
+    "card-numbers-04-not-applied"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

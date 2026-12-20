@@ -1,0 +1,20 @@
+{
+  "id": "claude-stale-send",
+  "what": "Messages sent to a Claude Code conversation in the conversation host after another process added a turn to its transcript, while its program has a prompt of its session scheduled and a command running in the background: a new program answers them, and a line names the command as stopped with the old program; while the old program runs a turn of its own, the message waits under a line that says the old program is running a turn and offers Switch now, which stops the old program, and a message that waits can be taken back with Remove from queue and is then never sent; while the conversation is open in Claude Code's panel, the message waits under a line that names the panel and says what to do; the line and the message are still there after the tab opens again and after a reload, and the message goes once the panel releases the conversation; a save that hangs does not hold a message back",
+  "steps": [
+    "claude-stale-send"
+  ],
+  "looks": [
+    "cl1-stale-wait",
+    "cl1-stale-elsewhere"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

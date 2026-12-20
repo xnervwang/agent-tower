@@ -1,0 +1,17 @@
+{
+  "id": "claude-subagent-unloaded-note",
+  "what": "The subagent filter of a Claude Code page read back from a session whose subagent's own transcript cannot be read: picked, the subagent leaves only its Agent call and the page says at its top No messages loaded for this agent. Sub-agents keep their own transcript files, which the panel does not replay when a session is restored.; while the conversation ran, picking it showed its reply and no note",
+  "steps": [
+    "t3-replies-subagent"
+  ],
+  "looks": [
+    "t3-subagent-note"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

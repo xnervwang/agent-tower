@@ -18,7 +18,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
-const sourceIds = require('../shared/source-ids');
+const sourceIds = require('../../../src/source-ids');
 
 /* Operators that end a simple command. */
 const OPERATORS = ['&&', '||', ';;', '|&', '<<-', '<<<', '<<', '>>', '&>', '2>', ';', '|', '&', '<', '>', '(', ')'];

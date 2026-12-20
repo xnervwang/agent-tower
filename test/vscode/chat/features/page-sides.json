@@ -1,0 +1,21 @@
+{
+  "id": "page-sides",
+  "what": "Each agent's page with its first message answered, about 393 pixels wide, in a dark, a light and a high contrast theme: the log's rows and the header's title 16px from the page's left side and the message box 16px from both sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a page wider than it)",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-logos-22-sides-claude-dark",
+    "agent-logos-23-sides-claude-light",
+    "agent-logos-24-sides-claude-hc",
+    "agent-logos-25-sides-codex-dark",
+    "agent-logos-26-sides-codex-light",
+    "agent-logos-27-sides-codex-hc",
+    "agent-logos-28-sides-opencode-dark",
+    "agent-logos-29-sides-opencode-light",
+    "agent-logos-30-sides-opencode-hc"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "reply-streaming",
+  "what": "A reply drawn as agentTower.chat.replyStreaming says on a Claude Code, a Codex and an OpenCode page alike, read on every frame while it streams: by paragraphs, the default, its first paragraph shows as it comes and the paragraph after its blank line shows nothing before the turn ends, though a line of it waits 1.8 seconds, and then shows whole; by lines its first line does not show before its end, a line whose end is slow to come shows what it has about a second after the line before it, and the line still being written as the turn ends shows whole once it ends; as it arrives each piece of the reply shows as it comes; on the Claude Code page, by paragraphs, a reply of two paragraphs followed by a Write call whose input streams for six seconds shows whole once its text block ends, before the call's row comes, as the Claude Code panel draws a text block whole at its end",
+  "steps": [
+    "reply-streaming"
+  ],
+  "looks": [
+    "reply-streaming-01-claude",
+    "reply-streaming-02-codex",
+    "reply-streaming-03-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.replyStreaming"
+  ],
+  "commands": [],
+  "views": []
+}

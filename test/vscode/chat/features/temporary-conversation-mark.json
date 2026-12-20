@@ -1,0 +1,19 @@
+{
+  "id": "temporary-conversation-mark",
+  "what": "A temporary conversation's hourglass, for each agent, with its conversations in the conversation host: after one is started from the New bar and closed with no message (and conversations of the other agents are opened and closed), the New bar's hourglass is drawn off and says it is off, and turning it on and starting another conversation registers that conversation as temporary, titles it with the hourglass and leaves it out of the Conversations list; with the hourglass on, New Session in the Conversations title bar, Ctrl+N on a chat page, New Conversation and the agent's own command in the Command Palette and the chat sidebar's New Session each start a temporary conversation and turn the hourglass off; the hourglass stays before the title of a temporary conversation that renames itself and of one a supervisor renames; after VS Code quits and reopens, each restored temporary conversation tab has an hourglass in its title, both the tab in front and the ones behind it with no page",
+  "steps": [
+    "temp-mark"
+  ],
+  "looks": [
+    "tm1-claude-glass-after-close",
+    "tm1-codex-glass-after-close",
+    "tm1-opencode-glass-after-close",
+    "tm2-renamed-tabs",
+    "tm3-restored-tabs"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

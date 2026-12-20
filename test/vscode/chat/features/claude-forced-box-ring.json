@@ -1,0 +1,18 @@
+{
+  "id": "claude-forced-box-ring",
+  "what": "With the system's colours forced, the request card's box for other words and Other's box on a question card, while the focus is in them, ringed 2px in the selection colour 1px over their edge, as the Claude Code panel's new look rings them; with the focus elsewhere no such ring",
+  "steps": [
+    "claude-forced-box-ring"
+  ],
+  "looks": [
+    "claude-forced-box-ring-01-deny",
+    "claude-forced-box-ring-02-other"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

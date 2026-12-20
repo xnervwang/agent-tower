@@ -23,9 +23,14 @@
  *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
  *   run/<host>/carried.json          the messages a host left for the next one when it handed over (carried.js)
  *   run/<host>/stopped.json          the user stopped the host: no window starts one until the user needs it (stopped.js)
- *   host/<version>-<hash>/           the copy of the scripts a host of that version runs (install.js)
- *   runner/<runner protocol>/        the runner script, which changes only with its protocol
- *   runtime/<hash>/                  a copy of the Node that runs them, when it came from VS Code's server (node.js)
+ *   run/<host>/host/<version>-<hash>/ the copy of the scripts a host of that version runs (install.js)
+ *   run/<host>/runtime/<hash>/       a copy of the Node that runs them, when it came from VS Code's server (node.js)
+ *   runner/<runner protocol>/<hash>/ the runner script of each build, named after its bytes (runners.js installRunner)
+ *
+ * The copies of the scripts and of Node are each machine's own: a host that starts removes those it does not run from
+ * (main.js), which it can tell only of its own machine. Builds before these copies moved there kept them in host/ and
+ * runtime/ beside run/ (legacyHost, legacyRuntime), which every machine on the home folder shared; a host removes those
+ * only while no other machine has a folder under run/. A runner script, never rewritten, stays shared.
  *
  * On Windows the entry is the named pipe \\.\pipe\agent-tower-<hash>-host, <hash> taken from the user and the folder
  * above, and a runner's is \\.\pipe\agent-tower-runner-<hash>.
@@ -67,9 +72,9 @@ function socketAt(p, name, platform = process.platform) {
   return path.join(os.tmpdir(), `agent-tower-${name}-${hashOf(`${userName()}\0${p}`)}.sock`);
 }
 
-/* Every path of the host under `base`. */
-function dirs(base = home(), platform = process.platform) {
-  const run = path.join(base, 'run', hostName());
+/* Every path of the host under `base`, for machine `machine` (by default this one). */
+function dirs(base = home(), platform = process.platform, machine = hostName()) {
+  const run = path.join(base, 'run', machine);
   return {
     base,
     run,
@@ -81,9 +86,11 @@ function dirs(base = home(), platform = process.platform) {
     runners: path.join(run, 'runners'),
     conversations: path.join(run, 'conversations'),
     sshAgent: path.join(run, 'ssh-agent.sock'),
-    host: path.join(base, 'host'),
+    host: path.join(run, 'host'),
+    runtime: path.join(run, 'runtime'),
     runner: path.join(base, 'runner', String(RUNNER_PROTOCOL)),
-    runtime: path.join(base, 'runtime'),
+    legacyHost: path.join(base, 'host'),
+    legacyRuntime: path.join(base, 'runtime'),
   };
 }
 

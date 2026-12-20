@@ -34,6 +34,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.hideOnboarding` | `false` | User or Workspace | [Claude Code](claude.md#before-your-first-message) |
 | `agentTower.chat.respectGitIgnore` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyStreaming` | `paragraphs` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
@@ -111,6 +112,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.resources` | `true` | User | [Resources](resources.md#settings), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
@@ -133,6 +135,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Put Back VS Code's Request Limit** | yes |  | [VS Code's request limit](request-limit.md#put-the-limit-back) |
 | **Agent Tower: Choose the Token Mode** | yes | A click on the token mode entry in the status bar | [Token costs](token-costs.md#choose-a-token-mode) |
 | **Agent Tower: Show a Row of the Work Plan** | no | A click on a row of the Work plan view | [Work plan](work-plan.md#look-at-a-row) |
+| **Agent Tower: Remove Now** | no | The trash button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
+| **Agent Tower: Unregister** | no | The X button on an item of the Resources view | [Resources](resources.md#remove-or-unregister-an-item) |
 | **Agent Tower: Answer a Question** | no | A click on a question in the Conversations view | [Conversations panel](conversations-panel.md#answer-a-question) |
 | **Agent Tower: Go to a Conversation** | no | A click on a doing row in the Conversations view, a waiting row's link, a plan bar's supervisor label | [Work plan](work-plan.md#rows-that-wait-for-something) |
 | **Agent Tower: Show Where a Conversation Stands** | no | A click on a conversation in the Conversations view | [Conversations panel](conversations-panel.md#see-where-a-conversation-stands) |

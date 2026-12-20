@@ -1,0 +1,16 @@
+{
+  "id": "add-file-tab-menu",
+  "what": "A file tab's right-click menu has Add File to Codex Chat, and the editor's Add to Codex Chat, only while the chat page used last is a Codex conversation's, as Codex's own entries; the commands put the whole file, or the lines selected or the cursor's line, as an @ reference in the box of the chat page in front",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-07b-tab-menu"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.addFileToConversation",
+    "agentTower.chat.addToCodexChat"
+  ],
+  "views": []
+}

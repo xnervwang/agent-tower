@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -118,6 +118,16 @@
         "command": "agentTower.goToConversation",
         "title": "Agent Tower: Go to the Conversation",
         "icon": "$(arrow-right)"
+      },
+      {
+        "command": "agentTower.resources.removeNow",
+        "title": "%agentTower.resources.removeNow.title%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "agentTower.resources.unregister",
+        "title": "%agentTower.resources.unregister.title%",
+        "icon": "$(close)"
       },
       {
         "command": "agentTower.showAttention",
@@ -761,6 +771,11 @@
           "id": "agentTower.answer",
           "name": "Answer",
           "when": "!agentTower.alone && config.agentTower.conversationsView"
+        },
+        {
+          "id": "agentTower.resources",
+          "name": "%agentTower.resources.name%",
+          "when": "!agentTower.alone && config.agentTower.conversationsView"
         }
       ],
       "agentTowerSupervisor": [
@@ -895,6 +910,16 @@
           "command": "agentTower.goToConversation",
           "when": "view == agentTower.conversations && viewItem == agentTowerConversation",
           "group": "inline"
+        },
+        {
+          "command": "agentTower.resources.removeNow",
+          "when": "view == agentTower.resources && viewItem == agentTowerResource.mine",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentTower.resources.unregister",
+          "when": "view == agentTower.resources && viewItem =~ /^agentTowerResource\\./",
+          "group": "inline@2"
         }
       ],
       "commandPalette": [
@@ -1000,6 +1025,14 @@
         },
         {
           "command": "agentTower.goToConversation",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.resources.removeNow",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.resources.unregister",
           "when": "false"
         },
         {
@@ -1651,7 +1684,7 @@
           "enumDescriptions": [
             "Adds nothing to the agent's context, and unloads the work plan plugin.",
             "Adds the work plan and the time-zone, image and supervisor notes.",
-            "Essential, plus the brief, wake-ups and detached-command notices.",
+            "Essential, plus brief, wake-ups, detached-command notices, resources.",
             "Each feature follows its own setting; all are on until you turn one off."
           ],
           "default": "all",
@@ -1691,7 +1724,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with an unread reply (an envelope), unless no VS Code window on this machine shows it in a tab or in the **Agent Tower Chat** sidebar, a supervisor manages it, the conversation is temporary, or a supervisor started the turn with a message for you and you wrote nothing in that turn. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",
@@ -1826,6 +1859,22 @@
           "type": "boolean",
           "default": true,
           "description": "Leave the files git ignores (.gitignore and git's other exclude files) out of the @ list in the message box. Files git tracks are listed either way."
+        },
+        "agentTower.chat.replyStreaming": {
+          "type": "string",
+          "enum": [
+            "paragraphs",
+            "lines",
+            "asItArrives"
+          ],
+          "enumDescriptions": [
+            "%agentTower.chat.replyStreaming.paragraphs%",
+            "%agentTower.chat.replyStreaming.lines%",
+            "%agentTower.chat.replyStreaming.asItArrives%"
+          ],
+          "default": "paragraphs",
+          "scope": "application",
+          "description": "%agentTower.chat.replyStreaming.description%"
         },
         "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
@@ -2435,6 +2484,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.resources": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Let Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine, so that deleting a conversation offers to remove them. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",

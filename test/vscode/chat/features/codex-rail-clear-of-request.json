@@ -1,0 +1,20 @@
+{
+  "id": "codex-rail-clear-of-request",
+  "what": "The rail on the right of a Codex page beside an open request just above the message box (approval for a command or a file change, a form from an MCP server, settings suggested by Codex), in a tab and in the secondary side bar: where there is room, the rail stays in the log's part of the page above the request and covers none of the card's buttons, including the fold and close buttons, nor the counts, and a click at the middle of each button reaches that button; in a window too short for it over the request, the rail is hidden while the request waits and none of its buttons takes a click, the card and the message box keeping their width, and it comes back once the window is tall again or the request is answered; the answers on a file change card do not overlap the change box or the row below it, even in a window 600 pixels high.",
+  "steps": [
+    "cx-railcard"
+  ],
+  "looks": [
+    "cx-railcard-1-edit-tab",
+    "cx-railcard-2-command-side",
+    "cx-railcard-3-edit-side-short"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": [
+    "agentTower.chat.sidebarSecondary"
+  ]
+}

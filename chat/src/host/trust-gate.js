@@ -15,7 +15,7 @@
  */
 const crypto = require('crypto');
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const TRUST_COMMAND = 'workbench.trust.manage';
 const MANAGE = 'Manage Workspace Trust';

@@ -1,0 +1,21 @@
+{
+  "id": "claude-web-search",
+  "what": "A Claude Code WebSearch call's row as the Claude Code panel's new look draws it: a search whose account lists its pages ends in '6 results', a button whose accessible name is its words, with a caret, and while folded shows under its head the first three sites the pages are on, each once, without www., in the quiet ink at 12/13 of the chat's font size, and the site the search kept off ('Not on spam.example'); a click on the count opens the row on four pages, each title a link to its page in the link colour with its site at the row's right in the quiet ink, the sites' line gone, and '2 more results', which shows the rest and turns into Show less; a search whose account lists no page shows from the start what it gave the model without its first line or its reminder, in a box with no OUT, a click on it opening 'Web search output'; no search shows an input box, and a failed one shows only its error. Checked in Dark 2026, Default High Contrast, Default High Contrast Light and Light 2026; on a page 300px wide each title and its site stay apart and inside the box, each page takes one line, and so do the folded row's sites",
+  "steps": [
+    "claude-web-search"
+  ],
+  "looks": [
+    "claude-web-search-01-dark",
+    "claude-web-search-02-open",
+    "claude-web-search-03-hc",
+    "claude-web-search-04-light",
+    "claude-web-search-05-narrow"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

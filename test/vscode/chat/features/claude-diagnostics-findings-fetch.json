@@ -1,0 +1,18 @@
+{
+  "id": "claude-diagnostics-findings-fetch",
+  "what": "Three Claude Code calls drawn as the Claude Code panel's new look draws them: getDiagnostics, asked first in Manual mode with Allow MCP tool getDiagnostics from claude-vscode? and Yes, Yes for this session and No, as \"Claude-vscode MCP · get diagnostics\", a line ending in No problems reported (which opens the result) when there are none, else the file in the text's colour and its problems under the row without OUT, a problem's wrapped line indented under its first; ReportFindings as the Report findings card, the finding's place a link to the file at its line, its folder, its severity and a failure scenario folded under Show more; WebFetch as Web fetch and its address, a link in the colour of links, with Fetched at the end of the row",
+  "steps": [
+    "t3-replies-rows"
+  ],
+  "looks": [
+    "t3-diag-ask",
+    "t3-tool-rows"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -19,6 +19,8 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
 const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -195,7 +197,9 @@ test('the page folds a Codex turn so and words its lines so', () => {
   assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
   assert.match(PAGE, /const CX_WORDS = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
   assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[\]\);/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
+  const pages = PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/);
+  assert.ok(pages, 'chat.js names the pages that take the folds in');
+  assert.doesNotMatch(pages[0], /Codex/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
 test('a thought with no call by it folds away with no line, as Codex\'s panel draws no thought', () => {
@@ -237,8 +241,8 @@ function marker(rows) {
     r.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(r.attrs, k);
     r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
   }
-  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
+  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set(), logRows(log));
 }
 
 test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {

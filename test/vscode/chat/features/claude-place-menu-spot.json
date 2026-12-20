@@ -1,0 +1,17 @@
+{
+  "id": "claude-place-menu-spot",
+  "what": "Where the menu of places of Claude Code's request card opens, as the Claude Code panel's new look puts it: from the arrow at the end of the second answer, 2px under the answer with its left edge at the arrow's, kept 8px inside the page, so at the answer's right end, the arrow lit while it is open; from the underlined place, 2px under the place's own words at their left edge, the place underlined solid and the arrow lit; without room under it, its checked row level with what opened it; at the card's left edge when that alone leaves room for a tip beside it; following the arrow as the page narrows with it open",
+  "steps": [
+    "claude-place-menu"
+  ],
+  "looks": [
+    "place-menu-01-arrow-dark",
+    "place-menu-02-place-dark",
+    "place-menu-03-arrow-light",
+    "place-menu-04-place-light",
+    "place-menu-05-narrow-arrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

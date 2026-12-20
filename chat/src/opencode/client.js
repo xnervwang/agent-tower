@@ -33,10 +33,12 @@ const TIMED_OUT = -32001;
 /*
  * opts.onRequest(method, params, id) -> result or Promise of it; throw { code, message } to answer with an error.
  * opts.onNotification(method, params), opts.onExit({ code, signal, error }), opts.log(line), opts.afterLine() after
- * each line is taken, opts.offset, opts.nextId.
+ * each line is taken, opts.offset, opts.nextId, and opts.label, the program's name in the errors ('OpenCode' when not
+ * given).
  */
 function createConnection(child, opts = {}) {
   const log = (line) => { try { if (opts.log) opts.log(line); } catch (_) { /* not logged */ } };
+  const label = typeof opts.label === 'string' && opts.label ? opts.label : 'OpenCode';
   const pending = new Map();
   let nextId = opts.nextId > 0 ? Math.floor(opts.nextId) : 1;
   let buf = [];
@@ -111,15 +113,15 @@ function createConnection(child, opts = {}) {
     pending.clear();
     try { if (opts.onExit) opts.onExit(info); } catch (_) { /* reported */ }
   }
-  child.on('exit', (code, signal) => shut({ code, signal, message: `OpenCode exited (${signal || `code ${code}`})` }));
-  child.on('error', (error) => shut({ code: null, signal: null, error, message: `OpenCode could not run: ${error.message}` }));
+  child.on('exit', (code, signal) => shut({ code, signal, message: `${label} exited (${signal || `code ${code}`})` }));
+  child.on('error', (error) => shut({ code: null, signal: null, error, message: `${label} could not run: ${error.message}` }));
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`acp stdin: ${e.message}`));
 
   return {
     /* timeoutMs 0 waits as long as it takes (session/prompt runs for the whole turn). onId(id) hears the request's id
        before it is written. */
     request(method, params, { timeoutMs = 60000, onId } = {}) {
-      if (closed) return Promise.reject(new RpcError({ code: -32000, message: 'OpenCode is not running' }, method));
+      if (closed) return Promise.reject(new RpcError({ code: -32000, message: `${label} is not running` }, method));
       const id = nextId++;
       if (onId) { try { onId(id); } catch (_) { /* heard */ } }
       return new Promise((resolve, reject) => {
@@ -134,14 +136,14 @@ function createConnection(child, opts = {}) {
         if (!write({ jsonrpc: '2.0', id, method, params })) {
           pending.delete(id);
           if (entry.timer) clearTimeout(entry.timer);
-          reject(new RpcError({ code: -32000, message: 'OpenCode is not running' }, method));
+          reject(new RpcError({ code: -32000, message: `${label} is not running` }, method));
         }
       });
     },
     notify(method, params) { write({ jsonrpc: '2.0', method, params }); },
     /* The answer to request `id`, which an earlier connection to the same program sent. */
     expect(id, method = '') {
-      if (closed) return Promise.reject(new RpcError({ code: -32000, message: 'OpenCode is not running' }, method));
+      if (closed) return Promise.reject(new RpcError({ code: -32000, message: `${label} is not running` }, method));
       return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, method, timer: null }); });
     },
     /* Answers the agent's request `id` (one onRequest left with NO_ANSWER). */

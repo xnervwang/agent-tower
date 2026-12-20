@@ -1,0 +1,18 @@
+{
+  "id": "claude-row-width",
+  "what": "How wide the column of a Claude Code page is, and so an edit's row and the box of its change, as the Claude Code panel's new look lays its column out: starting 16px in or half of what the page has over 1280px, and ending as far in from the right edge, the scrollbar in that margin, while the rail on the right edge is turned off; while the rail is on, 35px and the scrollbar in from the right edge until that margin is wider; so on a wide page the column is 1280px and centred and an edit's box 1260px and side by side, ending where the message box ends, and on a narrow page with the rail off too; your message ending with the column, and an open request as wide as the message box with the rail on or off, the rail at the scrollbar's left and clear of the card; in a dark and a light theme",
+  "steps": [
+    "claude-row-width"
+  ],
+  "looks": [
+    "row-width-01-wide",
+    "row-width-02-narrow-rail",
+    "row-width-03-narrow-no-rail",
+    "row-width-04-light"
+  ],
+  "settings": [
+    "agentTower.chat.conversationNavigation"
+  ],
+  "commands": [],
+  "views": []
+}

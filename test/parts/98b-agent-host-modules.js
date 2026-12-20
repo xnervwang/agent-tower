@@ -128,7 +128,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
 
   /* A message from another conversation to one that runs tools without asking goes into its box, in a window. */
   {
-    const line = require(path.join(root, 'chat', 'src', 'shared', 'message-line.js'));
+    const line = require(path.join(root, 'src', 'message-line.js'));
     const body = line.compose({ title: 'Other', sourceId: sid, sessionId: 'ses_other001', text: 'hi there' });
     eq((await api.deliver(`opencode:${id}`, body)).outcome, 'submitted', 'a message to one that asks before running tools is sent');
     await until(() => api.record(`opencode:${id}`).status === 'idle');

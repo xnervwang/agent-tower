@@ -166,19 +166,19 @@ process.exit(3);
     eq(line, `Claude Code work plan plugin in ${t.config}: loaded (${cw.REF} 1.0.0, from ${path.join(t.market, cw.PLUGIN)}, staged by Agent Tower 9.8.7)`,
       'a plugin registered, enabled and in its marketplace folder is loaded, from that folder');
     write(path.join(t.dir, 'config.json'), '{"enabled":true,"brief":false,"tellTimeZone":true}');
-    eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief off',
+    eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief off, resource registration on',
       'the token mode\'s line says what config.json has the hooks add');
     write(path.join(t.dir, 'config.json'), '{"enabled":false,"brief":true,"tellTimeZone":false}');
-    eq(/work plan off, time-zone note off, conversation brief off$/.test(status.tokenLine(t.config)), true, 'the brief is in the plan\'s note, so it is off with the work plan');
+    eq(/work plan off, time-zone note off, conversation brief off, resource registration on$/.test(status.tokenLine(t.config)), true, 'the brief is in the plan\'s note, so it is off with the work plan');
     write(path.join(t.dir, 'config.json'), JSON.stringify({ enabled: true, extensionMarkers: [path.join(t.home, 'gone')] }));
-    eq(/names only editors' folders that are gone, so its hooks add none of work plan, time-zone note, conversation brief$/.test(status.tokenLine(t.config)), true,
+    eq(/names only editors' folders that are gone, so its hooks add none of work plan, time-zone note, conversation brief, resource registration$/.test(status.tokenLine(t.config)), true,
       'a config.json whose editors are all gone has the hooks add nothing');
     fs.unlinkSync(path.join(t.dir, 'config.json'));
-    eq(/work plan on, time-zone note on, conversation brief on \(no .*config\.json yet: the hooks' defaults\)$/.test(status.tokenLine(t.config)), true, 'with no config.json the hooks\' defaults are on');
+    eq(/work plan on, time-zone note on, conversation brief on, resource registration on \(no .*config\.json yet: the hooks' defaults\)$/.test(status.tokenLine(t.config)), true, 'with no config.json the hooks\' defaults are on');
     write(path.join(t.dir, 'config.json'), '{"enabled":true,"brief":true,"tellTimeZone":true}');
     eq([status.tokenLine(t.config, { detachedEndNotices: true }), status.lines([t.config], { detachedEndNotices: false })[1]],
-      ['Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, notices when a detached command stops on',
-        'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, notices when a detached command stops off'],
+      ['Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, resource registration on, notices when a detached command stops on',
+        'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief on, resource registration on, notices when a detached command stops off'],
       'the notices the engine sends when a detached command stops are said after the plugin\'s features, when the engine gives whether they are on');
     fs.unlinkSync(path.join(t.dir, 'config.json'));
 
@@ -186,7 +186,7 @@ process.exit(3);
     write(path.join(t.dir, cw.UNLOADED_MARKER), 'x');
     eq(status.pluginLine(t.config), `Claude Code work plan plugin in ${t.config}: INSTALLED BUT NOT LOADED (settings.json sets enabledPlugins."${cw.REF}" to false: the token mode Interface features turned it off); agent-work-plan@other, the same plugin from another marketplace, is loaded there instead`,
       'one the token mode turned off says so, and another copy Claude Code loads is named');
-    eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: Agent Tower\'s work plan plugin is not loaded there, so none of work plan, time-zone note, conversation brief come from it',
+    eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: Agent Tower\'s work plan plugin is not loaded there, so none of work plan, time-zone note, conversation brief, resource registration come from it',
       'nothing comes from a plugin that is not loaded');
     eq(/come from it; notices when a detached command stops on$/.test(status.tokenLine(t.config, { detachedEndNotices: true })), true,
       'the engine\'s notices are said with a plugin that is not loaded, as they do not come from it');
@@ -205,7 +205,7 @@ process.exit(3);
       'a marketplace registered without the plugin is not installed');
     const empty = tmp('status-empty');
     eq(status.lines([empty, empty]), [`Claude Code work plan plugin in ${empty}: not installed (installed_plugins.json does not list ${cw.REF})`,
-      'Token mode in Claude Code conversations: Agent Tower\'s work plan plugin is not loaded there, so none of work plan, time-zone note, conversation brief come from it'],
+      'Token mode in Claude Code conversations: Agent Tower\'s work plan plugin is not loaded there, so none of work plan, time-zone note, conversation brief, resource registration come from it'],
     'each folder is given once');
     eq(status.lines([empty, t.config]).filter((l) => l.startsWith('Token mode')).map((l) => l.slice(0, l.indexOf(': '))),
       [`Token mode in Claude Code conversations in ${empty}`, `Token mode in Claude Code conversations in ${t.config}`],

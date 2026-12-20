@@ -70,6 +70,7 @@ const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
 const tokenMode = require('../../token-mode');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
+const { skillsConfigOf } = require('./codex-config');
 const runtime = require('../../../chat/src/shared/python-runtime');
 /* Each machine's Python, in a file of its own (for Codex, in the plugin's data directory). */
 const pythons = require('../../../chat/src/claude-workplan/pythons');
@@ -432,9 +433,10 @@ function hookKeys(source = SOURCE, id = PLUGIN_ID) {
 }
 
 /*
- * config.toml as Codex reads it, through config/read: { marketplaces, plugins, hookState, compactLimit, pluginsOff }, each
- * table an object ({} when absent). compactLimit is model_auto_compact_token_limit, 0 when unset. pluginsOff is whether
- * features.plugins is false: Codex then loads no plugins and lists no plugin hooks.
+ * config.toml as Codex reads it, through config/read: { marketplaces, plugins, hookState, compactLimit, pluginsOff,
+ * skillEntries }, each table an object ({} when absent). compactLimit is model_auto_compact_token_limit, 0 when unset.
+ * pluginsOff is whether features.plugins is false: Codex then loads no plugins and lists no plugin hooks. skillEntries is
+ * the skills.config list ([] when absent).
  */
 async function readConfig(server) {
   const r = await server.request('config/read', { includeLayers: false });
@@ -442,7 +444,8 @@ async function readConfig(server) {
   const table = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const limit = c.model_auto_compact_token_limit;
   return { marketplaces: table(c.marketplaces), plugins: table(c.plugins), hookState: table(c.hooks && c.hooks.state),
-    compactLimit: Number.isInteger(limit) && limit > 0 ? limit : 0, pluginsOff: table(c.features).plugins === false };
+    compactLimit: Number.isInteger(limit) && limit > 0 ? limit : 0, pluginsOff: table(c.features).plugins === false,
+    skillEntries: skillsConfigOf(r) };
 }
 
 /*
@@ -763,7 +766,9 @@ const savedPlansDir = (home, stamp) => path.join(home, `${plans.COPY_PREFIX}${st
  * Removes Agent Tower's plugin from Codex: the plugin, its marketplace and the trust given to its hooks. The plans are
  * copied first to <CODEX_HOME>/agent-work-plan-plans-<stamp>/ (savedPlansDir), each conversation's files named by its
  * thread id with WHAT-THIS-IS.txt beside them, and when they cannot be, it throws before anything is removed. Resolves
- * to { kept } (the folder, '' when there were no plans); throws, naming what is left, when Codex keeps any of it.
+ * to { kept } (the folder, '' when there were no plans); throws, naming what is left, when Codex keeps any of it. The
+ * [[skills.config]] entry that turned off the plugin's resources skill (skill-settings.js) names a skill of the plugin
+ * removed here, and is taken out too, when Codex lets it; one Codex keeps is not counted as left.
  */
 async function uninstall({ server, home, source = SOURCE, stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const where = homeOf(server, home);
@@ -777,6 +782,7 @@ async function uninstall({ server, home, source = SOURCE, stamp = new Date().toI
   const edits = [...(mid.plugins[PLUGIN_ID] !== undefined ? [removeEdit(`plugins.${JSON.stringify(PLUGIN_ID)}`)] : []),
     ...[...keys].map((k) => removeEdit(`hooks.state.${JSON.stringify(k)}`))];
   try { await writeConfig(server, edits); } catch (e) { said.push(`config/batchWrite: ${msgOf(e)}`); }
+  if (mid.skillEntries.some((e) => e && e.name === names.RESOURCES_SKILL)) await ask('skills/config/write', { name: names.RESOURCES_SKILL, enabled: true });
   /* Codex removes the plugin's folder in its cache and leaves the marketplace's, empty. */
   try { fs.rmdirSync(path.dirname(cacheDir(where))); } catch (_) { /* not empty, or not there */ }
   const after = await readConfig(server);
@@ -793,14 +799,14 @@ async function uninstall({ server, home, source = SOURCE, stamp = new Date().toI
 
 /*
  * The plugin's config.json, read by its hooks at each turn (plan_common.py), from the token mode and Agent Tower's
- * settings. Outside Custom the mode's table decides the three features; in Custom `workPlan`, `conversationBrief` and
- * `timeZone` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
+ * settings. Outside Custom the mode's table decides the four features; in Custom `workPlan`, `conversationBrief`,
+ * `timeZone` and `resources` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
  * then not loaded either (followTokenMode). replyImages follows agentTower.chat.replyImages outside Interface features,
  * which adds nothing to a conversation, the note on reply images included, as on the other agents' conversations; one
  * that loaded the plugin before the switch is told again once the mode is left. compactTokenLimit is config.toml's
  * model_auto_compact_token_limit, which the hooks need to know where a compaction comes.
  */
-function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSearch, replyImages, offerMinTurns, offerMinToolCalls,
+function settingsValues({ mode, workPlan, conversationBrief, timeZone, resources, skillSearch, replyImages, offerMinTurns, offerMinToolCalls,
   quietWhenReplyMatches, compactTokenLimit } = {}) {
   const unloaded = tokenMode.unloadsPlugin(mode);
   const runs = (id, own) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own !== false; };
@@ -809,6 +815,7 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSear
     enabled: runs('workPlan', workPlan),
     brief: runs('conversationBrief', conversationBrief),
     tellTimeZone: runs('timeZone', timeZone),
+    resources: runs('resources', resources),
     replyImages: !unloaded && replyImages !== false,
     skillSearch: unloaded ? 'off' : tokenMode.SKILL_SEARCH_VALUES.includes(skillSearch) ? skillSearch : tokenMode.SKILL_SEARCH_DEFAULT,
     unloaded,
@@ -822,8 +829,9 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSear
 /* Writes `values` as the plugin's config.json, with `marker` (this editor's global storage folder) among its markers
    (shared/host/hook-settings.js). Returns whether it wrote. */
 const writeSettings = (home, values, { marker = '' } = {}) => hookSettings.writeHookSettings(planDir(home), values, { marker });
-/* The reader's time zone, for the time-zone hook. Returns whether it wrote. */
-const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone);
+/* The reader's time zone, for the time-zone hook, in this machine's file (shared/host/hook-settings.js zoneFile).
+   Returns whether it wrote. */
+const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone, { machine: pythons.machineName() });
 
 /* The Python the hooks would run with (shared/host/python-runtime.js): one on PATH, else one downloaded. */
 function findPython({ storage, find = runtime.findPython } = {}) {

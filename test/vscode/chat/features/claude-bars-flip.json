@@ -1,0 +1,17 @@
+{
+  "id": "claude-bars-flip",
+  "what": "A Claude Code page whose system scroll bars change between floating over the page and taking room, as macOS's can while the page is open: its probe made to lose no width to its bar, then 13px of it, then none, then put back, the body has data-standing-bars exactly while the probe loses width, the log's lane is its own 10px with it and the system's thin bar's without it, and the page reports no 'ResizeObserver loop completed with undelivered notifications' error after any change, in Default Dark Modern",
+  "steps": [
+    "claude-bars-flip"
+  ],
+  "looks": [
+    "claude-bars-flip-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -7,7 +7,10 @@
  * The work plan of Claude Code conversations in this window: src/claude-workplan, run at activation and every ten
  * minutes until the conversation host does it. Each pass keeps the plugin's staged copy up to date and registered,
  * writes config.json and the reader's time zone for the hooks, and follows the token mode: Interface features has
- * Claude Code stop loading the plugin, and the next mode load it again.
+ * Claude Code stop loading the plugin, and the next mode load it again. The staged copy keeps the resources skill only
+ * while resource registration runs (All features, or Custom with agentTower.chat.resources on), and a change of the
+ * token mode or of that setting that turns it on or off stages the copy again at once (restage()); the copy goes by the
+ * latest such choice of the windows that share it (src/claude-workplan stage()).
  *
  * Claude Code may load the plugin from another marketplace too. A copy no installed extension keeps, which an
  * extension's uninstall can leave behind, is disabled first (dropStrays()), and so is the copy of an extension Agent
@@ -68,16 +71,17 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
+const pythons = require('../claude-workplan/pythons');
 const runtime = require('../shared/python-runtime');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+  timeZone: 'agentTower.chat.tellClaudeYourTimeZone', resources: 'agentTower.chat.resources' });
 /* The token mode switches only Claude Code conversations have. */
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
@@ -187,6 +191,16 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return held;
   };
   heldMode();
+  /* Whether resource registration runs here, and when this window took that up, as it started or when the user changed
+     the token mode or agentTower.chat.resources here: the choice the staged copy goes by (src/claude-workplan stage()),
+     which keeps the resources skill only while registration runs. */
+  let resourcesHeld = null;
+  const resourcesChoice = () => {
+    const on = runs('resources');
+    if (!resourcesHeld || resourcesHeld.on !== on) resourcesHeld = { on, at: now(), writer };
+    return resourcesHeld;
+  };
+  resourcesChoice();
   const windowName = () => { try { return String((vscode.workspace && vscode.workspace.name) || ''); } catch (_) { return ''; } };
   const appName = () => { try { return String((vscode.env && vscode.env.appName) || ''); } catch (_) { return ''; } };
   /* What a notice has said in this window, so that each is said once. */
@@ -201,7 +215,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const [section, name] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
     return vscode.workspace.getConfiguration(section).get(name, true) !== false;
   }
-  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), resources: runs('resources'),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
     ...planOffer.offerValues(vscode) });
@@ -218,7 +232,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
     if (!zone || !trusted()) return false;
-    try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
+    try { return hookSettings.writeClientZone(plan.planDir(config), zone, { machine: pythons.machineName() }); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
   const said = (what, r) => {
@@ -302,7 +316,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
       const wasListed = plan.listed(config, plan.REF);
-      const reg = await plan.register({ claude: program(), env, config, home, python });
+      const reg = await plan.register({ claude: program(), env, config, home, python, resources: resourcesChoice() });
       if (!wasListed) forgetOwn();
       if (!reg.ok || reg.changed) said('the plugin', reg);
       /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
@@ -326,6 +340,23 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       return reg;
     })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
     return running;
+  }
+
+  /* The copy staged again at once after a change that turns resource registration on or off here, so that the next
+     conversation Claude Code starts lists the resources skill as the setting now has it: after a pass under way, which
+     may have staged it as the setting had it before. */
+  async function restage() {
+    if (!started || !trusted()) return null;
+    if (running) await running;
+    const choice = resourcesChoice();
+    try {
+      const r = plan.stage({ home, python, resources: choice });
+      if (r.changed) log(`Claude Code work plan: the plugin staged again ${r.resources ? 'with' : 'without'} the resources skill`);
+      else if (r.resources !== undefined && r.resources !== choice.on) {
+        log(`Claude Code work plan: the staged plugin ${r.resources ? 'keeps' : 'leaves out'} the resources skill, as a window chose later`);
+      }
+      return r;
+    } catch (e) { log(`Claude Code work plan: staging the plugin again failed: ${(e && e.message) || e}`); return null; }
   }
 
   /* The day's sweep of the files of conversations that are gone; later passes of the same day do nothing. */
@@ -353,7 +384,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   async function load() {
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
     if (!python) await locate();
-    const r = await plan.load({ claude: program(), env, config, home, python });
+    const r = await plan.load({ claude: program(), env, config, home, python, resources: resourcesChoice() });
     forgetOwn();
     said('installing the plugin', r);
     writeSettings();
@@ -405,6 +436,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { heldMode(); writeSettings(); if (trusted()) followMode().catch(() => {}); }
+    if ((e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(KEYS.resources)) && resourcesHeld && resourcesHeld.on !== runs('resources')) restage();
   }));
   subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));

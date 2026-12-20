@@ -1,0 +1,17 @@
+{
+  "id": "host-upgrade-handover",
+  "what": "An update installed over an older release whose conversation host has work going (a Claude Code command running, Claude Code and OpenCode permissions waiting), with only a reload of the window: the host waits to hand over until doing so cuts nothing off, and the next host takes over the Claude Code programs that have work going; the command and the answered Claude Code permission each finish their turn with a reply, the command's page keeps its whole turn, and the host then runs the new build; the same happens when the release is put back and the update is installed once more before the work ends",
+  "steps": [
+    "host-handover",
+    "host-handover-mix"
+  ],
+  "looks": [
+    "hh1-after-handover",
+    "hhm1-after-handover"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

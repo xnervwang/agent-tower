@@ -1,0 +1,30 @@
+{
+  "id": "queued-pictures",
+  "what": "A message sent with a pasted picture while a turn runs: its queued row at the end of the log draws the picture from the start, on a Claude Code and an OpenCode page as the chip above its words that the message has once taken up, as Claude Code's own page draws a held prompt, on a Codex page 24px before its words, as Codex's own page draws its queue; after its tab is closed and opened again and after a window reload the row still draws it, and once the turn ends the message the agent takes up has the picture in the log",
+  "steps": [
+    "queued-pictures",
+    "queued-pictures-opencode",
+    "cx-queued-pictures"
+  ],
+  "looks": [
+    "qp1-claude-queued",
+    "qp2-claude-reloaded",
+    "qp3-claude-taken",
+    "qp1-opencode-queued",
+    "qp2-opencode-reloaded",
+    "qp3-opencode-taken",
+    "qp1-codex-queued",
+    "qp2-codex-reloaded",
+    "qp3-codex-taken"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

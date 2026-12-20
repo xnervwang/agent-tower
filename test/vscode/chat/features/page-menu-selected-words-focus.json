@@ -1,0 +1,15 @@
+{
+  "id": "page-menu-selected-words-focus",
+  "what": "A right-click on words selected in a reply while another part of the window has the focus, on a page that, as VS Code gives the page the focus back with that press, does its handling of the focus coming back before VS Code opens the menu: the focus stays where the press put it rather than going to the message box, the words stay selected, and VS Code's menu opens with Quote Reply Text, which quotes them in the box (the page's handling of the focus coming back is held by the unit checks in chat/test/ui/focus-back.test.js)",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt06b-words-menu"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.quoteSelection"
+  ],
+  "views": []
+}

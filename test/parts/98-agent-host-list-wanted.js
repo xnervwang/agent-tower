@@ -21,7 +21,7 @@ module.exports = async ({ eq }) => {
       listSessions: async (opts) => { asked.push([id, opts]); return [{ id: `${id}-1`, title: id, lastActiveAt: 1 }]; },
     }),
   });
-  const router = wanted(createBackend({ engines: { opencode: {}, claude: {}, codex: {} }, loadEngine: engine }));
+  const router = wanted(createBackend({ engines: { opencode: {}, claude: {}, codex: {}, antigravity: {} }, loadEngine: engine }));
 
   const rows = await router.listSessions({ folders: ['/w'], hostPid: 7, engines: ['claude'] });
   eq([rows.map((r) => r.id), asked], [['claude-1'], [['claude', { folders: ['/w'], hostPid: 7 }]]],
@@ -30,8 +30,12 @@ module.exports = async ({ eq }) => {
 
   asked.length = 0;
   await router.listSessions({ folders: ['/w'] });
-  eq(asked.map((a) => a[0]).sort(), ['claude', 'codex', 'opencode'], 'a listing that names no engines asks every engine');
-  eq(asked.map((a) => a[1]), [{ folders: ['/w'] }, { folders: ['/w'] }, { folders: ['/w'] }], 'with the options as they are');
+  eq(asked.map((a) => a[0]).sort(), ['antigravity', 'claude', 'codex', 'opencode'], 'a listing that names no engines asks every engine');
+  eq(asked.map((a) => a[1]), [{ folders: ['/w'] }, { folders: ['/w'] }, { folders: ['/w'] }, { folders: ['/w'] }], 'with the options as they are');
+
+  asked.length = 0;
+  const own = await router.listSessions({ folders: ['/w'], engines: ['antigravity'] });
+  eq([own.map((r) => r.id), asked], [['antigravity-1'], [['antigravity', { folders: ['/w'] }]]], 'one that names Antigravity asks it alone');
 
   asked.length = 0;
   wanted(router);

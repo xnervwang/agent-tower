@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
 const host = require('../../src/host/codex-chrome');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 /* A global state that counts its writes; a key written undefined is removed, as in VS Code. */
 const memoOf = (init = {}) => {

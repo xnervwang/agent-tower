@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 /* A global state that counts its writes. */
 const memoOf = (init = {}) => {

@@ -1,0 +1,15 @@
+{
+  "id": "walkthrough-room",
+  "what": "Open Walkthrough beside the chat tabs' locked group opens it, as Claude Code's does, in a new group beside that group with both groups on the screen: no group is maximized, so the chat tab it was opened from stays in sight, and going back to the chat tabs' group leaves both groups as they are",
+  "steps": [
+    "walkthrough"
+  ],
+  "looks": [
+    "walkthrough-00-beside"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openWalkthrough"
+  ],
+  "views": []
+}

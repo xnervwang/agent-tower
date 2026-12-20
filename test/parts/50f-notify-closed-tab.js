@@ -7,10 +7,12 @@
  * Notifications of conversations the conversation host runs after their tab was closed (src/unshown-runs.js,
  * src/views.js, src/attention.js). The source lists nothing open here; its session list has one conversation that
  * waits for an approval and one whose turn runs, as the conversation host keeps them with no tab. The focused window
- * says the first waits for the user to approve its tool, and the second finished once its turn ends with an unread
- * reply. A conversation a terminal has open is left to that place. Then src/attention.js alone: a conversation that
+ * says the first waits for the user to approve its tool. The second, once its turn ends, is reported stopped with an
+ * unread reply and shown by no window, and is not announced: no notification tells of a stop no window shows. A
+ * conversation a terminal has open is left to that place. Then src/attention.js alone: a conversation that
  * waits while the user has it in front, whose tab is then closed, is announced once the hold after the close ends.
  */
+const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
 
@@ -48,16 +50,33 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(said(), ['"Closed tab waits" is waiting for you to approve Bash.'],
     'a conversation the conversation host runs with its tab closed is announced when it waits, and one a terminal has open is not');
 
-  rows = rows.map((r) => (r.sessionId === 'turning' ? { ...r, activity: 'stopped', lastReplyAt: Date.now(), lastActiveAt: Date.now() } : r));
+  /* The window's own report of a conversation, from its attention file. */
+  const at = require(path.join(root, 'src', 'attention.js'));
+  const reportOf = (id) => {
+    const dir = path.join(b.home, at.ATTENTION_DIR);
+    for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      try { const it = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')).items.find((x) => x.sessionId === id); if (it) return it; } catch (_) { /* being written */ }
+    }
+    return null;
+  };
+  const stopped = async (id, ms = 5000) => { for (let t = 0; t < ms; t += 20) { const it = reportOf(id); if (it && it.activity === 'stopped') return it; await wait(20); } return null; };
+  rows = rows.map((r) => (r.sessionId === 'turning' ? { ...r, activity: 'stopped', lastReplyAt: Date.now(), lastActiveAt: Date.now() }
+    : r.sessionId === 'asks' ? { ...r, activity: 'working', lastActiveAt: Date.now() } : r));
   changed.fire();
-  /* A stopped conversation is announced once it has stayed stopped for attention.STABLE_MS. */
-  await until(/finished/, 12000);
-  eq(said().filter((m) => /finished/.test(m)), ['"Closed tab turn" finished.'],
-    'and one whose turn ends with an unread reply while its tab is closed is announced as finished');
+  const stop = await stopped('turning');
+  eq(stop && [stop.unseen, stop.here === true], [true, false], 'one whose turn ends while its tab is closed is reported with its reply unread, shown by no window');
+  /* Past the stable period after which a stop would be announced, the other conversation waits again: by the time that
+     wait is announced, the stop would have been too. */
+  const due = Date.now() + at.STABLE_MS + 500;
+  while (Date.now() < due) await wait(50);
+  rows = rows.map((r) => (r.sessionId === 'asks' ? { ...r, activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Edit' }, lastActiveAt: Date.now() } : r));
+  changed.fire();
+  await until(/approve Edit/);
+  eq(said(), ['"Closed tab waits" is waiting for you to approve Bash.', '"Closed tab waits" is waiting for you to approve Edit.'],
+    'and it is not announced as finished, while a new wait of a conversation with no tab is');
   b.close();
 
   /* attention.js alone: the user has a waiting conversation in front, then closes its tab. */
-  const at = require(path.join(root, 'src', 'attention.js'));
   let clock = 9000000;
   const here = new Set(['w']);
   const shown = [];

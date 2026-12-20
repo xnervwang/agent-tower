@@ -42,7 +42,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
     got.length = 0;
     m.handle('item/completed', { threadId: 'th', turnId: 't1', item: { type: 'agentMessage', id: 'a1', text: 'Which one?', questions: [{ title: 'Which branch?', options: ['main', 'dev'] }] } });
-    eq(got.map((e) => [e.type, e.delta || e.title, e.text]), [['text', 'Which one?', undefined], ['other', 'Codex asks: Which branch?', 'Which branch?\n- main\n- dev']],
+    eq(got.map((e) => [e.type, e.delta || e.title, e.text]), [['text', 'Which one?', undefined], ['textEnd', undefined, undefined], ['other', 'Codex asks: Which branch?', 'Which branch?\n- main\n- dev']],
       'an agent message\'s questions for the user come as a row after its text');
   });
 
@@ -59,7 +59,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     eq(got.map((e) => (e.type === 'other' ? [e.kind, e.id, e.status, e.title, e.text || ''] : [e.type, e.unsolicited === true])),
       [['enteredReviewMode', 'review:e1', 'running', 'Code review: current changes', ''], ['turnStart', false],
         ['enteredReviewMode', 'review:e1', 'running', 'Code review: current changes', 'Review the current code changes'],
-        ['exitedReviewMode', 'review:e1', 'done', 'Code review: current changes', 'Review the current code changes'], ['text', false], ['turnEnd', false]],
+        ['exitedReviewMode', 'review:e1', 'done', 'Code review: current changes', 'Review the current code changes'], ['text', false], ['textEnd', false], ['turnEnd', false]],
       'a review is one row, running from its start to its end, though Codex gives the two different ids, with the prompt Codex wrote for it as its text once that comes; its findings are the reply');
   });
 
@@ -250,7 +250,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       /* The pending list a turn's end sends may come before or after this is read, so it is left out, as are the slash
          commands a turn changes (96u-codex-thread). */
       eq(events.filter((e) => e.type !== 'pending' && e.type !== 'commands').map((e) => (e.type === 'turnStart' ? `turnStart${e.unsolicited ? ':unsolicited' : ''}` : e.type === 'other' ? `other:${e.kind}:${e.status}` : e.type)),
-        ['userMessage', 'turnStart', 'other:worktreeInit:running', 'other:worktreeInit:done', 'text', 'turnEnd', 'turnStart:unsolicited', 'text', 'turnEnd'],
+        ['userMessage', 'turnStart', 'other:worktreeInit:running', 'other:worktreeInit:done', 'text', 'textEnd', 'turnEnd', 'turnStart:unsolicited', 'text', 'textEnd', 'turnEnd'],
         'an item of an unknown type reaches the page as a row, and the turn Codex starts after the message\'s turn ends is marked unsolicited');
       conv.dispose();
     });

@@ -1,0 +1,15 @@
+{
+  "id": "claude-esc-official",
+  "what": "Cmd+Esc (Ctrl+Esc on Linux, Alt+Y on Windows) with Claude Code's own extension installed beside Agent Tower: from the message box of either extension's chat page the key goes to the text editor, and pressed again it goes back to the box it came from, as Claude Code's panel alone goes back to the chat used last, opening no conversation: Claude Code in the secondary side bar or the bottom panel beside an Agent Tower tab, a Claude Code tab beside Agent Tower in the side bar, an Agent Tower tab and its side bar, each clicked after the other came to the front, and Claude Code's tab taken by a click in another editor group; a run takes it only when its steps name it",
+  "steps": [
+    "claude-esc-official"
+  ],
+  "looks": [
+    "claude-esc-official-01-back-in-side-bar"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

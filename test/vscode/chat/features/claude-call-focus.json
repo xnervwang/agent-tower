@@ -1,0 +1,18 @@
+{
+  "id": "claude-call-focus",
+  "what": "The keyboard's focus on a Claude Code page's call rows, as the Claude Code panel's new look rings what takes it, in Dark 2026 and Light 2026: an MCP row's head has the page's focus ring 1px outside it with 6px corners rather than the browser's own; No problems reported at the end of the editor's diagnostics row has that ring 4px past its words at either side, at least 24px high, with 6px corners, its words keeping their quiet ink; a Read row's file name reaches 2px past its words at either side, its words where they were; an open MCP row's Request keeps its quiet ink and is underlined; with the focus on an Edit row's count that folds its box and the pointer away, the row shows no Open diff, which is drawn with the panel's own ChangesPlusMinus icon; then the editor's diagnostics row that lists a problem, 200px wide where its words wrap, is no higher than those words, its arrow at the end of their first line rather than on a line of its own, and its problem, cut short just after its message, breaks before its source and code with the message whole on its line; with the MCP row's Request open its result keeps the page's font at the chat's size, 1.5 high, on no fill of its own, as the panel's result box does; in Default High Contrast No problems reported is underlined in its colour at 75%",
+  "steps": [
+    "claude-call-focus"
+  ],
+  "looks": [
+    "claude-call-focus-01-no-problems-dark",
+    "claude-call-focus-02-request-open-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

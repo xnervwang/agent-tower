@@ -122,7 +122,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf,
   rowEndOf, ranOutcome } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -1319,7 +1319,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const ev = { type: 'text', delta: String(b.text), at, ...reply };
           out.push(ev);
           if (failing) failed = { ev, words: String(b.text), status: num(r.apiErrorStatus) };
-        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
+        } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
@@ -1648,7 +1648,7 @@ async function subagentEvents(file, priced, seen = () => {}, meta = null) {
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) out.push({ type: 'text', delta: String(b.text), at, ...reply });
-        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
+        else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...thoughtMarkOf(b), ...reply });
         else if (b.type === 'tool_use') {
           tools.set(String(b.id), String(b.name));
           if (b.name === 'WebSearch') searchInputs.set(String(b.id), b.input && typeof b.input === 'object' ? b.input : {});

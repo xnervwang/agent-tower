@@ -1,0 +1,14 @@
+{
+  "id": "cx-chrome-chat-actions",
+  "what": "Chat actions, the \"...\" in a Codex conversation's header, with no hover: Copy alone before the chat's first message, then Rename, Copy and Archive with a line between each two; Rename opens the box of the tab's Rename Conversation and Codex is told the title, and Archive archives a conversation that is not running without asking, the tab staying open",
+  "steps": [
+    "cx-chrome"
+  ],
+  "looks": [
+    "cxc1-codex-new-chat",
+    "cxc3-codex-chat-actions"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

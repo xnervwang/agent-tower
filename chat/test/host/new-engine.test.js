@@ -113,3 +113,10 @@ test("the New bar's agent comes first, then the engine setting, then the agent a
   assert.deepStrictEqual(['claude-code', 'codex', 'opencode', 'opencode-plus', 'other', ''].map(engineOfSource), ['claude', 'codex', 'opencode', 'opencode', '', ''],
     "OpenCode's earlier source id is OpenCode too");
 });
+
+test("the window names an engine's session list source through sourceOf alone, so a new engine is not taken for OpenCode", () => {
+  const fs = require('fs');
+  const path = require('path');
+  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.deepStrictEqual(text.match(/\{ claude: 'claude-code', codex: 'codex' \}/g), null, 'no map of its own that leaves an engine out');
+});

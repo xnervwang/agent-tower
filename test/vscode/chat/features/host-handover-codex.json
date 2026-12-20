@@ -1,0 +1,17 @@
+{
+  "id": "host-handover-codex",
+  "what": "Codex conversations with a turn running, an approval and a question waiting, a message queued and one idle, as the conversation host restarts, hands over to a newer build and is killed: on a restart and a kill the same app-server goes on under the next host, not started again, and each turn ends there with its reply, once; handing over to a newer build, the idle conversation goes to the newer host at once, the others finish their turns on the earlier host's app-server, each reply once, and then go too",
+  "steps": [
+    "host-handover-codex"
+  ],
+  "looks": [
+    "hc1-after-handover"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.restartBackgroundHost"
+  ],
+  "views": []
+}

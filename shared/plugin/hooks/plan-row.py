@@ -28,6 +28,9 @@ The caller picks the row and the state. The file is read just before the write a
 through the write, so neither a manual edit made a moment earlier nor a concurrent change by another run or the
 extension is lost.
 
+A plan this starts carries the format it writes (plan_common.PLAN_FORMAT). A plan or an archive of a later format is
+left as it is: the command writes nothing, says so on one line and exits with 1.
+
 Every write also moves closed rows out of the plan (plan_common.closed_file says where and why): a subtree whose rows are
 all closed and were closed more than ARCHIVE_AFTER ago goes to the archive, with a placeholder left in its place. Before
 a command changes a row, or adds one under it, that row is put back if it or a row above it was moved; at the end of
@@ -50,10 +53,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (ARCHIVE_AFTER, ARCHIVED_TITLE_CHARS, AWAITS_ON, AWAITS_TITLE_WORD, AWAITS_WORD, BRIEF_WIDTH,
                        CLOSED_STATES, HELD_STATES, MAX_AWAITS_TITLE, MAX_DETAIL_CHARS, MAX_DETAIL_LINES,
-                       MAX_QUESTION_CHARS, PLAN_NAME, ROW_NUMBER, SESSION_HINT, SETTING_PREFIX, STATES, STATUS_PARTS,
-                       WAITING_ON, WAITING_ON_WORD, archived, awaits_of, children, closed_file, conversation_key,
-                       conversation_title, detail_over, epoch, now_stamp, own_key, plan_lock, questions_in, settings,
-                       width, write_atomic)
+                       MAX_QUESTION_CHARS, PLAN_FORMAT, PLAN_NAME, ROW_NUMBER, SESSION_HINT, SETTING_PREFIX, STATES,
+                       STATUS_PARTS, WAITING_ON, WAITING_ON_WORD, archived, awaits_of, children, closed_file,
+                       conversation_key, conversation_title, detail_over, epoch, newer_format, now_stamp, own_key,
+                       plan_lock, questions_in, settings, width, write_atomic)
 
 
 class Refused(Exception):
@@ -267,18 +270,27 @@ def brief(plan, args, now):
     return said
 
 
+# Said, on one line, for a plan or an archive of a later format (plan_common.newer_format), before anything is written.
+NEWER = ("Nothing was written: %s is in format %d, newer than format %d, the one this copy of the work plan plugin "
+         "writes. A newer version of Agent Tower wrote it, and changing it here would lose what that format holds. "
+         "Track what is left in your reply until this editor runs that version.")
+
+
 def load(path, may_create):
     try:
         with open(path, encoding="utf-8") as fh:
             body = fh.read()
     except FileNotFoundError:
         if may_create:
-            return {"nodes": []}
+            return {"format": PLAN_FORMAT, "nodes": []}
         raise Refused("There is no plan at %s yet. Adding a row starts one." % path)
     try:
         plan = json.loads(body)
     except ValueError as e:
         raise Refused("The plan at %s does not parse (%s). Fix it by hand rather than through this." % (path, e))
+    # Before the shape is judged: a later format need not keep this one's rows.
+    if newer_format(plan):
+        raise Refused(NEWER % (path, newer_format(plan), PLAN_FORMAT))
     if not isinstance(plan, dict) or not isinstance(plan.get("nodes"), list):
         raise Refused("%s has no list of rows in it, so it is not a work plan." % path)
     return plan
@@ -300,6 +312,8 @@ def load_archive(path):
     except ValueError as e:
         raise Refused("The closed rows of this plan at %s do not parse (%s). Fix that file by hand rather than through "
                       "this." % (file, e))
+    if newer_format(kept):
+        raise Refused(NEWER % (file, newer_format(kept), PLAN_FORMAT))
     nodes = kept.get("nodes") if isinstance(kept, dict) else None
     if not isinstance(nodes, list):
         raise Refused("%s has no list of rows in it." % file)
@@ -316,7 +330,7 @@ def save_archive(path, rows):
         return
     os.makedirs(os.path.dirname(file), exist_ok=True)
     nodes = [rows[k] for k in sorted(rows, key=lambda k: [int(x) for x in k.split(".")])]
-    write_atomic(file, json.dumps({"format": 1, "nodes": nodes}, ensure_ascii=False, indent=2) + "\n")
+    write_atomic(file, json.dumps({"format": PLAN_FORMAT, "nodes": nodes}, ensure_ascii=False, indent=2) + "\n")
 
 
 def bring_back(nodes, number, kept, back):

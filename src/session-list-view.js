@@ -9,7 +9,8 @@
  * while the page is on screen, and only when it has changed since the last one sent.
  *
  * Each agent's logo is an SVG file its source gives, outside the page's folder, which the page may not load from. The
- * view reads it once and sends it as a data: URI, with any script taken out.
+ * view reads it once and sends it as a data: URI, with any script taken out. So it does each of the icons a source gives
+ * for its rows, one for each state (rowIcons), which the rows draw in place of the logo and its dot.
  *
  * The view's badge counts the conversations that need the user, as Claude Code's own list does.
  *
@@ -87,8 +88,11 @@ class SessionListView {
 
   pageModel() {
     const m = this.list.model();
-    const out = Object.assign({}, m, { logos: {} });
+    const out = Object.assign({}, m, { logos: {}, rowIcons: {} });
     for (const s of m.sources || []) out.logos[s.id] = s.logo ? { light: logoUri(s.logo.light), dark: logoUri(s.logo.dark) } : null;
+    for (const s of m.sources || []) {
+      out.rowIcons[s.id] = s.rowIcons ? Object.fromEntries(Object.entries(s.rowIcons).map(([state, f]) => [state, { light: logoUri(f.light), dark: logoUri(f.dark) }])) : null;
+    }
     out.sources = (m.sources || []).map((s) => ({ id: s.id, label: s.label, create: s.create, temporary: s.temporary === true, temporaryAt: s.temporaryAt || [] }));
     return out;
   }

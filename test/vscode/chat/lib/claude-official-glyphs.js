@@ -32,7 +32,7 @@ const { GLYPHS } = require('../helper/stand-in-turns/claude-official-glyphs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
-const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
+const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 const NEAR = 0.5;
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';

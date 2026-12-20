@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Copies the host's scripts and everything they load out of the extension's folder, which VS Code removes when the
- * extension is updated or uninstalled while a host still runs from it. The copy goes to host/<version>-<hash>/ under
- * dirs.js's folder, with the extension's own layout, where <hash> is taken from the files: a build that keeps the
- * version number but changes a file gets a folder of its own, and a host never runs a mix of two builds. A copy is made
- * in a temporary folder and renamed into place, so a host never starts from a half-written one.
+ * extension is updated or uninstalled while a host still runs from it. The copy goes to <version>-<hash>/ under
+ * dirs.js's host folder (run/<machine>/host), with the extension's own layout, where <hash> is taken from the files: a
+ * build that keeps the version number but changes a file gets a folder of its own, and a host never runs a mix of two
+ * builds. A copy is made in a temporary folder and renamed into place, so a host never starts from a half-written one.
  *
  * Its MANIFEST.json is { version, hash, files, takes }: `takes` what a host of this build takes on from the host that
  * hands over to it (handoff.js TAKES), which that host reads before it leaves anything to this build (handoff.js
@@ -40,6 +40,8 @@ const COPIED = Object.freeze([
   'src/old-extensions.js',
   'src/dependents.js',
   'chat/src/opencode',
+  /* The Antigravity engine (src/engines/antigravity), which runs on OpenCode's transport and event mapper above. */
+  'chat/src/antigravity',
   'chat/src/workplan',
   'chat/src/shared',
   'chat/src/paths.js',
@@ -57,6 +59,8 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
+  /* The supervisor's gold letter icon the Supervisor panel draws (src/supervisors/view.js). */
+  'chat/src/host/logo.js',
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',
@@ -75,6 +79,9 @@ const COPIED = Object.freeze([
   'src/confirm-request.js',
   'src/attention.js',
   'chat/src/host/messages.js',
+  /* The newest records of a conversation's transcript, which messages.js reads to confirm a request from a
+     conversation the host does not run. */
+  'chat/src/host/record-tail.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
   'chat/src/host/approved-calls.js',

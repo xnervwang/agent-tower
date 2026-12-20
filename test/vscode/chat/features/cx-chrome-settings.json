@@ -1,0 +1,16 @@
+{
+  "id": "cx-chrome-settings",
+  "what": "The Codex Settings tab on a stand-in app-server: the sections down the left with their names under the button that folds them to icons, the choices small buttons with a list under them, a Speed row in General for a model with speeds, Codex instructions with Save and no View source, and Reload hooks in the head of Hooks alone",
+  "steps": [
+    "cx-chrome-settings"
+  ],
+  "looks": [
+    "cxt1-codex-settings-general",
+    "cxt2-codex-settings-folded"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openCodexSettings"
+  ],
+  "views": []
+}

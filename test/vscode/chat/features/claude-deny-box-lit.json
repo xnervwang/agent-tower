@@ -1,0 +1,19 @@
+{
+  "id": "claude-deny-box-lit",
+  "what": "The box for other words on Claude Code's request card as the Claude Code panel's new look treats it, in Dark Modern, Light Modern and Default High Contrast: with the focus in it, empty or holding words, the box is lit and none of the three answers is, No says Esc to cancel in the quiet ink and the 4 before the box is hidden; holding words it writes Enter at its right, Enter to send on a page wider than 35em, in the quiet ink at .85 of the words, its words kept clear of it; left holding words for another part of the window it stays lit, its edge in the control border or the focus colour in high contrast, and has the focus back; the focus on the second answer, then in the empty box, then away lights Yes at once, and a click on the tab gives the focus back to Yes; Enter from the empty message box with the box lit denies with its words, and Esc in the box declines the request by stopping the turn, its words going to the message box on a line after the draft there",
+  "steps": [
+    "claude-deny-box-lit"
+  ],
+  "looks": [
+    "claude-deny-box-lit-01-words-dark",
+    "claude-deny-box-lit-02-back-light",
+    "claude-deny-box-lit-03-words-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

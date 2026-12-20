@@ -58,7 +58,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     /* The chat pages' commands (agentTower.chat.*) are registered by chat/index.js, which the host does not start here. */
     eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
-    eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.workPlan'], 'the two trees are created');
+    eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.resources', 'agentTower.workPlan'], 'the three trees are created');
     eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.scheduledTasks', 'agentTower.sessions', 'agentTower.supervisor'],
       'and the Answer view, the Scheduled tasks view, the session list and the Supervisor panel');
     const rc = b.api.registerSource(s.codex), rl = b.api.registerSource(s.claude);
@@ -384,7 +384,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       'alone, no view and no status bar entry is created');
     b.control.state.extensions.push(CODEX());
     b.control.fireExtensions();
-    eq([Object.keys(b.control.state.views).length, b.control.state.status.length], [2, 1],
+    eq([Object.keys(b.control.state.views).length, b.control.state.status.length], [3, 1],
       'they are created when an extension that uses it is installed, with one status bar entry, Conversations');
     b.close();
     /* A source registering in a window where nothing declared the dependency builds the views, and is attached once. */

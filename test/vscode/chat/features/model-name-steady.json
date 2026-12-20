@@ -1,0 +1,17 @@
+{
+  "id": "model-name-steady",
+  "what": "The model button of a Claude Code conversation keeps the same label while turns run, for a model the settings name with the [1m] mark of its window and the program applies without it: each turn includes the mark in the model name, but the program's options omit the mark after the turn ends, and the button names one model by the same words in full before, during and after the turns.",
+  "steps": [
+    "model-name-steady"
+  ],
+  "looks": [
+    "model-name-steady-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

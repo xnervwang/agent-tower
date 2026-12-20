@@ -1,0 +1,13 @@
+{
+  "id": "cxm-slash-agent-command",
+  "what": "On a Codex page a command of Codex's own picked from the / menu, such as /init, is sent at once, as the Claude Code panel sends the command picked from its menu, with no token left in the message box",
+  "steps": [
+    "cx-messages-chat"
+  ],
+  "looks": [
+    "cxm1-slash-init"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

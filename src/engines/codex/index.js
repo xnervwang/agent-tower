@@ -1970,8 +1970,9 @@ function createEngine(ctx = {}) {
        loaded by another process, would take the history away from under it, so each is refused, naming the sub-agent
        by its nickname as Codex's own list does. One Codex has no record of, as one started and sent no message once
        its app-server has stopped, has nothing left to delete, and is deleted. Resolves with { children }: the
-       sub-agents Codex deleted with it, for their plans and records to go too. */
-    async deleteSession(id) {
+       sub-agents Codex deleted with it, for their plans and records to go too. With `keepScratch` the scratch folders of
+       the work plan plugin, and the documents in them, stay. */
+    async deleteSession(id, { keepScratch = false } = {}) {
       const s = await server();
       refuseHeld(id, s, 'deleted');
       const kids = await subAgentThreadsOf(s, id);
@@ -1997,9 +1998,10 @@ function createEngine(ctx = {}) {
         }
       }
       unsent.drop(id);
-      /* The text documents its messages were sent with (documents.js) go with it. */
+      /* The text documents its messages were sent with (documents.js) go with it, unless the scratch folder they are in
+         is kept for Agent Tower to remove (keepScratch, docs/protocol.md Actions). */
       const docHome = codexHomeOf(s) || path.join(ctx.home || os.homedir(), '.codex');
-      for (const x of [id, ...kids.map((k) => k.id)]) {
+      for (const x of keepScratch ? [] : [id, ...kids.map((k) => k.id)]) {
         await documents.drop(docHome, x).then((gone) => { if (gone.length) log(`deleted the ${gone.length === 1 ? 'document' : `${gone.length} documents`} of ${x}`); },
           (e) => log(`could not delete the documents of ${x}: ${(e && e.message) || e}`));
       }

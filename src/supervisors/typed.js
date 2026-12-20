@@ -10,8 +10,13 @@
  * typed in the asking conversation is one of these.
  *
  *   <dir>/typed/<hash>   when a text with that hash (table.js textHash) was typed, in ms; kept KEEP_MS
- *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms, and on the
- *                        next line that supervisor's key; kept KEEP_MS
+ *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms, alone on its
+ *                        line; kept KEEP_MS
+ *   <dir>/arrived-from/<hash>  that time again and, on the next line, that supervisor's key; kept KEEP_MS
+ *
+ * Windows of every build read and write these. The earliest read an arrived file as one number, so it holds the time
+ * alone; the supervisor's key, which they do not know of, is in the file beside it, which counts only while its time is
+ * the arrived file's. An arrived file with the key on its second line, as builds between them wrote it, is still read.
  *
  * noteTyped(dir, text, now) records one; typedForOthers(dir, text, now) says whether one was typed in the last KEEP_MS.
  * createLastTyped({ onEvent, dir }) follows the events of the conversations a place runs (the conversation host's
@@ -41,6 +46,7 @@ const { senderOf } = require('../supervisor-line');
 
 const TYPED_DIR = 'typed';
 const ARRIVED_DIR = 'arrived';
+const ARRIVED_FROM_DIR = 'arrived-from';
 const KEEP_MS = 24 * 3600000;
 /* How many of the messages typed in a conversation are kept for typedAt(), and how far from the second it names one
    may be: the engine stamps a message when it is sent, the transcript a moment later. */
@@ -60,7 +66,7 @@ function noteTyped(dir, text, now = Date.now()) {
   } catch (_) { return false; }
   if (now - prunedAt > PRUNE_MS) {
     prunedAt = now;
-    for (const each of [folder, path.join(dir, ARRIVED_DIR)]) {
+    for (const each of [folder, path.join(dir, ARRIVED_DIR), path.join(dir, ARRIVED_FROM_DIR)]) {
       try {
         for (const n of fs.readdirSync(each)) {
           const f = path.join(each, n);
@@ -104,6 +110,16 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
   const arrived = new Map(), arrivedBy = new Map();
   const keep = (m, k, v) => { m.delete(k); m.set(k, v); if (m.size > MAX_KEPT) m.delete(m.keys().next().value); };
   const fileOf = (k) => path.join(dir, ARRIVED_DIR, textHash(String(k)));
+  const fromFileOf = (k) => path.join(dir, ARRIVED_FROM_DIR, textHash(String(k)));
+  /* The file with the key first and the arrived file last, so that a reader that finds the new time finds its key. */
+  const write = (k, at, s) => {
+    try {
+      fs.mkdirSync(path.join(dir, ARRIVED_FROM_DIR), { recursive: true });
+      writeAtomic(fromFileOf(k), `${at}\n${s}\n`);
+      fs.mkdirSync(path.join(dir, ARRIVED_DIR), { recursive: true });
+      writeAtomic(fileOf(k), `${at}\n`);
+    } catch (_) { /* this window's own record still holds it */ }
+  };
   let sub = null;
   try {
     sub = typeof onEvent === 'function' ? onEvent((x) => {
@@ -123,17 +139,22 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
       if (from) {
         keep(arrived, x.key, at);
         keep(arrivedBy, x.key, from.key);
-        if (dir) { try { fs.mkdirSync(path.join(dir, ARRIVED_DIR), { recursive: true }); writeAtomic(fileOf(x.key), `${at}\n${from.key}\n`); } catch (_) { /* this window's own record still holds it */ } }
+        if (dir) write(x.key, at, from.key);
       }
     }) : null;
   } catch (_) { sub = null; }
-  /* { at, s } of the file of conversation `k`; `s` '' in a file written before it kept the key. */
+  /* { at, s } of the files of conversation `k`; `s` '' when no supervisor's key goes with that time. */
   const recordOf = (k) => {
     if (!dir) return { at: 0, s: '' };
     try {
       const [a, b] = fs.readFileSync(fileOf(k), 'utf8').split('\n');
       const at = Number(a) || 0;
-      return Date.now() - at < KEEP_MS ? { at, s: String(b || '').trim() } : { at: 0, s: '' };
+      if (!(Date.now() - at < KEEP_MS)) return { at: 0, s: '' };
+      let s = String(b || '').trim();
+      if (!s) {
+        try { const [fa, fb] = fs.readFileSync(fromFileOf(k), 'utf8').split('\n'); if (Number(fa) === at) s = String(fb || '').trim(); } catch (_) { /* none */ }
+      }
+      return { at, s };
     } catch (_) { return { at: 0, s: '' }; }
   };
   const fromFile = (k) => recordOf(k).at;
@@ -168,4 +189,4 @@ function createLastTyped({ onEvent, dir = '' } = {}) {
   };
 }
 
-module.exports = { noteTyped, typedForOthers, createLastTyped, whyNotTyped, TYPED_DIR, ARRIVED_DIR, KEEP_MS, SAID_SLACK_MS };
+module.exports = { noteTyped, typedForOthers, createLastTyped, whyNotTyped, TYPED_DIR, ARRIVED_DIR, ARRIVED_FROM_DIR, KEEP_MS, SAID_SLACK_MS };

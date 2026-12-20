@@ -22,6 +22,14 @@
  * carries its `durationMs`, the way Claude Code's engine reports a thinking block that streamed, so that a page drawn
  * again from the conversation's events still writes "Thought for Ns". A replay's comes from the export (times.js).
  *
+ * Nor does OpenCode say when a part of the reply's text is whole: ACP has text chunks and no end of one. Live, the text
+ * a reply is writing is whole once something other than its next chunk comes: a call, the first sign of which is the
+ * pending tool_call OpenCode sends as the model starts writing the call's input, long before the call can run; the
+ * model's thinking; a permission request; a compaction; a note for the model; text of another reply; or the turn's
+ * end, unless it failed or was stopped. A `textEnd` with the reply's `replyId` then goes before it
+ * (src/engines/contract.js), so that a page holding back the end of the text draws it at once rather than when the
+ * call's row comes. A usage, title or retry update ends nothing, and neither does a replay, whose text is whole.
+ *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
  * attempt 0. A retry carries its reason in the Claude Code panel's terms (retryReason()), or else the error's message.
@@ -54,6 +62,11 @@
  * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
  * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
  * when it is short.
+ *
+ * `dialect` names the agent: 'opencode' (the default), or 'antigravity' for agy acp (src/antigravity/), which speaks
+ * plain ACP. Everything above that comes from OpenCode alone is left out in the latter: the retry in
+ * _meta["opencode/retry"], the placeholder titles, the question tool and its form, the <system-update> note, the
+ * inline lines of a selection, the names bash and shell, the declined words, and rawOutput.metadata.
  */
 const { fileURLToPath } = require('url');
 const { isTowerNotice } = require('./tower-turns');
@@ -72,6 +85,8 @@ const INPUT_KEPT = 2000;
 const RETRY_META = 'opencode/retry';
 /* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
+/* The kinds of event that end the text a reply is writing (endText()); a reasoning event ends it only with words. */
+const ENDS_TEXT = new Set(['toolCall', 'toolResult', 'question', 'userMessage', 'compaction', 'permission', 'turnEnd']);
 
 function normalizeTitle(t) {
   const s = typeof t === 'string' ? t.trim() : '';
@@ -402,7 +417,13 @@ function settledQuestion(toolId, input, ended) {
   return null;
 }
 
-function createMapper({ now = Date.now } = {}) {
+const DIALECTS = Object.freeze(['opencode', 'antigravity']);
+
+function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
+  if (!DIALECTS.includes(dialect)) throw new TypeError(`createMapper: no dialect ${String(dialect)}`);
+  const oc = dialect === 'opencode';
+  const titleOf = oc ? normalizeTitle : (t) => (typeof t === 'string' ? t.trim() : '');
+  const shell = oc ? isShell : (t) => t.kind === 'execute';
   let turn = null;
   let replaying = false;
   let replayCount = 0;
@@ -415,6 +436,8 @@ function createMapper({ now = Date.now } = {}) {
   let contextWindow = 0;
   /* The thought the model is writing live: the reply it is part of and when its first chunk came. */
   let thought = null;
+  /* The text a reply is writing live, { reply }, until something ends it (endText()). */
+  let texting = null;
   const tools = new Map();
   const summaries = new Map();
 
@@ -437,9 +460,30 @@ function createMapper({ now = Date.now } = {}) {
     return timed;
   }
 
+  /* `out`, with a textEnd before the first event that ends the text a reply is writing, as the top of this file says,
+     and after them all when `callStarts`, an update that names a call not seen before and so far gives no event of its
+     own; live only. */
+  function endText(out, callStarts) {
+    if (replaying) return out;
+    const ended = [];
+    const close = () => {
+      ended.push({ type: 'textEnd', ...(texting.reply ? { replyId: texting.reply } : {}) });
+      texting = null;
+    };
+    for (const e of out) {
+      const reply = typeof e.replyId === 'string' ? e.replyId : '';
+      if (texting && (ENDS_TEXT.has(e.type) || (e.type === 'reasoning' && !!e.delta) || (e.type === 'text' && reply !== texting.reply))) close();
+      if (e.type === 'text' && e.delta) texting = { reply };
+      ended.push(e);
+    }
+    if (texting && callStarts) close();
+    return ended;
+  }
+
   /* `mode`: the mode (OpenCode's agent: build, plan) the turn runs in, where it is known. */
   function turnStart(turnId, t, modelId, effort, mode) {
     thought = null;
+    texting = null;
     turn = { id: turnId, startedAt: t, agentOutput: false };
     const start = { type: 'turnStart', turnId, at: t };
     if (modelId) start.modelId = modelId;
@@ -467,7 +511,7 @@ function createMapper({ now = Date.now } = {}) {
 
   function flushUser() {
     if (!pendingUser && !pendingAttachments.length) return [];
-    const split = replaying ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
+    const split = replaying && oc ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
     const ev = { type: 'userMessage', text: split.text, at: turn ? turn.startedAt : now() };
     if (isTowerNotice(ev.text)) ev.synthetic = true;
     /* Rewinding and the export's times look a replayed message up by this id. */
@@ -516,8 +560,8 @@ function createMapper({ now = Date.now } = {}) {
     out.push(...agentOutput());
     if (!t.called && (status === 'in_progress' || status === 'completed' || status === 'failed')) out.push(toolCallEvent(id, t));
     if (t.done) return;
-    const meta = u.rawOutput && u.rawOutput.metadata;
-    if (replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
+    const meta = oc ? u.rawOutput && u.rawOutput.metadata : null;
+    if (oc && replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
       const ended = status === 'completed' ? { answers: meta && meta.answers } : { error: (u.rawOutput && u.rawOutput.error) || contentText(u.content) };
       const asked = settledQuestion(id, t.input, ended);
       if (asked) out.push({ ...asked, at: now() });
@@ -530,7 +574,7 @@ function createMapper({ now = Date.now } = {}) {
       const text = contentText(u.content) || (u.rawOutput && typeof u.rawOutput.output === 'string' ? u.rawOutput.output : '');
       /* OpenCode reports a shell command that exited with a non-zero code as completed, the code only in its result's
          metadata: the call failed, and its row names the code. */
-      const exit = meta && Number.isInteger(meta.exit) && isShell(t) ? meta.exit : null;
+      const exit = meta && Number.isInteger(meta.exit) && shell(t) ? meta.exit : null;
       if (exit !== null) display.exitCode = exit;
       /* Its write says in the same metadata whether the file was there before (`exists`): one that was not is a file
          the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
@@ -540,7 +584,7 @@ function createMapper({ now = Date.now } = {}) {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
       const ev = { type: 'toolResult', id, content: String(text), isError: true, at: now() };
-      if (replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
+      if (oc && replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
       out.push(ev);
     }
   }
@@ -555,7 +599,9 @@ function createMapper({ now = Date.now } = {}) {
 
   /* One session/update payload. */
   function update(u) {
-    return timeThoughts(updateOf(u));
+    const call = !!u && (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && typeof u.toolCallId === 'string';
+    const callStarts = call && !tools.has(u.toolCallId);
+    return timeThoughts(endText(updateOf(u), callStarts));
   }
   function updateOf(u) {
     const out = [];
@@ -564,8 +610,9 @@ function createMapper({ now = Date.now } = {}) {
       case 'user_message_chunk': {
         const text = u.content && u.content.type === 'text' ? String(u.content.text || '') : '';
         const mid0 = typeof u.messageId === 'string' ? u.messageId : null;
-        if (PLUGIN_NOTE.test(text) && mid0) noteMessage = mid0;
-        if (forModelOnly(u.content) || PLUGIN_NOTE.test(text) || (mid0 && mid0 === noteMessage)) {
+        const note = oc && PLUGIN_NOTE.test(text);
+        if (note && mid0) noteMessage = mid0;
+        if (forModelOnly(u.content) || note || (mid0 && mid0 === noteMessage)) {
           if (text) out.push(...flushUser(), { type: 'userMessage', text, synthetic: true, at: now() });
           return out;
         }
@@ -636,8 +683,8 @@ function createMapper({ now = Date.now } = {}) {
       }
       case 'session_info_update': {
         const meta = u._meta && typeof u._meta === 'object' ? u._meta : null;
-        if (meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
-        const title = normalizeTitle(u.title);
+        if (oc && meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
+        const title = titleOf(u.title);
         if (title) out.push({ type: 'title', title });
         return out;
       }
@@ -660,7 +707,7 @@ function createMapper({ now = Date.now } = {}) {
     const ev = { type: 'permission', requestId, request };
     if (typeof tc.toolCallId === 'string' && tc.toolCallId) ev.toolId = tc.toolCallId;
     out.push(ev);
-    return { events: timeThoughts(out), request, tool: request.tool };
+    return { events: timeThoughts(endText(out, false)), request, tool: request.tool };
   }
 
   const settled = (requestId, decision) => [{ type: 'permissionSettled', requestId, decision }];
@@ -691,12 +738,14 @@ function createMapper({ now = Date.now } = {}) {
       const pe = toProviderError(error.message, error.code);
       if (pe.kind === 'aborted') ev.reason = 'aborted';
       else { ev.reason = 'error'; ev.error = pe; }
+      /* Text a failed or stopped turn was writing did not end: it was cut off. */
+      texting = null;
     } else {
       ev.reason = STOP[result && result.stopReason] || 'endTurn';
     }
     out.push(ev);
     turn = null;
-    return timeThoughts(out);
+    return timeThoughts(endText(out, false));
   }
 
   return {
@@ -708,7 +757,7 @@ function createMapper({ now = Date.now } = {}) {
     end,
     /* The session's running cost is taken whole from the next usage_update, as for a session just opened. */
     resetCost() { lastCost = null; },
-    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; },
+    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; texting = null; },
     replayEnd() { const out = endReplayTurn(); replaying = false; return out; },
     get inTurn() { return !!turn; },
     get turnId() { return turn ? turn.id : null; },
@@ -718,7 +767,7 @@ function createMapper({ now = Date.now } = {}) {
     snapshot() {
       const small = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
       const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: small(t.input) } : { ...t }]);
-      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, tools: kept, summaries: [...summaries] };
+      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, texting, tools: kept, summaries: [...summaries] };
     },
     restore(s) {
       if (!s || typeof s !== 'object') return;
@@ -733,6 +782,7 @@ function createMapper({ now = Date.now } = {}) {
       lastUsed = Number(s.lastUsed) || 0;
       contextWindow = Number(s.contextWindow) || 0;
       thought = s.thought && typeof s.thought === 'object' && Number.isFinite(s.thought.at) ? { reply: String(s.thought.reply || ''), at: s.thought.at } : null;
+      texting = s.texting && typeof s.texting === 'object' ? { reply: String(s.texting.reply || '') } : null;
       tools.clear();
       for (const [id, t] of Array.isArray(s.tools) ? s.tools : []) if (typeof id === 'string' && t && typeof t === 'object') tools.set(id, { input: {}, called: false, done: false, ...t });
       summaries.clear();

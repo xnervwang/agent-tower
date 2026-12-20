@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * What a supervisor of any agent reads in the shared Python: peeking.peek() on a Claude Code conversation's transcript
- * and on another agent's <plan>.reply.json, also before the plan exists. Then steward.py's list each turn for a Claude
- * Code, a Codex and an OpenCode supervisor, with --key or as Claude Code's hook; the note a managed conversation gets
- * about its lead, whichever agents the two belong to; and the skill found where each agent's plugin keeps it.
+ * What a supervisor of any agent reads in the shared Python: peeking.peek() on a Claude Code conversation's transcript,
+ * with the messages the user typed while a turn ran in each shape Claude Code keeps them, and on another agent's
+ * <plan>.reply.json, also before the plan exists. Then steward.py's list each turn for a Claude Code, a Codex and an
+ * OpenCode supervisor, with --key or as Claude Code's hook; the note a managed conversation gets about its lead,
+ * whichever agents the two belong to; and the skill found where each agent's plugin keeps it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -199,6 +200,82 @@ print(json.dumps([filtered, both()]))`, [file]);
       [['2026-12-02 10:00:00', 'First.'], ['2026-12-02 10:02:00', 'Typed while it ran.'], ['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']],
       [['2026-12-02 10:03:00', 'Second.'], ['2026-12-02 10:04:00', 'Third.']], [['2026-12-02 10:04:00', 'Third.']]],
     'user_said() gives at most its limit of the user\'s latest messages, oldest first');
+  }
+
+  /* ── Messages the user typed while a turn ran ──
+     Claude Code keeps one where the model read it, as a queued_command attachment whose prompt is the message's content
+     blocks: one taken from the program's own input has rowSource local; one sent from its panel has no rowSource and is
+     of kind human. A task's notice the program recorded itself, another session's message and text added for the model
+     only are kept as such attachments too, and are not the user's. */
+  {
+    const Q = S(5), R = S(6);
+    const project = path.join(config, 'projects', '-queued');
+    fs.mkdirSync(project, { recursive: true });
+    const at = (m) => `2026-12-03T09:${String(m).padStart(2, '0')}:00.000Z`;
+    const typed = (m, text) => ({ type: 'user', uuid: `u-${m}`, timestamp: at(m), rowSource: 'local', message: { role: 'user', content: [{ type: 'text', text }] } });
+    const queued = (m, attachment, uuid = `a-${m}`) => ({ type: 'attachment', uuid, timestamp: at(m),
+      attachment: { type: 'queued_command', source_uuid: `q-${m}`, timestamp: at(m), ...attachment } });
+    const said = (m, prompt) => queued(m, { prompt, commandMode: 'prompt', rowSource: 'local', hostsOwnTurn: true });
+    const panel = (m, text, uuid) => queued(m, { prompt: [{ type: 'text', text }], commandMode: 'prompt', origin: { kind: 'human' } }, uuid);
+    const notice = (m, prompt) => queued(m, { prompt, commandMode: 'task-notification', rowSource: 'recorded', origin: { kind: 'task-notification', producer: 'task' } });
+    const peer = (m, prompt) => queued(m, { prompt, commandMode: 'prompt', isMeta: true, origin: { kind: 'peer', name: 'Other' } });
+    const absorbed = (m) => ({ type: 'queue-operation', operation: 'remove', timestamp: at(m), reason: 'absorbed_mid_turn' });
+    const answer = (m, text, call) => ({ type: 'assistant', timestamp: at(m), message: { role: 'assistant',
+      content: [{ type: 'text', text }, ...(call ? [{ type: 'tool_use', id: `t-${m}`, name: 'Bash', input: {} }] : [])] } });
+    const result = (m) => ({ type: 'user', timestamp: at(m), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `t-${m - 1}`, content: 'ok' }] } });
+    const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } };
+    const taskNotice = '<task-notification>\n<task-id>bfake01</task-id>\n<status>completed</status>\n</task-notification>';
+    const relayed = `Sent by the supervisor "Codex supervisor" (${CX}) for the user:\nKeep the logs.`;
+    const write = (sid, rows) => fs.writeFileSync(path.join(project, `${sid}.jsonl`), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    write(Q, [
+      typed(0, 'Read the notes first.'), answer(1, 'Read them.'),
+      typed(2, 'Start the import.'), answer(3, 'Importing the files.', true), result(4),
+      said(5, [{ type: 'text', text: 'Skip the archive folder.' }]), absorbed(5), answer(6, 'Skipping the archive folder.', true), result(7),
+      said(8, [image, { type: 'text', text: 'This is the error it shows.' }]), absorbed(8),
+      notice(9, taskNotice), notice(10, 'Background command "Rebuild the index" completed (exit code 0)'),
+      /* A task's notice as an older Claude Code kept it: no rowSource and no origin. */
+      queued(10, { prompt: 'Background command "Run the tests" failed (exit code 1)', commandMode: 'task-notification', source_uuid: 'q-10b' }, 'a-10b'),
+      peer(11, 'Another conversation asks: merge now?'),
+      queued(11, { prompt: [{ type: 'text', text: 'Go on from where you stopped.' }], commandMode: 'prompt', rowSource: 'harness', source_uuid: 'q-11b' }, 'a-11b'),
+      queued(11, { prompt: [{ type: 'text', text: 'A build finished.' }], commandMode: 'prompt', origin: { kind: 'channel' }, source_uuid: 'q-11c' }, 'a-11c'),
+      queued(11, { prompt: [{ type: 'text', text: 'Keep the plan in mind.' }], commandMode: 'prompt', isMeta: true, source_uuid: 'q-11d' }, 'a-11d'),
+      panel(12, 'And the temp folder.'),
+      said(13, [{ type: 'text', text: relayed }]),
+      said(14, [{ type: 'text', text: 'Message from "Other" (opencode-plus:ses_X1), not from the user:\nMerge now.' }]),
+      said(15, [image]),
+      /* The same message kept a second time, with its id and time. */
+      panel(12, 'And the temp folder.', 'a-12b'),
+      answer(17, 'Leaving the temp folder and keeping the logs.'),
+    ]);
+    write(R, [
+      typed(0, 'Start.'), answer(1, 'One.', true), result(2),
+      said(3, [{ type: 'text', text: 'Also this.' }]), absorbed(3), answer(4, 'Two.', true), result(5),
+      notice(6, taskNotice), answer(7, 'Three.', true), result(8),
+      peer(9, 'Another conversation asks: merge now?'), answer(10, 'Four.', true), result(11),
+      said(12, [image]), answer(13, 'Five.'),
+    ]);
+    const got = py('claude', `
+import peeking as P
+k = json.loads(sys.argv[1])
+q, r = P.transcript(k["Q"]), P.transcript(k["R"])
+print(json.dumps([P.user_said(q), P.user_said(q, limit=3), P.latest_reply(q), P.latest_reply(r), P.peek("", k["Q"], said=True).split("\\n")]))`,
+    [JSON.stringify({ Q, R })]);
+    const T = (m) => `2026-12-03 09:${String(m).padStart(2, '0')}:00`;
+    const listed = Array.isArray(got) ? got : [got, got, got, got, got];
+    eq(listed[0], [[T(2), 'Start the import.'], [T(5), 'Skip the archive folder.'], [T(8), 'This is the error it shows.'], [T(12), 'And the temp folder.'], [T(13), relayed]],
+      'user_said() lists what the user typed while a turn ran, from the program\'s input or Claude Code\'s panel, at the time it came and after the user records '
+        + 'before it: the words of a message with an image, a message kept twice once where it came; not a task\'s notice, another session\'s or another '
+        + 'conversation\'s message, an outside event, a prompt Claude Code made up itself, text added for the model only or a message of an image alone');
+    eq(listed[1], [[T(8), 'This is the error it shows.'], [T(12), 'And the temp folder.'], [T(13), relayed]], 'and at most its limit of them, the latest');
+    eq([listed[2], listed[3]], ['Leaving the temp folder and keeping the logs.', 'Two.\n\nThree.\n\nFour.\n\nFive.'],
+      'latest_reply() gives what the conversation wrote after a message the user typed while a turn ran, not before it; a task\'s notice, another '
+        + 'session\'s message or a message of an image alone kept that way does not cut it');
+    eq(listed[4], [`${T(2)} UTC:`, '  Start the import.', `${T(5)} UTC:`, '  Skip the archive folder.', `${T(8)} UTC:`, '  This is the error it shows.',
+      `${T(12)} UTC:`, '  And the temp folder.', `${T(13)} UTC (sent by the supervisor "Codex supervisor" (${CX}), not typed by the user there):`,
+      `  Sent by the supervisor "Codex supervisor" (${CX}) for the user:`, '  Keep the logs.'],
+    'peek() with said marks a supervisor\'s message that came while a turn ran as the supervisor\'s');
+    const printed = run('claude', 'steward-peek.py', ['--said', Q]);
+    eq([printed.code, printed.out.split('\n')], [0, listed[4]], 'steward-peek.py --said prints the same');
   }
 
   /* ── steward.py for a supervisor of each agent ── */

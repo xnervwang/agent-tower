@@ -22,6 +22,8 @@ const { createCodexWorkPlan, COMMANDS, CONTEXT } = require('../../src/host/codex
 const { STORE_FILE, MAX_AGE_MS, FORMAT, createStore } = require('../../src/host/codex-plan-store');
 const names = require('../../../src/engines/codex/plugin-names');
 const plugin = require('../../../src/engines/codex/plugin');
+const hookSettings = require('../../src/shared/hook-settings');
+const pythons = require('../../src/claude-workplan/pythons');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-keep-')));
@@ -113,7 +115,7 @@ test('a change to anything the kept findings rest on has the next window look at
     'Codex\'s copy of the plugin': { change: (m) => write(path.join(names.cacheDir(m.codexHome), '1.0.0', 'hooks', 'hooks.json'), '{}'), why: 'files.codexCopy' },
     'the staged marketplace': { change: (m) => write(path.join(names.stageDir(m.home), '.agents', 'plugins', 'marketplace.json'), '{}'), why: 'files.stage' },
     'config.json, written by another window': { change: (m) => write(path.join(data(m), 'config.json'), '{}'), why: 'files.settings' },
-    'the time zone file': { change: (m) => write(path.join(data(m), 'client-time-zone.json'), '{}'), why: 'files.zone' },
+    'this machine\'s time zone file': { change: (m) => write(hookSettings.zoneFile(data(m), pythons.machineName()), '{}'), why: 'files.zone' },
     'the token mode\'s marker': { change: (m) => write(path.join(data(m), plugin.UNLOADED_MARKER), 'x'), why: 'files.unloaded' },
     'the machines\' Python files': { change: (m) => write(path.join(data(m), 'pythons', 'other-machine'), 'python3\n'), why: 'files.pythons' },
     'another copy\'s data folder': { change: (m) => { fs.mkdirSync(path.join(names.dataRoot(m.codexHome), 'agent-work-plan-elsewhere')); dated(names.dataRoot(m.codexHome), CHANGED); }, why: 'files.dataRoot' },

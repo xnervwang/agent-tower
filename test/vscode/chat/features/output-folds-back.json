@@ -1,0 +1,14 @@
+{
+  "id": "output-folds-back",
+  "what": "A command's long output folds back once it is shown, on a Claude Code, an OpenCode and a Codex page: after a press of its count of more lines, or of Show more under a box with a line cut short, a Show less is in sight, and a press of it folds the box back to the lines, the count or Show more, and the height it had. On a Codex page the shown output scrolls in its box, and Copy output, shown with the pointer over the box, keeps clear of the box's scroll bar",
+  "steps": [
+    "out-fold-back"
+  ],
+  "looks": [
+    "out-fold-back-01-codex-whole",
+    "out-fold-back-02-opencode-cut"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

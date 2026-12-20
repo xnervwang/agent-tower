@@ -1,0 +1,21 @@
+{
+  "id": "claude-card-controls",
+  "what": "The states of the controls of a Claude Code request card as the Claude Code panel's new look draws them: the fold button with the keys' focus ringed by the focus outline 2px inside its edge, in the primary ink, on the faint fill over the raised surface (the raised surface alone in a high contrast theme); the fold button under the pointer in a high contrast theme framed by a 1px dashed line of the focus colour 1px inside its edge, with no fill of its own, and no line in Dark Modern; the answer with the keys' focus in a high contrast theme filled as the main button is there, in its ink, framed by the contrast border; the pointer over where the second answer is kept leaving the answer unlit and lighting the arrow's strip at its end at 12% of its ink; in Dark Modern, Default High Contrast and Default High Contrast Light; and a question card's fold and cancel buttons under the pointer in the two high contrast themes framed by the same dashed line with no fill",
+  "steps": [
+    "claude-card-controls"
+  ],
+  "looks": [
+    "claude-card-controls-01-fold-focus-dark",
+    "claude-card-controls-02-fold-hover-hc",
+    "claude-card-controls-03-answer-focus-hcl",
+    "claude-card-controls-04-place-hover-dark",
+    "claude-card-controls-05-ask-cancel-hover-hc"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

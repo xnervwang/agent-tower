@@ -24,7 +24,7 @@ test("each agent's instructions file of the folder the conversation works in", (
   assert.equal(instructionsFile('opencode', '/w/app'), path.join('/w/app', 'AGENTS.md'));
   assert.equal(instructionsFile('claude', ''), '', 'no folder, no command');
   assert.equal(instructionsFile('claude', 'relative'), '');
-  assert.deepEqual(Object.keys(INSTRUCTIONS).sort(), ['claude', 'codex', 'opencode']);
+  assert.deepEqual(Object.keys(INSTRUCTIONS).sort(), ['antigravity', 'claude', 'codex', 'opencode']);
 });
 
 test('/instructions opens the file, made empty when there is none, and leaves one there as it is', async (t) => {

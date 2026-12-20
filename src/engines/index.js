@@ -7,22 +7,22 @@
  * The engines (src/engines/contract.js) behind one backend for the chat pages. Each conversation belongs to one
  * engine, which the router learns from the lists, when it creates the conversation, or by calling each engine's
  * owns(); an id none of them owns goes to the engine whose ids have its shape (SHAPES: Codex's thread ids), so that it
- * is the one to say why it cannot open it, and any other to OpenCode. A model id `claude/<model>` or `codex/<model>`
- * belongs to that engine, any other to OpenCode. When one engine fails to list, the lists of the others are still
+ * is the one to say why it cannot open it, and any other to OpenCode. A model id `claude/<model>`, `codex/<model>` or
+ * `antigravity/<model>` belongs to that engine, any other to OpenCode. When one engine fails to list, the lists of the others are still
  * returned.
  *
  * createBackend({ engines, log, onListError, loadEngine }):
- *   engines        { opencode?, claude?, codex? }: the EngineContext of each engine to load
+ *   engines        { opencode?, claude?, codex?, antigravity? }: the EngineContext of each engine to load
  *   onListError(engineId, error)   called when an engine fails to list its conversations or models
  *   loadEngine     test seam: (id) => module, in place of require
  */
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 
-const MODULES = { opencode: './opencode', claude: './claude', codex: './codex' };
-const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' };
-const PREFIXED = ['claude', 'codex'];
+const MODULES = { opencode: './opencode', claude: './claude', codex: './codex', antigravity: './antigravity' };
+const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+const PREFIXED = ['claude', 'codex', 'antigravity'];
 /* The ids of an engine no other engine's ids look like: Codex names its threads with time-ordered UUIDs (version 7),
-   where Claude Code's session ids are random ones (version 4) and OpenCode's start with ses_. An id Codex does not know
+   where Claude Code's and Antigravity's session ids are random ones (version 4) and OpenCode's start with ses_. An id Codex does not know
    (its owns() answers no for one it has no record of) then still reaches Codex, which says it has no record of it. */
 const SHAPES = Object.freeze({ codex: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i });
 
@@ -178,7 +178,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       return tag(eid, await e.session(id, opts));
     },
     renameSession: (id, title) => routed(id, 'renameSession', title),
-    deleteSession: (id) => routed(id, 'deleteSession'),
+    /* `opts` ({ keepScratch }) goes to the engine only when given. */
+    deleteSession: (id, opts) => (opts ? routed(id, 'deleteSession', opts) : routed(id, 'deleteSession')),
     forkSession: async (id) => tag(await whose(id), await routed(id, 'forkSession')),
     /* `opts` ({ code }) goes to the engine only when given, as an engine without the option takes two arguments. */
     forkBefore: async (id, messageId, opts) => tag(await whose(id), await (opts ? routed(id, 'forkBefore', messageId, opts) : routed(id, 'forkBefore', messageId))),
@@ -235,9 +236,9 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     dataPaths: () => ocCall('dataPaths'),
     credentials: () => ocCall('credentials', null),
     sessionStore: () => ocCall('sessionStore', null),
-    /* OpenCode's models listed anew (after a sign-in, say), with the other engines' as they are; with `only`, that
-       engine's alone. */
-    refreshModels: async (only) => (await Promise.all([...loaded].filter(([eid]) => typeof only !== 'string' || !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => (eid === 'opencode' && typeof e.refreshModels === 'function' ? e.refreshModels() : e.listModels()))
+    /* The models listed anew (after a sign-in, say) by each engine that can list them anew (OpenCode's and
+       Antigravity's refreshModels()), with the other engines' as they are; with `only`, that engine's alone. */
+    refreshModels: async (only) => (await Promise.all([...loaded].filter(([eid]) => typeof only !== 'string' || !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => (typeof e.refreshModels === 'function' ? e.refreshModels() : e.listModels()))
       .then((l) => { noteModels(eid); return Array.isArray(l) ? l : []; },
         (err) => { noteModels(eid, err); log(`listing ${labelOf(eid)} models failed: ${(err && err.message) || err}`); return []; })))).flat(),
     /* Why the engines whose last listing of models failed could not list them: { [engine id]: words }. */

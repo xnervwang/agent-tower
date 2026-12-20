@@ -1,0 +1,16 @@
+{
+  "id": "codex-approval-menu-look",
+  "what": "On a Codex page the approval mode menu is at least as polished as Codex's permissions dropdown: inside the page, set off from it by an edge or a shadow, its surface opaque or blurring what it stands over, in every theme; its question and each mode's name whole, each name above its description on the same left edge, the description wrapping rather than cut short on a narrow page, Full access in a colour of its own that reads on the menu, equal-sized icons in one column before the words, the check of the mode in use clear of the words, rows of one line of description all of one height, and no row is highlighted when a click opens the menu. The arrow keys still move through the rows (chat/test/ui/codex-panel-cxapprmenu.test.js)",
+  "steps": [
+    "cx-apprmenu"
+  ],
+  "looks": [
+    "cx-apprmenu-541",
+    "cx-apprmenu-262"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

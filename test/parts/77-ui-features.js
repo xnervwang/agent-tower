@@ -6,16 +6,18 @@
 /*
  * The feature lists of the two window tests against their steps and this extension's package.json:
  * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
- * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings, commands and views
- * (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
- * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists. A view
- * that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default false) may stay out of
- * the list until a step turns that setting on and reads it; that setting is then in a feature of one of the two lists.
+ * test/vscode/chat/features/ (a file for each feature) for test/vscode/chat/run.js, with the chat pages' settings,
+ * commands and views (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step
+ * says why the window cannot show it, and the steps of a feature change each setting, run each command and read each
+ * view it lists. A view that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default
+ * false) may stay out of the lists until a step turns that setting on and reads it; that setting is then in a feature of
+ * one of the two lists.
  *
  * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
- * step('<name>', ...) call to the next one. In chat/run.js a step runs from its step('<name>') to the next step( call,
- * together with the files of its lib/ that this text uses (require('./lib/<file>'), or a name bound to one at the top of
- * run.js) and the files those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named
+ * step('<name>', ...) call to the next one. In chat/run.js a step is its file in steps/, or, for one kept in run.js
+ * (inline), the text from its step('<name>') to the next step( or stepFiles. call; either together with the files of
+ * its lib/ that this text uses (require('./lib/<file>') or require('../lib/<file>'), or a name bound to one at the top
+ * of run.js) and the files those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named
  * after it. In those bodies:
  *   setting('<key>', ...)       changes a setting's value through the configuration API; in chat/run.js also
  *                               '<key>': <value>, a value written into a settings file
@@ -39,6 +41,12 @@ function stepsOf(source) {
   return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) }));
 }
 
+/* The steps run.js starts itself, each with its body: from its step('<name>') to the next step( or stepFiles. call. */
+function inlineStepsOf(source) {
+  const at = [...source.matchAll(/\bstep\(\s*'([a-z0-9-]+)'|\bstepFiles\./g)];
+  return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) })).filter((s) => s.name);
+}
+
 /* The chat window test's steps by name, each with its body and the files of lib/ it uses, and the pictures it takes. */
 function chatSteps(dir) {
   const run = fs.readFileSync(path.join(dir, 'run.js'), 'utf8');
@@ -46,17 +54,20 @@ function chatSteps(dir) {
   const read = (name) => fs.readFileSync(lib(name), 'utf8');
   const bound = [...run.matchAll(/\bconst (\w+) = require\('\.\/lib\/([\w-]+)'\)/g)].map((m) => [m[1], m[2]]);
   const used = (text, seen = new Set()) => {
-    const names = [...text.matchAll(/require\('\.\/(?:lib\/)?([\w-]+)'\)/g)].map((m) => m[1])
+    const names = [...text.matchAll(/require\('\.\.?\/(?:lib\/)?([\w-]+)'\)/g)].map((m) => m[1])
       .concat(bound.filter(([v]) => new RegExp(`\\b${v}\\.`).test(text)).map(([, f]) => f));
     for (const n of names) if (!seen.has(n) && fs.existsSync(lib(n))) { seen.add(n); used(read(n), seen); }
     return seen;
   };
   const byName = new Map();
-  for (const s of stepsOf(run)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
-  const { RUNS } = require(path.join(dir, 'lib', 'steps.js'));
+  for (const s of inlineStepsOf(run)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
+  const { RUNS, STEPS } = require(path.join(dir, 'lib', 'steps.js'));
+  const stepFile = (name) => fs.readFileSync(path.join(dir, 'steps', `${name}.js`), 'utf8');
+  for (const s of Object.values(STEPS)) if (!s.inline) byName.set(s.name, (byName.get(s.name) || '') + stepFile(s.name));
   for (const r of RUNS) byName.set(r, (byName.get(r) || '') + read(r));
   for (const [name, body] of byName) byName.set(name, body + [...used(body)].map(read).join('\n'));
-  const sources = [run, ...fs.readdirSync(path.join(dir, 'lib')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, 'lib', f), 'utf8'))];
+  const sources = [run, ...fs.readdirSync(path.join(dir, 'lib')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, 'lib', f), 'utf8')),
+    ...Object.values(STEPS).filter((s) => !s.inline).map((s) => stepFile(s.name))];
   const looks = new Set(sources.flatMap((s) => [...s.matchAll(/\b(?:shot|picture)\(\s*'([a-z0-9][\w-]*)'/gi)].map((m) => m[1])).filter((l) => l !== BROKE_OFF));
   return { byName, looks };
 }
@@ -121,25 +132,26 @@ module.exports = async ({ eq, root }) => {
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`) });
 
   const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
-  verify(eq, { what: 'chat/ui-features.json', test: 'chat/run.js',
-    features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')),
+  const chatFeatures = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'features.js')).load();
+  verify(eq, { what: 'chat/features', test: 'chat/run.js',
+    features: chatFeatures,
     byName: chat.byName, looks: chat.looks,
     settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
 
   /* A view left out because it shows only behind a setting off by default still has that setting in a feature. */
-  const allFeatures = [path.join(root, 'test', 'vscode', 'ui-features.json'), path.join(root, 'test', 'vscode', 'chat', 'ui-features.json')]
-    .flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const allFeatures = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')).concat(chatFeatures);
   const listedViews = new Set(allFeatures.flatMap((f) => f.views)), listedSettings = new Set(allFeatures.flatMap((f) => f.settings));
   eq([...behind].filter(([v, keys]) => !listedViews.has(v) && !keys.some((k) => listedSettings.has(k))).map(([v]) => v), [],
     'a view left out of the lists, shown only behind a setting off by default, has that setting in a feature');
 
   /* The Codex Settings tab's entry names the sections and controls its page has, as Codex's own settings page has them. */
-  const own = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')).find((f) => f.id === 'codex-own-settings') || {};
+  const own = chatFeatures.find((f) => f.id === 'codex-own-settings') || {};
   eq(['AGENTS.md', 'Reload hooks', 'Marketplace', 'Browse directory', 'Restart extension'].filter((w) => !String(own.what || '').includes(w)), [],
     'the Codex Settings tab\'s feature names its sections and controls as its page draws them');
 };
 
 module.exports.stepsOf = stepsOf;
 module.exports.chatSteps = chatSteps;
+module.exports.inlineStepsOf = inlineStepsOf;

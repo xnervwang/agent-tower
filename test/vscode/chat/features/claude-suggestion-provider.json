@@ -1,0 +1,15 @@
+{
+  "id": "claude-suggestion-provider",
+  "what": "Claude Code's prompt suggestions on a third-party provider, as on the Claude Code panel, whose program makes none with Amazon Bedrock, Google Vertex AI, Microsoft Foundry and the like: with the channel choosing Amazon Bedrock the program is started with prompt suggestions off and not told to pause them, and after a turn the empty, idle message box says Ask Claude, not the suggestion the program sent, in Dark Modern and Light Modern; with CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION on as well the program is started with them on and the idle box shows the suggestion",
+  "steps": [
+    "claude-suggestion-provider"
+  ],
+  "looks": [
+    "suggestion-provider-01-dark",
+    "suggestion-provider-02-light",
+    "suggestion-provider-03-forced"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

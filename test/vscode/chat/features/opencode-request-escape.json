@@ -1,0 +1,17 @@
+{
+  "id": "opencode-request-escape",
+  "what": "An OpenCode request card that waits, left as a Claude Code page's card is and as the Claude Code panel ends each: the card has the box for other words as its fourth answer, 'Tell OpenCode what to do instead', and its Deny names Esc; Esc with the focus on the card's first answer denies the request, the turn going on, rather than stopping the turn; Esc with the focus in the message box and Stop stop the turn, Stop giving the box's words to the message box; 4 goes to the box, whose No then says 'Esc to cancel', and Enter there denies the request and sends the box's words as your next message, after the turn the denial ends; Esc in the box denies the request without its words, which go to the message box",
+  "steps": [
+    "opencode-request-escape"
+  ],
+  "looks": [
+    "opencode-request-escape-01-card",
+    "opencode-request-escape-02-after",
+    "opencode-request-escape-03-words"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

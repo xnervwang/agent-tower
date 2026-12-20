@@ -21,7 +21,7 @@ const vscode = require('vscode');
 const { ageSince } = require('./workplan-view');
 const { textFor } = require('./conversations-text');
 const { envelope, onEnvelopeChange } = require('./envelope');
-const { keyPart } = require('./sources');
+const { keyPart, stewardIconOf } = require('./sources');
 const titleMarks = require('./title-marks');
 
 /* The icon for each of the session list's dots (src/session-rules.js dotOf): red for a dialog or a question waiting for
@@ -35,6 +35,22 @@ const LOOK = {
   '': ['blank', ''],
 };
 const UNSEEN_SCHEME = 'agent-tower-unseen';
+
+/* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them: a
+   conversation that is not running has the framed one with no dot. */
+const DOT_STATE = { '': 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
+/*
+ * A supervisor's row `c`'s icon: its source's supervisor icon (`icons`, src/sources.js rowIconsOf) of the state its dot
+ * and whether it runs give, as { light, dark } of uri(file); undefined for another row or a source with no such icons.
+ * A tree row's label is text, so this icon is the one place on the row where the supervisor's gold letter icon can go,
+ * as its tab and its session list row have it.
+ */
+function stewardIcon(icons, c, uri) {
+  if (!icons || !c || c.steward !== true) return undefined;
+  const state = c.running === false ? 'closed' : DOT_STATE[c.dot] || 'stopped';
+  const files = icons[stewardIconOf(state)];
+  return files ? { light: uri(files.light), dark: uri(files.dark) } : undefined;
+}
 
 /*
  * The question a row is asking, in the shape the Answer view is handed it in. Built in one place, so the question the
@@ -160,7 +176,7 @@ class ConversationsProvider {
     if (element.kind === 'conversation') {
       const kids = c.questions.length + c.doing.length;
       const expanded = c.running && (c.state === 'needs' || c.state === 'prompt' || c.state === 'working');
-      const item = new vscode.TreeItem(c.steward ? titleMarks.withMarks(c.title, { steward: true }) : c.title, !kids ? vscode.TreeItemCollapsibleState.None
+      const item = new vscode.TreeItem(titleMarks.withoutMarks(c.title) || c.title, !kids ? vscode.TreeItemCollapsibleState.None
         : expanded ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       item.id = 'conversations/' + where;
       const activity = ['working', 'background', 'waiting'].includes(c.activity) ? c.activity : 'stopped';
@@ -201,4 +217,4 @@ class ConversationsProvider {
   }
 }
 
-module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, LOOK, UNSEEN_SCHEME };
+module.exports = { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon, LOOK, UNSEEN_SCHEME };

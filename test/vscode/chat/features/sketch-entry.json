@@ -1,0 +1,15 @@
+{
+  "id": "sketch-entry",
+  "what": "Sketch on each agent's page, as Codex's composer offers it: a row with its mark in the \"+\" menu (in a Codex page's Add group after Plan mode), at the top of the \"@\" list for \"@ske\" and /sketch in the \"/\" list, each opening the editor over the page with the focus on its canvas, an empty one closing at once with × or Esc; none of the three listing it while a permission request waits or in a Codex page's goal mode",
+  "steps": [
+    "sketch-pages"
+  ],
+  "looks": [
+    "sketch-pages-01-claude",
+    "sketch-pages-01-opencode",
+    "sketch-pages-01-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

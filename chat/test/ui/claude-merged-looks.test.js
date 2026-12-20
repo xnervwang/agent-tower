@@ -34,9 +34,9 @@ test('a waiting request card\'s shadow is its own and then the page\'s ground in
   assert.match(sheet, /--cc-card-gap: 6px;/);
   assert.match(sheet, /#log > \.permission:not\(\.settled\) \{[^}]*box-shadow: var\(--cc-card-shadow\), 0 var\(--cc-card-gap\) 0 var\(--cc-card-gap\) var\(--page-bg\);/);
   const step = read(STEPS, 'claude-styleset.js');
-  assert.match(step, /const CARD_GAP = 6;/, 'the step\'s gap is the sheet\'s');
   assert.match(step, /probe\.style\.color = 'var\(--page-bg\)';\n {2}out\.ground = getComputedStyle\(probe\)\.color;/, 'the ground is the page\'s, read in the page');
-  assert.match(step, /const shadow = `\$\{want\.shadow\}, \$\{want\.ground\} 0px \$\{CARD_GAP\}px 0px \$\{CARD_GAP\}px`;/, 'the card\'s own shadow first, the ground last');
+  assert.match(step, /x\.card\.shadow\.includes\(want\.ground\) && gapIn\(above, x\.em\)/,
+    'the step finds the page\'s ground in the card\'s shadow, and the card in the gap over the message box');
 });
 
 test('a slash command you sent has its name drawn once, by userWords', () => {

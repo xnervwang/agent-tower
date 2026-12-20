@@ -1115,7 +1115,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   const events = [];
   c.on((ev) => events.push(ev));
   const since = (n) => events.slice(n);
-  const shape = (evs) => evs.filter((e) => !['usage', 'text', 'reasoning'].includes(e.type)).map((e) => (e.type === 'userMessage' ? `user:${e.text}` : e.type));
+  const shape = (evs) => evs.filter((e) => !['usage', 'text', 'textEnd', 'reasoning'].includes(e.type)).map((e) => (e.type === 'userMessage' ? `user:${e.text}` : e.type));
   const replyOf = (evs) => evs.filter((e) => e.type === 'text').map((e) => e.delta).join('');
   try {
     {

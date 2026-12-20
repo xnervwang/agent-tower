@@ -62,9 +62,8 @@ test("the OpenCode request card's box for other words is framed and ringed as th
   const src = read('claude-hc-box-ring.js');
   assert.match(src, /await box\(`OpenCode \$\{name\}`, hc, 'the box for other words', DENY, \(\) => ocBox\.click\(\), \(w\) => oc\.fill\(DENY_INPUT, w\), look\);/);
   assert.doesNotMatch(src, /shows no box for other words/);
-  const features = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-features.json'), 'utf8'));
-  const ring = features.find((f) => f.id === 'claude-hc-box-ring');
-  assert.ok(ring && /an OpenCode page's request card has the box for other words too/.test(ring.what), 'ui-features.json says so');
+  const ring = require('./lib/features').load().find((f) => f.id === 'claude-hc-box-ring');
+  assert.ok(ring && /an OpenCode page's request card has the box for other words too/.test(ring.what), 'features/claude-hc-box-ring.json says so');
 });
 
 test("the long words' rows are compared in a font as wide as the panel reckons, Courier New where the machine's is not", () => {

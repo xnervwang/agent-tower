@@ -18,7 +18,7 @@ const sources = require('./sources');
 const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
-const { ConversationsProvider, questionOf, briefOf, briefKey } = require('./conversations-view');
+const { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
 const folders = require('./folders');
@@ -44,6 +44,8 @@ const { createUnshown } = require('./unshown-runs');
 const { createEndedWork } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
+const { createResources } = require('./resources');
+const { createResourcesView } = require('./resources-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -67,6 +69,8 @@ const WRITING_MS = 2000;
 const LIST_WAIT_MS = 3000;
 const SLOW_MS = 20000;
 const ZONE_KEY = 'agentTower.timeZone';
+/* Where the chat pages keep the zone their pages reported (chat/index.js). */
+const CHAT_ZONE_KEY = `${require('../chat/src/brand').prefix}.timeZone`;
 /* Context key for the pen on the Work plan view's rows (package.json): true while the source of the conversation
    shown can put text in its message box. */
 const PREFILL_KEY = 'agentTower.workPlanCanPrefill';
@@ -225,12 +229,15 @@ function create(host, opts = {}) {
     const open = (n.todo || 0) + (n.discussing || 0);
     view.badge = open ? { value: open, tooltip: `${open} still open in this conversation` } : undefined;
   };
-  /* The reader's zone: what the Answer view's page reported, else what a source knows. */
+  /* The reader's zone: what the Answer view's page reported, else what a source knows (the chat pages' sources say what
+     their pages reported), else what a chat page reported in an earlier session, for the time before the chat pages
+     register. This is the one place that gives notifications their zone (src/notice-time.js), for the chat pages'
+     notifications as for the views'. */
   const readerZone = () => {
     const own = context.globalState && context.globalState.get(ZONE_KEY, '');
     if (own) return own;
     for (const s of registry.all()) { const z = sources.timeZoneOf(s); if (z) return z; }
-    return '';
+    return (context.globalState && context.globalState.get(CHAT_ZONE_KEY, '')) || '';
   };
   noticeTime.setReaderZone(readerZone);
 
@@ -385,8 +392,12 @@ function create(host, opts = {}) {
     const source = registry.get(it.sourceId);
     return !!source && windowFocused() && sources.call(source, 'isFocused', [it.sessionId], false) === true;
   };
+  /* Whether a supervisor manages a conversation (host.stewardsOf, as the session list's hovers name them) and whether
+     the session list has it as temporary: a stop of such a conversation is not announced (src/attention.js). */
+  const ledOf = (it) => typeof host.stewardsOf === 'function' && host.stewardsOf(it.sourceId, it.sessionId).length > 0;
+  const temporaryOf = (it) => !!listed && typeof listed.isTemporary === 'function' && listed.isTemporary(it.sourceId, it.sessionId) === true;
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
-    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), settings: notifySettings, canWrite: trusted, show: notify,
+    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), led: ledOf, temporary: temporaryOf, settings: notifySettings, canWrite: trusted, show: notify,
     paint: paintAttention, several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));
@@ -845,12 +856,28 @@ function create(host, opts = {}) {
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome,
+  /* What conversations registered as their own (src/resources.js): removed with a conversation, and in the Resources
+     view. The system's trash is the window's file system's; a remote window without one gets Agent Tower's. */
+  const resources = opts.resources || createResources({ say,
+    systemTrash: vscode.workspace.fs && typeof vscode.workspace.fs.delete === 'function'
+      ? (p) => vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: true, useTrash: true }) : null });
+  const purgeTrash = () => { if (!trusted()) return; try { resources.purgeTrash(); } catch (e) { say(`resources: emptying the trash: ${(e && e.message) || e}`); } };
+  keep({ dispose: ((t, u) => () => { clearTimeout(t); clearInterval(u); })(setTimeout(purgeTrash, 60000), setInterval(purgeTrash, 6 * 3600e3)) });
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  /* The Resources view: what the conversation in front registered (src/resources-view.js). */
+  const resourceTitle = (sourceId, sessionId) => {
+    const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
+    const t = String((r && r.title) || sessionId).replace(/\s+/g, ' ').trim();
+    return `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`;
+  };
+  const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
+    workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
+  resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
   let attentionLists = [];
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
@@ -1066,6 +1093,7 @@ function create(host, opts = {}) {
   };
   const askAll = () => { for (const entry of registry.list()) listState(entry).askNext = true; };
   const rowIcons = new Map(), rowIconUris = new Map();
+  const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
   const rowIcon = (source, activity) => {
     if (!trusted()) return undefined;
@@ -1073,8 +1101,7 @@ function create(host, opts = {}) {
     if (!logo) return undefined;
     const files = sourceIcons.iconsFor(logo, activity, iconsDir(), rowIcons);
     if (!files) return undefined;
-    const uri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
-    return { light: uri(files.light), dark: uri(files.dark) };
+    return { light: iconUri(files.light), dark: iconUri(files.dark) };
   };
   const refreshConversations = async (askAgain, cachedOnly = false) => {
     if (closing) return;
@@ -1116,7 +1143,11 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
-        if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        /* A supervisor's row has its source's supervisor icon (src/conversations-view.js stewardIcon); with more than one
+           source, any other has its source's logo with its dot. */
+        const steward = c.steward ? stewardIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
+        if (steward) c.icon = steward;
+        else if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
@@ -1221,6 +1252,8 @@ function create(host, opts = {}) {
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    /* The registration is read again on each pass, as a conversation registers without changing its plan. */
+    if (resourcesView && !resourcesView.provider.setFront(focus.sourceId, focus.sessionId)) resourcesView.provider.refresh().catch(() => {});
     paintPlanView();
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
@@ -1622,6 +1655,7 @@ function create(host, opts = {}) {
     if (closing) return;
     paintPlanView();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    if (resourcesView) resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     if (!moved) return;

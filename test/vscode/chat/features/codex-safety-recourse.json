@@ -1,0 +1,15 @@
+{
+  "id": "codex-safety-recourse",
+  "what": "Codex's safer suggestions under a request it refused for a safety reason, as Codex's page shows them in that turn: while they are made a status line in the turn's place and no banner over the message box; then Codex's explanation for the refusal's domain, topic and source, its words before the choices and three choices, the banner back; a choice holds all three and makes the chosen one shimmer until the host is done with the new chat, and a new chat that could not be made says Couldn't continue in a new chat. The new chat itself, forked from before the refused turn and sent the suggestion, is covered by chat/test/ui/codex-panel-recourse.test.js",
+  "steps": [
+    "cx-safety"
+  ],
+  "looks": [
+    "cx-safety-5-recourse-loading",
+    "cx-safety-6-recourse",
+    "cx-safety-7-recourse-busy"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

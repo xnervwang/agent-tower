@@ -23,6 +23,10 @@
  *                steward_handoff too while a session this instance has seen has a steward; set_title, plans on or off,
  *                which writes a retitle request for the extension (Agent Tower docs/protocol.md "Retitle requests") and
  *                waits for its answer
+ *   resources    `resources` while config.json does not say `resources: false` (the extension writes it from the token mode
+ *                and agentTower.chat.resources): each call one run of resources.py, which registers in Agent Tower's
+ *                resources/ folder the files, folders and worktrees the conversation made, for Agent Tower to offer to
+ *                remove with it; its description is the conversation's only note on when to register one
  *   wake-ups     set_wakeup and clear_wakeup while config.json says `wakeUps: true` (the extension writes it from the token
  *                mode and agentTower.chat.opencode.wakeUps): <plans>/<session id>.wakeup, which the window that shows the
  *                conversation reads and sends when it is due (src/host/wakeups.js in the extension)
@@ -335,6 +339,54 @@ const TOOLS = [
   },
 ];
 const TOOL_NAMES = TOOLS.map((t) => t.name);
+
+/* The resources tool: resources.py's four actions, the definition of the Codex plugin's plan-mcp.py without `plan`.
+   OpenCode has no skill for it, so its description says when to call it. */
+const RESOURCE_ACTIONS = ['add', 'drop', 'list', 'share'];
+const RESOURCE_KINDS = ['file', 'dir', 'worktree'];
+const RESOURCES_TOOL = {
+  name: 'resources',
+  description: 'Register a file, folder or git worktree you made on this machine for this conversation\'s work alone, right after you make it, '
+    + 'so that Agent Tower offers to remove it when the user deletes the conversation: a copy, test data or a build output in the temporary folder, '
+    + 'or a worktree you added (kind worktree, so that it is removed with git worktree remove). Do not register the scratch folder, which Agent Tower offers anyway, '
+    + 'what the user asked you to make, or files of the project. drop stops registering a path and leaves it on disk; list gives what is registered; '
+    + 'share gives the paths to another conversation that takes the work over, by its key (a Claude Code session id, codex:<thread id> or opencode:<session id>), '
+    + 'and move hands them over. It removes nothing itself.',
+  input: { type: 'object', required: ['action'], additionalProperties: false, properties: {
+    action: { type: 'string', enum: RESOURCE_ACTIONS },
+    path: { type: 'string', description: 'An absolute path: what to add or drop, or for share one registered path (every one when left out).' },
+    kind: { type: 'string', enum: RESOURCE_KINDS, description: 'For add: guessed as file or dir when left out; a worktree must say worktree.' },
+    note: { type: 'string', description: 'For add: a few words on what it is.' },
+    to: { type: 'string', description: 'For share: the other conversation\'s key.' },
+    move: { type: 'boolean', description: 'For share: hand the paths over, so that they leave this conversation\'s registration.' } } },
+};
+
+/* resources.py's arguments for one call of the resources tool, or a sentence saying why there are none. */
+function resourcesArgv(a) {
+  const action = str(a.action);
+  if (!RESOURCE_ACTIONS.includes(action)) return `action is one of ${RESOURCE_ACTIONS.join(', ')}, not ${JSON.stringify(a.action)}.`;
+  const given = a.path == null ? '' : str(a.path);
+  if (given && !path.isAbsolute(given)) return `path is an absolute path, not ${JSON.stringify(given)}.`;
+  if ((action === 'add' || action === 'drop') && !given) return `${action} needs path.`;
+  if (action === 'add' && a.kind != null && !RESOURCE_KINDS.includes(str(a.kind))) return `kind is one of ${RESOURCE_KINDS.join(', ')}, not ${JSON.stringify(a.kind)}.`;
+  if (action === 'add') return ['add', ...opts(a, ['kind', 'note']), '--', given];
+  if (action === 'drop') return ['drop', '--', given];
+  if (action === 'list') return ['list'];
+  return ['share', ...(a.move === true ? ['--move'] : []), '--', str(a.to), ...(given ? [given] : [])];
+}
+
+/* What a resources call returns to the model: resources.py's own words, or why it could not run. */
+async function runResources(sessionID, input) {
+  if (!SESSION.test(String(sessionID || ''))) return `This conversation's id (${sessionID}) is not an OpenCode session id, so nothing was registered.`;
+  const argv = resourcesArgv(input && typeof input === 'object' ? input : {});
+  if (typeof argv === 'string') return argv;
+  const r = await runScript('resources.py', [planPath(sessionID), ...argv], '');
+  if (r.missing) return r.missing;
+  if (r.killed) return `The resources command did not finish within ${PYTHON_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;
+  const text = (r.code === 0 ? r.stdout : (r.stderr || r.stdout)).trim();
+  log('tool', { tool: 'resources', code: r.code, text: text.slice(0, 300) });
+  return text || (r.code === 0 ? 'Done.' : `The resources command failed (exit ${r.code}).`);
+}
 /* The tools that write the brief, registered only while the brief is on. */
 const BRIEF_TOOLS = ['set_summary', 'set_status'];
 
@@ -343,8 +395,9 @@ const MAX_TITLE = 200;
 /* In every line naming the lead; the plugin's log counts the messages that carry it. */
 const WATCHED_MARK = 'Your lead supervisor is ';
 /* The same naming as name_of() in steward_table.py (Agent Tower's shared/plugin/claude/, copied into hooks/). */
-/* A steward by its title in quotes and its session id, the title without the marks the session list draws after it (a
-   supervisor's crown, an envelope, an hourglass), as the hooks of a Claude Code conversation name it. */
+/* A steward by its title in quotes and its session id, the title without the marks drawn with it (an envelope, an
+   hourglass, or the crown or bell an earlier build put after a supervisor's), as the hooks of a Claude Code
+   conversation name it. */
 const TITLE_MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
 const bareTitle = (t) => String(t || '').replace(TITLE_MARKS, ' ').replace(/\s+/g, ' ').trim();
 const nameOf = (s) => { const t = bareTitle(s.title); return t && t !== s.sessionId ? `"${t}" (${s.sessionId})` : s.sessionId; };
@@ -1151,7 +1204,8 @@ async function setup(ctx) {
   const nudgeMode = () => (['note', 'resume', 'off'].includes(process.env.AGENT_TOWER_CHAT_PLAN_NUDGE) ? process.env.AGENT_TOWER_CHAT_PLAN_NUDGE : 'note');
 
   /* The plan tools are there only while plans are on, set_summary and set_status only while the brief is on too;
-     set_title always is, and set_wakeup and clear_wakeup while config.json turns wake-ups on, plans on or off. steward_handoff is in the set only while some session seen here has a steward file, so that
+     set_title always is, set_wakeup and clear_wakeup while config.json turns wake-ups on, plans on or off, and resources
+     while config.json does not turn it off. steward_handoff is in the set only while some session seen here has a steward file, so that
      its description is sent only while a session can use it, the two message tools only while Agent Tower takes
      messages on this machine (messagesOn), and the supervise_* tools only while some session seen here supervises,
      plans on or off. A change applies to the requests made after it and registers the whole set again. */
@@ -1168,8 +1222,9 @@ async function setup(ctx) {
       const messages = !quiet && messagesOn();
       const supervising = !quiet && now.installed && supervisorsAmong(state.ids(), now.table).size > 0;
       const wakeups = !quiet && now.installed && now.given.wakeUps === true;
-      const want = quiet ? '' : [on && 'plan', brief && 'brief', watched && 'steward', 'title', wakeups && 'wakeups', messages && 'messages',
-        supervising && 'supervise'].filter(Boolean).join('+');
+      const resources = !quiet && now.installed && now.given.resources !== false;
+      const want = quiet ? '' : [on && 'plan', brief && 'brief', watched && 'steward', 'title', wakeups && 'wakeups', resources && 'resources',
+        messages && 'messages', supervising && 'supervise'].filter(Boolean).join('+');
       const canAdd = !!ctx.tool && typeof ctx.tool.transform === 'function';
       if (want === toolsSet || (want && !canAdd && !tools)) return;
       if (tools) {
@@ -1193,6 +1248,10 @@ async function setup(ctx) {
             editor.add({ name: clear.name, description: clear.description, input: clear.input, options: { codemode: false },
               execute: async (input, context) => ({ content: clearWakeup(context && context.sessionID) }) });
           }
+          if (resources) {
+            editor.add({ name: RESOURCES_TOOL.name, description: RESOURCES_TOOL.description, input: RESOURCES_TOOL.input, options: { codemode: false },
+              execute: async (input, context) => ({ content: await runResources(context && context.sessionID, input) }) });
+          }
           if (watched) {
             editor.add({ name: STEWARD_TOOL.name, description: STEWARD_TOOL.description, input: STEWARD_TOOL.input, options: { codemode: false },
               execute: async (input, context) => ({ content: await handoff(context && context.sessionID, input, context) }) });
@@ -1210,7 +1269,8 @@ async function setup(ctx) {
         });
         toolsSet = want;
       }
-      log('tools', { registered: !!tools, plan: !!tools && on, brief: !!tools && brief, steward: !!tools && watched, wakeups: !!tools && wakeups, messages: !!tools && messages,
+      log('tools', { registered: !!tools, plan: !!tools && on, brief: !!tools && brief, steward: !!tools && watched, wakeups: !!tools && wakeups, resources: !!tools && resources,
+        messages: !!tools && messages,
         supervise: !!tools && supervising, quiet });
     }).catch((e) => log('tools-error', { error: String(e && e.message || e) }));
     return toolsBusy;

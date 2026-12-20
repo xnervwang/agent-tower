@@ -1,0 +1,12 @@
+{
+  "id": "codex-set-goal",
+  "what": "Set Goal... in the Command Palette and /goal <objective> on a Codex conversation's page: the objective Codex then works toward on its own, made active, asked for with the goal's present objective when no words were typed",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.setGoal"
+  ],
+  "views": [],
+  "notInWindow": "No window step sets a goal from the command yet (the Codex steps open Codex pages on a stand-in app-server, test/fake-codex-app-server.js). chat/test/host/goal-set.test.js covers what the Codex engine is asked and each refusal against a stand-in engine, chat/test/host/extension-archive-goal.test.js the command in the extension, and chat/test/ui/page-extras.test.js /goal on the page and in the panel."
+}

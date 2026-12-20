@@ -70,8 +70,9 @@
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
- *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection }, the settings of the message box; settingsChanged()
- *              sends them again
+ *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection, replyStreaming }, the settings of the message box,
+ *              and how a reply being written is drawn: 'paragraphs' (by default), 'lines' or 'asItArrives';
+ *              settingsChanged() sends them again
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
@@ -220,11 +221,11 @@ const MAX_NOTE_WORDS = 2000;
 const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
-const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
-const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
+const SUPERVISOR_UNKNOWN = "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
+const PLAN_BAR_SUPERVISOR_UNKNOWN = "This conversation's supervisor is not among the conversations Agent Tower knows of.";
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
@@ -2238,7 +2239,7 @@ ${files.scripts}
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     /* With the timing of the keys typed into the box (media/key-times.js). */
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
+      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */

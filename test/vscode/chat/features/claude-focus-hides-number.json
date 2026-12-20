@@ -1,0 +1,19 @@
+{
+  "id": "claude-focus-hides-number",
+  "what": "The numbers on Claude Code's cards hidden while the focus is where a key types rather than answers, as the Claude Code panel's new look hides them, in Dark Modern, Light Modern and Default High Contrast: the 4 before the request card's box for other words shows in the card's read ink while the focus is elsewhere and is hidden while the focus is in the box, keeping its place so that the box's words do not move; 4 still takes the focus to the box, a 4 typed there goes into it, and the 4 shows again once the focus is taken to the message box; on the question card every answer's number shows while the focus is elsewhere or on another answer and is hidden while the focus is on Other or in Other's box, each keeping its place, Down to Other picking nothing and a digit typed in Other's box going into it",
+  "steps": [
+    "claude-focus-hides-number"
+  ],
+  "looks": [
+    "claude-focus-hides-number-01-deny-dark",
+    "claude-focus-hides-number-02-ask-light",
+    "claude-focus-hides-number-03-deny-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

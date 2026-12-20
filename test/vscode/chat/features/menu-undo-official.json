@@ -1,0 +1,13 @@
+{
+  "id": "menu-undo-official",
+  "what": "Undo and Redo in Claude Code's own panel beside Agent Tower, from the keys, the Command Palette and the Edit menu of the window's menu bar, noted to compare Agent Tower's pages with (the menu-undo step checks those); a run takes it only when its steps name it",
+  "steps": [
+    "menu-undo-official"
+  ],
+  "looks": [
+    "muo1-official-after-menu"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

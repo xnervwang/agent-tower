@@ -1,0 +1,15 @@
+{
+  "id": "host-handover-queued",
+  "what": "A message queued behind a running Codex turn as a newer build claims the conversation host: the earlier host keeps the conversation while its turn and then the queued message's turn run on the same app-server, the queued message is answered once, on its page and in Codex's record, and then the conversation goes to the newer host and the earlier host exits",
+  "steps": [
+    "host-handover-queued"
+  ],
+  "looks": [
+    "hq1-after-handover"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

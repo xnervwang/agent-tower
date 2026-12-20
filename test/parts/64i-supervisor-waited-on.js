@@ -28,7 +28,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true, plan: supPlan }, row];
   let by = '';
   const sent = [];
-  const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => by,
+  /* With no batch (64zb-supervisor-notice-batch), so that each turn's end is told when it comes. */
+  const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => by, batchMs: 0,
     send: async (k, text) => { sent.push(text); return true; } });
   const step = async (ms) => { clock += ms; await svc.pass(); };
   const turn = async () => {
@@ -60,6 +61,10 @@ module.exports = async ({ eq, tmp, root }) => {
     'new words for the same row are not a new question, and do not withdraw the old one');
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
   await step(61000);
-  eq(sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t)).length, 1,
-    'once the row no longer asks, the lead is told so, with the question in the words it was first sent');
+  const withdrawn = () => sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t));
+  eq(withdrawn().length, 0, 'once the row no longer asks, that alone sends no notice: it asks nothing of the lead or the user');
+  by = { s: SUP, at: clock };
+  await turn();
+  eq([withdrawn().length, /finished its turn/.test(withdrawn()[0] || '')], [1, true],
+    'the lead is told so in the next notice, with the question in the words it was first sent');
 };

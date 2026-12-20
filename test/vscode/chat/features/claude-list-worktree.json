@@ -1,0 +1,13 @@
+{
+  "id": "claude-list-worktree",
+  "what": "A Claude Code conversation started in another working tree of the window folder's Git repository, beside the folder, is in the folder's session list with the tree's name as its badge, as Codex and OpenCode conversations of such a tree are",
+  "steps": [
+    "claude-list-worktree"
+  ],
+  "looks": [
+    "claude-list-worktree-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

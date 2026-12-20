@@ -1,0 +1,18 @@
+{
+  "id": "claude-refusal-line",
+  "what": "A Claude Code shell call of one row that a deny rule, a hook or Don't ask mode refused keeps the 1px line between its command and the row that says why, as the Claude Code panel keeps it over a refusal's reason, while a one-row command that ran and failed has none, in Dark 2026 and Light 2026",
+  "steps": [
+    "claude-refusal-line"
+  ],
+  "looks": [
+    "claude-refusal-line-01-dark",
+    "claude-refusal-line-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

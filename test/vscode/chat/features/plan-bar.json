@@ -1,0 +1,23 @@
+{
+  "id": "plan-bar",
+  "what": "The plan bar above the message box: a bubble per state in every theme, narrow, a bubble's list of rows, what a waiting row waits for as a link, in Chinese too, a click opening the Work plan view, the tab's red dot for a question, Agent Tower's status bar entry; agentTower.chat.planBar off hides it",
+  "steps": [
+    "plan"
+  ],
+  "looks": [
+    "04b-plan-row",
+    "04b2-plan-bar",
+    "04b8-plan-bar-bubbles-narrow",
+    "04b9-plan-bar-bubble-hover",
+    "04b10-plan-bar-waits-for",
+    "04b11-plan-bar-waits-for-row",
+    "04b12-plan-bar-waits-for-zh",
+    "04c-work-plan-view"
+  ],
+  "settings": [
+    "agentTower.chat.planBar",
+    "agentTower.chat.supervisorBadgeLanguage"
+  ],
+  "commands": [],
+  "views": []
+}

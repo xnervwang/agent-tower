@@ -83,7 +83,7 @@ test('the page mounts it on a Claude Code page and tells it what it draws and se
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.deepEqual([props['agentTower.chat.hideOnboarding'].type, props['agentTower.chat.hideOnboarding'].default], ['boolean', false]);
   assert.match(INDEX, /hideOnboarding: cfg\(\)\.get\('hideOnboarding'\) === true \}\);/);
-  assert.match(INDEX, /'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]\.some/);
+  assert.match(INDEX, /'attachSelection', 'hideOnboarding', 'replyStreaming', 'codex\.followUpQueueMode'\]\.some/);
   assert.match(PANEL, /hideOnboarding: c\.hideOnboarding === true, \.\.\.\(this\.takesQueue\(\) \? \{ followUp: this\.followUpMode\(\) \} : \{\}\) \}\);/);
   assert.match(PANEL, /<div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>/);
   assert.ok(pageAt('learn.js') > 0);

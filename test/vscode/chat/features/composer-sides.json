@@ -1,0 +1,31 @@
+{
+  "id": "composer-sides",
+  "what": "The message box's sides and its placeholder on a Claude Code and an OpenCode page as in the Claude Code panel's new look, the box's sides on a Codex page, and the button row on every agent's page at side bar and tab widths in dark, light and high contrast themes: on a Claude Code or OpenCode page the words, the marks of the files picked with @ and the placeholder 12px in from the box's outer edge on each side, with room for the words' 8px scroll bar; on a Codex page the words inset equally from the box's left and right edges, the @ marks level with them, the words keeping their scroll bar's room; the placeholder, the keys that bring the editor's selection in after it and a prompt suggestion in the panel's quiet ink; with the chat 240, 289, 393, 463 and 800 pixels wide and the mode picker at its longest mode, the row ends inside the box with the send button whole and the page does not scroll sideways. A box wider than 400px with no room for its row on one line wraps the row the same way a narrow box does. The Find in session bar's row lines up with the left edge of the log's column, on every agent's page",
+  "steps": [
+    "composer-sides"
+  ],
+  "looks": [
+    "composer-sides-01-claude-dark",
+    "composer-sides-02-claude-light",
+    "composer-sides-03-claude-hc",
+    "composer-sides-04-opencode-dark",
+    "composer-sides-05-opencode-light",
+    "composer-sides-06-opencode-hc",
+    "composer-sides-07-codex-dark",
+    "composer-sides-08-codex-light",
+    "composer-sides-09-codex-hc",
+    "composer-sides-10-find-claude",
+    "composer-sides-11-find-opencode",
+    "composer-sides-12-find-codex"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

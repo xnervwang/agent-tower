@@ -1,0 +1,15 @@
+{
+  "id": "codex-patch-file-counts",
+  "what": "In a Codex patch of several files each row shows the file's path relative to the folder and ends with the lines it adds and removes, \"+N\" and \"-M\", spaced apart on the same line, as on Codex's page; a deleted file's has none (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs4-patch-files"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

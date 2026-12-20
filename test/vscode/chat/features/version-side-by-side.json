@@ -1,0 +1,15 @@
+{
+  "id": "version-side-by-side",
+  "what": "The released package in a window that is not reloaded and the package under test in a window opened beside it, in one VS Code sharing the home, user data and globalStorage: each window's chat log names the build it activated, by the package's build id; over 12 minutes neither window writes the user's Codex and Claude Code configuration files or a copy of the work plan plugin, the host stops no Claude Code program for a change of how its channel starts and keeps the copy of the claimed build, and no other file is written more often than its period; once the older window closes the newer puts each copy of the plugin in place at most once and then writes none",
+  "steps": [
+    "version-side-by-side"
+  ],
+  "looks": [
+    "vs1-new-window-build"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -15,7 +15,7 @@
  * cut off nor squeezed to nothing, and so is every "a supervisor" label, which gives way only as far as 4em beside a
  * title on one line; no part of a row is past the page's right edge, and each row's time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
- * is only an id. Then at every width from SWEEP's first to its last: no supervisor's crown is on a line by itself, no
+ * is only an id. Then at every width from SWEEP's first to its last: no supervisor's icon is on a line by itself, no
  * title is broken between two letters of a word, where the panel is wider than 420px no supervisor's title wraps while
  * its "a supervisor" label has more than 4em, no ticked row's state is cut while its title has more than 4em, and no
  * part of a row is past the right edge. Last, in the panel's own page at its own size, a list that fits only without a
@@ -89,15 +89,15 @@ function drawAndRead({ html, width }) {
 }
 
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
-   nothing of this file with it): how a row's title `name` is laid out, leaving its crown out, as { lines, breaks,
-   crownAlone }: `breaks` holds the two characters around each line break, and `crownAlone` says whether the crown is on
-   a line of its own. A break is
+   nothing of this file with it): how a row's title `name` is laid out, leaving its supervisor's icon out, as { lines,
+   breaks, iconAlone }: `breaks` holds the two characters around each line break, and `iconAlone` says whether the icon
+   is on a line of its own. A break is
    within a word when the character before it is not a space, a hyphen or another character the title may wrap after
    (src/supervisors/view.js breakable). */
 function titleLines(name) {
   const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
   const nodes = [];
-  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('.crown')) nodes.push(walker.currentNode);
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest('.steward')) nodes.push(walker.currentNode);
   let top = null, before = '', lines = 0, mid = 0;
   const breaks = [];
   for (const node of nodes) {
@@ -113,10 +113,10 @@ function titleLines(name) {
       top = b.top; before = ch; mid = (b.top + b.bottom) / 2;
     }
   }
-  const crown = name.querySelector('.crown');
-  let crownAlone = false;
-  if (crown && lines) { const c = crown.getBoundingClientRect(); crownAlone = Math.abs((c.top + c.bottom) / 2 - mid) > 6; }
-  return { lines, breaks, crownAlone };
+  const icon = name.querySelector('.steward');
+  let iconAlone = false;
+  if (icon && lines) { const c = icon.getBoundingClientRect(); iconAlone = Math.abs((c.top + c.bottom) / 2 - mid) > 6; }
+  return { lines, breaks, iconAlone };
 }
 
 /* In the panel's page: `html` drawn at each width from `from` to `to`, and where a row was laid out wrong (the checks
@@ -138,7 +138,7 @@ function sweep({ html, from, to, step }) {
       if (!name) continue;
       const t = window.__supTitleLines(name);
       const title = name.textContent;
-      if (t.crownAlone) bad.push({ width, title, what: 'its crown is on a line by itself' });
+      if (t.iconAlone) bad.push({ width, title, what: 'its supervisor\'s icon is on a line by itself' });
       for (const b of t.breaks) if (!WORD_ENDS.has(b[0])) bad.push({ width, title, what: `broken within a word at ${b}` });
       const by = li.querySelector('.by');
       const em = parseFloat(getComputedStyle(li).fontSize) || 13;
@@ -247,7 +247,7 @@ async function run(t) {
     }
     const swept = await f.evaluate(sweep, { html, ...SWEEP });
     read.push({ sweep: SWEEP, bad: swept });
-    check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px no crown is on a line by itself, no title is broken within a word, `
+    check(!swept.length, `supervisor-narrow: at every width from ${SWEEP.from} to ${SWEEP.to}px no supervisor's icon is on a line by itself, no title is broken within a word, `
       + 'no supervisor\'s title wraps while its "a supervisor" has more than 4em, no state is cut while its title has more than 4em, and nothing runs past the right edge', swept);
     await f.evaluate(restore).catch(() => {});
     const back = await f.evaluate(scrollBack).catch((e) => ({ error: String(e && e.message) }));

@@ -1,0 +1,19 @@
+{
+  "id": "claude-card-groups",
+  "what": "What a screen reader calls an open request's card, as Claude Code's panel groups its card over the message box in its new look: the card a group Waiting for permission, Waiting for your review for a plan, Waiting for your answer for a question; on a request's card the fold button, then a group Details of the request holding the card's question and the group Proposed change, then the answers outside it; folded, the details group holding only the question; the card's layout unchanged; none of these groups left once answered; the same on an OpenCode page",
+  "steps": [
+    "claude-card-groups"
+  ],
+  "looks": [
+    "card-groups-01-edit-dark",
+    "card-groups-02-edit-light",
+    "card-groups-03-folded-dark",
+    "card-groups-04-plan-dark",
+    "card-groups-05-opencode-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

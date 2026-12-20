@@ -1,0 +1,14 @@
+{
+  "id": "codex-slash-extension-settings",
+  "what": "Extension settings in a Codex page's \"/\" menu, under Settings as on every agent's page, found by \"ext\" and by its other name \"general\"",
+  "steps": [
+    "cx-composer-menu"
+  ],
+  "looks": [
+    "cx-composer-slash",
+    "cx-composer-slash-general"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
