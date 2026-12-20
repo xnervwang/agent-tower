@@ -1,0 +1,169 @@
+<!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+## Renaming, closing and opening conversations
+
+Use the script to rename or close a conversation you lead, to open a new one, or to reopen a conversation if no VS Code
+window shows it and its agent is not running in Agent Tower's background process. Only close or reopen a conversation
+at the user's request, except when you close and reopen a tab once because it is stuck loading (see the `Still opening`
+item below). Renaming, below, says when to rename one.
+
+To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
+work". Renaming, closing or reopening a conversation you observe is refused, like passing it a message.
+
+To close a conversation, run:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --close <session id>
+```
+
+Closing only closes the editor tab, and the conversation can be opened again from the session list.
+
+Agents, supervisors included, cannot delete conversations; only the user can, by hand, in Agent Tower's session list.
+This is deliberate, not a feature still to come, so do not look for another way to do it. When the user asks you to
+delete a conversation, point them to the session list. A supervisor can archive conversations; see Archiving
+conversations below.
+
+If the script refuses because the conversation is working, waiting for an answer, or running background work, tell the user what it is doing and ask whether to close it anyway. Only if the user says yes, run:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --close --confirmed <session id>
+```
+
+A conversation shown only in the sidebar cannot be closed this way. If the script says so, tell the user.
+
+To open a new conversation:
+
+1. List the open VS Code windows and their folders:
+
+   ```bash
+   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --windows
+   ```
+
+2. Pick the project folder the user named. If you proposed the project, use its folder only if the user agreed. The
+   folder need not be open in a VS Code window.
+3. Open the conversation with the first message in a here-document:
+
+   ```bash
+   python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --open <folder> <<'EOF'
+   <first message>
+   EOF
+   ```
+
+Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts a new Antigravity conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
+
+To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
+the message, if there is one, in a here-document:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --resume <session id> <<'EOF'
+<the message>
+EOF
+```
+
+With no message, leave out the here-document. Use `--resume` when a plain send says the conversation is not open. The
+Supervisor panel lists conversations that a VS Code window shows or whose agents are running in Agent Tower's background
+process. A conversation that is not running at all starts again with `--resume` the same way, with no tab, and runs its
+turn on the message: use this when the user agreed that a conversation they are not looking at should do something,
+such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
+later, the tab takes up that same conversation.
+
+Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
+request can come from the user this turn or from their own words in another conversation, as in a handoff.
+`steward-peek.py --said <key>` shows the user's latest messages in that conversation with their times.
+
+Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
+conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
+with `--open`, unless you manage all conversations; the script says so. The message counts there as the user's own,
+like any message you pass on. Opening the conversation does not answer anything waiting in it, such as a permission
+prompt.
+
+Agent Tower opens the conversation and sends it the message without opening a tab for it: the conversation runs in
+Agent Tower's background process, or with no page in the VS Code window whose first folder is its folder, and you
+peek it and get its notices as for any conversation. The user sees it when they open it. `--open` starts a new one the
+same way.
+
+Two options open a tab, each after `--open <folder>` or `--resume <session id>`:
+
+- `--tab`: when the user wants the conversation where they can see it, but not now. Its tab opens in the background,
+  behind the tab in front of its editor group: the user's keyboard focus, the window in front and the tab they look at
+  stay as they are, and Agent Tower tells the user in a notification, in the window they are in, with a Show button.
+- `--show`: only when the user said they want to go and look at that conversation now. Its tab opens in front and its
+  window comes to the front.
+
+The script prints one of these:
+
+- `Opened: ...`: the conversation is open, and the message, if you gave one, was sent.
+- `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
+  conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
+  steward-peek.py before you send it anything else.
+- `Still opening: ...` means a window accepted the request and is still loading the conversation;
+  `Unclear whether it was opened: ...`, that a window took it but did not answer in time. In either case, wait a few
+  minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running, `steward-peek.py`
+  shows no reply newer than the time `steward-relay.py` printed that line, and the conversation has a tab (you added `--tab` or
+  `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking
+  the user first. If it has no tab, or it still does not load, tell the user.
+- `... already shows it; a plain send reaches it there ...`: send the message the plain way.
+- `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
+
+Follow the steps of the `Still opening` item when the script cannot tell whether a plain send went through and the
+conversation's tab is open but does not load.
+
+For each rename, close, or open request, say in your reply in one line what you did, or why the script did not do it.
+
+### Renaming
+
+Consider changing a title on your own initiative only when a notice about the conversation arrives and you are reading
+its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or record
+a title suggestion (`--suggest-title`, below). The script refuses both.
+
+When you lead the conversation and the user has not asked, change its title only for one of these reasons:
+
+- The title started out generic or as a placeholder, and the topic is now clear.
+- The discussion has clearly turned to different work.
+
+Choose a title that sums up the conversation's work as a whole.
+
+The first line of what `steward-peek.py` prints gives the title and who set it: the user, the conversation itself, a
+supervisor, or its agent or extension automatically.
+
+For a rename you initiate, keep the title at most 32 wide. Count each CJK or full-width character, or emoji, as 2 and
+each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
+place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
+
+`steward-relay.py` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
+only in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and,
+for the 24-hour check, the earliest time you can rename again.
+
+If you renamed a conversation on your own or recorded a title suggestion within the past 30 minutes, ask the user in
+your reply before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename
+or title suggestion was N minutes ago" and still renames.
+
+To rename, run:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --rename <session id or key> <<'EOF'
+<new title>
+EOF
+```
+
+If the user set the title and a new title would help, record a suggestion. Put the title on the first line and the
+reason on the lines after it:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key> <<'EOF'
+<the title to suggest>
+<why it should change>
+EOF
+```
+
+Suggest the title to the user once in your reply and give the reason. `--suggest-title` leaves the title unchanged and
+records the same title for the same conversation only once.
+
+When the user asks for a rename or agrees to a title you suggested, add `--said-at "<time>"` after the session id or
+key. Use the time that `steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` prints for that message. The
+key in this command names your supervisor conversation. Agent Tower checks that the user typed that message here in the
+30 minutes before the request. For a user-requested rename, only the width limit of 32 applies. It does not count toward
+the 30 minutes between your own renames.
+
+Use the same steps for a Claude Code, Codex or OpenCode conversation. A Codex or OpenCode rename goes through Agent
+Tower. Antigravity offers no way to rename a conversation over ACP, the protocol Agent Tower uses to run it. Agent Tower
+refuses those renames. Skip title suggestions for them too.
