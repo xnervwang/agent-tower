@@ -174,4 +174,34 @@ function exact(names) {
   return list.length ? `^(${list.map((n) => String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$` : '^$';
 }
 
-module.exports = { pack, fewest, median, longest, about, KINDS, parse, record, findRecords, readRecords, latest, byTime, clock, exact };
+/**
+ * The segment named `name` of the plan of a whole run in `file` (test/vscode/full-plan.js), for the window test `runner`
+ * ('chat' or 'core'): { name, pattern, args }, `pattern` the regular expression of its steps ('' for every step) and
+ * `args` the options it runs with. Throws, saying why, for a file that is not such a plan, a name it does not have, or a
+ * segment of the other window test.
+ */
+function segmentOf(file, name, runner) {
+  let p;
+  try { p = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`--plan-file ${file} cannot be read: ${e.message}`); }
+  if (!p || p.kind !== 'agent-tower-full-plan' || !Array.isArray(p.segments)) throw new Error(`--plan-file ${file} is not a plan of test/vscode/full-plan.js`);
+  const s = p.segments.find((x) => x && x.name === name);
+  if (!s) throw new Error(`the plan ${file} has no segment ${JSON.stringify(name)}; it has ${p.segments.map((x) => x.name).join(', ')}`);
+  if (s.runner !== runner) throw new Error(`segment ${name} of ${file} is one of the ${s.runner} window test, not of the ${runner} one`);
+  return { name, pattern: String(s.pattern || ''), args: Array.isArray(s.args) ? s.args.map(String) : [] };
+}
+
+/**
+ * `argv` with --plan-file <file> --segment <name> put in the place of the segment's options, and the segment, or null
+ * when `argv` names none. Both or neither must be there.
+ */
+function withSegment(argv, runner) {
+  const at = (k) => argv.indexOf(k);
+  const fileAt = at('--plan-file'), nameAt = at('--segment');
+  if (fileAt < 0 && nameAt < 0) return { argv: [...argv], segment: null };
+  if (fileAt < 0 || nameAt < 0 || !argv[fileAt + 1] || !argv[nameAt + 1]) throw new Error('--segment <name> takes its plan from --plan-file <file>: give both');
+  const segment = segmentOf(argv[fileAt + 1], argv[nameAt + 1], runner);
+  const rest = argv.filter((_, i) => i !== fileAt && i !== fileAt + 1 && i !== nameAt && i !== nameAt + 1);
+  return { argv: [...rest, ...segment.args.filter((a) => !rest.includes(a))], segment };
+}
+
+module.exports = { pack, fewest, median, longest, about, KINDS, parse, record, findRecords, readRecords, latest, byTime, clock, exact, segmentOf, withSegment };
