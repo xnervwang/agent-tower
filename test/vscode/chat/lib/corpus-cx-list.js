@@ -169,7 +169,7 @@ async function run(t) {
     check(!!listed, 'corpus-cx-list: the window\'s Codex conversations are listed', { listed: listed ? listed.length : null });
 
     /* ── goals on the screen ── */
-    /* Each Codex row inside the view has had its goal asked for, which the page tells once the view holds still. */
+    /* Once the view holds still, the page reports that each Codex row inside it has had its goal asked for. */
     let rowsInView = 0;
     const allRead = async () => {
       const v = await inViewOf(list.sl).catch(() => ({ codex: [], all: 0 }));
@@ -274,7 +274,7 @@ async function run(t) {
     {
       const target = made.many[made.many.length - 1];
       await list.away();
-      /* A Codex row of the window more than a screen below the view whose goal has not been read. */
+      /* A Codex row more than a screen below the view, with its goal not read yet. */
       const far = await list.sl.evaluate(([read, not]) => {
         const root = document.querySelector('.sl-root');
         const box = root.getBoundingClientRect();
@@ -302,7 +302,7 @@ async function run(t) {
         const out = await rowPlace(list.sl, far).catch(() => null);
         seen.goals.badge.outOfView = { reads: goalReads().filter((x) => x === far).length, badges: out ? out.badges : null };
         check(seen.goals.badge.set === 'paused' && seen.goals.badge.relisted && seen.goals.badge.outOfView.reads === 0 && out && !out.badges,
-          'corpus-cx-list: a goal another codex sets on a conversation whose row is out of view is not read, though the list is read again, and the row has no badge', seen.goals.badge);
+          'corpus-cx-list: when another codex sets a goal on a conversation whose row is out of view, the list is read again but that goal is not, and the row has no badge', seen.goals.badge);
         const before = await rowPlace(list.sl, far, true).catch(() => null);
         const after = await until(async () => { const g = await rowPlace(list.sl, far).catch(() => null); return g && /goal paused/.test(g.badges) ? g : null; }, 30000);
         /* Its goal is read again only once its conversation changed: Codex listed it with another time since the read

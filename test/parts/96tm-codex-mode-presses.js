@@ -7,7 +7,7 @@
  * Approval modes picked for a Codex conversation faster than Codex answers, as quick Shift+Tab presses on its page pick
  * them, against the stand-in app-server with test/fake-codex/modes.js: every pick goes to Codex, even one back to the
  * mode the conversation still has; the conversation ends in the last mode picked; and the options it reports meanwhile
- * name that mode, so the answer to an earlier pick does not bring an earlier mode back on the page.
+ * name that mode, so an answer to an earlier pick does not show an earlier mode on the page again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -27,7 +27,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, FAKE_CODEX_LOG: log, FAKE_MODES_STATE: state } }],
     env: process.env });
   const modeOf = (conv) => (conv.options().find((o) => o.id === 'mode') || {}).value;
-  /* The modes the options named, in order, with repeats in a row dropped. */
+  /* The modes the options named, in order, without consecutive repeats. */
   const runs = (list) => list.filter((v, i) => i === 0 || v !== list[i - 1]);
   try {
     const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
@@ -51,7 +51,6 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([modeOf(conv), conv.runsUnasked()], ['ask', false], 'the conversation ends in Ask for approval and does not run commands unasked');
     eq(runs(shown), ['auto-review', 'full-access', 'ask'], 'its options name each pick in turn, ending on the last');
 
-    // A single pick of the mode the conversation is already in, with no other pick pending: nothing is sent.
     fs.writeFileSync(log, '');
     await conv.setOption('mode', 'ask');
     eq(updates(), [], 'picking the current mode again on its own sends nothing to Codex');

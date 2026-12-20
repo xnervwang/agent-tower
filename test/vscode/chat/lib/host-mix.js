@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * Installs a later build of Agent Tower, of the same version or a later one, over a release whose conversation host has
- * work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the
- * stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
- * (oldPackage()). Its host runs three Claude Code conversations (one running a command that has not ended, one waiting
- * for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle
- * Codex conversation.
+ * Installs a newer build of Agent Tower (the same version number or a higher one) over a release whose conversation
+ * host has work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and
+ * the stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
+ * (oldPackage()). Its host runs three Claude Code conversations (one still running a command, one waiting for a
+ * permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle Codex
+ * conversation.
  *
  * The package under test is installed over it with --force, in the same extensions and user data folders, and the
- * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
- * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
+ * window is only reloaded. Every chat tab then opens its page with its history, loading the installed package's
+ * own files (judged by each file's size in the page's resource timing and what the webview's cache holds for its
  * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
  * conversations' work while a window has claimed the host for the new build (run/<host>/build.json,
  * src/agent-host/handoff.js), and the idle Claude Code, Codex and OpenCode conversations each answer a message through
@@ -22,7 +22,7 @@
  * and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (a
- * release whose host goes on with the work while a later build is claimed), downloaded into the run's folder.
+ * release whose host keeps its work going after a newer build claims it), downloaded into the run's folder.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -64,8 +64,8 @@ async function oldPackage(dir) {
   return file;
 }
 
-/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
-   its build). */
+/* The build id in the path a host process runs from: src/agent-host/install.js names each copy of the host after its
+   build. */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* In a chat page: reads its state and, for each script and style sheet it loaded, the address, the body size its
@@ -117,7 +117,7 @@ async function run(t) {
   const codexLog = path.join(t.root, 'host-mix-codex.jsonl');
   const w = await t.second({ 'agentTower.chat.runInBackground': true,
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, 'hm', { vsix: older });
-  /* The folder of the Agent Tower that VS Code has installed now, as its extensions.json names it. When the released
+  /* The folder of the installed Agent Tower, as VS Code's extensions.json names it now. When the released
      package is of another version than the package under test, both folders are there until VS Code clears the one it
      lists in .obsolete; without extensions.json, the most recently changed folder not listed in .obsolete. */
   const installed = () => {
@@ -152,7 +152,6 @@ async function run(t) {
     }
     return null;
   };
-  /* Waits until the page of `id` is idle with `text` in it at least `times` times. */
   const answered = (id, text, times = 1, ms = 60000) => until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     const n = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
@@ -186,7 +185,7 @@ async function run(t) {
       check(!!f && !!s && s.input && s.rows > 0, `host-mix: ${label}, the page of ${id} is drawn with its history`, s && { rows: s.rows, status: s.status, text: s.text, error: s.error });
       check(files.length > 0 && files.every((x) => x.own), `host-mix: ${label}, every script and style sheet the page of ${id} loaded comes from the installed package`,
         files.filter((x) => !x.own).map((x) => ({ u: x.u, decoded: x.decoded, disk: x.disk && x.disk.size })));
-      if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} requests them at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
+      if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} requests its files at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
     }
     return { stamp, urls };
   };
@@ -199,7 +198,7 @@ async function run(t) {
     const busy = await common.open(tOf, 'hm');
     if (busy) { opened.push(busy); await busy.send(`[turn:host-mix] hold ${hold}`); }
     check(!!busy && !!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null), 30000)),
-      'host-mix: in the released host a Claude Code conversation runs a command that has not ended');
+      'host-mix: in the released host a Claude Code conversation is still running a command');
     const ask = await common.open(tOf, 'hm');
     if (ask) { opened.push(ask); await ask.send('[turn:host-mix] ask'); }
     check(!!ask && !!(await until(() => ask.f.$(ALLOW), 30000)), 'host-mix: another waits for a permission');
@@ -239,7 +238,7 @@ async function run(t) {
     const fb = await front(busy.id);
     const fa = await front(ask.id);
     check(!!fb && !!(await fb.evaluate(() => document.body.dataset.status === 'working').catch(() => false)) && !!fa && !!(await fa.$(ALLOW)),
-      'host-mix: on their pages, the command still runs and the Claude Code permission still waits');
+      'host-mix: on their pages, the command is still running and the Claude Code permission request is still open');
     check(!!(await say(idle.id, 'Say the single word idleswapped')) && !!(await answered(idle.id, 'idleswapped', 2)), 'host-mix: the idle Claude Code conversation answers a message through the released host');
     check(!!(await say(cx, 'Hello again after the swap')) && !!(await answered(cx, 'Running it.', 2)), 'host-mix: so does the Codex one');
     check(!!(await say(oc, 'Say: after the swap')) && !!(await answered(oc, 'after the swap', 2)), 'host-mix: and the OpenCode one');
@@ -255,7 +254,7 @@ async function run(t) {
     await reloaded();
     await pagesWhole('the released package put back and the window reloaded', ids, false);
     const r3 = install(t.vsix);
-    check(r3.status === 0, 'host-mix: and the package under test installs once more, at the same version', r3.out);
+    check(r3.status === 0, 'host-mix: the package under test installs once more, at the same version', r3.out);
     await reloaded();
     const again = await pagesWhole('the package under test installed again and the window reloaded', ids, true);
     /* With the same version installed twice, each page requests the same files at different addresses the second

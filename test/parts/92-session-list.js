@@ -1156,7 +1156,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     dl.onDidChangeNewAgent((id) => told.push(id));
     await dl.refresh();
     eq([dl.model().newSource, dl.newAgent(), told], ['codex', 'codex', ['codex']],
-      'with no agent picked in the bar, the bar and new conversations use the agent the settings pick, announced once');
+      'with no agent picked in the bar, the bar and new conversations use the agent set in the settings, and the source hears of it once');
     given = 'opencode';
     dl.newDefaultChanged();
     await dl.refresh();
@@ -1308,7 +1308,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
-  /* ── The rows inside the page's view, told to the sources that ask ── */
+  /* ── The rows inside the page's view, reported to the sources that ask for them ── */
   {
     const t = setup();
     const cc = source('claude-code', [conv('a'), conv('b')]);
@@ -1324,7 +1324,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.inView([key('codex', 'z')]);
     list.inView([]);
     eq(told, [['x', 'y'], ['z'], []],
-      'a source with sessionsInView is told its own rows in the view, each once, only when they differ from what it was told last, and none once there are none; a source without it is not asked');
+      'a source with sessionsInView is told its own rows in the view, each once and only when they changed since it was last told, and an empty list once there are none; a source without it is not asked');
     list.dispose();
   }
 };

@@ -334,10 +334,10 @@ function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
 }
 
-/* The smallest move of a part the screen can show in watch `got`: one screen pixel, measured in page pixels (`px`,
-   1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
-   page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
-   rounds to the screen pixel above or below moves by more than EPS page pixels. */
+/* The smallest change in a part's place that the screen can show in watch `got`: one screen pixel, measured in page
+   pixels (`px`, 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js
+   fitZoom), has page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a
+   part that rounds to the screen pixel above or below moves by more than EPS page pixels. */
 function pixel(got) {
   return Math.max(EPS, got && got.px > 0 ? got.px : 0);
 }
@@ -537,9 +537,9 @@ const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d
 /*
  * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: from `before` frames ahead
  * of its move to `after` frames past where it came back or turned, at most `max` lines. Each line has the frame's time
- * from the watch's start and its number, what the step was doing, the kinds of change heard on it, every part among
- * `only` (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and, where it
- * changed, the row log.lastGap was read from.
+ * from the watch's start and its number, what the step was doing, the kinds of change seen in it, every part among
+ * `only` (name prefixes; an empty `only` means every part) that moved in it, with its new value (`-` where it went),
+ * and, where it changed, the row log.lastGap was read from.
  */
 function trace(got, j, { only = null, before = 3, after = 3, max = 80 } = {}) {
   if (!got || !j || !Number.isFinite(j.f)) return [];

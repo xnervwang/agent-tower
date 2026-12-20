@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A sketch opened again from its card, and what the editor's history and eraser do as Codex's Sketch does them: Undo
- * and Redo give back the whole style picked with the object, Undo calls off a gesture being drawn, the eraser takes
+ * A sketch opened again from its card, and the editor's history and eraser, which work as in Codex's Sketch: Undo
+ * and Redo give back the whole style picked with the object, Undo cancels a gesture being drawn, the eraser takes
  * away words whose letters it goes over (media/sketch-editor.js, media/sketch-text.js erasedBy); the page keeps the
  * editor with the picture attached, a sketch's card opens the editor again and its new picture takes the old one's
  * place (media/chat.js addImageFile and the cards' click and keys, media/sketch.js reopen, media/sketch-ui.js open).
@@ -47,7 +47,7 @@ function words(e, text = 'hello') {
   return e.getSnapshot().document.objects.find((o) => o.kind === 'text');
 }
 
-test('Undo and Redo give back the whole style, the colour and the width, with the object picked, as Codex\'s history does', () => {
+test('Undo and Redo restore both the colour and the width of the picked object, as Codex\'s history does', () => {
   const e = editor();
   e.setTool('rectangle');
   stroke(e, [[20, 20], [120, 90]]);
@@ -58,16 +58,16 @@ test('Undo and Redo give back the whole style, the colour and the width, with th
   e.undo();
   const s = e.getSnapshot();
   assert.equal(s.selection.style.color, '#000000');
-  assert.deepEqual([s.style.color, s.drawingWidthPx], ['#000000', 12], 'the style before the step: its colour and its width');
+  assert.deepEqual([s.style.color, s.drawingWidthPx], ['#000000', 12], 'the style before the step');
   e.redo();
   assert.deepEqual([e.getSnapshot().style.color, e.getSnapshot().drawingWidthPx], ['#dc2626', 12], 'the style after it');
   e.setTool('pen');
   e.setWidth(40);
   e.undo();
-  assert.equal(e.getSnapshot().drawingWidthPx, 40, 'with another tool than select the style is left as it is');
+  assert.equal(e.getSnapshot().drawingWidthPx, 40, 'with any tool but select, the style stays as it is');
 });
 
-test('Undo while a line is drawn calls it off and undoes nothing more; Redo calls it off and redoes, as Codex\'s does', () => {
+test('Undo while a line is being drawn cancels that line and undoes nothing else; Redo cancels it and then redoes, as in Codex', () => {
   const e = editor();
   stroke(e, [[20, 50], [200, 50]]);
   e.down(at(2, 20, 120), BOX);
@@ -76,7 +76,7 @@ test('Undo while a line is drawn calls it off and undoes nothing more; Redo call
   assert.equal(e.undo(), true);
   assert.equal(e.getSnapshot().hasActiveGesture, false);
   assert.deepEqual(kinds(e), ['stroke'], 'the line drawn before is still there');
-  assert.equal(e.up(2), false, 'the line called off adds nothing when it is lifted');
+  assert.equal(e.up(2), false, 'the cancelled line adds nothing when the pointer lifts');
   assert.deepEqual(kinds(e), ['stroke']);
   e.undo();
   assert.deepEqual(kinds(e), []);
@@ -89,7 +89,7 @@ test('Undo while a line is drawn calls it off and undoes nothing more; Redo call
   e.setTool('rectangle');
   e.down(at(4, 10, 10), BOX);
   e.move(at(4, 90, 90));
-  assert.equal(e.redo(), false, 'with nothing to redo it only calls the shape off');
+  assert.equal(e.redo(), false, 'with nothing to redo it only cancels the shape');
   assert.equal(e.getSnapshot().hasActiveGesture, false);
 });
 
@@ -108,10 +108,10 @@ test('the eraser takes words away whole where it goes over their letters, as Cod
   stroke(e, [[r.x + r.width + 17, r.y - 30], [r.x + r.width + 17, r.y + r.height + 30]]);
   assert.deepEqual(kinds(e), ['text'], 'a path past the letters leaves them');
   stroke(e, [[r.x + r.width + 15, r.y - 30], [r.x + r.width + 15, r.y + r.height + 30]]);
-  assert.deepEqual(kinds(e), [], 'one within half its width of them takes them');
+  assert.deepEqual(kinds(e), [], 'a path 15 off, within half the eraser\'s width, takes them');
 });
 
-test('words are met where the path comes within half its width of a line of them, as far as its words reach', () => {
+test('the eraser takes words when its path comes within half its width of one of their lines, up to where that line ends', () => {
   const L = fixed();
   const o = { kind: 'text', text: 'ab\nabcd', bounds: { x: 0, y: 0, width: 200, height: 80 }, style: { color: '#000000', size: 24 } };
   const [a, b] = T.wordBoxes(o, L);
@@ -126,7 +126,7 @@ test('words are met where the path comes within half its width of a line of them
   assert.equal(T.erasedBy({ ...o, text: '' }, down(a.x + 5), 10, L), false);
 });
 
-test('the drawing with the words being typed on it is what closing asks about', () => {
+test('closing asks about the drawing including the words being typed', () => {
   const e = editor();
   e.setTool('text');
   e.down(at(1, 40, 40), BOX);
@@ -147,7 +147,7 @@ test('the box opens a sketch attached before as it was left, and asks before clo
   assert.match(UI, /drop\.addEventListener\('click', \(\) => discard\(\)\);/);
 });
 
-test('a sketch is attached in place of the one it was opened again from, with what its editor keeps', () => {
+test('a sketch opened again is attached in place of the old one, with its editor state', () => {
   const got = [];
   const sk = S.create({ offered: () => true, addImage: (f, o) => { got.push([f.name, o]); return true; } });
   const kept = { editor: {} };
@@ -162,10 +162,10 @@ test('a sketch is attached in place of the one it was opened again from, with wh
   assert.equal(sk.reopen({ id: 3 }), false, 'an image with no sketch is not opened in the editor');
   assert.equal(sk.reopen(null), false);
   const off = S.create({ offered: () => false, addImage() {} });
-  assert.equal(off.reopen({ id: 3, sketch: kept }), false, 'not where the page takes no sketch now');
+  assert.equal(off.reopen({ id: 3, sketch: kept }), false, 'nor on a page that does not offer sketches');
 });
 
-/* chat.js's cards and addImageFile, as the page has them, with a FileReader of the page's. */
+/* chat.js's cards and addImageFile as the page loads them, with the page's own FileReader. */
 function slice(from, to) {
   const a = PAGE.indexOf(from);
   const b = PAGE.indexOf(to, a);
@@ -260,10 +260,10 @@ test('a sketch\'s card opens its editor again on a click, Enter or Space; anothe
   assert.equal(reopened.length, 3);
   kept.offered = false;
   fire(p.attachEl, 'click', { target: thumb(sketch) });
-  assert.equal(p.opened.length, 2, 'a sketch where the page takes none now opens in the viewer, as Codex\'s does');
+  assert.equal(p.opened.length, 2, 'on a page that no longer offers sketches, a sketch opens in the viewer, as on Codex\'s page');
   const x = sketch.children.find((c) => /att-remove/.test(c.className));
   fire(p.attachEl, 'click', { target: x });
-  assert.equal(p.images.length, 1, 'its × takes the sketch away with what its editor kept');
+  assert.equal(p.images.length, 1, 'its × removes the sketch and the editor state kept with it');
   assert.equal(reopened.length, 4);
 });
 
