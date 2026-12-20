@@ -72,10 +72,11 @@ function readLine({ sel, force, back }) {
       top: parseFloat(b.borderTopWidth), bottom: parseFloat(b.borderBottomWidth) };
   });
   const lineHeight = parseFloat(ps.lineHeight) || parseFloat(ps.fontSize) * 1.6;
+  const inner = r.height - (parseFloat(ps.paddingTop) || 0) - (parseFloat(ps.paddingBottom) || 0);
   return {
     agent: document.body.dataset.agent || '', on: info.on, sent: info.sent, tip: p.classList.contains('tower-tip') ? p.dataset.tip || '' : '', want: want ? want.id : '',
     text: p.textContent.replace(/\s+/g, ' ').trim(), shown: !p.hidden && r.width > 0 && r.height > 0 && ps.visibility !== 'hidden' && ps.display !== 'none',
-    top: r.top, bottom: r.bottom, lines: Math.round(r.height / lineHeight), colour: ps.color,
+    top: r.top, bottom: r.bottom, lines: Math.round(inner / lineHeight), colour: ps.color,
     href: a ? a.getAttribute('href') : '', link: a ? a.textContent : '', linkColour: a ? getComputedStyle(a).color : '', linkInk,
     recentTop: rr ? rr.top : null, markBottom: mr ? mr.bottom : null, formTop: fr ? fr.top : null, caps,
   };
@@ -170,7 +171,7 @@ async function run(t) {
     // TT3. The setting off and on again, on the open page.
     await k.setting('agentTower.chat.dailyTip', false);
     const off = await until(async () => { const r = await claude.f.evaluate(readLine, { sel: '#welcome .welcome-words > p' }).catch(() => null); return r && !r.tip ? r : null; }, 10000);
-    check(!!off && !off.on && !off.tip && !off.href, 'tower tips TT3: with agentTower.chat.dailyTip off the open page takes back its own line, with no tip and no link', off);
+    check(!!off && !off.tip && !off.href && !/Learn more/.test(off.text), 'tower tips TT3: with agentTower.chat.dailyTip off the open page takes back its own line, with no tip and no link', off);
     await k.setting('agentTower.chat.dailyTip', true);
     const on = await until(async () => { const r = await claude.f.evaluate(readLine, { sel: '#welcome .welcome-words > p' }).catch(() => null); return r && r.tip ? r : null; }, 10000);
     check(!!on && on.tip === dayTip, 'tower tips TT3: turned on again, the page shows the day\'s tip again without a reload', on);

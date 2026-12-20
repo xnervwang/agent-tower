@@ -101,6 +101,8 @@ test('a chat page has the tip in its HTML and with the box\'s settings, and a me
   assert.ok(send > 0);
   assert.match(src.slice(send, send + 1600), /this\.towerTip\.noteSent\(\);/);
   const index = read('index.js');
+  assert.match(index, /extensionVersion = context\.extension && context\.extension\.packageJSON \? String\(context\.extension\.packageJSON\.version \|\| ''\) : '';/,
+    'the version of the whole package: the chat pages\' context has chat/ as its folder (extension.js startChat)');
   assert.match(index, /const towerTip = require\('\.\/src\/host\/tower-tip'\)\.create\(\{ vscode, memo: context\.globalState, version: extensionVersion \}\);/);
   assert.match(index, /if \(towerTip\.affects\(e\)\) for \(const c of chats\) if \(!c\.disposed\) c\.settingsChanged\(\);/);
   assert.match(index, /if \(towerTip\.affects\(e\)\) sidebar\.tipChanged\(\);/);

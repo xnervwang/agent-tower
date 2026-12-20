@@ -1618,8 +1618,9 @@ function start(context, log, gate, channel, core) {
     attachSelection: cfg().get('attachSelection') !== false, replyStreaming: cfg().get('replyStreaming'), hideOnboarding: cfg().get('hideOnboarding') === true });
   /* The day's Agent Tower tip on the empty pages (src/host/tower-tip.js), which goes to the pages with the box's
      settings when a setting it reads changes. */
+  /* The extension's own version: this context's folder is chat/, and its extension is the whole package. */
   let extensionVersion = '';
-  try { extensionVersion = String(require(path.join(context.extensionPath, 'package.json')).version || ''); } catch (_) { extensionVersion = ''; }
+  try { extensionVersion = context.extension && context.extension.packageJSON ? String(context.extension.packageJSON.version || '') : ''; } catch (_) { extensionVersion = ''; }
   const towerTip = require('./src/host/tower-tip').create({ vscode, memo: context.globalState, version: extensionVersion });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (towerTip.affects(e)) for (const c of chats) if (!c.disposed) c.settingsChanged();
