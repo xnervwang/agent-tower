@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Which agy the Antigravity engine runs (src/antigravity/program.js): the program its channel names, else the first
- * of agy on PATH, ~/.local/bin/agy and ~/.gemini/bin/agy; what it says when there is none, as the Codex engine says it
- * of codex; and the version `--version` printed, read once for each path, modification time, size and channel
- * arguments.
+ * of agy on PATH, on Windows %LOCALAPPDATA%\agy\bin\agy.exe, ~/.local/bin/agy and ~/.gemini/bin/agy; what it says when
+ * there is none, as the Codex engine says it of codex; and the version `--version` printed, read once for each path,
+ * modification time, size and channel arguments.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,6 +48,29 @@ test("a channel's program comes first, then agy on PATH, ~/.local/bin/agy and ~/
   assert.throws(() => find(), (e) => e instanceof EngineError && e.code === 'notFound'
     && /^Antigravity is not installed: no agy program on PATH, in ~\/\.local\/bin or in ~\/\.gemini\/bin\. /.test(e.message)
     && e.message.includes('agentTower.chat.antigravity.channels'));
+});
+
+test("on Windows, agy.exe in %LOCALAPPDATA%\\agy\\bin, where Google's installer puts it, comes after PATH and before ~/.local/bin", (t) => {
+  const { dir, make } = place(t);
+  const home = path.join(dir, 'home');
+  const bin = path.join(dir, 'bin');
+  const localAppData = path.join(dir, 'appdata-local');
+  const onPath = make(path.join(bin, 'agy.exe'));
+  const installed = make(path.join(localAppData, 'agy', 'bin', 'agy.exe'));
+  const local = make(path.join(home, '.local', 'bin', 'agy.exe'));
+  const find = (env) => findAgy({ env, platform: 'win32', home, readVersion: () => V });
+
+  assert.equal(find({ PATH: bin, LOCALAPPDATA: localAppData }).path, onPath);
+  fs.rmSync(onPath);
+  assert.equal(find({ PATH: bin, LOCALAPPDATA: localAppData }).path, installed);
+  fs.rmSync(installed);
+  assert.equal(find({ PATH: bin, LOCALAPPDATA: localAppData }).path, local);
+  fs.rmSync(local);
+  const underHome = make(path.join(home, 'AppData', 'Local', 'agy', 'bin', 'agy.exe'));
+  assert.equal(find({ PATH: bin }).path, underHome, 'without LOCALAPPDATA, the folder under the home folder');
+  fs.rmSync(underHome);
+  assert.throws(() => find({ PATH: bin, LOCALAPPDATA: localAppData }), (e) => e instanceof EngineError && e.code === 'notFound'
+    && e.message.startsWith('Antigravity is not installed: no agy program on PATH, in %LOCALAPPDATA%\\agy\\bin, in ~/.local/bin or in ~/.gemini/bin. '));
 });
 
 test('a program on PATH that is not executable is passed over', (t) => {

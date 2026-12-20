@@ -83,5 +83,4 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
 - Antigravity conversations cannot be renamed, deleted or rewound, and the list shows only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
-- On Windows, Agent Tower finds the `agy` that Google's installer puts in `AppData\Local\agy\bin` only through `PATH`: [Antigravity](antigravity.md#install-antigravity-cli).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).

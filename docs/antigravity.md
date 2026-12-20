@@ -30,8 +30,6 @@ On Windows, run Google's installer in PowerShell. It puts `agy.exe` in `C:\Users
 irm https://antigravity.google/cli/install.ps1 | iex
 ```
 
-Agent Tower finds this copy only if that folder is on `PATH`. Otherwise, set `program` in a [channel](#channels) to the full path of `agy.exe`.
-
 If you have the Google Antigravity extension for VS Code, you may not need the install script. That extension downloads its own copy of `agy` to `~/.gemini/bin/agy`.
 
 ### Where Agent Tower looks for agy
@@ -39,8 +37,9 @@ If you have the Google Antigravity extension for VS Code, you may not need the i
 When your channel has no `program`, Agent Tower uses the first `agy` it finds in this order:
 
 1. Each folder on `PATH` (`agy.exe` on Windows).
-2. `~/.local/bin`.
-3. `~/.gemini/bin`.
+2. On Windows, `%LOCALAPPDATA%\agy\bin`.
+3. `~/.local/bin`.
+4. `~/.gemini/bin`.
 
 Agent Tower looks again each time it starts `agy`, so you don't need to reload the window after you install it.
 
@@ -49,6 +48,8 @@ Agent Tower looks again each time it starts `agy`, so you don't need to reload t
 If Agent Tower finds no `agy`, the conversation shows this message:
 
 `Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. Install the Antigravity command line (agy), or set "program" in a channel of the agentTower.chat.antigravity.channels setting to the path of the agy program.`
+
+On Windows, the message also names `%LOCALAPPDATA%\agy\bin`.
 
 If the program a channel names can't be started, the conversation says which program, why, and which channel to fix:
 
