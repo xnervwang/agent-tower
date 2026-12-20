@@ -40,7 +40,7 @@ Agent Tower can read a registration written by a newer version, but does not cha
 
 ## What deleting a conversation removes
 
-When you choose [**Delete...**](archive-and-delete.md#delete-a-conversation) for a conversation with a scratch folder or registered items, the confirmation lists the items with a checkbox for each. The confirmation list is titled `Delete “<title>”?`, or `Delete <N> conversations?` if you select several, and its input box says `Checked items are removed with it. You can’t undo deleting the conversation.` With no scratch folder and nothing registered, you get the usual dialog.
+When you choose [**Delete...**](archive-and-delete.md#delete-a-conversation) for a conversation with a scratch folder or registered items, the confirmation lists the items with a checkbox for each. The confirmation list is titled `Delete “<title>”?`, or `Delete <N> conversations?` if you select several, and its input box says `You can’t undo this. Checked items go with it.` With no scratch folder and nothing registered, you get the usual dialog.
 
 Above the items, a line says what the agent deletes. For example, `Codex: the rollout (91.9 KB)`. If you select several conversations, each has its own line with its items underneath. Each item shows its path followed by its kind, its size and where it came from, such as `worktree · 1.2 GB · made by this conversation`. Shared items show `from “<title>”`, and the list gives a reason for each empty checkbox.
 

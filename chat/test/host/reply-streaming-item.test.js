@@ -7,7 +7,8 @@
  * The item at the right of the status bar for agentTower.chat.replyStreaming (src/host/reply-streaming-item.js): it
  * shows how the chat pages draw a reply still being written, by, in, or as it arrives, by the short name each value's
  * description starts with on the Settings editor, in English or, while VS Code runs in Simplified Chinese, in Chinese;
- * a click lists the three, the one in effect marked and under the cursor, and the one picked is written to the user
+ * a click lists the three, each with the first part of its description after its name, the one in effect marked and
+ * under the cursor, and the one picked is written to the user
  * settings, the only ones VS Code reads an application setting from; its words follow the setting however it changes.
  * Hidden while the workspace is not trusted. Then, through extension.js: the item comes once the workspace is trusted,
  * nothing in the status bar runs Open any more, and a pick from the item reaches an open chat page at once.
@@ -96,7 +97,7 @@ test('in Chinese while VS Code runs in Simplified Chinese', async () => {
     const { shown } = await pickFrom(s, control, () => undefined);
     assert.deepEqual([shown.title, shown.placeholder], ['回复出字方式', '对话页上正在写的回复怎么显示']);
     assert.deepEqual(shown.items.map((i) => [i.label, i.description, i.detail]), [
-      ['按段', '', NLS_ZH[`${KEY}.paragraphs`]], ['按行', '', NLS_ZH[`${KEY}.lines`]], ['逐字', '$(check) 当前', NLS_ZH[`${KEY}.asItArrives`]]]);
+      ['按段', '', '和 Claude Code 面板一样：第一段边写边显示'], ['按行', '', '一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分'], ['逐字', '$(check) 当前', '回复每来一段就显示一段']]);
   }
   for (const language of ['en', 'zh-tw', 'ja', '']) assert.equal(made(language).item.text, '$(quote) By paragraphs', `English otherwise: ${language}`);
 });
@@ -106,9 +107,9 @@ test('a click lists the three ways, the one in effect marked and under the curso
   const first = await pickFrom(s, control, (list) => list.find((i) => i.mode === 'lines'));
   assert.deepEqual([first.shown.title, first.shown.placeholder], ['Reply streaming', 'How the chat pages draw a reply being written']);
   assert.deepEqual(first.shown.items.map((i) => [i.mode, i.label, i.description, i.detail]), [
-    ['paragraphs', 'By paragraphs', '$(check) current', NLS[`${KEY}.paragraphs`]],
-    ['lines', 'By lines', '', NLS[`${KEY}.lines`]],
-    ['asItArrives', 'As it arrives', '', NLS[`${KEY}.asItArrives`]]], 'each with its description on the Settings editor');
+    ['paragraphs', 'By paragraphs', '$(check) current', 'As in the Claude Code panel: the first paragraph appears as it streams'],
+    ['lines', 'By lines', '', 'A line appears once it ends, or after a second if it is still being written'],
+    ['asItArrives', 'As it arrives', '', 'Text appears as soon as the agent sends it']], 'each with the first part of its description');
   assert.deepEqual(first.shown.active, ['paragraphs'], 'the cursor starts on the one in effect');
   assert.equal(first.got, 'lines');
   assert.deepEqual(control.state.configWrites, [[KEY, 'lines', 1]], 'written to the user settings (ConfigurationTarget.Global)');
@@ -132,6 +133,15 @@ test('the short names are where each value\'s description starts on the Settings
     for (const m of MODES) assert.ok(nls[`${KEY}.${m}`].startsWith(wordsOf(lang).short[m]), `${lang} ${m}: "${wordsOf(lang).short[m]}" starts "${nls[`${KEY}.${m}`]}"`);
   }
   assert.deepEqual(MODES.map((m) => wordsOf('en').short[m]), ['By paragraphs', 'By lines', 'As it arrives']);
+  for (const [lang, nls] of [['en', NLS], ['zh-cn', NLS_ZH]]) {
+    for (const m of MODES) {
+      const { short, detail } = { short: wordsOf(lang).short[m], detail: wordsOf(lang).detail[m] };
+      const rest = nls[`${KEY}.${m}`].slice(short.length).replace(/^[,:，：]\s*/, '');
+      const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+      assert.ok(rest.startsWith(lower(detail)), `${lang} ${m}: the list's "${detail}" is where "${nls[`${KEY}.${m}`]}" goes on after its name`);
+      assert.ok(!detail.startsWith(short), `${lang} ${m}: not the name again`);
+    }
+  }
   assert.deepEqual(MODES.map((m) => wordsOf('zh-cn').short[m]), ['按段', '按行', '逐字']);
   assert.deepEqual([...MODES, 'sideways', undefined, null, 3].map(modeOf), [...MODES, 'paragraphs', 'paragraphs', 'paragraphs', 'paragraphs'], 'anything else is drawn by paragraphs, as the pages do');
 });

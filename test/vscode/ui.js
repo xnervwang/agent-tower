@@ -4433,9 +4433,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const rows = await open();
     const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
     const row = (rows || []).find((r) => r.text.includes(made));
-    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'Checked items are removed with it. You can’t undo deleting the conversation.',
+    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'You can’t undo this. Checked items go with it.',
       'Delete... on a conversation that registered a folder confirms in a list naming the folder, its kind, size and whose it is', { rows, heading });
-    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "Checked items are removed with it. You can’t undo deleting the conversation.", listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
+    /* Where the box's words end, as its font draws them, and where the count of what is ticked starts over its right end. */
+    const fit = await page.evaluate(() => {
+      const i = document.querySelector('.quick-input-widget .quick-input-box input');
+      const b = document.querySelector('.quick-input-widget .quick-input-count .monaco-count-badge');
+      if (!i || !b || !b.getClientRects().length) return null;
+      const st = getComputedStyle(i);
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const end = i.getBoundingClientRect().left + parseFloat(st.borderLeftWidth) + parseFloat(st.paddingLeft) + c.measureText(i.getAttribute('placeholder') || '').width;
+      return { end: Math.round(end), count: Math.round(b.getBoundingClientRect().left), badge: b.textContent.trim() };
+    });
+    check(!!fit && fit.end <= fit.count, 'and the box\'s words end before the count of what is ticked begins', fit);
+    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "You can’t undo this. Checked items go with it." in full, ending before the "1 Selected" at its right end, listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
     await sleep(500);
@@ -7448,7 +7460,10 @@ exports.handle = (method, p, fake) => {
       if (process.platform !== 'linux') { note(`cx-notice-batch: detached commands are found through /proc, which ${process.platform} does not have; not run here`); return; }
       const id = await cxStart('Start the build watch');
       if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      /* Its tab alone in the editor area for the picture: the tabs steps before it left open (cx-quiet-reply's, and in
+         the whole run cx-wakeup-suggestion's) close, those in its own group as the tab strip's Close Others closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       const sent = cxTurnTexts(id).length;
       /* The reading of /proc the engine shares with the windows of this machine (src/engines/codex/background.js):
          when it was made, and the detached commands it found of this conversation. */
@@ -7484,6 +7499,8 @@ exports.handle = (method, p, fake) => {
         check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
+        const open = await tabs();
+        check(open.length === 1 && open[0].label.startsWith('Start the build watch'), 'its tab is the only editor open', open);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is Agent Tower's notice, folded: Agent Tower's mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line, 2 commands this conversation left running detached …, cut with an ellipsis before the chevron at the bubble's right end (a click on it opens the notice). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {

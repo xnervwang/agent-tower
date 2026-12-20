@@ -95,7 +95,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'and nothing is deleted: not the conversation, not its resources, not its registration');
     const items = qp.items.filter((i) => i.kind !== -1);
     eq([qp.canSelectMany, qp.title, qp.placeholder, qp.buttons.map((b) => b.tooltip), qp.items[0].kind, qp.items[0].label],
-      [true, 'Delete “Conv A”?', 'Checked items are removed with it. You can’t undo deleting the conversation.', ['Delete'], -1, 'Codex: the rollout (1 KB)'],
+      [true, 'Delete “Conv A”?', 'You can’t undo this. Checked items go with it.', ['Delete'], -1, 'Codex: the rollout (1 KB)'],
       'it is a QuickPick that ticks many, titled as the dialog was, under a line saying what the agent deletes, with a Delete button');
     eq(items.map((i) => [i.label, i.description, i.picked, i.locked]), [
       [scratch, 'scratch folder · 0 B · made by this conversation', true, false],
