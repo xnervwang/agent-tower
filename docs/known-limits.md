@@ -33,7 +33,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 | Part | Languages |
 | --- | --- |
 | The Conversations panel and its Answer view, the status bar count, the waiting words on plan rows (`waiting for ...`), and the pen's text and title | Simplified Chinese when VS Code's display language is Simplified Chinese |
-| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and its waiting words | Simplified or Traditional Chinese, set by `agentTower.chat.supervisorBadgeLanguage`, which follows VS Code's display language at `auto` |
+| The [plan bar](plan-bar.md)'s supervisor label, `to decide`, its waiting words and its count of rows handed to other conversations | Simplified or Traditional Chinese, set by `agentTower.chat.supervisorBadgeLanguage`, which follows VS Code's display language at `auto` |
 | The supervisors line in a row's details in the Conversations sidebar | Simplified or Traditional Chinese, following VS Code's display language |
 
 ## What depends on the agent's extension
