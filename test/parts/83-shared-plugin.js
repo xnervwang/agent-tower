@@ -13,12 +13,16 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const AGENTS = ['claude', 'codex', 'opencode'];
+const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 /* Hooks not every agent's part ships: file name -> the agents whose part has it. */
 const ONLY = {};
 /* A session id in each agent's format. */
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-  opencode: 'ses_df3c20000ffeFakeSession016' };
+  opencode: 'ses_df3c20000ffeFakeSession016', antigravity: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' };
+/* Agents whose Stop hook keeps the turn going with a block and a reason; the others add context for later. */
+const BLOCKS = ['codex', 'antigravity'];
+/* Agents whose plugin writes its own short turn record, in OpenCode's line shapes, for a hook to read as the transcript. */
+const RECORDS = ['opencode', 'antigravity'];
 
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
@@ -116,6 +120,26 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
         + 'and says what only a Claude Code supervisor can do and that the supervisor has to be open in Agent Tower, naming no other extension');
     }
+    /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
+       names none of the supervise tools, none of Claude Code's own tools and none of the relay options only a Claude Code
+       supervisor has. Every command names a script by its full path. */
+    {
+      const s = made.antigravity || '';
+      const [, description, version] = front(s);
+      const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
+      eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
+        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', '--resume', '--open', '--close', '--archive', '--transfer',
+          '--draft', '--suggest-title'].filter((w) => s.includes(w)),
+        missing(s, ['steward-relay.py', 'steward-peek.py', 'steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
+          'Only a Claude Code supervisor can', OPEN.codex, 'no window took it', 'it is unclear whether it was done', '--take-lead', '--hand-over', '--rename',
+          '--said-at']),
+        commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+        UNNAMED.filter((w) => s.includes(w))],
+      [true, true, true, [], [], [], true, []],
+      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.py, steward-peek.py and '
+        + 'steward-relay.py by their full path in the plugin\'s folder, names no supervise tool, no tool of Claude Code\'s and no option only a Claude Code '
+        + 'supervisor has, and says what only a Claude Code supervisor can do');
+    }
   }
 
   if (!python) { note('no Python 3.7 or later here: the shared hooks were not run'); return; }
@@ -211,11 +235,42 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
       'and ~/.agent-tower-chat/scratch/<session id> without AGENT_TOWER_CHAT_HOME');
   }
 
+  /* Antigravity's plans are in <Antigravity's folder>/plugins/data/agent-work-plan-agent-tower: the folder the copy is
+     installed in (<folder>/config/plugins/<plugin>/hooks/), else ~/.gemini. Its own folder for a conversation is
+     AGENT_TOWER_CHAT_HOME/scratch/<conversation id>, and none for an id not of a conversation's shape. */
+  {
+    const probe = `
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import plan_agent as A
+print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD, A.STOP_REENTERS, A.BRIEF_AFTER_MOVES,
+                  A.stop_output({}, "R"), [A.scratch_dir({"session_id": s}) for s in json.loads(sys.argv[2])]]))
+`;
+    const user = tmp('antigravity-user');
+    const installed = path.join(tmp('antigravity-installed'), '.gemini');
+    const hooks = path.join(installed, 'config', 'plugins', 'agent-work-plan', 'hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    fs.copyFileSync(path.join(shared, 'antigravity', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const chat = tmp('antigravity-chat-home');
+    const ids = [SIDS.antigravity, `${SIDS.antigravity}/../x`, 'ses_df3c20000ffeFakeSession016'];
+    const where = (dir) => {
+      const r = run(['-c', probe, dir, JSON.stringify(ids)], '', { HOME: user, USERPROFILE: user, AGENT_TOWER_CHAT_HOME: chat });
+      try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
+    };
+    const loose = where(hooksOf.antigravity);
+    eq(loose, [path.join(user, '.gemini', 'plugins', 'data', 'agent-work-plan-agent-tower'), [], 'antigravity', 'ANTIGRAVITY_CONVERSATION_ID', 'turn_id',
+      true, true, { decision: 'block', reason: 'R' }, [path.join(chat, 'scratch', SIDS.antigravity), null, null]],
+    "antigravity's plan_agent.py keeps the plans in ~/.gemini/plugins/data/agent-work-plan-agent-tower, names its sender by ANTIGRAVITY_CONVERSATION_ID, "
+      + 'stops with a block, and gives a conversation its own folder under AGENT_TOWER_CHAT_HOME/scratch only for an id of a conversation\'s shape');
+    eq(where(hooks)[0], path.join(installed, 'plugins', 'data', 'agent-work-plan-agent-tower'),
+      'and a copy installed in <folder>/config/plugins/<plugin>/hooks/ keeps them in that folder\'s plugins/data/');
+  }
+
   for (const agent of AGENTS) {
     const SID = SIDS[agent];
     const fields = agent === 'claude'
       ? { turn: 'prompt_id', remind: { hook_event_name: 'PostToolBatch', tool_calls: [{ tool_name: 'Bash', tool_input: { command: 'echo a > b' } }] } }
-      : { turn: 'turn_id', remind: { hook_event_name: 'PostToolUse', tool_name: agent === 'opencode' ? 'bash' : 'Bash', tool_input: { command: 'echo a > b' } } };
+      : { turn: 'turn_id', remind: { hook_event_name: 'PostToolUse', tool_name: { opencode: 'bash', antigravity: 'run_command' }[agent] || 'Bash', tool_input: { command: 'echo a > b' } } };
     const data = tmp(`data-${agent}`);
     const plan = path.join(data, SID + '.json');
     fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'A', state: 'todo' }] }));
@@ -226,7 +281,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
       claude: [{ type: 'user', timestamp: '2026-01-01T00:00:00Z', message: { role: 'user', content: 'merge it' } }],
       codex: [{ timestamp: '2026-01-01T00:00:00Z', type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage' } } }],
       opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'merge it' }],
-    })[agent]
+    })[RECORDS.includes(agent) ? 'opencode' : agent]
       .map((l) => JSON.stringify(l)).join('\n') + '\n');
     const say = (hook, payload) => {
       const r = run([path.join(hooksOf[agent], hook), data], JSON.stringify({ session_id: SID, [fields.turn]: 't1', ...payload }));
@@ -237,9 +292,9 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     const stopped = say('nudge-work-plan.py', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' });
     const said = (o) => (o.hookSpecificOutput ? o.hookSpecificOutput.additionalContext : o.reason) || '';
     eq([/work plan \(1 todo\)/.test(said(injected)), /no row of the work plan is `doing`/.test(said(reminded)),
-      agent === 'codex' ? stopped.decision : stopped.hookSpecificOutput && stopped.hookSpecificOutput.hookEventName,
+      BLOCKS.includes(agent) ? stopped.decision : stopped.hookSpecificOutput && stopped.hookSpecificOutput.hookEventName,
       /asking the user something/.test(said(stopped))],
-    [true, true, agent === 'codex' ? 'block' : 'Stop', true],
+    [true, true, BLOCKS.includes(agent) ? 'block' : 'Stop', true],
     `with ${agent}'s inputs the plan is injected, the reminder speaks, and the Stop hook answers in ${agent}'s shape`);
     const NOTE = 'write it in the language you have been using with them, even though this note is in English.';
     const asks = (nodes) => {
@@ -264,14 +319,15 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
         { timestamp: '2026-01-01T00:00:01Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"command":["ls"]}' } }],
       opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'merge it' },
         { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
-    })[agent].map((l) => JSON.stringify(l)).join('\n') + '\n');
+    })[RECORDS.includes(agent) ? 'opencode' : agent].map((l) => JSON.stringify(l)).join('\n') + '\n');
     const r = run([path.join(hooksOf[agent], 'nudge-work-plan.py'), bare],
       JSON.stringify({ session_id: SID, [fields.turn]: 't1', hook_event_name: 'Stop', transcript_path: worked, last_assistant_message: 'Done.' }));
     let offer = '';
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
     const ships = fs.existsSync(path.join(shared, agent, 'maintain-skill.txt'));
-    eq([offer.includes('agent-work-plan:maintain'), /\.\.|  /.test(offer)], [ships, false],
+    /* Antigravity lists a plugin's skills by their own names. */
+    eq([offer.includes(agent === 'antigravity' ? 'the skill maintain says' : 'agent-work-plan:maintain'), /\.\.|  /.test(offer)], [ships, false],
       `${agent}: the offer names the maintain skill only where the agent's part ships it, and reads as whole sentences either way`);
 
     /* The walk for the offer stops early and gives the same result as a walk through the whole tail: at the turn's
@@ -284,7 +340,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
           { timestamp: '2026-01-01T00:00:01Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"command":["ls"]}' } }],
         opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'go on' },
           { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
-      })[agent].map((l) => JSON.stringify(l));
+      })[RECORDS.includes(agent) ? 'opencode' : agent].map((l) => JSON.stringify(l));
       /* Each case lists the tool calls after each user message, oldest first. */
       const shapes = [[3, 3, 1], [0, 0, 0, 4], [2, 2, 2, 2, 2], [5], [1, 1], [0, 2, 0, 3], [4, 0, 0, 0, 0, 0, 0, 2]];
       const cases = shapes.map((turns) => turns.flatMap((n) => [userLine, ...Array(n).fill(toolLine)]));
