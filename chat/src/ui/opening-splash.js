@@ -23,9 +23,11 @@ const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const { logoFiles } = require('../host/logo');
+const engineRegistry = require('../../../src/engines/registry');
 
 const ID = 'atSplash';
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The names of the agents with a chat page of their own (src/engines/registry.js page), the agents this block is drawn for. */
+const AGENT_NAMES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
 const OPENING = 'Opening…';
 /* How long a chat page goes without its first rows before its line shows: as long as a tab waits for its conversation
    before its own line shows (src/host/chat-editor.js SLOW_OPEN_MS). */

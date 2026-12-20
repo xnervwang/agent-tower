@@ -158,6 +158,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../../../src/message-line');
+const engineRegistry = require('../../../src/engines/registry');
 const { crossSessionInbound } = require('./peer-inbound');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice } = require('../notices');
@@ -181,13 +182,11 @@ const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
-/* The agents these pages run besides OpenCode; `extension`, the official extension the notice that Codex is missing shows. */
-const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
-  { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'), extension: 'openai.chatgpt' },
-]);
+/* The agents these pages register a source of their own for (src/engines/registry.js ownSource): Claude Code and
+   Codex, OpenCode's being the pages' own source. `extension` is the agent's own extension, which the notice that Codex
+   is missing shows. */
+const AGENTS = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).map((d) => Object.freeze({ engine: d.id, id: d.sourceIds[0], label: d.label,
+  planDir: d.ownSource.planDir, home: d.ownSource.home, ...(d.officialExtension ? { extension: d.officialExtension } : {}) })));
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out

@@ -358,6 +358,12 @@
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
  *                              (Codex's: and starts none after it, rejecting what would need its app-server)
+ *   bedrockStatus(), detect(), restart(settings), info(), mcpList(), savedData(op, args), dataPaths(), credentials(),
+ *   sessionStore()             optional (OpenCode's): what the engine's program answers with no conversation named, its
+ *                              Amazon Bedrock status, finding and restarting its program, the program running, its MCP
+ *                              servers, what it keeps on disk for a folder, its folders, credentials and session store
+ *                              (chat/src/host/backend.js). The router gives these calls to the default engine
+ *                              (src/engines/registry.js isDefault) when it has them, and to no other
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
@@ -1633,7 +1639,8 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
+/* The engines, in the order the router loads them (src/engines/registry.js). */
+const { ENGINE_IDS } = require('./registry');
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);

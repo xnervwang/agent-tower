@@ -12,7 +12,7 @@
  *
  * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the
  * New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine finds one
- * (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
+ * (program()) or one of its channels names one. The default engine's, OpenCode, when none is: Agent Tower can download it.
  *
  *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
  *   programHere(engine)
@@ -23,10 +23,11 @@
  *   sourceOf(engine)    the session list's source id of an engine id, '' for none of ORDER
  *   engineOfSource(id)  the engine id of a session list source id, '' for a source these pages do not run
  */
-const { isOpencode } = require('../../../src/source-ids');
+const engineRegistry = require('../../../src/engines/registry');
 
-const ORDER = Object.freeze(['claude', 'codex', 'opencode']);
-const SOURCES = Object.freeze({ claude: 'claude-code', codex: 'codex', opencode: 'opencode' });
+/* The agents a new conversation can start with, those package.json declares, in listing order (src/engines/registry.js
+   settingsDeclared). */
+const ORDER = engineRegistry.ids((d) => d.settingsDeclared);
 
 async function programHere(engine) {
   try { if ((engine.channels() || []).some((c) => c && String(c.program || '').trim())) return true; } catch (_) { /* none named */ }
@@ -39,7 +40,8 @@ async function pick(engines) {
     const engine = list.find((e) => e && e.id === id);
     if (engine && await programHere(engine)) return id;
   }
-  return 'opencode';
+  /* None is there: the default engine's (src/engines/registry.js isDefault), whose program Agent Tower can download. */
+  return engineRegistry.defaultEngine().id;
 }
 
 function chosen({ listed = '', setting = 'auto', auto } = {}) {
@@ -48,7 +50,7 @@ function chosen({ listed = '', setting = 'auto', auto } = {}) {
   return ORDER.includes(set) ? set : auto;
 }
 
-const sourceOf = (engine) => SOURCES[engine] || '';
-const engineOfSource = (id) => (id === SOURCES.claude ? 'claude' : id === SOURCES.codex ? 'codex' : isOpencode(id) ? 'opencode' : '');
+const sourceOf = (engine) => (ORDER.includes(engine) ? engineRegistry.sourceIdsOf(engine)[0] : '');
+const engineOfSource = (id) => { const e = engineRegistry.engineOfSource(id); return ORDER.includes(e) ? e : ''; };
 
 module.exports = { ORDER, pick, chosen, programHere, sourceOf, engineOfSource };

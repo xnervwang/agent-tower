@@ -12,6 +12,7 @@ const brand = require('../brand');
 const noticeTime = require('../../../src/notice-time');
 const { engineOfModel } = require('../../../src/engines/index');
 const { ORDER } = require('./new-engine');
+const engineRegistry = require('../../../src/engines/registry');
 
 const SECTION = brand.prefix;
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? m.id : `${m.providerId}/${m.id}`);
@@ -82,7 +83,7 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       groups.get(g).push(m);
     }
     /* The groups in the same agent order as byAgent(). */
-    const rank = (models) => { const i = ['claude', 'codex', 'opencode'].indexOf(engineOfModel(models[0])); return i < 0 ? 3 : i; };
+    const rank = (models) => { const i = engineRegistry.ids().indexOf(engineOfModel(models[0])); return i < 0 ? engineRegistry.ENGINES.length : i; };
     const items = [];
     for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
       if (vscode.QuickPickItemKind) items.push({ label: g, kind: vscode.QuickPickItemKind.Separator });

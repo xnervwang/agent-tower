@@ -191,6 +191,7 @@ const KNOWN_COMMANDS = 300;
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
+const engineRegistry = require('../../../src/engines/registry');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
@@ -271,15 +272,12 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* Each engine's page by engine id (src/engines/contract.js): its agent's name, and the look the page is drawn in, which
-   the page's body carries as data-look for media/chat.css and media/chat.js (LOOK): 'codex', drawn as Codex's own panel,
-   or 'panel', drawn as the Claude Code panel. */
-const ENGINE_PAGES = Object.freeze({
-  opencode: Object.freeze({ name: 'OpenCode', look: 'panel' }),
-  claude: Object.freeze({ name: 'Claude Code', look: 'panel' }),
-  codex: Object.freeze({ name: 'Codex', look: 'codex' }),
-});
-const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
+/* The names of the agents with a chat page of their own, by engine id (src/engines/registry.js page). */
+const AGENT_NAMES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
+/* The look a chat page is drawn in, by the engine whose page it is (src/engines/registry.js page), which the page's
+   body carries as data-look for media/chat.css and media/chat.js (LOOK): 'codex' on Codex's page, drawn as Codex's own
+   panel; 'panel' on the others, drawn as the Claude Code panel. */
+const lookOf = (page) => (page === 'codex' ? 'codex' : 'panel');
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
    instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
    next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
@@ -314,7 +312,7 @@ function packedMark(engine) {
   };
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
-const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+const AGENT_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, packedMark(id)])));
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark
@@ -1112,7 +1110,7 @@ class ChatPanel {
     this.sentMarks = [];
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
-    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
+    state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
     /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
@@ -1224,7 +1222,9 @@ class ChatPanel {
     const files = pageFiles.tags({ uri: fileUri, has, attrs: { library, sketch }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
+    /* The agent whose page this is (src/engines/registry.js page). A conversation whose engine the registry does not know
+       is drawn on the default engine's page: the page has to be some agent's, and what it looks like is the page's own. */
+    const engine = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
     const agent = AGENT_NAMES[engine];
     /* The words of the abilities the page's first caps message turns on (capsOf), on its body as data-caps, which the
        page writes again on each caps message (media/chat.js noteCaps). */
@@ -1332,7 +1332,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${lookOf(engine)}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2562,7 +2562,7 @@ ${files.scripts}
   /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
+    try { list = this.commandsStore && this.conversation.engine ? this.commandsStore.get(this.conversation.engine, this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
@@ -2577,7 +2577,7 @@ ${files.scripts}
   /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
   takeCommands(list) {
     this.commands = Array.isArray(list) ? list : [];
-    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.commands.length && this.commandsStore && this.conversation.engine) { try { this.commandsStore.set(this.conversation.engine, this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
     if (this.ready) this.postCommands();
   }
 
@@ -2785,7 +2785,7 @@ ${files.scripts}
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    const engine = this.conversation.engine || 'opencode';
+    const engine = this.conversation.engine;
     let sourceId = '';
     try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
     this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],

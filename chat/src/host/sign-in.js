@@ -21,8 +21,10 @@
  */
 const noticeTime = require('../../../src/notice-time');
 const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
+const engineRegistry = require('../../../src/engines/registry');
 
-const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
+/* The agents that sign in from a terminal, by engine id (src/engines/registry.js signIn). */
+const LABELS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.signIn).map((d) => [d.id, d.label])));
 /* The arguments after an engine's loginArgs for each way of signing in it is asked for by name. */
 const METHOD_ARGS = Object.freeze({ claude: Object.freeze({ console: Object.freeze(['--console']) }) });
 const named = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -35,7 +37,7 @@ const methodArgs = (engineId, how) => {
 function createSignIn({ vscode, engines, log = () => {}, onClosed = null }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
   return async function signIn(engineId, channelName, how) {
-    const list = (engines() || []).filter((x) => x && x.id !== 'opencode');
+    const list = (engines() || []).filter((x) => x && Object.prototype.hasOwnProperty.call(LABELS, x.id));
     const asked = named(engineId);
     let e;
     if (asked) {
