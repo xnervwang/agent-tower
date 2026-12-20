@@ -152,8 +152,10 @@ module.exports = async ({ eq, tmp }) => {
     g.ends[0]({ outcome: 'done' });
     await flush();
     eq(m.calls.map((c) => c.id), [blocker, b], 'its end lets the earliest waiting one start');
-    /* B never ends; A waits more than half an hour. */
-    await m.clock.advance(30 * MIN);
+    /* B never ends; A waits more than half an hour. A was queued at its slot plus its offset (up to 44 s) and the
+       scan comes every 30 s, so the timeout is seen up to 74 s after the half hour: one more minute takes the clock
+       past that every time, and short of A's next slot. */
+    await m.clock.advance(31 * MIN);
     eq([outcomes(m, a).slice(0, 1), runsOf(m, a)[0].reason.split(':')[0], m.calls.length], [['skipped'], 'queue-timeout', 2], 'a run that waits more than 30 minutes is skipped');
     m.sched.stop();
   }
