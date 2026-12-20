@@ -12,7 +12,9 @@
  *                                      the message until a second after the turn's end
  *   at rest                           every block's time line starts at its words' left edge, so all of them line up;
  *                                      it ends at least 6px before the block's Copy and Bookmark, which sit at the
- *                                      right end of the line's row; they show at rest only under the last reply
+ *                                      right end of the line's row (on a Claude Code page the line is over the words,
+ *                                      a line of its own, and the buttons at the right end of their row under the
+ *                                      words); they show at rest only under the last reply
  *   each block                        with the pointer on its words its Copy and Bookmark show; what lies under the
  *                                      pointer at each button's centre is the button; clicking the centre of Bookmark
  *                                      bookmarks the block and the Bookmarks panel lists one more entry; its entry and
@@ -21,7 +23,8 @@
  *                                      duration and the context share alone (chat.css), each block's line is one line,
  *                                      not cut short, from its words' edge and ending before Copy and Bookmark at the
  *                                      row's right end, or with them on a row of their own under it in a log under
- *                                      230px (claude-reply-room.css), which the pointer reaches at their centres; and
+ *                                      230px (claude-reply-room.css), or on a Claude Code page under the words, which
+ *                                      the pointer reaches at their centres; and
  *                                      the pointer reaches the figures on the last reply's line too, for their hover,
  *                                      as the line itself lets it through (chat.css); the fake backend's OpenCode turns
  *                                      have no context share, so there the figures show nothing in so narrow a log
@@ -99,7 +102,7 @@ function readRows() {
       const acts = r.querySelector(':scope > .reply-acts');
       const copy = acts && acts.querySelector(':scope > .reply-copy');
       const mark = acts && acts.querySelector(':scope > .reply-mark');
-      return { id: r.dataset.id, words: md ? md.textContent.trim() : '', text: ends(md), line: ends(meta), meta: box(meta), reply: box(r),
+      return { id: r.dataset.id, words: md ? md.textContent.trim() : '', text: ends(md), md: box(md), line: ends(meta), meta: box(meta), reply: box(r),
         copy: box(copy), mark: box(mark), shown: acts ? [...acts.children].map((b) => getComputedStyle(b).opacity) : [],
         copyHit: hit(copy), markHit: hit(mark), pressed: mark ? mark.getAttribute('aria-pressed') : null,
         last: r.classList.contains('last-reply'), flash: r.classList.contains('flash') };
@@ -131,7 +134,7 @@ function readNarrow(width) {
     const fig = meta.querySelector('.figures');
     out.push({ words: md.textContent.trim().slice(0, 24), lines: new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size,
       cut: meta.scrollWidth > meta.clientWidth + 1, left: rs.length ? Math.min(...rs.map((x) => x.left)) : null, right: rs.length ? Math.max(...rs.map((x) => x.right)) : null,
-      wordsLeft: ws.length ? Math.min(...ws.map((x) => x.left)) : null, mid: (mb.top + mb.bottom) / 2, bottom: mb.bottom, end,
+      wordsLeft: ws.length ? Math.min(...ws.map((x) => x.left)) : null, wordsBottom: md.getBoundingClientRect().bottom, mid: (mb.top + mb.bottom) / 2, bottom: mb.bottom, end,
       buttons: [...r.querySelectorAll(':scope > .reply-acts > .reply-act')].map(at),
       figures: fig && fig.getClientRects().length ? { ...at(fig), tip: fig.title || '' } : null });
   }
@@ -188,9 +191,15 @@ async function run(t) {
       check(blocks.every((r) => Math.abs(r.line.left - r.text.left) <= NEAR) && blocks.every((r) => Math.abs(r.line.left - blocks[0].line.left) <= NEAR),
         `${p.agent}: every block's time line starts at its words' left edge, all of them lined up`, blocks.map((r) => ({ words: r.words.slice(0, 20), line: r.line.left, words_left: r.text.left })));
       const mid = (b) => (b.top + b.bottom) / 2;
-      check(blocks.every((r) => r.meta.right <= r.copy.left - 6 + NEAR && r.line.right <= r.copy.left + NEAR && Math.abs(r.mark.right - r.reply.right) <= NEAR
-        && Math.abs(mid(r.mark) - mid(r.meta)) <= 1 && Math.abs(mid(r.copy) - mid(r.meta)) <= 1),
-        `${p.agent}: each block's Copy and Bookmark sit at the right end of its time line's row, and the line ends at least 6px before them`, blocks);
+      if (p.name === 'claude') {
+        check(blocks.every((r) => r.meta.bottom <= r.md.top + NEAR && r.copy.top >= r.md.bottom - 3 - NEAR && r.copy.top >= r.meta.bottom
+          && Math.abs(r.mark.right - r.reply.right) <= NEAR && Math.abs(mid(r.mark) - mid(r.copy)) <= NEAR),
+          `${p.agent}: each block's time line is a line of its own over its words, and its Copy and Bookmark sit at the right end of their row under the words`, blocks);
+      } else {
+        check(blocks.every((r) => r.meta.right <= r.copy.left - 6 + NEAR && r.line.right <= r.copy.left + NEAR && Math.abs(r.mark.right - r.reply.right) <= NEAR
+          && Math.abs(mid(r.mark) - mid(r.meta)) <= 1 && Math.abs(mid(r.copy) - mid(r.meta)) <= 1),
+          `${p.agent}: each block's Copy and Bookmark sit at the right end of its time line's row, and the line ends at least 6px before them`, blocks);
+      }
       check(blocks.slice(0, 3).every((r) => r.shown.every((o) => o === '0')) && blocks[3].shown.every((o) => o === '1'),
         `${p.agent}: at rest they show only under the last reply`, blocks.map((r) => r.shown));
 
@@ -213,7 +222,9 @@ async function run(t) {
         if (marked) count = marked.panel;
         if (i === 1) {
           await p.take({ features: ['reply-row-marks'], part: t3.EDITOR,
-            expect: `A ${p.agent} conversation with the Bookmarks panel open beside it: three short replies, then your message and the reply ${p.name === 'claude' ? 'NEXT' : '"Next one."'}. Under each reply its grey time line starts at the reply's left edge, right under its first letter, all the lines in one column. The pointer is on the second reply: at the right end of its time line's row the copy icon (two squares) and the bookmark icon show, the bookmark filled as it is now on; under the first reply the bookmark icon shows filled too; the panel lists two entries. No line runs under the icons and nothing overlaps.` });
+            expect: p.name === 'claude'
+              ? 'A Claude Code conversation with the Bookmarks panel open beside it: three short replies, then your message and the reply NEXT. Over each reply its grey time line, a line of its own, starts at the reply\'s left edge, right over its first letter, all the lines in one column. The pointer is on the second reply: under its words, at the right end, the copy icon (two squares) and the bookmark icon show, the bookmark filled as it is now on; under the first reply the bookmark icon shows filled too; the panel lists two entries. No line runs under the icons and nothing overlaps.'
+              : `A ${p.agent} conversation with the Bookmarks panel open beside it: three short replies, then your message and the reply "Next one.". Under each reply its grey time line starts at the reply's left edge, right under its first letter, all the lines in one column. The pointer is on the second reply: at the right end of its time line's row the copy icon (two squares) and the bookmark icon show, the bookmark filled as it is now on; under the first reply the bookmark icon shows filled too; the panel lists two entries. No line runs under the icons and nothing overlaps.` });
         }
       }
       // RW4. Each entry, then Show in session, brings the log back to its block.
@@ -236,7 +247,7 @@ async function run(t) {
         const n = await c.f.evaluate(readNarrow, width).catch(() => null);
         const rows = n ? n.rows.slice(-4) : [];
         const beside = (r) => r.buttons.every((b) => Math.abs(b.mid - r.mid) <= 1) && r.right <= r.buttons[0].left + NEAR;
-        const under = (r) => r.buttons.every((b) => b.top >= r.bottom - NEAR);
+        const under = (r) => r.buttons.every((b) => b.top >= (p.name === 'claude' ? r.wordsBottom - 3 : r.bottom) - NEAR);
         const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
           && Math.abs(r.buttons[1].right - r.end) <= NEAR && Math.abs(r.buttons[0].right - r.buttons[1].left) <= NEAR && r.buttons.every((b) => b.self) && (beside(r) || under(r));
         const places = rows.map((r) => (r.buttons.length === 2 && beside(r) ? 'beside' : r.buttons.length === 2 && under(r) ? 'under' : 'neither'));
