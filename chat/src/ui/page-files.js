@@ -219,6 +219,10 @@ const STYLES = Object.freeze([
   ['media', 'claude-trust-line.css'],
   /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
   ['media', 'token-ask.css'],
+  /* The scheduled tasks of the conversation: their cards in the agent map, after chat.css, whose map cards they are, and
+     the card over the message box for one that waits for approval, before dock-yield.css, which hides that card while a
+     request waits. */
+  ['media', 'scheduled-tasks.css'],
   /* The cards over the message box that ask about a setting stepping aside for a request, after token-ask.css and
      codex-composer.css, which draw two of them. */
   ['media', 'dock-yield.css'],
@@ -553,6 +557,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'token-ask.js'],
+  /* The scheduled tasks of the conversation in the agent map and over the message box, after token-ask.js, whose parts
+     joined to the box it reads, and before chat.js, which makes it (window.ScheduledTasks). */
+  ['media', 'scheduled-tasks.js'],
   /* Those cards stepping aside for a request, after rail-over.js, whose requests it counts, and before chat.js, which
      makes it. */
   ['media', 'dock-yield.js'],
