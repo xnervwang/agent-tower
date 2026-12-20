@@ -106,6 +106,8 @@ test('/rewind lists the typed messages that have text, and Edit prompt and retry
   ];
   assert.deepEqual(X.typedMessages(list).map((m) => m.id), ['a', 'b', 'c', 'd', 'n']);
   assert.deepEqual(X.typedMessages(null), []);
+  const R = require('../../media/rewind-list.js');
+  assert.ok(X.typedMessages === R.typedMessages && X.agoText === R.agoText, "the same messages and times as the list every page draws (rewind-list.js)");
   assert.match(EXTRAS, /function drawRewind\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(EXTRAS, /function editLastPrompt\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(PAGE, /userMessages: \(\) => userEntries\.filter\(\(u\) => u\.item && u\.item\.id\)\.map\(\(u\) => \(\{ id: u\.item\.id, text: String\(u\.item\.text \|\| ''\), at: u\.item\.at,\n\s*wakeup: u\.item\.wakeup === true, origin: u\.item\.origin \|\| '', sender: \(u\.item\.sender && u\.item\.sender\.kind\) \|\| '', sending: u\.item\.sending === true,\n\s*hidden: u\.item\.hidden === true \}\)\),/,

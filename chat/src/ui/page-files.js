@@ -504,6 +504,9 @@ const SCRIPTS = Object.freeze([
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
   ['media', 'claude-signs.js'],
+  /* The list of your messages that /rewind opens (window.RewindList), after claude-signs.js, whose cross its dialog
+     draws, and before claude-extras.js, so that it can take the list as it starts. */
+  ['media', 'rewind-list.js'],
   ['media', 'claude-extras.js'],
   /* What a Claude Code page shows over its message box of the sign-in command, the usage windows and a fallback model,
      after claude-extras.js, whose resetText it reads. */

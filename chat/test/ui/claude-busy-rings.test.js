@@ -308,6 +308,32 @@ test('the Slash commands dialog shows Loading skills… as its foot and keeps th
   } finally { delete global.window; }
 });
 
+test('made with skills: false, for a page whose agent has no Claude Code skills, the Slash commands dialog lists the commands alone and asks the host for nothing', () => {
+  const SD = require('../../media/claude-slash-dialog.js');
+  const doc = makeDocument();
+  global.document = doc;
+  const heard = [];
+  global.window = { addEventListener: (k, fn) => { if (k === 'message') heard.push(fn); }, innerWidth: 800, innerHeight: 600 };
+  const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const posted = [];
+  const d = SD.create({ el, icon: (name) => el('i', `codicon codicon-${name}`), post: (m) => posted.push(m),
+    commands: () => [{ name: 'review', description: 'Review changes' }, { name: 'compact', description: 'Compact the session' }], pick: () => {}, skills: false });
+  try {
+    d.open();
+    const box = () => doc.body.querySelector('.cl-dialog-box');
+    const names = () => box().querySelectorAll('.cl-skill-name').map((n) => n.textContent);
+    assert.deepEqual(names(), ['/compact', '/review'], 'the commands, by name');
+    assert.equal(box().querySelectorAll('.cl-help').filter((n) => n.textContent === 'Loading skills…').length, 0, 'no Loading skills…');
+    assert.deepEqual(posted, [], 'nothing asked of the host');
+    d.close();
+    d.open({ skillsFirst: true });
+    assert.deepEqual(posted, [], 'opened as /skills opens it, nothing asked either');
+    assert.equal(box().querySelectorAll('.cl-slash-heading').length, 0, 'and no Skills heading');
+    for (const fn of heard) fn({ data: { type: 'claudeDialog', kind: 'skills', seq: SD.SEQ_FROM + 2, state: 'ready', data: { skills: [{ name: 'deploy', displayName: 'deploy', description: 'Deploy', source: 'project', tokens: 80, state: 'on', advertised: true }] } } });
+    assert.deepEqual(names(), ['/compact', '/review'], 'skills sent to it all the same are not listed');
+  } finally { delete global.window; }
+});
+
 /* ---------- the height a dialog keeps ---------- */
 
 test('once a dialog has been drawn with nothing loading, it keeps that height when it loads again', () => {
