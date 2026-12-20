@@ -15,6 +15,11 @@
  * the host reads, each time either changes and each time this window reaches a host. A trusted window writes it; in
  * Restricted Mode the window only reads.
  *
+ * A task that waits for the user's approval (one a model asked for, or changed) is approved or rejected from its buttons
+ * in the view, after a modal dialog that shows the whole of what the task does: the conversation it sends to, its
+ * times and zone, when it ends, who asked for it, and its prompt in full. The answer goes with the revision the dialog
+ * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
+ *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
  * seen once the view has shown them.
@@ -194,6 +199,7 @@ function create(deps) {
     const name = String(item.task.name || 'Untitled task');
     let r = null;
     if (a === 'edit') { forms.open(item); return; }
+    if (a === 'approve' || a === 'reject') { await decide(item, a === 'approve'); return; }
     if (a === 'remove') {
       const yes = 'Delete';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true, detail: 'It stops running. Its conversation stays as it is.' }, yes);
@@ -206,6 +212,31 @@ function create(deps) {
     const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
       : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
     if (failed) noticeTime.warning(vscode, `"${name}" was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    await refresh();
+  }
+
+  /* What the approval dialog says a task does. */
+  function approvalText(item) {
+    const t = item.task || {}, s = t.schedule || {};
+    const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
+    const named = titleOf(t.target) || {};
+    const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
+    const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
+    return [`Sends to: ${String(named.title || (t.target && t.target.title) || (t.target && t.target.sessionId) || 'a conversation')}`, `When: ${when}, in ${t.tz || 'UTC'}`,
+      `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+  }
+  async function decide(item, approve) {
+    const name = String(item.task.name || 'Untitled task');
+    const yes = approve ? 'Approve' : 'Reject';
+    const pick = approve
+      ? await vscode.window.showInformationMessage(`Approve the scheduled task "${name}"?`, { modal: true, detail: approvalText(item) }, yes)
+      : await vscode.window.showWarningMessage(`Reject the scheduled task "${name}"?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
+    if (pick !== yes) return;
+    const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
+    const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
+      : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+        : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+    if (failed) noticeTime.warning(vscode, `"${name}" was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
     await refresh();
   }
 
