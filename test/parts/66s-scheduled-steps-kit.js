@@ -18,6 +18,9 @@
  *   modes, and runs() and drop() read and take away its records;
  * - problems(), on a stand-in of a page, says which words are cut, what reaches past the page's edge and which shown
  *   children overlap, and nothing for a clean page;
+ * - quit() ends a window's VS Code through its Quit command and then closes the DevTools connection alone, never the
+ *   window's close(), which on Windows ends VS Code's whole process tree and the conversation host with it; and
+ *   scheduled-summary, whose host is to run a task with no window open, leaves its first window that way;
  * - run.js gives the steps ownWindow(), which keeps each such window's conversation host to its own home.
  */
 const fs = require('fs');
@@ -151,6 +154,34 @@ module.exports = async ({ eq, tmp, root }) => {
       delete global.document;
       delete global.getComputedStyle;
     }
+  }
+
+  /* ── quit ── */
+  {
+    const windowOf = (ends) => {
+      const w = { said: [], closed: 0, browserClosed: 0, proc: { exitCode: null, signalCode: null } };
+      w.call = async (body) => { w.said.push(body); if (ends) setTimeout(() => { w.proc.exitCode = 0; }, 20); return true; };
+      w.browser = { close: async () => { w.browserClosed += 1; } };
+      w.close = async () => { w.closed += 1; };
+      return w;
+    };
+    const polls = async (fn, ms) => {
+      const end = Date.now() + Math.min(ms, 2000);
+      for (;;) {
+        const v = await fn();
+        if (v || Date.now() > end) return v || null;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    };
+    const a = windowOf(true);
+    eq([await K.quit(a, polls), a.said.length === 1 && /executeCommand\("workbench\.action\.quit"\)/.test(a.said[0]), a.browserClosed, a.closed], [true, true, 1, 0],
+      'quit() runs VS Code\'s Quit command, waits for its process to end and closes the DevTools connection alone, not the window\'s close()');
+    const b = windowOf(false);
+    eq([await K.quit(b, async () => null), b.browserClosed, b.closed], [false, 1, 0], 'and says false when the process does not end, still without close()');
+    const summary = fs.readFileSync(path.join(LIB, 'scheduled-summary.js'), 'utf8');
+    const first = summary.slice(summary.indexOf('// S1.'), summary.indexOf('// S2.'));
+    eq([first.length > 0, /\bquit\(w, until\)/.test(first), /\bw\.close\(\)/.test(first)], [true, true, false],
+      'scheduled-summary leaves its first window with quit(), so that the host goes on with no window open on Windows too');
   }
 
   /* ── ownWindow in run.js ── */

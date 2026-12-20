@@ -14,6 +14,10 @@
  *                              of the run's root (src/agent-host/autostart.js TABLE_FILE), unless opts.realEntry
  *   kit(w, t, prof)            the helpers bound to window `w` (its handles, as start() gives them) of profile `prof`
  *                              (windowFor) and the step's context `t` with the step's `name`; below
+ *   quit(w, until)             VS Code of window `w` quit as the user quits it, for a step whose conversation host is to
+ *                              go on with no window: true once its process has ended; only the DevTools connection is
+ *                              closed after. w.close() is not that: on Windows it ends VS Code's whole process tree
+ *                              (lib/window.js stop), the host the extension started included.
  *   storeOf(base)              the files the host keeps: read them, and put a task there as a model's request would
  *                              leave it (put()), which only a model's tools make otherwise
  *   problems(spec)             run in a page: what looks rough in it, as lines (cut words, things that overlap or reach
@@ -72,6 +76,15 @@ function windowFor(t, name, { realEntry = false, settings = {} } = {}) {
   const table = path.join(t.root, `crontab-${name}`);
   return Object.assign(t.ownWindow(name, { settings: { 'agentTower.chat.scheduledTasks': true, ...settings },
     env: { AGENT_TOWER_AUTOSTART_TABLE: realEntry ? '' : table } }), { table: realEntry ? '' : table });
+}
+
+/* VS Code's Quit command in window `w`, as the user quits it, and its process waited for (60 s); then the DevTools
+   connection alone goes, as lib/host-detach.js leaves its window. */
+async function quit(w, until) {
+  await w.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+  const gone = await until(() => (w.proc.exitCode !== null || w.proc.signalCode !== null ? true : null), 60000, 500);
+  try { await w.browser.close(); } catch (_) { /* gone */ }
+  return !!gone;
 }
 
 /* The files of the conversation host's scheduled tasks under `base`. */
@@ -369,4 +382,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, kit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
+module.exports = { windowFor, storeOf, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
