@@ -97,11 +97,11 @@ async function run(t) {
     }
     return null;
   };
-  const NEW = { claude: 'agentTower.chat.newClaudeConversation', codex: 'agentTower.chat.newCodexConversation', opencode: 'agentTower.chat.newOpenCodeConversation', antigravity: 'agentTower.chat.newAntigravityConversation' };
   const made = [];
-  const openNew = async (agent) => {
+  /* `open` runs the agent's New Conversation command. */
+  const openNew = async (open) => {
     const known = ((await tabs()) || []).map((x) => x.raw);
-    await call('return vscode.commands.executeCommand(arg);', NEW[agent]).catch(() => {});
+    await open().catch(() => {});
     const raw = await until(async () => { const x = ((await tabs()) || []).find((y) => !known.includes(y.raw)); return x ? x.raw : null; }, 30000) || '';
     if (raw) made.push(raw);
     const f = raw ? await until(() => pageOf(raw), 30000) : null;
@@ -125,7 +125,7 @@ async function run(t) {
     check(!!trust && trust.trusted, 'tower tips: the workspace folder is trusted for Claude Code', trust);
 
     // TT1. A message sent, and a conversation the folder lists.
-    const first = await openNew('opencode');
+    const first = await openNew(() => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'));
     if (!check(!!first.f, 'tower tips: an OpenCode conversation opens', await tabs())) return;
     await first.f.fill('#input', ASK);
     await first.f.press('#input', 'Enter');
@@ -134,7 +134,7 @@ async function run(t) {
     await closeRaw(first.raw);
 
     // TT2. A new Claude Code conversation's page.
-    const claude = await openNew('claude');
+    const claude = await openNew(() => call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");'));
     if (!check(!!claude.f, 'tower tips: a new Claude Code conversation opens in a tab', await tabs())) return;
     await until(async () => (await claude.f.evaluate(() => { const r = document.getElementById('recent'); return !!r && !r.hidden; }).catch(() => false)) || null, 20000);
     const a = await lineOf(claude.f, '#welcome .welcome-words > p');
@@ -177,16 +177,23 @@ async function run(t) {
     await closeRaw(claude.raw);
 
     // TT4. The other agents' pages.
-    const shots = { codex: 'tower-tips-04-codex-dark', opencode: 'tower-tips-05-opencode-dark', antigravity: 'tower-tips-06-antigravity-dark' };
     const NAMES = { codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
+    const OPEN = {
+      codex: () => call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'),
+      opencode: () => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'),
+      antigravity: () => call('return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");'),
+    };
     for (const agent of ['codex', 'opencode', 'antigravity']) {
-      const o = await openNew(agent);
+      const o = await openNew(OPEN[agent]);
       if (!check(!!o.f, `tower tips TT4: a new ${NAMES[agent]} conversation opens in a tab`, await tabs())) continue;
       const r = await lineOf(o.f, '#welcome .welcome-words > p', { ms: 20000 });
       check(!!r && r.agent === NAMES[agent] && r.shown && r.tip === dayTip && HANDBOOK.test(r.href) && r.lines <= 2,
         `tower tips TT4: under the ${NAMES[agent]} wordmark the same tip of the day, with its link`, r);
-      await shot(shots[agent], { features: ['tower-tips'], part: EDITOR,
-        expect: `A new ${NAMES[agent]} chat tab in Dark Modern with no messages. Under the ${NAMES[agent]} mark and name, a centred line of one or two lines, "${r ? r.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more", and Recent sessions under it when the page lists them. Not: the line hidden, the agent's own words in its place, the line overlapping the wordmark.` });
+      const opts = { features: ['tower-tips'], part: EDITOR,
+        expect: `A new ${NAMES[agent]} chat tab in Dark Modern with no messages. Under the ${NAMES[agent]} mark and name, a centred line of one or two lines, "${r ? r.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more", and Recent sessions under it when the page lists them. Not: the line hidden, the agent's own words in its place, the line overlapping the wordmark.` };
+      if (agent === 'codex') await shot('tower-tips-04-codex-dark', opts);
+      else if (agent === 'opencode') await shot('tower-tips-05-opencode-dark', opts);
+      else await shot('tower-tips-06-antigravity-dark', opts);
       await closeRaw(o.raw);
     }
 

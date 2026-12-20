@@ -146,7 +146,7 @@ function paintRecentIn(agent) {
     $: (id) => ({ recent, agentMarks: marks, welcome }[id] || null), el: (tag, cls, text) => { const e = new Box(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     api: { postMessage: (m) => posted.push(m) },
     /* The day's tip, drawn again once the list has rows (tower-tips.test.js). */
-    recentListed: false, paintTip() {},
+    recentListed: false, towerTip: null, paintTip() {},
   };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintRecent = paintRecent;`, sandbox);
   return { paint: sandbox.paintRecent, recent, welcome, posted, now };

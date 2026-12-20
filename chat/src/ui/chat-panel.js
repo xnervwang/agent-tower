@@ -2300,7 +2300,7 @@ ${files.scripts}
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     /* With the timing of the keys typed into the box (media/key-times.js). */
     const tip = towerTipOf(this.towerTip);
-    this.post({ type: 'composer', ...(tip ? { tip } : {}), ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
+    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false, ...(tip ? { tip } : {}),
       typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 

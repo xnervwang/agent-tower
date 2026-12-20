@@ -95,7 +95,7 @@ test('a chat page has the tip in its HTML and with the box\'s settings, and a me
   const src = read('src', 'ui', 'chat-panel.js');
   assert.match(src, /this\.towerTip = opts\.towerTip && typeof opts\.towerTip\.info === 'function' \? opts\.towerTip : null;/);
   assert.match(src, /\$\{tipInfo \? ` data-tip="\$\{attr\(JSON\.stringify\(tipInfo\)\)\}"` : ''\}>/);
-  assert.match(src, /const tip = towerTipOf\(this\.towerTip\);\n    this\.post\(\{ type: 'composer', \.\.\.\(tip \? \{ tip \} : \{\}\),/);
+  assert.match(src, /const tip = towerTipOf\(this\.towerTip\);\n    this\.post\(\{ type: 'composer', [^\n]*attachSelection: c\.attachSelection !== false, \.\.\.\(tip \? \{ tip \} : \{\}\),\n/);
   assert.match(src, /const tipInfo = towerTipOf\(this\.towerTip\);/);
   const send = src.indexOf("      case 'send': {");
   assert.ok(send > 0);
