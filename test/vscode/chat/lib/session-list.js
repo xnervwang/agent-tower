@@ -356,7 +356,11 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
         part: SIDEBAR });
       await h.head('OpenCode work').click({ button: 'right' });
       await h.item('Delete Group').click();
-      await h.wait((r) => h.find(r, permission, 'ungrouped'));
+      /* A group that holds conversations goes only once VS Code's modal box is answered (src/session-list.js). */
+      const asked = await until(() => page.evaluate(() => { const d = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return d ? d.innerText : null; }), 8000);
+      check(!!asked && asked.includes('OpenCode work') && /moves to Ungrouped/.test(asked), 'Delete Group asks first, naming the group and saying its conversation moves to Ungrouped', asked);
+      await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click().catch(() => {});
+      check(!!await h.wait((r) => h.find(r, permission, 'ungrouped')), 'and once it is answered, the group goes and its conversation is back in Ungrouped');
     } else check(false, 'New Group makes a group named as typed');
 
     // Recently closed and Find Conversation.
