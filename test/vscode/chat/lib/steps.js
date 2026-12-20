@@ -178,6 +178,7 @@ const NEEDS = {
   'cx-tl-commands': [],
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
+  'cx-tl-focus': [],
   'cx-tl-live': [],
   'cx-ask-live': [],
   'claude-quiet-closed': [],

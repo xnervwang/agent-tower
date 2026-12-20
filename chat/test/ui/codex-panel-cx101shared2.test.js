@@ -76,11 +76,11 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
 });
 
-test('a Codex turn\'s change card goes in its last reply, before the reply\'s time line and actions, and has no dot of its own', () => {
+test('a Codex turn\'s change card goes in its last reply, after its words and before its actions, and has no dot of its own', () => {
   const at = JS.indexOf('  function placeChanges() {');
   const body = JS.slice(at, JS.indexOf('\n  }\n', at));
-  assert.match(body, /if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,
-    'in the reply: before its time line under the words, where its actions sit too, else before its actions, else at its end');
+  assert.match(body, /if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = !META_OVER && host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,
+    'in the reply: after its words, before its actions, else at its end, the time line being over the words (META_OVER)');
   assert.match(body, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the turn\'s last row elsewhere');
   /* The actions made later go after the card: replyActions appends them to the reply. */
   assert.match(JS, /\n {6}host\.el\.appendChild\(host\.acts\);\n/);

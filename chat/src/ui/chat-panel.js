@@ -3057,6 +3057,14 @@ ${files.scripts}
         if (line) this.logLine(line);
         break;
       }
+      /* A click that opened or folded a fold of Focus view's (media/focus-folds.js toggled), which the Claude Code panel
+         records as focus_fold_toggled: written to the log with its counts. */
+      case 'focusFoldToggled': {
+        const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+        const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+        this.logLine(`focus_fold_toggled${id ? ` of ${id}` : ''}: expanded=${msg.expanded === true} tool_call_count=${n(msg.tool_call_count)} hidden_step_count=${n(msg.hidden_step_count)} error_count=${n(msg.error_count)}`);
+        break;
+      }
       case 'fullAccessAnswer': {
         const done = typeof msg.id === 'string' && msg.id.startsWith('f') ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true);
