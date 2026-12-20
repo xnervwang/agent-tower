@@ -50,8 +50,9 @@ const ALONE = 'Agent Tower does nothing on its own';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
-/* What Agent Tower's tooltip lists for the six features, in the order of FEATURES in src/token-mode.js. */
-const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops', 'resource registration'];
+/* What Agent Tower's tooltip lists for the seven features, in the order of FEATURES in src/token-mode.js. */
+const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops', 'resource registration',
+  'scheduled-task tools'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads

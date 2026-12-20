@@ -12,7 +12,7 @@
  * - Run now: the conversation host sends the prompt to the conversation, whose fake backend answers (the prompt's last
  *   line has it play a reply). Its record ends done with the reply as its summary; the row says Done with a count of one
  *   result not seen, and its arrow shows the run, which marks it seen. On the conversation's page the message is folded
- *   to its "Scheduled task" line, whose hover names the task, and the reply follows it.
+ *   to its `Scheduled task "<its name>"` line, whose hover names the task, and the reply follows it.
  * - Pause pauses it (Paused, Resume in Pause's place) and Resume makes it active again.
  * - Edit opens the form with the task's fields; Save with a new name and prompt keeps them, the prompt as a new
  *   revision.
@@ -81,9 +81,9 @@ async function run(t) {
     const page = await c.again(15000);
     const lines = await until(async () => {
       const l = page ? await page.evaluate(linesOnPage).catch(() => null) : null;
-      return l && l.some((x) => x.label === 'Scheduled task') ? l : null;
+      return l && l.some((x) => x.label === `Scheduled task "${TASK}"`) ? l : null;
     }, 30000);
-    const line = lines ? lines.find((x) => x.label === 'Scheduled task') : null;
+    const line = lines ? lines.find((x) => x.label === `Scheduled task "${TASK}"`) : null;
     check(!!line && line.tip === `Sent by the scheduled task "${TASK}", not by you` && line.preview.startsWith('Look at the build.'),
       `${NAME}: on the conversation's page the message is folded to its Scheduled task line, whose hover names the task`, lines);
     check(!!await c.ended(REPLY, 15000), `${NAME}: and the conversation's reply follows it`, await c.state().catch(() => null));
