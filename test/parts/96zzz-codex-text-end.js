@@ -6,9 +6,9 @@
 /*
  * The end of a Codex reply as it streams (src/engines/contract.js `textEnd`): an agent message whose words streamed
  * (item/agentMessage/delta) gives a textEnd naming it with its item/completed, so that a page does not hold back the
- * reply's last paragraph from the message's end to the next item's start, or to the turn's end. A message that came
- * whole with its item/completed, one that only lists the model's questions, a reasoning item, a sub-agent's work and a
- * replayed message give none. Notifications are shaped like those of Codex's app-server; ids and words are made up.
+ * reply's last paragraph from the message's end to the next item's start, or to the turn's end; so does one that came
+ * whole with its item/completed, after its text. One that only lists the model's questions, a reasoning item, a
+ * sub-agent's work and a replayed message give none. Notifications are shaped like those of Codex's app-server; ids and words are made up.
  */
 const path = require('path');
 
@@ -59,7 +59,8 @@ module.exports = async ({ eq, bad, root }) => {
     n('item/started', { item: message('msg-3', ''), startedAtMs: T });
     const before = got.length;
     n('item/completed', { item: message('msg-3', 'All at once.'), completedAtMs: T + 1000 });
-    eq(got.slice(before).map((e) => [e.type, e.delta, e.replyId]), [['text', 'All at once.', 'msg-3']], 'its item/completed gives its text and no textEnd');
+    eq(got.slice(before).map((e) => [e.type, e.delta, e.replyId]), [['text', 'All at once.', 'msg-3'], ['textEnd', undefined, 'msg-3']],
+      'its item/completed gives its text and then a textEnd naming it, as the message is whole');
   });
 
   await section('a message that only lists questions', async () => {
