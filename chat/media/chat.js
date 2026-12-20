@@ -596,8 +596,88 @@
     const end = first.search(/[.!?](\s|$)/);
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
-  /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead). */
-  const runWords = (n) => `${n} update${n === 1 ? '' : 's'}`;
+  /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
+  /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
+     (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
+  const TOWER_CARD = /^(?:(?:Supervisor|Steward) notice from .+|Agent Tower notice)$/;
+  /* The name over Agent Tower's card, in `lang` (relayLanguage). */
+  const noticeTitle = (lang) => (lang === 'zh' || lang === 'zh-tw' ? 'Agent Tower 通知' : 'Agent Tower notice');
+  /* What the button under a long notice says, `open` once the notice shows all of it. */
+  const noticeAllWords = (lang, open) => (lang === 'zh' ? (open ? '收起' : '显示全部') : lang === 'zh-tw' ? (open ? '收起' : '顯示全部') : open ? 'Show less' : 'Show all');
+  /* What a notice begins and ends with that is not for the reader: the line saying what it is and that the user did not
+     write it, the line that says where it ends (src/notices.js NOTICE_END), the line before its list, and the words
+     after the list that tell the supervisor's model what to do (src/supervisors/table.js PEEK_SKILL, PEEK_TOOLS and
+     UNWATCHED_WAYS). */
+  const CARD_HEAD = /^\s*(?:(?:Supervisor|Steward) notice from [^,.:\n]+|Agent Tower notice|Codex Plus notice)\s*[,.:]?\s*(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
+  const CARD_END = '[End of this Agent Tower notice.';
+  const CARD_LIST = /^Conversations you (?:manage|lead) changed:$/;
+  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.py) only if you need its latest reply\./,
+    /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
+  /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
+     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
+  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
+  const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
+  const CARD_JOB = /^[0-9a-f]{8}$/i;
+  const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
+  const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
+  /*
+   * Agent Tower's notice `raw`, as it came, for its card: `blocks`, in their order, each a `row` about a conversation
+   * ({ kind: 'row', title, sourceId, sessionId } of a conversation, with a key that is none of those a `job`, the id of
+   * a `claude --bg` session; `status`, what happened to it, without the stop at its end; `more`, the lines under it)
+   * or `text`, words of the notice's own; `rows`, the rows alone; and `summary`, its one line. The keys in brackets go,
+   * as do the parts not for the reader (CARD_HEAD and the rest).
+   */
+  function noticeCard(raw) {
+    let t = String(raw || '');
+    const end = t.indexOf(CARD_END);
+    if (end >= 0) t = t.slice(0, end);
+    t = t.replace(CARD_HEAD, '');
+    const blocks = [];
+    const rows = [];
+    let words = [];
+    const flush = () => { if (words.length) { blocks.push({ kind: 'text', text: words.join('\n') }); words = []; } };
+    for (const line of t.split(/\r?\n/)) {
+      const l = line.replace(/\s+$/, '');
+      const bare = l.trim();
+      if (!bare) { flush(); continue; }
+      if (CARD_LIST.test(bare)) continue;
+      if (CARD_FOR_MODEL.some((re) => re.test(bare))) { flush(); continue; }
+      const m = CARD_ROW.exec(bare);
+      const key = m ? CARD_KEY.exec(m[2]) : null;
+      if (m && (key || CARD_JOB.test(m[2]))) {
+        flush();
+        const row = { kind: 'row', title: m[1] || '', sourceId: key ? key[1] || 'claude-code' : '', sessionId: key ? key[2] : '', job: key ? '' : m[2],
+          status: noKeys(m[3]).replace(/\.\s*$/, '').trim(), more: [] };
+        blocks.push(row);
+        rows.push(row);
+        continue;
+      }
+      const last = blocks[blocks.length - 1];
+      if (/^\s{2}/.test(l) && !words.length && last && last.kind === 'row') { last.more.push(noKeys(bare)); continue; }
+      words.push(noKeys(bare));
+    }
+    flush();
+    const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
+    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+      : towerSummary(blocks.map((b) => b.text).join('\n'));
+    return { blocks, rows, summary };
+  }
+  /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
+     conversations whose lines and words come to more than NOTICE_SHORT lines or NOTICE_SHORT_CHARS characters. */
+  const NOTICE_SHORT = 8;
+  const NOTICE_SHORT_CHARS = 700;
+  function noticeLong(card) {
+    if (!card || !card.rows.length) return false;
+    let lines = 0;
+    let chars = 0;
+    for (const b of card.blocks) {
+      const parts = b.kind === 'row' ? [b.status, ...b.more] : [b.text];
+      lines += b.kind === 'row' ? 1 + b.more.length : b.text.split('\n').length;
+      chars += parts.join('').length;
+    }
+    return lines > NOTICE_SHORT || chars > NOTICE_SHORT_CHARS;
+  }
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
@@ -3035,7 +3115,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -7612,7 +7692,7 @@
      it came (`raw`, asideWords). */
   function fillAside(entry, item) {
     /* Agent Tower's notice has a face of its own, as another conversation's message has (paintTowerNotice). */
-    const tower = item.system === true && P.TOWER_NOTICE.test(String(item.label || ''));
+    const tower = item.system === true && P.TOWER_CARD.test(String(item.label || ''));
     entry.el.classList.toggle('sys-line', item.system === true && !tower);
     entry.el.classList.toggle('tower-notice', tower);
     if (tower) { paintTowerNotice(entry, item); return; }
@@ -7644,29 +7724,98 @@
     put(entry.asideWords, text);
   }
   /* Agent Tower's notice, as another conversation's message is drawn (paintSender), so that it reads as Agent Tower's
-     and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line the name
-     Agent Tower and the time, and its line saying which conversations it tells of and what happened to them
-     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens that bubble in place to
-     the whole notice (asideWords). */
+     and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line its name
+     (P.noticeTitle, in the language of the words around a sender) and the time, and its line saying which
+     conversations it tells of and what happened to them (P.noticeCard's summary), in a grey bubble cut at the log's
+     column with a chevron; a click opens that bubble in place to the notice (noticeBody). */
   function paintTowerNotice(entry, item) {
+    towerCard(entry, item);
+    stampIn(entry.time, item);
+  }
+  /* The face of Agent Tower's notice `item` ({ label, text, raw }) in `entry`, made by createAside: in the log, and as a
+     queued row (queuedNotice), whose time its caller writes. */
+  function towerCard(entry, item) {
     if (!entry.tn) {
       const mark = el('span', 'tn-mark');
       const tpl = $('towerMark');
       if (tpl && tpl.content) mark.append(tpl.content.cloneNode(true));
       const head = el('span', 'tn-head');
-      head.append(el('span', 'tn-name', 'Agent Tower'), entry.time);
+      const name = el('span', 'tn-name');
+      head.append(name, entry.time);
       const words = el('span', 'tn-words');
       const line = el('span', 'tn-line');
       line.append(words, icon('chevron-right'));
       const summary = entry.el.querySelector('summary');
       if (summary) summary.replaceChildren(mark, head, line);
-      entry.tn = { words };
+      entry.tn = { name, words };
     }
-    stampIn(entry.time, item);
-    const said = P.towerSummary(item.text);
+    const lang = relayLang();
+    entry.tn.name.lang = LANG_TAGS[lang] || 'en';
+    put(entry.tn.name, P.noticeTitle(lang));
+    const card = P.noticeCard(item.raw || item.text || '');
+    const said = card.summary || P.towerSummary(item.text);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
-    asideWords(entry, item.raw || item.text || '');
+    noticeBody(entry, card, lang);
+  }
+  /* The notice opened: a line for each conversation it tells of (noticeRowEl) and its other words, each in its place;
+     one that is long (P.noticeLong) shows the conversations' lines alone until its Show all (`entry.tnAll`), which
+     shows the rest and folds it again. Drawn again only when what it shows changes. */
+  function noticeBody(entry, card, lang) {
+    if (!entry.asideWords) asideWords(entry, '');
+    if (!entry.asideWords.classList.contains('tn-body')) entry.asideWords.classList.add('tn-body');
+    const long = P.noticeLong(card);
+    const all = !long || entry.tnAll === true;
+    const titles = card.rows.map((r) => (r.sessionId ? senderTitle({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title }) : r.title));
+    const key = JSON.stringify([card.blocks, titles, all, long, lang]);
+    if (entry.tnKey === key) return;
+    entry.tnKey = key;
+    const parts = [];
+    let n = 0;
+    for (const b of card.blocks) {
+      if (b.kind === 'row') parts.push(noticeRowEl(b, titles[n++], all, lang));
+      else if (all) parts.push(el('div', 'tn-text', b.text));
+    }
+    if (long) {
+      const more = el('button', 'tn-all', P.noticeAllWords(lang, all));
+      more.type = 'button';
+      more.setAttribute('aria-expanded', all ? 'true' : 'false');
+      more.addEventListener('click', (e) => {
+        e.stopPropagation();
+        entry.tnAll = !all;
+        if (entry.tnKept) entry.tnKept.all = entry.tnAll;
+        noticeBody(entry, card, lang);
+      });
+      parts.push(more);
+    }
+    entry.asideWords.replaceChildren(...parts);
+  }
+  /* A conversation's line in a notice opened, as another conversation's message names its sender (paintSender): its
+     letter in a round mark in its colour (markSender), its title (`title`, as the conversation list has it now) that a
+     click opens, or for a `claude --bg` session shows on the agent map, then what happened to it; under it, with
+     `all`, the lines about it, indented. */
+  function noticeRowEl(r, title, all, lang) {
+    const row = el('div', 'tn-row');
+    const s = r.sessionId ? { sourceId: r.sourceId, sessionId: r.sessionId, title: r.title }
+      : r.job ? { kind: 'job', sourceId: '', sessionId: '', title: r.title || r.job, job: r.job } : null;
+    const name = String(title || (s && s.title) || '').trim() || 'a conversation';
+    const head = el('div', 'tn-who');
+    if (s) {
+      const mark = el('span', 'peer-mark', P.speakerInitial(name));
+      mark.setAttribute('aria-hidden', 'true');
+      const link = el('a', 'peer-name', name);
+      link.setAttribute('href', '#');
+      link.dataset.source = s.sourceId;
+      link.dataset.session = s.sessionId;
+      if (s.kind) { link.dataset.kind = s.kind; link.dataset.job = s.job; }
+      link.title = P.speakerTip(lang, s, supervises(s), AGENT);
+      head.append(mark, link);
+      markSender(row, s);
+    } else head.append(el('span', 'tn-nameless', name));
+    head.append(el('span', 'tn-status', r.status));
+    row.append(head);
+    if (all) for (const line of r.more) row.append(el('div', 'tn-sub', line));
+    return row;
   }
   /* Agent Tower's notices a supervisor answered with quiet replies only, turn after turn (view-model foldNotices): from
      the run's second turn on, its rows (the notices and the turns' thinking, which carry `foldIn`, the id of the run's
@@ -7716,7 +7865,7 @@
       const r = entry.runHead;
       const open = runsOpen.has(item.id);
       if (entry.el.parentNode && r.el.nextElementSibling !== entry.el) entry.el.before(r.el);
-      put(r.words, P.runWords(n));
+      put(r.words, P.runWords(n, relayLang()));
       r.el.classList.toggle('open', open);
       r.line.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (r.chev.dataset.open !== String(open)) { r.chev.dataset.open = String(open); r.chev.replaceChildren(icon(open ? 'chevron-down' : 'chevron-right')); }
@@ -9296,6 +9445,8 @@
   }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
+    /* The conversations Agent Tower's cards tell of take their colours and titles as senders do. */
+    for (const entry of nodes.values()) if (entry.tn && entry.item) { entry.tnKey = ''; towerCard(entry, entry.item); }
     /* A supervisor renamed since goes by its name now. */
     for (const entry of nodes.values()) if (entry.sup) paintSupervisor(entry);
     if (head) paintQueued(head);
@@ -12871,19 +13022,24 @@
       rows.push(line);
     }
     for (const it of q.items) {
-      const row = el('div', 'msg user queued-msg');
+      /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
+         (queuedBox), with the queue's buttons. */
+      const relayed = it.notice || it.sender ? queuedBox(it) : null;
+      const row = relayed || el('div', 'msg user queued-msg');
       row.dataset.queue = it.id;
       row.dataset.canChange = '';
       const box = el('div', 'user-box');
-      const { meta, time } = metaRow();
-      time.textContent = it.at ? stamp(it.at) : '';
-      const clip = el('div', 'fold-clip');
-      const bubble = el('div', 'bubble');
-      const thumbs = codexQueuedThumbs(it.attachments);
-      if (thumbs) bubble.append(thumbs);
-      bubble.append(it.text || P.codexQueueWords(it.attachments));
-      clip.append(meta, bubble);
-      box.append(clip);
+      if (!relayed) {
+        const { meta, time } = metaRow();
+        time.textContent = it.at ? stamp(it.at) : '';
+        const clip = el('div', 'fold-clip');
+        const bubble = el('div', 'bubble');
+        const thumbs = codexQueuedThumbs(it.attachments);
+        if (thumbs) bubble.append(thumbs);
+        bubble.append(it.text || P.codexQueueWords(it.attachments));
+        clip.append(meta, bubble);
+        box.append(clip);
+      }
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
       acts.setAttribute('aria-label', 'Queued message');
@@ -12901,7 +13057,8 @@
         act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
-      row.append(box, el('span', 'queued-state', W.label), acts);
+      const state = relayed ? row.querySelector('.queued-state') : null;
+      if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
@@ -13092,11 +13249,32 @@
     }
     return card;
   }
+  /* A notice queued (one of the page's copies, a row the agent holds, a message in Codex's queue: `notice`, view-model
+     relayOf) as Agent Tower's card (towerCard), the notice as it will be drawn once it comes, with `state`, Queued, at
+     its top right. Its row is made anew with every head, so whether it is open, and shows all, is kept by its id. */
+  const noticesKept = new Map();
+  function queuedNotice(q, state = 'Queued') {
+    const row = el('div', 'msg queued-msg queued-notice');
+    const id = String(q.messageId || q.id || '');
+    const kept = noticesKept.get(id) || { open: false, all: false };
+    if (id) noticesKept.set(id, kept);
+    if (noticesKept.size > 100) noticesKept.delete(noticesKept.keys().next().value);
+    const entry = { tnKept: kept, tnAll: kept.all };
+    createAside(entry);
+    entry.el.classList.add('tower-notice');
+    towerCard(entry, { label: q.notice.label, text: q.notice.text, raw: q.notice.raw });
+    put(entry.time, q.at ? stamp(q.at) : '');
+    entry.el.open = kept.open;
+    entry.el.addEventListener('toggle', () => { kept.open = !!entry.el.open; });
+    row.append(entry.el, el('span', 'queued-state', state));
+    return row;
+  }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
      the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
      at its top right. One a supervisor passed on names the supervisor under it; one from another conversation is
      drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
   function queuedBox(q) {
+    if (q.notice) return queuedNotice(q);
     const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);
     const box = el('div', 'user-box');
     const { meta, time } = metaRow();
@@ -13105,7 +13283,17 @@
     if (q.sender) {
       const title = senderTitle(q.sender);
       const w = P.senderWords(supLang(), title, supervises(q.sender));
-      const from = el('span', 'peer-from queued-from', w.name);
+      /* Its name opens the sender's conversation and the words after it say what it is to this one, as on its message
+         once it comes (paintSender). */
+      const from = el('span', 'peer-from queued-from');
+      const name = el('a', 'peer-name', w.name);
+      if (q.sender.sessionId) name.setAttribute('href', '#');
+      name.dataset.source = q.sender.sourceId || '';
+      name.dataset.session = q.sender.sessionId || '';
+      const lang = relayLang();
+      const tag = el('span', 'peer-tag', P.speakerTag(lang, q.sender, supervises(q.sender)));
+      tag.hidden = !tag.textContent;
+      from.append(name, tag);
       from.title = w.full;
       meta.prepend(from);
       const mark = el('span', 'peer-mark', P.speakerInitial(title));

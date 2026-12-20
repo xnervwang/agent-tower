@@ -6187,6 +6187,10 @@ async function main() {
        opened on a Claude Code, a Codex and an OpenCode page: each folded line opens in place to one block with the
        message as it came and a chevron at its corner that folds it back (lib/notice-fold.js). */
     if (!real && step('notice-fold')) await require('./lib/notice-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Agent Tower's notices, other conversations' messages and hand-offs as they are delivered, queued, held and in
+       Codex's queue, on a Claude Code, a Codex and an OpenCode page: Agent Tower's card with a line for each conversation,
+       and each sender's message, without the words meant for the model (lib/notice-cards.js). */
+    if (!real && step('notice-cards')) await require('./lib/notice-cards').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

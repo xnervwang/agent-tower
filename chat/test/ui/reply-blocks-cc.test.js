@@ -147,7 +147,7 @@ test("a message waiting in the queue on every agent's page, Codex's own queue to
   assert.match(CSS, /\nbody #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
   assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*#queued/, 'not only for the other pages');
   /* Codex's queue is drawn in the same place and the same boxes, Queued beside the box as on the other pages. */
-  assert.match(PAGE, /const row = el\('div', 'msg user queued-msg'\);\n\s*row\.dataset\.queue = it\.id;/);
+  assert.match(PAGE, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);\n\s*row\.dataset\.queue = it\.id;/);
   assert.match(PAGE, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
 });
 

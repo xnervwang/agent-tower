@@ -533,19 +533,19 @@
    * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
    * hook's feedback only its lines. The lines are joined by " · ", without list marks, empty lines or the sessions'
    * keys in brackets. Every label of NOTICE_LABELS folds this way, so different kinds of notice look alike on one
-   * page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor (towerNotice), which every
-   * agent's page draws the way it draws another conversation's message.
+   * page. null for an aside folded otherwise, and for Agent Tower's own notices, to a supervisor and to any
+   * conversation (towerNotice), which every agent's page draws as Agent Tower's card.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
-  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, which matches
-     ChatPage.TOWER_NOTICE): a line from the program with that label. The tests require chat.js; the page loads it
-     after this file, so it is read when an aside is drawn. */
+  /* Whether chat.js draws `item` as Agent Tower's card (its fillAside, which matches ChatPage.TOWER_CARD): a line
+     from the program with such a label. The tests require chat.js; the page loads it after this file, so it is read
+     when an aside is drawn. */
   function towerNotice(item) {
     const P = typeof module === 'object' && module.exports ? require('./chat.js')
       : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
-    return !!item && item.system === true && !!P && P.TOWER_NOTICE instanceof RegExp && P.TOWER_NOTICE.test(String(item.label || ''));
+    return !!item && item.system === true && !!P && P.TOWER_CARD instanceof RegExp && P.TOWER_CARD.test(String(item.label || ''));
   }
   function asideFold(item) {
     const label = String((item && item.label) || '');
