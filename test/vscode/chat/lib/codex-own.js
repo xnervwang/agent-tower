@@ -26,7 +26,8 @@ const os = require('os');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { REFRONT_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'host', 'plan-preview.js'));
-const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
+const { codexPage, dropStandIn, pngOf } = require('./cx-timeline-rows');
+const PA = require('./pointer-away');
 const ICONS = require('./cx-icons');
 
 const WAKEUP = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
@@ -408,6 +409,19 @@ const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filt
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  /* The pointer off the rows, and a press on the page away from the held reply's menu, on the page's left margin where
+     it has only the log or the body under the pointer (pointer-away.js): a fixed point near the log's top is under the
+     pin of the message being read (chat.css #pinned, over the log but not part of it) once the log is scrolled, and
+     the pin takes the pointer there, so neither the hover nor the press would reach the log. */
+  const pointerAway = (f) => PA.pointerAway(t.page, f, until);
+  const pressAway = async (f) => {
+    const frame = await f.frameElement().catch(() => null);
+    const box = frame && await frame.boundingBox().catch(() => null);
+    const size = box && await f.evaluate(() => [innerWidth, innerHeight]).catch(() => null);
+    const at = size && await f.evaluate(PA.quietPoint, PA.HEIGHTS.map((h) => [PA.MARGIN_X, Math.round(size[1] * h)])).catch(() => null);
+    if (at) await t.page.mouse.click(box.x + at[0] * box.width / size[0], box.y + at[1] * box.height / size[1]);
+    return !!at;
+  };
   /* The window asks once in a dialog over the whole window to trust the work plan's hooks in Codex, when the first
      Codex conversation starts; nothing here is about it, so it is answered with Cancel before a click, as another step
      that meets it does, and when the step ends, so that the next step's clicks reach their page. */
@@ -617,7 +631,7 @@ async function run(t) {
     const escaped = await shut();
     check(!!escaped && escaped.focus === 'dismiss', 'Esc on one of its options puts it away and gives the focus back to Dismiss', escaped || await chat.evaluate(heldLook));
     const open2 = await openNow();
-    await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+    await pressAway(chat);
     const pressed = open2 && await shut();
     check(!!pressed, 'a click elsewhere on the page puts it away', pressed || { open2, now: await chat.evaluate(heldLook) });
     const open3 = await openNow();
