@@ -61,7 +61,9 @@
  *                  usage, passed on as it is
  *   logo           the agent's official logo packed with Agent Tower (deps.logo), whether or not its official
  *                  extension is installed
- *   rowIcons       the icons of its rows in the session list, its chat tabs' icons for each state (deps.rowIcons)
+ *   rowIcons       the icons of its rows in the session list, its chat tabs' icons for each state, and while its agent's
+ *                  program is not found the grey one the New bar draws (deps.rowIcons), told as they change
+ *                  (onDidChangeRowIcons)
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -128,7 +130,9 @@
  *   logo(engine)            optional: { light, dark } Uris of the agent's official logo packed with Agent Tower
  *                           (src/host/logo.js logoFiles)
  *   rowIcons(engine)        optional: { stopped, working, waiting, background } of { light, dark } Uris, the agent's
- *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw
+ *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw;
+ *                           with `missing` too while its program is not found (src/host/logo.js missingIconSets)
+ *   onDidChangeRowIcons(fn) optional: fn() once rowIcons(engine) gives or takes away `missing`
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
  *                           delivered to it in its message box because its folder is not trusted (ChatPanel
@@ -1080,6 +1084,7 @@ function createEngineSource(agent, deps) {
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, deps.logo); },
     get rowIcons() { return logoOf(agent, deps.rowIcons); },
+    onDidChangeRowIcons: (fn) => (typeof deps.onDidChangeRowIcons === 'function' ? deps.onDidChangeRowIcons(fn) : { dispose() {} }),
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */

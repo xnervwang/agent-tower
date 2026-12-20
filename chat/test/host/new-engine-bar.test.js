@@ -58,10 +58,13 @@ const context = {
 const AGENT = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
 const started = async (command, arg) => {
   const from = control.state.progress.length;
+  const fromSaid = control.state.said.length;
   await control.state.handlers[command](arg);
   const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
   const m = /^Starting a new (.+) conversation$/.exec(title);
-  return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
+  /* An agent whose program is not found here asks how to install it, naming it, in place of starting (src/host/agent-install.js). */
+  const asked = control.state.said.slice(fromSaid).map((x) => /^(.+) is not installed\.$/.exec(x.message)).find(Boolean);
+  return m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`;
 };
 
 test("a new conversation that names no agent starts the New bar's agent, and the core gets the settings' agent for the bar", async () => {

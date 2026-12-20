@@ -38,7 +38,8 @@ const context = {
 const records = () => { try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json'), 'utf8')).sessions; } catch (_) { return {}; } };
 
 /* No agent program is found: PATH is an empty folder, so no real program runs. The agent a new conversation goes to is
-   the one the status bar names while it starts; OpenCode's is the fake backend, which records the model it was given. */
+   the one the status bar names while it starts, or the one the dialog of an agent not installed names; OpenCode's is the
+   fake backend, which records the model it was given. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-engine-path-'));
 
 test("New Conversation starts the engine setting's agent, whatever the model setting says", async () => {
@@ -47,11 +48,14 @@ test("New Conversation starts the engine setting's agent, whatever the model set
   const started = async (command) => {
     const before = new Set(Object.keys(records()));
     const from = control.state.progress.length;
+    const fromSaid = control.state.said.length;
     await control.state.handlers[command]();
     const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
     const m = /^Starting a new (.+) conversation$/.exec(title);
     const id = Object.keys(records()).find((k) => !before.has(k));
-    return [m ? AGENT[m[1]] || m[1] : `none: ${title}`, id ? records()[id].model : ''];
+    /* An agent whose program is not found here asks how to install it, naming it, in place of starting (src/host/agent-install.js). */
+    const asked = control.state.said.slice(fromSaid).map((x) => /^(.+) is not installed\.$/.exec(x.message)).find(Boolean);
+    return [m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`, id ? records()[id].model : ''];
   };
   control.state.config['agentTower.chat.engine'] = 'opencode';
   control.state.config['agentTower.chat.model'] = 'codex/gpt-test';

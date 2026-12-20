@@ -82,7 +82,8 @@ test("the Conversations list's New starts the conversation through the window's 
   await t.cc.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(t.created.pop(), ['claude', 'tab']);
   t.dispose();
-  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true, \.\.\.placeHow\(opts\) \}\)/, 'the window\'s create is newConversationId()');
+  assert.match(INDEX, /create: \(engine, where, opts\) => listCreate\(engine, [^\n]*,\n\s*\(\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true, \.\.\.placeHow\(opts\) \}\)\)/,
+    'the window\'s create is newConversationId(), answered at once while the dialog of an agent not installed waits (listCreate)');
 });
 
 test('New Conversation in Sidebar shows the conversation through the chat editor, so its page comes from show() as a tab\'s does', () => {

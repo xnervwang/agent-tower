@@ -304,7 +304,7 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
      or a conversation marked unread changes only its title, where the window adds the envelope for every agent alike
      (label). */
   assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];\n\s*\};/);
-  assert.match(INDEX, /const \{ logoFiles, tabIconSets, stewardOf \} = require\('\.\/src\/host\/logo'\);/);
+  assert.match(INDEX, /const \{ logoFiles, tabIconSets, missingIconSets, stewardOf \} = require\('\.\/src\/host\/logo'\);/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);
   assert.ok(label, 'the window gives the editor its tabs\' titles');

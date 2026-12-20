@@ -21,7 +21,8 @@ fake.install(vscode);
 process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-'));
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
-/* No agent program is found, so no real Claude Code or Codex runs: the agent tried is the one the status bar names. */
+/* No agent program is found, so no real Claude Code or Codex runs: the agent tried is the one the status bar names, or
+   the one the dialog of an agent not installed names. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'na-from-page-path-'));
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -43,10 +44,13 @@ test('Ctrl+N on a chat page starts a conversation with the agent of the one show
   extension.activate(context);
   const agentOf = async (command, arg) => {
     const from = control.state.progress.length;
+    const fromSaid = control.state.said.length;
     await control.state.handlers[command](arg);
     const title = control.state.progress.slice(from).map((o) => String(o.title || '')).find((t) => /^Starting a new /.test(t)) || '';
     const m = /^Starting a new (.+) conversation$/.exec(title);
-    return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
+    /* An agent whose program is not found here asks how to install it, naming it, in place of starting (src/host/agent-install.js). */
+    const asked = control.state.said.slice(fromSaid).map((x) => /^(.+) is not installed\.$/.exec(x.message)).find(Boolean);
+    return m ? AGENT[m[1]] || m[1] : asked ? AGENT[asked[1]] || asked[1] : `none: ${title}`;
   };
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
   const shown = Object.keys(records())[0];
