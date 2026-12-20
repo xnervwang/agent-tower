@@ -356,11 +356,15 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
   /* ---------- the process ---------- */
 
+  /* Whether the process was stopped for having no conversation open, until something other than a listing starts it
+     again: a listing then answers from what the last listing of its folder returned rather than starting it, so that
+     the windows, which list the conversations about once a minute, do not keep it running. */
+  let idleStopped = false;
   function armIdle() {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = null;
     if (handles.size || !proc || !(idleStopMs > 0)) return;
-    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) stopProcess(); }, idleStopMs);
+    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) { idleStopped = true; stopProcess(); } }, idleStopMs);
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   }
 
@@ -502,8 +506,9 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
   /* `restarted`: started by restartSoon(), not for something asked of it. `forId`: started for that conversation,
      in the scope of its window (ensureFor()). */
-  function ensure({ restarted = false, forId = '' } = {}) {
+  function ensure({ restarted = false, forId = '', listing = false } = {}) {
     if (disposed) return Promise.reject(new EngineError('unsupported', `The ${NAME} engine has been closed`));
+    if (!listing) idleStopped = false;
     if (proc && !proc.conn.closed) {
       if (forId && byWindow) noteWindow(proc, forId);
       return proc.ready;
@@ -1283,13 +1288,16 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
     /*
      * The conversations of folder `cwd` (all when ''), newest first, read from session/list a page at a time. A listing
-     * the conversation host makes for its own parts (`background`) starts no program: with none running it answers with
-     * what the last listing of that folder returned and the conversations open here.
+     * the conversation host makes for its own parts (`background`) starts no program, and neither does one after the
+     * program was stopped for having no conversation open, of a folder listed before: with none running each answers
+     * with what the last listing of that folder returned and the conversations open here. A listing does not put off
+     * that stop.
      */
     async listSessions({ cwd, limit = 200, background = false } = {}) {
-      if (background === true && !(proc && !proc.conn.closed)) return rowsOf(listed.get(cwd || '') || [], cwd, limit);
-      const p = await ensure();
-      if (background !== true) armIdle();
+      const running = !!(proc && !proc.conn.closed);
+      if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) return rowsOf(listed.get(cwd || '') || [], cwd, limit);
+      const p = await ensure({ listing: true });
+      if (background !== true && !idleTimer) armIdle();
       const sessions = [];
       const seen = new Set();
       if (sessionCaps(p).list) {

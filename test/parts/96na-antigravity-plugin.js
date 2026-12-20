@@ -44,7 +44,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const listed = copies.list(root).filter((c) => c.path.startsWith(`${ROOT}/`));
   const off = copies.check(root).filter((p) => p.startsWith(`${ROOT}/`));
   eq([listed.filter((c) => !c.fill).length > 0, off], [true, []], 'each copy in the Antigravity plugin is what node build/copies.js makes from shared/');
-  eq(listed.filter((c) => c.fill).map((c) => [c.path.split('/').slice(-2)[0], c.fill]), SKILLS.map((n) => [n, `shared/plugin/antigravity/${n}-skill.txt`]),
+  eq(listed.filter((c) => c.fill && c.path.endsWith('/SKILL.md')).map((c) => [c.path.split('/').slice(-2)[0], c.fill]), SKILLS.map((n) => [n, `shared/plugin/antigravity/${n}-skill.txt`]),
     'each of its skills is its shared template filled from shared/plugin/antigravity');
   {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'shared', 'copies.json'), 'utf8')).plugins.antigravity;

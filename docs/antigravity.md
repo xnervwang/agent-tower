@@ -70,6 +70,8 @@ If you have more than one channel, **Sign In to Claude Code or Codex** asks whic
 
 The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
+When `agy acp --login` starts, it also opens the sign-in page in a browser on the machine where it runs. The browser inherits the environment variables from the channel's `env`. If `USERPROFILE` (on Windows) or `HOME` points to another folder, the browser starts with a new profile there.
+
 This works over SSH. In a Remote-SSH window, the terminal runs on the remote machine and `agy` saves the sign-in there. Agent Tower never sees the sign-in tokens.
 
 After you sign in, open or start the conversation again.
@@ -117,11 +119,13 @@ With `agentTower.chat.runInBackground` on (the default), Agent Tower runs one `a
 | `agy` exits while Antigravity conversations are open | Starts it again after 1 second. Each time a restarted `agy` exits within a minute, the next wait doubles, up to 5 minutes |
 | You change `agentTower.chat.antigravity.channels` | Stops `agy` once no Antigravity turn is running; the next use starts it with the new settings |
 
+The Conversations view refreshes about once a minute, but a refresh does not count as an open conversation or keep `agy` running. If `agentTower.chat.runInBackground` is on, the background process releases a conversation once no tab has shown it for 30 minutes and it has nothing pending. After another 10 minutes with no Antigravity conversation open, `agy` stops, about 40 minutes after you close the last Antigravity tab. While `agy` is stopped, the Conversations view still shows the Antigravity conversations from its last refresh. Opening or starting an Antigravity conversation in Agent Tower starts `agy` again, and the view then includes any conversation you started in `agy` itself in a terminal.
+
 When you open an Antigravity conversation, `agy` sends back its earlier messages and the chat page shows them.
 
 ## Models, thinking level and mode
 
-The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. Next to the model, you can see the current thinking level and mode and pick any level or mode `agy` offers. If you change the model, thinking level or mode during a turn, your next message uses the new setting.
+The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. The model button under the message box shows the current thinking level next to the model name and opens the model list where you can choose a different level. The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. Click the mode picker to see the description under each mode's name. Press Shift+Tab in the message box to switch to the next mode. If you change the model, thinking level or mode during a turn, your next message uses the new setting.
 
 Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is the ID from `agy`. To choose the model for new Antigravity conversations, use that form in `agentTower.chat.model`.
 
