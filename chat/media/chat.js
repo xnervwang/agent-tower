@@ -8046,7 +8046,7 @@
     if (entry.line === 'blocked') {
       const b = O.blockedPrompt(item);
       /* The title, and the reason after it: on a line of its own under the title on a Claude Code or OpenCode page, as
-         the Claude Code panel puts it (chat.css .blocked-reason). */
+         the Claude Code panel puts it (claude-chat.css .blocked-reason). */
       const words = el('span', 'blocked-words');
       words.append(el('span', 'blocked-title', `A hook blocked the prompt${b.reason ? ':' : ''}`));
       if (b.reason) words.append(' ', el('span', 'blocked-reason', b.reason));
