@@ -14,13 +14,12 @@
 # job's annotations (test/vscode/annotate.js), which anyone can read without signing in; so do those of the checks the
 # package job's build/pack.sh runs (test/annotate.js).
 #
-# A full run happens daily, and by hand on main before a release is tagged. Pushes to main run check.yml instead.
+# A full run happens by hand on main before a release is tagged. Pushes to main run check.yml instead. Nothing runs it
+# on a schedule: the chat job's steps take longer than its timeout on each of the three systems, so an unattended
+# full run only ends cancelled. Run some of the steps, or split the run across several by hand with the steps input.
 name: vscode
 
 on:
-  schedule:
-    # 09:13 UTC. Off the hour, when the scheduler is busiest and runs are likeliest to be dropped.
-    - cron: '13 9 * * *'
   push:
     # Try a change to this workflow on a ci/ branch first.
     branches: ['ci/**']

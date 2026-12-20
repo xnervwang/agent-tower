@@ -104,11 +104,13 @@ async function run(t) {
     const d = path.join(es.planDirFor(es.AGENTS.find((q) => q.engine === "claude")), "windows");
     try { return fs.readdirSync(d).map((n) => { try { const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return { pid: v.pid, at: v.at, folders: v.folders || [], sessions: v.sessions || [] }; } catch (_) { return {}; } }); } catch (_) { return []; }`).catch(() => []);
   const shownNowhere = (id) => until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(id) && Date.now() - r.at < 120000) ? true : null; }, 30000, 1000);
-  /* Whether window `pid`'s session list shows conversation `id`, read from session-list/windows/<pid>.json in
-     AGENT_WORK_PLAN_HOME (by default ~/.agent-work-plan). */
+  /* Whether window `pid`'s session list shows conversation `id`, read from its entry in session-list/windows/ in
+     AGENT_WORK_PLAN_HOME (by default ~/.agent-work-plan): <pid>-<machine>.json, or <pid>.json from an earlier build. */
   const listedBy = (pid, id) => until(() => call(`const fs = require("fs"), path = require("path"), os = require("os");
     const home = process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), ".agent-work-plan");
-    try { const v = JSON.parse(fs.readFileSync(path.join(home, "session-list", "windows", arg.pid + ".json"), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
+    const d = path.join(home, "session-list", "windows");
+    try { const n = fs.readdirSync(d).find((x) => x === arg.pid + ".json" || (x.startsWith(arg.pid + "-") && x.endsWith(".json")));
+      const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
   /* The processes whose command line names B's folder but not the run's user data folder: a command line that brought B
      forward without --user-data-dir starts another VS Code on that folder, with the default user data folder. On Linux
      each comes with its parent, its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */

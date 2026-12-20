@@ -607,7 +607,7 @@ async function run(t) {
         const ledNow = await until(async () => { const l = await docsLabel(); return l && /Night lead/.test(l) && !/not open/.test(l) ? l : null; }, 30000);
         check(!!ledNow, "Docs pass's plan bar now names Night lead, open in a window", ledNow || await docsLabel());
         await picture('sv11-moved-plan-bar', { features: ['supervisor transfer', 'plan bar', 'supervisor label'],
-          expect: `The "${docsTitle}" chat tab. Right above the message box, the plan bar: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small compass and "Supervisor: Night lead", without "not open", followed by an arrow. No "Release lead" anywhere in the bar. No error notice.` });
+          expect: `The "${docsTitle}" chat tab. Right above the message box, the plan bar: a list icon, "Plan", a bubble with a play mark and "1" for the row being worked on, and at the right end a small orange compass and "Supervisor: Night lead" in orange on a faint orange capsule (Night lead is a Claude Code conversation), without "not open", followed by an arrow. No "Release lead" anywhere in the bar. No error notice.` });
         /* The Supervisor panel, with Night lead chosen in its Supervisor box: Docs pass ticked, its lead. */
         await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
         const panel = await until(async () => {

@@ -29,7 +29,7 @@
  *   personalization(o)       <CODEX_HOME>/AGENTS.md and whether AGENTS.override.md overrides it, and Codex's memories:
  *                            the memories feature (experimentalFeature/list, with no thread as Codex's page lists it) and
  *                            config.toml's memories table, read with Codex's page's defaults; saveInstructions writes
- *                            AGENTS.md, setMemories writes the two
+ *                            AGENTS.md (through it, when it is a symbolic link), setMemories writes the two
  *                            switches as that page does, resetMemories sends memory/reset
  *   configFile(o)            <CODEX_HOME>/config.toml, which { create: true } makes empty when it is not there, as
  *                            Codex's "Open config.toml" does before it opens the file, with the configWarning
@@ -298,14 +298,33 @@ function memoryConfigOf(config) {
 
 const readOr = (file, fallback) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { if (e && e.code === 'ENOENT') return fallback; throw e; } };
 
-/* Written beside `file` and put in its place, with Windows' brief refusals of the rename tried again; a copy that could
-   not be put in place is removed. */
+/* The file a write to `file` lands in: `file` itself, or, when it is a symbolic link, the file its links lead to, which
+   need not be there yet. A file renamed onto the link would take the link's place, and the file it pointed to (often
+   one the user keeps in a repository) would no longer be the one Codex reads. */
+const MAX_LINKS = 40;
+function writeTarget(file) {
+  let at = file;
+  for (let hops = 0; hops <= MAX_LINKS; hops++) {
+    let st;
+    try { st = fs.lstatSync(at); } catch (e) { if (e && e.code === 'ENOENT') return at; throw e; }
+    if (!st.isSymbolicLink()) return at;
+    at = path.resolve(path.dirname(at), fs.readlinkSync(at));
+  }
+  throw new Error(`${file} leads through more than ${MAX_LINKS} symbolic links`);
+}
+
+/* Written beside the file `file` leads to (writeTarget) and put in its place, keeping that file's permissions, with
+   Windows' brief refusals of the rename tried again; a copy that could not be put in place is removed. */
 function writeAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, text);
+  const into = writeTarget(file);
+  fs.mkdirSync(path.dirname(into), { recursive: true });
+  let mode = null;
+  try { mode = fs.statSync(into).mode & 0o777; } catch (_) { mode = null; }
+  const tmp = `${into}.${process.pid}.${Date.now()}.tmp`;
   try {
-    replaceFile.renameSync(tmp, file);
+    fs.writeFileSync(tmp, text);
+    if (mode !== null) fs.chmodSync(tmp, mode);
+    replaceFile.renameSync(tmp, into);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* not there */ }
     throw e;

@@ -299,8 +299,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
 
     /* The trust in the hooks. */
     const first = await engine.pluginHooks();
-    const stale = await engine.trustPluginHooks({ shown: first.review.slice(1) });
-    const trusted = await engine.trustPluginHooks({ shown: first.review });
+    const stale = await engine.trustPluginHooks({ shown: first.review.slice(1), source: tree });
+    const trusted = await engine.trustPluginHooks({ shown: first.review, source: tree });
     const after = await engine.pluginHooks();
     eq([first.total, first.review.map((h) => h.trustStatus), first.review.map((h) => h.key.split(':').slice(2).join(':')), stale.changed, stale.trusted,
       trusted.trusted, after.review.length],
@@ -312,7 +312,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const modified = await engine.pluginHooks();
     eq([(await engine.pluginStatus({ source: changed })).installed.why, modified.review.map((h) => h.trustStatus)], ['current', ['modified', 'modified', 'modified']],
       'installed again, it is current, and its hooks want the user\'s trust again');
-    await engine.trustPluginHooks({ shown: modified.review });
+    await engine.trustPluginHooks({ shown: modified.review, source: changed });
 
     /* Loading it or not. */
     await engine.setPluginLoaded({ enabled: false });
@@ -455,7 +455,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       env: process.env, agentTowerHome: a2 });
     try {
       await plain.installPlugin({ source: tree, python: plugin.SHIPPED_PYTHON });
-      await plain.trustPluginHooks({ shown: (await plain.pluginHooks()).review });
+      await plain.trustPluginHooks({ shown: (await plain.pluginHooks()).review, source: tree });
       let said = '';
       try { await stubborn.uninstallPlugin({ source: tree }); } catch (e) { said = e.message; }
       if (/still holds the trust given to its hooks/.test(said)) ok('what Codex keeps after the removal is read back and reported');

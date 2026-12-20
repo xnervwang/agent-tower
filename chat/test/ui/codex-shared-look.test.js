@@ -76,7 +76,7 @@ test('an image a reply\'s page cannot show says why, and a reply\'s buttons show
 
 test('the messages sent while a turn runs wait at the end of the log, Codex\'s own queue as queued boxes with Steer among their buttons', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /const row = el\('div', 'msg user queued-msg'\);/);
+  assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/);
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
   assert.match(paint, /act\('steer', 'arrow-up', W\.steer, /, 'Steer stays, Codex\'s own');
   assert.match(PAGE, /const rows = \[\.\.\.heldRows\(h\), \.\.\.\(h\.queued \|\| \[\]\)\.map\(queuedBox\)\];/);

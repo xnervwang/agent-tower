@@ -60,6 +60,29 @@ module.exports = async ({ eq, tmp, root }) => {
       'a file cut short reads as empty, and forget() deletes a conversation\'s file');
   }
 
+  /* ---------- a file of a newer format, as a later build would write it ---------- */
+  {
+    const dir = path.join(tmp('figures-newer'), RF.DIR);
+    const store = RF.create({ dir });
+    const S = ID(7);
+    fs.mkdirSync(dir, { recursive: true });
+    const body = JSON.stringify({ v: 2, replies: [[ID(71), 100, 1000, 0.5, 0.1]], times: [[ID(71), 1797000000000]], more: 'what the later build keeps besides' });
+    const file = store.fileOf(S);
+    fs.writeFileSync(file, body);
+    eq([...store.of([S]).entries()], [[ID(71), { contextUsed: 100, contextWindow: 1000, costUsd: 0.5, turnCostUsd: 0.1, at: 1797000000000 }]],
+      'a newer file is read, not taken as empty');
+    store.keep(ID(8), { id: ID(81), costUsd: 1 });
+    eq([store.keep(S, { id: ID(72), costUsd: 1 }), store.copy(ID(8), S, new Map([[ID(81), ID(73)]]), new Map([[ID(73), 1797000000001]])), fs.readFileSync(file, 'utf8')],
+      [false, false, body], 'keeping a reply in it, or copying replies into it, writes nothing: it is left byte for byte');
+    eq([store.copy(S, ID(9), new Map([[ID(71), ID(91)]])), RF.read(store.fileOf(ID(9))).map((r) => r[0])], [true, [ID(91)]], 'a copy of its conversation reads it as a file of its own');
+    const old = Date.now() / 1000 - 1000;
+    fs.utimesSync(file, old, old);
+    RF.keep(dir, ID(10), { id: ID(101), costUsd: 1 }, { maxFiles: 1 });
+    eq([fs.existsSync(file), fs.readFileSync(file, 'utf8') === body], [true, true], 'a new file past the most files does not delete it, though it changed longest ago');
+    store.forget(S);
+    eq([fs.existsSync(file), store.measure(S)], [true, null], 'nor does forget(), and the confirmation counts nothing for it');
+  }
+
   /* ---------- the replay ---------- */
   const tdir = tmp('figures-replay');
   let at = Date.parse('2026-12-14T10:00:00.000Z');

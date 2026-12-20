@@ -588,7 +588,11 @@ function start(context, log, gate, channel, core) {
     log });
   /* The plugin's message_conversation calls, for Agent Tower's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
-  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
+  /* A Claude Code conversation this window does not run, in a terminal or as a claude --bg session, is confirmed from
+     its transcript (src/host/messages.js). */
+  const claudeAgent = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log,
+    transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: claudeAgent.home(process.env, os.homedir()) } }) });
   subs.push(messageChecks);
   const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
@@ -1446,6 +1450,7 @@ function start(context, log, gate, channel, core) {
     /* The conversation's gate for the turns Agent Tower starts in it, while a page of it is open here. */
     if ((conv.engine || 'opencode') === 'opencode') { const turns = idleTurns.open(conv); panel.onDidDispose(() => turns.release()); }
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
+    for (const wake of [...pageWaiters]) wake(chat);
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
     if (offOutside) panel.onDidDispose(() => offOutside());
@@ -1770,6 +1775,20 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat pages here that show conversation `id`. */
   const pagesOf = (id) => [...chats].filter((c) => !c.disposed && c.conversation && c.conversation.id === id);
+  /* A page of conversation `id` once it has said it is ready: one there now, or the first made within `ms`; null when
+     none is. For a word to the page of a conversation just started (codex-cmds.js tellPage). */
+  const pageWaiters = new Set();
+  function readyPageOf(id, ms) {
+    const ready = (c) => c.whenReady(ms).then((ok) => (ok && !c.disposed ? c : null));
+    const now = pagesOf(id)[0];
+    if (now) return ready(now);
+    return new Promise((resolve) => {
+      const done = (c) => { clearTimeout(timer); pageWaiters.delete(wake); resolve(c); };
+      const wake = (c) => { if (c && !c.disposed && c.conversation && c.conversation.id === id) ready(c).then(done); };
+      const timer = setTimeout(() => done(null), ms);
+      pageWaiters.add(wake);
+    });
+  }
   /* The chat page a command of the page's right-click menu acts on. `ctx` is the page's data-vscode-context (chat.js
      menuContext), which names the conversation, with `webview`, the view type VS Code adds of the webview the menu was
      opened in: of the pages here that show the conversation, a tab's or the sidebar's as that names, and then the one
@@ -3160,6 +3179,8 @@ function start(context, log, gate, channel, core) {
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
+    /* The home page's Sketch editor loads its files from the chat pages' folder, as their pages do. */
+    chatUri: context.extensionUri,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
@@ -3174,6 +3195,9 @@ function start(context, log, gate, channel, core) {
     return e ? newEnginePick.programHere(e) : null;
   };
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,
+    /* A word to the page of a conversation just started, once it is ready: the pictures its first message could not
+       take (startInSidebar). */
+    tellPage: (id, msg) => readyPageOf(id, 15000).then((c) => { if (c) c.post(msg); return !!c; }),
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
     engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
@@ -4433,7 +4457,7 @@ function start(context, log, gate, channel, core) {
         dropped: (ids) => { viewRecord.drop(ids); bookmarkStore.drop(ids); },
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
-          madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
+          madeRequest: (id, kind, text, details, ctx) => messageChecks.madeRequest(id, kind, text, details, ctx),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
         /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel

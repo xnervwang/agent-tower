@@ -15,9 +15,12 @@ const path = require('path');
 const { createOpenCodeStore, COMMANDS } = require('../../src/host/opencode-store');
 
 /* A VS Code whose quick picks take the next of `picks` (a function of the items, giving the item, or { item, button },
-   or null), whose input boxes and modals take the next of `inputs` and `modals`. */
-function fakeVscode({ picks = [], inputs = [], modals = [], quick = [] } = {}) {
-  const shown = { picks: [], inputs: [], modals: [], opened: [], written: [] };
+   or null), whose input boxes and modals take the next of `inputs` and `modals`. As in VS Code, a quick pick's hide()
+   only asks for it to be hidden: its onDidHide comes a moment later, once the window has hidden it. `shown.order` is
+   the order of the hides and the calls that open a file. The first `refocus` editors shown lose the focus right after
+   they get it, as when the window puts it back on the page that had it before the pick. */
+function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus = 0 } = {}) {
+  const shown = { picks: [], inputs: [], modals: [], opened: [], shows: [], written: [], order: [] };
   const Uri = {
     file: (p) => ({ scheme: 'file', fsPath: p, path: p, with(o) { return { ...this, ...o }; } }),
   };
@@ -26,22 +29,28 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [] } = {}) {
     ThemeIcon: class { constructor(id) { this.id = id; } },
     QuickPickItemKind: { Separator: -1 },
     workspace: {
-      fs: { stat: async (u) => { if (!fs.existsSync(u.fsPath)) throw new Error('ENOENT'); return {}; }, writeFile: async (u) => { shown.written.push(u.fsPath); } },
-      openTextDocument: async (u) => ({ uri: u }),
+      fs: {
+        stat: async (u) => { shown.order.push('stat'); if (!fs.existsSync(u.fsPath)) throw new Error('ENOENT'); return {}; },
+        writeFile: async (u) => { shown.written.push(u.fsPath); },
+      },
+      openTextDocument: async (u) => { shown.order.push('openTextDocument'); return { uri: u }; },
     },
     window: {
+      activeTextEditor: undefined,
       createQuickPick() {
         const h = { accept: [], button: [], hide: [] };
+        let hidden = false;
+        const hideNow = () => { if (hidden) return; hidden = true; shown.order.push('hidden'); h.hide.forEach((f) => f()); };
         const q = {
           items: [], selectedItems: [], title: '', placeholder: '',
           onDidAccept: (f) => h.accept.push(f), onDidTriggerItemButton: (f) => h.button.push(f), onDidHide: (f) => h.hide.push(f),
-          hide: () => h.hide.forEach((f) => f()), dispose() {},
+          hide: () => { shown.order.push('hide'); setImmediate(hideNow); }, dispose() {},
           show() {
             shown.picks.push({ title: q.title, placeholder: q.placeholder, items: q.items.map((i) => ({ ...i })) });
             const next = picks.shift();
             setImmediate(() => {
               const r = next ? next(q.items) : null;
-              if (!r) { q.hide(); return; }
+              if (!r) { hideNow(); return; }
               if (r.button) { h.button.forEach((f) => f({ item: r.item, button: r.button })); return; }
               q.selectedItems = [r]; h.accept.forEach((f) => f());
             });
@@ -57,7 +66,14 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [] } = {}) {
         return v;
       },
       showWarningMessage: async (text, o, ...buttons) => { shown.modals.push({ text, detail: o && o.detail, buttons }); return modals.shift(); },
-      showTextDocument: async (doc) => { shown.opened.push(doc.uri); },
+      async showTextDocument(doc, options = {}) {
+        shown.order.push('showTextDocument');
+        shown.opened.push(doc.uri);
+        shown.shows.push({ ...options });
+        const editor = { document: doc, viewColumn: options.viewColumn || 2 };
+        vscode.window.activeTextEditor = refocus > 0 ? (refocus--, undefined) : editor;
+        return editor;
+      },
     },
   };
   return { vscode, shown };
@@ -161,4 +177,37 @@ test('/instructions: the folder\'s CLAUDE.md when OpenCode reads it in place of 
   assert.deepEqual(shown.opened.at(-1), { ...shown.opened.at(-1), scheme: 'untitled', fsPath: globalFile });
   assert.equal(fs.existsSync(globalFile), false);
   assert.deepEqual(shown.written, [], 'nothing is written before the user saves');
+});
+
+/* An instructions file in a folder of its own, and a backend that lists it as the folder's one. */
+function oneInstructionsFile(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-store-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const claude = path.join(dir, 'CLAUDE.md');
+  fs.writeFileSync(claude, 'x');
+  return { dir, claude, backend: backendOf({ instructions: { folders: [{ file: claude, exists: true, standsIn: true }], global: null, claude: true } }) };
+}
+
+test('/instructions opens the file picked only once the pick is hidden, and the editor takes the focus', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown } = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir }).run('instructions');
+  const at = (what) => shown.order.indexOf(what);
+  assert.ok(at('hidden') >= 0, `the pick is hidden: ${shown.order.join(' ')}`);
+  for (const call of ['stat', 'openTextDocument', 'showTextDocument']) {
+    assert.ok(at(call) > at('hidden'), `${call} comes after the pick is hidden, when the focus it had is back on the page: ${shown.order.join(' ')}`);
+  }
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude], 'shown once');
+  assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'the editor takes the focus');
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude);
+});
+
+test('/instructions shows the file again, in the same column, when the focus went back to the page as it opened', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown } = fakeVscode({ picks: [named('CLAUDE.md')], refocus: 1 });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir }).run('instructions');
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], 'shown a second time');
+  assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+  assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'taking the focus each time');
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the file has the focus');
 });

@@ -81,6 +81,18 @@ var agentTowerPlanBar = (function () {
   /* The supervisor label's fill: a faint grey, so that the capsule shows on the bar but catches the eye less than
      the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
+  /* A label that opens its lead is drawn in the colour of the lead's kind of conversation, as Agent Tower's icon
+     (images/icon.svg) gives them: Claude Code orange, Codex green, OpenCode blue. A lead of any other source is drawn in
+     Claude Code's. The words and compass take the colour itself; the fill and the edge are that colour faded, by the
+     percentages in LEAD_MIX, light themes a step stronger, and the fill stronger again under the pointer. */
+  var LEAD_COLOR = { 'claude-code': '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
+  var LEAD_MIX = { dark: { fill: 16, hover: 26, edge: 45 }, light: { fill: 12, hover: 20, edge: 55 } };
+  var leadKind = function (sourceId) {
+    var s = String(sourceId || '');
+    if (s === 'opencode-plus') return 'opencode';
+    return Object.prototype.hasOwnProperty.call(LEAD_COLOR, s) ? s : 'claude-code';
+  };
+  var mixVars = function (m) { return '--apb-lead-fill:' + m.fill + '%;--apb-lead-hover:' + m.hover + '%;--apb-lead-edge:' + m.edge + '%'; };
   /* The narrowest the label's text may get, in ems of its font: room for an ellipsis and about two Chinese characters
      or four Latin letters. */
   var READABLE = 3;
@@ -217,6 +229,13 @@ var agentTowerPlanBar = (function () {
     + '.apb-sup[data-fit=icon]{padding:0 calc(5px - var(--apb-edge))}'
     + '.apb-sup[data-fit=none]{display:none}'
     + '.apb-sup[role=button]:hover .apb-text{text-decoration:underline}'
+    + '.apb-sup[data-lead]{--apb-lead:' + LEAD_COLOR['claude-code'] + ';' + mixVars(LEAD_MIX.dark) + ';color:var(--apb-lead);'
+    + 'background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-fill), transparent);'
+    + 'box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--apb-lead) var(--apb-lead-edge), transparent)}'
+    + 'body.vscode-light .apb-sup[data-lead],body.vscode-high-contrast-light .apb-sup[data-lead]{' + mixVars(LEAD_MIX.light) + '}'
+    + '.apb-sup[data-lead=codex]{--apb-lead:' + LEAD_COLOR.codex + '}.apb-sup[data-lead=opencode]{--apb-lead:' + LEAD_COLOR.opencode + '}'
+    + '.apb-sup[data-lead] .apb-icon{color:inherit}'
+    + '.apb-sup[data-lead][role=button]:hover{background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-hover), transparent)}'
     + '.apb-sup[role=button]:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
     + '.apb-chev{display:flex;flex:none;color:' + MUTED + '}'
     + '[' + MARK + ']:hover .apb-chev{color:var(--vscode-foreground, #ccc)}'
@@ -583,6 +602,7 @@ var agentTowerPlanBar = (function () {
         var target = m.supervisor.target, self = m.supervisor.self, go = null;
         if (target && typeof o.onSupervisor === 'function') {
           sp.setAttribute('aria-label', SAY[langOf(lang)].open(target.title));
+          sp.setAttribute('data-lead', leadKind(target.sourceId));
           go = function () { var t = target; call(function () { o.onSupervisor({ sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }); }); };
         } else if (self && typeof o.onManaged === 'function') {
           sp.setAttribute('aria-label', SAY[langOf(lang)].choose);
@@ -719,7 +739,7 @@ var agentTowerPlanBar = (function () {
   }
 
   return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET,
-    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
+    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();
 if (typeof module === 'object' && module) module['exports'] = agentTowerPlanBar;

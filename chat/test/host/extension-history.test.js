@@ -139,7 +139,8 @@ test('Session History shows the sidebar with the list at its top, also with no c
     assert.ok(view.webview.html.includes(sidebarMod.EMPTY), 'with no conversation in it');
     assert.match(view.webview.html, /<script src="[^"]*media\/history-list\.js"><\/script>/, 'its empty page has the list');
     assert.match(view.webview.html, /window\.ChatVsCodeApi = \(\) => vscode;/, 'and shares the VS Code API with it');
-    assert.deepStrictEqual(view.webview.options.localResourceRoots.map((u) => u.path), [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'src/page')]);
+    assert.deepStrictEqual(view.webview.options.localResourceRoots.map((u) => u.path), [path.posix.join(ROOT, 'media'), path.posix.join(ROOT, '..', 'src/page'),
+      path.posix.join(ROOT, '..', 'node_modules/polygon-clipping/dist')], 'and the Sketch editor\'s library, the rest of its files in media');
     view.fromPage({ type: 'historyReady' });
     await until(() => view.webview.posted.some((m) => m.type === 'historyShow'));
     assert.deepStrictEqual(view.webview.posted.filter((m) => m.type === 'historyShow'), [{ type: 'historyShow', at: 'top', toggle: true }], 'the list opens at the top, and the button pressed again closes it');

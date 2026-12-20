@@ -79,10 +79,15 @@ test('musl is detected from Node\'s report: its header has no glibcVersionRuntim
   assert.equal(dl.isMusl(null), false);
 });
 
-test('the executable is <root>/opencode/2.4.1/opencode, opencode.exe on Windows', () => {
-  assert.equal(dl.home('/r'), path.join('/r', 'opencode', '2.4.1'));
-  assert.equal(dl.executable('/r', 'linux'), path.join('/r', 'opencode', '2.4.1', 'opencode'));
-  assert.equal(dl.executable('/r', 'win32'), path.join('/r', 'opencode', '2.4.1', 'opencode.exe'));
+test('each platform and processor has a folder of its own, <root>/opencode/2.4.1-<platform>-<arch>[-musl], with opencode.exe on Windows', () => {
+  assert.equal(dl.home('/r', 'linux', 'x64', false), path.join('/r', 'opencode', '2.4.1-linux-x64'));
+  assert.equal(dl.home('/r', 'linux', 'arm64', true), path.join('/r', 'opencode', '2.4.1-linux-arm64-musl'));
+  assert.equal(dl.home('/r', 'darwin', 'arm64', true), path.join('/r', 'opencode', '2.4.1-darwin-arm64'), 'musl names only a Linux');
+  assert.equal(dl.executable('/r', 'linux', 'x64', false), path.join('/r', 'opencode', '2.4.1-linux-x64', 'opencode'));
+  assert.equal(dl.executable('/r', 'win32', 'arm64'), path.join('/r', 'opencode', '2.4.1-win32-arm64', 'opencode.exe'));
+  assert.equal(dl.namesBuild(dl.executable('/r', 'linux', 'x64', false)), true);
+  assert.equal(dl.namesBuild(path.join('/r', 'opencode', '2.4.1', 'opencode')), false, 'the folder earlier builds unpacked into names no machine');
+  assert.equal(dl.namesBuild(dl.oldExecutable('/h', 'linux')), false, 'nor does OpenCode Agent Plus\'s');
 });
 
 test('findOpenCode tries the downloaded OpenCode last', () => {
@@ -108,12 +113,14 @@ test('findOpenCode tries the downloaded OpenCode last', () => {
 test('OpenCode Agent Plus\'s download of the same version is <home>/.opencode-agent-plus/opencode/2.4.1/opencode, and comes after this extension\'s', () => {
   assert.equal(dl.oldExecutable('/h', 'linux'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode'));
   assert.equal(dl.oldExecutable('/h', 'win32'), path.join('/h', '.opencode-agent-plus', 'opencode', '2.4.1', 'opencode.exe'));
-  assert.deepEqual(dl.executables('/h', 'linux', '/r'), [dl.executable('/r', 'linux'), dl.oldExecutable('/h', 'linux')]);
+  /* This machine's own folder, then the one earlier builds of this extension unpacked into, then OpenCode Agent Plus's. */
+  assert.deepEqual(dl.executables('/h', 'linux', '/r', {}, { arch: 'arm64', musl: false }),
+    [path.join('/r', 'opencode', '2.4.1-linux-arm64', 'opencode'), path.join('/r', 'opencode', '2.4.1', 'opencode'), dl.oldExecutable('/h', 'linux', {})]);
   /* OPENCODE_AGENT_PLUS_HOME moved all of OpenCode Agent Plus's folder, its downloads with it. */
   const env = { OPENCODE_AGENT_PLUS_HOME: '/data/ocp' };
   assert.equal(dl.oldRoot('/h', env), '/data/ocp');
   assert.equal(dl.oldExecutable('/h', 'linux', env), path.join('/data/ocp', 'opencode', '2.4.1', 'opencode'));
-  assert.deepEqual(dl.executables('/h', 'linux', '/r', env)[1], path.join('/data/ocp', 'opencode', '2.4.1', 'opencode'));
+  assert.deepEqual(dl.executables('/h', 'linux', '/r', env)[2], path.join('/data/ocp', 'opencode', '2.4.1', 'opencode'));
   assert.equal(dl.oldRoot('/h', { OPENCODE_AGENT_PLUS_HOME: '' }), path.join('/h', '.opencode-agent-plus'), 'an empty variable is not set');
 });
 
@@ -132,6 +139,21 @@ test('findOpenCode uses OpenCode Agent Plus\'s download where this extension has
   /* By default the old one is looked for in the home folder given. */
   const d = findOpenCode({ env: { PATH: '' }, home, platform: 'linux', arch: 'x64', isExecutable: (p) => p === theirs, readVersion: version });
   assert.equal(d.path, theirs);
+});
+
+test('on a home folder machines of two processors share, a downloaded copy in a folder that names no machine is used only where it gives its version', () => {
+  const home = '/home/u';
+  const mine = dl.executable('/data', 'linux', 'x64', false);
+  const unnamed = path.join('/data', 'opencode', '2.4.1', 'opencode');
+  const theirs = dl.oldExecutable(home, 'linux', {});
+  const runsHere = new Set([theirs]);
+  const version = (p) => (runsHere.has(p) ? { major: 2, minor: 4, patch: 1, text: '2.4.1' } : null);
+  const find = (set) => findOpenCode({ env: { PATH: '' }, home, platform: 'linux', arch: 'x64', downloaded: [mine, unnamed, theirs],
+    isExecutable: (p) => set.includes(p), readVersion: version });
+  assert.equal(find([unnamed, theirs]).path, theirs, 'a copy an earlier build put there that does not run on this processor is passed over');
+  runsHere.add(unnamed);
+  assert.equal(find([unnamed, theirs]).path, unnamed, 'and used where it runs');
+  assert.equal(find([mine, unnamed]).path, mine, 'this machine\'s own folder comes first, with or without a version');
 });
 
 test('findOpenCode\'s notFound names the download command where there is an archive for the machine', () => {
@@ -163,14 +185,14 @@ test('a download that matches is unpacked and moved into place, and the archive 
   const r = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, fetch: fakeFetch(undefined, fetched), unpack: fakeUnpack('opencode', unpacked),
     onProgress: (n, total) => progress.push([n, total]), onStep: (s) => steps.push(s) });
   assert.equal(r.ok, true, r.said);
-  assert.equal(r.path, dl.executable(root, 'linux'));
+  assert.equal(r.path, dl.executable(root, 'linux', 'x64', false));
   assert.deepEqual(fetched, [LINUX.url]);
   assert.equal(unpacked[0].opts.kind, 'tar.gz');
   assert.ok(unpacked[0].archive.endsWith('.tar.gz'), unpacked[0].archive);
   assert.deepEqual(progress, [[Math.floor(LINUX.size / 2), LINUX.size], [LINUX.size, LINUX.size]]);
   assert.deepEqual(steps, ['Unpacking']);
-  assert.deepEqual(fs.readdirSync(dl.folder(root)), ['2.4.1']);
-  assert.deepEqual(fs.readdirSync(dl.home(root)), ['opencode']);
+  assert.deepEqual(fs.readdirSync(dl.folder(root)), ['2.4.1-linux-x64']);
+  assert.deepEqual(fs.readdirSync(dl.home(root, 'linux', 'x64', false)), ['opencode']);
   if (process.platform !== 'win32') fs.accessSync(r.path, fs.constants.X_OK);
   const again = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, fetch: () => { throw new Error('not fetched again'); } });
   assert.deepEqual([again.ok, again.already], [true, true]);
@@ -227,28 +249,71 @@ test('when another window put it in place first, that copy is kept and ours is r
   const root = tmpRoot(t);
   const unpack = async (archive, dir) => {
     fs.writeFileSync(path.join(dir, 'opencode'), 'ours', { mode: 0o755 });
-    fs.mkdirSync(dl.home(root), { recursive: true });
-    fs.writeFileSync(dl.executable(root, 'linux'), 'theirs', { mode: 0o755 });
+    fs.mkdirSync(dl.home(root, 'linux', 'x64', false), { recursive: true });
+    fs.writeFileSync(dl.executable(root, 'linux', 'x64', false), 'theirs', { mode: 0o755 });
     return true;
   };
   const r = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, fetch: fakeFetch(), unpack });
   assert.deepEqual([r.ok, r.already], [true, true]);
   assert.equal(fs.readFileSync(r.path, 'utf8'), 'theirs');
-  assert.deepEqual(fs.readdirSync(dl.folder(root)), ['2.4.1']);
+  assert.deepEqual(fs.readdirSync(dl.folder(root)), ['2.4.1-linux-x64']);
 });
 
-test('the leftovers of a window closed halfway are swept, and the files of a running download are not', async (t) => {
+test('two machines of different processors sharing the home folder each download and use their own build', async (t) => {
+  const root = tmpRoot(t);
+  const fetched = [];
+  const ARM = dl.asset('linux', 'arm64', false);
+  const x = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, machine: 'linux-x64box-1', fetch: fakeFetch(undefined, fetched), unpack: fakeUnpack() });
+  const a = await dl.download({ root, platform: 'linux', arch: 'arm64', musl: false, machine: 'linux-armbox-1',
+    fetch: fakeFetch({ sha256: ARM.sha256, bytes: ARM.size }, fetched), unpack: fakeUnpack() });
+  assert.deepEqual([x.ok, a.ok, !!a.already], [true, true, false], 'the second machine does not take the first one\'s build for its own');
+  assert.deepEqual([x.path, a.path], [dl.executable(root, 'linux', 'x64', false), dl.executable(root, 'linux', 'arm64', false)]);
+  assert.deepEqual(fetched, [LINUX.url, ARM.url]);
+  assert.deepEqual(fs.readdirSync(dl.folder(root)).sort(), ['2.4.1-linux-arm64', '2.4.1-linux-x64']);
+});
+
+test('a download\'s temporary files are named for its machine, in a form the sweep of earlier builds does not take for its own', async (t) => {
+  const root = tmpRoot(t);
+  let seen = '';
+  const fetch = async (url, file, o) => { seen = path.basename(file); return fakeFetch()(url, file, o); };
+  const r = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, machine: 'linux-here_1.x', fetch, unpack: fakeUnpack() });
+  assert.equal(r.ok, true);
+  assert.match(seen, new RegExp(`^\\.2\\.4\\.1-linux-x64\\.${process.pid}\\.linux-here_1\\.x\\.[0-9a-f]{8}\\.tar\\.gz$`));
+  /* An earlier build removes .2.4.1.<pid>.… once no process here has that pid, which on another machine is any. */
+  assert.doesNotMatch(seen, /^\.2\.4\.1\.(\d+)\./);
+});
+
+test('the sweep removes this machine\'s leftovers by their process, and another machine\'s, or ones that name no machine, only once untouched for a day', async (t) => {
   const root = tmpRoot(t);
   const dir = dl.folder(root);
   fs.mkdirSync(dir, { recursive: true });
-  for (const n of ['.2.4.1.999001.aa.tar.gz', '.2.4.1.999001.aa.unpack', '.2.4.1.999002.bb.tar.gz', '.2.4.0.999001.cc.tar.gz', 'notes.txt']) {
-    if (n.endsWith('.unpack')) fs.mkdirSync(path.join(dir, n)); else fs.writeFileSync(path.join(dir, n), 'x');
-  }
-  dl.sweep(dir, (pid) => pid === 999002);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['.2.4.0.999001.cc.tar.gz', '.2.4.1.999002.bb.tar.gz', 'notes.txt']);
-  const r = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, fetch: fakeFetch(), unpack: fakeUnpack(), isAlive: () => false });
+  const HERE = 'linux-aaaaaaaa-4026531836', THERE = 'linux-bbbbbbbb-4026531836';
+  const longAgo = (Date.now() - 2 * 24 * 3600e3) / 1000;
+  const put = (n, aged = false) => {
+    const p = path.join(dir, n);
+    if (n.endsWith('.unpack')) {
+      fs.mkdirSync(p);
+      fs.writeFileSync(path.join(p, 'opencode'), 'x');
+      if (aged) fs.utimesSync(path.join(p, 'opencode'), longAgo, longAgo);
+    } else fs.writeFileSync(p, 'x');
+    if (aged) fs.utimesSync(p, longAgo, longAgo);
+    return n;
+  };
+  put(`.2.4.1-linux-x64.999001.${HERE}.aaaaaaaa.tar.gz`);
+  put(`.2.4.1-linux-x64.999001.${HERE}.aaaaaaaa.unpack`);
+  const hereLive = put(`.2.4.1-linux-x64.999002.${HERE}.bbbbbbbb.tar.gz`);
+  const there = put(`.2.4.1-linux-arm64.999001.${THERE}.cccccccc.tar.gz`);
+  put(`.2.4.1-linux-arm64.999003.${THERE}.dddddddd.unpack`, true);
+  const unnamed = put('.2.4.1.999001.eeeeeeee.tar.gz');
+  put('.2.4.1.999004.ffffffff.tar.gz', true);
+  const otherVersion = put('.2.4.0.999001.cc.tar.gz', true);
+  put('notes.txt');
+  dl.sweep(dir, (pid) => pid === 999002, { machine: HERE });
+  assert.deepEqual(fs.readdirSync(dir).sort(), [hereLive, there, unnamed, otherVersion, 'notes.txt'].sort(),
+    'this machine\'s leftovers of a gone process go, its running download stays; another machine\'s, and an earlier build\'s, which name no machine, stay until a day old');
+  const r = await dl.download({ root, platform: 'linux', arch: 'x64', musl: false, machine: HERE, fetch: fakeFetch(), unpack: fakeUnpack(), isAlive: () => false });
   assert.equal(r.ok, true);
-  assert.deepEqual(leftovers(root).sort(), ['.2.4.0.999001.cc.tar.gz'], 'the download sweeps first and leaves the leftovers of another version alone');
+  assert.deepEqual(leftovers(root).sort(), [there, unnamed, otherVersion].sort(), 'the download sweeps first, as its machine, and leaves the leftovers of another version alone');
 });
 
 test('no archive for the machine: nothing is fetched', async (t) => {

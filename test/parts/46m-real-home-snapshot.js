@@ -6,8 +6,9 @@
 /*
  * What test/check.js compares of the real home folder before and after the suite (test/lib/real-home.js snapshot() and
  * changed()), on a made-up home folder: the files of the hosts and runners running on the machine, under
- * ~/.agent-tower/run/, and the engines' state under ~/.agent-tower/engines/ are left out, since the user's own host and
- * windows go on writing them while the suite runs. A file changed, added or removed anywhere else under ~/.agent-tower
+ * ~/.agent-tower/run/, the engines' state under ~/.agent-tower/engines/, and what Python compiles beside an installed
+ * plugin's hooks (__pycache__ folders, .pyc files) are left out, since the user's own host, windows and conversations go
+ * on writing them while the suite runs. A file changed, added or removed anywhere else under ~/.agent-tower
  * is named, including in folders called run or engines deeper down, and so is a work plan plugin's entry in Claude
  * Code's settings.
  */
@@ -53,6 +54,15 @@ module.exports = async ({ eq, tmp, root }) => {
   const added = snapshot(home);
   fs.rmSync(at('runtime', 'n1'), { recursive: true, force: true });
   eq(changed(added, home), '~/.agent-tower/runtime/n1/node', 'a file removed under ~/.agent-tower outside run/: named');
+
+  const hooks = at('marketplace', 'claude', 'agent-work-plan', 'hooks');
+  put(path.join(hooks, 'peeking.py'), 'x');
+  const compiled = snapshot(home);
+  put(path.join(hooks, '__pycache__', 'peeking.cpython-37.pyc'), 'c');
+  put(path.join(hooks, 'legacy.pyc'), 'c');
+  eq(changed(compiled, home), '', 'Python\'s compiled files written beside an installed plugin\'s hooks: not named');
+  fs.writeFileSync(path.join(hooks, 'peeking.py'), 'changed');
+  eq(changed(compiled, home), '~/.agent-tower/marketplace/claude/agent-work-plan/hooks/peeking.py', 'a hook\'s source changed beside them: named');
 
   const plain = snapshot(home);
   put(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@agent-tower': true } }));

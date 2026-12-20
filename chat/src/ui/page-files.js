@@ -423,6 +423,9 @@ const STYLES = Object.freeze([
   /* Focus view's rows of the subagents that run on a Claude Code page (claude-focus-agents.js), after chat.css, whose
      rules for a row of the log and for Focus view's rows they add to, and claude-look.css, whose inks they use. */
   ['media', 'claude-focus-agents.css'],
+  /* Focus view's fold rows with their one time line (focus-folds.js), after chat.css, whose rules for a row's time line
+     and for Focus view's rows they add to. */
+  ['media', 'focus-folds.css'],
   /* The steps a subagent takes, drawn under the row of the call that started it on a Claude Code page, after
      claude-running-rows.css, whose row it adds to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
@@ -501,6 +504,9 @@ const SCRIPTS = Object.freeze([
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
   ['media', 'claude-signs.js'],
+  /* The list of your messages that /rewind opens (window.RewindList), after claude-signs.js, whose cross its dialog
+     draws, and before claude-extras.js, so that it can take the list as it starts. */
+  ['media', 'rewind-list.js'],
   ['media', 'claude-extras.js'],
   /* What a Claude Code page shows over its message box of the sign-in command, the usage windows and a fallback model,
      after claude-extras.js, whose resetText it reads. */
@@ -572,6 +578,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
+  /* Focus view's folds of a turn's thinking with its calls (window.FocusFolds), after focus-view.js, whose words it
+     uses, and before chat.js. */
+  ['media', 'focus-folds.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
   /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as

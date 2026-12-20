@@ -327,3 +327,116 @@ test('outside Custom, a switch only Claude Code conversations have says once tha
   assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });
+
+test('two windows whose token modes differ: the one whose mode was taken up last decides whether Claude Code loads the plugin, and the other leaves settings.json alone', async () => {
+  const home = tmp(), config = tmp(), bin = tmp();
+  const claude = fakeClaude(bin, config);
+  const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
+  const toggles = () => calls().filter((c) => / (disable|enable) /.test(` ${c} `));
+  let at = 1000;
+  const windowOf = (mode, logs) => {
+    const { vscode, control } = fake.create();
+    control.state.config['agentTower.tokenMode'] = mode;
+    const plan = createClaudeWorkPlan({ vscode, storage: tmp(), find: PY, claude, env: { ...process.env, CLAUDE_CONFIG_DIR: config }, home, now: () => at,
+      log: (l) => logs.push(l), zone: () => 'America/Los_Angeles' });
+    return { control, plan };
+  };
+  /* A window that keeps Interface features, as one whose editor lost its connection keeps the settings it had... */
+  const staleLogs = [];
+  const stale = windowOf('interface', staleLogs);
+  await stale.plan.start();
+  assert.deepEqual(toggles(), [`plugin disable ${cw.REF}`]);
+  /* ...and one opened later, after the user picked All features. */
+  at = 2000;
+  const fresh = windowOf('all', []);
+  await fresh.plan.start();
+  assert.deepEqual(toggles(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
+  for (let i = 0; i < 5; i++) { await stale.plan.sync(); await fresh.plan.sync(); }
+  assert.deepEqual(toggles().length, 2, 'passes in both windows run claude plugin disable and enable no more');
+  assert.equal(cw.enabledIn(config, cw.REF), true);
+  assert.equal(staleLogs.filter((l) => l.includes('leaves Claude Code\'s settings as they are')).length, 1, `said once: ${staleLogs.join('\n')}`);
+  /* The user then picks Interface features in the window that kept it: its choice is the latest now. */
+  at = 3000;
+  stale.control.setConfig('agentTower.tokenMode', 'essential');
+  at = 4000;
+  stale.control.setConfig('agentTower.tokenMode', 'interface');
+  assert.ok(await until(() => toggles().length === 3), toggles().join('\n'));
+  for (let i = 0; i < 5; i++) { await fresh.plan.sync(); await stale.plan.sync(); }
+  assert.deepEqual(toggles().slice(2), [`plugin disable ${cw.REF}`], 'the other window does not load it again');
+  assert.equal(cw.enabledIn(config, cw.REF), false);
+  assert.deepEqual([cw.loadingChoice({ home, config }).mode, cw.loadingChoice({ home, config }).at, cw.loadingChoice({ home, config }).how], ['interface', 4000, 'changed']);
+  stale.plan.dispose();
+  fresh.plan.dispose();
+});
+
+/* A process that stands for the extension host of a window running an earlier build; stop() resolves once it has
+   exited and been collected. */
+function idle() {
+  const p = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e9)'], { stdio: 'ignore' });
+  const done = new Promise((resolve) => { p.once('exit', () => resolve()); });
+  return { pid: p.pid, stop: () => { if (p.exitCode === null && p.signalCode === null) p.kill(); return done; } };
+}
+/* One window of this build in token mode `mode`, sharing Claude Code's folder `config`, and `older()`, a pass of a
+   window of a build that keeps no record of the choice and has the other mode. */
+function beside(mode, { shared }) {
+  const home = tmp(), config = tmp(), bin = tmp();
+  const claude = fakeClaude(bin, config);
+  const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
+  const toggles = () => calls().filter((c) => / (disable|enable) /.test(` ${c} `));
+  const logs = [];
+  const { vscode, control } = fake.create();
+  control.state.config['agentTower.tokenMode'] = mode;
+  const plan = createClaudeWorkPlan({ vscode, storage: tmp(), find: PY, claude, env: { ...process.env, CLAUDE_CONFIG_DIR: config }, home, shared,
+    log: (l) => logs.push(l), zone: () => 'America/Los_Angeles' });
+  const older = () => cw.follow({ unload: mode !== 'interface', claude, config });
+  return { config, control, plan, toggles, logs, older };
+}
+
+test('a window whose token mode a window of an earlier build undoes twice leaves Claude Code\'s settings, tells the user once which window it is, and follows again once that window has gone', async (t) => {
+  const shared = tmp();
+  const old = idle();
+  t.after(old.stop);
+  fs.mkdirSync(path.join(shared, 'supervisors', 'windows'), { recursive: true });
+  fs.writeFileSync(path.join(shared, 'supervisors', 'windows', `${old.pid}.json`), JSON.stringify({ at: Date.now(), pid: old.pid, name: 'old-project', folders: [], sessions: [] }));
+  const w = beside('interface', { shared });
+  await w.plan.start();
+  for (let i = 0; i < 5; i++) { await w.older(); await w.plan.sync(); }
+  assert.deepEqual(w.toggles(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
+  assert.equal(cw.enabledIn(w.config, cw.REF), true);
+  const notices = w.control.state.said.filter((s) => s.message.includes('work plan plugin was turned back'));
+  assert.equal(notices.length, 1, w.control.state.said.map((s) => s.message).join('\n'));
+  assert.match(notices[0].message, /Claude Code's work plan plugin was turned back on twice after this window turned it off for the token mode Interface features\. The window of old-project runs an earlier version of Agent Tower, which does not leave this to the window whose token mode was chosen last\. So this window now leaves Claude Code's settings as they are; reload or close that window, and this one follows its token mode again once it has gone\./);
+  assert.deepEqual(notices[0].buttons, ['OK']);
+  assert.equal(w.logs.filter((l) => l.includes('leaves them as they are until')).length, 1, w.logs.join('\n'));
+  await old.stop();
+  await w.plan.sync();
+  assert.deepEqual(w.toggles().slice(4), [`plugin disable ${cw.REF}`]);
+  assert.ok(w.logs.some((l) => l.includes('following the token mode (Interface features) again, as the windows that changed it back have gone')), w.logs.join('\n'));
+  w.plan.dispose();
+});
+
+test('when no window can be named, a window whose token mode is undone twice says so and follows again once the user changes the mode in it', async () => {
+  const w = beside('all', { shared: tmp() });
+  await w.plan.start();
+  for (let i = 0; i < 5; i++) { await w.older(); await w.plan.sync(); }
+  assert.deepEqual(w.toggles(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`]);
+  const notices = w.control.state.said.filter((s) => s.message.includes('work plan plugin was turned back'));
+  assert.equal(notices.length, 1, w.control.state.said.map((s) => s.message).join('\n'));
+  assert.match(notices[0].message, /Claude Code's work plan plugin was turned back off twice after this window turned it on for the token mode All features, most likely by a window that runs an earlier version of Agent Tower\. So this window now leaves Claude Code's settings as they are; reload or close that window, then change the token mode here, and this one follows it again\./);
+  w.control.setConfig('agentTower.tokenMode', 'essential');
+  assert.ok(await until(() => w.toggles().length === 6), w.toggles().join('\n'));
+  assert.equal(w.toggles()[5], `plugin enable ${cw.REF}`);
+  assert.ok(w.logs.some((l) => l.includes('again, as it was changed in this window')), w.logs.join('\n'));
+  w.plan.dispose();
+});
+
+test('what this window has Claude Code do itself, as the Install command does, never counts as its change undone', async () => {
+  const w = beside('interface', { shared: tmp() });
+  await w.plan.start();
+  for (let i = 0; i < 3; i++) assert.equal((await w.plan.load()).ok, true);
+  await w.plan.sync();
+  assert.deepEqual(w.toggles(), [`plugin disable ${cw.REF}`, ...Array(3).fill([`plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`]).flat()]);
+  assert.equal(cw.enabledIn(w.config, cw.REF), false);
+  assert.equal(w.control.state.said.filter((s) => s.message.includes('work plan plugin was turned back')).length, 0);
+  w.plan.dispose();
+});

@@ -2605,7 +2605,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await patch('s-all', { state: 'prompt', activity: 'waiting' });
     check(await noToast('Waits with notifications off', 6000), 'and a conversation starting to wait is not announced');
     check(!!await until(async () => (await bell()) === 2, 10000, 300), 'but it is counted', await bell());
-    await look('notify-settings', { expect: 'The Conversations entry of Agent Tower in the status bar reads 2 conversations need you in the bar\'s own colours, and no notification is on screen.' },
+    await look('notify-settings', { expect: 'The Conversations entry of Agent Tower in the status bar reads 2 conversations need you, its icon and words in blue with no background behind it, as while any conversation needs you, and no notification is on screen.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentTower.notifications.enabled', true);
     await settle();
@@ -2725,7 +2725,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }, 10000, 300);
     check(!!off, 'with agentTower.conversationsView off, the Conversations and Answer views go', off);
     check((await bell()) === 1, 'while the status bar entry still counts the conversation waiting', await entry('conversations'));
-    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you in the bar\'s own colours and the token mode entry All.' },
+    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you, its icon and words in blue with no background behind it, and the token mode entry All.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentTower.conversationsView', true);
     await showConversations();
@@ -3613,7 +3613,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const tips = [];
     for (const act of ['pin', 'rename', 'archive']) tips.push(await tipOf(SLT.quiet, act));
     check(sameList(tips, ['Pin', 'Rename', 'Archive']), 'resting the pointer on a row\'s button shows what the button does, not the conversation\'s details', tips);
-    await look('sessions-button-tip', { pointer: true, expect: 'The row Nothing going on with its buttons showing at the right, the pointer on the archive button, and a small box under that button that says Archive and nothing else.' }, sidebarBox());
+    await look('sessions-button-tip', { pointer: true, expect: 'The row Nothing going on with its buttons showing at the right, the pointer on the archive button, and a small box under that button, or above it since the row is at the bottom of the list, that says Archive and nothing else.' }, sidebarBox());
     await page.mouse.move(5, 5);
     await slRowLoc(SLT.quiet).click({ button: 'right' });
     await slMenu();
@@ -4386,7 +4386,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   });
 
   /* A conversation its agent still runs with no tab open (a Session's `live`), as the conversation host keeps one whose
-     tab closed during a turn: not in Recently closed, a stripe of its own, half as tall as the others in a blue halfway
+     tab closed during a turn: not in Recently closed, a stripe of its own, a full-height outline in a blue halfway
      between the blue of an open row and the grey of a closed one, the dot of its turn, and its tab opens here again from
      its row. It ends as it began, open in a tab and in front. */
   await step('sessions-live', async () => {
@@ -4401,20 +4401,23 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const mine = rows && slFind(rows, SLT.quiet, 'ungrouped');
     check(!!mine && mine.dot === 'green' && !mine.dim, 'a conversation its agent still runs is not in Recently closed once its tab closes: its row has the stripe of one running with no tab open, the green dot of its turn, and is not dimmed',
       rows ? rows.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
-    /* The three stripes as drawn over the list: this row's, whose bar is its ::before, and probes of the open and the
-       closed one, each in a box as tall as a row. */
+    /* The stripes as drawn over the list: this row's, whose colour is its outline, and probes of the open, the
+       elsewhere and the closed one, each in a box as tall as a row. */
     const colours = async () => sl.evaluate((t) => {
       const row = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((r) => r.querySelector('.sl-title').textContent === t);
       const stripe = row && row.querySelector('.sl-stripe');
-      const bar = stripe && getComputedStyle(stripe, '::before');
+      const cs = stripe && getComputedStyle(stripe);
       const probe = (cls) => {
         const box = document.createElement('div'), s = document.createElement('span');
         box.style.cssText = 'position: fixed; left: -100px; top: 0; display: flex; align-items: center; height: 28px';
         s.className = `sl-stripe ${cls}`; box.appendChild(s); document.body.appendChild(box);
-        const c = { colour: getComputedStyle(s).backgroundColor, height: s.getBoundingClientRect().height }; box.remove(); return c;
+        const r = s.getBoundingClientRect(), g = getComputedStyle(s);
+        const c = { colour: g.backgroundColor, height: r.height, width: r.width, border: parseFloat(g.borderTopWidth) }; box.remove(); return c;
       };
-      return { live: bar && bar.backgroundColor, liveBar: bar ? parseFloat(bar.height) : 0, liveBox: stripe ? stripe.getBoundingClientRect().height : 0,
-        title: stripe && stripe.title, here: probe('s-here'), closed: probe('s-closed'), body: getComputedStyle(document.body).backgroundColor };
+      const r = stripe ? stripe.getBoundingClientRect() : null;
+      return { live: cs && cs.borderTopColor, liveFill: cs && cs.backgroundColor, liveBorder: cs ? parseFloat(cs.borderTopWidth) : 0,
+        liveHeight: r ? r.height : 0, liveWidth: r ? r.width : 0, liveBefore: stripe ? getComputedStyle(stripe, '::before').content : null,
+        title: stripe && stripe.title, here: probe('s-here'), elsewhere: probe('s-elsewhere'), closed: probe('s-closed'), body: getComputedStyle(document.body).backgroundColor };
     }, SLT.quiet);
     const judge = (which, c) => {
       const body = rgbaOf(c.body);
@@ -4422,11 +4425,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const [live, here, closed] = [over(c.live), over(c.here.colour), over(c.closed.colour)];
       const far = (a, b) => (a && b ? Math.round(Math.hypot(...a.map((v, i) => v - b[i]))) : 0);
       const said = { live: rgbOf(live), here: rgbOf(here), closed: rgbOf(closed), fromHere: far(live, here), fromClosed: far(live, closed), contrast: live && body ? contrast(live, body) : null,
-        bar: c.liveBar, box: c.liveBox, hereHeight: c.here.height, closedHeight: c.closed.height };
+        fill: c.liveFill, border: c.liveBorder, height: c.liveHeight, width: c.liveWidth, before: c.liveBefore,
+        here: c.here, elsewhere: c.elsewhere, closedHeight: c.closed.height };
       check(!!live && far(live, here) >= 40 && far(live, closed) >= 40 && live[2] - live[0] >= 30 && said.contrast >= 2,
         `${which}: the stripe is bluer than the grey of a closed row and plainly apart from the solid blue of an open one, and stands out from the list`, said);
-      check(c.here.height >= 14 && c.closed.height === c.here.height && c.liveBox === c.here.height && c.liveBar >= 6 && c.liveBar <= c.here.height * 0.6,
-        `${which}: its bar is about half as tall as the stripes of an open and a closed row, so it is told from the solid blue by its height too, in the middle of a box as tall as theirs, where its hover is`, said);
+      const fill = rgbaOf(c.liveFill);
+      check(c.here.height >= 14 && c.closed.height === c.here.height && c.liveHeight === c.here.height && c.liveWidth === c.here.width
+        && (!fill || fill[3] === 0) && c.liveBorder === c.elsewhere.border && c.liveBorder > 0 && (c.liveBefore === 'none' || c.liveBefore === 'normal'),
+        `${which}: its stripe is as tall and as wide as an open row's, hollow, with an outline as thick as a row open somewhere else`, said);
     };
     let c = await colours();
     check(c.title === 'Running in the background, no tab open', 'its stripe\'s hover says it runs in the background with no tab open', c.title);
@@ -4435,8 +4441,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const h = await sl.locator('.sl-section[data-key="ungrouped"] > .sl-head').boundingBox().catch(() => null);
       return h ? { x: h.x, y: h.y - 4, width: h.width, height: h.height + 8 * 29 + 8 } : sidebarBox();
     };
-    const short = 'a short solid bar about half as tall as the stripes of the other rows, centred where theirs are';
-    await look('sessions-live', { expect: `A close view of the UNGROUPED band and the rows under it, in a dark theme. ${SLT.quiet} is among the first rows, its title not dimmed, with a green dot on its logo and at its start ${short}, of a muted blue: plainly bluer than grey, and plainly duller than the deep blue stripe of a conversation open in this window where one is in view. At a glance it is told from that full-height solid stripe by its height alone. It is not outlined like the stripes of Open in another window and OpenCode in a terminal.` },
+    const short = 'a hollow stripe, only an outline with nothing filled inside, as tall and as wide as the stripes of the other rows and in line with them';
+    await look('sessions-live', { expect: `A close view of the UNGROUPED band and the rows under it, in a dark theme. ${SLT.quiet} is among the first rows, its title not dimmed, with a green dot on its logo and at its start ${short}, of a muted blue: plainly bluer than grey, and plainly duller than the deep blue stripe of a conversation open in this window where one is in view. It is outlined like the stripes of Open in another window and OpenCode in a terminal, in a paler, greyer blue than theirs, and not cut at its top or bottom.` },
       await box());
     await slTheme(THEMES.light);
     c = await colours();
@@ -4454,10 +4460,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-live-hc-light', { expect: `The same close view in a high contrast light theme, on white: ${SLT.quiet} has ${short}, of a muted blue, plainly visible, and told at a glance from the full-height dark blue stripe of a conversation open in this window where one is in view, and from the full-height grey stripes of closed rows.` },
       await box());
     await slTheme(THEMES.dark);
-    /* Pinned while it runs with no tab open, its row keeps the short bar and has the pin at its end as well. */
+    /* Pinned while it runs with no tab open, its row keeps its stripe and has the pin at its end as well. */
     await slAct(SLT.quiet, 'pin', 'ungrouped');
     const pinnedLive = await slWait((r) => { const x = slFind(r, SLT.quiet, 'ungrouped'); return !!x && x.stripe === 'live' && x.pinned && !slFind(r, SLT.quiet, 'closed'); });
-    check(!!pinnedLive, 'pinned while its agent runs it with no tab open, its row keeps the short bar and has the purple pin, still out of Recently closed',
+    check(!!pinnedLive, 'pinned while its agent runs it with no tab open, its row keeps its stripe and has the purple pin, still out of Recently closed',
       pinnedLive ? pinnedLive.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
     await slAct(SLT.quiet, 'unpin', 'ungrouped');
     /* Once the agent keeps it idle, it counts as closed from when its tab closed: in Recently closed, the grey stripe on
@@ -5115,7 +5121,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     /* The Output view keeps its last line in view, and in a short window that is all that shows under the editor. */
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('show-status', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the Agent Tower version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list; the first few of them may be scrolled above the picture.' },
+    await look('show-status', { expect: 'The Output panel, maximized, with Agent Tower chosen. What it shows is what Show Status wrote: first the Agent Tower version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list, then lines starting Claude Code: and Codex: from the chat pages\' engines, among them the Codex work plan\'s and its plans folder; the first lines may be scrolled above the picture, so that only the later ones show.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
@@ -6497,7 +6503,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const beside = await press();
       check(beside === 'agentTower.chat.focusInput', `beside the stand-in of the Claude Code extension, ${KEY} in an editor is still Agent Tower's: it runs agentTower.chat.focusInput, not claude-vscode.focus`,
         { beside, all: invoked().slice(-5) });
-      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification.` });
+      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification, but for one saying Codex is not installed: the side bar\'s new chat page in front is a Codex one, and this machine has no codex program.` });
     } finally {
       if (listedIds().includes(CLAUDE)) {
         const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });

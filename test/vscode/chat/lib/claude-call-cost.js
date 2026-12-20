@@ -121,7 +121,7 @@ function mustWrap(v) {
   return !!v && v.oneLine > v.room + NEAR;
 }
 
-/* The reply's line: the figures under the turn's last row of text. */
+/* The reply's line: the figures over the turn's last row of text. */
 function readReply() {
   const metas = [...document.querySelectorAll('#log .meta.with-figures')];
   const m = metas[metas.length - 1];
@@ -236,7 +236,7 @@ async function run(t) {
       }
       await sizeTo(WIDTHS[0]);
       const opts = { features: ['claude-call-cost'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left: the rows "Read ${path.basename(READ.file)}", "Edit ${editName}" with its diff and "Write ${writeName}" with its lines, with no line of times over any of them, as the Claude Code panel's new look draws a call; under the reply "${END}" a small monospace line with its time and "ctx 0%". No word is cut at the page's right edge.` };
+        expect: `A Claude Code conversation in a ${label} theme, its page about ${WIDTHS[0]} pixels wide on the left: the rows "Read ${path.basename(READ.file)}", "Edit ${editName}" with its diff and "Write ${writeName}" with its lines, with no line of times over any of them, as the Claude Code panel's new look draws a call; over the reply "${END}" a small monospace line of its own with its time and "ctx 0%". No word is cut at the page's right edge.` };
       if (label === 'dark') await shot('claude-call-cost-01-dark', opts);
       else if (label === 'light') await shot('claude-call-cost-02-light', opts);
       else await shot('claude-call-cost-03-high-contrast', opts);
