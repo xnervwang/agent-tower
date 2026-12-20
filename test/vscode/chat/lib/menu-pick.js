@@ -9,21 +9,19 @@
  * 100ms after it draws them (src/vs/base/browser/ui/menu/menu.ts, runOnceToEnableMouseUp), so that letting go of the
  * right button that opened it picks nothing; a click before then is lost and the menu stays open. The menu closes as
  * it starts to run the item (contextMenuHandler.ts hides it from the action runner's onWillRun), so the click is made
- * again, at most `tries` times, while the menu is still drawn half a second after the last one. Resolves
- * to true once the menu is gone after a click, false when the item was not there to click or the menu stayed open;
- * a click that took more than one try is said in the log, with the try that took it.
+ * again, at most `tries` times, while the item is still drawn half a second after the last one. The item itself is
+ * what is watched: VS Code draws an editor's context menu in a shadow root, which a locator reaches and
+ * document.querySelectorAll does not. Resolves to true once the item is gone after a click, false when it was not
+ * there to click or stayed drawn; a click that took more than one try is said in the log, with the try that took it.
  */
 const { until } = require('./window');
 
-/* Whether a menu of VS Code's is drawn over the window. */
-const menuUp = (page) => page.evaluate(() => [...document.querySelectorAll('.context-view .monaco-menu')].some((e) => e.getClientRects().length > 0))
-  .catch(() => false);
-
 async function pickMenuItem(page, item, { tries = 5, what = '' } = {}) {
+  const shown = () => item.isVisible().catch(() => false);
   for (let i = 0; i < tries; i++) {
-    if (!(await item.isVisible().catch(() => false))) return i > 0 && !(await menuUp(page));
+    if (!(await shown())) return i > 0;
     await item.click({ timeout: 2000 }).catch(() => {});
-    if (await until(async () => !(await menuUp(page)) || null, 500, 25)) {
+    if (await until(async () => !(await shown()) || null, 500, 25)) {
       if (i) console.log(`  note  the menu took the click on ${what ? `"${what}"` : 'its item'} at try ${i + 1}`);
       return true;
     }
@@ -31,4 +29,4 @@ async function pickMenuItem(page, item, { tries = 5, what = '' } = {}) {
   return false;
 }
 
-module.exports = { pickMenuItem, menuUp };
+module.exports = { pickMenuItem };
