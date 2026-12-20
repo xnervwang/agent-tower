@@ -50,7 +50,7 @@ function shared(common, eq, tmp) {
   fs.writeFileSync(planFile, JSON.stringify({ kind: 'agent-tower-full-plan', segments: [
     { name: 'chat-01', runner: 'chat', pattern: '^(a|b)$', args: [] }, { name: 'restricted', runner: 'chat', pattern: '', args: ['--restricted'] },
     { name: 'core', runner: 'core', pattern: '', args: [] }] }));
-  const ws = (argv, runner) => { try { const r = common.withSegment(argv, runner); return [r.argv, r.segment && r.segment.pattern]; } catch (e) { return e.message; } };
+  const ws = (argv, runner, env = {}) => { try { const r = common.withSegment(argv, runner, env); return [r.argv, r.segment && r.segment.pattern]; } catch (e) { return e.message; } };
   eq([ws(['x.vsix', '--plan-file', planFile, '--segment', 'restricted', '--local'], 'chat'), ws(['--segment', 'chat-01', '--plan-file', planFile], 'chat'), ws(['--local'], 'chat')],
     [[['x.vsix', '--local', '--restricted'], ''], [[], '^(a|b)$'], [['--local'], null]],
     'withSegment() puts a segment\'s options in the place of --plan-file and --segment, and gives its pattern');
@@ -58,6 +58,17 @@ function shared(common, eq, tmp) {
     ws(['--plan-file', path.join(dir, 'a', 'step-times.json'), '--segment', 'core'], 'core')];
   eq(errs.map((e) => typeof e === 'string' && /(give both|has no segment "none"|of the core window test, not of the chat one|is not a plan)/.test(e)), [true, true, true, true],
     'and says what is wrong with a command line that names a segment without its plan, one the plan does not have, one of the other window test, or a file that is no plan');
+  const beside = (e, word) => typeof e === 'string' && e.includes(word) && /not the steps the run takes/.test(e);
+  eq([beside(ws(['--plan-file', planFile, '--segment', 'chat-01'], 'chat', { AGENT_TOWER_CHAT_UI_STEPS: '^a$' }), 'AGENT_TOWER_CHAT_UI_STEPS'),
+    beside(ws(['--plan-file', planFile, '--segment', 'core'], 'core', { AGENT_TOWER_UI_STEPS: '^x$' }), 'AGENT_TOWER_UI_STEPS'),
+    beside(ws(['--plan-file', planFile, '--segment', 'chat-01', '--restricted'], 'chat'), '--restricted'),
+    beside(ws(['--steward', '--plan-file', planFile, '--segment', 'restricted'], 'chat'), '--steward')],
+  [true, true, true, true],
+  'a segment refuses a step filter of its own window test set beside it, and a run option of the chat window test it does not bring itself: the command line would name one set of steps and the run take another');
+  eq([ws(['--plan-file', planFile, '--segment', 'chat-01'], 'chat', { AGENT_TOWER_CHAT_UI_STEPS: '', AGENT_TOWER_UI_STEPS: '^x$' }),
+    ws(['--restricted', '--plan-file', planFile, '--segment', 'restricted'], 'chat'), ws(['--restricted'], 'chat', { AGENT_TOWER_CHAT_UI_STEPS: '^a$' })],
+  [[[], '^(a|b)$'], [['--restricted'], ''], [['--restricted'], null]],
+  'an empty filter, the other window test\'s filter, the segment\'s own option, and a filter with no segment are taken as before');
 }
 
 function coreSplit(core, common, eq, tmp) {
@@ -117,6 +128,10 @@ function coreRun({ eq, tmp, root, core, common }) {
   const bad = go('--plan-file', planFile, '--segment', 'chat-01');
   eq([bad.status, /test\/vscode\/run\.js: segment chat-01 of .* is one of the chat window test, not of the core one/.test(bad.stderr)], [2, true],
     'and refuses, in one line with exit status 2, a segment of the chat window test');
+  const both = cp.spawnSync(process.execPath, [run, '--plan', '--shard', '1/1', '--plan-file', planFile, '--segment', 'core-02'],
+    { encoding: 'utf8', env: { ...env, AGENT_TOWER_UI_STEPS: '^alone$' }, timeout: 60000 });
+  eq([both.status, /^test\/vscode\/run\.js: .*AGENT_TOWER_UI_STEPS.*not the steps the run takes/m.test(both.stderr)], [2, true],
+    'and one with AGENT_TOWER_UI_STEPS set beside it');
 }
 
 function uiRecords({ eq, root }) {

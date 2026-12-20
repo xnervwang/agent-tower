@@ -173,6 +173,11 @@ function commandLine({ eq, tmp, root }) {
   eq([one.status, [...line].sort()], [0, ['new-conversation', ...chat.steps].sort()], 'chat/run.js --plan-file --segment takes the segment\'s steps and the base step');
   const own = cp.spawnSync(process.execPath, [chatRun, '--plan', '--shard', '1/1', '--plan-file', planFile, '--segment', 'restricted'], { encoding: 'utf8', env, timeout: 120000 });
   eq([own.status, /^1 shard of the restricted run, one step, which the first shard takes$/m.test(own.stdout)], [0, true], 'and a segment of a run of its own option runs with that option');
+  const both = cp.spawnSync(process.execPath, [chatRun, '--plan', '--shard', '1/1', '--plan-file', planFile, '--segment', chat.name],
+    { encoding: 'utf8', env: { ...env, AGENT_TOWER_CHAT_UI_STEPS: `^${chat.steps[0]}$` }, timeout: 120000 });
+  const other = cp.spawnSync(process.execPath, [chatRun, '--plan', '--shard', '1/1', '--restricted', '--plan-file', planFile, '--segment', chat.name], { encoding: 'utf8', env, timeout: 120000 });
+  eq([both.status, /AGENT_TOWER_CHAT_UI_STEPS.*not the steps the run takes/.test(both.stderr), other.status, /--restricted.*not the steps the run takes/.test(other.stderr)], [2, true, 2, true],
+    'and refuses, with exit status 2, a segment with AGENT_TOWER_CHAT_UI_STEPS set beside it or with a run option the segment does not bring');
   const reruns = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'reruns.js'));
   eq(reruns.argsFor(['--plan-file', planFile, '--segment', 'x', '--restricted'], { out: 'o', vsix: 'v', exe: '' }), ['--restricted', '--out', 'o', '--vsix', 'v', '--reruns', '0'],
     'a step run alone after the summary takes the segment\'s options, and not the segment');

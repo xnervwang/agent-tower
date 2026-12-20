@@ -190,17 +190,34 @@ function segmentOf(file, name, runner) {
   return { name, pattern: String(s.pattern || ''), args: Array.isArray(s.args) ? s.args.map(String) : [] };
 }
 
+/* The step filter each window test reads from the environment, and the chat window test's options that make a run of
+   their own. A segment sets the filter itself and brings such an option itself, so either one given beside it would
+   name, on the command line, steps the run does not take. */
+const STEPS_VAR = { chat: 'AGENT_TOWER_CHAT_UI_STEPS', core: 'AGENT_TOWER_UI_STEPS' };
+const OWN_RUN = { chat: ['--restricted', '--steward', '--title-order'], core: [] };
+
 /**
  * `argv` with --plan-file <file> --segment <name> put in the place of the segment's options, and the segment, or null
- * when `argv` names none. Both or neither must be there.
+ * when `argv` names none. Both or neither must be there, and neither the step filter of `runner` in `env` nor a run
+ * option the segment does not bring is taken beside them.
  */
-function withSegment(argv, runner) {
+function withSegment(argv, runner, env = process.env) {
   const at = (k) => argv.indexOf(k);
   const fileAt = at('--plan-file'), nameAt = at('--segment');
   if (fileAt < 0 && nameAt < 0) return { argv: [...argv], segment: null };
   if (fileAt < 0 || nameAt < 0 || !argv[fileAt + 1] || !argv[nameAt + 1]) throw new Error('--segment <name> takes its plan from --plan-file <file>: give both');
   const segment = segmentOf(argv[fileAt + 1], argv[nameAt + 1], runner);
   const rest = argv.filter((_, i) => i !== fileAt && i !== fileAt + 1 && i !== nameAt && i !== nameAt + 1);
+  const name = STEPS_VAR[runner];
+  if (name && env[name]) {
+    throw new Error(`--segment ${segment.name} sets ${name} itself, and ${name} is set beside it: that filter would be read from the command line `
+      + `as this run's, not the steps the run takes. Unset it, or give the steps in ${name} without --segment`);
+  }
+  const own = (OWN_RUN[runner] || []).find((o) => rest.includes(o) && !segment.args.includes(o));
+  if (own) {
+    throw new Error(`--segment ${segment.name} does not bring ${own}, and ${own} is given beside it: that option would be read from the command line `
+      + `as this run's, not the steps the run takes. Drop it, or name the segment of the plan that runs with it`);
+  }
   return { argv: [...rest, ...segment.args.filter((a) => !rest.includes(a))], segment };
 }
 
