@@ -148,7 +148,9 @@ function projectName(cwd) {
 /*
  * The project folders of the projects folder `root`, as readdirSync gives them: { dirs: [name], view(platform) }, the
  * names of its folders and links in the order read, and view() those names folded for `platform`, { list: [{ name,
- * key }], byKey: Map of folded name to [name] }. Every lookup of a transcript and every open conversation of a listing
+ * key }], byKey: Map of folded name to [name], byBase: Map of a folded name to the [name] of each project folder whose
+ * folded name is it followed by WORKTREES_NAME and more, at, the position of each name in `list` }. Every lookup of a
+ * transcript and every open conversation of a listing
  * asks for them, and the folder holds thousands, so they are kept per root and read again only once the folder's
  * modification time is another, as a project folder added or removed changes it. A reading made less than MTIME_SLACK_MS
  * after that time is not kept for the next ask: a file system that keeps whole seconds would not change the time for a
@@ -156,6 +158,8 @@ function projectName(cwd) {
  */
 const MTIME_SLACK_MS = 2000;
 const ROOTS_KEPT = 16;
+/* What Claude Code puts between a folder's project name and the name of a worktree it made in that folder. */
+const WORKTREES_NAME = '--claude-worktrees-';
 const rootsSeen = new Map();
 function rootFolders(root) {
   let st;
@@ -170,9 +174,15 @@ function rootFolders(root) {
     const k = fold('A', platform);
     if (!views.has(k)) {
       const list = dirs.map((name) => ({ name, key: fold(name, platform) }));
-      const byKey = new Map();
-      for (const e of list) { if (byKey.has(e.key)) byKey.get(e.key).push(e.name); else byKey.set(e.key, [e.name]); }
-      views.set(k, { list, byKey });
+      const byKey = new Map(), byBase = new Map(), at = new Map();
+      const add = (m, key, name) => { if (m.has(key)) m.get(key).push(name); else m.set(key, [name]); };
+      list.forEach((e, i) => {
+        at.set(e.name, i);
+        add(byKey, e.key, e.name);
+        /* A worktree's own worktrees have the name of each folder above them in theirs. */
+        for (let j = e.key.indexOf(WORKTREES_NAME); j >= 0; j = e.key.indexOf(WORKTREES_NAME, j + 1)) add(byBase, e.key.slice(0, j), e.name);
+      });
+      views.set(k, { list, byKey, byBase, at });
     }
     return views.get(k);
   };
@@ -202,16 +212,20 @@ function aliasesOf(folder, realpath = fs.realpathSync.native || fs.realpathSync)
   return out;
 }
 
+/* `dir` as inside() compares it: normalized, without a separator at its end, folded on Windows and macOS. Two folders
+   are the same folder when their keys are equal. */
+function folderKey(dir, platform = process.platform) {
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  let s = P.normalize(String(dir));
+  if (platform === 'win32') s = s.replace(/\//g, '\\');
+  return fold(s.length > 1 ? s.replace(/[\\/]+$/, '') : s, platform);
+}
+
 /* Whether `dir` is `folder` or below it, by name; case-insensitive on Windows and macOS. */
 function inside(dir, folder, platform = process.platform) {
   if (!dir || !folder) return false;
   const P = platform === 'win32' ? path.win32 : path.posix;
-  const norm = (p) => {
-    let s = P.normalize(String(p));
-    if (platform === 'win32') s = s.replace(/\//g, '\\');
-    return fold(s.length > 1 ? s.replace(/[\\/]+$/, '') : s, platform);
-  };
-  const d = norm(dir), f = norm(folder);
+  const d = folderKey(dir, platform), f = folderKey(folder, platform);
   return d === f || d.startsWith(f.endsWith(P.sep) ? f : f + P.sep);
 }
 
@@ -224,12 +238,12 @@ function inside(dir, folder, platform = process.platform) {
  * folder whose name starts with the cut name and a dash is taken, and the transcripts' own folder tells them apart
  * (`cut` true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its name is from.
  */
-const WORKTREES_NAME = '--claude-worktrees-';
 function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
   const root = projectsDir(env);
   const r = rootFolders(root);
   if (!r) return [];
-  const entries = r.view(platform).list;
+  const v = r.view(platform);
+  const entries = v.list;
   const out = [];
   /* The folders taken so far, by name: a home's .claude folder holds thousands of projects below it. */
   const taken = new Set();
@@ -237,10 +251,13 @@ function folderProjects(folder, { env = process.env, platform = process.platform
     const name = fold(projectName(form), platform);
     if (!name || /^-+$/.test(name)) continue;
     const head = name.slice(0, NAME_MAX);
-    for (const e of entries) {
+    const cut = name.length > NAME_MAX;
+    /* The folder's own project and its worktrees' are looked up by name, in the order read; a cut name and the folders
+       below are matched against every name. */
+    const named = cut || below ? null : [...(v.byKey.get(name) || []), ...(v.byBase.get(name) || [])].sort((a, b) => v.at.get(a) - v.at.get(b));
+    for (const e of named ? named.map((n) => entries[v.at.get(n)]) : entries) {
       if (taken.has(e.name)) continue;
       const n = e.key;
-      const cut = name.length > NAME_MAX;
       const match = cut ? n.startsWith(head + '-') : n === name || n.startsWith(name + (below ? '-' : WORKTREES_NAME));
       if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form, ...(cut ? { cut: true } : {}) }); }
     }
@@ -928,6 +945,11 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false,
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
     for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
   }
+  return recentOf(out, { limit, keep });
+}
+/* recentTranscripts() of the transcripts `out`, [{ id, file, mtimeMs, size }] of every project folder, as read
+   elsewhere (transcript-index.js). */
+function recentOf(out, { limit = 200, keep = () => false } = {}) {
   /* A conversation with copies in several project folders is listed from its live one (liveCopy). */
   const byId = new Map();
   for (const t of out) { if (byId.has(t.id)) byId.get(t.id).push(t.file); else byId.set(t.id, [t.file]); }
@@ -1538,7 +1560,8 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 /* Whether process `pid` runs (EPERM: it runs as another user). */
 const isAlive = processAlive;
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, folderKey, aliasesOf, transcriptOf, transcriptCopies,
+  rootFolders, recentOf, WORKTREES_NAME,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
   summarize, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,

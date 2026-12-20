@@ -19,7 +19,10 @@
  * window reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
- * whose list could not be read keeps its previous list, and the list says so above its rows; nothing of a source
+ * whose list could not be read in time keeps its previous list, the rows of the pages that did come in place of
+ * theirs; the list says so above its rows only once MISSES_SHOWN readings in a row have missed and those rows were read
+ * STALE_SHOWN_MS ago or longer, and logs each miss. A source that has not answered a reading is not asked again until
+ * RELIST_MS after it was asked, and an answer that comes after its time is taken when it comes. Nothing of a source
  * whose list is not complete is archived or deleted on its own.
  *
  * Temporary conversations (docs/protocol.md, Temporary conversations) are kept in the same store and left out of every
@@ -76,6 +79,13 @@ const MAX_SESSIONS = 20000;
 const PAGE_MS = 10000;
 const ACTION_MS = 60000;
 const RELIST_MS = 60000;
+/* How many readings of a source in a row may miss PAGE_MS, and how long ago the rows its list shows may have been read,
+   before the list says above them that the source did not list its conversations in time (listOne). One miss is
+   common and says nothing about the source: a conversation host that has just started reads the list of every window
+   that asks, one after another, each for the first time, and the last ones wait past PAGE_MS while the next reading
+   of each comes in time. */
+const MISSES_SHOWN = 3;
+const STALE_SHOWN_MS = 3 * 60e3;
 /* How long the conversation in front stays there before it counts as seen. */
 const SEEN_AFTER_MS = 1500;
 /* A refresh still reading its sources after this long shows the rows read so far, and again as each of the others is
@@ -454,31 +464,83 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* ── reading the sources ── */
+  /* `ms` as the log says how long ago: seconds under a minute, else whole minutes. */
+  const agoText = (ms) => { const sec = Math.max(0, Math.floor(ms / 1000)); return sec < 60 ? `${sec} second${sec === 1 ? '' : 's'}` : `${Math.floor(sec / 60)} minute${Math.floor(sec / 60) === 1 ? '' : 's'}`; };
+  /*
+   * Reads source `e`'s list into its state: { sessions, problem, complete, at, dirty, misses, since, waiting, late,
+   * seq, readSeq }. `at` is when a reading last came in time, `since` when the rows it shows were read (when its first
+   * reading began, before one came), `misses` how many readings in a row did not. `waiting` is the ask of a reading
+   * that missed and has not answered yet, { seq, at, where }: the source is not asked again until relistMs after it, and
+   * an answer of one page it gives later is kept as `late`, with that reading's `seq`, for the next reading to take in
+   * place of asking, unless a reading made after it has come in time since (`readSeq`). Both are for the folders the
+   * window had then (`where`): once it has others, the source is asked for those at once. `dirty` stays set while the
+   * source is not asked.
+   */
   async function listOne(e) {
     const fn = gated(e.source, 'sessions', 'listSessions');
     if (!fn) return;
-    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true };
+    const st = lists.get(e.id) || { sessions: [], problem: '', complete: false, at: 0, dirty: true, misses: 0, since: 0, waiting: null, late: null, seq: 0, readSeq: 0 };
     lists.set(e.id, st);
-    st.dirty = false;
+    const where = folders(), whereKey = JSON.stringify(where);
+    const late = st.late && st.late.seq > st.readSeq && st.late.where === whereKey ? st.late : null;
+    st.late = null;
+    if (!late && st.waiting && st.waiting.where === whereKey && now() - st.waiting.at < relistMs) return;
+    /* An ask covers what changed before it; a late answer does not, so a change since stays to be read. */
+    if (!late) st.dirty = false;
+    const seq = ++st.seq;
+    if (!st.since) st.since = now();
     const out = [];
     let cursor = null, pages = 0, problem = '';
     while (out.length < MAX_SESSIONS) {
-      let answer;
-      try { answer = await settle(fn({ folders: folders(), cursor, limit: PAGE }), pageMs, null); } catch (_) { answer = null; }
+      let answer = null;
+      if (!cursor && late) answer = late.answer;
+      else {
+        let asked = null;
+        try { asked = Promise.resolve(fn({ folders: where, cursor, limit: PAGE })); } catch (_) { asked = null; }
+        answer = asked ? await settle(asked, pageMs, null) : null;
+        if (!cursor && asked && !Array.isArray(sources.get(answer, 'sessions'))) awaitLate(e, st, seq, asked, whereKey);
+      }
       const list = sources.get(answer, 'sessions');
       if (!Array.isArray(list)) { problem = `${sources.labelOf(e.source)} did not list its conversations in time`; break; }
+      if (!cursor) st.waiting = null;
       for (const raw of list) { const s = sessionOf(raw); if (s) out.push(s); if (out.length >= MAX_SESSIONS) break; }
       const next = sources.get(answer, 'cursor');
       cursor = typeof next === 'string' && next ? next : null;
       pages++;
       if (!cursor || pages >= 1000) break;
     }
-    if (problem && out.length === 0 && st.sessions.length) { st.problem = problem; st.complete = false; return; }
+    if (problem) {
+      st.misses++;
+      st.complete = false;
+      if (out.length) { const got = new Set(out.map((x) => x.sessionId)); st.sessions = out.concat(st.sessions.filter((x) => !got.has(x.sessionId))); }
+      const age = now() - st.since;
+      st.problem = st.misses >= MISSES_SHOWN && age >= STALE_SHOWN_MS ? problem : '';
+      say(`session list: ${sources.labelOf(e.source)} did not answer within ${pageMs} ms (${st.misses} in a row); the ${st.sessions.length} rows it shows were read ${agoText(age)} ago`
+        + (st.problem ? ', which the list now says above them' : ''));
+      return;
+    }
     st.sessions = out;
-    st.problem = problem;
-    st.complete = !problem;
+    st.problem = '';
+    st.complete = true;
     st.at = now();
+    st.since = st.at;
+    st.misses = 0;
+    st.readSeq = seq;
     await importOnce(e);
+  }
+  /* The ask of reading `seq` of source `e` that missed its time: while it has not answered, the source is not asked
+     again (listOne); its answer of one page, once it comes, is kept for the next reading, which is had at once. */
+  function awaitLate(e, st, seq, asked, where) {
+    const waiting = { seq, at: now(), where };
+    st.waiting = waiting;
+    asked.then((answer) => {
+      if (closed || lists.get(e.id) !== st) return;
+      if (st.waiting === waiting) st.waiting = null;
+      const list = sources.get(answer, 'sessions'), next = sources.get(answer, 'cursor');
+      if (!Array.isArray(list) || (typeof next === 'string' && next) || seq <= st.readSeq) return;
+      st.late = { seq, answer, where };
+      schedule(0);
+    }, () => { if (st.waiting === waiting) st.waiting = null; });
   }
 
   /*
@@ -2041,7 +2103,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
       /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
          panel's list says Loading sessions... until its first list arrives. */
-      loading: visible.length === 0 && entries().some((e) => !!gated(e.source, 'sessions', 'listSessions') && !(lists.get(e.id) || {}).at),
+      loading: visible.length === 0 && entries().some((e) => { const st = lists.get(e.id) || {}; return !!gated(e.source, 'sessions', 'listSessions') && !st.at && !st.problem; }),
     };
   }
 
@@ -2169,7 +2231,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
          read now, and its rows shown, rather than after it. */
       for (const e of entries()) {
         const st = lists.get(e.id);
-        if (st && st.dirty && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
+        if (st && (st.dirty || st.late) && !inFlight.has(e.id)) readOnce(e).then(() => showSoFar());
       }
       return refreshing;
     }
@@ -2180,7 +2242,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const slow = setTimeout(() => { partial = true; showSoFar(); }, PARTIAL_MS);
       try {
         /* The sources are read at once, each into its own list. */
-        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || t - st.at >= relistMs; })
+        await Promise.all(entries().filter((e) => { const st = lists.get(e.id); return relist || !st || st.dirty || !!st.late || t - st.at >= relistMs; })
           .map((e) => readOnce(e).then(() => { if (partial) showSoFar(); })));
       } finally { clearTimeout(slow); }
       for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
@@ -2394,5 +2456,5 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, MISSES_SHOWN, STALE_SHOWN_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };
