@@ -64,9 +64,14 @@ CARRIED_BY = ("Agent Tower's background process carries out such requests only w
               "chat pages; otherwise a VS Code window that shows %s carries them out, so it has to be open in a VS Code window")
 KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$")
 # OpenCode's conversations carry either of its two ids, "opencode" or the earlier "opencode-plus" (source_ids.py).
-OTHER_SOURCES = source_ids.OPENCODE_IDS + ("codex",)
+OTHER_SOURCES = source_ids.OPENCODE_IDS + ("codex", "antigravity")
+# Antigravity is not here though builds that wrote version 5 tables did not know it: they keep its keys when they write
+# the table, so "all" in a version 5 table covers its conversations.
 NEW_IN_5 = ("codex",)
-LABELS = dict({k: "OpenCode" for k in source_ids.OPENCODE_IDS}, codex="Codex", **{CLAUDE: "Claude Code"})
+LABELS = dict({k: "OpenCode" for k in source_ids.OPENCODE_IDS}, codex="Codex", antigravity="Antigravity",
+              **{CLAUDE: "Claude Code"})
+# The other agents whose session ids have a Claude Code session id's shape, so that one given bare may name theirs.
+SAME_SHAPE = ("codex", "antigravity")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 # A Claude Code session id as Claude Code's plan_agent.SESSION_ID matches it.
 CLAUDE_ID = re.compile(r"^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$")
@@ -140,21 +145,24 @@ def managed_id(x):
 
 def key_for(table, steward, given):
     """(key, why) for the conversation a supervisor named with `given`: managed_id(given), except that a bare id of a
-    Claude Code session id's shape that the table knows for `steward` only as a Codex conversation (codex:<id> on its
-    list, or among the titles or plan paths kept for it) gives that key, since Codex's thread ids have the same shape.
-    When the table knows the id both ways, `key` is "" and `why` says how to name the Codex one; otherwise `why` is ""."""
+    Claude Code session id's shape that the table knows for `steward` only as a conversation of one agent of SAME_SHAPE
+    (codex:<id> or antigravity:<id> on its list, or among the titles or plan paths kept for it) gives that key, since
+    Codex's thread ids and Antigravity's session ids have the same shape. When the table knows the id more than one way,
+    `key` is "" and `why` says how to name each of the other agents' ones; otherwise `why` is ""."""
     key = managed_id(given)
     if not key or is_other(key) or ":" in given:
         return key, ""
-    codex = "codex:" + key
     t = (table or {}).get(_k(steward)) or {}
     def known(k):
         return k in t.get("manages", []) or k in (t.get("names") or {}) or k in (t.get("paths") or {})
-    if not known(codex):
+    others = [k for k in ("%s:%s" % (source, key) for source in SAME_SHAPE) if known(k)]
+    if not others:
         return key, ""
-    if known(key):
-        return "", "%s is on your list both as a Claude Code conversation and as %s; name the Codex one %s" % (given, codex, codex)
-    return codex, ""
+    ways = (["a Claude Code conversation"] if known(key) else []) + others
+    if len(ways) == 1:
+        return others[0], ""
+    said = "both as %s and as %s" % tuple(ways) if len(ways) == 2 else "as %s and as %s" % (", as ".join(ways[:-1]), ways[-1])
+    return "", "%s is on your list %s; name %s" % (given, said, " and ".join("the %s one %s" % (label_of(k), k) for k in others))
 
 
 def file_name(key):

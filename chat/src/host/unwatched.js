@@ -125,7 +125,7 @@ const watchedOf = (s) => s.activity === 'background' || (Array.isArray(s.backgro
  * deps:
  *   dir()           the plans folder, which holds each conversation's <id>.steward.json
  *   planDir(id)     optional: the folder of that conversation's own plan, its agent's (dir() otherwise)
- *   engineOf(id)    optional: 'opencode', 'claude' or 'codex'
+ *   engineOf(id)    optional: 'opencode', 'claude', 'codex' or 'antigravity'
  *   sourceOf(id)    optional: the source id Agent Tower lists it under, for the notice (this extension's otherwise)
  *   store()         the folder of the records, in this extension's global storage
  *   ids()           the conversations this window shows

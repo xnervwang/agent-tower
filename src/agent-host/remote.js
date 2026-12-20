@@ -121,7 +121,12 @@ function statusLine(text) {
 /* The engines that run in the conversation host; the others run in the window. On Windows the programs of Claude Code
    and Codex are often a .cmd, which the runner, starting no shell, could not start: each engine starts the program
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
-const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
+/* The calls an engine's view of the host leaves out, by engine: what src/engines/index.js answers for OpenCode alone
+   (its program, its MCP servers, its folders and credentials), which would reach OpenCode in the host under the other
+   engine's name. */
+const OPENCODE_ONLY = Object.freeze(['bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore', 'info', 'restart']);
+const LEFT_OUT = Object.freeze({ antigravity: OPENCODE_ONLY });
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
   'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
@@ -1209,7 +1214,8 @@ function connectHost(options = {}) {
     return v;
   }
 
-  /* The host's engine `eid` as an Engine of src/engines/contract.js, for the window's router. */
+  /* The host's engine `eid` as an Engine of src/engines/contract.js, for the window's router, without the calls
+     LEFT_OUT names for it. */
   backend.engineView = (eid) => {
     const caps = () => (meta.caps && meta.caps[eid]) || {};
     const own = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => (r.engine || meta.fallback) === eid);
@@ -1251,6 +1257,7 @@ function connectHost(options = {}) {
       dispose: async () => {},
     };
     for (const name of CALLS) if (!(name in view)) view[name] = backend[name];
+    for (const name of LEFT_OUT[eid] || []) delete view[name];
     view.canTemporary = () => caps().canTemporary === true;
     /* The engine's own further calls and events (its remoteCalls and remoteEvents, which the host's meta lists): a call
        goes to the host, and a listener hears the host's engineEvent. */

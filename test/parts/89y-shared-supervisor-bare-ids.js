@@ -9,7 +9,8 @@
  * an id shaped like a Claude Code session id that the supervisor's list holds only as a Codex conversation is read as
  * that one's key, since Codex's thread ids have the same shape. One the list holds both ways is refused before anything
  * is written, and when the window refuses one read as a Claude Code session id because the supervisor does not manage
- * it, the line says how to name a Codex or OpenCode conversation. A small stand-in for a window answers the requests.
+ * it, the line says how to name a Codex, Antigravity or OpenCode conversation. A small stand-in for a window answers
+ * the requests.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -118,9 +119,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const stray = await relay(LEAD, [STRAY], { input: 'Hello.', answer: () => ({ outcome: 'refused', reason: NOT_MANAGED }) });
     const closed = await relay(LEAD, ['--close', STRAY], { answer: () => ({ outcome: 'refused', reason: NOT_MANAGED }) });
     const keyed = await relay(LEAD, [`codex:${STRAY}`], { input: 'Hello.', answer: () => ({ outcome: 'refused', reason: NOT_MANAGED }) });
-    const hint = `${STRAY} was read as a Claude Code session id; name a Codex conversation codex:<thread id> and an OpenCode one opencode:<session id>.`;
+    const hint = `${STRAY} was read as a Claude Code session id; name a Codex conversation codex:<thread id>, an Antigravity one antigravity:<session id> `
+      + 'and an OpenCode one opencode:<session id>.';
     eq([stray.code, to(stray), stray.out.endsWith(hint), closed.code, closed.out.endsWith(hint), keyed.code, keyed.out.includes('was read as')],
       [1, STRAY, true, 1, true, 1, false],
-      'when the window refuses a bare id read as a Claude Code session id as not one this supervisor manages, the line says how to name a Codex or OpenCode conversation; a key gets no such line');
+      'when the window refuses a bare id read as a Claude Code session id as not one this supervisor manages, the line says how to name a Codex, Antigravity or OpenCode conversation; a key gets no such line');
   }
 };

@@ -115,6 +115,8 @@ const { takePlusSettings } = require('./src/host/plus-settings');
 const { takeRenamedSettings } = require('./src/host/renamed-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
+/* The session list's source of an engine's conversations: OpenCode's is this module's own (ap.ID). */
+const agentSourceOf = (engine) => (engine && engine !== 'opencode' && newEnginePick.sourceOf(engine)) || ap.ID;
 const { createPreferredLocation } = require('./src/host/preferred-location');
 const { createFileSearch, clearOnFileChanges } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
@@ -191,7 +193,7 @@ const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host
 const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
 /* Agent names by engine id (src/engines). */
-const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* What an OpenCode or Codex page's Open in Terminal row says as the pointer rests on it: what it opens, and that it is
    not this conversation. A Codex page calls its conversation a chat, as Codex's does. */
 const TERMINAL_HOVER = Object.freeze({
@@ -201,7 +203,7 @@ const TERMINAL_HOVER = Object.freeze({
 /* VS Code's commands that put the focus in the editor group of each column. */
 const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
-const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthropic: 'Anthropic', openai: 'OpenAI', opencode: 'OpenCode', google: 'Google',
+const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthropic: 'Anthropic', openai: 'OpenAI', opencode: 'OpenCode', google: 'Google', antigravity: 'Antigravity',
   openrouter: 'OpenRouter', 'github-copilot': 'GitHub Copilot', xai: 'xAI', mistral: 'Mistral', deepseek: 'DeepSeek' });
 /* The chat pages' commands: the trust gate stands in for them until the workspace is trusted. */
 const COMMANDS = require('../package.json').contributes.commands.map((c) => c.command).filter((c) => c.startsWith(`${brand.prefix}.`));
@@ -792,7 +794,7 @@ function start(context, log, gate, channel, core) {
   /* Agent Tower feeds the plan bar on each chat page once this extension has registered with it. */
   const planBar = createPlanBar({
     on: () => vscode.workspace.getConfiguration(brand.prefix).get('planBar', true) !== false,
-    sourceOf: (id) => ({ claude: 'claude-code', codex: 'codex' })[backend ? backend.engineOf(id) : ''] || ap.ID,
+    sourceOf: (id) => agentSourceOf(backend ? backend.engineOf(id) : ''),
     run: (command, arg) => vscode.commands.executeCommand(command, arg),
     log,
   });
@@ -2121,8 +2123,7 @@ function start(context, log, gate, channel, core) {
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {
-    const e = backend.engineOf(id) || 'opencode';
-    return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
+    return AGENTS[backend.engineOf(id) || 'opencode'] || AGENTS.opencode;
   }
 
   /* The information box's rows (src/host/info-rows.js): its five, and for OpenCode the version running. */
@@ -2205,7 +2206,18 @@ function start(context, log, gate, channel, core) {
     try { e = backend.engine('codex'); } catch (_) { e = null; }
     if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Codex's account could not be read again: ${(err && err.message) || err}`));
   };
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); } });
+  /* agy started before a sign-in is started again, once no turn runs, so that the next request runs signed in; its
+     models are listed anew then, as agy offers them for the account. */
+  const antigravitySignedIn = () => {
+    let e = null;
+    try { e = backend.engine('antigravity'); } catch (_) { e = null; }
+    if (!e || typeof e.restart !== 'function') return;
+    Promise.resolve().then(() => e.restart()).then(() => backend.refreshModels('antigravity'))
+      .catch((err) => log(`Antigravity after its sign-in: ${(err && err.message) || err}`));
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => {
+    if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); else if (engineId === 'antigravity') antigravitySignedIn();
+  } });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null,
     extensionPath: context.extensionPath, log });
@@ -2634,6 +2646,8 @@ function start(context, log, gate, channel, core) {
     if (waiting) { opts.standby = true; opts.reopens = true; }
     /* `replaces`: the one that waited that this one is started in place of, whose record the engine lets go. */
     if (replaces) opts.replaces = String(replaces);
+    /* Antigravity's conversation works in the window's other folders too (agy's additionalDirectories). */
+    if (engine === 'antigravity') opts.folders = folderPaths();
     if (engine === 'codex') beforeCodex();
     /* The tab opens once the agent has made the conversation, which in a window's first one waits for the agent's
        program to start; the status bar says so meanwhile. */
@@ -2682,9 +2696,9 @@ function start(context, log, gate, channel, core) {
        VS Code writes a drive letter small and Codex gives it as the system spells it. */
     const inHere = folderTest([folder()]);
     /* OpenCode's rows come over ACP while OpenCode runs; otherwise as the conversation links read them
-       (openCodeRows), which starts no OpenCode on OpenCode 2. */
+       (openCodeRows), which starts no OpenCode on OpenCode 2. Antigravity's are left out: listing them starts agy. */
     const running = !!backend.info();
-    const [listed, own] = await Promise.all([backend.listSessions(running ? {} : { engines: ['claude', 'codex'] }),
+    const [listed, own] = await Promise.all([backend.listSessions({ engines: running ? ['claude', 'codex', 'opencode'] : ['claude', 'codex'] }),
       running ? [] : openCodeRows('the recent conversations').catch(() => [])]);
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
@@ -3586,7 +3600,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.addToGroup`, async (arg) => {
       const id = arg && typeof arg.agentTowerChatSession === 'string' && arg.agentTowerChatSession ? arg.agentTowerChatSession : conversationOf(arg);
       if (!id || !core || typeof core.addToGroup !== 'function') return false;
-      const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+      const source = agentSourceOf(engineOfId(id));
       const r = await core.addToGroup(source, id);
       if (r === 'gone') tell('This conversation is not in the Conversations list.');
       else if (r === 'archived') tell('This conversation is archived. Unarchive it to add it to a group.');
@@ -3605,7 +3619,7 @@ function start(context, log, gate, channel, core) {
       if (core && typeof core.markUnread === 'function') {
         const bySource = new Map();
         for (const id of ids) {
-          const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
+          const source = agentSourceOf(engineOfId(id));
           bySource.set(source, [...(bySource.get(source) || []), id]);
         }
         for (const [source, list] of bySource) {
@@ -4484,7 +4498,8 @@ function start(context, log, gate, channel, core) {
         /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
           settingsValues: require('../src/engines/codex/plugin').settingsValues }),
-        planOn: (engine, full) => engine !== 'codex' || codexPlanOn(full),
+        /* No work plan plugin runs in Antigravity: there is no plan to read, nor a supervisor's request to confirm. */
+        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : engine !== 'antigravity'),
         onDidChangePlanOn: (fn) => codexPlanOnChanged.event(fn),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
@@ -4537,7 +4552,11 @@ function start(context, log, gate, channel, core) {
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
   running = { manager, backend, registration: null, sourcesOff, recall, idleTurns };
-  log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
+  /* With the package's build id after the version, which tells apart two packages of the same version
+     (src/build-id.js). */
+  const version = context.extension ? context.extension.packageJSON.version : '';
+  const built = require('../src/build-id').id();
+  log(`activated${version ? ` ${version}` : ''}${built ? `, build ${built}` : ''}`);
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
       source: link.source, locks: () => locks.held(), settings: () => settings.options(), ready: settings.ready, windowFile: windows.file,

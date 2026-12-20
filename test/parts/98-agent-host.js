@@ -518,11 +518,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const hd = dirs(hb);
     {
       const { folderUnder } = H('main.js');
-      fs.mkdirSync(path.join(hbReal, 'host', '9.9.9-0123456789ab', 'src'), { recursive: true });
-      eq([folderUnder(hd.host, path.join(hbReal, 'host', '9.9.9-0123456789ab', 'src')), folderUnder(path.join(hbReal, 'host'), path.join(hb, 'host', '9.9.9-0123456789ab')),
+      /* The host folder through the real path, and through the link. */
+      const hostReal = path.join(hbReal, path.relative(hb, hd.host));
+      fs.mkdirSync(path.join(hostReal, '9.9.9-0123456789ab', 'src'), { recursive: true });
+      eq([folderUnder(hd.host, path.join(hostReal, '9.9.9-0123456789ab', 'src')), folderUnder(hostReal, path.join(hd.host, '9.9.9-0123456789ab')),
         folderUnder(hd.host, hbReal), folderUnder(hd.host, hd.host)], ['9.9.9-0123456789ab', '9.9.9-0123456789ab', '', ''],
       'main.js finds its own copy under the host folder with the links of either path resolved, and nothing outside it');
-      fs.rmSync(path.join(hbReal, 'host'), { recursive: true, force: true });
+      fs.rmSync(hostReal, { recursive: true, force: true });
     }
     const { dir, main } = install({ hostDir: hd.host, version: '9.9.9' });
     eq(fs.existsSync(main) && path.basename(dir).startsWith('9.9.9-'), true, 'install.js copies the scripts into host/<version>-<hash>');

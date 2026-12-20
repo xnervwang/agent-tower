@@ -95,7 +95,7 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   }
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to. A Codex
    conversation's reason has its own wording. */
 const notOffered = (engine, model, list) => {
@@ -108,7 +108,7 @@ const notOffered = (engine, model, list) => {
  * deps:
  *   manager            src/host/session-manager.js: get(id) gives { conversation, title, state } for one open here
  *   models()           Promise of the models the picker shows (ModelInfo[]), of every agent
- *   engineOf(id)       optional: 'opencode', 'claude' or 'codex', the conversation's agent, whose models alone it can
+ *   engineOf(id)       optional: 'opencode', 'claude', 'codex' or 'antigravity', the conversation's agent, whose models alone it can
  *                      take; without it, OpenCode
  *   files              src/host/model-file.js
  *   keep(id, { model, effort })  Promise<boolean>: the backend's keepSupervisorChoice

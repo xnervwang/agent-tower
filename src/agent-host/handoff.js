@@ -54,12 +54,12 @@ const BEHIND_FORMAT = 1;
 /* What a host of this build takes on from the host that hands over to it: the engines whose programs it adopts, each
    left running by the earlier host's suspend(), and the format of carried.json it reads (carried.js). Every engine that
    runs in the host (remote.js HOST_ENGINES) is one. */
-const TAKES = Object.freeze({ programs: Object.freeze(['claude', 'codex', 'opencode']), carried: carried.FORMAT });
+const TAKES = Object.freeze({ programs: Object.freeze(['claude', 'codex', 'opencode', 'antigravity']), carried: carried.FORMAT });
 /* For a copy whose manifest says nothing of what its host takes on, a build from before TAKES: the engines whose
-   programs its host adopts only where the copy has the file named here (Codex's checkpoint, which its adopt() reads).
-   Claude Code's and OpenCode's are adopted by the host of every released build. Its host reads carried.json, of format
-   1, where the copy has carried.js. */
-const PROGRAMS_BY_FILE = Object.freeze({ codex: 'src/engines/codex/checkpoint.js' });
+   programs its host adopts only where the copy has the file named here (Codex's checkpoint, which its adopt() reads;
+   the Antigravity engine, which no build from before TAKES has). Claude Code's and OpenCode's are adopted by the host
+   of every released build. Its host reads carried.json, of format 1, where the copy has carried.js. */
+const PROGRAMS_BY_FILE = Object.freeze({ codex: 'src/engines/codex/checkpoint.js', antigravity: 'src/engines/antigravity/index.js' });
 const CARRIED_FILE = 'src/agent-host/carried.js';
 
 function createHandoff({ quiet, leave, log = () => {}, now = Date.now }) {
@@ -143,10 +143,10 @@ const copyOfMain = (main) => path.resolve(path.dirname(main), '..', '..');
 
 /*
  * What the host of build `build` takes on from a host that hands over to it ({ programs, carried }, as TAKES), read
- * from the manifest of its copy under d.host: the claimed build's copy (build.json `main`), else the folder named after
- * the build. A manifest from before TAKES says it by the files the copy has (PROGRAMS_BY_FILE, CARRIED_FILE). Null
- * when no copy of the build is there, or its manifest cannot be read or is another build's: what it takes on is not
- * known.
+ * from the manifest of its copy: the claimed build's copy (build.json `main`), else the folder named after the build
+ * under d.host, or under d.legacyHost, where builds before this layout made theirs (dirs.js). A manifest from before
+ * TAKES says it by the files the copy has (PROGRAMS_BY_FILE, CARRIED_FILE). Null when no copy of the build is there,
+ * or its manifest cannot be read or is another build's: what it takes on is not known.
  */
 function takesOf(d, build) {
   if (!build) return null;
@@ -154,7 +154,9 @@ function takesOf(d, build) {
   const c = readClaim(d);
   if (c && c.build === build && c.main) dir = copyOfMain(c.main);
   else {
-    try { const n = fs.readdirSync(d.host).find((x) => x.endsWith(`-${build}`)); if (n) dir = path.join(d.host, n); } catch (_) { dir = ''; }
+    for (const under of [d.host, d.legacyHost].filter(Boolean)) {
+      try { const n = fs.readdirSync(under).find((x) => x.endsWith(`-${build}`)); if (n) { dir = path.join(under, n); break; } } catch (_) { /* none there */ }
+    }
   }
   const m = dir ? readJson(path.join(dir, 'MANIFEST.json')) : null;
   if (!m || m.hash !== build || !Array.isArray(m.files)) return null;

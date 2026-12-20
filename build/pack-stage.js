@@ -17,9 +17,13 @@
  * page's. One that does not start so is put in as it is, and stays in the bundle's mode, which is not strict either.
  * The style sheets are put one after another; an address in one (url()) is made relative to the bundle's folder.
  *
- *   make(ext)        { script, style, scripts, styles, sketch }: the two files' text and the paths of the files in each,
- *                    and the same for the Sketch editor's two
- *   stage(root, ext) writes the four into ext/chat/bundle/
+ * It also writes ext/build-id.json, which tells this package from any other of the same version (src/build-id.js): the
+ * commit it was made from, whether files differed from that commit, and when it was made.
+ *
+ *   make(ext)              { script, style, scripts, styles, sketch }: the two files' text and the paths of the files
+ *                          in each, and the same for the Sketch editor's two
+ *   stage(root, ext, opts) writes build-id.json into ext, then the four into ext/chat/bundle/; opts.atCommit dates the
+ *                          build id by the commit rather than now (the release, so that a rerun makes the same package)
  *
  * A file the bundle cannot keep as it was stops the build, naming it.
  */
@@ -27,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const pageFiles = require('../chat/src/ui/page-files.js');
+const buildId = require('../src/build-id.js');
 
 const SCRIPT_HEAD = "/* Agent Tower's chat page: its scripts, in the order chat/src/ui/page-files.js lists them, made into one file when the package was built (build/pack-stage.js). */\n;\n";
 const STYLE_HEAD = "/* Agent Tower's chat page: its style sheets, in the order chat/src/ui/page-files.js lists them, made into one file when the package was built (build/pack-stage.js). */\n";
@@ -145,8 +150,20 @@ function listed(text) {
   return [...String(text).matchAll(MARK)].map((m) => m[1]);
 }
 
-function stage(root, ext) {
+/* Whether the package holds the repository's file `rel`: one under a path build/pack.sh lists that .vscodeignore does
+   not leave out, as vsce packs the release with the same files. */
+function holdsOf(root) {
+  const pack = require('../shared/build/pack-vsix.js');
+  const rules = pack.ignoreRules(root);
+  const listed = pack.listedIn(root).map((p) => p.replace(/\\/g, '/').replace(/\/+$/, ''));
+  return (rel) => listed.some((l) => rel === l || rel.startsWith(`${l}/`)) && !pack.ignored(rules, rel);
+}
+
+function stage(root, ext, opts = {}) {
+  /* Before the bundle: in the release `ext` is the checkout, and the bundle's files are not files of the commit. */
+  const build = buildId.write(root, ext, { atCommit: !!(opts && opts.atCommit), holds: holdsOf(root) });
   const made = make(ext);
+  made.build = build;
   const dir = path.join(ext, 'chat', ...pageFiles.FOLDERS.bundle);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, pageFiles.BUNDLE.style), made.style);

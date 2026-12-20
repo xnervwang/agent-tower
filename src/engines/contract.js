@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The engines behind Agent Tower's chat pages: OpenCode (src/engines/opencode/, OpenCode's server over ACP), Claude
- * Code (src/engines/claude/, the claude program over its stream-json input and output) and Codex
- * (src/engines/codex/, codex app-server). Each program runs its own harness, so its instructions files, hooks, skills
+ * Code (src/engines/claude/, the claude program over its stream-json input and output), Codex (src/engines/codex/,
+ * codex app-server) and Antigravity (src/engines/antigravity/, Google Antigravity's agy acp over ACP). Each program
+ * runs its own harness, so its instructions files, hooks, skills
  * and plugins load as they do in its own panel. src/engines/index.js puts the engines behind one backend; the chat
  * pages see conversations and their events (the typedefs below) and do not know which engine runs one, except
  * through the fields named here.
@@ -53,7 +54,8 @@
  *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:
- *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
+ *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex', 'antigravity'
+ *                              and 'Antigravity'
  *   loginArgs                  the arguments that sign in to the program's own account, such as ['auth', 'login']; the
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
@@ -158,9 +160,11 @@
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
  *                              change, which it looks at every few seconds.
- *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary? }, `model`
- *                              without the engine's prefix and `channel` a name from ctx.channels(). The program may
- *                              start only when the first message is sent. `temporary` true starts a temporary
+ *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders? },
+ *                              `model` without the engine's prefix and `channel` a name from ctx.channels(). The program
+ *                              may start only when the first message is sent. `folders`, the window's, are where
+ *                              Antigravity's conversation works besides `cwd` (agy's additionalDirectories); the others
+ *                              ignore them. `temporary` true starts a temporary
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
@@ -1613,7 +1617,7 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
+const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);

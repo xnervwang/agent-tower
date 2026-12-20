@@ -7,14 +7,15 @@
  * The engines behind the chat pages (src/engines/): which engine a conversation or a model belongs to, how the lists
  * are put together, and the channels a setting gives.
  */
+const fs = require('fs');
 const path = require('path');
 
 const fakeEngine = (id, over = {}) => {
   const calls = [];
   return {
     calls,
-    id, label: { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' }[id],
-    loginArgs: id === 'codex' ? ['login'] : ['auth', 'login'],
+    id, label: { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }[id],
+    loginArgs: id === 'codex' ? ['login'] : id === 'antigravity' ? ['acp', '--login'] : ['auth', 'login'],
     program: async () => `/bin/${id}`,
     owns: (sid) => sid.startsWith(`${id}-`),
     listSessions: async () => [{ id: `${id}-a`, cwd: '/w' }],
@@ -27,7 +28,7 @@ const fakeEngine = (id, over = {}) => {
   };
 };
 
-module.exports = async ({ eq, ok, bad, root }) => {
+module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const { createBackend, engineOfModel, bare } = require(path.join(root, 'src', 'engines', 'index.js'));
   const { normalizeChannels, pick, launchOf } = require(path.join(root, 'src', 'engines', 'channels.js'));
   const { ENGINE_IDS } = require(path.join(root, 'src', 'engines', 'contract.js'));
@@ -35,7 +36,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
     try { await p; bad(`${msg}: it did not reject`); } catch (e) { if (test(e)) ok(msg); else bad(`${msg}: ${e && e.message}`); }
   };
   const make = (over = {}, extra = {}) => {
-    const engines = { opencode: fakeEngine('opencode'), claude: fakeEngine('claude'), codex: fakeEngine('codex'), ...over };
+    const engines = { opencode: fakeEngine('opencode'), claude: fakeEngine('claude'), codex: fakeEngine('codex'), antigravity: fakeEngine('antigravity'), ...over };
     const contexts = {};
     for (const id of Object.keys(engines)) contexts[id] = { channels: () => [{ name: `${id} A`, program: '', args: [], env: {} }] };
     const b = createBackend({ engines: contexts, loadEngine: (id) => ({ createEngine: () => engines[id] }), ...extra });
@@ -43,10 +44,11 @@ module.exports = async ({ eq, ok, bad, root }) => {
   };
 
   /* ── Models name their engine ── */
-  eq(ENGINE_IDS, ['opencode', 'claude', 'codex'], 'three engines');
-  eq([engineOfModel('claude/opus'), engineOfModel({ id: 'codex/gpt-6.1' }), engineOfModel('amazon-bedrock/us.x'), engineOfModel('claude')],
-    ['claude', 'codex', 'opencode', 'opencode'], "a model's first part names Claude Code or Codex; any other model is OpenCode's");
-  eq([bare('claude/opus'), bare('openai/gpt-6')], ['opus', 'openai/gpt-6'], "bare() drops the claude/ or codex/ prefix and keeps an OpenCode model's provider");
+  eq(ENGINE_IDS, ['opencode', 'claude', 'codex', 'antigravity'], 'four engines, Antigravity last');
+  eq([engineOfModel('claude/opus'), engineOfModel({ id: 'codex/gpt-6.1' }), engineOfModel('antigravity/gemini-pro'), engineOfModel('amazon-bedrock/us.x'), engineOfModel('claude')],
+    ['claude', 'codex', 'antigravity', 'opencode', 'opencode'], "a model's first part names Claude Code, Codex or Antigravity; any other model is OpenCode's");
+  eq([bare('claude/opus'), bare('antigravity/gemini-pro'), bare('openai/gpt-6')], ['opus', 'gemini-pro', 'openai/gpt-6'],
+    "bare() drops the claude/, codex/ or antigravity/ prefix and keeps an OpenCode model's provider");
 
   /* ── New conversations ── */
   {
@@ -63,29 +65,48 @@ module.exports = async ({ eq, ok, bad, root }) => {
   /* ── Lists and routing ── */
   {
     const { b, claude } = make();
-    eq((await b.listSessions()).map((s) => [s.id, s.engine]), [['opencode-a', 'opencode'], ['claude-a', 'claude'], ['codex-a', 'codex']],
+    eq((await b.listSessions()).map((s) => [s.id, s.engine]), [['opencode-a', 'opencode'], ['claude-a', 'claude'], ['codex-a', 'codex'], ['antigravity-a', 'antigravity']],
       'the conversation lists are put together, each marked with its engine');
     await b.renameSession('claude-a', 'T');
     eq(claude.calls[0], ['rename', 'claude-a', 'T'], 'a listed conversation goes to its engine');
-    eq((await b.listModels()).map((m) => m.id), ['amazon-bedrock/m', 'claude/m', 'codex/m'], "listModels() puts every engine's models together");
+    eq((await b.listModels()).map((m) => m.id), ['amazon-bedrock/m', 'claude/m', 'codex/m', 'antigravity/m'], "listModels() puts every engine's models together");
   }
   {
     const asked = [];
     const slow = (id) => fakeEngine(id, { listModels: async () => { asked.push(`list ${id}`); return [{ id: `${id}/m` }]; } });
     const { b } = make({ opencode: fakeEngine('opencode', { listModels: async () => { asked.push('list opencode'); return [{ id: 'amazon-bedrock/m' }]; },
-      refreshModels: async () => { asked.push('refresh opencode'); return [{ id: 'amazon-bedrock/m' }, { id: 'amazon-bedrock/n' }]; } }), claude: slow('claude'), codex: slow('codex') });
+      refreshModels: async () => { asked.push('refresh opencode'); return [{ id: 'amazon-bedrock/m' }, { id: 'amazon-bedrock/n' }]; } }), claude: slow('claude'), codex: slow('codex'), antigravity: slow('antigravity') });
     eq([(await b.listModels('opencode')).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m'], ['list opencode']],
       "listModels('opencode') asks OpenCode alone");
     eq([(await b.refreshModels('opencode')).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m', 'amazon-bedrock/n'], ['refresh opencode']],
       "refreshModels('opencode') lists OpenCode's anew and asks no other engine");
-    eq([(await b.refreshModels()).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m', 'amazon-bedrock/n', 'claude/m', 'codex/m'], ['refresh opencode', 'list claude', 'list codex']],
+    eq([(await b.refreshModels()).map((m) => m.id), asked.splice(0)], [['amazon-bedrock/m', 'amazon-bedrock/n', 'claude/m', 'codex/m', 'antigravity/m'],
+      ['refresh opencode', 'list claude', 'list codex', 'list antigravity']],
       'without one, every engine is asked');
+  }
+  {
+    const asked = [];
+    const { b } = make({ antigravity: fakeEngine('antigravity', { listModels: async () => { asked.push('list antigravity'); return [{ id: 'antigravity/m' }]; },
+      refreshModels: async () => { asked.push('refresh antigravity'); return [{ id: 'antigravity/m' }, { id: 'antigravity/n' }]; } }) });
+    eq([(await b.refreshModels('antigravity')).map((m) => m.id), asked.splice(0)], [['antigravity/m', 'antigravity/n'], ['refresh antigravity']],
+      "refreshModels('antigravity') lists Antigravity's anew, as agy offers its models for the account signed in");
   }
   {
     const { b, opencode } = make();
     eq((await b.session('codex-zz', {})).engine, 'codex', 'an id not seen yet goes to the engine that owns it');
     await b.renameSession('ses_x', 'T');
     eq(opencode.calls[0], ['rename', 'ses_x', 'T'], "one no engine owns is OpenCode's");
+  }
+  {
+    /* Antigravity's ids are UUIDs of version 4, as Claude Code's are: only owns() says whose one is, never its shape. */
+    const v4 = 'ab06cdc4-2af4-44c8-aed7-2633a6b897a3';
+    const listed = 'cd06cdc4-2af4-44c8-aed7-2633a6b897a4';
+    const v7 = '019b3c1e-1a2b-7c3d-8e4f-0123456789ab';
+    const none = (id) => fakeEngine(id, { owns: () => false });
+    const { b } = make({ claude: none('claude'), codex: none('codex'), antigravity: fakeEngine('antigravity', { owns: async (sid) => sid === listed }) });
+    eq([await b.ownerOf(listed), await b.ownerOf(v4), await b.ownerOf(v7)], ['antigravity', 'opencode', 'codex'],
+      "a UUID v4 Antigravity owns is Antigravity's; one nobody owns is OpenCode's, not claimed by its shape; a v7 is still Codex's");
+    eq((await b.session(listed, {})).engine, 'antigravity', 'and it opens there');
   }
   {
     const { b } = make({ claude: fakeEngine('claude', { runningElsewhere: async (id) => (id === 'claude-a' ? "Claude Code's panel" : '') }) });
@@ -104,8 +125,8 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const boom = Object.assign(new Error('OpenCode was not found'), { code: 'notFound' });
     const { b } = make({ opencode: fakeEngine('opencode', { listSessions: async () => { throw boom; }, listModels: async () => { throw boom; } }) },
       { onListError: (id, e) => heard.push([id, e.code]) });
-    eq((await b.listSessions()).map((s) => s.id), ['claude-a', 'codex-a'], "when one engine fails to list, the others' conversations are still listed");
-    eq((await b.listModels()).map((m) => m.id), ['claude/m', 'codex/m'], "one engine failing to list its models leaves the others' models");
+    eq((await b.listSessions()).map((s) => s.id), ['claude-a', 'codex-a', 'antigravity-a'], "when one engine fails to list, the others' conversations are still listed");
+    eq((await b.listModels()).map((m) => m.id), ['claude/m', 'codex/m', 'antigravity/m'], "one engine failing to list its models leaves the others' models");
     eq(heard, [['opencode', 'notFound'], ['opencode', 'notFound']], 'and onListError hears each failure');
   }
   {
@@ -127,6 +148,16 @@ module.exports = async ({ eq, ok, bad, root }) => {
     eq([b.canRename(), b.canRename('claude-a'), b.canRename('codex-a')], [true, true, false],
       "without an id OpenCode answers, and with one the conversation's engine does");
     eq(b.engine('claude').label, 'Claude Code', "engine() gives an engine's own object");
+  }
+  {
+    /* The router's own require of src/engines/antigravity, with no program on this machine: nothing starts. */
+    const dir = tmp('antigravity-engine');
+    const b = createBackend({ engines: { antigravity: { channels: () => [], dataDir: dir, home: dir, env: { PATH: '' }, log: () => {} } } });
+    const e = b.engines().find((x) => x.id === 'antigravity');
+    eq(e && [e.label, e.loginArgs, await e.program()], ['Antigravity', ['acp', '--login'], ''], 'the router loads the Antigravity engine, its label and sign-in arguments');
+    eq(b.engine('antigravity').canRename(), false, 'which cannot rename a conversation');
+    await b.dispose();
+    eq(fs.readdirSync(dir), [], 'and writes nothing while it starts no agy');
   }
 
   /* ── Channels ── */

@@ -57,7 +57,7 @@ const SLOW_OPEN_MS = 3000;
 const HELD_READ_MS = 1000;
 const SLOW_LOG_MS = 30000;
 const SPLASH_TICK_MS = 1000;
-const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
 <body><p>${esc(text)}</p></body></html>`;

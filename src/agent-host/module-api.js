@@ -67,7 +67,9 @@
  *                          whether the engine of `sourceId` can stop one of the processes that have a conversation open
  *                          (its stopProcess(), as Claude Code's has), and that stop of process `proc`, a row's `procs`
  *                          entry: Promise of what the engine answers, { stopped, work } or { stopped: false, reason }
- *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid }); { dispose }
+ *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid, window }), `window`
+ *                          as the host tells it of the window that asks (host.js windowOf: { id, build: { build,
+ *                          installed, version }, live() }), absent when the host does not; { dispose }
  *
  * No editor API here.
  */
@@ -80,9 +82,9 @@ const { outcomeOf, sameText } = require('../delivery-receipt');
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
-const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex', antigravity: 'antigravity' });
+const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex', antigravity: 'antigravity' });
+const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 
 const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
 const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');
@@ -487,7 +489,8 @@ function createModuleApi(inner) {
   function call(p, c) {
     const fn = requests.get(String((p && p.name) || ''));
     if (!fn) { const e = new Error(`no host module answers ${String((p && p.name) || '').slice(0, 60)}`); e.code = 'unsupported'; throw e; }
-    return fn(p.args === undefined ? null : p.args, { pid: (c && c.pid) || 0 });
+    const who = typeof inner.whoOf === 'function' ? inner.whoOf(c) : { pid: (c && c.pid) || 0 };
+    return fn(p.args === undefined ? null : p.args, who);
   }
 
   return { api, call };
