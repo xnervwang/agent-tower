@@ -5021,8 +5021,17 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   await step('sessions-new', async () => {
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
-    const first = await until(() => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label')), 5000, 200);
-    check(/starts? in Claude Code\b/.test(first || ''), 'the New bar starts with Claude Code, the first of Claude Code, Codex and OpenCode in the order it picks from, though Codex registered earlier', first);
+    /* The bar shows the agent picked in its menu or, before one is, the agent agentTower.chat.engine gives, and setting
+       the engine to an agent also picks it (chat/index.js). At auto that is the first agent whose program is on this
+       machine, which differs from one machine to another, so the step names the agent: Codex, which the agents' order
+       does not put first, then Claude Code, with which the rest of the step goes on. */
+    const barSays = () => sl.evaluate(() => document.querySelector('.sl-new-agent').getAttribute('aria-label'));
+    await setting('agentTower.chat.engine', 'codex');
+    const asCodex = await until(async () => { const l = await barSays(); return /starts? in Codex\b/.test(l || '') && l; }, 10000, 200) || await barSays();
+    check(/starts? in Codex\b/.test(asCodex || ''), 'with agentTower.chat.engine set to codex, the New bar starts with Codex, though Claude Code comes before it in the agents\' order', asCodex);
+    await setting('agentTower.chat.engine', 'claude');
+    const first = await until(async () => { const l = await barSays(); return /starts? in Claude Code\b/.test(l || '') && l; }, 10000, 200) || await barSays();
+    check(/starts? in Claude Code\b/.test(first || ''), 'set to claude, the New bar starts with Claude Code, though Codex registered earlier', first);
     /* A hover of VS Code's own, such as an editor tab's left up by a pick in the step before, goes away only when the
        pointer moves in the workbench; while it is up it can lie over the New bar. */
     for (const sel of ['.sl-new-agent', '.sl-new-half[data-where="tab"]', '.sl-new-half[data-where="sidebar"]', '.sl-new-temp']) {
@@ -5115,6 +5124,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await viaUi('agentTower.newSession', () => titleButton('New Session').click({ timeout: 10000 }));
     check(!!await until(async () => (await calls('codex')).filter((c) => c[0] === 'create' && c[2].where === 'tab').length > made, 8000, 300),
       'New Session in the title bar starts a conversation in the agent and half of the New bar in the button colour, Codex in a tab');
+    /* Back at auto, the agent picked in the bar stays. */
+    await setting('agentTower.chat.engine', undefined);
   });
 
   await step('sessions-temporary', async () => {
