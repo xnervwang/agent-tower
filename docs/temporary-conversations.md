@@ -71,7 +71,7 @@ For Codex, Agent Tower deletes the sub-agents' threads first, then the conversat
 
 For OpenCode, Agent Tower deletes the conversation's session, which also deletes its sub-agents' sessions. It deletes the work plan and scratch folder for the conversation and for each sub-agent.
 
-You don't see a confirmation list. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the scratch folders, registered worktrees that git still lists, and registered files and folders inside the temporary folder. Agent Tower removes an item only if it was created on this machine, has not changed and is held by no other conversation. A folder goes to the system's trash, or to Agent Tower's own trash folder if the system has none. See [Resources](resources.md#deletions-with-no-list).
+You don't see a confirmation list. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the scratch folders, registered worktrees that git still lists, and registered files and folders inside the temporary folder. Agent Tower removes an item only if it was created on this machine, has not changed, is held by no other conversation, and neither is nor contains a workspace folder. A folder goes to the system's trash, or to Agent Tower's own trash folder if the system has none. If neither trash can take it, Agent Tower deletes it outright. See [Resources](resources.md#deletions-with-no-list).
 
 ### If VS Code is closed
 

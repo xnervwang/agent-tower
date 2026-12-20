@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while a conversation on this machine has something registered. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the current conversation has registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the current conversation has registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -146,7 +146,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## The Resources view
 
-**Resources** and **Work plan** show the same conversation. You can remove an item now or unregister it. **Resources** appears only while a conversation on this machine has something registered. See [Resources](resources.md#the-resources-view).
+**Resources** and **Work plan** show the same conversation. You can remove an item now or unregister it. **Resources** is hidden while nothing is registered. See [Resources](resources.md#the-resources-view).
 
 ## Restricted Mode
 
@@ -162,7 +162,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 ## Limits
 
-Both views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
+The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
 A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
