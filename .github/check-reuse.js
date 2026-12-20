@@ -11,8 +11,7 @@
  * which needs `actions: read`) for check.yml's runs on main for that commit, and reuses the last one that finished when
  * it passed: pushed to main or run there by hand, in this repository and not a fork's. It writes reuse=true or
  * reuse=false to GITHUB_OUTPUT and says why. A run not finished yet, one that failed or was cancelled, none at all, or
- * an answer it cannot read all give reuse=false, and test/check.js then runs in the release as it always did. Always
- * exits 0.
+ * an answer it cannot read all give reuse=false, and test/check.js then runs in the release. Always exits 0.
  */
 const fs = require('fs');
 

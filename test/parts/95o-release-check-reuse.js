@@ -6,7 +6,7 @@
 /*
  * The release reuses the result of check.yml on main when its last finished run there, for the very commit the tag
  * names, passed (.github/check-reuse.js): pushed to main or run by hand on it, in this repository and not a fork's,
- * and not still running. Anything else, a failed lookup among them, runs the suite in the release as before. Here
+ * and not still running. Anything else, a failed lookup among them, runs the suite in the release. Here
  * decide() on the runs GitHub lists, the script itself against a stand-in of GitHub's API, and release.yml's publish job:
  * the lookup with a token that may read the repository's runs, and test/check.js run only when it found none.
  */

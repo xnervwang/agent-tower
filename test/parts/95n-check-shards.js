@@ -114,12 +114,12 @@ function splitRun({ eq, tmp, root }) {
     '--shard 2/2 runs that shard\'s parts in this process, in order');
   const named = check('b-slow');
   eq([named.status, heads(named.stdout), /^1 passed, 0 failed, 0 could not run here$/m.test(named.stdout), recorded()['b-slow']],
-    [0, ['b-slow'], true, 1], 'a run of some parts by name runs them in this process as before and leaves the record as it was');
+    [0, ['b-slow'], true, 1], 'a run of some parts by name runs them in this process and leaves the record as it was');
   fs.rmSync(path.join(repo, 'test', 'parts', 'e-ends.js'));
   const serial = check('--shards', '1');
   let at = '';
   try { at = JSON.parse(fs.readFileSync(record, 'utf8')).at; } catch (_) { /* not written */ }
   eq([serial.status, heads(serial.stdout), (blocks(serial.stdout).shards || null), recorded()['b-slow'] >= 0.1 && recorded()['b-slow'] < 1, at !== '2026-01-02T03:04:05.000Z'],
     [1, ['a-fast', 'b-slow', 'c-fails', 'd-note', 'the real home folder'], null, true, true],
-    '--shards 1 runs the whole suite in this process in file-name order, as a run did before the split, and records the times');
+    '--shards 1 runs the whole suite in this process in file-name order, and records the times');
 }

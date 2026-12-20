@@ -6,8 +6,7 @@
 /*
  * Splitting the chat window test's steps over shards (lib/shards.js), which run.js takes with --shard i/N: by the times
  * the steps took in the latest runs' records (step-times.json, which run.js writes), or, with no record, by the static
- * table of step name patterns the three-system runs were split by. Also run.js's --plan, which prints the split and
- * opens no window.
+ * table of step name patterns. Also run.js's --plan, which prints the split and opens no window.
  */
 const test = require('node:test');
 const assert = require('node:assert');

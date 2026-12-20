@@ -11,10 +11,10 @@
  * read before one of another, the latest last, so each step has the time it took most lately; a step no record has
  * counts at the median of those it has. Steps go in from the longest with the steps it needs (lib/steps.js NEEDS, and
  * the base step) into the shard that ends soonest (test/lib/shards.js), so a step longer than a shard's share has a
- * shard of its own. With no record the steps are split by STATIC, the patterns of step names the three-system runs
- * were split by, one row a shard when there are as many shards as rows, and otherwise whole rows packed by their
- * number of steps. A run with an option of its own (--restricted, --steward, --title-order) is one step, which the
- * first shard takes. The same records and steps always give the same split, on every machine of a run.
+ * shard of its own. With no record the steps are split by STATIC, a table of patterns of step names, one row a shard
+ * when there are as many shards as rows, and otherwise whole rows packed by their number of steps. A run with an
+ * option of its own (--restricted, --steward, --title-order) is one step, which the first shard takes. The same
+ * records and steps always give the same split, on every machine of a run.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +23,7 @@ const { NEEDS, BASE } = require('./steps');
 
 const RECORD = 'step-times.json';
 const KIND = 'agent-tower-chat-step-times';
-/* The split by step names, from before step times were recorded: each step is in the first row that matches it. */
+/* The split by step names when there is no record of step times: each step is in the first row that matches it. */
 const STATIC = ['^cx-[a-f]', '^cx-[g-q]', '^cx-[r-z]', '^claude-[a-c]', '^claude-[d-f]', '^claude-[g-l]', '^claude-[m-o]', '^claude-[p-r]',
   '^claude-[s-z]', '^(t3-|t4-)', '^(?!cx-|claude-|t3-|t4-)[a-e]', '^(?!cx-|claude-|t3-|t4-)[f-n]', '^(?!cx-|claude-|t3-|t4-)[o-r]',
   '^(?!cx-|claude-|t3-|t4-)[s-z]'];
