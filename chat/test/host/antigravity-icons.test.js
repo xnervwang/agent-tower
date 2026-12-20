@@ -22,7 +22,10 @@ const logo = require('../../src/host/logo');
 const CHAT = path.join(__dirname, '..', '..');
 const ROOT = path.join(CHAT, '..');
 const MAGENTA = '#E25FCF';
-const A = 'M8.3 17 L12 8 L15.7 17 M9.6 13.9 H14.4';
+const A = 'M7.2 17 L12 8 L16.8 17 M8.4 14.8 H15.6';
+/* A's stroke as its path draws it, and the gold one under a supervisor's (src/host/logo.js letterWidth, TAB_STEWARD). */
+const stroked = (w) => String(Number((w / logo.TAB_LETTER.scale).toFixed(3)));
+const A_STROKE = stroked(logo.letterWidth('A')), A_GOLD = stroked(logo.letterWidth('A') + 2 * logo.TAB_STEWARD.edge);
 const GREY = /#808080/i;
 
 /* Each agent's icon sets as the window makes them, in a fresh storage folder, each file as a Uri with its path
@@ -53,7 +56,7 @@ test("a chat tab of an Antigravity conversation has the A in its magenta for eac
     assert.ok(read(set.closed.light.fsPath).includes(`<rect x="1.1" y="1.1" width="21.8" height="21.8" rx="2.9" fill="none" stroke="${MAGENTA}" stroke-width="2.2"/>${big}<path d="${A}" fill="none" stroke="${MAGENTA}"`),
       'one not started: the frame 2.2 wide, the A in the magenta, in a light theme too');
     const steward = read(set.stewardStopped.dark.fsPath);
-    assert.ok(steward.includes(`stroke="#FFC83D" stroke-width="1.8"/>${big}<path d="${A}" fill="none" stroke="#FFC83D" stroke-width="4.552"`) && steward.includes(`<path d="${A}" fill="none" stroke="#FFFFFF"`),
+    assert.ok(steward.includes(`stroke="#FFC83D" stroke-width="1.8"/>${big}<path d="${A}" fill="none" stroke="#FFC83D" stroke-width="${A_GOLD}"`) && steward.includes(`<path d="${A}" fill="none" stroke="#FFFFFF"`),
       'a supervisor\'s: the gold frame, and the A white over a wider gold stroke (TAB_STEWARD)');
     assert.equal(setOf('antigravity'), set, 'made once');
   } finally { done(); }
@@ -64,7 +67,11 @@ test('it is drawn as the other agents\' letter icons are, its colour and its let
   const ag = logo.tabDrawings(CHAT, 'antigravity');
   const blue = logo.blocksOf(read(path.join(ROOT, 'images', 'icon.svg'))).right.fill;
   for (const name of Object.keys(oc)) {
-    for (const theme of logo.THEMES) assert.equal(ag[name][theme], oc[name][theme].split(blue).join(MAGENTA).split(logo.LETTERS.O).join(A), `${name}, ${theme}`);
+    const o = stroked(logo.letterWidth('O')), oGold = stroked(logo.letterWidth('O') + 2 * logo.TAB_STEWARD.edge);
+    for (const theme of logo.THEMES) {
+      assert.equal(ag[name][theme], oc[name][theme].split(blue).join(MAGENTA).split(logo.LETTERS.O).join(A)
+        .split(`stroke-width="${oGold}"`).join(`stroke-width="${A_GOLD}"`).split(`stroke-width="${o}"`).join(`stroke-width="${A_STROKE}"`), `${name}, ${theme}`);
+    }
   }
   assert.deepEqual([logo.LETTERS.A, logo.TAB_BLOCKS.antigravity], [A, { colour: MAGENTA, letter: 'A' }], 'Agent Tower\'s icon has no block of its colour, so its colour is given');
 });
@@ -105,4 +112,17 @@ test("Antigravity's packed logo is its mark, its path as the official one has it
   const svg = read(files.dark);
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 113 113" width="24" height="24">/, 'no fill on the root, which the page drops');
   assert.match(svg, new RegExp(`<path d="M89\\.6992 93\\.695C[^"]+Z" fill="${MAGENTA}"/>`), 'the colour on the path');
+});
+
+test('the hole above A\'s bar stays open once its strokes are drawn: at the bar\'s top edge the legs are at least 2 apart', () => {
+  const n = logo.LETTERS.A.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  /* M x1 yFoot L xTop yTop L x2 yFoot M barX barY H barEnd */
+  const [x1, yFoot, xTop, yTop, , , barX, barY] = n;
+  const half = logo.letterWidth('A') / logo.TAB_LETTER.scale / 2;
+  const slope = (xTop - x1) / (yFoot - yTop);
+  const barTop = barY - half;
+  const gap = 2 * ((barTop - yTop) * slope - half * Math.sqrt(1 + slope * slope));
+  assert.ok(barX > x1 && Number.isFinite(barY), 'a bar between the legs');
+  assert.ok(gap >= 2, `the hole is ${gap.toFixed(2)} wide at the bar's top edge, in the 24-unit box before the icon draws it larger`);
+  assert.ok(logo.letterWidth('A') < logo.TAB_LETTER.width && logo.letterWidth('C') === logo.TAB_LETTER.width, 'A a little thinner than the others, which keep theirs');
 });
