@@ -27,6 +27,11 @@
  *                and agentTower.chat.resources): each call one run of resources.py, which registers in Agent Tower's
  *                resources/ folder the files, folders and worktrees the conversation made, for Agent Tower to offer to
  *                remove with it; its description is the conversation's only note on when to register one
+ *   schedules    schedule_create, schedule_list, schedule_update and schedule_delete while config.json says
+ *                `scheduleTools: true` (the extension writes it from the token mode and its scheduled-tasks switch): each
+ *                call one run of schedule-tool.py with the shared scheduling.py, which asks Agent Tower's conversation
+ *                host for a scheduled task that sends a prompt to this conversation, once the user approves it there;
+ *                the host confirms from this conversation's events that it made the call
  *   wake-ups     set_wakeup and clear_wakeup while config.json says `wakeUps: true` (the extension writes it from the token
  *                mode and agentTower.chat.opencode.wakeUps): <plans>/<session id>.wakeup, which the window that shows the
  *                conversation reads and sends when it is due (src/host/wakeups.js in the extension)
@@ -387,6 +392,66 @@ async function runResources(sessionID, input) {
   log('tool', { tool: 'resources', code: r.code, text: text.slice(0, 300) });
   return text || (r.code === 0 ? 'Done.' : `The resources command failed (exit ${r.code}).`);
 }
+/* The scheduled-task tools: the definitions of the Codex plugin's plan-mcp.py without `thread`. OpenCode has no skill
+   for them, so their descriptions say when to call them. */
+const SCHEDULE_SCRIPT = 'schedule-tool.py';
+/* scheduling.py waits up to 20 seconds for the host to take a request and 20 more for its answer. */
+const SCHEDULE_TIMEOUT_MS = 45000;
+const SCHEDULE_TASK = {
+  name: { type: 'string', description: 'A short name for the task, shown in Agent Tower\'s list.' },
+  prompt: { type: 'string', description: 'What is sent to this conversation each time, written to make sense on its own when it arrives later.' },
+  every_minutes: { type: 'integer', minimum: 5, description: 'Run every this many minutes, at least 5.' },
+  cron: { type: 'string', description: 'Or a five-field cron line in tz, such as "0 9 * * 1-5".' },
+  at: { type: 'string', description: 'Or once, at this local time in tz: YYYY-MM-DDTHH:MM.' },
+  tz: { type: 'string', description: 'An IANA time zone, such as America/Los_Angeles; the user\'s when left out.' },
+  catch_up: { type: 'boolean', description: 'Whether a time missed while the machine was off runs once later; true when left out.' },
+  expires_in_days: { type: 'number', description: 'Days until the task ends, more than 0 and at most 30; 7 when left out.' },
+  max_run_minutes: { type: 'integer', description: 'The longest a run may take, 1 to 1440; 120 when left out.' },
+};
+const SCHEDULE_ID = { type: 'string', description: 'The task\'s id, as schedule_list gives it.' };
+const SCHEDULE_TOOLS = [
+  {
+    name: 'schedule_create', op: 'create',
+    description: 'Ask Agent Tower for a scheduled task: a prompt it sends to this conversation at the times you give, also while no VS Code window is open. '
+      + 'Make one only when the user asks for something to happen later or again. Give one of every_minutes, cron and at. The task waits for the user\'s approval '
+      + 'in Agent Tower\'s Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after expires_in_days, and a conversation has at most 5.',
+    input: { type: 'object', required: ['name', 'prompt'], additionalProperties: false, properties: { ...SCHEDULE_TASK } },
+  },
+  {
+    name: 'schedule_list', op: 'list',
+    description: 'List the scheduled tasks this conversation made or that send to it: ids, revisions, schedules, whether the user approved each, and their next and last runs.',
+    input: { type: 'object', additionalProperties: false, properties: {} },
+  },
+  {
+    name: 'schedule_update', op: 'update',
+    description: 'Change a scheduled task this conversation made or that sends to it; give only what changes. A new prompt or schedule makes a new revision, '
+      + 'which waits for the user\'s approval again.',
+    input: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEDULE_ID,
+      revision: { type: 'integer', description: 'The revision schedule_list gave; the change is refused when the task changed since.' }, ...SCHEDULE_TASK } },
+  },
+  {
+    name: 'schedule_delete', op: 'delete',
+    description: 'Stop a scheduled task this conversation made or that sends to it. It stays in Agent Tower\'s list, paused, for the user to resume or delete.',
+    input: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: SCHEDULE_ID } },
+  },
+];
+
+/* What a scheduled-task tool's call returns to the model: scheduling.describe() of the host's answer, or why there was
+   none. The parameters go on as the model gave them, which the host compares with the call it finds. */
+async function scheduleTool(tool, sessionID, input, context) {
+  if (!SESSION.test(String(sessionID || ''))) return `Not done: this conversation's id (${sessionID}) is not an OpenCode session id.`;
+  const call = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const signal = context && context.abort && typeof context.abort.aborted === 'boolean' ? context.abort : null;
+  const r = await runScript(SCHEDULE_SCRIPT, [plansDir()], JSON.stringify({ op: tool.op, session: sessionID, call }), { timeout: SCHEDULE_TIMEOUT_MS, signal });
+  if (r.missing === MISSING_PYTHON) return 'Not done: the scheduled-task tools need Python 3, which was not found on this machine.';
+  if (r.missing) return "Not done: the plugin's scripts folder is missing here.";
+  const text = String(r.stdout || '').trim();
+  log('schedule', { sessionID, tool: tool.name, code: r.code, killed: !!r.killed, text: text.slice(0, 300) });
+  if (signal && signal.aborted) return 'The turn was stopped while the tool waited; Agent Tower may still carry the request out.';
+  if (r.killed) return `Unclear whether it was done: the tool did not finish within ${Math.round(SCHEDULE_TIMEOUT_MS / 1000)} seconds. Call schedule_list before trying again.`;
+  return text || `Not done: the scheduled-task command failed (exit ${r.code}).`;
+}
+
 /* The tools that write the brief, registered only while the brief is on. */
 const BRIEF_TOOLS = ['set_summary', 'set_status'];
 
@@ -1204,8 +1269,8 @@ async function setup(ctx) {
   const nudgeMode = () => (['note', 'resume', 'off'].includes(process.env.AGENT_TOWER_CHAT_PLAN_NUDGE) ? process.env.AGENT_TOWER_CHAT_PLAN_NUDGE : 'note');
 
   /* The plan tools are there only while plans are on, set_summary and set_status only while the brief is on too;
-     set_title always is, set_wakeup and clear_wakeup while config.json turns wake-ups on, plans on or off, and resources
-     while config.json does not turn it off. steward_handoff is in the set only while some session seen here has a steward file, so that
+     set_title always is, set_wakeup and clear_wakeup while config.json turns wake-ups on, plans on or off, resources
+     while config.json does not turn it off, and the schedule_* tools while it turns them on. steward_handoff is in the set only while some session seen here has a steward file, so that
      its description is sent only while a session can use it, the two message tools only while Agent Tower takes
      messages on this machine (messagesOn), and the supervise_* tools only while some session seen here supervises,
      plans on or off. A change applies to the requests made after it and registers the whole set again. */
@@ -1223,8 +1288,9 @@ async function setup(ctx) {
       const supervising = !quiet && now.installed && supervisorsAmong(state.ids(), now.table).size > 0;
       const wakeups = !quiet && now.installed && now.given.wakeUps === true;
       const resources = !quiet && now.installed && now.given.resources !== false;
+      const schedules = !quiet && now.installed && now.given.scheduleTools === true;
       const want = quiet ? '' : [on && 'plan', brief && 'brief', watched && 'steward', 'title', wakeups && 'wakeups', resources && 'resources',
-        messages && 'messages', supervising && 'supervise'].filter(Boolean).join('+');
+        schedules && 'schedules', messages && 'messages', supervising && 'supervise'].filter(Boolean).join('+');
       const canAdd = !!ctx.tool && typeof ctx.tool.transform === 'function';
       if (want === toolsSet || (want && !canAdd && !tools)) return;
       if (tools) {
@@ -1252,6 +1318,10 @@ async function setup(ctx) {
             editor.add({ name: RESOURCES_TOOL.name, description: RESOURCES_TOOL.description, input: RESOURCES_TOOL.input, options: { codemode: false },
               execute: async (input, context) => ({ content: await runResources(context && context.sessionID, input) }) });
           }
+          for (const t of schedules ? SCHEDULE_TOOLS : []) {
+            editor.add({ name: t.name, description: t.description, input: t.input, options: { codemode: false },
+              execute: async (input, context) => ({ content: await scheduleTool(t, context && context.sessionID, input, context) }) });
+          }
           if (watched) {
             editor.add({ name: STEWARD_TOOL.name, description: STEWARD_TOOL.description, input: STEWARD_TOOL.input, options: { codemode: false },
               execute: async (input, context) => ({ content: await handoff(context && context.sessionID, input, context) }) });
@@ -1270,6 +1340,7 @@ async function setup(ctx) {
         toolsSet = want;
       }
       log('tools', { registered: !!tools, plan: !!tools && on, brief: !!tools && brief, steward: !!tools && watched, wakeups: !!tools && wakeups, resources: !!tools && resources,
+        schedules: !!tools && schedules,
         messages: !!tools && messages,
         supervise: !!tools && supervising, quiet });
     }).catch((e) => log('tools-error', { error: String(e && e.message || e) }));
