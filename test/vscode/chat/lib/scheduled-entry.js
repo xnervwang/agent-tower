@@ -98,18 +98,28 @@ async function run(t) {
     if (!f) return;
     await f.locator('.banner button[data-act="allowClosed"]').first().click({ timeout: 5000 }).catch(() => {});
     const starts = line({ consent: true, state: 'installed' });
-    const allowed = await k.until(f, (r) => r.banners.some((b) => b.text === starts.text), 45000);
+    const allowed = await k.until(f, (r) => r.banners.some((b) => b.text === `${starts.text} ${starts.label}`), 45000);
     const written = await until(async () => { const e = await entryNow(); return e.state === 'installed' && e.lines.length === 2 && e.launcher ? e : null; }, 30000);
     check(!!allowed && !!written && written.lines[0].startsWith('@reboot ') && written.lines[1].startsWith('* * * * * '),
-      `${NAME}: Run While Closed writes the entry, its two lines and the launcher, and the view says when the system starts the host`,
+      `${NAME}: Run While Closed writes the entry, its two lines and the launcher, and the view says when the system starts the host, with ${starts.label}`,
       { view: allowed || await k.read(f), entry: await entryNow() });
     check(((store.enabled() || {}).autostart) === true, `${NAME}: and enabled.json says the user allowed it`, store.enabled());
     await k.away();
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the line over the list is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-entry-01-allowed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
-      expect: `The side bar's SCHEDULED TASKS view: New Task and Pause All, then a plain box "${starts.text}" with no button, then the task "${TASK}" under "ws". `
+      expect: `The side bar's SCHEDULED TASKS view: New Task and Pause All, then a plain box "${starts.text}" with a button "${starts.label}", then the task "${TASK}" under "ws". `
         + 'The box\'s words wrap inside it; nothing is cut off or overlaps.' });
+
+    // E3b. Only While Open takes the answer back, and Run While Closed gives it again.
+    await f.locator('.banner button[data-act="onlyOpen"]').first().click({ timeout: 5000 }).catch(() => {});
+    const back = await k.until(f, (r) => r.banners.some((b) => b.text === `${chose.text} ${chose.label}`), 45000);
+    const gone = await until(async () => { const e = await entryNow(); return clean(e) ? e : null; }, 30000);
+    check(!!back && !!gone && ((store.enabled() || {}).autostart) === false, `${NAME}: Only While Open removes the entry and the launcher, keeps the answer as no, and the view says so with Run While Closed`,
+      { view: back || await k.read(f), enabled: store.enabled(), entry: await entryNow() });
+    await f.locator('.banner button[data-act="allowClosed"]').first().click({ timeout: 5000 }).catch(() => {});
+    const again = await until(async () => { const e = await entryNow(); return e.state === 'installed' && e.lines.length === 2 && e.launcher ? e : null; }, 30000);
+    check(!!again, `${NAME}: Run While Closed writes the entry again`, await entryNow());
 
     // E4. Deleted, the task takes the entry with it.
     await k.act(f, task.id, 'remove');
