@@ -21,6 +21,12 @@
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
+ * Last in the first window, an Antigravity conversation on the stand-in agy (lib/agy.js) opens in a fourth tab, whose
+ * icon is Antigravity's white A on its magenta square in each state a tab shows there, in both themes: stopped once its
+ * message is answered, working while agy holds a turn, waiting while its plan has a question for the user, and, once
+ * the supervisors' table makes it the OpenCode conversation's lead, the supervisor's icon, a gold A edged in black on
+ * the magenta square in a gold frame. Its tab's background state, in which agy would have to leave work running after
+ * a turn, is not shown.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -35,6 +41,8 @@ const VIEW = 'agentTower.chat.chat';
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
 const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
 const TITLES = { claude: 'Claude Code tab', codex: 'Codex tab', opencode: 'OpenCode tab' };
+/* The Antigravity conversation's first message, after which agy names it. */
+const AGY_TITLE = 'text Antigravity tab';
 /* The stand-ins' logos, in the official extensions' places and unlike the official logos: a magenta square for Claude
    Code, and a blue ring for Codex. */
 const SQUARE = '<rect x="3" y="3" width="18" height="18" fill="#D946EF"/>';
@@ -64,15 +72,17 @@ const MARKS = {
 const BLOCKS = towerBlocks(path.join(ROOT, 'chat'));
 const COLOURS = Object.fromEntries(Object.entries(TAB_BLOCKS).map(([agent, k]) => [agent, k.colour || (BLOCKS ? BLOCKS[k.block].fill : '')]));
 /* The figure the words of the pictures describe: the agent's letter icon. */
-const LETTER = { claude: 'C', codex: 'X', opencode: 'O' };
-const FIGURE = (agent) => `a rounded square filled ${{ claude: 'orange', codex: 'green', opencode: 'blue' }[agent]} with a bold white capital ${LETTER[agent]}`;
-const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
+const LETTER = { claude: 'C', codex: 'X', opencode: 'O', antigravity: 'A' };
+const HUE = { claude: 'orange', codex: 'green', opencode: 'blue', antigravity: 'magenta' };
+const FIGURE = (agent) => `a rounded square filled ${HUE[agent]} with a bold white capital ${LETTER[agent]}`;
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
    that tell what it shows, each [r, g, b, a]: a point inside the square left of the large letter, the middle of the
    letter's left stroke, where C and O have one and X has none, and the letter's middle, where X's strokes cross and C
    and O are hollow, all off the dot; the square's right side, under no dot; the middle of the dot, off the letter's
-   tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. */
+   tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. An A is
+   read at its own points: the middle of its left stroke, the middle of its bar and the gap between its legs just under
+   the bar. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -85,7 +95,8 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6) };
+  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6),
+    aStroke: at(8.5, 12.5), aBar: at(12, 15.8), aGap: at(12, 18.6) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -103,8 +114,14 @@ function wrongIn(px, agent, state, theme) {
   if (!look.solid) out.push(`${state} is not a tab's state`);
   if (!isColour(inside, colour)) out.push(`square not filled with ${colour}`);
   const crossed = LETTER[agent] === 'X';
-  if (!isColour(side, crossed ? colour : WHITE)) out.push(crossed ? 'a stroke left of the X' : `no white stroke on the left of the ${LETTER[agent]}`);
-  if (!isColour(middle, crossed ? WHITE : colour)) out.push(crossed ? 'the X\'s white strokes do not cross in its middle' : `the ${LETTER[agent]} is not hollow`);
+  if (LETTER[agent] === 'A') {
+    if (!isColour(px.aStroke, WHITE)) out.push('no white stroke on the left of the A');
+    if (!isColour(px.aBar, WHITE)) out.push('no white bar across the A');
+    if (!isColour(px.aGap, colour)) out.push('the A\'s legs are not apart under its bar');
+  } else {
+    if (!isColour(side, crossed ? colour : WHITE)) out.push(crossed ? 'a stroke left of the X' : `no white stroke on the left of the ${LETTER[agent]}`);
+    if (!isColour(middle, crossed ? WHITE : colour)) out.push(crossed ? 'the X\'s white strokes do not cross in its middle' : `the ${LETTER[agent]} is not hollow`);
+  }
   if (!isColour(px.right, colour)) out.push('the square does not fill the icon');
   if (!dot) {
     if (!isColour(px.dot, colour)) out.push('a mark on the square\'s top right corner');
@@ -118,6 +135,80 @@ function wrongIn(px, agent, state, theme) {
 /* The words of a check on that icon. */
 const drawnAs = (agent, state) => `a white ${LETTER[agent]} on a square filled ${HUE[agent]} (${COLOURS[agent]}), `
   + (state === 'stopped' ? 'with no dot' : `with a ${state === 'waiting' ? 'red' : 'green'} dot in a black ring on its corner`);
+
+/*
+ * The Antigravity tab of window `w` in the first window, as the head of this file says: opened on the stand-in agy, then
+ * its icon read and pictured in each state in both themes (`pics`: { stopped, working, waiting, supervisor }, each
+ * { dark, light }). The channel and the table are put back; the tab stays for the window to close.
+ */
+async function antigravityTab({ w, check, until, sleep, tabs, iconOf, lookOf, theme, clear, snapshot, ids, pics }) {
+  const agy = require('./agy');
+  const { page, call, ext } = w;
+  const k = agy.kit({ page, call, until });
+  const was = await k.was();
+  let tabled = false;
+  try {
+    await call(agy.LISTEN);
+    await k.channel({});
+    const o = await k.open();
+    if (!check(!!o.f, 'none: New Antigravity Conversation opens a fourth tab', await tabs())) return;
+    const id = o.id;
+    await k.send(o.f, AGY_TITLE);
+    const named = await until(async () => { const x = ((await tabs()) || []).find((y) => y.id === id); const s = await snapshot(id); return x && x.label.startsWith(AGY_TITLE) && s && s.activity === 'stopped' && s.lastReplyAt ? x : null; }, 30000, 300);
+    if (!check(!!named, `none: agy answers and names the conversation "${AGY_TITLE}", as its tab says`, await tabs())) return;
+    const words = (state) => ({
+      stopped: 'filling the icon, with no dot', working: 'filling the icon, with a filled green dot in a black ring on its top right corner, the A where it is with no dot',
+      waiting: 'filling the icon, with a filled red dot in a black ring on its top right corner, the A where it is with no dot' }[state]);
+    /* The tab's icon in `state` and theme `which`: the file Agent Tower draws for it, and its pixels for a tab's state. */
+    const agyIs = async (state, which, pic, why) => {
+      await theme(which);
+      const want = iconName('antigravity', state, which);
+      const got = await until(async () => (fileOf(await iconOf(id)) === want ? want : null), 20000, 200);
+      check(!!got, `none, ${which} theme: ${why}, the Antigravity tab has the ${state} icon`, { got: fileOf(await iconOf(id)), want });
+      if (!/^steward/.test(state)) {
+        const wrong = wrongIn(await lookOf(await iconOf(id)), 'antigravity', state, which);
+        check(!wrong.length, `none, ${which} theme: ${why}, the Antigravity tab icon is drawn as ${drawnAs('antigravity', state)}`, wrong);
+      } else {
+        const body = tabDrawings(path.join(ROOT, 'chat'), 'antigravity')[state][which];
+        check(body.includes(COLOURS.antigravity) && /#FFC83D/i.test(body), `none, ${which} theme: ${why}, the drawing is the supervisor's gold A on Antigravity's magenta`, body.slice(0, 300));
+      }
+      await clear();
+      await page.mouse.move(5, 5);
+      await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
+        expect: /^steward/.test(state)
+          ? `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is a magenta rounded square holding a bold gold capital A edged in black, inside a thin gold frame, with no dot: the supervisor's icon. Not: a white A, a grey circle with a letter, or a crown after the title.`
+          : `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is ${FIGURE('antigravity')}, ${words(state)}. The other three tabs keep their own letters, C, X and O. Not: a grey circle with a letter, Antigravity's own logo, or a hollow ring.` });
+    };
+    for (const which of ['dark', 'light']) await agyIs('stopped', which, pics.stopped[which], 'with its message answered');
+    // A turn agy holds until it is stopped.
+    await k.send(o.f, 'hold the tab');
+    const working = await until(async () => { const s = await snapshot(id); return s && s.activity === 'working' ? s : null; }, 20000, 200);
+    if (check(!!working, 'none: the Antigravity conversation runs a turn that agy holds', await snapshot(id))) {
+      for (const which of ['dark', 'light']) await agyIs('working', which, pics.working[which], 'while agy holds its turn');
+    }
+    const f = await k.pageOf(id);
+    if (f) await f.click('#stop').catch(() => {});
+    const stopped = await until(async () => { const s = await snapshot(id); return s && s.activity === 'stopped' ? s : null; }, 20000, 200);
+    check(!!stopped, 'none: Stop ends the turn agy holds', await snapshot(id));
+    // A question for the user in its plan, asked after the user's last message, in Antigravity's plans folder
+    // (where Show Status says its source keeps them).
+    const plan = path.join(await call('return require("os").homedir();'), '.gemini', 'plugins', 'data', 'agent-work-plan-agent-tower', `${id}.json`);
+    writeJson(plan, { format: 1, nodes: [{ title: 'Pick a colour', state: 'waiting', waitingOn: 'user', question: 'Which colour should the page take?', asked: new Date(Date.now() + 1000).toISOString() }] });
+    for (const which of ['dark', 'light']) await agyIs('waiting', which, pics.waiting[which], 'a question in its plan waiting for the user');
+    writeJson(plan, { format: 1, nodes: [{ title: 'Pick a colour', state: 'done' }] });
+    // The OpenCode conversation's lead.
+    const oc = (await ext('return api.test.source.id;')) || 'opencode';
+    const plans = await ext('return api.test.plan().dir;');
+    await agy.lead(call, { key: `antigravity:${id}`, title: AGY_TITLE }, [{ key: `${oc}:${ids.opencode}`, name: TITLES.opencode, plan: path.join(plans, `${ids.opencode}.json`) }]);
+    tabled = true;
+    for (const which of ['dark', 'light']) await agyIs('stewardStopped', which, pics.supervisor[which], 'as the OpenCode conversation\'s lead');
+  } finally {
+    if (tabled) await agy.unlead(call).catch(() => {});
+    await call(agy.UNLISTEN).catch(() => {});
+    await k.putBack(was).catch(() => {});
+  }
+  void sleep;
+}
 
 /* The stand-ins' version, above any the Marketplace has, so that VS Code finds no update to put in their place. */
 const STAND_IN_VERSION = '999.0.0';
@@ -335,6 +426,7 @@ async function run(t) {
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', ids.claude);
         for (const which of ['dark', 'light']) await claudeIs('stopped', which, states.unread[which], { unread: true, why: 'stopped with its reply marked unread' });
       }
+      if (states && states.antigravity) await antigravityTab({ w, check, until, sleep, tabs, iconOf, lookOf, theme, clear, snapshot, ids, pics: states.antigravity });
       const kept = await officials();
       check(Object.keys(kept).length === more.length && Object.values(kept).every((v) => v === STAND_IN_VERSION),
         `${name}: ${more.length ? 'the stand-ins are still the ones installed: nothing updated them from the Marketplace' : 'still neither is installed'}`, kept);
@@ -355,7 +447,12 @@ async function run(t) {
     { stopped: { dark: (o) => shot('tab-icons-claude-01-dark-stopped', o) },
       background: { dark: (o) => shot('tab-icons-claude-02-dark-background', o), light: (o) => shot('tab-icons-claude-03-light-background', o) },
       waiting: { dark: (o) => shot('tab-icons-claude-04-dark-waiting', o), light: (o) => shot('tab-icons-claude-05-light-waiting', o) },
-      unread: { dark: (o) => shot('tab-icons-claude-06-dark-unread', o), light: (o) => shot('tab-icons-claude-07-light-unread', o) } });
+      unread: { dark: (o) => shot('tab-icons-claude-06-dark-unread', o), light: (o) => shot('tab-icons-claude-07-light-unread', o) },
+      antigravity: {
+        stopped: { dark: (o) => shot('tab-icons-antigravity-01-dark-stopped', o), light: (o) => shot('tab-icons-antigravity-02-light-stopped', o) },
+        working: { dark: (o) => shot('tab-icons-antigravity-03-dark-working', o), light: (o) => shot('tab-icons-antigravity-04-light-working', o) },
+        waiting: { dark: (o) => shot('tab-icons-antigravity-05-dark-waiting', o), light: (o) => shot('tab-icons-antigravity-06-light-waiting', o) },
+        supervisor: { dark: (o) => shot('tab-icons-antigravity-07-dark-supervisor', o), light: (o) => shot('tab-icons-antigravity-08-light-supervisor', o) } } });
   if (!ids.claude || !ids.codex || !ids.opencode) return;
 
   fs.mkdirSync(dir, { recursive: true });
@@ -368,4 +465,4 @@ async function run(t) {
   void sleep;
 }
 
-module.exports = { run, pack, FILES, TITLES };
+module.exports = { run, pack, readIcon, wrongIn, iconName, fileOf, FILES, TITLES };

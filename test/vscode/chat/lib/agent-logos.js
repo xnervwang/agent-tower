@@ -29,6 +29,10 @@
  * two high contrast themes, the send button has a dashed edge while there is nothing to send, as on the panel. Then the
  * same page with its first message answered, in dark, light and high contrast themes: its rows, its header's title and
  * its message box 16px from the page's sides, as the panel keeps its chat at that width.
+ * Last, once the three agents' checks are done, an Antigravity conversation on the stand-in agy (test/fake-agy.js),
+ * agentTower.chat.antigravity.channels set for it then: in a light and a dark theme its session list row starts with
+ * Antigravity's white A on its magenta square, the New bar's agent menu has Antigravity with the A in a magenta frame,
+ * and its row in the Conversations view draws Antigravity's packed logo, its mark in magenta.
  */
 const fs = require('fs');
 const path = require('path');
@@ -113,6 +117,11 @@ const drawsLetter = (src, { colour, letter }) => {
   const svg = m ? Buffer.from(m[1], 'base64').toString('utf8') : '';
   return svg.toLowerCase().includes(colour.toLowerCase()) && svg.includes(LETTERS[letter]);
 };
+/* Antigravity's stand-in, its stopped tab icon as the lists draw it, and its packed logo's mark (chat/images/logos/antigravity.svg). */
+const AGY_STAND_IN = path.join(ROOT, 'test', 'fake-agy.js');
+const AGY_TAB = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity'); return { light: svgUri(d.stopped.light), dark: svgUri(d.stopped.dark) }; })();
+const AGY_PATH = /<path[^>]*\sd="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'antigravity.svg'), 'utf8'))[1];
+const AGY_TITLE = 'text Antigravity logos';
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
    on a Claude Code page's empty page, which would take the place of the latest conversations there. The Claude Code
@@ -519,7 +528,7 @@ async function run(t) {
           expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${LISTED_NAMES.join(', ')} from the top, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex${LISTED.includes('antigravity') ? ', a magenta A in a magenta one for Antigravity' : ''} and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.` });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: the orange C, green X, magenta A and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -1059,6 +1068,71 @@ async function run(t) {
       check(!differ.length, `empty look, ${th.name}: the wordmark's name, Recent sessions' heading, titles and times are in the same inks on the Claude Code, Codex and OpenCode pages`, { differ, inks: by });
     }
     await oneGroup();
+
+    // AL9. Antigravity's logos, on the stand-in agy as its channel.
+    {
+      const agyWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.antigravity.channels").globalValue;');
+      try {
+        await call('await vscode.workspace.getConfiguration().update("agentTower.chat.antigravity.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+          [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_FIRST: String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 1) } }]);
+        const known = ((await tabs()) || []).map((x) => x.id);
+        await call('return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");');
+        const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+        if (check(!!id, 'logos: New Antigravity Conversation opens a tab of its own', await tabs())) {
+          made.push(id);
+          const f = await pageOf(id);
+          if (f) { await f.fill('#input', AGY_TITLE); await f.press('#input', 'Enter'); }
+          const answered = await until(async () => { const s = await snapshot(id); return s && s.activity === 'stopped' && Number(s.lastReplyAt) > 0 ? s : null; }, 60000, 500);
+          check(!!answered, 'logos: the Antigravity conversation\'s first message is answered', await snapshot(id));
+          await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
+          const list = await frameWith(() => !!document.querySelector('.sl-root .sl-new'));
+          const rowSrc = () => list.evaluate((x) => { const r = document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify(['antigravity', x])}']`);
+            const img = r && r.querySelector('img.sl-logo-img'); return r ? (img ? img.getAttribute('src') || '' : 'no image') : null; }, id).catch(() => null);
+          for (const which of ['light', 'dark']) {
+            await theme(which);
+            if (!list) break;
+            await until(() => list.evaluate((l) => document.body.classList.contains(l ? 'vscode-light' : 'vscode-dark'), which === 'light'), 15000);
+            const row = await until(async () => ((await rowSrc()) === AGY_TAB[which] ? true : null), 20000, 300);
+            check(!!row, `logos, ${which} theme: the session list's row of the Antigravity conversation starts with Antigravity's stopped icon, its white A on magenta`,
+              { src: String(await rowSrc()).slice(0, 80), want: AGY_TAB[which].slice(0, 80) });
+            await list.locator('.sl-new-agent').click();
+            const menu = await until(() => list.evaluate(() => {
+              const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
+              return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
+            }), 5000);
+            const item = (menu || []).find((x) => x.label.startsWith('Antigravity'));
+            check(!!item && item.src === ANTIGRAVITY_FRAME[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its A in a magenta frame`,
+              (menu || []).map((x) => ({ label: x.label, framedA: x.src === ANTIGRAVITY_FRAME[which] })));
+            await away();
+            await clear();
+            if (which === 'light') {
+              await shot('agent-logos-37-antigravity-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
+                expect: `The session list in a light theme with the New bar's agent menu open: an Antigravity item whose icon is a magenta A in a magenta rounded frame, beside the orange C, green X and blue O of the other agents. Among the rows, "${AGY_TITLE}" (or its first words) starts with a filled magenta square holding a white A. Not: a grey circle with a letter.` });
+            } else {
+              await shot('agent-logos-38-antigravity-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
+                expect: `The same menu and list in a dark theme: Antigravity's magenta A in its frame in the menu, and the "${AGY_TITLE}" row's filled magenta square with a white A, each clear on the dark background. Not: a grey circle with a letter.` });
+            }
+            for (let i = 0; i < 3 && await list.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
+          }
+          await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
+          for (const which of ['light', 'dark']) {
+            await theme(which);
+            const icons = await until(async () => { const r = await treeIcons().catch(() => null); return r && r.some((x) => drawingOf(x.image).includes(AGY_PATH)) ? r : null; }, 20000);
+            check(!!icons, `logos, ${which} theme: the Conversations view's row of the Antigravity conversation draws Antigravity's packed logo`,
+              (icons || await treeIcons().catch(() => [])).map((x) => ({ label: x.label, image: String(x.image).slice(-80) })));
+            if (which === 'dark') {
+              await away();
+              await clear();
+              await shot('agent-logos-39-antigravity-conversations-dark', { on: page, part: PANEL, features: ['agent logos'],
+                expect: `Agent Tower's Conversations view in the panel at the bottom, in a dark theme: among its rows "${AGY_TITLE}" (or its first words), starting with Antigravity's logo, its mark in magenta, clear on the dark panel. Not: a grey circle with a letter, or a letter icon in place of the logo.` });
+            }
+          }
+          await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+        }
+      } finally {
+        await call('await vscode.workspace.getConfiguration().update("agentTower.chat.antigravity.channels", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', agyWas === undefined ? null : agyWas).catch(() => {});
+      }
+    }
   } finally {
     for (const id of made) await closeTab(id);
     await w.close().catch(() => {});
