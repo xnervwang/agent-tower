@@ -16,8 +16,9 @@
  *                                    conversations over one by one (handoff.js), its own entry host.sock and
  *                                    retiring.json, which tells the next host where to reach it
  *   run/<host>/leases/               one file per open conversation (leases.js)
- *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, and
- *                                    the engine's checkpoint of its program (runners.js)
+ *   run/<host>/runners/<id>/         one runner (runner.js): its socket, key, output segments and exit record, the
+ *                                    stamp of the host that started it, and the engine's checkpoint of its program
+ *                                    (runners.js)
  *   run/<host>/conversations/<hash>/ the events, history and open requests of each open conversation (journal.js)
  *   run/<host>/ssh-agent.sock        a link to the SSH agent socket of the window that connected last
  *   run/<host>/build.json            the newest build a window claimed, which windows start (handoff.js)
@@ -106,7 +107,7 @@ function instanceDirs(d, id, platform = process.platform) {
 function runnerDirs(d, id, platform = process.platform) {
   const dir = path.join(d.runners, id);
   return { dir, socket: socketAt(path.join(dir, 'runner.sock'), 'runner', platform), key: path.join(dir, 'key'), exit: path.join(dir, 'exit.json'),
-    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log'), checkpoint: path.join(dir, 'checkpoint.json') };
+    meta: path.join(dir, 'runner.json'), stderr: path.join(dir, 'stderr.log'), checkpoint: path.join(dir, 'checkpoint.json'), host: path.join(dir, 'host.json') };
 }
 
 module.exports = { PROTOCOLS, RUNNER_PROTOCOL, home, dirs, instanceDirs, runnerDirs, hashOf, hostName, socketAt, SOCKET_PATH_MAX };
