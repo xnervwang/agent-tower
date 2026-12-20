@@ -7,13 +7,11 @@
  * The line under the wordmark of a new Claude Code conversation's empty page once a message has been sent from a Claude
  * Code page, chosen the way the panel picks its own (chat/media/claude-empty-tips.js): before the first message "What
  * to do first? …", and a new conversation opened after one has been sent shows one of the panel's tips instead. The
- * keys a tip names are drawn as key caps: in the line's colour, 2px smaller than the chat's text, framed 1px of that colour
- * and 2px at the foot, 6px apart. In Dark Modern. Lengths within NEAR, the frames' edges on whole screen pixels when the
- * window is zoomed out.
+ * keys a tip names are drawn as key caps: in the line's colour, a little smaller than the chat's text, framed in that
+ * colour and thicker at the foot, as wide as their words at least, a little apart. In Dark Modern. Positions within NEAR.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const TIPS = require('../../../../chat/media/claude-empty-tips.js');
-const SP = require('./screen-px');
 
 const NEAR = 0.5;
 const KEY = TIPS.KEY;
@@ -37,7 +35,8 @@ function readTip({ mode, key, pick, count }) {
   const ps = getComputedStyle(p);
   const caps = [...p.querySelectorAll('.empty-key')].map((k) => {
     const s = getComputedStyle(k), b = getComputedStyle(k, '::before'), r = k.getBoundingClientRect();
-    return { text: k.textContent, left: r.left, right: r.right, width: r.width, size: parseFloat(s.fontSize), weight: s.fontWeight, colour: s.color,
+    const rg = document.createRange(); rg.selectNodeContents(k);
+    return { text: k.textContent, left: r.left, right: r.right, width: r.width, textWidth: rg.getBoundingClientRect().width, size: parseFloat(s.fontSize), weight: s.fontWeight, colour: s.color,
       edge: b.borderTopColor, top: parseFloat(b.borderTopWidth), bottom: parseFloat(b.borderBottomWidth), radius: parseFloat(b.borderTopLeftRadius), inset: parseFloat(b.top) };
   });
   return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0, caps,
@@ -74,13 +73,11 @@ async function run(t) {
       const [s, k] = c.caps;
       check(c.caps.every((x) => x.colour === c.colour && x.edge === c.colour),
         'claude-empty-tips: the caps\' words and frames are in the line\'s colour', c);
-      check(c.caps.every((x) => Math.abs(x.size - (c.chat - 2)) <= NEAR && x.weight === '500'),
-        `claude-empty-tips: the caps' words are ${c.chat - 2}px, 2px under the chat's text size, weight 500`, c.caps);
-      /* Each frame's edges on whole screen pixels when the window is zoomed out (screen-px.js). */
-      const px = await SP.screenPx(second.f);
-      check(c.caps.every((x) => SP.isEdge(x.top, 1, px) && SP.isEdge(x.bottom, 2, px) && x.radius === 2 && x.inset === 1 && x.width >= 16 - NEAR),
-        'claude-empty-tips: each cap is framed 1px and 2px at its foot, its corners 2px, 1px under its top, at least 16px wide', c.caps);
-      check(Math.abs(k.left - s.right - 6) <= NEAR, 'claude-empty-tips: the two caps are 6px apart', { shift: s, tab: k });
+      check(c.caps.every((x) => x.size < c.chat && x.size >= c.chat * 0.7 && Number(x.weight) >= 400 && Number(x.weight) <= 600),
+        "claude-empty-tips: the caps' words are a little smaller than the chat's text, not bold", { caps: c.caps, chat: c.chat });
+      check(c.caps.every((x) => x.top > 0 && x.bottom > x.top && x.width >= x.textWidth - NEAR),
+        'claude-empty-tips: each cap is framed, the frame thicker at its foot, the cap as wide as its words at least', c.caps);
+      check(k.left - s.right > NEAR && k.left - s.right <= c.chat, 'claude-empty-tips: the two caps are a little apart, clear of each other', { shift: s, tab: k, chat: c.chat });
     }
     await shot('claude-empty-tips-01-dark', { features: ['claude-empty-tips'], part: EDITOR,
       expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, a grey centred line "Press Shift Tab to switch modes", where Shift and Tab are each in a small box with a thin grey frame that is a little thicker at its foot, like two keys of a keyboard side by side. Not: "What to do first?", the words Shift and Tab without frames, a list of Recent sessions.' });

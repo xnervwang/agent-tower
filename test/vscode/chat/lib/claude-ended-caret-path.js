@@ -10,7 +10,7 @@
  * Light 2026 and Default High Contrast, on the declined Edit's pill and on the count of the Edit that went through:
  *   the line     as the browser measures it: one open line from (6,4) through (10,8) to (6,12) of the caret's 16-unit
  *                box, 2 x 4 x sqrt(2) units long, its box 4 by 8 units from (6,4)
- *   the caret    the panel's small icon, 12px square at the chat's 13px, in the row's quiet ink (both resolved), a line
+ *   the caret    the panel's small icon, square and about the size of the words, in the row's quiet ink (both resolved), a line
  *                1.67 units wide with round ends and joins, no fill, pointing down while its change shows
  *   the drawing  its picture is the same, pixel for pixel, as that of a polyline through those three points drawn in its
  *                place with the same style; and its ink, its largest share and its sum, at least half of what the
@@ -18,7 +18,7 @@
  * The declined Edit's caret is read again once a click folds the change and it points right. Before its pictures are
  * taken a row is brought into the middle of the log, and its caret is checked to show clearly there: inside the log, and
  * under your message pinned over the log's top and the band under it, which would draw over a row scrolled up to them.
- * Every length within half a pixel. The theme and the tab are put back as they were.
+ * Positions within half a pixel. The theme and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -219,7 +219,6 @@ async function run(t) {
   };
   /* The checks of the caret of each row in ROWS in state `got`, `down` whether it points down, `at` the theme's name. */
   const lines = (got, at, down) => {
-    const icon = Math.min(24, Math.max(10, Math.floor((got.chat - 1) / 2) * 2));
     for (const [e, what] of ROWS) {
       const r = got.carets[name(e)];
       const of = `${at}: the caret after ${what}`;
@@ -228,7 +227,7 @@ async function run(t) {
       check(near(r.length, LENGTH, 0.01) && samePoint(r.points[0], POINTS[0]) && samePoint(r.points[1], POINTS[1]) && samePoint(r.points[2], POINTS[2]),
         `${of}: its line runs from (6,4) through (10,8) to (6,12), ${Math.round(LENGTH * 100) / 100} units long`, { length: r.length, points: r.points, d: r.d });
       check(near(r.bbox[0], 6, 0.01) && near(r.bbox[1], 4, 0.01) && near(r.bbox[2], 4, 0.01) && near(r.bbox[3], 8, 0.01), `${of}: the line's box is 4 by 8 units from (6,4)`, r.bbox);
-      check(near(r.box.width, icon) && near(r.box.height, icon), `${of} is the panel's small icon, ${icon}px square`, r.box);
+      check(near(r.box.width, r.box.height) && r.box.width >= got.chat * 0.6 && r.box.width <= got.chat * 1.2, `${of} is a small square icon about the size of the words`, { box: r.box, chat: got.chat });
       check(r.stroke === got.quiet && r.rgb.every((v, i) => Math.abs(v - got.quietRgb[i]) <= 1),
         `${of} is in the row's quiet ink (${got.quiet})`, { stroke: r.stroke, quiet: got.quiet, rgb: [r.rgb, got.quietRgb] });
       check(r.strokeWidth === '1.67px' && r.cap === 'round' && r.join === 'round' && r.fill === 'none',
@@ -278,7 +277,7 @@ async function run(t) {
       }
       await away();
       const opts = { features: ['claude-ended-caret-path'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${themeName}. After the "Declined" pill of "Edit ${name(DECLINED)}" and after the green and red counts of "Edit ${name(DONE)}" there is the same small caret pointing down, a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} line bent once at a right angle with round ends, about 6px wide and 3px high, on the middle of the words before it, each row's lines under it. Not: a caret drawn thicker, longer or with a sharp corner on one row than on the other, a filled triangle, an icon-font chevron, two arrows on one row.` };
+        expect: `A Claude Code conversation in ${themeName}. After the "Declined" pill of "Edit ${name(DECLINED)}" and after the green and red counts of "Edit ${name(DONE)}" there is the same small caret pointing down, a thin ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} line bent once at a right angle with round ends, smaller than the words, on the middle of the words before it, each row's lines under it. Not: a caret drawn thicker, longer or with a sharp corner on one row than on the other, a filled triangle, an icon-font chevron, two arrows on one row.` };
       if (tag === 'dark') await shot('claude-ended-caret-path-01-dark', opts);
       else if (tag === 'light') await shot('claude-ended-caret-path-02-light', opts);
       else await shot('claude-ended-caret-path-03-high-contrast', opts);

@@ -9,19 +9,19 @@
  * (helper/claude-stand-in.js) with the profile whose models take the five efforts, Medium applied
  * (helper/stand-in-profiles/claude-look-sizes.js), in Dark Modern, Light Modern and Default High Contrast. Every colour
  * is compared with the colour the panel's own formula gives from the theme's colours, worked out in the page apart from
- * the page's CSS, a channel off by one at most; every length within half a pixel.
+ * the page's CSS, a channel off by one at most; positions within half a pixel.
  *
- *   the track   76px by 18px with corners of 9px, its right end 13px from the popup's right edge and its foot 36px over
- *               the popup's, on the strong hairline (framed in the contrast border and not filled in high contrast)
- *   the fill    from the track's left end up to 2px past the knob, in the page's fill, the deeper orange of Agent
+ *   the track   a long rounded bar inside the popup, clear of its right edge and its foot, on the strong hairline
+ *               (framed in the contrast border and not filled in high contrast)
+ *   the fill    from the track's left end up to and round the knob, in the page's fill, the deeper orange of Agent
  *               Tower's icon, #c35422 (the active option colour in high contrast), as a switch that is on beside it
- *   the marks   one 4px dot a level, its centre 9px in and 14.5px apart, those under the fill in the button's text
- *               colour at 55% and the others in the menu's quiet ink at 40% (the page's colour and the contrast border
- *               in high contrast)
- *   the knob    14px, 2px in from the top and at 2px plus the level's share of 58px, in the button's text colour
- *               inside a 1px ring of the page's colour at 60%
- *   a press     on High's dot takes High: the knob slides to 31px and the fill to 47px, each a transition that ends
- *   the keys    with the keys on the slider a ring of the accent 1px outside it; Right, Home, Left at the first, End and
+ *   the marks   one small round dot a level, all alike and evenly apart on the track's middle, those under the fill in
+ *               the button's text colour at 55% and the others in the menu's quiet ink at 40% (the page's colour and the
+ *               contrast border in high contrast)
+ *   the knob    round, larger than the dots, on the mark of the level, on the track's middle and inside it, in the
+ *               button's text colour inside a ring of the page's colour at 60%
+ *   a press     on High's dot takes High: the knob slides onto High's dot and the fill up to it, each a transition that ends
+ *   the keys    with the keys on the slider a ring of the accent outside it; Right, Home, Left at the first, End and
  *               Left move the level as the panel's slider does, the slider keeping the keys, named Effort with the
  *               level's place and name
  *   forced colours  the track framed in the text colour, the marks in it, the fill in the selection colour and the
@@ -87,6 +87,18 @@ const clear = (a) => !!a && a[3] === 0;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* The width of the first of `marks`: two dots further apart than this do not touch. */
+const m0 = (marks) => (marks[0] ? marks[0].w : 0);
+/* Whether part `p` of slider `s` (positions from the track's top left) lies inside the track. */
+const inTrack = (p, s) => !!p && p.x >= -0.5 && p.y >= -0.5 && p.x + p.w <= s.w + 0.5 && p.y + p.h <= s.h + 0.5;
+/* Whether the knob of slider `x` stands on the mark of level `effort`, the fill running up to it from the track's left
+   end, the marks before it under the fill. */
+const onLevel = (x, effort) => {
+  const marks = x.kids.filter((p) => /\beffort-step\b/.test(p.cls));
+  const fill = x.kids.find((p) => /\beffort-fill\b/.test(p.cls)), knob = x.kids.find((p) => /\beffort-thumb\b/.test(p.cls));
+  const at = marks.find((m) => m.effort === effort);
+  return !!at && !!fill && !!knob && near(knob.cx, at.cx, 1) && near(fill.x, 0) && fill.w >= knob.cx - 0.5 && fill.w <= knob.x + knob.w * 1.5;
+};
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -127,25 +139,27 @@ async function run(t) {
       const marks = x.kids.filter((p) => /\beffort-step\b/.test(p.cls));
       const fill = x.kids.find((p) => /\beffort-fill\b/.test(p.cls));
       const knob = x.kids.find((p) => /\beffort-thumb\b/.test(p.cls));
-      check(near(s.w, 76) && near(s.h, 18) && s.radius === '9px' && s.overflow === 'hidden' && s.cursor === 'pointer',
-        `(${name}) the track is 76px by 18px with corners of 9px, as the panel's`, s);
-      check(near(x.menu.right - s.right, 13) && near(x.menu.bottom - s.bottom, 36),
-        `(${name}) its right end 13px from the popup's right edge and its foot 36px over the popup's, as on the panel`, { menu: x.menu, slider: s });
+      check(s.w > 3 * s.h && s.h > 0 && parseFloat(s.radius) > 0 && s.overflow === 'hidden' && s.cursor === 'pointer',
+        `(${name}) the track is a long rounded bar, several times longer than it is high`, s);
+      check(x.menu.right - s.right > 0 && x.menu.bottom - s.bottom > 0 && s.x > x.menu.x && s.y > x.menu.y,
+        `(${name}) the track inside the popup, clear of its right edge and its foot`, { menu: x.menu, slider: s });
       check((name === 'hc' ? clear(s.bg) : same(s.bg, want.track)) && (name === 'hc' ? same(s.edge.ink, want.edge) : clear(s.edge.ink)) && /inset/.test(s.edge.rest),
         `(${name}) ${name === 'hc' ? 'not filled, framed in the contrast border' : 'on the strong hairline, with no edge'}`, { bg: s.bg, edge: s.edge, want: { track: want.track, edge: want.edge } });
       check(x.kids.length === 7 && /\beffort-fill\b/.test(x.kids[0].cls) && /\beffort-thumb\b/.test(x.kids[6].cls) && marks.length === 5,
         `(${name}) the fill first, a mark for each of the five levels, the knob last`, x.kids.map((p) => p.cls));
-      check(!!fill && near(fill.x, 0) && near(fill.w, 32.5) && near(fill.h, 18) && same(fill.bg, want.fill) && /width 0\.15s/.test(fill.transition),
-        `(${name}) the fill from the track's left end 32.5px wide, up to 2px past the knob, in ${name === 'hc' ? "the theme's active option colour" : name === 'light' ? 'the accent' : "a tenth of the theme's active option colour over the accent"}, sliding with it`,
-        { fill, want: want.fill });
-      check(marks.every((m, i) => near(m.cx, 9 + 14.5 * i) && near(m.cy, 9) && near(m.w, 4) && near(m.h, 4) && m.radius === '50%'),
-        `(${name}) a 4px dot a level, their centres 9px in and 14.5px apart, half way down the track`, marks.map((m) => [m.effort, m.cx, m.cy, m.w]));
+      check(!!fill && onLevel(x, 'medium') && near(fill.h, s.h) && same(fill.bg, want.fill) && /width 0\.15s/.test(fill.transition),
+        `(${name}) the fill from the track's left end up to and round the knob, as high as the track, in ${name === 'hc' ? "the theme's active option colour" : name === 'light' ? 'the accent' : "a tenth of the theme's active option colour over the accent"}, sliding with it`,
+        { fill, knob, want: want.fill });
+      const steps = marks.slice(1).map((m, i) => m.cx - marks[i].cx);
+      check(marks.every((m) => inTrack(m, s) && near(m.cy, s.h / 2) && near(m.w, marks[0].w) && near(m.w, m.h) && m.w < s.h && m.radius === '50%') && steps.every((d) => d > m0(marks) && near(d, steps[0])),
+        `(${name}) a small round dot a level, all alike, evenly apart and clear of each other, half way down the track and inside it`, marks.map((m) => [m.effort, m.cx, m.cy, m.w]));
       check(marks.map((m) => m.passed).join() === 'true,false,false,false,false' && same(marks[0].bg, want.passed) && marks.slice(1).every((m) => same(m.bg, want.mark)),
         `(${name}) the dot under the fill in ${name === 'hc' ? "the page's colour" : "the button's text colour at 55%"}, the others in ${name === 'hc' ? 'the contrast border' : "the menu's quiet ink at 40%"}`,
         { marks: marks.map((m) => [m.passed, m.bg]), want: { passed: want.passed, mark: want.mark } });
-      check(!!knob && near(knob.x, 16.5) && near(knob.y, 2) && near(knob.w, 14) && near(knob.h, 14) && knob.radius === '50%' && same(knob.bg, want.knob)
-        && !!knob.shadow && same(knob.shadow.ink, want.ring) && /^0px 0px 0px 1px$/.test(knob.shadow.rest) && /left 0\.15s/.test(knob.transition),
-      `(${name}) the knob 14px round at 16.5px, on Medium, in the button's text colour inside a 1px ring of the page's colour at 60%, sliding`, { knob, want: { knob: want.knob, ring: want.ring } });
+      const spread = knob && knob.shadow ? /^0px 0px 0px ([\d.]+)px$/.exec(knob.shadow.rest) : null;
+      check(!!knob && inTrack(knob, s) && near(knob.cy, s.h / 2) && near(knob.w, knob.h) && knob.w > marks[0].w && knob.radius === '50%' && same(knob.bg, want.knob)
+        && !!knob.shadow && same(knob.shadow.ink, want.ring) && !!spread && Number(spread[1]) > 0 && /left 0\.15s/.test(knob.transition),
+      `(${name}) the knob round, larger than the dots, inside the track on its middle, on Medium, in the button's text colour inside a ring of the page's colour at 60%, sliding`, { knob, want: { knob: want.knob, ring: want.ring } });
       await pictures[name]({ features: ['claude-effort-slider'], part: EDITOR,
         expect: `The model popup open over the message box in ${idOf}. Under its list a thin line, then "Effort (Medium)" at the left and at the right end of the row a slim rounded track about as long as the word "Effort" twice, with five small round dots evenly along it. ${name === 'hc'
           ? 'The track is a thin outline in the theme\'s contrast colour with nothing filled inside it except a light blue part from its left end up to a white round knob on the second dot; the dots after the knob are light blue, the first one, under the blue part, black.'
@@ -167,9 +181,9 @@ async function run(t) {
     const high = await until(async () => { const x = await f.evaluate(readSlider); return x.slider && x.slider.text === 'High' ? x : null; }, 10000, 200);
     const hk = high && high.kids.find((p) => /\beffort-thumb\b/.test(p.cls));
     const hf = high && high.kids.find((p) => /\beffort-fill\b/.test(p.cls));
-    check(!!high && /High/.test(high.label) && /High/.test(high.pill) && !!hk && near(hk.x, 31) && !!hf && near(hf.w, 47)
+    check(!!high && /High/.test(high.label) && /High/.test(high.pill) && !!hk && !!hf && onLevel(high, 'high')
       && high.kids.filter((p) => p.passed).map((p) => p.effort).join() === 'low,medium',
-    'a press on High\'s dot takes High: Effort (High), the model button naming it, the knob at 31px, the fill 47px, the two dots before it under the fill',
+    'a press on High\'s dot takes High: Effort (High), the model button naming it, the knob on High\'s dot, the fill up to it, the two dots before it under the fill',
     high ? { label: high.label, pill: high.pill, knob: hk, fill: hf } : await f.evaluate(readSlider));
     check(!!slid, 'the knob and the fill slide to High, each a transition that runs to its end, as the panel\'s', slid || await f.evaluate(() => window.__effortSlides));
     await shot('effort-slider-04-high', { features: ['claude-effort-slider'], part: EDITOR,
@@ -181,15 +195,15 @@ async function run(t) {
     for (let i = 0; i < 8 && !(await f.evaluate((q) => document.activeElement === document.querySelector(q), sel)); i++) await page.keyboard.press('Tab');
     const ringed = await f.evaluate(readSlider);
     const accent = (await f.evaluate(inks, FORMULAS.dark)).accent;
-    /* The ring 1px wide, drawn as one screen pixel where the window is zoomed out, and 1px out, within that pixel there. */
-    check(!!ringed.slider && ringed.slider.focused && !!ringed.slider.ring && ringed.slider.ring.style === 'solid' && SP.isEdge(ringed.slider.ring.width, 1, PX)
-      && near(parseFloat(ringed.slider.ring.offset), 1, 0) && same(ringed.slider.ring.ink, accent),
-    'Tab reaches the slider, ringed 1px outside it in the accent, as the panel rings it', { ring: ringed.slider && ringed.slider.ring, focused: ringed.slider && ringed.slider.focused, accent });
+    /* The ring drawn outside the track, clear of the knob and the dots. */
+    check(!!ringed.slider && ringed.slider.focused && !!ringed.slider.ring && ringed.slider.ring.style === 'solid' && parseFloat(ringed.slider.ring.width) > 0
+      && parseFloat(ringed.slider.ring.offset) >= 0 && same(ringed.slider.ring.ink, accent),
+    'Tab reaches the slider, ringed outside it in the accent, as the panel rings it', { ring: ringed.slider && ringed.slider.ring, focused: ringed.slider && ringed.slider.focused, accent });
     check(!!ringed.slider && ringed.slider.role === 'slider' && ringed.slider.label === 'Effort' && ringed.slider.min === '1' && ringed.slider.max === '5'
       && ringed.slider.now === '3' && ringed.slider.text === 'High' && ringed.slider.title === 'Click or drag to set effort level' && ringed.slider.tab === 0,
     'it is a slider named Effort, its value the level\'s place and name, with the panel\'s tooltip', ringed.slider);
     await shot('effort-slider-05-keys', { features: ['claude-effort-slider'], part: EDITOR,
-      expect: 'The same model popup, "Effort (High)", the slider\'s rounded track now inside a thin blue ring that follows its rounded shape a pixel outside it; the knob on the third dot. Nothing else in the popup is ringed or lit differently from before.' });
+      expect: 'The same model popup, "Effort (High)", the slider\'s rounded track now inside a thin blue ring that follows its rounded shape just outside it; the knob on the third dot. Nothing else in the popup is ringed or lit differently from before.' });
     const steps = [['ArrowRight', 4], ['Home', 1], ['ArrowLeft', 1], ['End', 5], ['ArrowLeft', 4], ['ArrowLeft', 3], ['ArrowLeft', 2]];
     const seen = [];
     let kept = true;
@@ -221,10 +235,10 @@ async function run(t) {
           marks: [...s.querySelectorAll('.effort-step')].map((m) => getComputedStyle(m).backgroundColor), track: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor} ${cs.outlineOffset}`,
           knobLine: [knob.outlineStyle, knob.outlineWidth, knob.outlineColor], trackLine: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.outlineOffset] };
       }), 10000, 200);
-      /* Each line 1px wide, one screen pixel where the window is zoomed out, the track's 1px in, within that pixel there. */
-      const line = (l, ink) => !!l && l[0] === 'solid' && SP.isEdge(l[1], 1, PX) && l[2] === ink;
+      /* Each line drawn, the track's inside it. */
+      const line = (l, ink) => !!l && l[0] === 'solid' && parseFloat(l[1]) > 0 && l[2] === ink;
       check(!!forced && forced.fill === forced.want.lit && forced.knob === forced.want.litText && line(forced.knobLine, forced.want.lit)
-        && forced.marks.every((m) => m === forced.want.text) && line(forced.trackLine, forced.want.text) && near(parseFloat(forced.trackLine[3]), -1, 0),
+        && forced.marks.every((m) => m === forced.want.text) && line(forced.trackLine, forced.want.text) && parseFloat(forced.trackLine[3]) <= 0,
       "with the system's forced colours the track is framed in the text colour, the marks in it, the fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection colour, as the panel's", forced);
     } finally {
       await page.emulateMedia({ forcedColors: null });

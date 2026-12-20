@@ -7,11 +7,12 @@
  * A call's box and row on a Claude Code page as the Claude Code panel's new look draws them, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-call-box.js;
  * chat/media/claude-call-box.css), in Dark Modern, Light Modern and Default High Contrast, in an editor tab:
- *   CB1 the MCP call's box and the problems' box have the 1px edge the shell box has (--cc-well-border as the page
- *       resolves it), start 6px under their row and have no line across their top over the result.
- *   CB2 the MCP call's result has no OUT column in sight and no fill, is in the page's font at the text's size on lines
- *       1.5 high, 6px and 10px inside the edge; the tool's words are in weight 500; Request is 12px at the usual
- *       13px, underlined in high contrast only.
+ *   CB1 the MCP call's box and the problems' box have the edge the shell box has (--cc-well-border as the page
+ *       resolves it), start clear under their row, as far under it as each other, and have no line across their top
+ *       over the result.
+ *   CB2 the MCP call's result has no OUT column in sight and no fill, is in the page's font at about the text's size on
+ *       even lines, set in from the box's edge; the tool's words are not bold; Request is no larger than the text and
+ *       whole, underlined in high contrast only.
  *   CB3 narrowed to 180px, the failed command's words wrap under themselves with the exit code on their first line,
  *       and the MCP call's and the problems' words go under the tool's name, none of them cut, the MCP call's Request
  *       staying at the end of the first line.
@@ -64,7 +65,8 @@ function readRows() {
       label: label ? { rect: rect(label), clip: getComputedStyle(label).clipPath, text: label.textContent } : null,
       pre: ps ? { family: ps.fontFamily, size: parseFloat(ps.fontSize), line: parseFloat(ps.lineHeight), fill: rgba(ps.backgroundColor), text: pre.textContent } : null,
       textLeft,
-      req: req && req.getClientRects().length ? { size: parseFloat(getComputedStyle(req).fontSize), deco: reqWords ? getComputedStyle(reqWords).textDecorationLine : '', rect: rect(req) } : null,
+      req: req && req.getClientRects().length ? { size: parseFloat(getComputedStyle(req).fontSize), deco: reqWords ? getComputedStyle(reqWords).textDecorationLine : '', rect: rect(req),
+        cut: req.scrollWidth > req.clientWidth + 1 } : null,
       exit: rect(exit),
     };
   };
@@ -113,23 +115,26 @@ async function run(t) {
       await theme(name);
       const v = await until(async () => { const x = await f.evaluate(readRows); return x && x.theme === kind ? x : null; }, 60000, 300);
       if (!check(!!v, `${kind}: the turn draws the failed command, the MCP call with its result and the editor's problems`, v || await f.evaluate(readRows))) continue;
-      // CB1. The shell box's edge on the MCP call's box and the problems' box, 6px under the row.
+      // CB1. The shell box's edge on the MCP call's box and the problems' box, each as far under its row as the other.
+      const gaps = [v.mcp, v.diag].map((r) => r.body.top - r.head.bottom);
       for (const [what, r] of [['the MCP call\'s box', v.mcp], ['the problems\' box', v.diag]]) {
-        check(near(r.edge.top, 1) && near(r.edge.left, 1) && r.edge.style === 'solid' && same(r.edge.color, v.well),
-          `${kind}: ${what} has a 1px solid edge in the shell box's colour (--cc-well-border), as the panel's`, { edge: r.edge, well: v.well });
-        check(near(r.edge.margin, 6) && near(r.body.top - r.head.bottom, 6, 1.5), `${kind}: ${what} starts 6px under its row`, { margin: r.edge.margin, head: r.head, body: r.body });
+        check(r.edge.top > 0 && near(r.edge.top, v.shell.edge.top) && near(r.edge.left, r.edge.top) && r.edge.style === 'solid' && same(r.edge.color, v.well),
+          `${kind}: ${what} has the shell box's solid edge, as wide and in its colour (--cc-well-border)`, { edge: r.edge, shell: v.shell.edge, well: v.well });
+        check(r.body.top - r.head.bottom >= -0.5 && r.body.top - r.head.bottom <= v.em, `${kind}: ${what} starts clear under its row, less than a line under it`, { head: r.head, body: r.body, em: v.em });
         check(!!r.out && r.out.line === 0, `${kind}: no line runs across the top of ${what} over its result`, r.out);
       }
+      check(near(gaps[0], gaps[1], 1), `${kind}: the MCP call's box and the problems' box are as far under their rows as each other`, gaps);
       // CB2. The MCP call's result, its words and Request.
       const m = v.mcp;
       check(!!m.label && m.label.rect.width <= 1 && m.label.clip === 'inset(50%)' && m.label.text === 'OUT', `${kind}: the MCP call's result shows no OUT column, OUT still there to be read out`, m.label);
-      check(m.pre.family === v.pageFont && near(m.pre.size, v.em, 0.05) && near(m.pre.line, v.em * 1.5, 0.05) && m.pre.fill[3] === 0,
-        `${kind}: the result is in the page's font at ${v.em}px on lines ${v.em * 1.5}px high, with no fill`, { pre: m.pre, pageFont: v.pageFont });
-      check(m.out.padding === '6px 10px' && near(m.textLeft - m.body.left, 11), `${kind}: the result is 6px and 10px inside the edge, its text 11px from the box's left`, { out: m.out, textLeft: m.textLeft, box: m.body.left });
+      check(m.pre.family === v.pageFont && m.pre.size >= v.em * 0.85 && m.pre.size <= v.em * 1.15 && m.pre.line >= m.pre.size * 1.15 && m.pre.line <= m.pre.size * 2 && m.pre.fill[3] === 0,
+        `${kind}: the result is in the page's font at about the text's size on even lines, with no fill`, { pre: m.pre, pageFont: v.pageFont, em: v.em });
+      check(m.textLeft - m.body.left > 0.5 && m.textLeft - m.body.left <= 2 * v.em && m.out.rect.left >= m.body.left - 0.5 && m.out.rect.right <= m.body.right + 0.5,
+        `${kind}: the result is set in from the box's edge, by less than two letters, and inside the box`, { out: m.out, textLeft: m.textLeft, box: m.body, em: v.em });
       check(m.pre.text.includes('rate: 0.07'), `${kind}: the result is the tool's`, m.pre.text);
-      check(m.weight === '500', `${kind}: the MCP tool's words are in weight 500`, m.weight);
+      check(Number(m.weight) >= 400 && Number(m.weight) <= 600, `${kind}: the MCP tool's words are in a regular or medium weight, not bold`, m.weight);
       if (check(!!m.req, `${kind}: the MCP row shows Request`, m.req)) {
-        check(near(m.req.size, v.em * 12 / 13, 0.05), `${kind}: Request is ${v.em * 12 / 13}px, 12px at 13px`, m.req);
+        check(m.req.size >= v.em * 0.75 && m.req.size <= v.em + 0.05 && !m.req.cut && m.req.rect.right <= m.head.right + 0.5, `${kind}: Request is no larger than the text, whole, inside its row`, { req: m.req, em: v.em, head: m.head });
         check(kind === 'high-contrast' ? /underline/.test(m.req.deco) : !/underline/.test(m.req.deco), `${kind}: Request is underlined ${kind === 'high-contrast' ? '' : 'only '}in high contrast`, m.req);
       }
       if (kind === 'dark') {

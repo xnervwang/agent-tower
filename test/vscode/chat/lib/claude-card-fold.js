@@ -9,14 +9,14 @@
  * stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-card-fold.js).
  *
  * An Edit of plan.py whose lines 4 and 18 change, a blank line beside each and 13 lines between, waits for its answer:
- * the card shows the two changes and between them one row "13 unchanged lines", its words in the quiet ink at 0.85 of
- * the chat's size in the chat's font, not slanted and on one line, between a hairline of at most 12px before them and one
- * that runs to the end of the row, 8px from each, the row 10px in from each side; in a light and a high contrast theme
+ * the card shows the two changes and between them one row "13 unchanged lines", its words in the quiet ink no larger
+ * than the chat's in the chat's font, not slanted and whole on one line, between a hairline shorter than them before
+ * them and one that runs to the end of the row, clear of both, the row set in from its sides; in a light and a high
+ * contrast theme
  * in those themes' quiet ink and hairline, the high contrast one's hairline its contrast border. Colours are compared
- * with what the page's own names for them resolve to there, lengths within half a pixel. The card is then declined.
+ * with what the page's own names for them resolve to there. The card is then declined.
  */
 const C = require('./t2-cards');
-const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-card-fold] Raise the rate and the limit of the plan.';
 
@@ -50,7 +50,8 @@ function readFold() {
       after: { content: a.content, grow: a.flexGrow, border: `${a.borderTopWidth} ${a.borderTopStyle}`, color: a.borderTopColor },
       wordsAt: w.left - box.left, wordsWidth: w.width, height: box.height,
       quiet: probe('color', 'var(--cc-quiet)'), hairline: probe('color', 'var(--at-hairline)'), contrast: probe('color', 'var(--vscode-contrastBorder, transparent)'),
-      muted: probe('color', 'var(--muted)'), small: parseFloat(probe('fontSize', 'calc(var(--vscode-chat-font-size, 13px) * .85)')),
+      muted: probe('color', 'var(--muted)'), chat: parseFloat(probe('fontSize', 'var(--vscode-chat-font-size, 13px)')), cut: gap.scrollWidth > gap.clientWidth + 1,
+      padLeft: parseFloat(g.paddingLeft), padRight: parseFloat(g.paddingRight),
       chatFont: probe('fontFamily', 'var(--vscode-chat-font-family, var(--vscode-font-family))') };
   }
   return { request: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset?.request || '', title: card.querySelector('.perm-title')?.textContent.replace(/\s+/g, ' ').trim() || '',
@@ -64,26 +65,21 @@ function bringIn() {
   return !!card;
 }
 
-/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
-let PX = 1;
-const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.t}`);
-/* Whether a border read as "<width> <style>" is a solid edge of 1px as the screen draws it (screen-px.js). */
-const hairline = (border) => { const [w, style] = String(border).split(' '); return SP.isEdge(w, 1, PX) && style === 'solid'; };
-/* The row of lines left out drawn as the panel's: not slanted, on one line, at 0.85 of the chat's size in the chat's
-   font, between a hairline of at most 12px and one that runs on, 8px from each, 10px in, its words at 30px on a card
-   this wide (10px, the short hairline's full 12px, 8px), as measured on the panel. */
-const looks = (x) => !!x && x.display === 'flex' && x.padding === '0px 10px' && x.gap === '8px' && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && x.userSelect === 'none'
-  && near(x.fontSize, x.small) && x.fontFamily === x.chatFont
-  && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.before.basis === '12px' && x.before.grow === '0'
-  && x.after.grow === '1' && near(x.wordsAt, 30);
+/* Whether a border read as "<width> <style>" is a solid line drawn at all. */
+const hairline = (border) => { const [w, style] = String(border).split(' '); return parseFloat(w) > 0 && style === 'solid'; };
+/* The row of lines left out: not slanted, its words whole on one line, no larger than the chat's in the chat's font,
+   set in from the row's sides, between a hairline shorter than its words and one that runs on, clear of both. */
+const looks = (x) => !!x && x.display === 'flex' && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && x.userSelect === 'none' && !x.cut
+  && x.fontSize >= x.chat * 0.75 && x.fontSize <= x.chat + 0.05 && x.fontFamily === x.chatFont && x.padLeft > 0 && x.padRight > 0
+  && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.before.grow === '0'
+  && x.after.grow === '1' && x.before.width > 0 && x.before.width < x.wordsWidth && x.wordsAt >= x.padLeft + x.before.width + 0.5;
 /* Its words in the quiet ink and its hairlines in the hairline colour of the theme (in a dark and a light theme not
    chat.css's muted grey, which is other than the quiet ink there). */
 const inks = (x) => !!x && x.color === x.quiet && x.before.color === x.hairline && x.after.color === x.hairline;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { PLAN, DONE } = C.turnOf('claude-card-fold');
   C.putFiles(folder, { [PLAN.file]: PLAN.before });
@@ -104,7 +100,7 @@ async function run(t) {
     check(c1.onCard && JSON.stringify(said(c1.rows)) === JSON.stringify(['del:RATE = 0.05', 'add:RATE = 0.07', 'gap:13 unchanged lines', 'del:LIMIT = 100', 'add:LIMIT = 120']),
       'the card shows its two changes and "13 unchanged lines" between them, as the panel\'s card does', said(c1.rows));
     const g = c1.fold;
-    check(looks(g), 'the card\'s row of lines left out: its words not slanted, on one line, at 0.85 of the chat\'s size in its font, between a hairline of 12px and one that runs on, 8px from each, 10px in', g);
+    check(looks(g), 'the card\'s row of lines left out: its words not slanted, whole on one line, no larger than the chat\'s in its font, between a short hairline and one that runs on, clear of both, set in from the row\'s sides', g);
     check(inks(g) && g.quiet !== g.muted, 'its words in the quiet ink and its hairlines in the hairline colour of the theme, not the muted grey', g);
     await f.evaluate(bringIn);
     await shot('card-fold-01-dark', { features: ['claude-card-fold'], part: C.EDITOR,

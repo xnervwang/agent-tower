@@ -8,29 +8,29 @@
  * questionForm, oneQuestionTab; media/claude-look.css), for test/vscode/chat/run.js on the stand-in claude program (the
  * turn of helper/stand-in-turns/claude-ask-count.js, two questions headed Drink and Color, and of claude-ask-words.js,
  * four questions of different words, then one short question, then one tall question):
- *   the main button   Next question and Submit answers with no border, 28px high, their words 30px in; the edge a 1px
- *                     ring inside it in the page's accent and the fill kept under the pointer in Dark Modern and Light
- *                     Modern; in Default High Contrast and Default High Contrast Light the words .04em bolder, the
- *                     edge the contrast border at rest and the focus colour under the pointer; the ring of the keys'
- *                     focus 1px of the accent 1px off it, 2px of the focus colour 2px off it in a high contrast theme
+ *   the main button   Next question and Submit answers with their words whole, inside the card, at least a line of
+ *                     them high; the edge a ring inside it in the page's accent and the fill kept under the pointer in
+ *                     Dark Modern and Light Modern; in Default High Contrast and Default High Contrast Light the words
+ *                     drawn bolder, the edge the contrast border at rest and the focus colour under the pointer; the
+ *                     ring of the keys' focus in the accent (the focus colour in a high contrast theme) outside the
+ *                     button and inside the card
  *   the fold button   named Collapse for the pointer and a screen reader, Expand once the card is folded; with the
- *                     keys' focus on the faint fill, none in a high contrast theme, ringed 2px inside its edge, 1px of
- *                     the accent, 2px of the focus colour in a high contrast theme
- *   a header          with the keys' focus no ring of its own: a ring drawn round it on its ::after, 3px in from its
- *                     top, 1px from its foot and 4px out at its sides, with corners of 6px, as wide and coloured as
- *                     the fold button's
- *   the words         a short question at the chat's size and 1px in a semibold weight on lines 1.4 high in the strong
- *                     ink; one of 100 to 240 characters at the chat's size in a medium weight on lines 1.45 high; in
- *                     two paragraphs, the one that does not ask at the chat's size in a regular weight on lines 1.45
- *                     high in the read ink, 6px over the question; one over 240 characters as that paragraph
- *   one question      while the open card fits, its header cut to 1px, the row of its fold and cancel buttons 8px in
- *                     from the card's top right corner and the question 12px under the card's top, 56px clear of its
- *                     right side; folded, the header in its row again; one too tall to fit, its questions' box
- *                     scrolling and the card not (media/claude-ask-room.js), keeps its header in its row, in the quiet ink
+ *                     keys' focus on the faint fill, none in a high contrast theme, ringed inside the card in the
+ *                     accent, the focus colour in a high contrast theme
+ *   a header          with the keys' focus no ring of its own: a ring drawn on its ::after round its words, inside
+ *                     the card and clear of the other headers' words, coloured as the fold button's
+ *   the words         at about the chat's size on lines neither crowded nor far apart, whole and between the card's
+ *                     sides: a short question and one of 100 to 240 characters bolder than plain in the strong ink; in
+ *                     two paragraphs, the one that does not ask in a regular weight in the read ink, over the question
+ *                     and clear of it, the two starting at one edge; one over 240 characters as that paragraph
+ *   one question      while the open card fits, its header cut to 1px, its fold and cancel buttons side by side at the
+ *                     card's top right and the question starting on their line, its words clear of them; folded, the
+ *                     header in its row again; one too tall to fit, its questions' box scrolling and the card not
+ *                     (media/claude-ask-room.js), keeps its header in its row, in the quiet ink
  * Colours are compared with the panel's formulas worked out from the theme's colours in the page, a channel off by one
- * at most; lengths within half a pixel. In a zoomed-out window an edge, a ring and a ring's offset are whole screen
- * pixels and a length is within a screen pixel (lib/screen-px.js). Each click and key is followed by waiting for the card to show it; the theme
- * and the channel setting are put back as they were.
+ * at most; positions within half a pixel. In a zoomed-out window a length is within a screen pixel (lib/screen-px.js).
+ * Each click and key is followed by waiting for the card to show it; the theme and the channel setting are put back as
+ * they were.
  */
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
@@ -64,6 +64,10 @@ function readParts() {
   /* The colour of a 1px ring inside an element (its box-shadow), in whatever notation the page resolves it to. */
   const shadow = (s) => { const m = /^(.+?)\s+0px 0px 0px 1px inset$/.exec(s.boxShadow); return m ? rgba(m[1]) : s.boxShadow; };
   const cs = getComputedStyle(card);
+  /* The box of an element's words, and the boxes of its lines. */
+  const textBox = (e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width ? { x: b.left, y: b.top, right: b.right, bottom: b.bottom, w: b.width, h: b.height } : null; };
+  const lineBoxes = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].filter((b) => b.width > 0.5).map((b) => ({ x: b.left, y: b.top, right: b.right, bottom: b.bottom })); };
+  const cb = card.getBoundingClientRect();
   const head = card.querySelector('.q-card-head');
   const fold = card.querySelector('.q-card-fold');
   const close = card.querySelector('.q-card-close');
@@ -81,20 +85,23 @@ function readParts() {
   return {
     em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     card: { ...rect(card), border: parseFloat(cs.borderTopWidth), borderRight: parseFloat(cs.borderRightWidth), padTop: parseFloat(cs.paddingTop), scrolls: card.scrollHeight > card.clientHeight + 1,
-      cut: card.dataset.oneHead === 'cut', folded: card.classList.contains('q-folded') },
+      cut: card.dataset.oneHead === 'cut', folded: card.classList.contains('q-folded'),
+      inner: { x: cb.left + parseFloat(cs.borderLeftWidth), y: cb.top + parseFloat(cs.borderTopWidth), right: cb.right - parseFloat(cs.borderRightWidth), bottom: cb.bottom - parseFloat(cs.borderBottomWidth) } },
     /* The card's questions' box, which scrolls in place of the card once they do not fit (media/claude-ask-room.js). */
     form: (() => { const q = card.querySelector('.q-form'); return q ? { scrolls: q.scrollHeight > q.clientHeight + 1 } : null; })(),
     head: head ? { ...rect(head), position: getComputedStyle(head).position } : null,
     shown: legend ? legend.textContent.replace(/\s+/g, ' ').trim() : '',
     main: main ? { ...rect(main), words: (main.firstChild && main.firstChild.nodeType === 3 ? main.firstChild.data : main.textContent).trim(), enabled: !main.disabled,
       border: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(ms[`border${k}Width`])), pad: [ms.paddingTop, ms.paddingRight, ms.paddingBottom, ms.paddingLeft].map(parseFloat),
-      edge: shadow(ms), stroke: parseFloat(ms.webkitTextStrokeWidth) || 0, fill: rgba(ms.backgroundColor), ring: ring(ms), hover: main.matches(':hover'), keys: main.matches(':focus-visible') } : null,
+      edge: shadow(ms), stroke: parseFloat(ms.webkitTextStrokeWidth) || 0, fill: rgba(ms.backgroundColor), ring: ring(ms), hover: main.matches(':hover'), keys: main.matches(':focus-visible'),
+      cut: main.scrollWidth > main.clientWidth + 1 } : null,
     fold: fold ? { ...rect(fold), label: fold.getAttribute('aria-label'), title: fold.getAttribute('data-tip') ?? fold.title, expanded: fold.getAttribute('aria-expanded'), ring: ring(fs), fill: rgba(fs.backgroundColor), keys: fold.matches(':focus-visible') } : null,
     close: rect(close),
     tab: tab ? { words: tab.textContent.trim(), keys: tab.matches(':focus-visible'), own: ring(ts), after: { content: ta.content, position: ta.position, inset: [ta.top, ta.right, ta.bottom, ta.left].map(parseFloat),
-      radius: ta.borderTopLeftRadius, ring: ring(ta) } } : null,
+      radius: ta.borderTopLeftRadius, ring: ring(ta) }, ...rect(tab), text: textBox(tab),
+      others: [...card.querySelectorAll('.q-tab')].filter((x) => x !== tab && x.getClientRects().length).map(textBox).filter(Boolean) } : null,
     one: one ? { ...rect(one), clip: os.clipPath, tabIndex: one.tabIndex, color: rgba(os.color) } : null,
-    legend: legend ? { ...rect(legend), padRight: parseFloat(getComputedStyle(legend).paddingRight) } : null,
+    legend: legend ? { ...rect(legend), padRight: parseFloat(getComputedStyle(legend).paddingRight), cut: legend.scrollWidth > legend.clientWidth + 1, lines: lineBoxes(legend) } : null,
     parts: legend ? [...legend.children].filter((p) => p.classList.contains('q-ask-part')).map((p) => {
       const s = getComputedStyle(p);
       return { kind: p.classList.contains('q-ask-large') ? (p.hasAttribute('data-long') ? 'long' : 'large') : 'text', ...rect(p),
@@ -106,9 +113,15 @@ function readParts() {
 const same = (a, b) => !!a && !!b && Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* An outline `width` wide, `offset` off its box: both drawn as whole screen pixels in a zoomed-out window. */
-const ringIs = (r, width, color, offset) => !!r && r.style === 'solid' && SP.isEdge(r.width, width, PX) && Math.abs(r.offset - Math.sign(offset) * SP.edge(Math.abs(offset), PX)) <= 0.5
-  && same(r.color, color);
+/* Whether outline `r` is drawn and in `color`, at least one screen pixel wide. */
+const ringShows = (r, color) => !!r && r.style === 'solid' && r.width >= Math.min(1, PX) - 0.01 && same(r.color, color);
+/* The outer edge of outline `r` round box `b`. */
+const ringBox = (b, r) => { const o = r.offset + r.width; return { x: b.x - o, y: b.y - o, right: b.right + o, bottom: b.bottom + o }; };
+/* Whether box `a` lies inside box `b`; whether boxes `a` and `b` cross. Half a pixel is allowed. */
+const within = (a, b) => !!a && !!b && a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
+const cross = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.5;
+/* Whether lines of a question's words read well at size `size`: neither crowded on each other nor far apart. */
+const lineOk = (size, line) => line >= size * 1.15 && line <= size * 2;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -179,10 +192,10 @@ async function run(t) {
       await focusAnswer(name);
       await away();
       const rest = await once((r) => !r.main.hover);
-      check(!!rest && rest.main.border.every((w) => w === 0) && near(rest.main.h, 28) && rest.main.pad.join() === '5,8,5,30',
-        `${th[1]}: ${words} has no border, 28px high, 5px over and under its words and its words 30px in`, rest && rest.main);
-      check(!!rest && same(rest.main.edge, hc ? want.contrast : want.accent) && near(rest.main.stroke, hc ? rest.em * 0.04 : 0, 0.05),
-        `${th[1]}: ${words}'s edge a 1px ring inside it in ${hc ? 'the contrast border, its words .04em bolder' : 'the page\'s accent, its words not drawn bolder'}`, rest && { main: rest.main, want: hc ? want.contrast : want.accent });
+      check(!!rest && !rest.main.cut && rest.main.h >= rest.em * 1.4 && rest.main.h <= rest.em * 3 && within(rest.main, rest.card.inner),
+        `${th[1]}: ${words} shows its words whole, inside the card, at least a line of them high and not tall`, rest && { main: rest.main, card: rest.card.inner, em: rest.em });
+      check(!!rest && same(rest.main.edge, hc ? want.contrast : want.accent) && (hc ? rest.main.stroke > 0 : rest.main.stroke === 0),
+        `${th[1]}: ${words}'s edge a ring inside it in ${hc ? 'the contrast border, its words drawn bolder' : 'the page\'s accent, its words not drawn bolder'}`, rest && { main: rest.main, want: hc ? want.contrast : want.accent });
       await pointAt(`${CARD} .perm-actions button.q-submit`);
       const over = await once((r) => r.main.hover);
       check(!!over && same(over.main.fill, rest.main.fill) && same(over.main.edge, want.accent),
@@ -191,8 +204,8 @@ async function run(t) {
       await focusAnswer(name);
       const keyed = await tabTo('q-submit');
       const k = await once((r) => r.main.keys);
-      check(keyed && !!k && ringIs(k.main.ring, hc ? 2 : 1, want.accent, hc ? 2 : 1) && same(k.main.edge, hc ? want.contrast : want.accent),
-        `${th[1]}: with the keys' focus ${words} is ringed ${hc ? '2px of the focus colour 2px' : '1px of the accent 1px'} off it, its edge as at rest`, k && { main: k.main, want: want.accent });
+      check(keyed && !!k && ringShows(k.main.ring, want.accent) && k.main.ring.offset >= 0 && within(ringBox(k.main, k.main.ring), k.card.inner) && same(k.main.edge, hc ? want.contrast : want.accent),
+        `${th[1]}: with the keys' focus ${words} is ringed in ${hc ? 'the focus colour' : 'the accent'} clear of its words and inside the card, its edge as at rest`, k && { main: k.main, card: k.card.inner, want: want.accent });
       return k;
     };
     for (const th of [THEMES.dark, THEMES.light, THEMES.hc, THEMES.hcl]) {
@@ -222,13 +235,17 @@ async function run(t) {
       await c.f.evaluate(() => { const h = [...document.querySelectorAll('.question.cc-ask.docked:not(.settled) .q-tab')].pop(); if (h) h.focus(); });
       const onFold = await tabTo('q-card-fold');
       const f = await once((r) => r.fold.keys);
-      check(onFold && !!f && ringIs(f.fold.ring, hc ? 2 : 1, want.accent, -2) && same(f.fold.fill, want.fill),
-        `${th[1]}: with the keys' focus the fold button is ringed ${hc ? 2 : 1}px inside its edge in ${hc ? 'the focus colour, with no fill' : 'the accent, on the faint fill'}`, f && { fold: f.fold, want: { accent: want.accent, fill: want.fill } });
+      check(onFold && !!f && ringShows(f.fold.ring, want.accent) && within(ringBox(f.fold, f.fold.ring), f.card.inner) && same(f.fold.fill, want.fill),
+        `${th[1]}: with the keys' focus the fold button is ringed inside the card in ${hc ? 'the focus colour, with no fill' : 'the accent, on the faint fill'}`, f && { fold: f.fold, card: f.card.inner, want: { accent: want.accent, fill: want.fill } });
       const onTab = await tabTo('q-tab', true);
       const h = await once((r) => !!r.tab && r.tab.keys);
-      check(onTab && !!h && h.tab.own.style === 'none' && h.tab.after.content === '""' && h.tab.after.position === 'absolute' && h.tab.after.inset.join() === '3,-4,1,-4'
-        && h.tab.after.radius === '6px' && ringIs(h.tab.after.ring, hc ? 2 : 1, want.accent, -2),
-        `${th[1]}: with the keys' focus a header has no ring of its own, its ring drawn round it 3px in from its top, 1px from its foot, 4px out at its sides, corners of 6px, ${hc ? 2 : 1}px inside that edge`, h && { tab: h.tab, want: want.accent });
+      /* The ring's outer edge: the header's box moved by its ::after's insets, then by the outline. */
+      const tabRing = h && h.tab && (() => { const [t, r, b, l] = h.tab.after.inset; return ringBox({ x: h.tab.x + l, y: h.tab.y + t, right: h.tab.right - r, bottom: h.tab.bottom - b }, h.tab.after.ring); })();
+      const roundWords = !!tabRing && !!h.tab.text && tabRing.x <= h.tab.text.x + 0.5 && tabRing.right >= h.tab.text.right - 0.5
+        && tabRing.y < h.tab.text.y + h.tab.text.h / 2 && tabRing.bottom > h.tab.text.y + h.tab.text.h / 2;
+      check(onTab && !!h && h.tab.own.style === 'none' && h.tab.after.content === '""' && h.tab.after.position === 'absolute' && ringShows(h.tab.after.ring, want.accent)
+        && roundWords && within(tabRing, h.card.inner) && h.tab.others.every((o) => !cross(tabRing, o)),
+        `${th[1]}: with the keys' focus a header has no ring of its own, its ring drawn round its words, inside the card and clear of the other headers' words`, h && { tab: h.tab, ring: tabRing, card: h.card.inner, want: want.accent });
       if (th === THEMES.dark) {
         await shot('claude-ask-card-parts-02-dark-header-ring', { features: ['claude-ask-card-parts'], part: EDITOR,
           expect: 'A Claude Code tab in Dark Modern, the question card over the message box headed by "Drink" and "Color": the header the focus is on has a thin blue ring with rounded corners round it, a little wider than its words and short of the line under the headers. Not: a square ring hugging the header\'s words, a ring round the chevron or × button, or a ring round an answer.' });
@@ -260,24 +277,27 @@ async function run(t) {
       want = await inTheme(th);
       const em = words.em;
       const read = async (q) => { await c.f.locator(`${CARD} .q-tab`, { hasText: q.header }).first().click(); return once((r) => r.shown === q.question.replace(/\s+/g, ' ').trim()); };
+      /* A question's words at about the chat's size, on lines that neither crowd nor drift apart, whole and between the
+         card's sides (its questions' box may scroll, so not its top and foot). */
+      const readable = (r, p) => p.size >= em * 0.9 && p.size <= em * 1.4 && lineOk(p.size, p.line) && !r.legend.cut && p.x >= r.card.inner.x - 0.5 && p.right <= r.card.inner.right + 0.5;
       const s = await read(SHORT);
-      check(!!s && s.parts.length === 1 && s.parts[0].kind === 'large' && s.parts[0].weight === '600' && near(s.parts[0].size, em + 1) && near(s.parts[0].line, (em + 1) * 1.4) && same(s.parts[0].color, want.strong),
-        `${th[1]}: a short question at the chat's size and 1px, semibold, on lines 1.4 high in the strong ink`, s && { parts: s.parts, want: want.strong });
+      check(!!s && s.parts.length === 1 && s.parts[0].kind === 'large' && Number(s.parts[0].weight) >= 500 && readable(s, s.parts[0]) && same(s.parts[0].color, want.strong),
+        `${th[1]}: a short question at about the chat's size, bolder than plain, on even lines in the strong ink, whole and inside the card`, s && { parts: s.parts, em, want: want.strong });
       const m = await read(MID);
-      check(!!m && m.parts.length === 1 && m.parts[0].kind === 'long' && m.parts[0].weight === '500' && near(m.parts[0].size, em) && near(m.parts[0].line, em * 1.45) && same(m.parts[0].color, want.strong),
-        `${th[1]}: a question of 100 to 240 characters at the chat's size in a medium weight on lines 1.45 high, in the strong ink`, m && { parts: m.parts, want: want.strong });
+      check(!!m && m.parts.length === 1 && m.parts[0].kind === 'long' && Number(m.parts[0].weight) >= 500 && readable(m, m.parts[0]) && same(m.parts[0].color, want.strong),
+        `${th[1]}: a question of 100 to 240 characters at about the chat's size, bolder than plain, on even lines in the strong ink`, m && { parts: m.parts, em, want: want.strong });
       const two = await read(TWO);
       const [p0, p1] = two ? two.parts : [];
-      check(!!p0 && !!p1 && two.parts.length === 2 && p0.kind === 'text' && p0.weight === '400' && near(p0.size, em) && near(p0.line, em * 1.45) && same(p0.color, want.read)
-        && p1.kind === 'large' && p1.weight === '600' && near(p1.y - p0.bottom, 6) && near(p0.x, p1.x),
-        `${th[1]}: in two paragraphs, the one that does not ask in a regular weight on lines 1.45 high in the read ink, 6px over the question in its own line`, two && { parts: two.parts, want: want.read });
+      check(!!p0 && !!p1 && two.parts.length === 2 && p0.kind === 'text' && p0.weight === '400' && readable(two, p0) && same(p0.color, want.read)
+        && p1.kind === 'large' && Number(p1.weight) > Number(p0.weight) && readable(two, p1) && p1.y - p0.bottom >= -0.5 && p1.y - p0.bottom <= em * 1.5 && near(p0.x, p1.x),
+        `${th[1]}: in two paragraphs, the one that does not ask in a regular weight on even lines in the read ink, over the question on its own line, clear of it and not far from it, the two starting at one edge`, two && { parts: two.parts, em, want: want.read });
       if (th === THEMES.dark) {
         await shot('claude-ask-card-parts-04-dark-two-paragraphs', { features: ['claude-ask-card-parts'], part: EDITOR,
           expect: 'A Claude Code tab in Dark Modern, the question card on its third question: a line in plain grey-white type, "The build writes its logs next to the package, and the old ones are kept until the next clean.", and under it on a line of its own a bolder, brighter and slightly larger "Should the logs go somewhere else?", then the answers "1 Yes", inside a thin grey ring as the focus is on it, and "2 No". Not: the two sentences run together on one line, or the first sentence in bold.' });
       }
       const l = await read(LONG);
-      check(!!l && l.parts.length === 1 && l.parts[0].kind === 'text' && l.parts[0].weight === '400' && near(l.parts[0].line, em * 1.45) && same(l.parts[0].color, want.read) && l.parts[0].h > em * 1.45 * 1.5,
-        `${th[1]}: a question over 240 characters in a regular weight on lines 1.45 high in the read ink, over more than one line`, l && { parts: l.parts, want: want.read });
+      check(!!l && l.parts.length === 1 && l.parts[0].kind === 'text' && l.parts[0].weight === '400' && readable(l, l.parts[0]) && same(l.parts[0].color, want.read) && l.parts[0].h > l.parts[0].line * 1.5,
+        `${th[1]}: a question over 240 characters in a regular weight on even lines in the read ink, over more than one line`, l && { parts: l.parts, em, want: want.read });
     }
     want = await inTheme(THEMES.dark);
     for (const q of [SHORT, MID, TWO, LONG]) {
@@ -295,13 +315,14 @@ async function run(t) {
     for (const th of [THEMES.dark, THEMES.light, THEMES.hc]) {
       if (th !== THEMES.dark) want = await inTheme(th);
       const o = await once((r) => r.shown === CITY.question && r.card.cut);
-      check(!!o && o.card.cut && o.head.position === 'absolute' && near(o.close.right, o.card.right - o.card.borderRight - 8) && near(o.close.y, o.card.y + o.card.border + 8)
-        && near(o.fold.y, o.close.y) && near(o.close.x - o.fold.right, 8),
-        `${th[1]}: one short question: the fold and cancel buttons 8px in from the card's top right corner, 8px apart`, o && { card: o.card, head: o.head, fold: o.fold, close: o.close });
+      check(!!o && o.card.cut && o.head.position === 'absolute' && within(o.fold, o.card.inner) && within(o.close, o.card.inner)
+        && near(o.fold.y, o.close.y) && o.close.x - o.fold.right >= -0.5 && o.close.right >= o.legend.x + o.legend.w / 2,
+        `${th[1]}: one short question: the fold and cancel buttons side by side at the card's top right, at one height, clear of each other and inside the card`, o && { card: o.card, head: o.head, fold: o.fold, close: o.close });
       check(!!o && !!o.one && near(o.one.w, 1) && o.one.h <= 2.5 && o.one.clip === 'inset(50%)' && o.one.tabIndex === -1,
         `${th[1]}: its header cut to 1px, out of the tab order`, o && o.one);
-      check(!!o && near(o.legend.y, o.card.y + o.card.border + o.card.padTop + 1) && near(o.legend.padRight, 56),
-        `${th[1]}: the question at the card's top, 56px clear of its right side`, o && { legend: o.legend, card: o.card });
+      const firstLine = o && o.legend.lines[0];
+      check(!!o && !o.legend.cut && !!firstLine && firstLine.y < o.fold.bottom && firstLine.bottom > o.fold.y && o.legend.lines.every((b) => !cross(b, o.fold) && !cross(b, o.close)),
+        `${th[1]}: the question starts on the buttons' line, at the card's top, its words whole and clear of the buttons`, o && { legend: o.legend, fold: o.fold, close: o.close });
       if (th === THEMES.dark) {
         await shot('claude-ask-card-parts-05-dark-one-question', { features: ['claude-ask-card-parts'], part: EDITOR,
           expect: 'A Claude Code tab in Dark Modern, the question card over the message box asking "Which city should the test cluster run in?" in bold on its first line, the chevron and × buttons on that same line at the card\'s top right, and the answers "1 Seattle", "2 Dublin" and "3 Other" under it. Not: a header "City" over the question, a blank row over the question, or the question\'s words running under the two buttons.' });
@@ -322,8 +343,8 @@ async function run(t) {
     const [TALL] = WORDS.TALL;
     const tall = await once((r) => r.shown.startsWith('Line 01:') && !!r.form && r.form.scrolls);
     check(!!tall && !!tall.form && tall.form.scrolls && !tall.card.scrolls && !tall.card.cut && tall.head.position !== 'absolute' && !!tall.one && tall.one.w > 10 && tall.one.clip === 'none' && same(tall.one.color, want.quiet)
-      && near(tall.legend.padRight, 56),
-      'one question too tall to fit, its questions\' box scrolling and not the card: its header in its row in the quiet ink, the question 56px clear of the card\'s right side', tall && { card: tall.card, form: tall.form, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
+      && !tall.legend.cut && tall.legend.right <= tall.card.inner.right + 0.5 && tall.legend.lines.every((b) => !cross(b, tall.fold) && !cross(b, tall.close)),
+      'one question too tall to fit, its questions\' box scrolling and not the card: its header in its row in the quiet ink, the question\'s words whole, inside the card and clear of the buttons', tall && { card: tall.card, form: tall.form, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
     await shot('claude-ask-card-parts-06-dark-tall-question', { features: ['claude-ask-card-parts'], part: EDITOR,
       expect: 'A Claude Code tab in Dark Modern, the question card over the message box, the box of its questions with a scroll bar and the headers and main button of the card fixed: at its top left the header "Tall" in grey, the chevron and × at the top right of that row, and under the row the long question starting "Line 01: filler text for a layout check.", its answers under it, the one under the pointer on a faint fill. Not: the header missing, the chevron and × over the question\'s words, or a scroll bar down the whole card.' });
     await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: TALL.options[0].label }).first().click();

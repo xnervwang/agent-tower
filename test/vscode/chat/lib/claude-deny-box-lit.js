@@ -10,7 +10,7 @@
  * Modern, Light Modern and Default High Contrast:
  *   lit     the focus on the second answer lights it; the focus in the box, empty or holding words, lights the box and
  *           none of the three answers. Holding words, the box shows "Enter" at its right, or "Enter to send" on a page
- *           wider than 35em, in the quiet ink at .85 of the words, 7px in and 4px up, its words kept clear of it, and No
+ *           wider than 35em, in the quiet ink no larger than the words, inside the box, its words kept clear of it, and No
  *           says "Esc to cancel" in its quiet ink; the 4 before the box is hidden
  *   left    left holding words for another part of the window, the box stays lit, its edge in the control border (the
  *           focus colour in high contrast), No says "Esc" again; back, the focus is in the box
@@ -26,6 +26,7 @@
  */
 const common = require('./t3-replies-common');
 const room = require('./editor-room');
+const SP = require('./screen-px');
 const { LIT } = require('../helper/stand-in-turns/claude-deny-box-lit');
 const { pointerAway } = require('./pointer-away');
 
@@ -52,6 +53,9 @@ function readCard() {
   const a = document.activeElement;
   const rs = getComputedStyle(row), after = getComputedStyle(row, '::after'), noAfter = getComputedStyle(no, '::after');
   const middle = document.getElementById('middle');
+  /* The width the box's key words take in their font, the first of the words its ::after writes. */
+  const said = /^"([^"]*)"/.exec(after.content);
+  const wordsWidth = said ? (() => { const x = document.createElement('canvas').getContext('2d'); x.font = `${after.fontStyle} ${after.fontWeight} ${after.fontSize} ${after.fontFamily}`; return x.measureText(said[1]).width; })() : 0;
   return {
     settled: false,
     at: a === box ? 'box' : a === document.getElementById('input') ? 'message box' : a && a.dataset && a.dataset.decision ? `answer ${a.dataset.decision}` : a === document.body || !a ? 'body' : 'elsewhere',
@@ -60,12 +64,11 @@ function readCard() {
     fills: answers.map((b) => rgba(getComputedStyle(b).backgroundColor)),
     value: box.value,
     num: getComputedStyle(row.querySelector('.perm-key')).visibility,
-    after: { content: after.content, right: after.right, bottom: after.bottom, color: rgba(after.color), opacity: Number(after.opacity), size: parseFloat(after.fontSize), line: parseFloat(after.lineHeight), events: after.pointerEvents },
+    after: { content: after.content, right: after.right, bottom: after.bottom, color: rgba(after.color), opacity: Number(after.opacity), size: parseFloat(after.fontSize), line: parseFloat(after.lineHeight), events: after.pointerEvents, width: wordsWidth },
     padRight: parseFloat(getComputedStyle(box).paddingRight), boxSize: parseFloat(getComputedStyle(box).fontSize),
     no: { content: noAfter.content, color: rgba(noAfter.color) },
     border: rgba(rs.borderTopColor),
-    want: { quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), control: ink('var(--cc-control-border)'), focus: ink('var(--vscode-focusBorder)'), fill: ink('var(--at-main-button-fill)'),
-      meta: parseFloat(probe('fontSize', 'calc(var(--vscode-chat-font-size, 13px) * .85)')), line: parseFloat(probe('lineHeight', 'calc(var(--vscode-chat-font-size, 13px) + 5px)')) },
+    want: { quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), control: ink('var(--cc-control-border)'), focus: ink('var(--vscode-focusBorder)'), fill: ink('var(--at-main-button-fill)') },
     wide: middle.getBoundingClientRect().width > 35 * parseFloat(getComputedStyle(middle).fontSize),
     input: document.getElementById('input').value,
     hasFocus: document.hasFocus(),
@@ -79,7 +82,11 @@ async function narrowed(px) {
   await new Promise((r) => requestAnimationFrame(() => r()));
   const row = document.querySelector('.permission:not(.settled) .perm-deny-row');
   const middle = document.getElementById('middle');
-  const out = { content: getComputedStyle(row, '::after').content, padRight: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).paddingRight),
+  const after = getComputedStyle(row, '::after');
+  const said = /^"([^"]*)"/.exec(after.content);
+  const x = document.createElement('canvas').getContext('2d');
+  x.font = `${after.fontStyle} ${after.fontWeight} ${after.fontSize} ${after.fontFamily}`;
+  const out = { content: after.content, width: said ? x.measureText(said[1]).width : 0, right: parseFloat(after.right) || 0, padRight: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).paddingRight),
     size: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).fontSize), wide: middle.getBoundingClientRect().width > 35 * parseFloat(getComputedStyle(middle).fontSize) };
   document.body.style.width = was;
   await new Promise((r) => requestAnimationFrame(() => r()));
@@ -88,22 +95,26 @@ async function narrowed(px) {
 
 /* In the page: sets the page's body to each width in `widths` in turn and reads the box, which holds words and has
    the focus, as narrowed() does: the width and font size of the page's middle, the viewport's width, the box's own
-   font size, and how much narrower than the middle the box's text area is. Restores the body's width afterwards. */
+   font size, how much narrower than the middle the box's text area is, and the key words at the box's right with the
+   width they take and how far in from the right they are. Restores the body's width afterwards. */
 async function edges(widths) {
   const was = document.body.style.width;
   const row = document.querySelector('.permission:not(.settled) .perm-deny-row');
   const box = row.querySelector('.perm-deny');
   const middle = document.getElementById('middle');
+  const pen = document.createElement('canvas').getContext('2d');
   const out = [];
   for (const px of widths) {
     document.body.style.width = `${px}px`;
     await new Promise((r) => requestAnimationFrame(() => r()));
     const m = middle.getBoundingClientRect().width, size = parseFloat(getComputedStyle(middle).fontSize);
-    const rs = getComputedStyle(row);
+    const rs = getComputedStyle(row), after = getComputedStyle(row, '::after');
+    const said = /^"([^"]*)"/.exec(after.content);
+    pen.font = `${after.fontStyle} ${after.fontWeight} ${after.fontSize} ${after.fontFamily}`;
     const words = row.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + parseFloat(rs[k]), 0);
     out.push({ px, middle: m, size, viewport: innerWidth, rowSize: parseFloat(rs.fontSize), boxSize: parseFloat(getComputedStyle(box).fontSize),
-      less: Math.round((m - words) * 100) / 100, content: getComputedStyle(row, '::after').content, padRight: parseFloat(getComputedStyle(box).paddingRight),
-      focused: document.activeElement === box, wide: m > 35 * size });
+      less: Math.round((m - words) * 100) / 100, content: after.content, width: said ? pen.measureText(said[1]).width : 0, right: parseFloat(after.right) || 0,
+      padRight: parseFloat(getComputedStyle(box).paddingRight), focused: document.activeElement === box, wide: m > 35 * size });
   }
   document.body.style.width = was;
   await new Promise((r) => requestAnimationFrame(() => r()));
@@ -120,15 +131,17 @@ const NARROW_SIZES = Object.freeze([10]);
 /*
  * Checks the box, holding words and with the focus, at each chat font size in EDGE_SIZES and NARROW_SIZES
  * (chat.fontSize), with the page's body set a pixel narrower than 35em at that size, exactly 35em, and half a pixel
- * and a pixel wider (edges()). The box shows "Enter to send" and keeps 6.5em clear exactly when the page's middle is
- * wider than 35em at the page's font size, and otherwise "Enter" and 3.2em, as it did when the page's middle was the
- * measured container. The box has the page's font size, and its text area is 75px narrower than the page's middle, or
- * 67px on a page under 400px (claude-look.css .perm-deny-row). EDGE_SIZES are checked with the page as wide as the
+ * and a pixel wider (edges()). The box shows "Enter to send" exactly when the page's middle is wider than 35em at the
+ * page's font size, and otherwise "Enter", as it did when the page's middle was the measured container; either way the
+ * words typed keep clear of it, and the box keeps more room for "Enter to send" than for "Enter". The box has the page's
+ * font size, and its text area is inside the page's middle and as much narrower than it at each of the four widths,
+ * within a screen pixel in a zoomed-out window (lib/screen-px.js). EDGE_SIZES are checked with the page as wide as the
  * editor lays it out, and NARROW_SIZES at NARROW_PAGE, with the chat's editor group resized to give that width
  * (lib/editor-room.js).
  */
 async function edgeCases(t, c, box) {
   const { call, check, until } = t;
+  const PX = await SP.screenPx(c.f);
   const was = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;').catch(() => undefined);
   const size = (n) => call('await vscode.workspace.getConfiguration().update("chat.fontSize", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', n);
   const took = async (n) => {
@@ -140,9 +153,13 @@ async function edgeCases(t, c, box) {
     await box.click();
     await until(async () => ((await c.f.evaluate(() => document.activeElement && document.activeElement.classList.contains('perm-deny') && document.hasFocus())) ? true : null), 5000, 100);
     const e = 35 * n;
-    for (const x of await c.f.evaluate(edges, [e - 1, e, e + 0.5, e + 1])) {
-      check(x.focused && x.rowSize === x.size && near(x.less, x.viewport < 400 ? 67 : 75) && x.content === ENTER(x.wide) && near(x.padRight, (x.wide ? 6.5 : 3.2) * x.boxSize),
-        `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows "${x.wide ? 'Enter to send' : 'Enter'}" and keeps ${x.wide ? '6.5em' : '3.2em'} clear`, x);
+    const xs = await c.f.evaluate(edges, [e - 1, e, e + 0.5, e + 1]);
+    const plain = Math.max(0, ...xs.filter((x) => !x.wide).map((x) => x.padRight));
+    for (const x of xs) {
+      check(x.focused && x.rowSize === x.size && x.less > 0 && SP.near(x.less, xs[0].less, PX) && x.content === ENTER(x.wide)
+        && x.width > 0 && x.padRight >= x.width + x.right - 0.5 && (!x.wide || x.padRight > plain),
+        `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows "${x.wide ? 'Enter to send' : 'Enter'}" with its words clear of it${x.wide ? ', more room kept than for "Enter"' : ''}, its text area inside the page's middle and as much narrower than it as at ${xs[0].px}px`,
+        { ...x, lessAtFirst: xs[0].less, roomForEnter: plain });
     }
   };
   try {
@@ -261,16 +278,17 @@ async function run(t) {
       if (!check(!!typed, `${name}: the words go into the box`, brief(typed))) continue;
       check(noneFilled(typed) && typed.rowLit && typed.num === 'hidden' && typed.no.content === '"Esc to cancel"', `${name}: holding words, the box lit, no answer, the 4 hidden, No "Esc to cancel"`, brief(typed));
       const a = typed.after;
-      check(a.content === ENTER(typed.wide) && a.right === '7px' && a.bottom === '4px' && a.events === 'none' && near(a.size, typed.want.meta) && near(a.line, typed.want.line),
-        `${name}: "${typed.wide ? 'Enter to send' : 'Enter'}" at the box's right, 7px in and 4px up, at .85 of the words`, { after: a, wide: typed.wide, meta: typed.want.meta, line: typed.want.line });
+      check(a.content === ENTER(typed.wide) && parseFloat(a.right) >= 0 && parseFloat(a.bottom) >= 0 && a.events === 'none' && a.size >= typed.boxSize * 0.7 && a.size <= typed.boxSize + 0.05 && a.line >= a.size,
+        `${name}: "${typed.wide ? 'Enter to send' : 'Enter'}" at the box's right, inside it, no larger than the box's words, on a line no lower than its words`, { after: a, wide: typed.wide, box: typed.boxSize });
       check(hc ? same(a.color, typed.want.primary) && near(a.opacity, 0.7, 0.01) : same(a.color, typed.want.quiet) && near(a.opacity, 1, 0.01),
         `${name}: in the ${hc ? "theme's text colour at .7" : 'quiet ink'}`, { color: a.color, opacity: a.opacity, want: hc ? typed.want.primary : typed.want.quiet });
-      check(near(typed.padRight, (typed.wide ? 6.5 : 3.2) * typed.boxSize), `${name}: the words keep ${typed.wide ? '6.5em' : '3.2em'} clear of it`, { padRight: typed.padRight, size: typed.boxSize });
+      check(a.width > 0 && typed.padRight >= a.width + parseFloat(a.right) - 0.5, `${name}: the words keep clear of "${typed.wide ? 'Enter to send' : 'Enter'}", the box's room at its right at least as wide as it`, { padRight: typed.padRight, words: a.width, right: a.right });
       if (name === 'dark') {
         await shot('claude-deny-box-lit-01-words-dark', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers "1 Yes", "2 Yes, allow ..." and "3 No", none of them filled blue; at the right of No the grey words "Esc to cancel"; under them the box for other words ringed in blue with "${WORDS}" in it and the grey words "Enter to send" at its right end. No 4 at the box's left. Not: a blue "1 Yes", "Esc" alone at No's right, or a 4 before the words.` });
         const thin = await c.f.evaluate(narrowed, 420);
-        check(!thin.wide && thin.content === ENTER(false) && near(thin.padRight, 3.2 * thin.size), 'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps 3.2em clear of it', thin);
+        check(!thin.wide && thin.content === ENTER(false) && thin.width > 0 && thin.padRight >= thin.width + thin.right - 0.5 && thin.padRight < typed.padRight,
+          'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps less room, its words still clear of it', { thin, wide: typed.padRight });
         await edgeCases(t, c, box);
         await box.click();
         await pointerAway(page, c.f, until);

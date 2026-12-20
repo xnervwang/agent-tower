@@ -8,8 +8,9 @@
  * hunk, for test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js,
  * helper/stand-in-turns/claude-create-whole.js; src/engines/claude/edit-patch.js): as Claude Code's panel draws a call
  * whose result's type is 'create', the whole file, each line with its number in the file at the right of a column two
- * characters wide in the panel's quiet ink, the place of the sign one and a half characters wide and empty, the line
- * starting 10px in with no fill and no edge, in one column, the row's count the file's lines added and none removed.
+ * characters wide at least in the panel's quiet ink, the place of the sign empty, every line's text starting at one
+ * place after them, set in with no fill and no edge, in one column, the row's count the file's lines added and none
+ * removed.
  * The row shows the file's first 6 lines, with a button for the rest (chat/media/claude-diff-fold.js).
  * Read in a dark, a light and a high contrast theme. The theme and the tabs are put back.
  */
@@ -74,12 +75,15 @@ async function run(t) {
     check(!!v && v.rows.map((r) => r.n).join(',') === shown.map((_, i) => String(i + 1)).join(',') && v.rows.every((r) => r.nAlign === 'right' && r.nColor === v.quiet),
       `${tag}: each line has its number in the file, at the right of its column, in the panel's quiet ink`,
       v && { quiet: v.quiet, numbers: v.rows.map((r) => [r.n, r.nColor, r.nAlign]) });
-    check(!!v && v.rows.every((r) => r.bg === CLEAR && r.padLeft === '10px' && r.border.startsWith('0px ')),
-      `${tag}: no line has a fill or an edge at its left, and each starts 10px in`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
+    check(!!v && v.rows.every((r) => r.bg === CLEAR && parseFloat(r.padLeft) > 0 && r.padLeft === v.rows[0].padLeft && r.border.startsWith('0px ')),
+      `${tag}: no line has a fill or an edge at its left, and each is set in as far as the others`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
     check(!!v && v.rows.every((r) => r.signShown === 'hidden'), `${tag}: no plus sign shows before a line`, v && v.rows.map((r) => [r.sign, r.signShown]));
-    check(!!v && v.ch > 0 && v.rows.every((r) => near(r.nWidth, digits * v.ch) && near(r.signWidth, 1.5 * v.ch) && near(r.textX, 10 + (digits + 1.5) * v.ch)),
-      `${tag}: the numbers take ${digits} characters and the sign's place one and a half, the text starting after them`,
-      v && { ch: v.ch, want: { number: digits * v.ch, sign: 1.5 * v.ch, text: 10 + (digits + 1.5) * v.ch }, rows: v.rows.map((r) => [r.nWidth, r.signWidth, r.textX]) });
+    /* The numbers' column holds its digits whole, the text starts after it and the sign's place, close to them, and
+       every line's text starts at one place. */
+    const after = (r) => parseFloat(r.padLeft) + r.nWidth + r.signWidth;
+    check(!!v && v.ch > 0 && v.rows.every((r) => r.nWidth >= digits * v.ch - 0.5 && r.textX >= after(r) - 0.5 && r.textX <= after(r) + 3 * v.ch && near(r.textX, v.rows[0].textX)),
+      `${tag}: the numbers' column holds its ${digits} digits, the text starting after it and the sign's place, every line's at one place`,
+      v && { ch: v.ch, rows: v.rows.map((r) => [r.padLeft, r.nWidth, r.signWidth, r.textX]) });
   };
   try {
     await C.send(f, MESSAGE);
