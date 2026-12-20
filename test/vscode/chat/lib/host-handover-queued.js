@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
 const { hostLines } = require('./host-handover');
+const { idleCount } = require('./host-mix');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -102,7 +103,7 @@ async function run(t) {
   /* How many times `text` is in the page of `id`, brought to the front, once it is idle; -1 while it is not. */
   const countIdle = async (id, text) => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
-    return f ? f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    return f ? f.evaluate(idleCount, text).catch(() => -1) : -1;
   };
   /* The turns of Codex's record of `id` that hold the queued message, and how many of them have a reply. */
   const record = (id) => {

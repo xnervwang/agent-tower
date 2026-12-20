@@ -121,10 +121,15 @@ async function run(t) {
     return null;
   };
   /* The page of `c` in front: its status, how many times `text` is in it (less the times it is the start of `less`),
-     and whether a request waits on it. */
+     and whether a request waits on it. The log's rows out of sight are drawn while the page is read, as idleCount()
+     of host-mix.js draws them: a skipped row has no innerText. */
   const look = async (c, text = '', less = '') => {
     const f = c ? await pageOf(c) : null;
-    return f ? f.evaluate(([x, y]) => { const t = document.body.innerText; const n = (w) => (w ? t.split(w).length - 1 : 0);
+    return f ? f.evaluate(([x, y]) => { const log = document.getElementById('log'); const kept = log ? [...log.children].map((r) => [r, r.style.contentVisibility]) : [];
+      for (const [r] of kept) r.style.contentVisibility = 'visible';
+      const t = document.body.innerText;
+      for (const [r, v] of kept) r.style.contentVisibility = v;
+      const n = (w) => (w ? t.split(w).length - 1 : 0);
       return { status: document.body.dataset.status || '', count: n(x) - n(y), approval: !!document.querySelector('#log .permission:not(.settled)'),
         question: !!document.querySelector('.question:not(.settled)') }; }, [text, less]).catch(() => null) : null;
   };

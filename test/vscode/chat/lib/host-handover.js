@@ -34,7 +34,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
-const { oldPackage, OLD_VERSION } = require('./host-mix');
+const { oldPackage, OLD_VERSION, idleCount } = require('./host-mix');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -176,7 +176,7 @@ async function round(t, n, mix) {
      idle with `text` in it at least `times` times. */
   const answered = async (id, text, times = 1, ms = 60000) => { await front(id, 15000); return until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
-    const k = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    const k = f ? await f.evaluate(idleCount, text).catch(() => -1) : -1;
     return k >= times ? k : null;
   }, ms); };
   /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
