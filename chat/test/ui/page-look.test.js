@@ -119,11 +119,11 @@ test("on every agent's page a reply's time, and on the turn's last reply its fig
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /body \.msg\.reply\.tl\.remark > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: 0 6px 0 0;\n  line-height: 19\.5px;\n\}/,
     'a remark\'s time comes first on the first line of its text, one line high');
-  assert.match(PAGE, /const over = remark \|\| AGENT === 'Claude Code';\n\s*if \(stampLine && \(stampLine\.nextElementSibling === words\) !== over\) \{ if \(over\) words\.before\(stampLine\); else words\.after\(stampLine\); \}/,
-    'chat.js puts a remark\'s time line before its words, and a reply\'s too on a Claude Code page, and a reply\'s after them elsewhere');
-  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code';/, 'the time line goes over the words on a Claude Code page');
+  assert.match(PAGE, /const over = remark \|\| AGENT === 'Claude Code' \|\| AGENT === 'Codex';\n\s*if \(stampLine && \(stampLine\.nextElementSibling === words\) !== over\) \{ if \(over\) words\.before\(stampLine\); else words\.after\(stampLine\); \}/,
+    'chat.js puts a remark\'s time line before its words, and a reply\'s too on a Claude Code or Codex page, and a reply\'s after them elsewhere');
+  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code' \|\| AGENT === 'Codex';/, 'the time line goes over the words on a Claude Code or Codex page');
   assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,340}if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);\n\s*else entry\.el\.append\(entry\.body, meta\);/,
-    'the time comes before the words in the row on a Claude Code page, after them elsewhere');
+    'the time comes before the words in the row on a Claude Code or Codex page, after them elsewhere');
 });
 
 test('an answered request leaves no row once its call has a row of its own', () => {

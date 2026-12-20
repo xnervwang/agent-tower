@@ -8,7 +8,7 @@
  * reads, searches, file changes, web searches, and the thoughts among them, which Codex's panel shows inside its row) are
  * one line, folded, its words Codex's ("Edited 2 files, read 5 files, ran 3 commands"); a click shows each step; and the
  * time line (time, duration, context, model) shows once for the turn, over its last reply, the buttons under it
- * (media/codex-timeline.js focusFold, focusWords, lineFirst; chat.js renderSide; media/focus-view.js rows()).
+ * (media/codex-timeline.js focusFold, focusWords; chat.js renderSide, META_OVER, markLines; media/focus-view.js rows()).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,7 @@ const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
-const { fakeEl, fakeDocument, el, icon } = require('./codex-fake-page');
+const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -176,20 +176,34 @@ test('a thought with no call in its run stays in view', () => {
   assert.ok(!hidden.has('k'));
 });
 
-test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {
-  const meta = el('div', 'meta');
-  const body = el('div', 'md');
-  const acts = el('div', 'reply-acts');
-  const reply = { el: el('div', 'msg reply tl'), meta, body, item: { kind: 'text', id: 'x', turn: 't', text: 'Done.' } };
-  reply.el.append(body, meta, acts);
-  const log = el('div', 'log');
+/* chat.js markLines on its own, on a Codex page whose log holds `rows`. */
+function marker(rows) {
+  const from = PAGE.indexOf('  function markLines() {');
+  const body = PAGE.slice(from, PAGE.indexOf('\n  }\n', from) + 4);
+  const log = el('main', '');
   log.root = true;
-  log.append(reply.el);
-  const p = CT.create({ el, icon, entries: () => [reply], head: () => null, now: () => 5000, api: { postMessage() {} } });
-  p.paintItem(reply, reply.item);
-  assert.deepEqual(reply.el.children.map((c) => c.className), ['meta', 'md', 'reply-acts']);
-  p.paintItem(reply, reply.item);
-  assert.deepEqual(reply.el.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'and stays there when drawn again');
+  log.append(...rows);
+  Object.defineProperty(log, 'firstElementChild', { get: () => log.children[0] || null });
+  for (const r of rows) {
+    r.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(r.attrs, k);
+    r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
+  }
+  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
+    `${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
+}
+
+test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {
+  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code' \|\| AGENT === 'Codex';/, 'a Codex reply is made with its time line first');
+  assert.match(PAGE, /if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);/);
+  const reply = el('div', 'msg reply tl');
+  reply.append(el('div', 'md', 'Done.'), el('div', 'meta'), el('div', 'reply-acts'));
+  /* The stand-in's querySelector knows simple selectors alone; markLines asks for a child (':scope > .md'). */
+  const find = reply.querySelector.bind(reply);
+  reply.querySelector = (sel) => { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? reply.children.find((c) => c.classList.contains(m[1])) || null : find(sel); };
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'and the lines drawn down the log keep it there');
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'each time they are drawn');
 });
 
 test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {
@@ -197,6 +211,6 @@ test('in Focus view a Codex turn keeps one time line, its last reply\'s; the ste
   assert.ok(at >= 0, 'the steps\' and the earlier replies\' time lines');
   const rule = CSS.slice(at, CSS.indexOf('}', at));
   assert.match(rule, /details\.reasoning > summary > :is\(\.time, \.elapsed, \.call-figures\) \{\n\s*display: none;/, 'and the thoughts\' times and models');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*margin: 0 0 3px;/, 'the time line keeps its gap to the words, under it now');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*height: 20px;\n\s*margin: 0 0 3px;\n\s*line-height: 20px;/, 'the time line keeps its gap to the words, under it now, one line high');
   assert.doesNotMatch(CSS, /padding-left: var\(--meta-start\)/, 'no room for the buttons before the time line, which no longer shares their row');
 });

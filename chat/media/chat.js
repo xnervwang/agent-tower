@@ -3168,7 +3168,7 @@
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* Whether a reply's time line goes over its words, a line of its own before them, with Copy and Bookmark on their
      row under the words (a Claude Code page); elsewhere it is under the words, on the row of those buttons. */
-  const META_OVER = AGENT === 'Claude Code';
+  const META_OVER = AGENT === 'Claude Code' || AGENT === 'Codex';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
@@ -4739,7 +4739,7 @@
          a Claude Code page (META_OVER), and elsewhere under its words, on the line of its Copy and Bookmark. */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
-      const over = remark || AGENT === 'Claude Code';
+      const over = remark || AGENT === 'Claude Code' || AGENT === 'Codex';
       if (stampLine && (stampLine.nextElementSibling === words) !== over) { if (over) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);

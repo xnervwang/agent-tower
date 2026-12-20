@@ -2747,15 +2747,6 @@
       else if (item.kind === 'subagent') paintChild(entry, item, true);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
-      else if (item.kind === 'text') lineFirst(entry);
-    }
-    /* A reply's time line (its time, the turn's duration, the context share, the cost and the model) goes over its
-       words, and the row of its buttons stays under them: chat.js draws the line under the words. Moved only when out
-       of place, as the row is drawn. */
-    function lineFirst(entry) {
-      const { meta, body } = entry;
-      if (!meta || !body || meta.parentNode !== entry.el || body.parentNode !== entry.el) return;
-      if (meta.nextElementSibling !== body) body.before(meta);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
        page stays over its message box with the approval in the box's place, and is hidden when there is no room for it,
