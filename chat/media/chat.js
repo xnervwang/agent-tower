@@ -20688,7 +20688,8 @@
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
-        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
+        denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true,
+        acpRequests: m.acpRequests === true, acpCommands: m.acpCommands === true };
       for (const e of nodes.values()) if (e.item && e.item.kind === 'permission') paintDeny(e);
       caps.sideQuestion = m.sideQuestion === true;
       /* The system of the extension host, which stops the agent map's work (a worker's Stop words it). */
