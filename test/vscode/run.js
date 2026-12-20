@@ -192,6 +192,9 @@ async function testStage() {
     'http.proxy': NO_PROXY_TO, 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
     /* Draw modal dialogs, such as a work plan row's description, inside the window so Playwright can read them and
        click their buttons. VS Code's default is the system dialog on every platform. */
+    /* No day's Agent Tower tip under an empty chat page's wordmark (chat/media/tower-tips.js), as in the chat window
+       test (test/vscode/chat/run.js writeSettings). */
+    'agentTower.chat.dailyTip': false,
     'window.dialogStyle': 'custom',
     'window.newWindowDimensions': 'maximized',
     'window.menuStyle': 'custom',

@@ -127,7 +127,7 @@ While nothing has been sent from the page, the view has no close button, and **C
 
 ### The Chats list
 
-When **New Conversation** would start OpenCode, or when Codex can't start, the empty view shows **Chats**. If Codex asks you to sign in, you see its sign-in page first.
+When **New Conversation** would start OpenCode, or when Codex can't start, the empty view shows **Chats**. If Codex asks you to sign in, you see its sign-in page first. On **Chats**, [the day's tip](#the-days-tip) appears just above the message box.
 
 With Codex, **Chats** lists only Codex conversations. Conversations that are running, waiting for you or have an unread reply appear first, followed by the most recently started ones, at least three in all. Each row shows how long ago the conversation started unless a turning ring marks it as running or waiting, or a dot marks an unread reply.
 
@@ -352,9 +352,15 @@ Under the message box, **+**, **/**, the [context ring](#context-and-background-
 
 When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too. In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
+
+#### The day's tip
+
+When you start a conversation with Claude Code, Codex, OpenCode or Antigravity in a chat tab or the **Agent Tower Chat** sidebar view, you see a line under the agent's mark and name. It shows the usual prompt until you send a message from any Agent Tower chat page on this computer or the folder has conversations in **Recent sessions**. For Claude Code, the prompt is "What to do first? Ask about this codebase or we can start writing code." The line then shows a sentence about an Agent Tower feature. **Learn more** opens that feature's section of the English handbook in your browser, for the version of Agent Tower you have installed. The tip matches your VS Code display language for Simplified and Traditional Chinese and uses English otherwise. Keys appear as keycaps, with Cmd on macOS where other systems show Ctrl.
+
+You see the same tip on all pages in all VS Code windows that day. The list advances each day and starts over after the last tip. It uses your computer's date, even in a Remote-SSH window. Tips skip features you have turned off. With the token mode set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The scheduled tasks tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. **Recent sessions** appears below the tip when the folder has conversations. While **Learn Claude Code** is visible, its checklist replaces both the tip and **Recent sessions**.
 
 #### Bookmarks
 
@@ -518,6 +524,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.ctrlJInsertsNewline` | `true` | Ctrl+J starts a new line in the message box of a Claude Code or OpenCode conversation. Off, Ctrl+J goes to VS Code, which toggles the panel on Windows and Linux |
 | `agentTower.chat.contextUsageThreshold` | `0` | Shows the context meter once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the agent while it works; with the setting off, only the Stop button does. Esc still closes menus and declines a waiting request or question |
+| `agentTower.chat.dailyTip` | `true` | Turns the day's tip on or off, including on pages you already have open. When you turn it off, Claude Code shows its own tips at random after your first message, and the other pages show their usual prompts. See [The day's tip](#the-days-tip) |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |
 | `agentTower.chat.replyStreaming` | `paragraphs` | Controls when text appears as a reply streams. With `paragraphs`, the first paragraph appears as it streams, just as in the Claude Code panel. Each later paragraph appears when the blank line that follows it arrives. Lists appear a few items at a time. With `lines`, a line shows once it ends, or after a second if it is still being written. Both modes show any remaining text as soon as the reply stops. The `asItArrives` mode shows each piece of the reply as it arrives. If you change the setting while a reply is streaming, the change takes effect when the next piece arrives. The Claude Code, Codex and OpenCode chat pages share this setting. At the right end of the status bar, you see a quotation mark icon followed by **By paragraphs**, **By lines** or **As it arrives**; click the label to choose how replies stream |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |

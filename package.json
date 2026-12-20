@@ -1889,6 +1889,11 @@
           "default": false,
           "description": "Hide the Learn Claude Code checklist on a new Claude Code conversation's page."
         },
+        "agentTower.chat.dailyTip": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a tip about an Agent Tower feature under the wordmark of a new conversation's empty page, with a link to the handbook. Each day brings the next tip, the same in every window. When this is off, a Claude Code page shows Claude Code's own tips there again."
+        },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
           "default": true,
