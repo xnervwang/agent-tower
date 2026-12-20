@@ -19,7 +19,11 @@
  * Only what this engine wrote is undone: what it wrote in each CODEX_HOME is kept in STATE_FILE in the engine's own
  * folder (ctx.dataDir, else ctx.storageDir) ({ [CODEX_HOME]: { maxTokens, disabled } }; in memory when there is none),
  * so a value or an entry the user wrote into config.toml by hand is left as it is. A write Codex refuses is left out
- * of that record and tried again next time.
+ * of that record and tried again next time. More than one engine can write the record at once (the host and a window
+ * that runs Codex itself, two hosts during a handover, machines sharing the folder): each write Codex takes is put into
+ * the record as it is now, under the record's lock (src/supervisors/lock.js), changing only that skill or the budget,
+ * rather than the whole record being written back from what was read before the requests. A skill one engine turned
+ * off that dropped out of the record would never be turned on again.
  *
  * The settings are applied on an app-server before it opens a conversation (index.js openConfig waits for apply()), and
  * again on every running app-server when the settings change (ctx.onDidChangeSettings). The part gives
@@ -28,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const { tidy } = require('./codex-config');
+const { withLock, writeLocked, readWhole } = require('../../supervisors/lock');
 
 const STATE_FILE = 'codex-skill-settings.json';
 
@@ -39,13 +44,30 @@ function create(api) {
   const own = ctx.dataDir || ctx.storageDir;
   const file = own ? path.join(own, STATE_FILE) : '';
   let memory = {};
-  const load = () => {
-    if (!file) return memory;
-    try { const v = JSON.parse(fs.readFileSync(file, 'utf8')); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; }
+  const recordOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const load = () => (file ? recordOf(readWhole(file)) : memory);
+  const entryOf = (all, home) => {
+    const e = all[home] && typeof all[home] === 'object' ? all[home] : {};
+    return { maxTokens: +e.maxTokens || 0, disabled: Array.isArray(e.disabled) ? e.disabled.filter((n) => typeof n === 'string') : [] };
   };
-  const save = (all) => {
-    if (!file) { memory = all; return; }
-    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(all, null, 1)); } catch (e) { log(`the skill settings written to Codex could not be kept: ${e.message}`); }
+  /* Changes the record of `home` as it is now with `change(entry)`, and returns the record of `home` after it. */
+  const keep = (home, change) => {
+    const put = (all) => {
+      const e = entryOf(all, home);
+      change(e);
+      if (e.maxTokens || e.disabled.length) all[home] = e; else delete all[home];
+      return e;
+    };
+    if (!file) return put(memory);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      return withLock(file, () => {
+        const all = recordOf(readWhole(file));
+        const e = put(all);
+        writeLocked(file, JSON.stringify(all, null, 1));
+        return e;
+      });
+    } catch (e) { log(`the skill settings written to Codex could not be kept: ${msgOf(e)}`); return null; }
   };
   const wanted = () => {
     const s = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
@@ -58,9 +80,8 @@ function create(api) {
   const applied = new WeakMap();
 
   async function write(s, home, want) {
-    const all = load();
-    const last = all[home] && typeof all[home] === 'object' ? all[home] : { maxTokens: 0, disabled: [] };
-    const next = { maxTokens: +last.maxTokens || 0, disabled: Array.isArray(last.disabled) ? last.disabled.filter((n) => typeof n === 'string') : [] };
+    const last = entryOf(load(), home);
+    const next = { maxTokens: last.maxTokens, disabled: last.disabled.slice() };
     const ask = async (method, params, doing) => {
       try {
         const r = await s.request(method, params);
@@ -72,18 +93,21 @@ function create(api) {
       const ok = want.maxTokens > 0
         ? await ask('config/value/write', { keyPath: 'skills.max_context_tokens', value: want.maxTokens, mergeStrategy: 'upsert' }, 'set the skills list budget')
         : await ask('config/value/write', { keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }, 'take out the skills list budget');
-      if (ok) next.maxTokens = want.maxTokens;
+      if (ok) { next.maxTokens = want.maxTokens; keep(home, (e) => { e.maxTokens = want.maxTokens; }); }
     }
     for (const name of want.disabled.filter((n) => !next.disabled.includes(n))) {
-      if (await ask('skills/config/write', { name, enabled: false }, `turn off ${name}`)) next.disabled.push(name);
+      if (await ask('skills/config/write', { name, enabled: false }, `turn off ${name}`)) {
+        next.disabled.push(name);
+        keep(home, (e) => { if (!e.disabled.includes(name)) e.disabled.push(name); });
+      }
     }
     for (const name of next.disabled.filter((n) => !want.disabled.includes(n))) {
-      if (await ask('skills/config/write', { name, enabled: true }, `turn ${name} back on`)) next.disabled = next.disabled.filter((n) => n !== name);
+      if (await ask('skills/config/write', { name, enabled: true }, `turn ${name} back on`)) {
+        next.disabled = next.disabled.filter((n) => n !== name);
+        keep(home, (e) => { e.disabled = e.disabled.filter((n) => n !== name); });
+      }
     }
     if (JSON.stringify(next) !== JSON.stringify(last)) {
-      const now = load();
-      if (next.maxTokens || next.disabled.length) now[home] = next; else delete now[home];
-      save(now);
       log(`skill settings in ${home}: skills.max_context_tokens ${next.maxTokens || 'not set'}, turned off ${next.disabled.join(', ') || 'none'}`);
     }
     return next;

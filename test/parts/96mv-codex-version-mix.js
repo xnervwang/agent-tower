@@ -13,6 +13,9 @@
  *              while the build that staged it runs, and is replaced once it does not
  *   AGENTS.md  two windows save Codex's instructions in turn while <CODEX_HOME>/AGENTS.md is a symbolic link to a file
  *              of the user's: the link stays, and the file it points to holds what was saved last
+ *   skills     two engines (the host and a window, or two hosts during a handover) apply the skill settings to one
+ *              Codex home at the same time, each reading the record of what it wrote before the other has saved: every
+ *              skill Codex has off from them stays in the record, so that each can be turned on again
  */
 const fs = require('fs');
 const path = require('path');
@@ -120,5 +123,40 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([fs.lstatSync(link).isSymbolicLink(), fs.readlinkSync(link) === path.relative(one.home, target), fs.readFileSync(target, 'utf8')],
         [true, true, 'Written through a relative link.\n'], 'a relative link whose file is missing stays a link, and the save creates the file it points to');
     } finally { await one.engine.dispose(); await two.dispose(); }
+  });
+
+  /* ── skills ── */
+  await section('skills', async () => {
+    const skillSettings = require(path.join(dir, 'skill-settings.js'));
+    const data = tmp('vm-skills-data');
+    const home = tmp('vm-skills-codex');
+    /* What Codex holds, for both: the skills turned off and the budget, changed one request at a time, each after the
+       other engine has had a turn. */
+    const codex = { off: new Set(), budget: 0 };
+    const serverOf = () => ({ home, async request(method, params) {
+      await new Promise((r) => setImmediate(r));
+      if (method === 'skills/config/write') { if (params.enabled === false) codex.off.add(params.name); else codex.off.delete(params.name); }
+      if (method === 'config/value/write') codex.budget = params.value || 0;
+      await new Promise((r) => setImmediate(r));
+      return { status: 'ok' };
+    } });
+    const engineOf = (settings) => skillSettings.create({ ctx: { dataDir: data, codexSettings: () => settings.now }, codexHomeOf: (sv) => sv.home });
+    const a = { now: {} }, b = { now: {} };
+    const ea = engineOf(a), eb = engineOf(b);
+    const record = () => { try { return JSON.parse(fs.readFileSync(path.join(data, skillSettings.STATE_FILE), 'utf8'))[home] || null; } catch (_) { return null; } };
+    const lost = [];
+    for (let i = 0; i < ROUNDS; i++) {
+      a.now = { disabledSkills: [`a${i}`, 'both'], skillsListBudget: 100 + i };
+      b.now = { disabledSkills: [`b${i}`, 'both'], skillsListBudget: 200 + i };
+      await Promise.all([ea.skillSettings.apply(serverOf()), eb.skillSettings.apply(serverOf())]);
+      const kept = new Set((record() || {}).disabled || []);
+      for (const n of codex.off) if (!kept.has(n)) lost.push(`${n} in round ${i}`);
+    }
+    a.now = {};
+    b.now = {};
+    await Promise.all([ea.skillSettings.apply(serverOf()), eb.skillSettings.apply(serverOf())]);
+    await ea.skillSettings.apply(serverOf());
+    eq([lost, [...codex.off], codex.budget, record()], [[], [], 0, null],
+      'two engines applying other skill settings to one Codex home at once, twenty rounds: no skill they turned off drops out of the record, and with the settings cleared every one is on again and the budget taken out');
   });
 };
