@@ -21,7 +21,7 @@ const CX = 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61';
 const OC = 'opencode:ses_0000000000TARGET00000001';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
 /* OC as steward_table.managed_id() gives it: with OpenCode's id in use. */
-const OC_KEY = `${require('../../src/shared/source-ids').canonical('opencode')}:ses_0000000000TARGET00000001`;
+const OC_KEY = `${require('../../../src/source-ids').canonical('opencode')}:ses_0000000000TARGET00000001`;
 
 test('shell words: quotes, backslashes, operators and here-document delimiters', () => {
   assert.deepEqual(lineWords(`a 'b c' "d \\"e\\"" f\\ g`).segments, [['a', 'b c', 'd "e"', 'f g']]);

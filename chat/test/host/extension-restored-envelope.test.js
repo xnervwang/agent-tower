@@ -23,8 +23,8 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-const marks = require('../../src/shared/title-marks');
-const envelope = require('../../src/shared/envelope');
+const marks = require('../../../src/title-marks');
+const envelope = require('../../../src/envelope');
 const ap = require('../../src/host/agenttower-source');
 
 const STORE = path.join(HOME, 'workspace-storage');

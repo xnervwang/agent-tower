@@ -24,7 +24,7 @@
  *                        defaultProgram), also where VS Code keeps extensions outside the home folder (--extensions-dir)
  *
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
- * (src/shared/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
+ * (../src/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
  * agentTower.chat.codex.detachedEndNotices, each on until it is turned off.
  *
  * onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: one of the settings, the token mode, the
@@ -32,7 +32,7 @@
  * window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 
 const KEYS = Object.freeze({
   wakeUps: `${brand.prefix}.codex.wakeUps`,

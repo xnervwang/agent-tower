@@ -888,6 +888,212 @@
   /* The words of Implement this plan?, as Codex's page writes them. */
   const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' });
 
+  /* ---------- Focus view's rows, as Codex's panel groups a turn's work ---------- */
+
+  /*
+   * Codex's panel puts the steps of a turn between two of its messages (commands, file changes, web searches, MCP
+   * calls) in one row, folded until clicked, open or not while it runs; each of its messages, a narration between calls
+   * as much as the answer, is a row of its own, which parts the steps; and it draws no thought at all, so a thought never
+   * parts a group. Focus view (chat.js focusHidden, focusLines, media/focus-view.js rows()) folds each run of hidden
+   * rows between two rows it keeps into one line: on a Codex page it keeps the narrations in view and folds every
+   * thought, so that the steps between two of Codex's messages are one line (focusFold), and that line says what
+   * Codex's row says (focusWords).
+   */
+  /* Changes `hidden`, the ids Focus view hides (chat.js focusHidden), as Codex's panel groups a turn's work: takes the
+     narrations (texts of phase 'commentary') out of it, so that each stays in view and ends a run, and puts every thought
+     in it, those of a run with no call too, which then has no line (chat.js focusLines). A run is as focusLines takes
+     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it.
+     Returns `hidden`. */
+  function focusFold(items, hidden) {
+    if (!(hidden instanceof Set)) return hidden;
+    focusTitles.clear();
+    for (const it of Array.isArray(items) ? items : []) if (it && it.kind === 'text' && it.phase === 'commentary') hidden.delete(it.id);
+    let run = null;
+    const end = () => {
+      if (run && run.call) {
+        const title = run.last ? thoughtTitle(run.last.text) : '';
+        if (title) focusTitles.set(run.key, title);
+      }
+      if (run) for (const id of run.thoughts) hidden.add(id);
+      run = null;
+    };
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      const thought = it.kind === 'reasoning' && !hidden.has(it.id);
+      if (!thought && !hidden.has(it.id)) { end(); continue; }
+      if (it.turn == null) { if (thought) hidden.add(it.id); continue; }
+      if (!run || run.turn !== it.turn) { end(); run = { turn: it.turn, key: it.id, thoughts: [], call: false, last: null }; }
+      if (thought) { run.thoughts.push(it.id); run.last = it; }
+      else if (it.kind === 'tool' && !it.subagent) run.call = true;
+    }
+    end();
+    return hidden;
+  }
+
+  /* The title of each run's last thought, by the run's key (the id of its first row, as chat.js focusLines keys it), as
+     focusFold last worked them out: what the row says while the model thinks between two calls. */
+  const focusTitles = new Map();
+  /* A thought's title as Codex's panel takes it for that row: the last markdown heading of its words, or a line that is
+     bold and nothing else; '' for none, or for one that says Thinking. */
+  function thoughtTitle(text) {
+    let title = '';
+    for (const line of String(text || '').split('\n')) {
+      const h = /^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      const b = /^ {0,3}\*\*([^`*_~<>[\]\\&]+)\*\*[ \t]*$/.exec(line);
+      if (h || b) title = (h ? h[1] : b[1]).trim();
+    }
+    return /^thinking$/i.test(title) ? '' : title;
+  }
+  /* What a call of a turn is in Codex's row of them: a command Codex read as reading, searching or listing files is
+     an exploration ('read', 'search', 'list'), any other command a 'command', a file change an 'edit', a web search
+     'web', a todo list's update nothing (Codex's panel has it outside the row), and any other call a 'tool'. */
+  const FOCUS_TODOS = /^todo_?write$/i;
+  function focusKind(it) {
+    const name = String((it && it.name) || '');
+    if (FOCUS_TODOS.test(name)) return '';
+    if (isShell(name)) {
+      const acts = Array.isArray(it.actions) ? it.actions : [];
+      if (acts.length && acts.every((a) => a && ['read', 'search', 'listFiles'].includes(a.type))) return 'explore';
+      return 'command';
+    }
+    if (/^apply_patch$/i.test(name)) return 'edit';
+    if (/^web_?search$/i.test(name)) return 'web';
+    return 'tool';
+  }
+  /* The parts of a done row's words, in the order Codex's panel writes them (localConversation.agentActivity.summary):
+     [kind, count, the words after the first part, the first part's own]. */
+  const FOCUS_PARTS = Object.freeze([
+    ['tools', (n) => (n === 1 ? ['called a tool', 'Called a tool'] : [`made ${n} tool calls`, `Made ${n} tool calls`])],
+    ['edited', (n) => [`edited ${n === 1 ? 'a file' : `${n} files`}`, `Edited ${n === 1 ? 'a file' : `${n} files`}`]],
+    ['read', (n) => [`read ${n === 1 ? 'a file' : `${n} files`}`, `Read ${n === 1 ? 'a file' : `${n} files`}`]],
+    ['searched', (n) => [`searched files${n === 1 ? '' : ` ${n} times`}`, `Searched files${n === 1 ? '' : ` ${n} times`}`]],
+    ['listed', (n) => [`listed files${n === 1 ? '' : ` ${n} times`}`, `Listed files${n === 1 ? '' : ` ${n} times`}`]],
+    ['commands', (n) => [`ran ${n === 1 ? 'a command' : `${n} commands`}`, `Ran ${n === 1 ? 'a command' : `${n} commands`}`]],
+    ['web', (n) => [`searched the web${n === 1 ? '' : ` ${n} times`}`, `Searched the web${n === 1 ? '' : ` ${n} times`}`]],
+  ]);
+  const focusBase = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+  /* What the steps `calls` did, counted as Codex's panel counts them: the files changed and read, each once however
+     many calls worked on it; the searches, listings, commands, web searches and other calls, each call once. */
+  function focusCounts(calls) {
+    const edited = new Set();
+    const read = new Set();
+    const n = { tools: 0, searched: 0, listed: 0, commands: 0, web: 0 };
+    for (const it of calls) {
+      const kind = focusKind(it);
+      if (kind === 'explore') {
+        it.actions.forEach((a, i) => {
+          if (a.type === 'read') read.add(String(a.path || a.name || `${it.id}:${i}`));
+          else if (a.type === 'search') n.searched += 1;
+          else n.listed += 1;
+        });
+      } else if (kind === 'edit') edited.add(String((it.change && it.change.path) || (it.file && it.file.path) || it.id));
+      else if (kind) n[kind === 'command' ? 'commands' : kind === 'web' ? 'web' : 'tools'] += 1;
+    }
+    return { ...n, edited: edited.size, read: read.size };
+  }
+  /* The words of Codex's row while its last step runs (localConversation.toolActivity.active, agentActivity): a
+     reading, searching or listing command says what it reads or where it searches, any other command how many
+     commands the row has ("Running command", "Running 3 commands"), a file change "Editing files", a web search
+     "Searching the web", an MCP call its own words for it, anything else "Working". */
+  function focusLive(now, counts) {
+    const kind = focusKind(now);
+    if (kind === 'explore') {
+      const a = now.actions[now.actions.length - 1];
+      if (a.type === 'read') return `Reading ${a.name || focusBase(a.path) || 'files'}`;
+      if (a.type === 'search') return a.query ? `Searching for ${a.query}` : a.path ? `Searching files in ${focusBase(a.path)} folder` : 'Searching files';
+      return a.path ? `Listing files in ${focusBase(a.path)} folder` : 'Listing files';
+    }
+    if (kind === 'command') return counts.commands === 1 ? 'Running command' : `Running ${counts.commands} commands`;
+    if (kind === 'edit') return 'Editing files';
+    if (kind === 'web') return 'Searching the web';
+    const mcp = now && now.mcp;
+    if (mcp && typeof mcp.invoking === 'string' && mcp.invoking.trim()) return mcp.invoking.trim();
+    return 'Working';
+  }
+  /* How long a command ran, as Codex's panel writes it after the command (its duration's format, whole seconds): "5s",
+     "1m 15s", "2m 0s", "3h 0m 5s", "1d 0h 0m 2s"; '' under a second, when it writes none. */
+  function focusElapsed(ms) {
+    const a = Math.floor(Math.max(Number(ms) || 0, 0) / 1000);
+    if (a < 1) return '';
+    if (a < 60) return `${a}s`;
+    const d = Math.floor(a / 86400);
+    const h = Math.floor(a / 3600) % 24;
+    const m = Math.floor((a % 3600) / 60);
+    const sec = a % 60;
+    if (d > 0 || h > 0) return [...(d > 0 ? [`${d}d`] : []), `${h}h`, `${m}m`, `${sec}s`].join(' ');
+    return `${m}m ${sec}s`;
+  }
+  /* How long call `it` ran: as Codex measured it (its result's durationMs), else from its start to its end; null when
+     neither is known. */
+  function focusRan(it) {
+    const d = it && it.display && typeof it.display === 'object' ? it.display.durationMs : null;
+    if (typeof d === 'number' && Number.isFinite(d) && d >= 0) return d;
+    return Number(it.doneAt) > 0 && Number(it.at) > 0 && it.doneAt >= it.at ? it.doneAt - it.at : null;
+  }
+  /* The words of Codex's row for a step that is its row's only one, once done, as Codex's panel then draws the step
+     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test in 3s", "Read src/a.js", "Searched
+     for total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
+     (an MCP or other call, a command that failed). */
+  function focusStep(it) {
+    if (!it || it.state !== 'done') return '';
+    const kind = focusKind(it);
+    if (kind === 'explore' && it.actions.length === 1) {
+      const a = it.actions[0];
+      if (a.type === 'read') return a.path || a.name ? `Read ${a.path || a.name}` : '';
+      if (a.type === 'search') return a.query ? `Searched for ${a.query}${a.path ? ` in ${a.path}` : ''}` : 'Searched for files';
+      return a.path ? `Listed files in ${a.path}` : 'Listed files';
+    }
+    if (kind === 'command') {
+      const c = shellCommand(it.input);
+      const ran = focusElapsed(focusRan(it));
+      return `Ran ${c || 'command'}${ran ? ` in ${ran}` : ''}`;
+    }
+    if (kind === 'edit') { const f = focusBase((it.change && it.change.path) || (it.file && it.file.path)); return f ? `Edited ${f}` : ''; }
+    if (kind === 'web') { const q = String(inputOf(it.input).query || '').trim(); return q ? `Searched the web for ${q}` : 'Searched the web'; }
+    return '';
+  }
+  /*
+   * A Focus view line's words on a Codex page, in the shape media/focus-view.js lineWords gives (rows() `wordsOf` takes
+   * them in its place), as Codex's panel words its row of a turn's steps: while one of them runs, what it does (focusLive);
+   * while the model thinks between two of them, the title of the run's last thought, or "Working" without one (`key`,
+   * the run's key, as media/focus-view.js rows() `wordsOf` gives it, finds the title focusFold kept); once they are done, what they did, the first part
+   * capitalised and the rest after commas in Codex's order ("Edited 2 files, read 5 files, ran 3 commands"), or
+   * "Worked" when they did nothing it names; a run of one step, the step's own words (focusStep), as Codex's panel
+   * draws a row left with one step as that step, and "Started background terminal with <command>" for a command that
+   * runs on in the background. No count of calls nor of failures follows, as none follows on Codex's
+   * row. null for a call that waits for your answer, which keeps lineWords' words. `opts.goOn` the ids of the commands
+   * still running in the background, for the row's ring.
+   */
+  function focusWords(key, calls, opts = {}) {
+    const list = (Array.isArray(calls) ? calls : []).filter(Boolean);
+    if (list.some((it) => it.state === 'running' && it.permissionItem)) return null;
+    /* A command still running in the background (`opts.goOn`) is no step at work on Codex's row: it is one it started. */
+    const goOn = opts.goOn instanceof Set ? opts.goOn : null;
+    const inBackground = (it) => !!goOn && focusKind(it) === 'command' && goOn.has(String(it.id));
+    const running = list.filter((it) => it.state === 'running' && !inBackground(it));
+    const counts = focusCounts(list);
+    const n = list.length;
+    const count = `${n} tool call${n === 1 ? '' : 's'}`;
+    const base = { rest: '', lines: null, states: [], count, waiting: false };
+    if (running.length) {
+      const now = running.reduce((a, b) => (Number(b.at) >= Number(a.at) ? b : a));
+      const live = focusLive(now, counts);
+      return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
+    }
+    if (opts.thinking === true && n) {
+      const live = focusTitles.get(key) || 'Working';
+      return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
+    }
+    const parts = FOCUS_PARTS.filter(([k]) => counts[k] > 0).map(([k, say], i) => say(counts[k])[i === 0 ? 1 : 0]);
+    const started = (it) => { const c = shellCommand(it.input); return c ? `Started background terminal with ${c}` : 'Started background terminal'; };
+    const step = n === 1 ? (inBackground(list[0]) ? started(list[0]) : focusStep(list[0])) : '';
+    const words = step ? [step] : parts.length ? parts : ['Worked'];
+    const failed = list.some((it) => it.state === 'error');
+    const goesOn = list.some(inBackground);
+    const text = words.join(', ');
+    return { ...base, live: '', words, state: failed ? 'error' : 'done', goesOn, collapse: `Collapse ${text.toLowerCase()}`, text };
+  }
+
   /* ---------- the page part ---------- */
 
   /*
@@ -3410,5 +3616,5 @@
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice, signedInReading,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
     mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined,
-    RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut };
+    RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut, focusFold, focusWords };
 }));

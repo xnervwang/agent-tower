@@ -6,8 +6,8 @@
 'use strict';
 /*
  * Writing files other processes and other windows read at any moment: always whole, through a temporary file renamed
- * into place, so a reader never sees half of one. Agent Tower uses this file itself, and its
- * chat pages ship a copy (chat/src/shared/files.js).
+ * into place, so a reader never sees half of one. Agent Tower and its chat
+ * pages use this file.
  */
 const crypto = require('crypto');
 const fs = require('fs');

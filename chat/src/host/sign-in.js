@@ -19,7 +19,7 @@
  *   log(line)   optional
  *   onClosed(engineId)   optional: hears when a sign-in's terminal closes, for the account to be read again
  */
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
 
 const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });

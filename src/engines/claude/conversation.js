@@ -153,7 +153,9 @@
  * takeBack(id) takes one back before the program starts on it (cancel_async_message), as Claude Code's
  * own Remove from queue and Edit do: it is withdrawn, and its send() resolves with null.
  * sendNow(id) has the program stop what it does and start on it (interrupt with send_now), where its init names
- * interrupt_send_now_v1. Each resolves to whether the program did it.
+ * interrupt_send_now_v1. Each resolves to whether the program did it. restartCarrying(restart) restarts the program
+ * without losing the messages it keeps queued: it takes each back first, as takeBack() does, and writes them to the
+ * next program in the order sent; meanwhile they stay held and queued for the pages.
  *
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
@@ -221,7 +223,7 @@ const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
 const pin = require('./channel-pin');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing, missingStartPath } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* One folder reached by two paths (through a link to it or to a folder above it) holds the same program. The file's own
    name is kept: one program can act by the name it is run under (a toolbox's shims are links to it), so another name
@@ -783,6 +785,15 @@ function createConversation(opts) {
   const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env: here(), ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
+  /* Runs fn() with the channels and settings of the window the conversation is in, as the conversation host has them
+     (ctx.inConversation); as it is where there is no such function, as in a window and with an older host. */
+  const inOwnWindow = (fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn());
+  /* Whether the conversation host says it knows no window for the conversation (ctx.windowOfConversation gives ''), as
+     for a process taken over from an earlier host that no window has opened yet: what inOwnWindow() reads then is the
+     machine's, which says nothing of how its process was started. False where there is no such function. */
+  const windowUnknown = () => {
+    try { return typeof ctx.windowOfConversation === 'function' && ctx.windowOfConversation(id) === ''; } catch (_) { return false; }
+  };
   /* A rewind to before a message (rewindTo()): the next start goes on from `at`, and until a message follows, the history
      ends before `before`. */
   let rewound = null;
@@ -954,9 +965,32 @@ function createConversation(opts) {
   let queueKnown = false, canSendNow = false;
   /* The messages held back from the program (waitToWrite()), in the order sent. */
   const waiting = new Set();
-  /* The held messages takeBack() can act on, in the order sent: those the program keeps queued, then those shown as
-     held while they wait to be written. */
-  const queueIds = () => [...queuedIds, ...[...waiting].filter((e) => e.held && !e.shown && !e.withdrawn && !queuedIds.has(e.uuid)).map((e) => e.uuid)];
+  /* The messages a restart takes back from the program for the next one (restartCarrying()), in the order sent, from
+     when it asks for them back until it has written them again; each it was given back is `back`. And, while the
+     restart goes on, the promise every other message waits for before it is written. */
+  const carried = new Set();
+  let carrying = null;
+  /* The held messages takeBack() can act on, in the order sent: those a restart took back for the next program, those
+     the program keeps queued, then those shown as held while they wait to be written. */
+  const queueIds = () => {
+    const ids = [...carried].filter((e) => !e.withdrawn && !e.shown && !e.taken).map((e) => e.uuid);
+    for (const u of queuedIds) if (!ids.includes(u)) ids.push(u);
+    for (const e of waiting) if (e.held && !e.shown && !e.withdrawn && !ids.includes(e.uuid)) ids.push(e.uuid);
+    return ids;
+  };
+  /* What waits for the program's word on a message it was sent (untilLife()): each is looked at again as the program
+     says what became of one (command_lifecycle), as one is taken up or withdrawn, and as the program exits. */
+  const lifeWaits = new Set();
+  const noteLife = () => { for (const f of [...lifeWaits]) f(); };
+  /* Resolves once test() holds, or after `ms`. */
+  const untilLife = (test, ms) => new Promise((resolve) => {
+    if (test()) { resolve(); return; }
+    let t = null;
+    const look = () => { if (!test()) return; clearTimeout(t); lifeWaits.delete(look); resolve(); };
+    t = setTimeout(() => { lifeWaits.delete(look); resolve(); }, ms);
+    if (t.unref) t.unref();
+    lifeWaits.add(look);
+  });
   const queueChanged = () => emit({ type: 'queue', messageIds: queueIds() });
   const unqueue = (uuid) => { if (queuedIds.delete(uuid)) queueChanged(); };
   const peerOf = typeof opts.peerOf === 'function' ? opts.peerOf : null;
@@ -1058,6 +1092,9 @@ function createConversation(opts) {
   let ranLaunch = '';
   let relaunch = false;
   let ranChannel = null;
+  /* Why launchChanged() last kept a process whose start changed, and the launchKey() of that start, which the log has
+     said: `window:<key>` with its window not known, `gone:<key>` with a path not there. */
+  let keptSaid = '';
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
      { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn, turn, lost, sent }, `text` the words as a
      page shows them (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its
@@ -1401,8 +1438,10 @@ function createConversation(opts) {
     if (inbox.get(e.uuid) === e) inbox.delete(e.uuid);
     ideLost(e);
     emit({ type: 'userMessageWithdrawn', messageId: e.uuid, reason });
-    unqueue(e.uuid);
+    const listed = queuedIds.delete(e.uuid);
+    if (carried.delete(e) || listed) queueChanged();
     if (finish) e.finish(null);
+    noteLife();
   };
 
   /* The program says it runs in mode `m`: the conversation's mode from then on. */
@@ -1585,6 +1624,7 @@ function createConversation(opts) {
     let changed = false;
     for (const e of up) if (queuedIds.delete(e.uuid)) changed = true;
     if (changed) queueChanged();
+    noteLife();
   };
 
   /* The line of a /model the engine keeps as the default of new conversations (onModelCommand) says so, as Claude
@@ -1655,6 +1695,7 @@ function createConversation(opts) {
     inbox.clear();
     if (queuedIds.size) { queuedIds.clear(); queueChanged(); }
     if (!disposed && !suspended) for (const e of left) deliver(e);
+    noteLife();
   };
 
   const askPermission = (req, { requestId, signal }) => new Promise((resolve) => {
@@ -1783,14 +1824,16 @@ function createConversation(opts) {
           const waits = !!e && !e.taken && !e.turn;
           if (waits && msg.state === 'queued' && !queuedIds.has(e.uuid)) { queuedIds.add(e.uuid); queueChanged(); }
           /* A message taken back (takeBack, or the program's own word) or dropped after an interrupt is not run: it is
-             withdrawn, and its send() resolves with nothing. */
-          if (waits && msg.state === 'cancelled') withdraw(e, 'takenBack');
+             withdrawn, and its send() resolves with nothing. One a restart asks back goes to the next program
+             (restartCarrying()). */
+          if (waits && msg.state === 'cancelled') { if (e.asked) e.gaveBack = true; else withdraw(e, 'takenBack'); }
           else if (waits && msg.state === 'discarded') withdraw(e, 'discarded');
           else if (e && msg.state === 'started') { begun(e); takeUp(e, now()); }
           else if (e && !e.taken && (msg.state === 'completed' || msg.state === 'refused')) takeUp(e, now(), { joins: true });
           if (e && msg.state !== 'queued') unqueue(e.uuid);
           /* A timer or a wake-up that fires says so here (mapper.js). */
           for (const ev of mapper.feed(msg)) emit(ev);
+          noteLife();
           return;
         }
         /* The model request the program makes names the messages it is for: it has started on them, the one the turn
@@ -2067,12 +2110,20 @@ function createConversation(opts) {
     && !inbox.size && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !sideAsks && !openedNow();
   const relaunchNow = () => (relaunch || !!stale) && !muted && (stale ? staleQuiet() : quietNow());
   /* Stops the process that was to go: a stale one at once, letting the messages held back for the next
-     program go; any other one only if its channel no longer starts the program as it did. */
+     program go; any other one only if its channel, as the settings of its own window now say (inOwnWindow()), no longer
+     starts the program as it did, the host knows its window (windowUnknown()), and it would start the program from
+     paths that are there. This runs from whatever last made the
+     conversation idle, which can be another window's request or a program taken over from an earlier host, so it does
+     not read the settings of the scope it runs in. */
   const relaunchGo = () => {
     if (stale) { relaunch = false; switching = proc; quietStop(STALE); releaseStale(); return; }
     relaunch = false;
     if (!proc || !ranLaunch) return;
-    if (launchKey(mine()) === ranLaunch) { say(`claude (pid ${proc.pid}): kept: its channel starts the program as it did again`); return; }
+    const ch = inOwnWindow(() => mine());
+    if (launchKey(ch) === ranLaunch) { say(`claude (pid ${proc.pid}): kept: its channel starts the program as it did again`); return; }
+    if (windowUnknown()) { say(`claude (pid ${proc.pid}): kept: its window is not known here, so the settings read are the machine's`); return; }
+    const gone = missingStartPath(ch);
+    if (gone) { say(`claude (pid ${proc.pid}): kept: its channel would now start the program with ${gone}, and ${gone} is not there`); return; }
     quietStop(RELAUNCH);
   };
   /* The process stopped as stale (relaunchGo(), switchNow()), until it has exited: its session's prompts stay for the
@@ -2301,9 +2352,11 @@ function createConversation(opts) {
 
   /*
    * Writes a message: into the turn in progress, or while the program has messages it has not taken yet, at once (they
-   * begin the program's next turn); else it begins a turn here, starting the program first if it does not run.
+   * begin the program's next turn); else it begins a turn here, starting the program first if it does not run. One a
+   * restart took back (`first`, restartCarrying()) is written at once, ahead of the messages that wait, and the promise
+   * returned settles once it is.
    */
-  const deliver = (e) => {
+  const deliver = (e, first = false) => {
     unwritten.add(e);
     /* A message sent while an earlier one waits to be written, or while a stale program has not gone, waits too. It is
        shown as held at once, so that it can be taken back as well. */
@@ -2319,18 +2372,24 @@ function createConversation(opts) {
       while (leftTurn) await leftTurn.done;
       if (e.withdrawn || suspended) return;
       if (!(await waitToWrite(e))) return;
-      /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is going:
-         the message goes to the next one. One whose output ended is waited for EXIT_WAIT_MS at most. */
-      const old = proc;
-      if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
-      else if (old && proto && proto.closed) {
-        await new Promise((resolve) => {
-          const t = setTimeout(resolve, EXIT_WAIT_MS);
-          if (t.unref) t.unref();
-          old.onExit(() => { clearTimeout(t); resolve(); });
-        });
+      for (;;) {
+        /* While the program is restarted with the messages it had not taken up (restartCarrying()), the message waits:
+           those go to the next program first. */
+        while (carrying && !first) await carrying;
+        /* A program whose input was closed finishes the turn it is in and exits, and one whose output has ended is
+           going: the message goes to the next one. One whose output ended is waited for EXIT_WAIT_MS at most. */
+        const old = proc;
+        if (old && old === ending) await new Promise((resolve) => old.onExit(() => resolve()));
+        else if (old && proto && proto.closed) {
+          await new Promise((resolve) => {
+            const t = setTimeout(resolve, EXIT_WAIT_MS);
+            if (t.unref) t.unref();
+            old.onExit(() => { clearTimeout(t); resolve(); });
+          });
+        }
+        if (e.withdrawn || suspended) return;
+        if (!carrying || first) break;
       }
-      if (e.withdrawn || suspended) return;
       /* The message of the turn in progress, which the program exited before taking, goes to the next process in that
          turn; one sent before that exit and not written yet follows it. */
       if (current && current.again === e) { await resume(e); return; }
@@ -2414,7 +2473,9 @@ function createConversation(opts) {
       unwritten.delete(e);
       askTitle(e);
     };
+    if (first) return run();
     enqueue();
+    return undefined;
   };
 
   /*
@@ -2472,6 +2533,9 @@ function createConversation(opts) {
   /* Takes queued message `messageId` back before the program starts on it, or one that waits to be written at all
      (waitToWrite()); false when it has started or is neither. */
   conv.takeBack = async (messageId) => {
+    /* One a restart took back for the next program, which no program has now, is withdrawn here. */
+    const back = [...carried].find((x) => x.uuid === String(messageId || '') && x.back && inbox.get(x.uuid) !== x);
+    if (back) { if (back.withdrawn || back.shown || suspended) return false; withdraw(back, 'takenBack'); return true; }
     const w = [...waiting].find((x) => x.uuid === String(messageId || ''));
     if (w) return takeBackWaiting(w);
     const e = inbox.get(String(messageId || ''));
@@ -2499,6 +2563,74 @@ function createConversation(opts) {
   };
   /* Whether the program keeps messages queued that takeBack() and sendNow() can act on, as its init says. */
   conv.queueActions = () => ({ takeBack: queueKnown, sendNow: queueKnown && canSendNow });
+  /*
+   * Restarts the program with the messages sent to it that it has not taken up (extras.js restartProgram()):
+   * `restart()` ends the program and starts the next. Each of those messages is first taken back from the program
+   * (cancel_async_message, as takeBack() takes one back), the newest first, so that the program runs none of them as it
+   * ends. Each stays held and listed in the queue meanwhile, takeBack() withdraws it, and its send() goes on. Once
+   * `restart()` has settled they are written, in the order sent, to the program that then runs, and only then any
+   * message sent meanwhile, which waits for them. One the program takes up meanwhile is in the turn `restart()` stops.
+   * Resolves with true once `restart()` has; false, without calling it, when the program cannot give one back: its init
+   * does not say it keeps a queue, it does not say it queued one within STOP_WAIT_MS, or it keeps one it has not started
+   * on. The ones it gave back by then are written to it again, so that it holds them all in the order sent. A program
+   * whose input has closed is asked for nothing: its exit sends what it did not take to the next one.
+   */
+  conv.restartCarrying = async (restart) => {
+    while (carrying) await carrying;
+    let open = () => {};
+    carrying = new Promise((resolve) => { open = resolve; });
+    /* The ones given back come first among the messages not written (unsent()), in the order sent. */
+    const backFirst = () => {
+      const back = [...carried].filter((e) => e.back && !e.withdrawn);
+      const rest = [...unwritten].filter((e) => !back.includes(e));
+      unwritten.clear();
+      for (const e of [...back, ...rest]) unwritten.add(e);
+    };
+    try {
+      const untaken = () => [...inbox.values()].filter((e) => !e.taken && !e.withdrawn && !(current && e.turn === current));
+      const live = () => !!proto && !proto.closed && !!proc && proc !== ending;
+      if (untaken().length && live()) {
+        if (!queueKnown) return false;
+        await untilLife(() => !live() || untaken().every((e) => queuedIds.has(e.uuid)), STOP_WAIT_MS);
+        const list = live() ? untaken() : [];
+        if (list.some((e) => !queuedIds.has(e.uuid))) return false;
+        for (const e of list) carried.add(e);
+        for (const e of [...list].reverse()) {
+          if (e.taken || e.withdrawn) { carried.delete(e); continue; }
+          e.asked = true;
+          let r = null;
+          try { r = await proto.request('cancel_async_message', { message_uuid: e.uuid }, { timeout: STOP_WAIT_MS }); } catch (_) { r = null; }
+          e.asked = false;
+          const gave = (!!r && r.cancelled === true) || e.gaveBack === true;
+          e.gaveBack = false;
+          if (gave && !e.taken && !e.withdrawn) {
+            /* No program has it now: it is among the messages not written, and the queue lists it from `carried`. */
+            e.back = true;
+            if (inbox.get(e.uuid) === e) inbox.delete(e.uuid);
+            queuedIds.delete(e.uuid);
+            unwritten.add(e);
+            backFirst();
+            continue;
+          }
+          carried.delete(e);
+          if (e.taken || e.withdrawn) continue;
+          return false;
+        }
+      }
+      await restart();
+      return true;
+    } finally {
+      for (const e of [...carried]) {
+        if (!e.back || e.withdrawn || disposed || suspended) continue;
+        try { await deliver(e, true); } catch (_) { /* its turn says what went wrong */ }
+      }
+      for (const e of carried) e.back = false;
+      carried.clear();
+      carrying = null;
+      open();
+      reviewIdle();
+    }
+  };
 
   conv.abort = () => {
     /* The turn a program an earlier window left goes on with: that program is stopped (followLeft()). */
@@ -3335,14 +3467,31 @@ function createConversation(opts) {
    * which would end with the process (reviewRelaunch()). Paths are compared with their folders resolved to real paths
    * (realFile()), so the same program reached by another path is no change. What changed goes to the log. A
    * conversation that keeps its channel is not moved by channels added, removed or reordered around it
-   * (channel-pin.js). True when the process is to go.
+   * (channel-pin.js). A process is not let go for a start whose program, or the claude program it is given, is not on
+   * disk (launch.js missingStartPath()): such a start fails, while the process it would replace works; the log names
+   * the path, once for each such start. The settings read are those of the scope it is called in, which the engine
+   * makes the conversation's own window's (index.js relaunchOpen); where the host knows no window for the conversation
+   * (windowUnknown()) they are the machine's, and the process is neither let go nor marked for them, which the log says
+   * once for each such start. True when the process is to go.
    */
   conv.launchChanged = () => {
     if (!proc || !ranLaunch) return false;
-    const now = launchKey(mine());
+    const ch = mine();
+    const now = launchKey(ch);
     if (ranLaunch === now) return false;
     if (proc === ending) return true;
     const what = launchChange(ranLaunch, now);
+    if (windowUnknown()) {
+      if (keptSaid !== `window:${now}`) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}) in the machine's settings, but its window is not known here: it keeps running`);
+      keptSaid = `window:${now}`;
+      return false;
+    }
+    const gone = missingStartPath(ch);
+    if (gone) {
+      if (keptSaid !== `gone:${now}`) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}), but ${gone} is not there: it keeps running`);
+      keptSaid = `gone:${now}`;
+      return false;
+    }
     if (!quietNow()) {
       if (!relaunch) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}); it goes once it has nothing to do`);
       relaunch = true;
@@ -3443,6 +3592,10 @@ function createConversation(opts) {
      and has shown nothing of yet, messages it was sent, a prompt or question for the user, a side question, work in the
      background. */
   conv.hasWork = () => !!proc && proc !== ending && !quietNow();
+  /* Of what hasWork() counts, what a restart of the program would end with it (extras.js restartProgram()): work its
+     program runs in the background, its latest `pending` list (commands, monitors, subagents, `claude --bg` sessions,
+     timers, loops and wake-ups). The messages it has not taken up go to the next program (restartCarrying()). */
+  conv.workInBackground = () => !!proc && proc !== ending && pendingList.length > 0;
   conv.stopIfQuiet = (reason) => { if (!quietNow()) return false; quietStop(String(reason || 'asked to stop')); return true; };
   /*
    * The page's Switch now, on its line over the messages that wait for a stale program: the turn the program runs is

@@ -66,7 +66,10 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
   const sep = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator });
   const button = (icon, tooltip) => ({ iconPath: new vscode.ThemeIcon(icon), tooltip });
 
-  /* A quick pick of `items`, resolved with the item picked or the button pressed ({ item, button }), or null. */
+  /* A quick pick of `items`, resolved with the item picked or the button pressed ({ item, button }), or null.
+     It resolves once the pick is hidden, not when the item is picked: hide() only asks the window to hide it, and the
+     window, as it hides it, puts the focus back on what had it before, the conversation's page. An editor opened for
+     the answer before that happens loses the focus to the page. */
   function pick({ title, placeholder, items }) {
     return new Promise((resolve) => {
       const q = w.createQuickPick();
@@ -75,22 +78,29 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
       q.items = items;
       q.matchOnDescription = true;
       q.matchOnDetail = true;
-      let done = false;
-      const end = (v) => { if (done) return; done = true; resolve(v); q.hide(); };
+      let answer = null;
+      let ending = false;
+      const end = (v) => { if (ending) return; ending = true; answer = v; q.hide(); };
       q.onDidAccept(() => end(q.selectedItems[0] ? { item: q.selectedItems[0] } : null));
       q.onDidTriggerItemButton((e) => end({ item: e.item, button: e.button }));
-      q.onDidHide(() => { end(null); q.dispose(); });
+      q.onDidHide(() => { ending = true; q.dispose(); resolve(answer); });
       q.show();
     });
   }
 
+  /* Opens `file` in an editor that has the focus, as the user picked it to edit it. */
   async function openFile(file) {
     const uri = vscode.Uri.file(file);
     let there = true;
     try { await vscode.workspace.fs.stat(uri); } catch (_) { there = false; }
     /* A file that is not there is opened as an editor of that path that nothing writes until it is saved. */
     const doc = await vscode.workspace.openTextDocument(there ? uri : uri.with({ scheme: 'untitled' }));
-    await w.showTextDocument(doc, { preview: false });
+    const editor = await w.showTextDocument(doc, { preview: false, preserveFocus: false });
+    /* The page the pick was opened from can still take the focus back as the editor opens; the editor is then shown
+       again where it is, which gives it the focus. */
+    if (editor && w.activeTextEditor !== editor) {
+      await w.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preview: false, preserveFocus: false });
+    }
     return true;
   }
 

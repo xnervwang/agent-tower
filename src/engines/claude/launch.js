@@ -304,6 +304,31 @@ function withProcessWrapper(channels, wrapper, bundled = '', setting = '') {
     : c));
 }
 
+/* A file named as Claude Code's program is: the one inside its extension (programIn()) and the native installer's. */
+const CLAUDE_FILE = /^claude(\.exe)?$/i;
+
+/*
+ * The paths a start of `channel` needs on disk: its program when it is named by a path (a bare name is looked for on
+ * PATH), and the claude program it hands that program, which is the first argument of a channel started through the
+ * process wrapper and any argument that is an absolute path to a file named claude.
+ */
+function startPaths(channel) {
+  const out = [];
+  const program = text(channel && channel.program);
+  if (program && /[\\/]/.test(program)) out.push(program);
+  const args = Array.isArray(channel && channel.args) ? channel.args : [];
+  args.forEach((a, i) => {
+    if (typeof a !== 'string' || !path.isAbsolute(a)) return;
+    if ((i === 0 && channel.wrapper) || CLAUDE_FILE.test(path.basename(a))) out.push(a);
+  });
+  return [...new Set(out)];
+}
+
+/* The first of startPaths(channel) that is not on disk, or '' when they all are. */
+function missingStartPath(channel, exists = fs.existsSync) {
+  return startPaths(channel).find((p) => { try { return !exists(p); } catch (_) { return true; } }) || '';
+}
+
 /* The setting a channel started through the process wrapper names it by (withProcessWrapper()). */
 const wrapperSettingOf = (channel) => (channel && text(channel.wrapperSetting)) || WRAPPER_SETTING;
 
@@ -319,5 +344,5 @@ const NOT_FOUND = 'Claude Code was not found: install Claude Code\'s VS Code ext
 module.exports = {
   STREAM_ARGS, PARENT_VARS, IDE_VARS, PANEL_SESSION_VAR, SESSION_NAME_VAR, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND, EXTENSION_ID, THINKING_BUDGET, argsFor, cleanEnv, atStart,
   sessionNamed, pythonActivated, findProgram, programAndPlace, extensionPrograms, programIn, givenExtension, installedPrograms, npmPrefix,
-  processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING,
+  processWrapperOf, processWrapperSettingOf, withProcessWrapper, wrapperSettingOf, wrapperMissing, WRAPPER_SETTING, startPaths, missingStartPath,
 };

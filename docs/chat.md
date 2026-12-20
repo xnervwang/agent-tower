@@ -131,6 +131,14 @@ With Codex, **Chats** lists only Codex conversations. Conversations that are run
 
 When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view.
 
+#### Pictures and sketches under Chats
+
+You can send up to 8 PNG, JPG, GIF or WebP pictures with your first message, up to 5 MB each, as on a chat page. Paste a picture into the message box under **Chats**, drop image files from your computer or VS Code's Explorer anywhere on the view, or use **+**. When **Chats** is for an agent other than Codex, use **+** at the bottom left of the box and choose **Attach file** ("From your computer") to open VS Code's file dialog or **Sketch** ("Draw a sketch") to start a drawing.
+
+On Codex's **Chats**, choose **Files and folders** from **+** to add images as pictures and other files as files, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**, as on a Codex chat page.
+
+Each picture has a named thumbnail in the message box with an **x** to remove it; click a sketch's thumbnail to [reopen the drawing](#edit-an-attached-sketch), but other thumbnails have no viewer before the conversation starts. A [notice](#files-left-out) at the top of the box (the top of the view on Codex's **Chats**) names each file left out, says why, and has an **x** to dismiss it. If you switch conversations or VS Code reloads before you send, you lose the pictures, as a chat page's draft keeps only its text.
+
 
 ## On the chat page
 
@@ -158,6 +166,7 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
 | `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session** (also under **Session** in the `/` menu), with **Copy to clipboard** and **Save to file**; saving asks where. The Markdown uses the same format as OpenCode's own session export. It includes the input and the output or error for each tool call, plus the attachments, permission requests and errors you see on the page. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
 | `/bookmarks` | In Claude Code and OpenCode, opens the list of your messages and bookmarked replies |
+| `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Choose one with the arrow keys and Enter, or click it, to rewind to before it. In OpenCode, that does what **Rewind to here** on the message does. Pressing Esc twice in the empty message box while no turn runs opens the list too. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, and `/undo` and `/checkpoint` find it there |
 | `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
 | `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
 | `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens its Slash commands dialog |
@@ -202,7 +211,7 @@ You can draw on a canvas that opens over the chat page and attach your sketch to
 
 #### Open the editor
 
-The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. The sidebar's new-conversation page has no **Sketch**, because you can't attach images to messages you send from it.
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. The message box under [**Chats**](#pictures-and-sketches-under-chats) also offers **Sketch**.
 
 Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
 
@@ -370,6 +379,12 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 #### Tool calls and thinking
 
 In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
+
+On a Codex page, **Focus view** keeps each message Codex writes between tool calls visible and folds the steps on either side into separate lines, as in the Codex panel. Thinking rows among tool calls fold into the line. A thinking row with no tool call nearby stays hidden.
+
+While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, it shows the title of Codex's latest thinking, or `Working` if there is none, and it says `Waiting for permission…` when a call needs approval.
+
+A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. If it ran for less than a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`. For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order. The first part starts with a capital letter and commas separate the parts, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. Reading the same file twice counts as one read file; editing it twice counts as one edited file. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 

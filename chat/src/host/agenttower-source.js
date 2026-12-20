@@ -43,8 +43,8 @@
 const path = require('path');
 const vscode = require('vscode');
 const brand = require('../brand');
-const { isMessage } = require('../shared/message-line');
-const { withoutMarks } = require('../shared/title-marks');
+const { isMessage } = require('../../../src/message-line');
+const { withoutMarks } = require('../../../src/title-marks');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -108,7 +108,7 @@ function sessionOfUri(uri) {
  */
 const NO_TITLE = 'New conversation';
 /* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
-   (src/shared/title-marks.js) go around what is left. */
+   (../src/title-marks.js) go around what is left. */
 const TAB_TITLE_MAX = 25;
 const tabTitle = (title) => {
   const t = String(title == null ? '' : title);

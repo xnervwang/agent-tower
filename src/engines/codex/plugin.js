@@ -40,10 +40,13 @@
  * a release. The staged copy carries a digest of the plugin's files and what it was fitted to, Codex copies it into its
  * cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
  *
- * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY). As on the Claude Code side,
- * an install by an older build leaves a newer build's copy in place, so that windows running two builds do not keep
- * replacing each other's copy. Builds older than this record replace any copy that is not theirs; the window's side
- * (chat/src/host/codex-work-plan.js) backs off from such a build instead of replacing its copy in turn.
+ * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY), with the digest of the
+ * plugin it staged and the process that staged it. As on the Claude Code side, an install by an older build leaves a
+ * newer build's copy in place, so that windows running two builds do not keep replacing each other's copy. Two builds
+ * that cannot be put in order (build-order.js: the same version with no install time to compare) leave each other's
+ * copy in place too, for as long as the process that staged it runs. Builds older than this record replace any copy
+ * that is not theirs; the window's side (chat/src/host/codex-work-plan.js) backs off from such a build instead of
+ * replacing its copy in turn.
  *
  * Machines sharing the home folder share Codex's copy too, while each has its own Python, or none. So on Linux and
  * macOS the copy names no machine's Python: every hook and the MCP server start hooks/run-python.sh with the script,
@@ -57,7 +60,9 @@
  *
  * Codex runs a plugin's hooks only once the user has trusted them, by hash. hookStatus() says which need it, and
  * trustHooks() writes what Codex's own Trust button writes; it is for a caller holding the user's yes to a dialog that
- * named those hooks.
+ * named those hooks. Codex keeps one hash for each hook, so a trust given to another build's copy is lost each time a
+ * window puts its own copy back, and the windows of two builds would trust in turn: a build trusts the hooks only
+ * while Codex holds its own copy (hookStatus's `ours`).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -75,6 +80,10 @@ const plans = require('./plugin-plans');
 const strayCopies = require('./plugin-strays');
 /* Which of two builds of Agent Tower is newer, as for the Claude Code plugin's copy. */
 const { buildOrder, newerBuild } = require('../../build-order');
+/* When a process started, to tell the one that staged a copy from a later process given its pid. */
+const procStart = require('../../supervisors/proc-start');
+/* The lock on a file every window writes (TOKEN_CHOICE). */
+const { withLock, writeLocked, readWhole } = require('../../supervisors/lock');
 
 const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
@@ -82,13 +91,21 @@ const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
 const DIGEST_FILE = '.agent-tower-digest';
 /* In the staged marketplace's folder: the build that staged it, { version, installed }, as the Claude Code side writes
-   it (chat/src/claude-workplan/index.js STAGED_BY). It stays out of the plugin's own folder, since Codex hashes that
-   folder to trust the hooks. */
+   it (chat/src/claude-workplan/index.js STAGED_BY), with { digest, pid, start, domain }: the digest of the plugin staged
+   (sourceDigest) and the process that staged it, its start (src/supervisors/proc-start.js) and its pid domain
+   (pythons.js ownDomain). It stays out of the plugin's own folder, since Codex hashes that folder to trust the hooks. */
 const STAGED_BY = '.staged-by.json';
 /* Where the plugin's hooks keep Python's bytecode in the plan directory; the same name as CACHE_DIR in hook_runner.py. */
 const PYCACHE = 'pycache';
 /* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* Beside it: the token mode's choice of each editor sharing this CODEX_HOME, which decides whether Codex loads the
+   plugin (followTokenMode). { format, clients: { [client]: { mode, unload, at } }, by: { version, installed } }: for each
+   editor (vscode.env.machineId) its mode, whether that unloads the plugin and when it was chosen, and the build that
+   wrote the file last. At most CHOICE_KEEP editors are kept, the latest choices. */
+const TOKEN_CHOICE = 'token-mode-choice.json';
+const CHOICE_FORMAT = 1;
+const CHOICE_KEEP = 16;
 /* The defaults of the plugin's own settings (its plan_common.py DEFAULTS). */
 const SETTING_DEFAULTS = Object.freeze({ offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' });
 
@@ -333,14 +350,30 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, pla
 /* This build of Agent Tower (build-order.js buildOrder). */
 let ownOrder = null;
 const ownBuild = () => ownOrder || (ownOrder = buildOrder(path.join(__dirname, '..', '..', '..')));
-/* The build recorded in STAGED_BY for the marketplace in `stage`, or null when nothing is staged there or the copy
-   was staged by a build older than that record. */
-function stagedBy(stage) {
+/* STAGED_BY of the marketplace in `stage` as written, or null when nothing is staged there or the copy was staged by a
+   build older than that record. */
+function stagedStamp(stage) {
   let v = null;
   try { v = JSON.parse(fs.readFileSync(path.join(stage, STAGED_BY), 'utf8')); } catch (_) { return null; }
-  if (!v || typeof v !== 'object' || typeof v.version !== 'string') return null;
+  return v && typeof v === 'object' && typeof v.version === 'string' ? v : null;
+}
+/* The build recorded in STAGED_BY for the marketplace in `stage` ({ version, installed }), or null as stagedStamp(). */
+function stagedBy(stage) {
+  const v = stagedStamp(stage);
+  if (!v) return null;
   const at = Number(v.installed);
   return { version: v.version, installed: Number.isFinite(at) && at > 0 ? at : 0 };
+}
+/* Whether neither of builds `a` and `b` is newer than the other (build-order.js newerBuild). */
+const tied = (a, b) => !!a && !!b && !newerBuild(a, b) && !newerBuild(b, a);
+/* Whether the process STAGED_BY `stamp` names may still be running. One of another pid domain (another machine sharing
+   the home folder), or a stamp that names no process (the first builds to write STAGED_BY), cannot be checked and
+   counts as running. */
+function stagerRuns(stamp) {
+  const pid = stamp && Number(stamp.pid);
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  if (typeof stamp.domain === 'string' && stamp.domain && stamp.domain !== pythons.ownDomain()) return true;
+  return procStart.alive(pid, typeof stamp.start === 'string' ? stamp.start : null);
 }
 
 /*
@@ -508,9 +541,12 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * `python` in the answer is what the copy was fitted to (fitOf). On Linux and macOS this machine's Python file, named
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
- * The staged copy records `build` as the build that staged it (this build by default). When a newer build than
- * `build` staged the copy in place, nothing is staged or installed, Codex's load setting is changed only when `load`
- * is a boolean, and the answer is { newer, version, stage, python, loaded, home }, where `newer` is that newer build.
+ * The staged copy records `build` as the build that staged it (this build by default), with the digest of `source` and
+ * this process. When a newer build than `build` staged the copy in place, nothing is staged or installed, Codex's load
+ * setting is changed only when `load` is a boolean, and the answer is { newer, version, stage, python, loaded, home },
+ * where `newer` is that newer build. The same goes, with `tied` in place of `newer`, for a copy of other files staged
+ * by a build that is neither newer nor older than `build` while the process that staged it runs (stagerRuns); except
+ * for the Install command (`load` true), which has the user's word for this build's copy.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
   platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere, cacheStarts, build = ownBuild() } = {}) {
@@ -520,17 +556,22 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
   const release = await stageLock(into);
   try {
     const staged = stagedBy(into);
-    if (newerBuild(staged, build)) {
+    const stamp = stagedStamp(into);
+    const digest = sourceDigest(source);
+    const leave = newerBuild(staged, build) ? 'newer'
+      : load !== true && tied(staged, build) && stamp.digest !== digest && stagerRuns(stamp) ? 'tied' : '';
+    if (leave) {
       if (typeof load === 'boolean' && (loadStateOf(before) === 'loaded') !== load) await writeConfig(server, enabledEdits(load));
       const version = installedVersions(where)[0] || '';
-      return { newer: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
+      return { [leave]: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
     }
     try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
     strayCopies.dropOldCaches(where, before, { starts: cacheStarts }).catch(() => { /* tried again at the next install */ });
     const offElsewhere = loadStateOf(before) === 'no entry'
       && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });
-    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build });
+    const by = build ? { ...build, digest, pid: process.pid, start: procStart.startOf(process.pid), domain: pythons.ownDomain() } : build;
+    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build: by });
     const keepOff = load === false || (load === 'keep' && (offElsewhere || loadStateOf(await readConfig(server)) === 'not loaded'));
     await addMarketplace(server, into);
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
@@ -558,11 +599,50 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
 /*
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
  * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }. It is written for this copy alone, whatever
- * other copies Codex loads.
+ * other copies Codex loads. Once the user has stopped it, UNLOADED_MARKER in CODEX_HOME `home` goes: the plugin is then
+ * one the user stopped, which no later change of the token mode loads again (followTokenMode).
  */
-async function setLoaded({ server, enabled } = {}) {
+async function setLoaded({ server, enabled, home } = {}) {
   await writeConfig(server, enabledEdits(enabled));
+  if (!enabled && home) { try { fs.unlinkSync(path.join(planDir(home), UNLOADED_MARKER)); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } }
   return { enabled: !!enabled };
+}
+
+/*
+ * Which token mode choice decides whether Codex loads the plugin, from TOKEN_CHOICE in CODEX_HOME `home`, for an editor
+ * `client` whose mode `mode` unloads it or not (`unload`) and a window of build `build`. With `picked` (the user picked a
+ * mode in the window, or ran its Install command) the editor's choice is written as made at `now`; with `chosen` (the
+ * window's first look) only when it is not the one on record, since the mode may have been picked before. The file
+ * names `build` as its writer when it named an older one. Gives { follow, unload } when the window is to bring Codex
+ * in line with the choice: one was made, and its editor's is the latest (one made at the same moment as another
+ * editor's different choice is not); else { follow: false, why }. A file a newer build wrote, or one in a newer form,
+ * is left to that build.
+ */
+function tokenChoice(home, { client, mode = '', unload, chosen, picked, build, now = Date.now() }) {
+  const file = path.join(planDir(home), TOKEN_CHOICE);
+  fs.mkdirSync(planDir(home), { recursive: true });
+  return withLock(file, () => {
+    const v = readWhole(file);
+    const rec = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+    if (rec && Number.isFinite(rec.format) && rec.format > CHOICE_FORMAT) return { follow: false, why: 'a later build keeps the choice in a newer form' };
+    const by = rec && rec.by && typeof rec.by === 'object' ? rec.by : null;
+    if (by && newerBuild(by, build)) return { follow: false, why: `a newer build of Agent Tower (${by.version || 'no version'}) keeps the choice` };
+    const clients = {};
+    for (const [k, c] of Object.entries((rec && rec.clients && typeof rec.clients === 'object') ? rec.clients : {})) {
+      if (c && typeof c === 'object' && Number.isFinite(c.at)) clients[k] = { mode: typeof c.mode === 'string' ? c.mode : '', unload: c.unload === true, at: c.at };
+    }
+    if (!chosen && !picked) return { follow: false, why: 'no choice was made in this window' };
+    const mine = !!unload;
+    const fresh = !!picked || !clients[client] || clients[client].unload !== mine || clients[client].mode !== String(mode || '');
+    if (fresh || !by || newerBuild(build, by)) {
+      if (fresh) clients[client] = { mode: String(mode || ''), unload: mine, at: now };
+      const kept = Object.fromEntries(Object.entries(clients).sort((a, b) => b[1].at - a[1].at).slice(0, CHOICE_KEEP));
+      writeLocked(file, `${JSON.stringify({ format: CHOICE_FORMAT, clients: kept, by: { version: build.version, installed: build.installed } })}\n`);
+    }
+    const own = clients[client];
+    const later = Object.entries(clients).find(([k, c]) => k !== client && c.unload !== own.unload && c.at >= own.at);
+    return later ? { follow: false, why: 'another editor chose its token mode later' } : { follow: true, unload: own.unload };
+  });
 }
 
 /*
@@ -572,11 +652,22 @@ async function setLoaded({ server, enabled } = {}) {
  * now, so that a Python installed or removed while the mode had the plugin unloaded is the one its hooks start with)
  * and removes the marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it
  * is. It is written first, so a failed write to Codex leaves a marker rather than a plugin nothing will load.
- * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
+ *
+ * Whether Codex loads the plugin is one setting for every editor sharing the CODEX_HOME, and the editors' modes can
+ * differ (two computers on one remote machine, or a window still running with the settings it had when its computer
+ * slept). Given the window's editor (`client`) and its mode (`mode`), the latest choice made decides (tokenChoice), and Codex is changed only
+ * when a choice is made (`chosen`, `picked`): an editor whose choice was made earlier, or a window that made none,
+ * changes nothing, so two windows do not turn the plugin off and on in turn. Without `client` the mode given decides.
+ * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays), 'left', or 'held' when a
+ * choice made elsewhere, or a newer build, decides.
  */
 async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform,
-  machine = pythons.machineName(), build } = {}) {
+  machine = pythons.machineName(), build, client, mode, chosen = false, picked = false, now } = {}) {
   const where = homeOf(server, home);
+  if (client) {
+    const d = tokenChoice(where, { client: String(client), mode, unload, chosen, picked, build: build || ownBuild(), now });
+    if (!d.follow) return chosen || picked ? 'held' : 'left';
+  }
   const marker = path.join(planDir(where), UNLOADED_MARKER);
   if (unload) {
     if (!installedVersions(where).length || loadStateOf(await readConfig(server)) === 'not loaded') return fs.existsSync(marker) ? 'unloaded' : 'left';
@@ -612,10 +703,21 @@ async function listOurHooks(server, cwds) {
 
 const NEEDS_REVIEW = new Set(['untrusted', 'modified']);
 
-/** { total, review: [{ key, eventName, command, trustStatus, currentHash, ... }] }: the hooks waiting for the user. */
-async function hookStatus({ server, cwds } = {}) {
+/* Whether Codex's cache in CODEX_HOME `home` holds the plugin with the files of `source` (installState, whatever Python it
+   was fitted to); true when it cannot be told, as without `home`. */
+function holdsOwn(home, source) {
+  if (!home) return true;
+  try { return installState(home, { source }).current; } catch (_) { return true; }
+}
+
+/**
+ * { total, review: [{ key, eventName, command, trustStatus, currentHash, ... }], ours }: the hooks waiting for the user,
+ * and, given CODEX_HOME `home`, whether the copy Codex holds is this build's (`source`), so that this build may trust
+ * them.
+ */
+async function hookStatus({ server, cwds, home, source = SOURCE } = {}) {
   const hooks = await listOurHooks(server, cwds);
-  return { total: hooks.length, review: hooks.filter((h) => NEEDS_REVIEW.has(h.trustStatus)) };
+  return { total: hooks.length, review: hooks.filter((h) => NEEDS_REVIEW.has(h.trustStatus)), ours: holdsOwn(home, source) };
 }
 
 /* Whether two lists of hooks name the same keys with the same hashes, in any order. */
@@ -628,11 +730,13 @@ function sameHooks(a, b) {
  * Trusts the hooks that need review as Codex's Settings > Hooks page does on Trust: each one's current hash written to
  * hooks.state."<key>".trusted_hash. Only for a caller with the user's yes, and only for what the user was shown: `shown`
  * is that list of { key, currentHash }. When the hooks needing review are no longer exactly those (the plugin was
- * updated, another window trusted some) nothing is written and the new list comes back to be shown again. Resolves to
- * { trusted, changed, review }.
+ * updated, another window trusted some) nothing is written and the new list comes back to be shown again. Nor is it
+ * while Codex holds another build's copy (hookStatus's `ours`, given CODEX_HOME `home`): then it resolves to
+ * { trusted: 0, changed: false, review, notOurs: true }. Resolves to { trusted, changed, review }.
  */
-async function trustHooks({ server, cwds, shown } = {}) {
+async function trustHooks({ server, cwds, shown, home, source = SOURCE } = {}) {
   const review = (await listOurHooks(server, cwds)).filter((h) => NEEDS_REVIEW.has(h.trustStatus));
+  if (!holdsOwn(home, source)) return { trusted: 0, changed: false, review, notOurs: true };
   if (!sameHooks(review, shown)) return { trusted: 0, changed: true, review };
   if (!review.length) return { trusted: 0, changed: false, review };
   await writeConfig(server, review.map((h) => ({ keyPath: `hooks.state.${JSON.stringify(h.key)}.trusted_hash`, value: h.currentHash,
@@ -802,11 +906,12 @@ function create(api) {
       }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
         load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, build: o.build || undefined, ...here(o) })),
-      pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
-      trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
-      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled })),
+      pluginHooks: (o = {}) => on(o, (server, home) => hookStatus({ server, cwds: o.cwds, home, source: src(o) })),
+      trustPluginHooks: (o = {}) => on(o, (server, home) => trustHooks({ server, cwds: o.cwds, shown: o.shown, home, source: src(o) })),
+      setPluginLoaded: (o = {}) => on(o, (server, home) => setLoaded({ server, enabled: o.enabled, home })),
       pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
-        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), build: o.build || undefined, ...here(o) })),
+        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), build: o.build || undefined, client: o.client || '', mode: o.mode || '',
+        chosen: o.chosen === true, picked: o.picked === true, now: o.now, ...here(o) })),
       writePluginSettings: (o = {}) => on(o, async (server, home) => {
         const limit = (await readConfig(server)).compactLimit;
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
@@ -821,7 +926,7 @@ function create(api) {
 }
 
 module.exports = {
-  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
+  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, TOKEN_CHOICE, tokenChoice, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
   RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,

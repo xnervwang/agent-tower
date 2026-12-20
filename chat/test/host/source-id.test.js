@@ -15,7 +15,7 @@ const fake = require('./fake-vscode');
 
 fake.install(fake.create().vscode);
 const ownId = require('../../src/host/source-id');
-const ids = require('../../src/shared/source-ids');
+const ids = require('../../../src/source-ids');
 const { supervisorsIn } = require('../../src/host/supervisor-marks');
 const workplan = require('../../src/workplan');
 

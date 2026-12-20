@@ -11,7 +11,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { createLocks } = require('../../src/host/locks');
 const { createSessionManager, subscribe, historyFrom, validId } = require('../../src/host/session-manager');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 
 const A = '3f2b6c1e-0000-4000-8000-00000000000a';
 const B = '3f2b6c1e-0000-4000-8000-00000000000b';

@@ -6,7 +6,7 @@
 /*
  * What a supervising OpenCode conversation receives: notices from the extensions and hand-offs from the
  * conversations it looks after, which are not the user's words (src/notices.js), and the messages another supervisor
- * passes on for the user, whose first line names that supervisor by its key (src/shared/supervisor-line.js), a Claude
+ * passes on for the user, whose first line names that supervisor by its key (../src/supervisor-line.js), a Claude
  * Code session id or `<sourceId>:<sessionId>` for a Codex or OpenCode supervisor.
  */
 const test = require('node:test');
@@ -22,7 +22,7 @@ const { isNotice, notTyped, noticeParts, NOTICE_HEADS } = require('../../src/not
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createReplyState } = require('../../src/host/reply-file');
 const vm = require('../../src/ui/view-model');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 const OC = 'ses_0000000000SUPERVISOR001';
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';

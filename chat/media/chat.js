@@ -37,7 +37,8 @@
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
- *               count, median, p95, slow, slowest }.
+ *               count, median, p95, slow, slowest }, focusFoldToggled { event, expanded, tool_call_count, hidden_step_count,
+ *               error_count }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -2362,6 +2363,43 @@
     });
   }
 
+  /* The chips of a message waiting in the queue, as the message it becomes shows them beside its words
+     (cardsBesideWords), as Claude Code's own page draws a held prompt with the chips of its message: `q` a row of
+     head().held or head().queued. A picture without a data: URL or a file of its own (the page's own copy of the
+     message, or one the agent gives by name alone) takes the copies the page kept of the pictures it sent with those
+     words: of `kept` ([{ text, urls }], oldest first), the first with as many pictures, which leaves `kept`, so that
+     each copy goes to one row. */
+  function queuedCards(q, kept) {
+    const list = q && Array.isArray(q.attachments) ? q.attachments.filter((a) => a && typeof a.kind === 'string') : [];
+    const pics = list.filter((a) => a.kind === 'image');
+    let urls = null;
+    if (pics.some((a) => !a.url && !a.path) && Array.isArray(kept)) {
+      const words = String(q.sent != null ? q.sent : q.text || '').trim();
+      const same = (t) => t === words || (!!t && !!words && (words.startsWith(t) || t.startsWith(words)));
+      const i = kept.findIndex((k) => k && Array.isArray(k.urls) && k.urls.length === pics.length && same(String(k.text || '')));
+      if (i >= 0) urls = kept.splice(i, 1)[0].urls;
+    }
+    let n = 0;
+    const filled = urls ? list.map((a) => (a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) : list;
+    return cardsBesideWords(filled, q && q.supervisor ? '' : String((q && q.text) || ''));
+  }
+  /* The words of a message in Codex's queue that has none of its own (`list` its attachments), as Codex's own page names
+     one: its long paste by its start, or Pasted text, and how many more pastes there are; else how many selections it
+     has; else how many pictures; else its files by name. */
+  function codexQueueWords(list) {
+    const all = Array.isArray(list) ? list.filter((a) => a && typeof a.kind === 'string') : [];
+    const count = (kind) => all.filter((a) => a.kind === kind).length;
+    const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const pastes = all.filter((a) => a.kind === 'paste');
+    if (pastes.length) {
+      const first = String(pastes[0].name || '').trim() || 'Pasted text';
+      return pastes.length > 1 ? `${first} (+${many(pastes.length - 1, 'more pasted text attachment')})` : first;
+    }
+    if (count('selection')) return many(count('selection'), 'selection');
+    if (count('image')) return many(count('image'), 'image');
+    return all.map((a) => String(a.name || '')).filter(Boolean).join(', ');
+  }
+
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
      preview: `name`, the file's name, except that a pasted picture's name (image.png, image or image <n>) or no name
      gives Image, or Image <at + 1> where the image is one of `count` that went together. */
@@ -2998,7 +3036,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -3166,6 +3204,9 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* Whether a reply's time line goes over its words, a line of its own before them, with Copy and Bookmark on their
+     row under the words: on a Claude Code, OpenCode or Codex page. */
+  const META_OVER = AGENT === 'Claude Code' || AGENT === 'OpenCode' || AGENT === 'Codex';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
@@ -3639,6 +3680,15 @@
        made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
     : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
       words: () => DECISION_WORDS }) : null;
+  /* An OpenCode page's Rewind to before…, the list of your messages that /rewind and Esc pressed twice in the empty box
+     open, as a Claude Code page's own list (claude-extras.js) opens for them: the same messages, and picking one rewinds
+     as Rewind to here on it does (rewind-list.js). It closes the / menu and Export session as it opens. */
+  const REW = AGENT === 'OpenCode' && window.RewindList ? window.RewindList.create({ el, input, now: () => hostNow(),
+    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at,
+      wakeup: u.item.wakeup === true, origin: u.item.origin || '', sender: (u.item.sender && u.item.sender.kind) || '', sending: u.item.sending === true,
+      hidden: u.item.hidden === true })),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    before: () => { closeMenu(); if (EX && EX.dialogOpen()) EX.close(); } }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -4732,11 +4782,12 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
-      /* A remark keeps its time line before its words, as over each row of a turn's work;
-         a reply has it under its words, on the line of its Copy and Bookmark. */
+      /* A remark keeps its time line before its words, as over each row of a turn's work; a reply has it there too on
+         a Claude Code, OpenCode or Codex page (META_OVER). */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
-      if (stampLine && (stampLine.nextElementSibling === words) !== remark) { if (remark) words.before(stampLine); else words.after(stampLine); }
+      const over = remark || AGENT === 'Claude Code' || AGENT === 'OpenCode' || AGENT === 'Codex';
+      if (stampLine && (stampLine.nextElementSibling === words) !== over) { if (over) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -7200,9 +7251,9 @@
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it
      stays where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its
-     time line, which its Copy and the buttons after it share (replyActions, which adds them later, puts them after the
-     line; codex-timeline.css), as Codex's page puts a turn's card right under the reply's words and the turn's actions
-     under the card. */
+     Copy and the buttons after it (replyActions, which adds them later, puts them at its end; its time line is over its
+     words, META_OVER; codex-timeline.css), as Codex's page puts a turn's card right under the reply's words and the
+     turn's actions under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -7215,7 +7266,7 @@
       if (!host || !host.el || !host.el.parentNode) continue;
       if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
         const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
-        const line = host.meta && host.meta.parentNode === host.el && !host.el.classList.contains('remark') ? host.meta : acts;
+        const line = !META_OVER && host.meta && host.meta.parentNode === host.el && !host.el.classList.contains('remark') ? host.meta : acts;
         if (c.el.parentNode !== host.el || c.el.nextElementSibling !== line) host.el.insertBefore(c.el, line);
       } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
@@ -8381,8 +8432,10 @@
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
         /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
-           line (replyActions, claude-reply-room.css). */
-        entry.el.append(entry.body, meta);
+           line (replyActions, claude-reply-room.css). On a Claude Code, OpenCode or Codex page it goes over them
+           (META_OVER). */
+        if (META_OVER) entry.el.append(meta, entry.body);
+        else entry.el.append(entry.body, meta);
         break;
       }
       case 'reasoning': {
@@ -11803,6 +11856,13 @@
   /* The runs' lines as placeFocusLines last worked them out, by key (P.focusLines). */
   let focusLinesNow = new Map();
   const FV = window.FocusView || null;
+  /* The pages whose Focus view folds a turn's thinking with its calls, as the Claude Code panel does: one row for every
+     step between two rows it keeps, named and timed once for them all (media/focus-folds.js). The others fold the
+     runs of calls alone, a thought with words in a row of its own. */
+  const FOLD_PAGES = new Set([]);
+  const FF = FOLD_PAGES.has(AGENT) && window.FocusFolds ? window.FocusFolds : null;
+  /* On a Codex page Focus view's lines say what their calls did as Codex's panel does (codex-timeline.js focusWords). */
+  const CX_WORDS = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null;
   /* On a Claude Code page, the rows of the subagents that run, which go under the runs' rows (paintFocusAgents): a
      subagent's words say what it is at in short, as the panel's row does, and its time counts on from the host's
      clock. */
@@ -11812,6 +11872,7 @@
     doc: document, entry: (id) => nodes.get(id), isOpen: (key) => focusOpen.has(key),
     toggle: (key) => {
       if (focusOpen.has(key)) focusOpen.delete(key); else focusOpen.add(key);
+      if (FF) foldToggled(key);
       renderSide();
       paintFocus();
     },
@@ -11827,11 +11888,46 @@
     under: focusAgents ? (key) => focusAgents.under(key) : null,
     /* On a Claude Code page a run's line counts the calls of the subagents its calls started too, as they are now
        (P.focusSubCalls), as the panel counts them on its folded row. */
-    subCalls: AGENT === 'Claude Code' ? (key) => {
-      const line = focusLinesNow.get(key);
-      return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
-    } : null,
+    subCalls: AGENT === 'Claude Code' ? (key) => focusSubOf(key) : null,
+    /* Where folds take the thinking in (FF), a fold's row has the fold's words and its one time line. */
+    wordsOf: FF ? (key, calls, o) => { const line = focusLinesNow.get(key); return line ? FF.words(calls, line, o) : null; } : CX_WORDS,
+    stamp: FF ? (key, box) => paintFoldStamp(box, focusLinesNow.get(key)) : null,
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
+  /* The calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls), or null. */
+  function focusSubOf(key) {
+    const line = focusLinesNow.get(key);
+    return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
+  }
+  /* How long thought `it` thought, as its row writes it (paintThought): the time the agent gives, else, for a row this
+     page saw while it ran, its start to the next row; null when not known. */
+  function foldThoughtMs(it) {
+    if (typeof it.durationMs === 'number') return it.durationMs;
+    const e = nodes.get(it.id);
+    return e && e.thoughtLive && e.thoughtEnd != null && typeof it.at === 'number' ? e.thoughtEnd - it.at : null;
+  }
+  /* A fold's one time line, in `box`, the .meta its row starts with (FF.stampOf): the time its first step started and,
+     while it runs, the delay after your message, as a step still running has them, else the span to the end of its last
+     step; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
+     writes them. Written again only where it changed. */
+  function paintFoldStamp(box, line) {
+    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live') : null;
+    if (box.hidden !== !s) box.hidden = !s;
+    if (!s) return;
+    let time = box.querySelector(':scope > .time');
+    if (!time) { time = el('span', 'time'); box.prepend(time); }
+    stampIn(time, { at: s.at, turn: line.turn }, s.end != null ? `${stamp(s.at)}→${clock(s.end)}` : '');
+    let figs = box.querySelector(':scope > .call-figures');
+    if (!figs) { figs = el('span', 'call-figures'); box.append(figs); }
+    const text = s.item ? String((s.item.kind === 'tool' ? s.item.callFigures : s.item.rowModel) || '') : '';
+    const key = `${text}\n${partsOff().join(' ')}`;
+    if (figs.dataset.key !== key) { figs.dataset.key = key; P.figuresInto(figs, { text, durationMs: 0 }, partsOff()); }
+    figs.hidden = !text;
+  }
+  /* A click on a fold's row, opening it or folding it, logged as the Claude Code panel records it (FF.toggled). */
+  function foldToggled(key) {
+    const line = focusLinesNow.get(key);
+    if (line) api.postMessage({ type: 'focusFoldToggled', ...FF.toggled(line, focusOpen.has(key), focusSubOf(key) || []) });
+  }
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
      row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
   function focusThinkingTurn() {
@@ -11865,7 +11961,7 @@
      thought, which Focus view always hides, has it from its first drawing on. */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && !P.thoughtSaid(e.item)) || (!!focusOut && focusOut.has(e.item.id));
+    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }
@@ -11941,7 +12037,10 @@
        line of the main conversation's calls, and none of the subagent's rows folded into one. */
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
-      const out = focusing ? P.focusHidden(entries.map((e) => e.item)) : null;
+      const items = focusing ? entries.map((e) => e.item) : null;
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items)) : P.focusHidden(items)) : null;
+      /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
+      if (out && AGENT === 'Codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
       placeFocusLines(out);
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(focusRunOf.get(e.item.id)));
@@ -11958,7 +12057,8 @@
      there runs. A click on it shows that run's rows under it, ended by a Collapse row, and another folds them again;
      the runs opened so far are forgotten when Focus view goes off. */
   function placeFocusLines(out) {
-    const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
+    const items = out ? ordered.map((e) => e.item) : null;
+    const lines = !out ? new Map() : FF ? FF.lines(items, out, { busy: !!head && head.status !== 'idle', thoughtMs: foldThoughtMs }) : P.focusLines(items, out);
     focusLinesNow = lines;
     if (!out) focusOpen.clear();
     focusRuns(lines);
@@ -12801,6 +12901,27 @@
      the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
      with Resume, over them. */
   let agentQueueNow = null;
+  /* The pictures of a message in Codex's queue, small before its words as Codex's own page draws them: from the data:
+     URL Codex gives, or read from the file Codex was given, as a sent picture's card reads it (attachmentEl). Null for
+     a message with none to draw. */
+  function codexQueuedThumbs(list) {
+    const pics = (Array.isArray(list) ? list : []).filter((a) => a && a.kind === 'image').map((a) => P.attachmentCard(a)).filter((c) => c.dataUrl || c.thumb);
+    if (!pics.length) return null;
+    const box = el('span', 'queued-thumbs');
+    for (const c of pics) {
+      const img = el('img', 'att-img');
+      img.alt = 'Image attachment';
+      img.draggable = false;
+      if (c.dataUrl) img.src = c.dataUrl;
+      else {
+        img.dataset.src = c.thumb;
+        askImage(c.thumb, true);
+        drawAttImage(img);
+      }
+      box.append(img);
+    }
+    return box;
+  }
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
     const rows = [];
@@ -12820,8 +12941,11 @@
       const { meta, time } = metaRow();
       time.textContent = it.at ? stamp(it.at) : '';
       const clip = el('div', 'fold-clip');
-      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-      clip.append(meta, el('div', 'bubble', words));
+      const bubble = el('div', 'bubble');
+      const thumbs = codexQueuedThumbs(it.attachments);
+      if (thumbs) bubble.append(thumbs);
+      bubble.append(it.text || P.codexQueueWords(it.attachments));
+      clip.append(meta, bubble);
       box.append(clip);
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
@@ -12966,16 +13090,70 @@
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
-      const key = JSON.stringify(agentQueueNow);
+      /* A picture's data: URL counts by its length and its end, so that a head does not turn megabytes into a string. */
+      const key = JSON.stringify(agentQueueNow, (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedNow = h.queued || [];
+    queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
+    queuedCardsKept = queuedDrawing.cards;
+    queuedDrawing = null;
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
     queuedEl.replaceChildren(...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows);
     keepQueuedLast();
+  }
+  /* The pictures a head names by their key (src/ui/chat-panel.js pageHead), as the host sent them, the last
+     PAGE_PICTURES_MAX of them: a queued message's large picture comes once, not with every head. */
+  const PAGE_PICTURES_MAX = 64;
+  const pagePictures = new Map();
+  function keepPictures(list) {
+    for (const [key, url] of Object.entries(list && typeof list === 'object' ? list : {})) {
+      if (typeof url !== 'string') continue;
+      pagePictures.delete(key);
+      pagePictures.set(key, url);
+    }
+    while (pagePictures.size > PAGE_PICTURES_MAX) pagePictures.delete(pagePictures.keys().next().value);
+  }
+  /* Head `h` with each picture it names by its key back in its place, on the queued rows (held, queued) and in Codex's
+     queue; one the page does not have draws as an image's icon. The head as it came where it names none. */
+  function withPictures(h) {
+    if (!h || typeof h !== 'object') return h;
+    const named = (list) => Array.isArray(list) && list.some((a) => a && typeof a.picture === 'string');
+    const put = (a) => {
+      if (!a || typeof a.picture !== 'string') return a;
+      const out = { ...a };
+      delete out.picture;
+      if (pagePictures.has(a.picture)) out.url = pagePictures.get(a.picture);
+      return out;
+    };
+    const rows = (list) => (Array.isArray(list) && list.some((r) => r && named(r.attachments)) ? list.map((r) => (r && named(r.attachments) ? { ...r, attachments: r.attachments.map(put) } : r)) : list);
+    const held = rows(h.held);
+    const queued = rows(h.queued);
+    const items = h.agentQueue ? rows(h.agentQueue.items) : null;
+    if (held === h.held && queued === h.queued && (!h.agentQueue || items === h.agentQueue.items)) return h;
+    return { ...h, held, queued, ...(h.agentQueue ? { agentQueue: { ...h.agentQueue, items } } : {}) };
+  }
+  /* While paintQueued draws the queue: the copies of the pictures the page sent that no row has taken in this drawing
+     (queuedCards), and the cards drawn, by key (queuedCardEl). queuedCardsKept holds the last drawing's, which the next
+     takes its cards from, so that a head drawing the queue again does not decode its pictures again. */
+  let queuedDrawing = null;
+  let queuedCardsKept = new Map();
+  /* The card of attachment `a` on a queued row (attachmentEl): the one the last drawing drew for the same attachment, or
+     a new one. */
+  function queuedCardEl(a) {
+    const text = typeof a.text === 'string' ? `${a.text.length}:${a.text.slice(0, 64)}:${a.text.slice(-64)}` : '';
+    const key = [a.kind, a.name, a.path || '', a.startLine || 0, a.endLine || 0, a.opened === true, a.url ? `${a.url.length}:${a.url.slice(-64)}` : '', text].join('\n');
+    const kept = queuedCardsKept.get(key);
+    const card = kept && kept.length ? kept.shift() : attachmentEl(a);
+    if (queuedDrawing) {
+      const drawn = queuedDrawing.cards.get(key) || [];
+      drawn.push(card);
+      queuedDrawing.cards.set(key, drawn);
+    }
+    return card;
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
      the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
@@ -13002,7 +13180,17 @@
       row.append(mark, meta, box);
       return row;
     }
-    clip.append(meta, el('div', 'bubble', C.queuedText(q)));
+    /* What went with it, as the message it becomes shows it (fill, 'user'): its chips above its time and its words, in
+       its box, as Claude Code's own page draws a held prompt; a message of nothing but those has no words in their
+       place. */
+    const cards = P.queuedCards(q, queuedDrawing ? queuedDrawing.pictures : sentPictures.slice());
+    clip.append(meta, el('div', 'bubble', cards.length && !String(q.text || '').trim() ? '' : C.queuedText(q)));
+    if (cards.length) {
+      const att = el('div', 'user-att');
+      att.append(...cards.map(queuedCardEl));
+      box.append(att);
+      row.dataset.chips = '';
+    }
     box.append(clip);
     row.append(box);
     /* The supervisor named in small words under the box, as under its messages in the log. */
@@ -13049,6 +13237,7 @@
   }
 
   function applyHead(h) {
+    h = withPictures(h);
     head = h;
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
@@ -17479,6 +17668,12 @@
       }
       own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
         run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      /* /rewind, the command menu's Rewind under Session, and /checkpoint and /undo, as a Claude Code page has them:
+         the list of your messages (REW), where the conversation can rewind. */
+      if (REW && caps.rewind) {
+        own({ name: 'rewind', description: 'Go back to before one of your messages', icon: 'discard', aliases: ['checkpoint', 'undo'],
+          run: () => openAfterPick(() => REW.open()) });
+      }
     }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
@@ -18387,6 +18582,17 @@
         return;
       }
     }
+    /* On an OpenCode page, Esc pressed twice the same way opens its own list (listRewindsOnEsc). */
+    if (AGENT === 'OpenCode' && e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+      const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: listRewindsOnEsc() });
+      escAt = twice.last;
+      if (twice.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        REW.open();
+        return;
+      }
+    }
     if (menu && menu.items.length && !composing) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -18538,6 +18744,11 @@
   let escAt = 0;
   const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
     && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
+  /* The same on an OpenCode page that can rewind, for its own list (REW). The part of the box's keys that counts for a
+     Claude Code page runs first on the same key, and on an OpenCode page changes the count only where the key closed
+     something, as this one does too. */
+  const listRewindsOnEsc = () => AGENT === 'OpenCode' && !!REW && caps.rewind === true && !input.value
+    && !!head && head.status === 'idle' && !pageAsk && !REW.dialogOpen() && !openPermission() && !dockedAsk();
   const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   /* On a Codex page, when the button at the end of the row under the box (Send, Queue or Steer) has the focus, as a
      click on it gives it, the focus moves to the message box as the button sends, the way Codex's own page keeps it in
@@ -19369,6 +19580,7 @@
   window.addEventListener('message', (e) => gate.put(e.data || {}));
   function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
+    if (m.type === 'pictures') { keepPictures(m.pictures); return; }
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }

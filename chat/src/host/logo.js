@@ -15,7 +15,7 @@
  * bar and on a dark one. A dot at the top right shows the conversation's state, the same dots for every agent (DOTS):
  * green while a turn runs, a green ring while only its background work runs, red while it waits for the user, none
  * once it has stopped. The blocks are cut away round the dot so the dot reads at tab size. A reply nobody has read is
- * not marked on the icon: the window puts an envelope after the tab's title (src/shared/title-marks.js). File names
+ * not marked on the icon: the window puts an envelope after the tab's title (../src/title-marks.js). File names
  * carry a hash of the drawing: VS Code keeps an image it has loaded for as long as its URL stays the same, so a new
  * drawing, such as one from a changed icon.svg, is a new file.
  */

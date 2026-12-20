@@ -39,7 +39,7 @@ const brand = require('../brand');
 const { readLead, MAX_TEXT } = require('./steward');
 const ownId = require('./source-id');
 const { validId } = require('./session-manager');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 const { PEEK_TOOLS, PEEK_SKILL } = require('../../../src/supervisors/table');
 const { withEnd } = require('../notices');
 

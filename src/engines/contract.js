@@ -18,7 +18,18 @@
  *   log(line)                  writes a line to the extension's log
  *   channels()                 the engine's channels from the current settings (src/engines/channels.js), the default
  *                              first; read it each time a process starts
- *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
+ *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them. In the conversation host, after the
+ *                              channels of the window that configured changed, or the machine's; fn runs in that
+ *                              window's work, so what is worked out again for each conversation goes through
+ *                              inConversation()
+ *   inConversation(id, fn)     optional (the conversation host's): runs fn() with conversation `id` (the engine's own
+ *                              id) in the work of the window it is in, so that env, channels() and the engine's own
+ *                              settings in fn, after its awaits too, are that window's; the machine's channels and
+ *                              settings, those of the newest build's windows (src/agent-host/context.js), when the host
+ *                              knows no window for it. Returns what fn returns. Without it, fn() runs as it is
+ *   windowOfConversation(id)   optional (the conversation host's): the name of the window the host knows conversation
+ *                              `id` by, or '' when it knows none for it, as for a process taken over from an earlier
+ *                              host that no window has opened yet. Without it, the engine cannot tell
  *   storageDir                 the extension's storage folder for the engine, in the VS Code profile of the window
  *   dataDir                    the engine's own folder for the whole machine, ~/.agent-tower/engines/<engine>
  *                              (src/engines/data-dir.js), the same in a window and in the conversation host: what the

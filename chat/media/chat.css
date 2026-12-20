@@ -4931,6 +4931,24 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .queued-msg[data-busy] .queued-actions {
   pointer-events: none;
 }
+/* The pictures of a message in Codex's queue, small before its words as Codex's own page draws them (chat.js
+   codexQueuedThumbs): 24px, edged and rounded. */
+.queued-thumbs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.queued-thumbs .att-img {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--box-edge);
+  border-radius: 4px;
+  object-fit: cover;
+}
 .queued-act {
   display: flex;
   align-items: center;

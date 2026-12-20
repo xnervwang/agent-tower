@@ -1,10 +1,10 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
-# Source: agent-tower shared/plugin/codex/plan_agent.py; sync-shared.js copies it, so edit it there.
 
-"""Codex's side of the work plan hooks: its plugin data directory, how a rollout line is read, its MCP server, and what
-it calls things. plan_common.py imports this module, which imports nothing from the plugin.
+"""Codex's side of the work plan hooks in the plugin Agent Tower installs into Codex: its plugin data directory, how a
+rollout line is read, its MCP server, and what it calls things. plan_common.py imports this module, which imports nothing
+from the plugin. It is this plugin's own, not a copy from shared/.
 """
 import json
 import os
@@ -34,6 +34,11 @@ EXTRA_DEFAULTS = {
     # Codex compacts at the lower of it and 90% of the full window, so the marks before a compaction are measured
     # against the lower one too (refresh-work-plan.py).
     "compactTokenLimit": 0,
+    # True while the extension's token mode is Interface features, which tells Codex not to load the plugin. Codex goes
+    # on running the hooks of a conversation that loaded the plugin before, so the notes with no setting of their own
+    # read this to add nothing (tell-supervisor.py, and run-event.py for the note on a message from another
+    # conversation), as the other hooks do through the settings the mode turns off.
+    "unloaded": False,
 }
 
 # The shape of a session id: a UUID, in hex with hyphens. plan_common.py reads plans by this pattern, so it must not
@@ -317,9 +322,9 @@ def remind_how(path):
 
 
 """Where a conversation is shown, and the folder it keeps its own files in (tell-reply-images.py)."""
-# The client that started a conversation, as its rollout's first record names it. Codex's VS Code panel draws the images
-# a reply links to; `codex exec` and the terminal client do not.
-PANEL_ORIGINATOR = "codex_vscode"
+# The clients that started a conversation, as its rollout's first record names it, whose pages draw the images a reply
+# links to: Agent Tower's chat page and Codex's own VS Code panel. `codex exec` and the terminal client do not.
+PANEL_ORIGINATORS = ("agent_tower", "codex_vscode")
 META_FIELD = re.compile(r'"(originator|cwd)"\s*:\s*"((?:[^"\\]|\\.)*)"')
 # Enough of the first record to reach both fields, which Codex writes ahead of the long instructions.
 META_HEAD = 256 * 1024
@@ -350,8 +355,8 @@ def session_meta(path):
 
 
 def in_panel(payload):
-    """Whether the conversation was started in Codex's VS Code panel."""
-    return session_meta(payload.get("transcript_path")).get("originator") == PANEL_ORIGINATOR
+    """Whether the conversation was started in a page that draws a reply's images."""
+    return session_meta(payload.get("transcript_path")).get("originator") in PANEL_ORIGINATORS
 
 
 def scratch_dir(payload):

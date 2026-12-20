@@ -12,6 +12,7 @@
  */
 const crypto = require('crypto');
 const { historyFor } = require('./history');
+const { sentAttachments } = require('../ui/view-model');
 
 const REFUSED = 'This conversation is open elsewhere, so this tab shows its history only.';
 /* The codes of act()'s failures that say the program there did not take a message: it let go of the conversation, or
@@ -42,9 +43,10 @@ const NOT_TAKEN = new Set(['notOpen', 'noHost']);
  * act()): its Stop and Esc as abort {}, a message from its box as send { text, extra, op }, which the conversation runs
  * after the turn, and Run in background on a call as runInBackground { toolId }, whose answer the page shows. The
  * message box is in use while the banner's `live` says a turn runs there and `takes()`, optional, says the program
- * there takes these: a message sent so shows as queued until the history shows it, and one that program did not take
- * because it let go of the conversation, or no host answered, goes to `later(text, extra)`, to be sent once the
- * conversation opens in the tab. Without `act`, or while `live` is not set, the message box sends nothing.
+ * there takes these: a message sent so shows as queued, with what went with it, until the history shows it, and one
+ * that program did not take because it let go of the conversation, or no host answered, goes to `later(text, extra)`,
+ * to be sent once the conversation opens in the tab. Without `act`, or while `live` is not set, the message box sends
+ * nothing.
  */
 function createHeldPage(deps) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -88,7 +90,8 @@ function createHeldPage(deps) {
     const send = act ? (text, extra) => {
       const words = String(text || '');
       const ex = Array.isArray(extra) ? { images: extra } : extra && typeof extra === 'object' ? extra : {};
-      const p = { text: words, images: count(ex.images), documents: count(ex.documents), seen: said(lastEvents, words) + pending.filter((q) => q.text === words).length, later: false };
+      const p = { text: words, images: count(ex.images), documents: count(ex.documents), attachments: sentAttachments(ex),
+        seen: said(lastEvents, words) + pending.filter((q) => q.text === words).length, later: false };
       pending.push(p);
       return acted('send', { text: words, extra: ex, op: crypto.randomBytes(8).toString('hex') }).then((r) => {
         forget(p);
@@ -132,7 +135,7 @@ function createHeldPage(deps) {
     const requeue = (events) => {
       pending = pending.filter((p) => p.later || said(events, p.text) <= p.seen);
       if (typeof chat.dispatch !== 'function') return;
-      for (const p of pending) chat.dispatch({ type: 'ui.queued', text: p.text, images: p.images, documents: p.documents });
+      for (const p of pending) chat.dispatch({ type: 'ui.queued', text: p.text, images: p.images, documents: p.documents, attachments: p.attachments });
     };
     /* Only the latest read is drawn, so an older one that answers late does not replace it. */
     let reads = 0;

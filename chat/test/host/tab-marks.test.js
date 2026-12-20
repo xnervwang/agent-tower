@@ -17,8 +17,8 @@ const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { uriOf } = require('../../src/host/agenttower-source');
 const { tabIcons, DOTS } = require('../../src/host/logo');
-const marks = require('../../src/shared/title-marks');
-const envelope = require('../../src/shared/envelope');
+const marks = require('../../../src/title-marks');
+const envelope = require('../../../src/envelope');
 const { createSupervisorMarks } = require('../../src/host/supervisor-marks');
 const { createPlanAsks, dotOf } = require('../../src/host/plan-asks');
 

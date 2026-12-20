@@ -66,11 +66,72 @@ test('the note of the build that staged the copy is not part of its digest', () 
   assert.equal(cw.digest(cw.marketDir(home)), d);
 });
 
-test('buildOf reads the version and VS Code\'s install stamp from the extension\'s manifest', () => {
+test('buildOf reads the version and VS Code\'s install stamp from the extension\'s manifest, and names the build by its files and its plugin\'s', () => {
   const root = tmp();
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '3.1.4', __metadata: { installedTimestamp: 1797225800604 } }));
-  assert.deepEqual(cw.buildOf(root), { version: '3.1.4', installed: 1797225800604 });
-  assert.deepEqual(cw.buildOf(tmp()), { version: '', installed: 0 });
+  const b = cw.buildOf(root);
+  assert.deepEqual([b.version, b.installed], ['3.1.4', 1797225800604]);
+  assert.match(b.build, /^[0-9a-f]{12}$/, 'the hash the conversation host names a build by (src/agent-host/install.js buildOf)');
+  assert.match(b.plugin, /^[0-9a-f]{16}$/);
+  const none = cw.buildOf(tmp());
+  assert.deepEqual([none.version, none.installed], ['', 0]);
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '3.1.4', __metadata: { installedTimestamp: 1797225900000 } }));
+  assert.equal(cw.buildOf(root).build, b.build, 'installed again, it is the same build');
+  fs.mkdirSync(path.join(root, 'chat', 'claude-plugin', cw.PLUGIN, 'hooks'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'chat', 'claude-plugin', cw.PLUGIN, 'hooks', 'say.py'), 'print(1)\n');
+  const other = cw.buildOf(root);
+  assert.deepEqual([other.build, other.plugin !== b.plugin], [b.build, true], 'a build that changes only its plugin\'s scripts has a plugin of its own');
+});
+
+/* Builds of one version that VS Code did not stamp, as one run from its folder beside an installed one: neither is newer
+   (newerBuild), and their hashes differ. */
+const A = Object.freeze({ version: '1.27.0', installed: 0, build: 'aaaaaaaaaaaa', plugin: '1111111111111111' });
+const B = Object.freeze({ version: '1.27.0', installed: 0, build: 'bbbbbbbbbbbb', plugin: '2222222222222222' });
+
+test('of two builds neither of which is newer, neither replaces the copy the other staged, however often they take turns', () => {
+  const home = tmp(), one = plugin('one'), two = plugin('two');
+  assert.deepEqual([cw.newerBuild(A, B), cw.newerBuild(B, A)], [false, false]);
+  assert.deepEqual(cw.stage({ from: one, home, python: PY, build: A }), { changed: true });
+  const ino = fs.statSync(cw.marketDir(home)).ino;
+  const turns = [];
+  for (let i = 0; i < 20; i++) turns.push(i % 2 ? cw.stage({ from: one, home, python: PY, build: A }) : cw.stage({ from: two, home, python: PY, build: B }));
+  assert.deepEqual(turns.filter((r) => r.changed), [], 'nothing is replaced');
+  assert.deepEqual(turns[0], { changed: false, tie: A }, 'the answer says whose copy was left, and why: a build no older');
+  assert.deepEqual(turns[1], { changed: false });
+  assert.equal(said(home), 'print("one")\n');
+  assert.equal(fs.statSync(cw.marketDir(home)).ino, ino, 'the folder in place is the first one');
+  assert.deepEqual(json(path.join(cw.marketDir(home), cw.STAGED_BY)), A);
+});
+
+test('of two builds neither of which is newer, the one VS Code stamped and the one it did not leave each other\'s copy too', () => {
+  const home = tmp();
+  const stamped = { ...B, installed: 1797225800604 };
+  assert.deepEqual([cw.newerBuild(A, stamped), cw.newerBuild(stamped, A)], [false, false]);
+  cw.stage({ from: plugin('unstamped'), home, python: PY, build: A });
+  assert.deepEqual(cw.stage({ from: plugin('stamped'), home, python: PY, build: stamped }), { changed: false, tie: A });
+  assert.equal(said(home), 'print("unstamped")\n');
+});
+
+test('a copy a released build staged, which names no build hash, is left by a build no newer than it', () => {
+  const home = tmp();
+  const released = { version: '1.27.0', installed: 1797225800604 };
+  cw.stage({ from: plugin('released'), home, python: PY, build: released });
+  assert.deepEqual(cw.stage({ from: plugin('mine'), home, python: PY, build: A }), { changed: false, tie: released });
+  assert.equal(said(home), 'print("released")\n');
+  assert.equal(cw.stage({ from: plugin('mine'), home, python: PY, build: { ...A, installed: 1797225900000 } }).changed, true, 'a build installed after it replaces it');
+});
+
+test('the same build mends a copy whose files differ from its own, and a copy with no note of its build is replaced', () => {
+  const home = tmp(), one = plugin('one');
+  cw.stage({ from: one, home, python: PY, build: A });
+  fs.writeFileSync(path.join(cw.marketDir(home), cw.PLUGIN, 'hooks', 'say.py'), 'broken\n');
+  assert.deepEqual(cw.stage({ from: one, home, python: PY, build: { ...A } }), { changed: true });
+  assert.equal(said(home), 'print("one")\n', 'mended');
+  fs.unlinkSync(path.join(cw.marketDir(home), cw.STAGED_BY));
+  assert.deepEqual(cw.stage({ from: plugin('two'), home, python: PY, build: B }), { changed: true });
+  assert.deepEqual([said(home), json(path.join(cw.marketDir(home), cw.STAGED_BY))], ['print("two")\n', B]);
+  fs.writeFileSync(path.join(cw.marketDir(home), cw.STAGED_BY), 'not a note');
+  assert.equal(cw.stage({ from: one, home, python: PY, build: A }).changed, true, 'a note that does not read is no note');
 });
 
 test('register passes on that a newer build\'s copy was left staged', async () => {
@@ -81,4 +142,27 @@ test('register passes on that a newer build\'s copy was left staged', async () =
   cw.stage({ from: plugin('new'), home, python: PY, build: newer });
   const r = await cw.register({ claude: '', config, home, python: PY, from: plugin('old'), build: { version: '1.27.0', installed: 1 } });
   assert.deepEqual([r.ok, r.changed, r.newer], [true, false, newer]);
+});
+
+test('a build run from its folder replaces the copy it staged there before its files changed, and only on that machine', () => {
+  const home = tmp();
+  const before = { ...A, root: path.join(home, 'work', 'agent-tower'), machine: 'machine-one' };
+  const edited = { ...before, build: 'dddddddddddd', plugin: '4444444444444444' };
+  cw.stage({ from: plugin('before'), home, python: PY, build: before });
+  assert.deepEqual(cw.stage({ from: plugin('edited'), home, python: PY, build: edited }), { changed: true });
+  assert.equal(said(home), 'print("edited")\n');
+  const elsewhere = { ...edited, build: 'eeeeeeeeeeee', machine: 'machine-two' };
+  assert.deepEqual(cw.stage({ from: plugin('elsewhere'), home, python: PY, build: elsewhere }), { changed: false, tie: edited },
+    'the same path on another machine that shares the home folder is another folder');
+  const b = cw.buildOf(home);
+  assert.deepEqual([b.root, typeof b.machine, b.machine.length > 0], [path.resolve(home), 'string', true]);
+});
+
+test('register passes on that a build no older left its copy staged', async () => {
+  const home = tmp(), config = tmp();
+  fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
+  cw.stage({ from: plugin('a'), home, python: PY, build: A });
+  const r = await cw.register({ claude: '', config, home, python: PY, from: plugin('b'), build: B });
+  assert.deepEqual([r.ok, r.changed, r.tie, r.newer], [true, false, A, undefined]);
 });

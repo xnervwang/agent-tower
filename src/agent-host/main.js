@@ -90,8 +90,11 @@ function main(argv = process.argv.slice(2)) {
   /* When VS Code installed that build: the copy's manifest is the extension's, install stamp and all (install.js). */
   const installed = require('../build-order').buildOrder(path.resolve(__dirname, '..', '..')).installed;
   const runners = createRunners({ d, node: process.execPath, nodeEnv: process.env.ELECTRON_RUN_AS_NODE ? { ELECTRON_RUN_AS_NODE: '1' } : {}, log });
-  const contexts = createContexts({ log, spawn: runners.spawn, d });
-  const host = createHost({
+  /* What an engine does for one of its conversations reads the channels and settings of the window the host keeps for
+     it (context.js inConversation). */
+  let host = null;
+  const contexts = createContexts({ log, spawn: runners.spawn, d, envOf: (engine, id) => (host ? host.envOf(engine, id) : null) });
+  host = createHost({
     d,
     version,
     build: copy ? copy[1] : '',
@@ -103,7 +106,7 @@ function main(argv = process.argv.slice(2)) {
       const { createBackend } = require('../engines');
       return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
     },
-    onConfigure: (params, previous) => { contexts.update(params, previous); },
+    onConfigure: (params, previous, from) => { contexts.update(params, previous, from); },
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),

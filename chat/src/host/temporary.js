@@ -10,7 +10,7 @@
  *
  *   mark      an hourglass before the tab title while the conversation is temporary. It is drawn, never stored: a title
  *             typed in the rename box or set by the conversation loses it, as it loses the marks of
- *             src/shared/title-marks.js.
+ *             ../src/title-marks.js.
  *   pending   a conversation this window started as temporary is marked at once, before Agent Tower registers it
  *             from the create action's answer. If Agent Tower has not registered it CONFIRM_MS after that answer (it gave
  *             up waiting, say), this window registers it with addTemporary, and the mark goes when that is refused.

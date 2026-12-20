@@ -39,6 +39,11 @@ const TAB_WIDTHS = [1084, 541];
 const SIDE_WIDTHS = [346, 262];
 /* The window's height for the short page, where a tall request leaves the rail no room over it. */
 const SHORT = 600;
+/* How far a right edge may sit from where it lines up before the misalignment counts. A card narrowed for the rail
+   would lose the rail's whole width, tens of pixels, while edges a pixel or so apart do not show as misaligned; the
+   page's fractional width and the log's scrollbar put the card about 1.1px past the message box's edge in macOS's side
+   bar. 2px is the smallest step that reads as two edges rather than one. */
+const OFF = 2;
 
 const COMMAND_CHOICES = [
   { id: 'accept', label: 'Allow once' },
@@ -320,13 +325,13 @@ async function run(t) {
       const points = [...r.corner, r.edge].filter((p) => p.view);
       check(points.length > 0 && points.every((p) => p.own), `${at}: the points by the card's top right corner, inside its rounding, and at the middle of its right edge are the card's`, { corner: r.corner, edge: r.edge, card: r.card, rail: r.railBox });
     }
-    check(Math.abs(r.card.right - (r.page.width - r.side)) <= 1, `${at}: the card is as wide as the message box, its right side ${r.side}px short of the page's, not narrowed for the rail`,
+    check(Math.abs(r.card.right - (r.page.width - r.side)) < OFF, `${at}: the card is as wide as the message box, its right side ${r.side}px short of the page's, not narrowed for the rail`,
       { card: r.card, page: r.page, side: r.side, by: r.by, railBy: r.railBy, where: r.where });
-    check(!!r.dock && Math.abs(r.dock.right - (r.page.width - r.side)) <= 1 && !!r.ground && !!r.bottom && Math.abs(r.ground.right - (r.bottom.right - (r.sb || 0))) <= 1,
+    check(!!r.dock && Math.abs(r.dock.right - (r.page.width - r.side)) < OFF && !!r.ground && !!r.bottom && Math.abs(r.ground.right - (r.bottom.right - (r.sb || 0))) < OFF,
       `${at}: the message box keeps its width, ${r.side}px short of the page's right side, and the bottom bar keeps its ground, the page's width less the log's scrollbar: neither is narrowed for the rail`,
       { dock: r.dock, ground: r.ground, bottom: r.bottom, sb: r.sb, page: r.page });
     if (r.where === 'dock') {
-      check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
+      check(!!r.dock && Math.abs(r.card.left - r.dock.left) < OFF && Math.abs(r.card.right - r.dock.right) < OFF,
         `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
     }
     check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });

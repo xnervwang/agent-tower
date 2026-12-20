@@ -11,7 +11,7 @@
  * script, so that the colon and count come right after the ellipsis, with the whole title as its hover; the style's own
  * cut would keep the room of the letters it hides, a gap before the colon. Its boxes are drawn as VS Code draws the checkbox of its Settings editor:
  * 18px, the theme's checkbox colours and border, the check or the dash of 16px in the checkbox's foreground, and an
- * unticked row's box at full strength while the rest of the row is fainter.
+ * unticked row's box and dot at full strength while the rest of the row is fainter.
  */
 const path = require('path');
 const vmod = require('vm');
@@ -86,10 +86,10 @@ module.exports = async ({ eq, root }) => {
   eq([/input\[type=checkbox\]:checked:not\(:indeterminate\)::before\{clip-path:path\('M13\.6572 3\.13573[^']*'\)\}/.test(style),
     /input\[type=checkbox\]:indeterminate::before\{clip-path:path\('M5 8\.5C[^']*'\)\}/.test(style)], [true, true],
   'the mark is the outline of VS Code\'s check icon, and a group with a part of it ticked has its dash');
-  eq([style.includes('.row:not(.managed)>:not(input):not(.box){opacity:.7}'), /\.row:not\(\.managed\)\{opacity/.test(style)], [true, false],
-    'an unticked row is fainter in all but its box, which stays as VS Code draws an unticked one');
-  eq([style.includes('.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}'), style.includes('.row .questions,.row .take{order:2}')
+  eq([style.includes('.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}'), /\.row:not\(\.managed\)\{opacity/.test(style)], [true, false],
+    'an unticked row is fainter in all but its box, which stays as VS Code draws an unticked one, and its dot, which keeps its fixed colour');
+  eq([style.includes('.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}'), style.includes('.row .questions,.row .take{order:2}')
     && style.includes('.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}'),
     style.includes('.row:has(.doing)::before,.row:has(.by)::before{content:\'\';order:1;flex-basis:100%;height:0}')], [true, true, true],
-    'in a narrow panel, a ticked row\'s state, its questions and Lead it from here, and a supervisor\'s "a supervisor", go on a line of their own under the row, indented past the 18px box and the row\'s gap so they start under the role');
+    'in a narrow panel, a ticked row\'s state, its questions and Lead it from here, and a supervisor\'s "a supervisor", go on a line of their own under the row, indented past the 18px box, the role of 4.6em in its .85em font, the 8px dot and the row\'s three gaps so they start under the title');
 };

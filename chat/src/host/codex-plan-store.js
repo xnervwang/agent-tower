@@ -31,6 +31,9 @@
  * Up to KEEP records are kept, one for each set of inputs, so that windows with other folders or settings do not
  * replace each other's. A record older than MAX_AGE_MS is not taken up: a pass also marks this machine's Python file as
  * still in use, which other machines go by to remove the files of machines gone a month (pythons.js RECORD_TTL_MS).
+ * Windows of several builds share the file. One that finds it in a form newer than FORMAT, kept by a later build,
+ * takes nothing up from it and neither rewrites nor removes it, so that the later build's windows still find what they
+ * kept; a file in an earlier form, or one that cannot be read, is written over.
  *
  *   facts({ home, stage, inputs, source, homeDir })   the facts now; throws when one cannot be read
  *   statOf(path)    what the facts say of one file or folder: its kind, times, size and inode, or '-' when it is not there
@@ -44,7 +47,7 @@ const path = require('path');
 const names = require('../../../src/engines/codex/plugin-names');
 const pythons = require('../claude-workplan/pythons');
 const copies = require('../shared/installed-copies');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const STORE_FILE = 'codex-work-plan-pass.json';
 const FORMAT = 1;
@@ -54,6 +57,8 @@ const SETTLE_MS = 2000;
 /* A folder with more entries than this is not walked, and nothing is kept. */
 const WALK_LIMIT = 4000;
 const MISSING = '-';
+/* What read() gives for a file kept by a later build in a newer form. */
+const NEWER = Symbol('newer');
 
 const gone = (e) => !!e && (e.code === 'ENOENT' || e.code === 'ENOTDIR');
 function stat(p) {
@@ -137,11 +142,13 @@ function firstDiff(a, b) {
 
 function createStore(storage, { now = Date.now } = {}) {
   const file = storage ? path.join(storage, STORE_FILE) : '';
-  /* The records, or null when the file is there but not in a form this build reads. */
+  /* The records; null when the file is there but not in a form this build reads; NEWER when a later build wrote it in
+     a newer form. */
   const read = () => {
     if (!file) return [];
     let v;
     try { v = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return gone(e) ? [] : null; }
+    if (v && Number.isFinite(v.format) && v.format > FORMAT) return NEWER;
     if (!v || v.format !== FORMAT || !Array.isArray(v.records)) return null;
     return v.records.filter((r) => r && typeof r.key === 'string' && Number.isFinite(r.at) && r.facts && r.found && typeof r.found === 'object');
   };
@@ -158,6 +165,7 @@ function createStore(storage, { now = Date.now } = {}) {
     file,
     find(f) {
       const records = read();
+      if (records === NEWER) return { why: `the kept findings are in a newer form than this build's (${FORMAT}), kept by a later build` };
       if (records === null) return { why: 'the kept findings are in a form this build does not read' };
       const hit = records.find((r) => same(r.facts, f));
       if (hit && fresh(hit)) return { found: hit.found, at: hit.at };
@@ -168,12 +176,14 @@ function createStore(storage, { now = Date.now } = {}) {
     },
     keep(f, found) {
       if (now() - newestChange(f) < SETTLE_MS) return `something it goes by changed less than ${SETTLE_MS / 1000} seconds ago`;
+      const was = read();
+      if (was === NEWER) return `a later build keeps its findings in ${file} in a newer form, which this build leaves as it is`;
       const key = keyOf(f);
-      const others = (read() || []).filter((r) => r.key !== key && fresh(r));
+      const others = (was || []).filter((r) => r.key !== key && fresh(r));
       return write([{ key, at: now(), facts: f, found }, ...others].slice(0, KEEP)) ? '' : `${file} could not be written`;
     },
     drop() {
-      if (!file) return;
+      if (!file || read() === NEWER) return;
       try { fs.unlinkSync(file); } catch (_) { /* not there */ }
     },
   };

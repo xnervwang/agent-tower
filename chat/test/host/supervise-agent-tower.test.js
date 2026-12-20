@@ -25,7 +25,7 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { PYTHONS } = require('../../src/shared/python-runtime');
 const { supervisorsFolder } = require('../supervisors-folder');
-const ids = require('../../src/shared/source-ids');
+const ids = require('../../../src/source-ids');
 
 const { vscode } = fake.create();
 fake.install(vscode);
@@ -34,7 +34,7 @@ const { createSuperviseChecks, CALL_BEFORE_MS } = require('../../src/host/superv
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createReplyFiles } = require('../../src/host/reply-file');
 const { createStewards, readLead } = require('../../src/host/steward');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const vm = require('../../src/ui/view-model');
 
 const ROOT = path.join(__dirname, '..', '..');

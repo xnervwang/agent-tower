@@ -13,6 +13,8 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
+ *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
  *     the Hooks, Permission rules, Status, Sandbox, Memory, Plugins, Output styles and Tags dialogs and the Slash
  *     commands dialog with the skills first: /hooks, /permissions (/allowed-tools), /status, /sandbox, /skills,
@@ -115,7 +117,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const url = require('url');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { openPlan: openPlanText } = require('./codex-timeline');
 const { loginPromptOff, loginPromptAffected, launchAffected } = require('./claude-settings');
 const page = require('../../media/claude-extras');
@@ -405,6 +407,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* Whether the page has said it is up ('claudeReady'); ready() then sends it the auto mode message in full. */
   let pageUp = false;
   let opened = 0;
+  /* The conversation's programRun() as the page last heard of it, null before the page is up. */
+  let lastRun = null;
 
   acquire(vscode);
   const self = {};
@@ -453,6 +457,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
+    lastRun = has('programRun') ? read('programRun') : null;
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -691,7 +696,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       case 'mcpAdd':
         if (typeof addMcpServer !== 'function') throw Object.assign(new Error('Claude Code does not add servers here.'), { code: 'unavailable' });
         return addMcpServer({ name: str(m.name, 200), scope: str(m.scope, 20), config: plainOf(m.config, RESULT_MAX) || {}, cwd: typeof conv.cwd === 'string' ? conv.cwd : '', channel: channelNow() });
-      case 'feedbackSubmit': own('submitFeedback'); return submitReport(str(m.text, FEEDBACK_MAX));
+      case 'feedbackSubmit': return submitReport(str(m.text, FEEDBACK_MAX));
       case 'feedbackShow': own('feedbackFolder'); return showReport(str(m.bundlePath, 4096));
       case 'restart': own('restartProgram'); return conv.restartProgram();
       case 'sandbox': own('setSandboxSetting'); return conv.setSandboxSetting(m.edit && typeof m.edit === 'object' ? m.edit : {});
@@ -755,10 +760,19 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /*
    * Report a problem, as Claude Code's panel sends the feedback box's words and then says how it went in a notification:
    * the panel's error; or, for a report saved on this machine, where it is, with Show folder; or the thanks with the
-   * report's id. Resolves to submitFeedback()'s answer, { feedbackId, notice, bundlePath? }; rejects with its error.
+   * report's id. The page's box has closed by then, as the panel's closes once Send is pressed, so a report the
+   * conversation cannot be asked for, or whose call fails, is said in an error notification as well, worded as the
+   * panel words a report that was to be sent or saved. Resolves to submitFeedback()'s answer, { feedbackId, notice,
+   * bundlePath? }; rejects with its error.
    */
   async function submitReport(text) {
-    const r = await conv.submitFeedback(text);
+    let r;
+    try {
+      own('submitFeedback');
+      r = await conv.submitFeedback(text);
+    } catch (e) {
+      r = { error: `${savesHere() ? "Couldn't save the report to this computer" : "Couldn't send feedback"}: ${messageOf(e)}` };
+    }
     if (!r || typeof r !== 'object' || r.error || typeof r.notice !== 'string') {
       const why = String((r && r.error) || "Couldn't send feedback: Claude Code did not answer.").slice(0, MAX_ERROR);
       Promise.resolve(noticeTime.error(vscode, why)).catch(() => {});
@@ -772,6 +786,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     } else Promise.resolve(noticeTime.info(vscode, r.notice)).catch(() => {});
     return r;
   }
+  /* Whether this conversation's reports are saved on this machine rather than sent, as its feedback() field says. */
+  const savesHere = () => {
+    try { const f = has('feedback') ? conv.feedback() : null; return !!(f && f.savesLocally); } catch (_) { return false; }
+  };
   /* A saved report's folder shown in a file manager (Show folder): resolves to { folder }; rejects with the panel's words
      for a file that is not a report of this conversation's Claude Code folder, or a folder no file manager here shows. */
   async function showReport(file) {
@@ -1334,6 +1352,17 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }
       if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
       if (ev.type === 'turnStart' || ev.type === 'turnEnd') followRows();
+      /* The conversation runs a program started since the page last heard ('claudeProgram'), so that the page forgets
+         what it kept for the one before, as Claude Code's panel clears its session's need to restart as it starts a
+         program anew. */
+      if (pageUp && has('programRun')) {
+        const run = read('programRun');
+        if (typeof run === 'number' && run !== lastRun) {
+          const was = lastRun;
+          lastRun = run;
+          if (typeof was === 'number') say({ type: 'claudeProgram' });
+        }
+      }
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {
