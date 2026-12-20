@@ -148,8 +148,8 @@
  *                    `from` its name; both with `agentId`, the call that started it, where the agent can tell it),
  *                    'scheduled' (a
  *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron'; when
- *                    Claude Code learns such a prompt's words later, it gives the prompt again under the same
- *                    `messageId`, which replaces the first) or
+ *                    Claude Code receives such a prompt's text later, it sends the prompt again under the
+ *                    same `messageId`, which replaces the first) or
  *                    'event' (an event from outside the conversation: a channel's message, a timer, a check-in);
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
