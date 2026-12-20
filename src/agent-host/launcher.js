@@ -46,9 +46,10 @@
  * HOME and for its ~/.agent-tower.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { privateDir, writeAtomic } = require('./files');
-const { EDITORS } = require('../../chat/src/shared/installed-copies');
+const { EDITORS, liveCopies } = require('../../chat/src/shared/installed-copies');
 
 const FORMAT = 1;
 const NAME = 'start-host';
@@ -411,6 +412,26 @@ function newerThere(d) {
   try { return formatOf(fs.readFileSync(pathOf(d), 'utf8')) > FORMAT; } catch (_) { return false; }
 }
 
+/*
+ * Whether an editor keeps a copy of the extension `id` in an extensions folder, as the launcher's second step judges it
+ * (its kept()): VSCODE_EXTENSIONS, the folders of `editors` under `home`, and those bin/extension-dirs lists; a copy is
+ * an <id>-<digit>... folder its editor has not marked in .obsolete nor is deleting (.vsctmp), and a folder that is
+ * there and cannot be read counts as keeping one. For a host the launcher started, which no window tells where it runs
+ * from (src/agent-host/schedules.js).
+ */
+function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, editors = EDITORS } = {}) {
+  const dirs = [env.VSCODE_EXTENSIONS, ...editors.map((e) => path.join(home, e, 'extensions'))];
+  try { dirs.push(...fs.readFileSync(dirsFileOf(d), 'utf8').split('\n').filter((x) => path.isAbsolute(x))); } catch (_) { /* none listed */ }
+  for (const dir of dirs.filter(Boolean)) {
+    let st = null;
+    try { st = fs.statSync(dir); } catch (e) { if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) continue; return true; }
+    if (!st.isDirectory()) return true;
+    try { fs.accessSync(dir, fs.constants.R_OK | fs.constants.X_OK); } catch (_) { return true; }
+    if (liveCopies(dir, id).some((c) => { try { return fs.statSync(c).isDirectory(); } catch (_) { return false; } })) return true;
+  }
+  return false;
+}
+
 /* Removes the launcher and bin/extension-dirs, and bin/ when nothing else is in it; returns whether anything went. */
 function remove(d) {
   let changed = false;
@@ -421,4 +442,4 @@ function remove(d) {
   return changed;
 }
 
-module.exports = { script, install, remove, newerThere, formatOf, pathOf, dirsFileOf, logOf, extensionId, FORMAT, NAME };
+module.exports = { script, install, remove, kept, newerThere, formatOf, pathOf, dirsFileOf, logOf, extensionId, FORMAT, NAME };

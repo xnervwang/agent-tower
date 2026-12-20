@@ -181,8 +181,11 @@ function main(argv = process.argv.slice(2)) {
     withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),
     modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log }),
-      /* The scheduled tasks, whose files carry this build in their writer stamps. */
-      require('./schedules').create({ base: d.base, info: { build: copy ? copy[1] : '', version, installed }, log })],
+      /* The scheduled tasks, whose files carry this build in their writer stamps: they send their prompts to the
+         conversations, keep the system's entry that starts the host with VS Code closed, and run nothing once
+         Agent Tower is uninstalled from a host no window reached. */
+      require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
+        deliver: true, autostart: require('./autostart'), uninstalled: true })],
     /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */
     runsUnasked: (engine) => {
       if (engine !== 'opencode') return null;

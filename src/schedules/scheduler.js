@@ -44,9 +44,15 @@
  * host checks before it asks). A model's new task, and its change to a task's behavior, wait for the user's approval of
  * that revision (approval.revision); the user's own changes are approved as made.
  *
+ * The system's entry that starts the host while no window is open is wanted (wantsEntry(), onWant) while the windows'
+ * switch is on and a task of this machine is active, approved and set to run with VS Code closed. Nothing runs while
+ * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
+ * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
+ *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
- * procStart), pid, emit(id), onHold(holding), log(line), limits (to override LIMITS).
+ * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), log(line), limits (to
+ * override LIMITS).
  *
  * No editor API here.
  */
@@ -144,7 +150,10 @@ function createScheduler(deps = {}) {
   let stopped = false;
   let started = false;
   let on = false;
+  /* Why nothing runs though the switch is on, or ''. */
+  let blockedWhy = '';
   let holding = false;
+  let wanting = false;
   let soonest = 0;
   let beatAt = 0;
 
@@ -339,11 +348,15 @@ function createScheduler(deps = {}) {
     const was = holding;
     holding = on && (hold || running.size > 0 || queue.length > 0);
     if (was !== holding && deps.onHold) { try { deps.onHold(holding); } catch (_) { /* the listener's own */ } }
+    const wasWanting = wanting;
+    wanting = on && hold;
+    if (wasWanting !== wanting && deps.onWant) { try { deps.onWant(wanting); } catch (_) { /* the listener's own */ } }
   }
 
   async function pass() {
     const sw = store.enabled();
-    on = sw.enabled && sw.runInBackground;
+    try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
+    on = sw.enabled && sw.runInBackground && !blockedWhy;
     beat();
     expireQueue();
     for (const id of store.ids()) {
@@ -590,7 +603,7 @@ function createScheduler(deps = {}) {
       const next = !readOnly && executable(task) && state.status === 'active' ? time.upcoming(task, now(), 3) : [];
       tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id) });
     }
-    return { tasks, on, machine };
+    return { tasks, on, machine, ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
 
   function create(args, by = { kind: 'user' }) {
@@ -730,7 +743,7 @@ function createScheduler(deps = {}) {
     const s = plainState(stored || blankState(id));
     const why = startWhy(task, s, { manual: true });
     if (why) return refuse(why);
-    if (!on) return refuse('off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
+    if (!on) return refuse(blockedWhy ? `off: ${blockedWhy}` : 'off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
     if (inFlight(id)) return refuse('busy: a run of this task is under way or waiting');
     let slot = now();
     while (store.runsOfSlot(id, slot).length) slot += 1;
@@ -780,6 +793,19 @@ function createScheduler(deps = {}) {
     return { paused };
   }
 
+  /* Keeps `mode` as task `id`'s permission mode when its revision `revision` has none: the mode its first run found, for
+     a task made while the mode could not be read. No new revision: what the task does is what the user approved. */
+  function notePermission(id, revision, mode) {
+    const task = store.task(String(id || ''));
+    const m = typeof mode === 'string' ? mode.slice(0, 200) : '';
+    if (!task || !m || task.revision !== revision || readOnlyOf(task, store.state(task.id)) || (task.permission && task.permission.recorded)) return false;
+    const next = Object.assign({}, task, { permission: { recorded: m } });
+    delete next.format; delete next.writer;
+    store.putTask(next);
+    emit(task.id);
+    return true;
+  }
+
   function markSeen(args) {
     const id = String((args && args.id) || '');
     const want = new Set(Array.isArray(args && args.runIds) ? args.runIds.map(String) : []);
@@ -825,6 +851,8 @@ function createScheduler(deps = {}) {
     stop,
     tick,
     holdsHost: () => holding,
+    wantsEntry: () => wanting,
+    notePermission,
     setDispatch(fn) { dispatch = typeof fn === 'function' ? fn : stubDispatch; },
     list: guard(list),
     create: guard(create),
