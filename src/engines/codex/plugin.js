@@ -40,10 +40,13 @@
  * a release. The staged copy carries a digest of the plugin's files and what it was fitted to, Codex copies it into its
  * cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
  *
- * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY). As on the Claude Code side,
- * an install by an older build leaves a newer build's copy in place, so that windows running two builds do not keep
- * replacing each other's copy. Builds older than this record replace any copy that is not theirs; the window's side
- * (chat/src/host/codex-work-plan.js) backs off from such a build instead of replacing its copy in turn.
+ * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY), with the digest of the
+ * plugin it staged and the process that staged it. As on the Claude Code side, an install by an older build leaves a
+ * newer build's copy in place, so that windows running two builds do not keep replacing each other's copy. Two builds
+ * that cannot be put in order (build-order.js: the same version with no install time to compare) leave each other's
+ * copy in place too, for as long as the process that staged it runs. Builds older than this record replace any copy
+ * that is not theirs; the window's side (chat/src/host/codex-work-plan.js) backs off from such a build instead of
+ * replacing its copy in turn.
  *
  * Machines sharing the home folder share Codex's copy too, while each has its own Python, or none. So on Linux and
  * macOS the copy names no machine's Python: every hook and the MCP server start hooks/run-python.sh with the script,
@@ -75,6 +78,8 @@ const plans = require('./plugin-plans');
 const strayCopies = require('./plugin-strays');
 /* Which of two builds of Agent Tower is newer, as for the Claude Code plugin's copy. */
 const { buildOrder, newerBuild } = require('../../build-order');
+/* When a process started, to tell the one that staged a copy from a later process given its pid. */
+const procStart = require('../../supervisors/proc-start');
 
 const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
@@ -82,8 +87,9 @@ const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
 const DIGEST_FILE = '.agent-tower-digest';
 /* In the staged marketplace's folder: the build that staged it, { version, installed }, as the Claude Code side writes
-   it (chat/src/claude-workplan/index.js STAGED_BY). It stays out of the plugin's own folder, since Codex hashes that
-   folder to trust the hooks. */
+   it (chat/src/claude-workplan/index.js STAGED_BY), with { digest, pid, start, domain }: the digest of the plugin staged
+   (sourceDigest) and the process that staged it, its start (src/supervisors/proc-start.js) and its pid domain
+   (pythons.js ownDomain). It stays out of the plugin's own folder, since Codex hashes that folder to trust the hooks. */
 const STAGED_BY = '.staged-by.json';
 /* Where the plugin's hooks keep Python's bytecode in the plan directory; the same name as CACHE_DIR in hook_runner.py. */
 const PYCACHE = 'pycache';
@@ -333,14 +339,30 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, pla
 /* This build of Agent Tower (build-order.js buildOrder). */
 let ownOrder = null;
 const ownBuild = () => ownOrder || (ownOrder = buildOrder(path.join(__dirname, '..', '..', '..')));
-/* The build recorded in STAGED_BY for the marketplace in `stage`, or null when nothing is staged there or the copy
-   was staged by a build older than that record. */
-function stagedBy(stage) {
+/* STAGED_BY of the marketplace in `stage` as written, or null when nothing is staged there or the copy was staged by a
+   build older than that record. */
+function stagedStamp(stage) {
   let v = null;
   try { v = JSON.parse(fs.readFileSync(path.join(stage, STAGED_BY), 'utf8')); } catch (_) { return null; }
-  if (!v || typeof v !== 'object' || typeof v.version !== 'string') return null;
+  return v && typeof v === 'object' && typeof v.version === 'string' ? v : null;
+}
+/* The build recorded in STAGED_BY for the marketplace in `stage` ({ version, installed }), or null as stagedStamp(). */
+function stagedBy(stage) {
+  const v = stagedStamp(stage);
+  if (!v) return null;
   const at = Number(v.installed);
   return { version: v.version, installed: Number.isFinite(at) && at > 0 ? at : 0 };
+}
+/* Whether neither of builds `a` and `b` is newer than the other (build-order.js newerBuild). */
+const tied = (a, b) => !!a && !!b && !newerBuild(a, b) && !newerBuild(b, a);
+/* Whether the process STAGED_BY `stamp` names may still be running. One of another pid domain (another machine sharing
+   the home folder), or a stamp that names no process (the first builds to write STAGED_BY), cannot be checked and
+   counts as running. */
+function stagerRuns(stamp) {
+  const pid = stamp && Number(stamp.pid);
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  if (typeof stamp.domain === 'string' && stamp.domain && stamp.domain !== pythons.ownDomain()) return true;
+  return procStart.alive(pid, typeof stamp.start === 'string' ? stamp.start : null);
 }
 
 /*
@@ -508,9 +530,12 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * `python` in the answer is what the copy was fitted to (fitOf). On Linux and macOS this machine's Python file, named
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
- * The staged copy records `build` as the build that staged it (this build by default). When a newer build than
- * `build` staged the copy in place, nothing is staged or installed, Codex's load setting is changed only when `load`
- * is a boolean, and the answer is { newer, version, stage, python, loaded, home }, where `newer` is that newer build.
+ * The staged copy records `build` as the build that staged it (this build by default), with the digest of `source` and
+ * this process. When a newer build than `build` staged the copy in place, nothing is staged or installed, Codex's load
+ * setting is changed only when `load` is a boolean, and the answer is { newer, version, stage, python, loaded, home },
+ * where `newer` is that newer build. The same goes, with `tied` in place of `newer`, for a copy of other files staged
+ * by a build that is neither newer nor older than `build` while the process that staged it runs (stagerRuns); except
+ * for the Install command (`load` true), which has the user's word for this build's copy.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
   platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere, cacheStarts, build = ownBuild() } = {}) {
@@ -520,17 +545,22 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
   const release = await stageLock(into);
   try {
     const staged = stagedBy(into);
-    if (newerBuild(staged, build)) {
+    const stamp = stagedStamp(into);
+    const digest = sourceDigest(source);
+    const leave = newerBuild(staged, build) ? 'newer'
+      : load !== true && tied(staged, build) && stamp.digest !== digest && stagerRuns(stamp) ? 'tied' : '';
+    if (leave) {
       if (typeof load === 'boolean' && (loadStateOf(before) === 'loaded') !== load) await writeConfig(server, enabledEdits(load));
       const version = installedVersions(where)[0] || '';
-      return { newer: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
+      return { [leave]: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
     }
     try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
     strayCopies.dropOldCaches(where, before, { starts: cacheStarts }).catch(() => { /* tried again at the next install */ });
     const offElsewhere = loadStateOf(before) === 'no entry'
       && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });
-    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build });
+    const by = build ? { ...build, digest, pid: process.pid, start: procStart.startOf(process.pid), domain: pythons.ownDomain() } : build;
+    const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build: by });
     const keepOff = load === false || (load === 'keep' && (offElsewhere || loadStateOf(await readConfig(server)) === 'not loaded'));
     await addMarketplace(server, into);
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
@@ -821,7 +851,7 @@ function create(api) {
 }
 
 module.exports = {
-  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
+  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
   RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,

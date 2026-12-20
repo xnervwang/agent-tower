@@ -29,11 +29,13 @@
  * trust and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
  * Every window shares Codex's copy, and the build of Agent Tower that staged it is noted beside the staged marketplace
- * (src/engines/codex/plugin.js STAGED_BY). A window of an older build leaves a newer build's copy as it is. A build from
- * before that note replaces any copy that is not its own as soon as its watch on config.toml sees the change. So when
- * such a build replaces a copy staged by this window's build or a newer one, the window holds back (BACK_OFF_MS): it
- * leaves that copy in place, says why once, keeps nothing a pass found meanwhile, and installs its own again when the
- * wait is over.
+ * (src/engines/codex/plugin.js STAGED_BY). A window of an older build leaves a newer build's copy as it is, and one of a
+ * build that cannot be put in order with the one that staged the copy leaves that copy while its window runs. A build
+ * from before that note replaces any copy that is not its own as soon as its watch on config.toml sees the change. So
+ * when such a build replaces a copy staged by this window's build or a newer one, the window holds back (BACK_OFF_MS):
+ * it leaves that copy in place, says why once in its log and, the first time in the window, in a notification that
+ * names the older builds of Agent Tower installed on this machine (olderInstalled), keeps nothing a pass found
+ * meanwhile, and installs its own again when the wait is over.
  *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies). config.toml's entry for a copy that no installed extension keeps is removed first
@@ -266,6 +268,32 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
   };
 }
 
+/* This extension's id, as the folders of its installed copies start with it. */
+const EXTENSION_ID = 'xnervwang.agent-tower';
+/*
+ * The versions of the copies of this extension installed on this machine, in any editor's extensions folder, that are
+ * older than `build` (src/build-order.js), lowest first. A folder the editor has marked for deletion counts: it stays
+ * on disk while a window still runs it, which is the window the back-off notification is about.
+ */
+function olderInstalled(build, { home } = {}) {
+  const copies = require('../shared/installed-copies');
+  const { compareVersions } = require('../../../src/build-order');
+  const out = new Set();
+  for (const d of copies.roots(undefined, home)) {
+    for (const dir of copies.liveCopies(d, EXTENSION_ID, {})) {
+      const b = buildOrder(dir);
+      if (b.version && newerBuild(build, b)) out.add(b.version);
+    }
+  }
+  return [...out].sort(compareVersions);
+}
+/* The back-off notification, naming `versions` (olderInstalled) when there are any. */
+function olderNotice(versions) {
+  const who = versions.length ? `the older ${brand.displayName} ${versions.join(' or ')}` : `an older build of ${brand.displayName}`;
+  return `${brand.displayName}: Another VS Code window replaced the shared work plan plugin in Codex. Reload or close the window running ${who} `
+    + 'to stop it from putting its copy back.';
+}
+
 /*
  * deps:
  *   vscode, storage      the API, and this extension's global storage folder (the marker in config.json, where a
@@ -284,10 +312,11 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        one this extension carries
  *   build, backOffMs     for tests: this build ({ version, installed }, src/build-order.js), which the engine's install
  *                        reads for itself, and BACK_OFF_MS
+ *   olderBuilds()        for tests: in place of olderInstalled(build), the versions the back-off notification names
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
   download = runtime.download, env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts,
-  build = buildOrder(path.join(__dirname, '..', '..', '..')), backOffMs = BACK_OFF_MS } = {}) {
+  build = buildOrder(path.join(__dirname, '..', '..', '..')), backOffMs = BACK_OFF_MS, olderBuilds = () => olderInstalled(build) } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -349,11 +378,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* heldAt: when this window last found Codex's copy staged by this build or a newer one, or installed its own.
      backOff: the current wait while the copy is left to an older build, { round, at, until, timer } (leftToOlder).
      leftAlone: whether the pass under way left the copy alone; such a pass keeps none of its findings.
-     toldNewer: the newer build last named in the log. */
+     toldNewer: the newer or tied build last named in the log. toldOlder: whether the back-off notification was shown. */
   let heldAt = 0;
   let backOff = null;
   let leftAlone = false;
   let toldNewer = '';
+  let toldOlder = false;
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const writable = () => trusted();
@@ -539,13 +569,21 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     leftAlone = true;
     say(`an older build of Agent Tower${by ? ` (${by.version})` : ''} put its copy of the plugin back ${Math.round((t - heldAt) / 1000)} s after this window `
       + `last found its own build's copy, or a newer one's, in place; that copy is left there until ${new Date(t + wait).toISOString()} rather than replaced at once, which that build would undo within seconds`);
+    if (!toldOlder) {
+      toldOlder = true;
+      let versions = [];
+      try { versions = (olderBuilds() || []).filter((v) => typeof v === 'string' && v); } catch (_) { versions = []; }
+      ask('warning', olderNotice(versions));
+    }
     return true;
   }
-  const tellNewer = (n) => {
-    const k = JSON.stringify(n);
+  const tellNewer = (n, tie = false) => {
+    const k = JSON.stringify([n, tie]);
     if (k === toldNewer) return;
     toldNewer = k;
-    say(`the copy a newer build of Agent Tower installed (${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ''}) is left in place`);
+    const which = `${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ', no install time'}`;
+    say(tie ? `the copy another build of Agent Tower installed (${which}) is left in place: the two builds cannot be put in order, and the window that staged it is still running`
+      : `the copy a newer build of Agent Tower installed (${which}) is left in place`);
   };
 
   /* What a window does for the plugin. `load` goes to installPlugin; true is the Install command's, which installs
@@ -579,7 +617,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       try {
         const r = await e.installPlugin({ load, python });
         if (r && r.skipped) throw new Error(r.skipped);
-        if (r && r.newer) tellNewer(r.newer);
+        if (r && (r.newer || r.tied)) tellNewer(r.newer || r.tied, !r.newer);
         else {
           heldAt = Date.now();
           say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
@@ -1062,5 +1100,5 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, BACK_OFF_MS, QUESTION, ASK_TITLE, PICKS,
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, olderInstalled, olderNotice, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, BACK_OFF_MS, QUESTION, ASK_TITLE, PICKS,
   ALL_TRUSTED, PLUGINS_OFF, NO_HOOKS };

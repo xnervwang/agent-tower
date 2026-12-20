@@ -1,0 +1,81 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Two writers of one piece of Codex's shared state, taking turns for twenty rounds, as two windows of different builds
+ * of Agent Tower (or two windows of different settings) would on one machine: what each writes must not undo what the
+ * other wrote, and nothing may swap back and forth. Against the stand-in app-server (test/fake-codex-app-server.js with
+ * test/fake-codex/plugin.js), which keeps a config.toml and a cache as Codex does.
+ *
+ *   ties       two builds of one version with no install time each carry another plugin: the copy in place stays
+ *              while the build that staged it runs, and is replaced once it does not
+ */
+const fs = require('fs');
+const path = require('path');
+const cp = require('child_process');
+const { readJsonLines } = require('../lib/jsonl');
+
+const ROUNDS = 20;
+
+module.exports = async ({ eq, bad, tmp, root }) => {
+  const dir = path.join(root, 'src', 'engines', 'codex');
+  const plugin = require(path.join(dir, 'plugin.js'));
+  const names = require(path.join(dir, 'plugin-names.js'));
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const fakeServer = path.join(root, 'test', 'fake-codex-app-server.js');
+  const extra = path.join(root, 'test', 'fake-codex', 'plugin.js');
+  const S = plugin.SHIPPED_PYTHON;
+  const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
+
+  /* The plugin this extension carries, with `line` added to a hook script, so that it has a digest of its own. */
+  const treeOf = (name, line) => {
+    const d = path.join(tmp(name), 'codex-plugin');
+    fs.cpSync(plugin.SOURCE, d, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
+    fs.appendFileSync(path.join(d, 'agent-work-plan', 'hooks', 'run-event.py'), `\n${line}\n`);
+    return d;
+  };
+  /* A Codex home, an Agent Tower folder and an engine against them, with the requests the app-server got. */
+  const room = (name, env = {}) => {
+    const home = tmp(`${name}-codex`);
+    const aph = tmp(`${name}-tower`);
+    const log = path.join(tmp(`${name}-log`), 'requests.jsonl');
+    const channel = { name: 'Test', program: process.execPath, args: [fakeServer], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: home, FAKE_CODEX_LOG: log, ...env } };
+    const engine = createEngine({ channels: () => [channel], env: process.env, agentTowerHome: aph, storageDir: tmp(`${name}-storage`) });
+    const count = (method) => readJsonLines(log).filter((r) => r.method === method).length;
+    return { home, aph, stage: names.stageDir(aph), engine, count, config: () => { try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return ''; } } };
+  };
+  /* What a window's pass does for the plugin: it installs only when Codex's copy is not this one. */
+  const passOf = (r, source, build) => async () => {
+    const st = await r.engine.pluginStatus({ source, python: S });
+    return st.installed.current ? null : r.engine.installPlugin({ source, python: S, build, load: 'keep' });
+  };
+
+  /* ── ties ── */
+  await section('ties', async () => {
+    const r = room('vm-tie');
+    const a = treeOf('vm-tie-a', '# build a'), b = treeOf('vm-tie-b', '# build b');
+    const TIE = { version: '7.0.0', installed: 0 };
+    try {
+      await r.engine.installPlugin({ source: a, python: S, build: TIE });
+      const first = r.count('plugin/install');
+      const passA = passOf(r, a, TIE), passB = passOf(r, b, TIE);
+      const answers = [];
+      for (let i = 0; i < ROUNDS; i++) { answers.push(await passB()); answers.push(await passA()); }
+      eq([first, r.count('plugin/install') - first, plugin.installedDigest(r.home, '1.0.0') === plugin.sourceDigest(a),
+        answers.filter((x) => x && x.tied).length],
+      [1, 0, true, ROUNDS],
+      'two builds of one version with no install time: over twenty rounds each, the one whose copy is in place keeps it and the other installs nothing');
+
+      /* The build that staged the copy is gone: a process that has exited stands for it. */
+      const gone = cp.spawnSync(process.execPath, ['-e', '0']).pid;
+      const stamp = JSON.parse(fs.readFileSync(path.join(r.stage, plugin.STAGED_BY), 'utf8'));
+      fs.writeFileSync(path.join(r.stage, plugin.STAGED_BY), `${JSON.stringify({ ...stamp, pid: gone, start: 'gone' })}\n`);
+      const before = r.count('plugin/install');
+      for (let i = 0; i < ROUNDS; i++) { await passB(); await passA(); }
+      eq([r.count('plugin/install') - before, plugin.installedDigest(r.home, '1.0.0') === plugin.sourceDigest(b)], [1, true],
+        'once the process that staged a tied copy is no longer running, the other build replaces it once, and then keeps it');
+    } finally { await r.engine.dispose(); }
+  });
+};

@@ -484,6 +484,14 @@ Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-pla
 
 The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
 
+### Windows of different Agent Tower builds
+
+All VS Code windows where you run Agent Tower on this machine share one copy of the work plan plugin in the same Codex home. When the shared copy differs from the one a window carries, the window normally installs its own copy. Agent Tower records which build installed the plugin next to that copy. The build VS Code installed later counts as newer. If either build has no install time from VS Code, the higher version counts as newer. An older build leaves a newer build's copy in place. If you run **Install the Work Plan Plugin into Codex** from the older build, it only asks Codex to load that copy.
+
+If the builds have the same version and their install times can't be compared, a window leaves the other build's copy in place while the window that installed it is open. This can happen when you run a build from source with `--extensionDevelopmentPath` alongside an installed build. In that case, you can still run the command to install the current window's copy.
+
+Agent Tower 1.4.0 and earlier do not record which build installed the plugin. A window running one of those builds puts its copy back within seconds of another window replacing it. The first time this happens in a newer window, you see a warning that names the older versions installed on your machine. It asks you to reload or close the window running the older build. Either action stops that window from putting its copy back. The newer window leaves the older copy in place for 1 minute before installing its own again. If the older window puts its copy back soon after each retry, the newer window waits 2 minutes before the next retry, then 4, 8, 16 and 30 minutes. It waits 30 minutes between retries after that. Once its own copy stays in place for 30 minutes, the wait resets to 1 minute.
+
 ### Trust the work plan hooks
 
 Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.

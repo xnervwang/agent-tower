@@ -7,8 +7,9 @@
  * Windows of two builds of Agent Tower sharing one Codex home (src/host/codex-work-plan.js with
  * src/engines/codex/plugin.js). Each window has its own opener, talks to the stand-in app-server
  * (test/fake-codex-app-server.js) and carries its build's plugin tree. An older build leaves a newer build's copy
- * alone. A build from before the STAGED_BY note reinstalls its own copy whenever it finds another one; a newer window
- * then waits before installing its own again, so the two do not swap copies on every pass.
+ * alone, and two builds that cannot be put in order leave each other's. A build from before the STAGED_BY note
+ * reinstalls its own copy whenever it finds another one; a newer window then waits before installing its own again, so
+ * the two do not swap copies on every pass, and says once in a notification which older Agent Tower does it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
-const { createCodexWorkPlan, localOpener, COMMANDS } = require('../../src/host/codex-work-plan');
+const { createCodexWorkPlan, localOpener, olderInstalled, COMMANDS } = require('../../src/host/codex-work-plan');
 const plugin = require('../../../src/engines/codex/plugin');
 const names = require('../../../src/engines/codex/plugin-names');
 const { PY } = require('./fake-codex-engine');
@@ -27,8 +28,11 @@ const EXTRA = path.join(ROOT, 'test', 'fake-codex', 'plugin.js');
 const OLD = Object.freeze({ version: '1.1.0', installed: 1000 });
 const NEW = Object.freeze({ version: '1.3.0', installed: 2000 });
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-codex-builds-')));
-/* The build recorded in the staged marketplace's STAGED_BY note (plugin.js), or null. */
-const stamp = (r) => { try { return JSON.parse(fs.readFileSync(path.join(r.stage, '.staged-by.json'), 'utf8')); } catch (_) { return null; } };
+/* The build recorded in the staged marketplace's STAGED_BY note (plugin.js), { version, installed }, or null. */
+const stamp = (r) => {
+  try { const v = JSON.parse(fs.readFileSync(path.join(r.stage, '.staged-by.json'), 'utf8')); return { version: v.version, installed: v.installed }; } catch (_) { return null; }
+};
+const ROUNDS = 20;
 
 /* A copy of the plugin this extension carries with one extra line in a hook script, so it has another digest. */
 function treeOf(dir) {
@@ -54,16 +58,17 @@ function room() {
 /* A window of `build` carrying `tree`. `tree` and `build` go to every engine method, as each build would have its own
    engine. Passes run only when the test calls sync(), in place of the watch on config.toml; the watch and the
    ten-minute pass are set an hour out. */
-function windowOf(r, { tree = plugin.SOURCE, build, backOffMs } = {}) {
+function windowOf(r, { tree = plugin.SOURCE, build, backOffMs, olderBuilds } = {}) {
   const { vscode, control } = fake.create();
   const lines = [];
   const base = localOpener({ channels: r.channels, env: process.env, storage: r.storage, home: r.home });
   const open = (fn) => base((e) => fn(Object.fromEntries(Object.entries(e).map(([k, m]) => [k, (o = {}) => m({ ...o, source: tree, build })]))));
   const plan = createCodexWorkPlan({ vscode, storage: r.storage, home: r.home, find: async () => PY, env: { ...process.env, CODEX_HOME: r.codexHome },
     zone: () => 'America/Los_Angeles', channels: r.channels, open, source: tree, build, log: (l) => lines.push(l), watchMs: 3600e3, everyMs: 3600e3,
-    ...(backOffMs ? { backOffMs } : {}) });
+    ...(backOffMs ? { backOffMs } : {}), ...(olderBuilds ? { olderBuilds } : {}) });
   return { plan, control, lines, installs: () => lines.filter((l) => / installed the plugin /.test(l)).length,
-    waits: () => lines.filter((l) => /put its copy of the plugin back/.test(l)) };
+    waits: () => lines.filter((l) => /put its copy of the plugin back/.test(l)),
+    told: () => control.state.said.filter((x) => /older (build of )?Agent Tower/.test(x.message)) };
 }
 
 /* Plays the older build finding a copy that is not its own: stages its tree with no note and has Codex install it. */
@@ -151,4 +156,67 @@ test('with one build, a copy left by an earlier build is replaced at once, and t
     'no window of this build waits for a copy left by a build that is no longer running');
   one.plan.dispose();
   two.plan.dispose();
+});
+
+test('an older build\'s window and a newer build\'s, twenty passes each in turn: the newer copy is installed once and never replaced', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW });
+  const older = windowOf(r, { tree: r.oldTree, build: OLD });
+  await newer.plan.sync();
+  for (let i = 0; i < ROUNDS; i++) { await older.plan.sync(); await newer.plan.sync(); }
+  assert.deepEqual([r.held(), newer.installs(), older.installs(), stamp(r)], [r.ours, 1, 0, NEW]);
+  older.plan.dispose();
+  newer.plan.dispose();
+});
+
+test('two builds that cannot be put in order (one version, no install time), twenty passes each in turn: the copy in place stays and neither installs again', async () => {
+  const r = room();
+  const TIE = Object.freeze({ version: '1.3.0', installed: 0 });
+  const one = windowOf(r, { build: TIE });
+  const two = windowOf(r, { tree: r.oldTree, build: TIE });
+  await one.plan.sync();
+  for (let i = 0; i < ROUNDS; i++) { await two.plan.sync(); await one.plan.sync(); }
+  assert.deepEqual([r.held(), one.installs(), two.installs()], [r.ours, 1, 0]);
+  assert.equal(two.lines.filter((l) => /cannot be put in order/.test(l)).length, 1, 'the window that leaves the copy says why in its log, once');
+  one.plan.dispose();
+  two.plan.dispose();
+});
+
+test('a build without the STAGED_BY note putting its copy back twenty times: the newer window installs nothing more and says so once in a notification, naming the older Agent Tower installed', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW, backOffMs: [60e3], olderBuilds: () => ['1.1.0'] });
+  await newer.plan.sync();
+  for (let i = 0; i < ROUNDS; i++) { await olderPutsBack(r); await newer.plan.sync(); }
+  const told = newer.told();
+  assert.deepEqual([newer.installs(), told.length, told[0] && told[0].kind], [1, 1, 'warning']);
+  assert.match(told[0].message, /older Agent Tower 1\.1\.0/);
+  newer.plan.dispose();
+});
+
+test('with no older Agent Tower installed to name, the notification still says an older build replaced the copy', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW, backOffMs: [60e3], olderBuilds: () => [] });
+  await newer.plan.sync();
+  await olderPutsBack(r);
+  await newer.plan.sync();
+  assert.equal(newer.told().length, 1);
+  assert.doesNotMatch(newer.told()[0].message, /\d+\.\d+\.\d+/);
+  newer.plan.dispose();
+});
+
+test('the versions the notification names: copies of this extension in any editor\'s extensions folder older than this build, one marked for deletion included', () => {
+  const home = tmp();
+  const put = (editor, name, version, installed) => {
+    const d = path.join(home, editor, 'extensions', name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ version, ...(installed ? { __metadata: { installedTimestamp: installed } } : {}) }));
+  };
+  put('.vscode-server', 'xnervwang.agent-tower-1.1.0', '1.1.0', 1000);
+  put('.vscode-server', 'xnervwang.agent-tower-1.3.0', '1.3.0', 3000);
+  put('.vscode-server', 'xnervwang.agent-tower-1.5.0', '1.5.0', 5000);
+  put('.vscode-server', 'xnervwang.agent-towers-1.0.0', '1.0.0', 500);
+  put('.vscode-insiders', 'xnervwang.agent-tower-1.3.0', '1.3.0', 4000);
+  fs.writeFileSync(path.join(home, '.vscode-server', 'extensions', '.obsolete'), JSON.stringify({ 'xnervwang.agent-tower-1.1.0': true }));
+  assert.deepEqual(olderInstalled({ version: '1.5.0', installed: 5000 }, { home }), ['1.1.0', '1.3.0']);
+  assert.deepEqual(olderInstalled({ version: '1.1.0', installed: 900 }, { home }), []);
 });
