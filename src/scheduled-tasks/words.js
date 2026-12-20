@@ -42,6 +42,7 @@ const REASONS = Object.freeze({
   'too-old': 'it was missed more than 7 days ago',
   'switched-off': 'scheduled tasks were off',
   off: 'scheduled tasks are off', busy: 'it is already running or waiting to run',
+  model: 'its conversation asked to stop it',
 });
 
 function reasonText(reason) {
@@ -79,7 +80,10 @@ function statusOf(task, state, machine = '') {
     case 'paused': {
       const why = String(s.pausedReason || 'user');
       const word = why.split(':')[0].trim();
-      return word === 'user' ? { text: 'Paused', tone: 'warn', auto: false } : { text: `Paused: ${reasonText(why)}`, tone: 'bad', auto: true };
+      if (word === 'user') return { text: 'Paused', tone: 'warn', auto: false };
+      /* A model's delete of its own task stops it; the user resumes or deletes it. */
+      if (word === 'model') return { text: 'Paused: its conversation asked to stop it', tone: 'warn', auto: false };
+      return { text: `Paused: ${reasonText(why)}`, tone: 'bad', auto: true };
     }
     case 'pending': return { text: 'Waiting for your approval', tone: 'warn', auto: false };
     case 'done': return { text: 'Ran once; finished', tone: 'ok', auto: false };

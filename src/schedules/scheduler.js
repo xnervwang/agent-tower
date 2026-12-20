@@ -40,9 +40,16 @@
  * with pausedReason `failures: <class>`; a done run starts the count again. A run whose reason starts with one of
  * PAUSE_AT_ONCE pauses its task at once with that word; so does a target conversation that targetGone() says is gone.
  *
- * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key }, which the
- * host checks before it asks). A model's new task, and its change to a task's behavior, wait for the user's approval of
- * that revision (approval.revision); the user's own changes are approved as made.
+ * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, permission?,
+ * trust? }, `key` the host key of the conversation the host found made the request, and `permission` and `trust` what
+ * the host found of that conversation's permission mode and folder). A model's new task, and its change to a task's
+ * behavior, wait for the user's approval of that revision (approval.revision); the user's own changes are approved as
+ * made. A model is held to more (MODEL_LIMITS): its task sends to its own conversation and to no other, and starts no
+ * new one; it runs at most every minMinutes; a conversation has at most perConversation of its own that may still run
+ * (any but those ended, cancelled or stopped at its request); it ends after seven days (MODEL_EXPIRY_MS) unless it names
+ * a later or sooner instant, never never; USERS_ONLY are the user's fields, which the host fills in for it. A model lists,
+ * changes and stops only the tasks its conversation made or that send to it, and to it any other task is not there. Its
+ * delete stops the task (paused, pausedReason `model`), which the user may resume or delete.
  *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
@@ -78,6 +85,15 @@ const MAX_RUN_MINUTES = 24 * 60;
 const DEFAULT_RUN_MINUTES = 120;
 /* How long a model's task lasts unless it says otherwise. */
 const MODEL_EXPIRY_MS = 7 * 24 * 3600e3;
+/* What a model's tasks are held to. A cron line's times are looked at over horizonDays from now, at most horizonSlots of
+   them, for two closer than minMinutes. */
+const MODEL_LIMITS = Object.freeze({ minMinutes: 5, perConversation: 5, horizonDays: 8, horizonSlots: 3000 });
+/* The fields only the user sets: a model's request that gives one is refused. */
+const USERS_ONLY = Object.freeze(['permission', 'trust', 'whenClosed']);
+/* The states of a task that runs no more. */
+const ENDED = Object.freeze(['done', 'expired', 'missed', 'cancelled']);
+/* A conversation's key in the host: <engine>:<session id>. */
+const HOST_KEY = /^[a-z][a-z0-9-]{0,39}:[^\s:]{1,200}$/;
 const NAME_MAX = 200;
 const PROMPT_MAX = 50000;
 const SUMMARY_MAX = 300;
@@ -573,12 +589,57 @@ function createScheduler(deps = {}) {
 
   const kick = () => { tick(); };
 
-  function list(args) {
+  /* ---------- a model's requests ---------- */
+
+  const byModel = (by) => !!by && by.kind === 'model';
+  /* Why `by` names no conversation the host found, or ''. */
+  const callerFault = (by) => (typeof by.key === 'string' && HOST_KEY.test(by.key) ? '' : 'caller: the request names no conversation as the one that made it');
+  /* Whether `task` is one model conversation `k` made or that sends to it. */
+  const ownBy = (task, k) => !!task && ((task.createdBy && task.createdBy.kind === 'model' && task.createdBy.key === k) || (!!task.target && task.target.key === k));
+  const notYours = (src) => {
+    const given = USERS_ONLY.filter((f) => f in src);
+    return given.length ? `not-yours: only the user sets ${given.join(', ')}` : '';
+  };
+  const expiryFault = (src) => ('expiresAt' in src && !(Number.isFinite(src.expiresAt) && src.expiresAt > now())
+    ? 'expiry: a model\'s task ends at an instant still to come; leave expiresAt out for it to end in seven days' : '');
+  const targetFault = (target, by) => (target && target.kind === 'conversation' && target.key === by.key ? ''
+    : 'target: a model\'s task sends its prompt to the conversation that made it, and to no other');
+  /* Why `schedule` would run more often than a model's task may, or ''. */
+  function gapFault(schedule, tz) {
+    const least = MODEL_LIMITS.minMinutes * 60e3;
+    const fault = `too-often: a model's task runs at most every ${MODEL_LIMITS.minMinutes} minutes`;
+    if (!schedule || schedule.type === 'at') return '';
+    if (schedule.type === 'every') return Number(schedule.minutes) * 60e3 < least ? fault : '';
+    const end = now() + MODEL_LIMITS.horizonDays * 24 * 3600e3;
+    let at = time.nextSlot(schedule, tz, now());
+    for (let n = 0; at && at < end && n < MODEL_LIMITS.horizonSlots; n++) {
+      const next = time.nextSlot(schedule, tz, at);
+      if (next && next - at < least) return fault;
+      at = next;
+    }
+    return '';
+  }
+  /* How many tasks model conversation `k` made that may still run: not ended, and not stopped at its request. */
+  function liveOf(k) {
+    let n = 0;
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      if (!task || !task.createdBy || task.createdBy.kind !== 'model' || task.createdBy.key !== k) continue;
+      const s = store.state(id) || {};
+      if (ENDED.includes(s.status) || (s.status === 'paused' && s.pausedReason === 'model')) continue;
+      n++;
+    }
+    return n;
+  }
+
+  function list(args, by = { kind: 'user' }) {
     const folder = args && typeof args.folder === 'string' && args.folder ? path.resolve(args.folder) : '';
+    const model = byModel(by);
+    if (model && callerFault(by)) return refuse(callerFault(by));
     const tasks = [];
     for (const id of store.ids()) {
       const task = store.task(id);
-      if (!task) continue;
+      if (!task || (model && !ownBy(task, by.key))) continue;
       const cwd = String((task.target && task.target.cwd) || '');
       if (folder && !(cwd === folder || cwd.startsWith(folder + path.sep))) continue;
       const stored = store.state(id);
@@ -596,13 +657,24 @@ function createScheduler(deps = {}) {
   function create(args, by = { kind: 'user' }) {
     const src = args && args.task && typeof args.task === 'object' ? args.task : null;
     if (!src) return refuse('no task given');
-    const model = by && by.kind === 'model';
+    const model = byModel(by);
+    if (model) {
+      const why = callerFault(by) || notYours(src) || expiryFault(src);
+      if (why) return refuse(why);
+    }
+    /* A model's task keeps what the host found of its conversation, in the user's fields. */
+    const found = model ? Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {}) : {};
     const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
-      permission: { recorded: '' } }, src));
+      permission: { recorded: '' } }, src, found));
     if (fields.refused) return fields;
     for (const k of ['name', 'prompt', 'target', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
     const bad = time.checkSchedule(fields.schedule, fields.tz);
     if (bad) return refuse(bad);
+    if (model) {
+      const why = targetFault(fields.target, by) || gapFault(fields.schedule, fields.tz)
+        || (liveOf(by.key) >= MODEL_LIMITS.perConversation ? `limit: a conversation has at most ${MODEL_LIMITS.perConversation} tasks of its own that may still run` : '');
+      if (why) return refuse(why);
+    }
     const t = now();
     let id = '';
     do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
@@ -626,8 +698,10 @@ function createScheduler(deps = {}) {
 
   function update(args, by = { kind: 'user' }) {
     const id = String((args && args.id) || '');
+    const model = byModel(by);
+    if (model && callerFault(by)) return refuse(callerFault(by));
     const before = store.task(id);
-    if (!before) return refuse('there is no such task');
+    if (!before || (model && !ownBy(before, by.key))) return refuse('there is no such task');
     const stored = store.state(id);
     const ro = readOnlyOf(before, stored);
     if (ro) return refuse(`${ro}: the task cannot be changed here`);
@@ -635,13 +709,20 @@ function createScheduler(deps = {}) {
     const patch = args.patch && typeof args.patch === 'object' ? args.patch : {};
     const unknown = Object.keys(patch).filter((k) => !PATCHABLE.includes(k));
     if (unknown.length) return refuse(`these fields cannot be changed: ${unknown.join(', ')}`);
+    if (model) {
+      const why = notYours(patch) || expiryFault(patch);
+      if (why) return refuse(why);
+    }
     const fields = cleanFields(patch, before);
     if (fields.refused) return fields;
     const task = Object.assign({}, before, fields);
     delete task.format; delete task.writer;
     const bad = time.checkSchedule(task.schedule, task.tz);
     if (bad) return refuse(bad);
-    const model = by && by.kind === 'model';
+    if (model) {
+      const why = ('target' in fields ? targetFault(fields.target, by) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
+      if (why) return refuse(why);
+    }
     const behaves = BEHAVIOR.some((k) => (k === 'target' ? !same(acting(before.target), acting(task.target)) : !same(before[k], task[k])));
     const t = now();
     if (behaves) {
@@ -670,8 +751,24 @@ function createScheduler(deps = {}) {
     return { revision: task.revision };
   }
 
-  function remove(args) {
+  /* A model's delete: an active or waiting task is paused for its conversation (pausedReason `model`), and kept. */
+  function stopFor(id) {
+    const r = change({ id }, (s, task) => {
+      if (s.status !== 'active' && s.status !== 'pending') return null;
+      s.status = 'paused';
+      s.pausedReason = 'model';
+      dropQueued(task.id);
+      return null;
+    });
+    return r.state ? { stopped: true, state: r.state } : r;
+  }
+
+  function remove(args, by = { kind: 'user' }) {
     const id = String((args && args.id) || '');
+    if (byModel(by)) {
+      if (callerFault(by)) return refuse(callerFault(by));
+      return ownBy(store.task(id), by.key) ? stopFor(id) : refuse('there is no such task');
+    }
     const task = store.task(id);
     if (!task) return { deleted: true };
     const ro = readOnlyOf(task, store.state(id));
@@ -843,4 +940,4 @@ function createScheduler(deps = {}) {
   };
 }
 
-module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS };
+module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS, MODEL_LIMITS, USERS_ONLY };
