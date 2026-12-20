@@ -286,10 +286,10 @@ which is exactly the turn with the longest summary to write.
 
 ## The row tools
 
-For any change of state, use the plan's own MCP tools, `set_row` and `add_row` on the `agent-work-plan_work_plan`
-server that this plugin brings. If they are not among your tools, call them through `call_mcp_tool` with that server
-name. Both take `plan`, the plan file's absolute path from the block at the start of the turn (or built as above for
-the first row), and read the clock themselves.
+For any change of state, use the plan's own MCP tools, `set_row` and `add_row`, on the `agent-work-plan_work_plan`
+server. If they are not among your tools, use `call_mcp_tool` with that server name and the tool's name. Both take
+`plan`, the plan file's absolute path from the block at the start of the turn (or built as above for the first row), and
+read the clock themselves.
 
 - `set_row`: `row` (the number in front of it, such as `3` or `2.1`; closed rows count), and any of `state`, `note`,
   `detail`, `waiting_on`, `question`, `awaits`, `awaits_title`.
@@ -316,9 +316,13 @@ a file that is not a plan, and plans switched off. They also refuse a move into 
 without a question, a question on a row not waiting on the user, a question past 200 characters, and `waiting_on` on a
 row that is neither `waiting` nor `discussing`. They leave the file untouched in each case.
 
-Where the server is not there, the same changes go through the row command from the run_command tool, as the block at
-the start of the turn gives it: `hooks/plan-row.py <plan file> set|add ...` in this plugin, with the same rules. Do not
-write the plan file with write_file or edit_file.
+If the server is unavailable, use `run_command` with the full row command from the block at the start of the turn.
+Before the first row exists, there is no block; use
+`python3 ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.py <plan file>` with the plan file's absolute path.
+After the path, pass `set <row> [<state>]` or `add <state> <title>`. With `set`, omit `<state>` to keep the row's
+current state. Pass options as flags, such as `--waiting-on` for
+`waiting_on` and `--awaits-title` for `awaits_title`. The command follows the same rules as the tools. Do not write the
+plan file with `write_file` or `edit_file`.
 
 To change a title or move a row, which the tools do not do, ask the user to edit the file.
 

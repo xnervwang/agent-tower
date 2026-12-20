@@ -38,10 +38,10 @@ Leave out dates, percentages, progress words such as "done" or "WIP" in any lang
 
 ## How to rename
 
-With the run_command tool, run `hooks/retitle.py` from the plugin's folder, `~/.gemini/config/plugins/agent-work-plan`.
-Use the Python interpreter from the row command in the injected block. Put the title in a here-document in the command
-itself. The window checks the request against this command among the conversation's tool calls and refuses a title
-redirected from a file.
+Use `run_command` to run `hooks/retitle.py` from the plugin folder, `~/.gemini/config/plugins/agent-work-plan`. Replace
+`python3` with the Python interpreter from the row command in the injected block. Put the title in a here-document in
+the command itself. Antigravity does not support renaming a conversation over ACP, the protocol Agent Tower uses to run
+it. `retitle.py` reports that your conversation was not renamed.
 
 ```bash
 python3 ~/.gemini/config/plugins/agent-work-plan/hooks/retitle.py <<'EOF'

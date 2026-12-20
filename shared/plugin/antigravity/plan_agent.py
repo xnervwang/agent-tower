@@ -133,8 +133,9 @@ def row_help(path, command, quoted):
     """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
     return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on, question, awaits "
             "and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. "
-            "Both read the clock themselves. If they are not among your tools, call them through call_mcp_tool. Where the "
-            "server is not there, the same changes from a shell are %s set|add ...%s"
+            "Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your "
+            "tools. If the server is unavailable, use run_command with %s set|add ... and pass options as flags such as "
+            "--waiting-on.%s"
             % (MCP_TOOLS, path, command, " In PowerShell, put & and a space in front of that command line." if quoted else ""),
             "Send set_row or add_row in the same reply as the tool call it goes with, not in a reply of its own: a reply "
             "that holds only a plan call costs a whole model call."]
