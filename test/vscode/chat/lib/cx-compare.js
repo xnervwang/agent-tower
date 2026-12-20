@@ -136,7 +136,8 @@ function writeRollout(home, id, lines) {
  * summary, a function_call or custom_tool_call, a web_search_call), `gapMs` apart when given, a message's and a
  * reasoning summary's text then sent in pieces, so that a picture can catch them arriving. An entry marked `child`
  * answers only a sub-agent's request (one from a conversation other than the first that asked since the queue was
- * filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that gives the model
+ * filled), and an entry not so marked only the first conversation's; a request of a conversation in `state.others`
+ * (those of the other cases, while a case's steps run) takes none. Only a request of a turn, one that gives the model
  * tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each request is kept in
  * `seen` with the conversation it was for, whether it gave tools and what it took, which index.json lists as `model`,
  * marked `dropped` when the client closed its connection before it was answered, as the codex program does with the
@@ -148,7 +149,7 @@ function startModel() {
   let held = null;
   const waiting = [];
   const seen = [];
-  const state = { reply: () => 'Done.', queue: [], first: '' };
+  const state = { reply: () => 'Done.', queue: [], first: '', others: null };
   const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
   /* The conversation a request is for, from the metadata Codex sends with it. */
   const threadOf = (body) => {
@@ -170,6 +171,10 @@ function startModel() {
     if (last) Object.assign(last, { thread, turn: turnOf(body) });
     if (!state.queue.length) { state.first = ''; return null; }
     if (!turnOf(body)) return null;
+    /* A request of another case's conversation (`state.others`), one that went on by itself after its case was
+       pictured, as a question Codex answers for nobody after a while, takes no entry: they are for the conversation
+       the case sent its message to and for that conversation's sub-agents. */
+    if (thread && state.others instanceof Set && state.others.has(thread.toLowerCase())) { if (last) last.took = "none: another case's conversation"; return null; }
     if (!state.first) state.first = thread;
     const child = !!thread && thread !== state.first;
     const at = state.queue.findIndex((q) => !!(q && typeof q === 'object' && q.child) === child);
@@ -773,6 +778,11 @@ async function live(t, frame, side, steps, dir, got) {
   const { model } = t.prepared;
   let allowing = false;
   const base = model.turns();
+  /* Every conversation of the other cases, in both pages' copies: a late request of one takes none of this case's
+     entries (startModel()). */
+  const own = String((side === 'official' ? t.current && t.current.officialId : t.current && t.current.towerId) || '').toLowerCase();
+  model.state.others = new Set((t.prepared.cases || []).flatMap((c) => (c.rollouts || []).flatMap((r) => [String(r.id), towerId(r.id)]))
+    .map((id) => id.toLowerCase()).filter((id) => id !== own));
   for (const s of steps) {
     if (s.allowing) allowing = true;
     /* The entries go to the first conversation on this page that asks after they are queued. */
