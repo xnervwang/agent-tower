@@ -13,7 +13,8 @@
  *      instance's state.json runs a main.js of src\agent-host and began no later than a minute after the time written
  *      beside it (Win32_Process: CommandLine, CreationDate).
  *   2. Removes its scheduled task, then itself and the files beside it, when no editor keeps a copy of Agent Tower in
- *      an extensions folder (as the sh launcher judges it), or when neither the host's copy nor a Node is left.
+ *      an extensions folder (as the sh launcher judges it). When neither the host's copy nor a Node is left while a copy
+ *      is still kept, it keeps its task and logs nothing-to-start, which the next window reports (summary.js).
  *   3. Leaves when run\<host>\stopped.json is there.
  *   4. Starts the host with the main.js of run\<host>\build.json, by running that copy's own launch.js (--start) with
  *      the Node copied under a runtime folder, else the one noted in run\<host>\host-node (launcher.js noteNode(): on a
@@ -286,7 +287,7 @@ if (-not $node) {
   }
 }
 
-if (-not $copy -and -not $node) { Forget "neither the host's copy nor a Node is left"; exit 0 }
+if (-not $copy -and -not $node) { Tell 'nothing-to-start' ("neither the host's copy nor a Node is left in " + $run); exit 0 }
 if (-not $main) { Tell 'no-build' ($run + '\build.json names no host to start'); exit 0 }
 if (-not $copy) { Tell 'no-copy' ($main + ' is not there'); exit 0 }
 if (-not $node) { Tell 'no-node' ('no Node under ' + $run + '\runtime or ' + $base + '\runtime, none noted in ' + $run + '\host-node, nor a Node 20 or later on PATH'); exit 0 }
