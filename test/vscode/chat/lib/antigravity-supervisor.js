@@ -97,7 +97,7 @@ async function run(t) {
       panel ? panel.r : 'no Supervisor panel page with a magenta icon');
     await page.mouse.move(2, 300);
     await shot('antigravity-supervisor-01-panel', { on: page, part: PANEL, features: ['antigravity-supervisor'],
-      expect: `The bottom panel shows the Supervisor tab: "${LEAD}" as a supervisor, its icon a magenta square holding a gold A edged in black inside a gold frame, and "${DOCS}" among the conversations it manages. Not: a grey circle with a letter, an orange, green or blue square for the lead, or the icon missing.` });
+      expect: `The bottom panel shows the Supervisor tab for the conversation in front, "${DOCS}": "Led by ${LEAD}" near its top, and in the list under an Antigravity group the row "${LEAD}" with its icon, a magenta square holding a gold A edged in black inside a gold frame, and "a supervisor" after it. Not: a grey circle with a letter, an orange, green or blue square for the lead, or the icon missing.` });
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
     // SV4. Docs pass's plan bar names its lead in Antigravity's magenta.
@@ -107,7 +107,7 @@ async function run(t) {
       'antigravity supervisor: Docs pass\'s plan bar ends with "Supervisor: <lead>" in Antigravity\'s magenta', l);
     await page.mouse.move(2, 450);
     await shot('antigravity-supervisor-02-plan-bar', { on: page, part: EDITOR, features: ['antigravity-supervisor'],
-      expect: `The OpenCode conversation "${DOCS}" in a dark theme, its plan bar over the message box with the row "Write the docs" and at its right end a compass and "Supervisor: ${LEAD}" in magenta on a faint magenta fill. Not: the label in orange, green or blue, or cut off.` });
+      expect: `The OpenCode conversation "${DOCS}" in a dark theme, its plan bar over the message box, folded to "Plan" and a count of 1, and at its right end a compass and "Supervisor: ${LEAD}" in magenta on a faint magenta fill. Not: the label in orange, green or blue, or cut off.` });
     void sleep;
   } finally {
     if (tabled) await agy.unlead(call).catch(() => {});

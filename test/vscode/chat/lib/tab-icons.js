@@ -175,8 +175,8 @@ async function antigravityTab({ w, check, until, sleep, tabs, iconOf, lookOf, th
       await page.mouse.move(5, 5);
       await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
         expect: /^steward/.test(state)
-          ? `A row of four tabs in a ${which} theme, the last titled "${AGY_TITLE}". Its icon is a magenta rounded square holding a bold gold capital A edged in black, inside a thin gold frame, with no dot: the supervisor's icon. Not: a white A, a grey circle with a letter, or a crown after the title.`
-          : `A row of four tabs in a ${which} theme, the last titled "${AGY_TITLE}". Its icon is ${FIGURE('antigravity')}, ${words(state)}. The other three tabs keep their own letters, C, X and O. Not: a grey circle with a letter, Antigravity's own logo, or a hollow ring.` });
+          ? `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is a magenta rounded square holding a bold gold capital A edged in black, inside a thin gold frame, with no dot: the supervisor's icon. Not: a white A, a grey circle with a letter, or a crown after the title.`
+          : `A row of four tabs in a ${which} theme, one of them titled "${AGY_TITLE}". Its icon is ${FIGURE('antigravity')}, ${words(state)}. The other three tabs keep their own letters, C, X and O. Not: a grey circle with a letter, Antigravity's own logo, or a hollow ring.` });
     };
     for (const which of ['dark', 'light']) await agyIs('stopped', which, pics.stopped[which], 'with its message answered');
     // A turn agy holds until it is stopped.

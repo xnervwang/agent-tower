@@ -87,7 +87,7 @@ async function run(t) {
     check(!!named(mm, 'Slash commands', '/bookmarks') && !!named(mm, 'Slash commands', '/help'), 'antigravity commands: the page\'s own /bookmarks and /help are under Slash commands beside it', rows(mm, 'Slash commands'));
     await page.mouse.move(2, 450);
     await shot('antigravity-commands-01-menu', { on: page, part: EDITOR, features: ['antigravity-commands'],
-      expect: 'An empty Antigravity conversation in a dark theme, its command menu open over the message box, which holds "/". The menu\'s sections from the top: Context, Session (Export session, "Save as Markdown" beside it), Model, Customize (Instructions, "GEMINI.md files" beside it), Settings, Slash commands (with /review among them) and Support. Not: CLAUDE.md, a section twice, or rows cut off at the right.' });
+      expect: 'An empty Antigravity conversation in a dark theme, its command menu open over the message box, which holds "/". The menu\'s sections from the top: Context, Session (Export session, "Save as Markdown" beside it), Model, Customize (Instructions, "GEMINI.md files" beside it), Settings, then Slash commands, whose rows run on past the menu\'s foot (the menu scrolls to the rest and to Support). Not: CLAUDE.md, a section twice, or rows cut off at the right.' });
 
     // CM3. /help opens the Slash commands dialog.
     const prompts0 = k.prompts(log).length;
