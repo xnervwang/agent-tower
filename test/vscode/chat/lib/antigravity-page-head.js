@@ -19,6 +19,7 @@
 const path = require('path');
 const { NEW_IN_SIDEBAR } = require('./window');
 const agy = require('./agy');
+const { sideLeftAsFound } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
@@ -101,4 +102,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readHead };
+module.exports = { run: sideLeftAsFound(run), readHead };
