@@ -353,6 +353,33 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 /* A hidden tab's changes are posted at most this often. */
 const HIDDEN_FLUSH_MS = 1000;
+/* A picture of a queued message longer than this, as a data: URL, goes to the page once, in a `pictures` message, and
+   the head names it by a key in its place (ChatPanel pageHead): the head goes with every update, many times a second
+   while a turn runs, and a pasted screenshot is hundreds of kilobytes. */
+const PICTURE_INLINE = 4096;
+/* Head `h` with each such picture of its queued rows (held, queued, the items of Codex's queue) named by its key,
+   keyOf(attachment), as `picture`; a picture whose key is not in `sent` (a Set) yet is added to it, and to `fresh` by
+   its key. The head as it was where it names none. */
+function headPictures(h, keyOf, sent, fresh) {
+  if (!h || typeof h !== 'object') return h;
+  const long = (a) => !!a && typeof a.url === 'string' && a.url.length > PICTURE_INLINE && /^data:/i.test(a.url);
+  const named = (list) => Array.isArray(list) && list.some(long);
+  const put = (a) => {
+    if (!long(a)) return a;
+    const key = keyOf(a);
+    if (!sent.has(key)) { sent.add(key); fresh[key] = a.url; }
+    const out = { ...a, picture: key };
+    delete out.url;
+    return out;
+  };
+  const rows = (list) => (Array.isArray(list) && list.some((r) => r && named(r.attachments)) ? list.map((r) => (r && named(r.attachments) ? { ...r, attachments: r.attachments.map(put) } : r)) : list);
+  const held = rows(h.held);
+  const queued = rows(h.queued);
+  const items = h.agentQueue ? rows(h.agentQueue.items) : null;
+  if (held === h.held && queued === h.queued && (!h.agentQueue || items === h.agentQueue.items)) return h;
+  return { ...h, held, queued, ...(h.agentQueue ? { agentQueue: { ...h.agentQueue, items } } : {}) };
+}
+
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { createModePicks } = require('../host/claude-mode-picks');
@@ -1741,8 +1768,32 @@ ${files.scripts}
        both at once: as a turn ends, the head stops counting the commands the turn ran, and the map lists those it left
        running. Sent one after the other, the page drew a frame between them that had neither. */
     const map = this.mapToSend();
-    this.post({ type: 'update', items, head: vm.head(this.state), ...(map ? { agentMap: map } : {}) });
+    this.post({ type: 'update', items, head: this.pageHead(vm.head(this.state)), ...(map ? { agentMap: map } : {}) });
     this.postHeldMarks();
+  }
+
+  /* Head `h` as it goes to the page (headPictures), the pictures it names that the page has not been sent posted before
+     it. A picture's key is its attachment's, which head() gives as the same object from one update to the next. */
+  pageHead(h) {
+    if (!this.pictureKeys) this.pictureKeys = { of: new WeakMap(), seq: 0 };
+    if (!this.picturesSent) this.picturesSent = new Set();
+    const keys = this.pictureKeys;
+    const fresh = {};
+    const out = headPictures(h, (a) => {
+      let k = keys.of.get(a);
+      if (!k) { k = `p${++keys.seq}`; keys.of.set(a, k); }
+      return k;
+    }, this.picturesSent, fresh);
+    if (Object.keys(fresh).length) this.post({ type: 'pictures', pictures: fresh });
+    return out;
+  }
+
+  /* The view as a reset gives it to the page (vm.toView), its head as pageHead gives it; a page made again has none of
+     the pictures sent before. */
+  pageView() {
+    this.picturesSent = new Set();
+    const view = vm.toView(this.state);
+    return { ...view, head: this.pageHead(view.head) };
   }
 
   /* The page's bookmarks named by the records their replies follow (fork-marks.js named), for a copy to take. */
@@ -2159,7 +2210,7 @@ ${files.scripts}
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
-    this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
+    this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -3229,7 +3280,9 @@ ${files.scripts}
         /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
         const queued = vm.runs(this.state);
         if (queued) {
-          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+          /* Its row names what went with it until the agent gives it back, as the message it becomes shows it. */
+          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0,
+            attachments: vm.sentAttachments(extra) });
         } else {
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });

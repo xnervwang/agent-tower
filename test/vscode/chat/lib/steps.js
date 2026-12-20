@@ -595,6 +595,7 @@ const NEEDS = {
   'claude-peer-colors': [],
   'tower-notice-look': [],
   'notice-fold': [],
+  'notice-cards': [],
   'claude-usage-fresh': [],
   'claude-menu-rows': [],
   'cx-cx101shared4': [],
