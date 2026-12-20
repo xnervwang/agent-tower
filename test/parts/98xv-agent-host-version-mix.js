@@ -15,7 +15,9 @@
  *     (one version, no install stamp) claiming in turn, the first claim stands as written, whichever window loaded later;
  *   - a host that starts removes the copies it does not run from, but not the claimed build's (main.js);
  *   - a window that starts a host of its own build because the claimed newer build's copy is gone leaves word for that
- *     build's windows, and one of them with no conversation open has the host hand over to its build at once;
+ *     build's windows, and one of them with no conversation open has the host hand over to its build at once; every
+ *     host started after it is the claimed build's, also the one the older window starts when the host turns a request
+ *     of it away as it hands over, and once one listens it is the one host that does;
  *   - a host asked to hand over reads what the next build's host takes on from that build's copy (its manifest): a
  *     Codex conversation's program is left running for the next host only where that host takes Codex's programs on,
  *     and otherwise the host waits until the conversation is idle; where the next host does not read carried.json, a
@@ -33,6 +35,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const install = H('install.js');
   const carried = H('carried.js');
   const remote = H('remote.js');
+  const { createClient } = H('client.js');
   const { createHost } = H('host.js');
   const { startOf } = require(path.join(root, 'src', 'supervisors', 'proc-start.js'));
   const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
@@ -145,8 +148,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   } catch (e) { bad(`the copies a starting host removes: ${(e && e.stack) || e}`); }
 
   /* ── The claimed newer build's copy gone: the older window starts its own host, and the newer one hears of it ── */
-  {
-    const base = tmp('behind');
+  /*
+   * Once the newer window has that host hand over, the windows start the next host: the newer window at once, and the
+   * older one too where a request of its own is turned away by the host as it hands over, sent again (remote.js
+   * onward()) and answered by no host yet (client.js ensure()). Every host started after the first is the claimed
+   * build's: the newer window writes its copy again before it asks the host to hand over (install.js install()), and
+   * install() here writes the copy's main.js as that does. A host started while another one runs finds the lock taken
+   * and leaves (host.js takeLock()), so once a host of the newer build listens it is the one host that does. Which
+   * window starts the next host goes by which of the two looks first; `turnedAway` sets it: the newer window reaches
+   * the host only once the older one has, the older window's listing goes only once the host was asked to hand over,
+   * and the newer window starts a host only once that listing is answered, so the older window starts the next host.
+   */
+  for (const [name, turnedAway] of [['behind', false], ['behind-turned-away', true]]) {
+    const base = tmp(name);
     const d = dirs(base);
     const logs = [];
     const hosts = [];
@@ -157,29 +171,68 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
         onExit: () => { h.exited = true; } });
       h.build = build;
+      /* Whether this host listens: false for one that found another answering. */
+      h.listened = h.listen().then((r) => { h.listening = !!(r && r.listening); return h.listening; },
+        (e) => { h.listening = false; logs.push(`${build}: listen() failed: ${(e && e.message) || e}`); return false; });
       hosts.push(h);
       return h;
     };
     const mainOf = (b) => path.join(d.host, `t-${b}`, 'src', 'agent-host', 'main.js');
+    const installOf = (build) => () => {
+      const main = mainOf(build);
+      if (!fs.existsSync(main)) { fs.mkdirSync(path.dirname(main), { recursive: true }); fs.writeFileSync(main, ''); }
+      return { main };
+    };
     const win = (build, loadedAt, installed, more) => {
       const w = remote.createBackend({ dirs: d, version: 't', build, loadedAt, installed, reconnectMs: 100, connectMs: 5000, notice: () => {}, behindCheckMs: 100,
-        install: () => ({ main: mainOf(build) }), engines: { opencode: { channels: () => [], storageDir: base } }, ...more });
+        install: installOf(build), engines: { opencode: { channels: () => [], storageDir: base } }, ...more });
       windows.push(w);
       return w;
     };
+    const asked = () => logs.some((l) => /^b1: a window of build b2 asks the host to hand/.test(l));
+    const label = turnedAway ? 'with the older window\'s listing turned away as the host hands over: ' : '';
     try {
       handoff.claim(d, { build: 'b2', at: 200, installed: NEW, version: 't', main: mainOf('b2') });
       const launched = [];
-      win('b2', 200, NEW, { start: () => makeHost('b2', NEW).listen() });
-      const w1 = win('b1', 100, OLD, { launch: ({ main }) => { launched.push(main); makeHost('b1', OLD).listen(); return 0; } });
-      await w1.listSessions();
+      let olderReached = () => {};
+      const reached = new Promise((r) => { olderReached = r; });
+      let olderListed = () => {};
+      const listedGate = new Promise((r) => { olderListed = r; });
+      win('b2', 200, NEW, {
+        start: () => (turnedAway ? listedGate : Promise.resolve()).then(() => makeHost('b2', NEW).listened),
+        ...(turnedAway ? { makeClient: (deps) => { const c = createClient(deps); const ensure = c.ensure; c.ensure = () => reached.then(() => ensure()); return c; } } : {}),
+      });
+      const w1 = win('b1', 100, OLD, {
+        launch: ({ main }) => { launched.push(main); const next = main === mainOf('b2'); makeHost(next ? 'b2' : 'b1', next ? NEW : OLD); return 0; },
+        ...(turnedAway ? { makeClient: (deps) => {
+          const c = createClient(deps);
+          const request = c.request;
+          let held = true;
+          c.request = async (method, params) => {
+            if (held && method === 'listSessions') { held = false; await c.ensure(); olderReached(); await until(asked, 5000, 5); }
+            return request(method, params);
+          };
+          return c;
+        } } : {}),
+      });
+      let listed;
+      try { listed = await w1.listSessions(); } finally { olderListed(); }
       const h1 = hosts.find((h) => h.build === 'b1');
-      eq([launched, !!h1], [[mainOf('b1')], true], 'with the claimed newer build\'s copy gone, a window of an older build starts a host of its own build');
+      if (h1) await h1.listened;
+      eq([launched[0], !!h1 && h1.listening], [mainOf('b1'), true], `${label}with the claimed newer build's copy gone, a window of an older build starts a host of its own build`);
       await until(() => h1 && h1.exited, 5000);
-      eq([!!h1 && h1.exited === true, logs.some((l) => /^b1: a window of build b2 asks the host to hand/.test(l))], [true, true],
-        'a window of the claimed build with no conversation open hears of it at once, and has that host hand over to its build');
+      eq([!!h1 && h1.exited === true, asked()], [true, true],
+        `${label}a window of the claimed build with no conversation open hears of it at once, and has that host hand over to its build`);
+      await until(() => hosts.some((h) => h.build === 'b2' && h.listening === true), 5000);
+      await Promise.all(hosts.map((h) => h.listened));
+      eq([launched.slice(1).filter((m) => m !== mainOf('b2')), hosts.filter((h) => h.listening && !h.exited).map((h) => h.build)], [[], ['b2']],
+        `${label}every host started after that one is the claimed build's, whose copy its window wrote again, and once one listens it is the one host that does`);
+      if (turnedAway) {
+        eq([Array.isArray(listed), launched], [true, [mainOf('b1'), mainOf('b2')]],
+          'the listing the host turned away goes to the next host, which the older window starts from the claimed build\'s copy, not its own');
+      }
     } catch (e) {
-      bad(`a host started while the claimed copy is gone: ${(e && e.stack) || e}; host log: ${logs.slice(-12).join(' | ').slice(0, 2000)}`);
+      bad(`${label}a host started while the claimed copy is gone: ${(e && e.stack) || e}; host log: ${logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
