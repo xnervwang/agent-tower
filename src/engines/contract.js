@@ -863,6 +863,14 @@
  *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
  *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
  *                    came as `at` (see `at`).
+ *   textEnd          the text the page is writing as its reply's last row (the last text since the turn's last other
+ *                    row) is whole: the agent finished that block of its reply, as Claude Code's content_block_stop of a
+ *                    text block says, and a page that holds back part of a reply still being written (by paragraphs
+ *                    or by lines) draws it all at once. `replyId` names the reply where the engine knows it; one of
+ *                    another reply than that row's, or with no such row, changes nothing. Text that comes after it for
+ *                    the same row goes on it, and is held back again until the next textEnd. Only live: a replay's text
+ *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
+ *                    model calls whose words streamed, not a subagent's.
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
@@ -1154,6 +1162,7 @@
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
  *     replyId?: string, besideWords?: boolean } |

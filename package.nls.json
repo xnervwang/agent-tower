@@ -1,3 +1,7 @@
 {
-  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation"
+  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation",
+  "agentTower.chat.replyStreaming.description": "How a reply that is still being written is drawn on the chat pages. A change applies to a reply being written from its next piece on.",
+  "agentTower.chat.replyStreaming.paragraphs": "By paragraphs, as the Claude Code panel draws one: the first paragraph shows as it comes, each after it once the blank line after it comes, and a list a few items at a time. The rest shows as soon as the reply stops.",
+  "agentTower.chat.replyStreaming.lines": "By lines: a line shows once it ends, or after a second if it is still being written. The rest shows as soon as the reply stops.",
+  "agentTower.chat.replyStreaming.asItArrives": "As it arrives: each piece of the reply shows as it comes."
 }
