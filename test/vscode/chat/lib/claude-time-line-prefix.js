@@ -6,16 +6,16 @@
 /*
  * What comes first on a Claude Code reply's first line, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-time-line-prefix.js; chat/media/chat.css and
- * claude-time-line.css): the reply's words, and its time line under them, level with its Copy and Bookmark (chat.js
- * puts the line after the words), in Dark 2026 and Light 2026:
+ * claude-time-line.css): the reply's words, and its time line on a line of its own over them, Copy and Bookmark under
+ * them (chat.js puts the line before the words, META_OVER), in Dark 2026 and Light 2026:
  *   a reply that starts with a heading
  *                        the heading's first letter at the column's edge, with nothing before it on its line; the time
- *                        line under the reply's words, not beside them, in the reading ink (--at-ink-read, which
+ *                        line over the reply's words, not beside them, in the reading ink (--at-ink-read, which
  *                        claude-time-line.css gives the time) and not the heading's brighter ink; with the row so
  *                        narrow that the heading wraps, each of its lines starts at the column's edge, and the time
- *                        line stays under the words and inside the row
+ *                        line stays over the words and inside the row
  *   a reply that starts with a paragraph
- *                        its first letter at the column's edge, the time line under its words
+ *                        its first letter at the column's edge, the time line over its words
  * Lengths are allowed half a pixel. The theme and the row's width are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -96,13 +96,13 @@ async function run(t) {
     const ok = (v) => v.theme === theme && v.tag === tag && v.lines && v.lines.length > 0 && v.glyph && ready(v);
     return await until(async () => { const v = await c.f.evaluate(readPrefix); return ok(v) ? v : null; }, 20000, 200) || await c.f.evaluate(readPrefix);
   };
-  /* The words start the reply at the column's edge, nothing before them on their first line; the time line is under
-     them. */
+  /* The words start the reply at the column's edge, nothing before them on their first line; the time line is over
+     them, a line of its own. */
   const wordsFirst = (what, got) => {
     check(!!got.glyph && !!got.md && near(got.glyph.left, got.md.left) && got.lines.length > 0 && near(got.lines[0].left, got.md.left),
       `${what}: the first word starts the reply's first line, at the column's edge`, { glyph: got.glyph, md: got.md, lines: got.lines, words: got.words });
-    check(!!got.glyph && !!got.md && got.stampTop >= got.md.bottom - NEAR && got.stampTop >= got.glyph.bottom,
-      `${what}: the time line is under the reply's words, not beside them`, { glyph: got.glyph, md: got.md, stampTop: got.stampTop, stampBottom: got.stampBottom, words: got.words });
+    check(!!got.glyph && !!got.md && got.stampBottom <= got.md.top + NEAR && got.stampBottom <= got.glyph.top,
+      `${what}: the time line is over the reply's words, a line of its own, not beside them`, { glyph: got.glyph, md: got.md, stampTop: got.stampTop, stampBottom: got.stampBottom, words: got.words });
   };
   try {
     await c.send('[turn:claude-time-line-prefix] heading');
@@ -116,11 +116,11 @@ async function run(t) {
       check(got.theme === tag && got.tag === 'h1', `${name}: the last reply starts with its heading`, got);
       wordsFirst(`${name}, a reply that starts with a heading`, got);
       check(!!got.timeColor && got.timeColor === got.read && got.timeColor !== got.blockColor,
-        `${name}: the time line under a reply that starts with a heading is in the reading ink, not the heading's`,
+        `${name}: the time line over a reply that starts with a heading is in the reading ink, not the heading's`,
         { time: got.timeColor, read: got.read, heading: got.blockColor });
       await c.f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
       const opts = { features: ['claude-time-line-prefix'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. The last reply starts with the heading "Spending report for the quarter" at the reply's left edge, nothing before it on that line; under it "${PREFIX.headingLast}", and under that one small faded line with the copy and bookmark icons and the time and figures, in the dimmer ink of that paragraph rather than the heading's brighter ink. Not: the time or figures before the heading or beside it, the heading pushed to the right, or the time line over the words.` };
+        expect: `A Claude Code conversation in ${name}. The last reply starts with the heading "Spending report for the quarter" at the reply's left edge, nothing before it on that line, and over the heading one small faded line of its own with the time and figures, in the dimmer ink of the paragraphs rather than the heading's brighter ink; under it "${PREFIX.headingLast}", and under that the copy and bookmark icons at the right end. Not: the time or figures on the heading's line, the heading pushed to the right, or the time line under the words.` };
       if (tag === 'dark') await shot('claude-time-line-prefix-01-heading-dark', opts);
       else await shot('claude-time-line-prefix-02-heading-light', opts);
     }
@@ -137,7 +137,7 @@ async function run(t) {
     check(narrow.metaRight <= narrow.rowRight + NEAR, `${THEMES[0][0]}, a narrow reply: its time line stays inside the reply`,
       { metaRight: narrow.metaRight, rowRight: narrow.rowRight, words: narrow.words });
     await shot('claude-time-line-prefix-03-narrow-heading-dark', { features: ['claude-time-line-prefix'], part: common.EDITOR,
-      expect: `A Claude Code conversation in ${THEMES[0][0]} whose last reply is narrow: its heading "Spending report for the quarter" wraps onto two lines or more, each starting at the reply's left edge, then "${PREFIX.headingLast}", and under the words one small faded line with the copy and bookmark icons and the time, cut short with "…" if it does not fit. Not: a heading line indented, a word broken in its middle, the time line beside or over the heading, or running past the reply's right edge.` });
+      expect: `A Claude Code conversation in ${THEMES[0][0]} whose last reply is narrow: its heading "Spending report for the quarter" wraps onto two lines or more, each starting at the reply's left edge, over the heading one small faded line with the time, cut short with "…" if it does not fit, then "${PREFIX.headingLast}" and the copy and bookmark icons under the words. Not: a heading line indented, a word broken in its middle, the time line beside the heading or under the words, or running past the reply's right edge.` });
     await c.f.evaluate(widthOfLast, 0);
 
     // TP3. A reply that starts with a paragraph.

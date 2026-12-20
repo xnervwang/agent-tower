@@ -12,10 +12,10 @@
  *   links            in Monokai, whose editor ground is middling dark, a reply's link and the page's link colour lifted
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
- *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its words,
- *                    one line high and whole at every width, starting at the words' left edge and ending before Copy
- *                    and Bookmark, which sit at the row's right end, or on a row of their own under it in a log under
- *                    230px (claude-reply-room.css), and are each the element under the pointer at the button's centre:
+ *   time line        a reply's first word at its first paragraph's left edge and its time line a line of its own over
+ *                    its words, one line high and whole at every width, starting at the words' left edge, and Copy and
+ *                    Bookmark at the right end of their row under the words (claude-reply-room.css), each the element
+ *                    under the pointer at the button's centre:
  *                    in a log under 600 pixels the time line keeps the time, the duration and the context share alone
  *                    (chat.css), so that it fits there with no ellipsis;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
@@ -94,7 +94,7 @@ function readLinks() {
 }
 
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
-   FIRST sits from its paragraph's left edge, how far under the words its time line is, and how many lines it takes. */
+   FIRST sits from its paragraph's left edge, how far over the words its time line ends, and how many lines it takes. */
 function readTimeLine([first, width]) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
@@ -114,7 +114,7 @@ function readTimeLine([first, width]) {
   const all = document.createRange();
   all.selectNodeContents(meta);
   const out = { width: log.clientWidth, firstX: r.getBoundingClientRect().left - p.getBoundingClientRect().left,
-    under: mb.top - md.getBoundingClientRect().bottom, height: mb.height,
+    over: md.getBoundingClientRect().top - mb.bottom, height: mb.height,
     lines: new Set([...all.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size,
     cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis' };
   /* Whether the line's words start at the paragraph's left edge and end before Copy and Bookmark, each the element the
@@ -132,7 +132,7 @@ function readTimeLine([first, width]) {
   out.line = line;
   out.buttons = buttons;
   const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= 1) && !!line && line.right <= (buttons[0] || {}).left + 0.5;
-  const under = buttons.every((b) => b.top >= mb.bottom - 0.5);
+  const under = buttons.every((b) => b.top >= md.getBoundingClientRect().bottom - 3.5);
   out.place = beside ? 'beside' : under ? 'under' : 'neither';
   out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= 0.5 && Math.abs(buttons[1].right - end) <= 0.5
     && Math.abs(buttons[0].right - buttons[1].left) <= 0.5 && buttons.every((b) => b.self) && (beside || under);
@@ -229,8 +229,8 @@ async function run(t) {
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
-      check(near(x.firstX, 0) && x.under >= -4 && x.lines === 1 && !x.cut && x.clear,
-        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words, from their left edge, not cut short with an ellipsis and ending before Copy and Bookmark at the row's right end (${x.place}), which take the pointer at their centres`, x);
+      check(near(x.firstX, 0) && x.over >= -0.5 && x.lines === 1 && !x.cut && x.clear && x.place === 'under',
+        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line over the words, from their left edge, not cut short with an ellipsis, with Copy and Bookmark at the right end of their row under the words (${x.place}), which take the pointer at their centres`, x);
     }
 
     // RB4. Twice, a turn is stopped while its reply is being written.

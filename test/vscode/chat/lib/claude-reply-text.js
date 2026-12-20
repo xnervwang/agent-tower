@@ -176,7 +176,7 @@ async function run(t) {
     const a = await c.f.evaluate(readActs);
     check(actsAre(a, 20), `${NARROW} pixels wide: Copy and Bookmark under the reply are 20px wide, as under the panel's 380px breakpoint, side by side at the reply's right end`, a);
     await shot('claude-reply-text-narrow', { features: ['claude-reply-text'], part: common.EDITOR,
-      expect: `The Claude Code chat about ${NARROW} pixels wide in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it the grey time line from the words' left edge, with Copy (two rounded squares) and Bookmark close together at the right end of that line's row. Not: the two buttons as far apart as on the wide page, the time line running under them, a scrollbar under the log.` });
+      expect: `The Claude Code chat about ${NARROW} pixels wide in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it Copy (two rounded squares) and Bookmark close together at the right end of their row, the grey time line of the reply over its first words. Not: the two buttons as far apart as on the wide page, the time line on the buttons' row, a scrollbar under the log.` });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
