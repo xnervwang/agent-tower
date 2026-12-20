@@ -259,6 +259,33 @@ module.exports = async ({ eq, tmp }) => {
     m.sched.stop();
   }
 
+  /* A one-time task waiting behind another run of its conversation; and one whose host stopped while it waited. */
+  {
+    const clockA = fakeClock(START);
+    const g = gate();
+    const m1 = await started(make({ clock: clockA, dispatch: g.fn, pid: 1111 }));
+    const blocker = m1.sched.create({ task: spec({ name: 'C', schedule: every(5), maxRunMinutes: 600 }) }).id;
+    const once = m1.sched.create({ task: spec({ name: 'O', schedule: { type: 'at', at: '2026-12-01T00:30' } }) }).id;
+    await clockA.advance(31 * MIN);
+    await clockA.advance(2 * MIN);
+    eq([m1.sched.queued().map((q) => q.id), stateOf(m1, once).status], [[once], 'active'], 'a one-time task that waits for its conversation stays active while it waits');
+    /* That host stops without a word (its clock is never moved again); the next one starts ten minutes later. */
+    const clockB = fakeClock(START + 43 * MIN);
+    const m2 = await started(make({ clock: clockB, base: m1.base, alive: () => false, pid: 2222 }));
+    eq([outcomes(m2, blocker)[0], m2.calls.map((c) => [c.id, c.catchUp]), outcomes(m2, once), stateOf(m2, once).status], ['unknown', [[once, true], [blocker, true]], ['done'], 'done'],
+      'when its host stopped while it waited, the next host catches it up as a slot no host ran, before the other task\'s later slot');
+    m2.sched.stop();
+  }
+  {
+    const m = await started(make());
+    const { id } = m.sched.create({ task: spec() });
+    m.sched.pause({ id });
+    m.sched.update({ id, revision: 1, patch: { prompt: 'Another thing.' } }, { kind: 'model', key: `claude:${sid(1)}` });
+    eq([stateOf(m, id).status, m.store.task(id).approval.state], ['paused', 'pending'], 'a model\'s change to a task the user paused leaves it paused, its approval waiting');
+    eq(m.sched.resume({ id }).state.status, 'pending', 'and resumed, it waits for approval');
+    m.sched.stop();
+  }
+
   /* ── A target that is gone ── */
   {
     const m = await started(make({ gone: true }));

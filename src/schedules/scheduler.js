@@ -268,11 +268,22 @@ function createScheduler(deps = {}) {
     if (!Number.isFinite(Number(s.offsetMs))) s.offsetMs = time.offsetOf(id);
     const off = Number(s.offsetMs) || 0;
     if (!(Number(s.nextDueAt) > 0)) {
-      if (oneShot(task) && s.lastRun) { s.status = 'done'; return true; }
-      const next = time.nextSlot(task.schedule, task.tz, t, { anchor: anchorOf(task) });
-      if (next) { s.nextDueAt = next; return true; }
-      if (oneShot(task)) { s.status = 'missed'; return true; }
-      return false;
+      /* A one-time task's run waits in the queue or is under way. */
+      if (inFlight(id)) return false;
+      if (!oneShot(task)) {
+        const next = time.nextSlot(task.schedule, task.tz, t, { anchor: anchorOf(task) });
+        if (!next) return false;
+        s.nextDueAt = next;
+        return true;
+      }
+      /* A one-time task is done once its slot was sent, missed once it was recorded otherwise; one never recorded (its
+         host stopped while it waited in the queue) is due by the rules below. */
+      const slot = time.nextSlot(task.schedule, task.tz, 0);
+      const recs = slot ? store.runsOfSlot(id, slot) : [];
+      if (recs.some((r) => Number(r.doc.dispatchedAt) > 0)) { s.status = 'done'; return true; }
+      if (recs.length || !slot) { s.status = 'missed'; return true; }
+      s.nextDueAt = slot;
+      if (slot + off > t) return true;
     }
     const due = Number(s.nextDueAt);
     if (due + off > t) return false;
@@ -636,7 +647,8 @@ function createScheduler(deps = {}) {
     if (behaves) {
       const was = s.status;
       dropQueued(id, model ? 'approval-needed: the task changed and waits for approval' : null);
-      if (model && s.status !== 'cancelled') { s.status = 'pending'; s.pausedReason = 'approval-needed'; } else if (s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
+      /* A task the user paused stays paused; its approval waits all the same. */
+      if (model && !['cancelled', 'paused'].includes(s.status)) { s.status = 'pending'; s.pausedReason = 'approval-needed'; } else if (!model && s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
       /* A task that ran its course runs again once its time or expiry is changed to one still to come. */
       if (['done', 'missed', 'expired'].includes(s.status) && !(task.expiresAt && t >= task.expiresAt)) { s.status = model ? 'pending' : 'active'; s.pausedReason = model ? 'approval-needed' : null; }
       if (!same(before.schedule, task.schedule) || !same(before.tz, task.tz) || s.status !== was) {
