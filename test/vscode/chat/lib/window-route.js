@@ -11,7 +11,7 @@
  *   A   the run's window, on its folder, with conversation Y open in a tab
  *   B   a second window of the same VS Code on another folder, where conversation X was started
  *
- * In A, with X in no tab there, the step clicks a link to X with Claude Code Plus's id
+ * In A, where X is in no tab, the step clicks a link to X with Claude Code Plus's id
  * (vscode://xnervwang.claude-code-plus) on Y's page:
  *   shown        X open in B: B brings it to the front
  *   project      B open, X in no tab (with the host on, X working in the host): X opens in B, and A's status bar says
@@ -20,16 +20,17 @@
  *                Open Its Folder in a New Window opens a window on B's folder, and X opens there
  * Each time B or the new window comes to the front, no second VS Code starts: the command line that brings it forward is
  * given the run's user data folder (src/window-open.js bringToFront).
- * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
- * while a window on that worktree is open: it opens in that window (src/session-list.js opening).
+ * From A's Find Conversation, window-route also opens a conversation of a worktree of A's folder (.claude/worktrees/wt)
+ * while a window on that worktree is open; it opens in that window (src/session-list.js opening).
  * Before it closes a window it saw brought to the front, the step waits for the command lines that did so to end: on
  * macOS that command line reaches the running VS Code through `open`, seconds later, and when the window has closed by
  * then VS Code opens it again, without the run's flags; with no keychain in the run's home folder, macOS then asks for
  * one in a dialog that holds VS Code until someone answers it. The step checks that no window comes back.
- * The window Open Its Folder in a New Window opens is started from A's extension host with A's arguments, so it loads
- * A's copy of the test's helper with A's control folder; on its own folder that copy leaves A's requests alone
- * (helper/extension.js forThisWindow). The step checks that A's calls stay A's while that window is open: answered by
- * another window, they open and close tabs there, and every step after this one looks for pages that are not in A.
+ * The window that Open Its Folder in a New Window opens is started from A's extension host with A's arguments, so it
+ * loads A's copy of the test's helper with A's control folder; on its own folder that copy leaves A's requests alone
+ * (helper/extension.js forThisWindow). The step checks that A's calls are still answered by A while that window is
+ * open: answered by another window, they would open and close tabs there, and every step after this one would look for
+ * pages that are not in A.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,14 +45,15 @@ const STAND_IN = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
 const holds = (text, part) => (process.platform === 'win32' ? String(text).toLowerCase().includes(String(part).toLowerCase()) : String(text).includes(part));
 
-/* Resolves as `p` does, or rejects once `ms` ms have gone by with `what` named: a page or a window that stops answering
-   ends the wait instead of holding the run, since Playwright's evaluate and keyboard calls have no time limit. */
+/* Resolves as `p` does, or, once `ms` ms have gone by, rejects with an error naming `what`: a page or a window that
+   stops answering ends the wait instead of holding the run, since Playwright's evaluate and keyboard calls have no time
+   limit. */
 function within(p, ms, what) {
   let timer;
   const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: not done in ${ms / 1000} s`)), ms); });
   return Promise.race([Promise.resolve(p), late]).finally(() => clearTimeout(timer));
 }
-/* The closing of the windows and tabs a case opened, each within a time of its own: tidy(what, fn, ms) runs `fn`, which
+/* Closes the windows and tabs a case opened, each within its own time limit: tidy(what, fn, ms) runs `fn`, which
    resolves to whether the thing is closed, and report() fails a check naming each one that did not close in time. */
 function tidier(check, what) {
   const stuck = [];
@@ -157,7 +159,7 @@ async function run(t) {
     } catch (_) { return null; }
   };
   /* Waits for the window on `folder` to have been brought to the front since its log had `before` such lines (at most
-     10 s), then for those command lines to end: none seen for 2 s, within 30 s. Resolves whether they ended. */
+     10 s), then for those command lines to end: none seen for 2 s, within 30 s. Resolves to whether they ended. */
   const settled = async (folder, before = -1) => {
     if (before >= 0) await until(() => frontLines(folder).length > before || null, 10000, 250);
     const end = Date.now() + 30000;
@@ -206,7 +208,7 @@ async function run(t) {
   const front = async (label, folder) => {
     const said = await until(() => { const l = frontLines(folder); return l.length ? l : null; }, 10000, 500);
     check(!!said && said.every((l) => holds(l, `--user-data-dir ${t.user}`) || holds(l, `--user-data-dir "${t.user}"`)),
-      `${name}: ${label} is brought to the front by a VS Code command line that is given the run's user data folder`, said || []);
+      `${name}: a VS Code command line given the run's user data folder brings ${label} to the front`, said || []);
     await sleep(4000);
     const got = strays();
     if (Array.isArray(got) && got.length) {
@@ -314,7 +316,7 @@ async function run(t) {
       for (let i = 0; i < 8; i++) answers.push(await pidOf(a));
       const seen = helpersIn();
       check(!seen.others.length && answers.every((x) => x === pidA),
-        `${name}: while the window ${text.OPEN_NEW} opened is open, window A's calls are answered by A's extension host alone, and no host on another folder takes them`,
+        `${name}: while the window that ${text.OPEN_NEW} opened is still open, window A's calls are answered by A's extension host alone, and no host on another folder takes them`,
         { pidA, answers: [...new Set(answers)], ...seen });
     }
     const inA = (await entries()).find((r) => r.pid === pidA) || null;
@@ -327,7 +329,7 @@ async function run(t) {
       if (opened && !await until(() => !alive(opened.pid) || null, 30000, 500)) console.log(`  note  ${name}: the extension host of the window ${text.OPEN_NEW} opened (${opened.pid}) still runs 30 s after its page closed`);
       fresh = null;
       await sleep(3000);
-      if (!check(workbenches().length === 1, `${name}: with the window ${text.OPEN_NEW} opened closed, window A is the run's only window again`,
+      if (!check(workbenches().length === 1, `${name}: once the window that ${text.OPEN_NEW} opened has closed, window A is the run's only window again`,
         workbenches().map((p) => p.url().slice(-60)))) return;
     }
     if (!t.host) {

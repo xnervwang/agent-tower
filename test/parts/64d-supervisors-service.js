@@ -212,8 +212,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a wait is told to the lead alone, naming the call it asks to approve with its command');
     w.delivered.length = 0;
 
-    /* A turn the user typed in the conversation after the supervisor's message is not told, whether or not the
-       conversation asks the user something: its question is told on its own. */
+    /* The supervisor is not told of a turn the user typed in the conversation after the supervisor's message, whether
+       or not the conversation asks the user something; the question is told on its own. */
     const planFile = path.join(w.dir, `${M}.json`);
     const turnByUser = async (text, asks) => {
       fs.writeFileSync(planFile, JSON.stringify({ nodes: [asks ? { title: 'Parser', state: 'discussing', waitingOn: 'user', question: 'Option A or B?' }
@@ -230,7 +230,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       clock += 3000; await w.svc.pass();
       return w.delivered.filter(([k, t]) => k === SUP && /finished/.test(t)).map(([, t]) => t);
     };
-    eq(await turnByUser('Use option B, please.\nThanks.', true), [], 'a turn the user typed is not told, even while the conversation asks the user something');
+    eq(await turnByUser('Use option B, please.\nThanks.', true), [], 'the supervisor is not told of a turn the user typed, even while the conversation asks the user something');
     eq(await turnByUser('Thanks, all done.', false), [], 'once it asks nothing, the supervisor whose message started an earlier turn is not told of a turn the user typed');
     w.delivered.length = 0;
     w.add(M, { title: 'Fix the build', activity: 'stopped' });

@@ -245,11 +245,11 @@ async function signIn(t) {
     await shot('claude-signin-01-page', { features: ['claude-signin-page'], part: EDITOR,
       expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
 
-    /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer): as wide as the column with a 440 by
-       189 shape, 8px over the heading, from the theme's file, and loaded. On a page at most 600px high it is a strip with
-       a 440 by 74 shape (at least 5.2 times the text size high), cut to the figure and the ground; on a page at most
-       400px high it is not shown. The page's own files load at addresses that carry the install stamp as a query, so
-       the file is named by the address without its query. */
+    /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer) is as wide as the column with a 440
+       by 189 shape, sits 8px over the heading, comes from the theme's file and has loaded. On a page at most 600px high
+       it is a strip with a 440 by 74 shape, at least 5.2 times the text size high, cut to the figure and the ground; on
+       a page at most 400px high it is not shown. The page's own files load at addresses that end in the install stamp
+       as a query, so the file is matched by its address without the query. */
     const artOk = (v, tall) => {
       const a = v && v.art, w = v && v.wordmark;
       if (!a || !w || !a.loaded || !a.src.split(/[?#]/)[0].endsWith(a.light ? '/welcome-art-light.svg' : '/welcome-art-dark.svg') || a.alt !== 'Welcome to Claude Code') return false;

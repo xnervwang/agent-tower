@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * src/host/opencode-store.js: an OpenCode page's /permissions, /mcp, /skills and /instructions over a stand-in of
- * VS Code's quick pick and input box, each answered from a script, and the backend's savedData().
+ * src/host/opencode-store.js: an OpenCode page's /permissions, /mcp, /skills and /instructions, run against stand-ins
+ * for VS Code's quick pick and input box that answer from a script, and for the backend's savedData().
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -78,7 +78,7 @@ test('the commands: all four on OpenCode 2, /instructions alone on OpenCode 1, a
   assert.deepEqual(COMMANDS.map((c) => c.icon), ['server', 'note', 'law', 'library']);
 });
 
-test('/permissions names the project in the title and the confirmation, removes the rule picked once confirmed, and reads them again', async () => {
+test('/permissions names the project in the title and the confirmation, removes the picked rule once confirmed, and reads the rules again', async () => {
   let rules = [{ id: 'psv_1', action: 'shell', resource: 'echo *', created: 0 }, { id: 'psv_2', action: 'webfetch', resource: 'https://e.example/*', created: 0 }];
   const backend = backendOf({
     permissions: () => ({ project: { id: 'p1', directory: '/work/proj' }, rules: rules.slice() }),
@@ -101,7 +101,7 @@ test('/permissions names the project in the title and the confirmation, removes 
   assert.match(notes[0], /Removed the permission rule "shell: echo \*"/);
 });
 
-test('/permissions in a folder outside a git repository says the rules are every such folder\'s; none saved is said in a note', async () => {
+test('/permissions in a folder outside a git repository says the rules apply to every such folder; a note says when none is saved', async () => {
   const notes = [];
   const store = createOpenCodeStore({ vscode: fakeVscode().vscode, backend: backendOf({ permissions: { project: { id: 'global', directory: '/tmp/x' }, rules: [] } }), twoHere: () => true, note: (t) => notes.push(t) });
   await store.run('permissions');

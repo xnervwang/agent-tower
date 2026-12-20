@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, drawn from the files
- * drawn beside its conversations (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
- * the theme's colours, with the logo slowly fading in and out, still where motion is reduced, and no spinner. The
- * chat page has it as the first thing in its body, shown while the body is hidden, and media/chat.js takes it away once
- * the page shows the conversation as a whole.
+ * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, from the same files
+ * as the logo beside its conversations (src/host/logo.js logoFiles), its name with the conversation's title, and
+ * Opening…, in the theme's colours. The logo slowly fades in and out, and stays still where motion is reduced; there is
+ * no spinner. The chat page puts the block first in its body and shows it while the body is hidden, and media/chat.js
+ * takes it away once the page shows the whole conversation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +27,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 /* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 
-test("each agent's block draws the official logo files drawn beside its conversations, one for each theme where there are two", () => {
+test("each agent's block draws the same official logo files as the logo beside its conversations, one for each theme where there are two", () => {
   for (const engine of ['claude', 'codex', 'opencode']) {
     const files = logoFiles(ROOT, engine);
     const html = splash.markup({ engine });
@@ -108,8 +108,8 @@ test("the chat page has the block first in its body, styled before the page's st
   try { assert.match(side.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash"/, "in the sidebar, on its background"); } finally { chat.dispose(); }
 });
 
-/* chat.js's `opening` block, run on a body with `parts` held, with a setTimeout the test fires by hand (as
-   page-opening.test.js). */
+/* Runs chat.js's `opening` block on a body that holds `parts` back, with a setTimeout the test fires by hand, as
+   page-opening.test.js does. */
 function openingBlock(parts) {
   const start = PAGE.indexOf('\n  const OPENING_MS = ');
   const end = PAGE.indexOf('OPENING_MS);\n', start) + 'OPENING_MS);\n'.length;
@@ -159,12 +159,12 @@ test('the page removes the block when the whole conversation first shows', () =>
   assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
 });
 
-test("a page keeps the block until its message box's row of buttons shows, so that the box is never seen without them", () => {
+test("a page keeps the block until its message box's row of buttons shows", () => {
   const p = openingBlock('tools');
   let gone = 0;
   p.onWhole.push(() => gone++);
   p.rowsDrawn();
-  assert.equal(gone, 0, 'a page whose rows are drawn, a new conversation\'s empty page or one with messages, waits for the row of buttons');
+  assert.equal(gone, 0, 'a page whose rows are drawn waits for the row of buttons, a new conversation\'s empty page as well as one with messages');
   p.opened('tools');
   assert.equal(gone, 1, 'and shows with it');
 
@@ -175,8 +175,8 @@ test("a page keeps the block until its message box's row of buttons shows, so th
   q.timers[0].f();
   assert.equal(qGone, 1, 'or once the parts are shown after a while, whatever came');
 
-  /* A page VS Code loads again from the HTML it was first given, a new conversation's that held back only the row
-     of buttons, and that is then sent the conversation's messages. */
+  /* A page that VS Code loads again from the HTML it was first given: a new conversation's page that held back only the
+     row of buttons, and that is then sent the conversation's messages. */
   const r = openingBlock('tools recent');
   let rGone = 0;
   r.onWhole.push(() => rGone++);

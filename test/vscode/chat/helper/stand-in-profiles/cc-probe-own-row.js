@@ -4,12 +4,12 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js), built on cc-probe.js, for a conversation whose
-   model is missing from a later model list (test/vscode/chat/lib/claude-model-own-row.js, lib/cc-probe.js ownrow).
-   A program started before the SECOND_MARK file exists lists FIRST, which has Sonnet 4.6; one started after it exists
-   lists SECOND, with Opus 4.1 in that place. Both also list LOCKED, a model the account cannot use. Each model takes
-   the three usual efforts with Medium applied. set_model switches to the picked row, or to Default for a model in
-   neither list; from then on model() reports that row's model in each turn's init and each answer, and get_settings
-   reports it as applied. */
+   model is missing from a later model list (test/vscode/chat/lib/claude-model-own-row.js, lib/cc-probe.js ownrow). A
+   program started before the SECOND_MARK file exists lists FIRST, which has Sonnet 4.6; one started after it exists
+   lists SECOND, with Opus 4.1 in that place. Both also list LOCKED, a model the account cannot use. Each model offers
+   the low, medium and high efforts, with Medium applied. set_model switches to the picked row, or to Default for a
+   model in neither list; from then on model() reports that row's model in each turn's init and each answer, and
+   get_settings reports it as applied. */
 const fs = require('fs');
 const base = require('./cc-probe');
 
