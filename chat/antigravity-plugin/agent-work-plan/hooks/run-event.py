@@ -14,7 +14,8 @@ answer holds only:
 
   SessionStart, PreInvocation   {"injectSteps": [{"systemMessage": {"systemMessage": TEXT}}]}
   PostToolUse                   {"overwriteResult": TOOL OUTPUT + "\\n\\n" + TEXT}, only when the event carries the
-                                tool's output in `result`: without it, the output would be replaced by the text alone
+                                tool's output in `result`. Without it no script runs: the output would be replaced by
+                                the text alone
   Stop                          {"decision": "continue", "reason": TEXT}, for a script's block
   anything else                 {}
 
