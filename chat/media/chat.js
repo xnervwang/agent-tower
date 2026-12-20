@@ -4435,6 +4435,18 @@
   /* The Filter commands… field of the command menu the / button opens on a Claude Code or OpenCode page
      (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
   let CF = null;
+  /* The page's own parts that chat.js asks for hooks (codex-chat.js, opencode-chat.js, claude-chat.js), in the order
+     hook() asks them: a page's own part before the part of its look, so on an OpenCode page its own before the panel
+     look's (claude-chat.js), which a Claude Code page has alone. Each part is put in by a line of its own where it is
+     made, one that pushes it if it was made, OpenCode's line before Claude Code's. Nothing before this line may call
+     hook(). */
+  const PAGE_PARTS = [];
+  /* The function `name` of the first of the page's parts that has one, or null when none has: shared code calls it in
+     place of a branch on the page, and keeps its own way where it gets null. */
+  function hook(name) {
+    for (const part of PAGE_PARTS) if (part && typeof part[name] === 'function') return part[name];
+    return null;
+  }
   /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
   const CT = LOOK === 'codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t),
     /* Whether key `e` out of Implement this plan?'s card `card` is its card's, as Codex's page has the arrows and Enter of
