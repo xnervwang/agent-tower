@@ -1699,7 +1699,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify when a conversation stops with a reply you have not read (an envelope). This notification comes only for conversations that a VS Code window on this machine shows in a tab or in the **Agent Tower Chat** sidebar. It is skipped when a supervisor manages the conversation, when the conversation is temporary, or when a supervisor started the turn with a message on your behalf and you wrote nothing in that turn. Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with a reply you have not read (an envelope). This notification comes only for conversations that a VS Code window on this machine shows in a tab or in the **Agent Tower Chat** sidebar. It is skipped when a supervisor manages the conversation, when the conversation is temporary, or when you wrote nothing in a turn that something else started: a supervisor's message on your behalf, a timer such as a scheduled prompt or a Codex wake-up, a message from another conversation, or an event from outside the conversation. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",
