@@ -740,6 +740,9 @@ const SCRIPTS = Object.freeze([
   /* What an OpenCode page asks Implement this plan? about, which chat.js reads as window.OpenCodePlan; it uses no other
      page script, so it stands before kit.js too. */
   ['media', 'opencode-plan.js'],
+  /* An OpenCode page's Review changes, which chat.js makes as window.OpenCodeChanges; it uses no other page script, so
+     it stands before kit.js too. */
+  ['media', 'opencode-changes.js'],
   ['media', 'enter-keys.js'],
   /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as
      window.KeyTimes; it uses no other page script. */
@@ -749,8 +752,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
-  /* An OpenCode page's Review changes, before chat.js, which makes it as window.OpenCodeChanges. */
-  ['media', 'opencode-changes.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
