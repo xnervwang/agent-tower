@@ -1,6 +1,6 @@
 {
   "id": "group-chat",
-  "what": "The log as a group chat in each agent's conversation: a relayed message drawn as the user's with Sent by its supervisor under it, other conversations, a hand-off, a subagent and a claude --bg session each speaking under a round mark, its name and time, the program's notices and a task's end as small centred lines that open to the message as it came, a subagent's name showing its card, in English and Chinese",
+  "what": "The log as a group chat in each agent's conversation: a relayed message drawn as the user's with Sent by its supervisor under it, other conversations, a hand-off, a subagent and a claude --bg session each speaking under a round mark, its name and time, a task's end as a small centred line that opens to the message as it came, Agent Tower's notices as its cards that open to a line for each conversation they tell of, a subagent's name showing its card, in English and Chinese",
   "steps": [
     "group-chat"
   ],
