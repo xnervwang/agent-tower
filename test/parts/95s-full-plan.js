@@ -75,7 +75,17 @@ function standIn({ eq, tmp, full, common }) {
   eq(seg(plan({ os: 'linux', limit: 10, most: 2 })).filter((l) => / chat /.test(l)).map((l) => l.split(': ')[1].split(' ').length).every((n) => n <= 2), true,
     'a segment names no more steps than --most');
 
-  const machines = { classes: [{ name: 'fleet', slots: 2, boot: 60 }, { name: 'pool', slots: 2, speed: 1.5, overhead: 30, cannot: ['build-id', 'corpus', 'restricted', 'core'] }] };
+  const before = tmp('full-plan-before');
+  const putB = (rel, r) => { fs.mkdirSync(path.join(before, rel), { recursive: true }); fs.writeFileSync(path.join(before, rel, 'step-times.json'), JSON.stringify(r)); };
+  putB('plain', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T03:00:00.000Z', steps: { alpha: 100 }, more: { outside: 25 } }));
+  putB('maker', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T03:00:00.000Z', steps: { 'cc-probe': 2000 }, more: { outside: 300 } }));
+  putB('restricted', common.record({ kind: common.KINDS.chat, platform: 'linux', run: 'restricted', at: '2026-12-19T03:00:00.000Z', steps: { restricted: 40 }, more: { outside: 15 } }));
+  const withBefore = full.plan({ paths: [dir, before], chat, coreTable, os: 'linux', limit: 10 });
+  eq([withBefore.estimates.chatOutside, seg(withBefore).filter((l) => /^(corpus-01|restricted) /.test(l))], [{ chat: { seconds: 25, from: 'own' }, corpus: { seconds: 300, from: 'own' },
+    restricted: { seconds: 15, from: 'own' } }, ['corpus-01 corpus 2360: cc-probe', 'restricted restricted 55 --restricted: restricted']],
+  'each segment counts the time a run of its kind spends before its first step, by the latest record that says it: one that makes a corpus, one that does not, and a run of its own option');
+
+  const machines = { classes: [{ name: 'fleet', slots: 2, boot: 60 },{ name: 'pool', slots: 2, speed: 1.5, overhead: 30, cannot: ['build-id', 'corpus', 'restricted', 'core'] }] };
   const split = plan({ os: 'linux', limit: 10, config: machines });
   eq(seg(split).filter((l) => / chat /.test(l)), ['chat-01 chat 593: alpha alpha-two beta beta-new gamma zeta', 'chat-02 chat 460 [build-id]: host-mix', 'chat-03 chat 90: beta-x'],
     'where a class of machine cannot run the steps that name the package\'s build, their families keep to segments of their own');
@@ -104,7 +114,7 @@ function queue({ eq, full }) {
   const q = full.simulate(segs, classes);
   eq([q.slots.map((s) => `${s.name} ${s.end}: ${s.segments.map((x) => `${x.name}@${x.start}`).join(' ')}`), q.end, q.slowest, q.slotSeconds, q.busySeconds, q.unplaced],
     [['fleet-1 490: s2@100 s3@410 s4@470', 'pool-1 205: s1@0', 'pool-2 0: '], 490, { slot: 'fleet-1', segments: ['s2', 's3', 's4'] }, 695, 595, ['s5']],
-    'the queue gives each segment, longest first, to the free slot of a class that can run it, after its boot, at its speed and with its overhead; one no class can run is said');
+    'the slot free first takes the longest segment left that its class can run, after its boot, at its speed and with its overhead; one no class can run is said');
 }
 
 function realTables({ eq, tmp, root, full }) {

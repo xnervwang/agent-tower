@@ -106,6 +106,12 @@ test('the records are read from files and folders, the latest of this system fir
   assert.deepStrictEqual(shards.readTimes([path.join(dir, 'none')], { platform: 'linux' }).steps, {});
 });
 
+test('a record keeps its fields and adds the time before the first step after them', () => {
+  const r = shards.record({ steps: { basics: 1 }, platform: 'linux', arch: 'x64', at: '2026-12-19T01:00:00.000Z', outside: 42.5 });
+  assert.deepStrictEqual([Object.keys(r), r.outside], [['kind', 'at', 'platform', 'arch', 'run', 'vscode', 'steps', 'outside'], 42.5]);
+  assert.strictEqual('outside' in shards.record({ steps: {} }), false);
+});
+
 test('the clock gives each step the time from its start to the next step\'s', () => {
   const c = shards.clock();
   c.stop(500);

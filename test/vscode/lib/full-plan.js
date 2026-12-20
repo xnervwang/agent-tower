@@ -27,14 +27,17 @@
  *     the fullest segment it fits in, so a family longer than the limit has a segment of its own; one that reads the
  *     corpus and fits no corpus segment goes into the shortest;
  *   - a family with a step of BUILD_ID goes only with others that have one, when some class of machine cannot run them;
- *   - each run of its own option in `runs` (lib/steps.js RUNS: --restricted by default) is a segment of its own.
+ *   - each run of its own option in `runs` (lib/steps.js RUNS: --restricted by default) is a segment of its own;
+ *   - each segment also counts the time a run of its kind spends before its first step (fetching VS Code, making the
+ *     corpus, installing the package, opening the window), by the latest record that says it, the same way as a step.
  * The core window test's steps (coreSegments()) are one segment (`whole`), or cut by test/lib/shards.js pack() with
  * the steps each needs into the fewest segments within the limit and `most` steps (`split`), or none; each segment
  * counts the time of a run outside its steps once.
  *
- * The queue (simulate()): every segment from the longest, each to the slot that is free first among those of a class
- * that can run it; on a slot it takes its time times the class's speed, and the class's overhead. A slot is free first
- * after its class's boot time.
+ * The queue (simulate()): every segment in one queue from the longest; the slot that is free first (the first of the
+ * configuration on a tie) takes the first segment left in the queue that its class can run, and a slot whose class can
+ * run none of those left takes no more. On a slot a segment takes its time times the class's speed, and the class's
+ * overhead; a slot is free first after its class's boot time.
  */
 const fs = require('fs');
 const path = require('path');
@@ -123,9 +126,10 @@ const runs = (c, s) => !c.cannot.includes(s.kind) && !s.tags.some((t) => c.canno
 function timesBySystem(paths, kind) {
   const skip = kind === common.KINDS.chat ? chatShards.SKIP : new Set(['rerun', 'node_modules', '.git', 'shots', 'failures', 'state', 'logs', 'vscode-logs', 'xdg']);
   const { read, skipped } = common.readRecords(common.findRecords(paths, { name: chatShards.RECORD, skip }), { kind });
-  const out = { by: {}, look: {}, outside: {}, lookOutside: {}, records: {}, skipped };
+  const out = { by: {}, look: {}, outside: {}, lookOutside: {}, records: {}, own: {}, skipped };
   for (const os of SYSTEMS) {
     const own = common.byTime(read.filter((r) => r.platform === os));
+    out.own[os] = own;
     out.records[os] = own.length;
     const plain = own.filter((r) => r.run !== 'look'), look = own.filter((r) => r.run === 'look');
     out.by[os] = common.latest(plain);
@@ -173,12 +177,18 @@ function estimate(names, by, os) {
   return { estimates: out, factors };
 }
 
-/* The time a run of the core window test spends outside its steps on `os`, by `outside` (seconds by system). */
-function outsideOn(outside, os, factors) {
+/* The time of the latest of `records` that says it, outside the steps, or null. */
+function lastOutside(records) {
+  const v = records.map((r) => r.record.outside).filter((x) => typeof x === 'number' && x >= 0);
+  return v.length ? v[v.length - 1] : null;
+}
+
+/* The time a run spends outside its steps on `os`, by `outside` (seconds by system, null for none), or `fallback`. */
+function outsideOn(outside, os, factors, fallback = DEFAULT_OUTSIDE) {
   if (typeof outside[os] === 'number') return { seconds: outside[os], from: 'own' };
   const other = SYSTEMS.find((s) => s !== os && typeof outside[s] === 'number');
   if (other) return { seconds: Math.round(outside[other] * factors[other].value * 10) / 10, from: 'other', system: other, factor: factors[other].value };
-  return { seconds: DEFAULT_OUTSIDE, from: 'default' };
+  return { seconds: fallback, from: 'default' };
 }
 
 /* ── the segments ── */
@@ -215,7 +225,7 @@ function chatNames({ table = chatTable(), release = false, corpus = true, backen
  * The chat window test's segments, before they are named: [{ kind, steps, seconds, tags }], `seconds` with the base
  * step's once. `split` says whether families with a tag keep apart from those without (TAGS), by tag.
  */
-function chatSegments({ names, needs, est, base, limit, corpusLimit, most, split = new Set() }) {
+function chatSegments({ names, needs, est, base, corpusBase = base, limit, corpusLimit, most, split = new Set() }) {
   const makers = new Set(names.filter((n) => ccCompare.wanted(new Set([n]))));
   const items = familiesOf(names, needs).map((steps) => ({ steps,
     seconds: steps.reduce((t, n) => t + est[n].seconds, 0),
@@ -227,7 +237,7 @@ function chatSegments({ names, needs, est, base, limit, corpusLimit, most, split
   const fits = (seg, it, cap) => !apart(seg, it) && seg.steps.length + it.steps.length <= most && seg.seconds + it.seconds <= cap;
   const fullest = (list, it, cap) => list.reduce((best, s) => (fits(s, it, cap) && (!best || s.seconds > best.seconds) ? s : best), null);
   const put = (seg, it) => { seg.steps.push(...it.steps); seg.seconds += it.seconds; for (const t of it.tags) if (!seg.tags.includes(t)) seg.tags.push(t); };
-  const open = (list, kind, it) => { const seg = { kind, steps: [], seconds: base, tags: [] }; list.push(seg); put(seg, it); };
+  const open = (list, kind, it) => { const seg = { kind, steps: [], seconds: kind === 'corpus' ? corpusBase : base, tags: [] }; list.push(seg); put(seg, it); };
   const corpusSegs = [], chatSegs = [];
   for (const it of longestFirst(items.filter((x) => x.kind === 'maker'))) {
     const seg = fullest(corpusSegs, it, corpusLimit);
@@ -284,18 +294,23 @@ function named(segs, classes, order) {
 
 /* ── the queue ── */
 
-/** The segments `segs` handed out over the slots of `classes`: { slots, end, slowest, slotSeconds, busySeconds, unplaced }. */
+/** The segments `segs`, longest first, handed out over the slots of `classes` as each slot is free: { slots, end, slowest,
+    slotSeconds, busySeconds, unplaced }. */
 function simulate(segs, classes) {
-  const slots = classes.flatMap((c) => Array.from({ length: c.slots }, (_, k) => ({ name: `${c.name}-${k + 1}`, cls: c, free: c.boot, segments: [] })));
-  const unplaced = [];
-  for (const s of segs) {
-    const can = slots.filter((x) => runs(x.cls, s));
-    if (!can.length) { unplaced.push(s.name); continue; }
-    const slot = can.reduce((best, x) => (x.free < best.free ? x : best));
+  const slots = classes.flatMap((c) => Array.from({ length: c.slots }, (_, k) => ({ name: `${c.name}-${k + 1}`, cls: c, free: c.boot, segments: [], done: false })));
+  const left = [...segs];
+  for (;;) {
+    const open = slots.filter((x) => !x.done);
+    if (!left.length || !open.length) break;
+    const slot = open.reduce((best, x) => (x.free < best.free ? x : best));
+    const i = left.findIndex((s) => runs(slot.cls, s));
+    if (i < 0) { slot.done = true; continue; }
+    const [s] = left.splice(i, 1);
     const took = s.seconds * slot.cls.speed + slot.cls.overhead;
     slot.segments.push({ name: s.name, start: Math.round(slot.free * 10) / 10, end: Math.round((slot.free + took) * 10) / 10 });
     slot.free += took;
   }
+  const unplaced = left.map((s) => s.name);
   const used = slots.filter((x) => x.segments.length);
   const out = slots.map((x) => ({ name: x.name, class: x.cls.name, segments: x.segments,
     end: x.segments.length ? x.segments[x.segments.length - 1].end : 0,
@@ -334,10 +349,18 @@ function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT
   const outside = outsideOn(coreTimes.outside, os, coreEst.factors);
   /* Families with a tag keep apart when some class cannot run that tag and another can. */
   const split = new Set(TAGS.filter((t) => classes.some((c) => c.cannot.includes(t)) && classes.some((c) => !c.cannot.includes(t))));
+  /* The time a chat run spends before its first step, by the latest records that say it: a run that makes a corpus, one
+     that does not, and each run of its own option; none when no record says it. */
+  const makers = new Set(Object.keys(chat).filter((n) => ccCompare.wanted(new Set([n]))));
+  const chatOutside = (pick) => outsideOn(Object.fromEntries(SYSTEMS.map((s) => [s, lastOutside(chatTimes.own[s].filter(pick))])), os, chatEst.factors, 0);
+  const making = (r) => Object.keys(r.steps).some((n) => makers.has(n));
+  const before = { chat: chatOutside((r) => r.run === 'steps' && !making(r)), corpus: chatOutside((r) => r.run === 'steps' && making(r)),
+    ...Object.fromEntries(opts.runs.map((x) => [x, chatOutside((r) => r.run === x)])) };
   const base = chatSteps.BASE.reduce((s, n) => s + chatEst.estimates[n].seconds, 0);
   const segs = [
-    ...chatSegments({ names, needs, est: chatEst.estimates, base, limit: opts.limit * 60, corpusLimit: opts.corpusLimit * 60, most: opts.most, split }),
-    ...opts.runs.map((r) => ({ kind: r === 'restricted' ? 'restricted' : 'chat', name: r, run: r, steps: [r], seconds: chatEst.estimates[r].seconds, tags: [] })),
+    ...chatSegments({ names, needs, est: chatEst.estimates, base: base + before.chat.seconds, corpusBase: base + before.corpus.seconds,
+      limit: opts.limit * 60, corpusLimit: opts.corpusLimit * 60, most: opts.most, split }),
+    ...opts.runs.map((r) => ({ kind: r === 'restricted' ? 'restricted' : 'chat', name: r, run: r, steps: [r], seconds: chatEst.estimates[r].seconds + before[r].seconds, tags: [] })),
     ...coreSegments({ how: opts.core, t: coreTable, est: coreEst.estimates, outside: outside.seconds, limit: opts.limit * 60, most: opts.most }),
   ];
   if (opts.look) {
@@ -356,7 +379,7 @@ function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT
     records: { chat: chatTimes.records, core: coreTimes.records, skipped: [...chatTimes.skipped, ...coreTimes.skipped].map((s) => ({ file: s.file, why: s.why })) },
     factors: { chat: factorsOf(chatEst.factors), core: factorsOf(coreEst.factors) },
     segments, queue,
-    estimates: { chat: round(chatEst.estimates), core: round(coreEst.estimates), outside: round({ outside }).outside },
+    estimates: { chat: round(chatEst.estimates), core: round(coreEst.estimates), outside: round({ outside }).outside, chatOutside: round(before) },
     left,
   };
 }
@@ -375,7 +398,7 @@ function text(p) {
   lines.push(`records: chat ${SYSTEMS.map((s) => `${s} ${p.records.chat[s]}`).join(', ')}; core ${SYSTEMS.map((s) => `${s} ${p.records.core[s]}`).join(', ')}`
     + `${p.records.skipped.length ? `; not read: ${p.records.skipped.length}` : ''}`);
   for (const [k, f] of Object.entries(p.factors.chat)) lines.push(`  factor ${k}: ${f.value} (${f.from === 'records' ? `median of ${f.steps} steps` : 'default'})`);
-  lines.push(`step times: chat ${said(count(p.estimates.chat))}; core ${said(count(p.estimates.core))}; outside a core run ${Math.round(p.estimates.outside.seconds)} s (${p.estimates.outside.from})`);
+  lines.push(`step times: chat ${said(count(p.estimates.chat))}; core ${said(count(p.estimates.core))}; outside a core run ${Math.round(p.estimates.outside.seconds)} s (${p.estimates.outside.from}); before the first step of a chat run ${Object.entries(p.estimates.chatOutside).map(([k, v]) => `${k} ${Math.round(v.seconds)} s (${v.from})`).join(', ')}`);
   if (p.left.length) lines.push(`left out: ${p.left.map((l) => l.step).join(', ')}`);
   lines.push('segments:');
   for (const s of p.segments) {

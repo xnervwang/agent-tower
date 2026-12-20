@@ -414,13 +414,14 @@ const CLOCK = shards.clock();
 /* The run with an option of its own, or '' for the run of the steps in lib/steps.js NEEDS. */
 const runName = () => (RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '');
 const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
-/* Writes the step times so far to <out>/step-times.json, once some step has one. */
+/* Writes the step times so far to <out>/step-times.json, once some step has one, with the time before the first step:
+   fetching VS Code, making a corpus, installing the package, opening the window. */
 const saveTimes = () => {
   const steps = CLOCK.steps();
   if (!Object.keys(steps).length) return;
   try {
     fs.mkdirSync(OUT, { recursive: true });
-    fs.writeFileSync(path.join(OUT, shards.RECORD), `${JSON.stringify(shards.record({ steps, run: runName(), vscode: RESULT.vscode }), null, 1)}\n`);
+    fs.writeFileSync(path.join(OUT, shards.RECORD), `${JSON.stringify(shards.record({ steps, run: runName(), vscode: RESULT.vscode, outside: CLOCK.outside() }), null, 1)}\n`);
   } catch (e) { console.log(`  note  the step times were not written: ${e.message}`); }
 };
 

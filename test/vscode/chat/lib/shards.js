@@ -30,9 +30,10 @@ const STATIC = ['^cx-[a-f]', '^cx-[g-q]', '^cx-[r-z]', '^claude-[a-c]', '^claude
 /* Folders of a results folder that hold no record of the run's own steps. */
 const SKIP = new Set(['rerun', 'node_modules', '.git', 'shots', 'failures', 'vscode-logs', 'xdg']);
 
-/** A record of the times in `steps` (seconds by step name), as run.js writes it. */
-function record({ steps, platform = process.platform, arch = process.arch, run = '', vscode = '', at = new Date().toISOString() }) {
-  return common.record({ kind: KIND, steps, platform, arch, run, vscode, at });
+/** A record of the times in `steps` (seconds by step name), as run.js writes it; with `outside`, the seconds of the run
+    that no step had, after its fields. */
+function record({ steps, platform = process.platform, arch = process.arch, run = '', vscode = '', at = new Date().toISOString(), outside }) {
+  return common.record({ kind: KIND, steps, platform, arch, run, vscode, at, more: typeof outside === 'number' ? { outside } : {} });
 }
 
 /** The step times of the records at `paths` (files, or folders to search): { steps, records, skipped }, `records`
