@@ -33,17 +33,18 @@
  * In the side bar's first moment of each conversation, and from the first frame a page shows rows in where it is
  * shown again (tab, here, reload, winreload, switch, back), the page never shows its message box without the box's row
  * of buttons. In a window's reload the opening block shows in one tab only, the one that gets the conversation's page,
- * not first in the restored tab and then in another (lib/flicker-watch.js openings()), and the Claude Code page shows
- * its conversation's rows again, as many messages sent and the same last reply as before. The parts inside rows built
- * again with the same words are counted and noted, not checked. The frames, each moment's record and its judgement,
- * and the frames
- * around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
+ * not first in the restored tab and then in another (lib/flicker-watch.js openings()), and the Claude Code and Codex
+ * pages show their conversation's rows again, as many messages sent and the same last reply as before. The parts inside
+ * rows built again with the same words are counted and noted, not checked. The frames, each moment's record and its
+ * judgement, and the frames around each thing it found are kept in <out>/reply-flicker/<page>/<moment>/:
  *   claude-reply-flicker     a Claude Code page on the stand-in claude program (its turn helper/stand-in-turns/
  *                            claude-page-steady.js), which keeps the conversation's transcript as Claude Code does, so
  *                            that the window's reload brings the conversation back and `here` finds its Recent
  *                            sessions row
  *   cx-reply-flicker         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turns driven
- *                            by lib/cx-composer-steady.js
+ *                            by lib/cx-composer-steady.js, which keeps the conversation's turns as Codex keeps its
+ *                            rollout (FAKE_CODEX_KEEP), so that the app-server the window's reload starts gives the
+ *                            conversation back with them
  *   opencode-reply-flicker   an OpenCode page on the fake backend, its turns played from a script
  *   side-reply-flicker       an OpenCode, a Claude Code and a Codex page in the secondary side bar
  * Every tab and setting the step opens or changes goes back as it was, and the secondary side bar is left shown or
@@ -211,7 +212,8 @@ async function windowReload(t, S, label, d) {
   verdict(t.check, label, 'winreload', m);
   oneOpening(t, label, 'winreload', id, m);
   if (d.rows) {
-    /* What was kept of the conversation (a Claude Code one's transcript) is all the reloaded window has to draw it from. */
+    /* What was kept of the conversation (a Claude Code one's transcript, the turns a Codex one's app-server keeps) is all
+       the reloaded window has to draw it from. */
     const same = (x) => !!x && !!rows && x.sent === rows.sent && x.last === rows.last;
     const after = (await t.until(async () => { const x = await d.rows(); return same(x) ? x : null; }, 15000, 500)) || await d.rows();
     t.check(!!rows && rows.sent > 0 && same(after), `${label}, winreload: the page shows the conversation's rows again, as many messages sent (${rows ? rows.sent : '?'}) and the same last reply (${rows ? rows.last : '?'}) as before the reload`,
@@ -225,9 +227,10 @@ const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) =>
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
 }, test).catch(() => null), ms).then((x) => !!x);
-/* What the log of page `f` shows of a conversation on the stand-in's turn helper/stand-in-turns/claude-page-steady.js:
-   the messages sent in it and the last word that ends one of its replies (its wordOf()), or null. */
-const claudeRows = (f) => (f ? f.evaluate(() => {
+/* What the log of page `f` shows of a conversation whose replies each end with a word done-<id>., as those of the Claude
+   Code stand-in's turn helper/stand-in-turns/claude-page-steady.js (its wordOf()) and of the Codex stand-in's turns of
+   lib/cx-composer-steady.js do: the messages sent in it and the last such word, or null. */
+const pageRows = (f) => (f ? f.evaluate(() => {
   const log = document.getElementById('log');
   if (!log) return null;
   const ends = log.textContent.match(/done-[a-z0-9]+\./g) || [];
@@ -442,7 +445,7 @@ async function runClaude(t) {
       shot: () => t.shot('reply-flicker-claude-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
-    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id, rows: () => claudeRows(c.f) });
+    if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id, rows: () => pageRows(c.f) });
     other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', CLAUDE_ROW);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
@@ -497,7 +500,8 @@ async function runCodex(t) {
   };
   const endTurn = async () => { say('end'); if (!(await statusIs(until, () => f, 'idle', 30000))) throw new Error('the turn did not end'); };
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE], env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CX_CHANNEL, program: process.execPath, args: [CX_FAKE],
+      env: { FAKE_CODEX_EXTRA: CX_TURNS, FAKE_CODEX_STEADY: ctl, FAKE_CODEX_KEEP: path.join(dir, 'threads.json') } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     if (!check(!!(await find()), `${label}: a Codex page opens through the stand-in channel`)) return;
@@ -535,7 +539,7 @@ async function runCodex(t) {
     if (t.reload) {
       /* The tab's own id, which its resource carries; the page may name the conversation by its thread's. */
       const tab = (await chatTabs(call)).find((x) => x.active) || {};
-      await windowReload(t, S, label, { f: () => f, again: () => find(true), id: () => tab.id || id });
+      await windowReload(t, S, label, { f: () => f, again: () => find(true), id: () => tab.id || id, rows: () => pageRows(f) });
     }
   } finally {
     await S.finish().catch(() => {});
