@@ -9,18 +9,27 @@
  * every minute; on macOS the LaunchAgent (launchd.js), at login and every minute, which names itself with the first
  * argument "launchd". Windows has a launcher of its own (launcher-win.js). Each run:
  *
+ * run/<host> is this machine's folder as dirs.js hostName() names it now, from uname -n. A Mac's name follows the
+ * network it is on (the name a router's DHCP gives it), so the folder of the name it has now may be one no window has
+ * used yet, with no build.json in it. For that, bin/run-folder (install(), noteRun()) notes the name the folder had when
+ * the entry was last made from a folder holding a build.json; while it is another name, run/<that name> is "the old
+ * folder" below. Each run:
+ *
  *   1. Leaves when a host runs, judged from what the host writes and with no Node started: the process named in
  *      run/<host>/host.lock/instance.json (a host taking the lock) or in an instance's state.json (state.js) is alive,
  *      runs a main.js of src/agent-host, and began no later than a minute after the time written beside it, so that
  *      a process that got the same id later does not count. On Linux the command line and start come from /proc;
- *      elsewhere (macOS) from ps, whose etime column (POSIX) gives the time since the process began.
+ *      elsewhere (macOS) from ps, whose etime column (POSIX) gives the time since the process began. The same goes for
+ *      the old folder, where a host started before the machine was renamed runs on and runs its tasks.
  *   2. Removes its own entry, then itself, when no editor keeps a copy of Agent Tower in its extensions folder (read as
  *      chat/src/shared/installed-copies.js reads them: the editors' folders under HOME, VSCODE_EXTENSIONS, and the
- *      folders the windows ran from, which reconcile() lists in bin/extension-dirs), or when neither the host's copy
- *      nor a Node is left: Agent Tower was uninstalled and its uninstall hook did not run. The entry is its crontab
- *      lines (those ending in its id), or with "launchd" its LaunchAgent's file, after which it unloads the agent, the
- *      last thing it does, as that ends the job it runs in. It goes before the stop check below, so that a host the
- *      user stopped does not keep the entry forever.
+ *      folders the windows ran from, which reconcile() lists in bin/extension-dirs): Agent Tower was uninstalled and
+ *      its uninstall hook did not run. That alone says so: a host's copy or a Node it cannot find is a problem it logs
+ *      (step 4), which the next window to open puts right, and the log is where that window tells the user of it. The
+ *      entry is its crontab lines (those ending in its id), or with "launchd" its LaunchAgent's file, after which it
+ *      unloads the agent, the last thing it does, as that ends the job it runs in. bin/extension-dirs, bin/run-folder
+ *      and the Node noted in run/<host> and in the old folder go with it. It goes before the stop check below, so that
+ *      a host the user stopped does not keep the entry forever.
  *   3. Leaves when run/<host>/stopped.json is there: the user stopped the host (stopped.js).
  *   4. Starts the host as launch.js does: the main.js of run/<host>/build.json (handoff.js) with the Node copied under
  *      a runtime folder (node.js, its index.json; run/<host>/runtime, else <base>/runtime, where builds that kept one
@@ -28,7 +37,10 @@
  *      (noteNode(): the one on the window's PATH, which cron's and launchd's PATH may not hold, or VS Code's program run
  *      with ELECTRON_RUN_AS_NODE=1), else a Node of 20 or later on PATH, with --home <base>, its output appended to
  *      run/<host>/host.log, in a session of its own (setsid, else nohup: macOS has no setsid, and the LaunchAgent
- *      leaves the host running when the launcher exits), from <base>.
+ *      leaves the host running when the launcher exits), from <base>. While run/<host> has no build.json, the build is
+ *      that of the old folder, and a stopped.json there holds as well; the runtime copy and the noted Node of the old
+ *      folder are looked for after those of run/<host>. The host so started keeps its files under run/<host> all the
+ *      same, as it names its folder itself (dirs.js), and the windows look for it there.
  *
  * What it does is written to run/<host>/launcher.log, which the windows read; one line per start, and one per problem
  * when it is not the problem of the line before, so that a problem that lasts takes one line:
@@ -36,9 +48,9 @@
  *   <UTC time, 2026-12-20T09:03:00Z> TAB <word> TAB <detail>
  *
  * the words being started (detail: pid=<n> via=<boot|minute> main=<file> node=<file>), no-build (no build.json, or no
- * main in it), no-copy (its main.js is not there), no-node, removed (the lines and the launcher went: Agent Tower is not
- * installed), remove-failed (the crontab said no, with what it said) and start-failed. Past 64 KiB the log is moved to
- * launcher.log.1.
+ * main in it), no-copy (its main.js is not there), no-node, nothing-to-start (neither the host's copy nor a Node is
+ * there), removed (the lines and the launcher went: Agent Tower is not installed), remove-failed (the crontab said no,
+ * with what it said) and start-failed. Past 64 KiB the log is moved to launcher.log.1.
  *
  * It is written by autostart.js reconcile() whenever an entry is wanted, before the entry that runs it, and removed once
  * that is gone. reconcile() runs when the host and each window start, so a new build replaces the launcher the first
@@ -66,11 +78,15 @@ const DIRS_FILE = 'extension-dirs';
 const LOG = 'launcher.log';
 
 const NODE_FILE = 'host-node';
+const RUN_FILE = 'run-folder';
+/* A folder name under run/ as dirs.js hostName() makes it. */
+const RUN_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
 /* The launcher of the system `platform`: the sh script, or on Windows launcher-win.js's, with start-host.json beside it. */
 const pathOf = (d, platform = process.platform) => path.join(d.base, 'bin', platform === 'win32' ? win.NAME : NAME);
 const configFileOf = (d) => path.join(d.base, 'bin', win.CONFIG);
 const dirsFileOf = (d) => path.join(d.base, 'bin', DIRS_FILE);
+const runFileOf = (d) => path.join(d.base, 'bin', RUN_FILE);
 const nodeFileOf = (d) => path.join(d.run, NODE_FILE);
 const logOf = (d) => path.join(d.run, LOG);
 
@@ -128,6 +144,20 @@ name=$(printf '%s\n' "$name" | LC_ALL=C sed 's/[^A-Za-z0-9_-]/_/g' | cut -c1-64)
 [ -n "$name" ] || name=localhost
 run=$base/run/$name
 log=$run/launcher.log
+
+# The folder under run/ of the name this machine had when its entry was last made (bin/run-folder, launcher.js
+# noteRun), while that is another name: a Mac's name follows the network it is on, so the folder of its name now may
+# hold no build to start yet, and a host started before the change runs on in the old one.
+was=
+if [ -r "$bin/run-folder" ]; then
+  while IFS= read -r l || [ -n "$l" ]; do
+    case $l in name=*) was=\${l#name=} ;; esac
+  done < "$bin/run-folder"
+fi
+case $was in ''|*[!A-Za-z0-9_-]*) was= ;; esac
+if [ \${#was} -gt 64 ] || [ "$was" = "$name" ]; then was=; fi
+old=
+[ -z "$was" ] || old=$base/run/$was
 
 say() {
   mkdir -p "$run" 2>/dev/null || return 0
@@ -226,13 +256,14 @@ alive() {
   kill -0 "$a_pid" 2>/dev/null
 }
 
-# Whether a host runs: one taking the lock, or one whose state file names a live process.
+# Whether a host runs in the folder $1 under run/: one taking the lock, or one whose state file names a live process.
 host_runs() {
-  if [ -r "$run/host.lock/instance.json" ]; then
-    j=$(cat "$run/host.lock/instance.json" 2>/dev/null)
+  h_dir=$1
+  if [ -r "$h_dir/host.lock/instance.json" ]; then
+    j=$(cat "$h_dir/host.lock/instance.json" 2>/dev/null)
     if alive "$(num pid "$j")" "$(num at "$j")"; then return 0; fi
   fi
-  for f in "$run"/instances/*/state.json; do
+  for f in "$h_dir"/instances/*/state.json; do
     [ -r "$f" ] || continue
     j=
     IFS= read -r j < "$f" || [ -n "$j" ] || continue
@@ -350,7 +381,8 @@ forget() {
     if [ -n "$why" ]; then tell remove-failed "$why: the crontab is left alone"; return 1; fi
     forget_crontab || return 1
   fi
-  rm -f "$bin/extension-dirs" "$run/host-node" "$0"
+  rm -f "$bin/extension-dirs" "$bin/run-folder" "$run/host-node" "$0"
+  [ -z "$old" ] || rm -f "$old/host-node"
   say removed "$1"
   # Unloading the agent ends the job this launcher runs in, so it comes last; a login no longer loads it either way.
   if [ -z "$AGENT_TOWER_AUTOSTART_TABLE" ] && [ "$via" = launchd ]; then
@@ -381,21 +413,23 @@ runtime_in() {
   [ -n "$node" ]
 }
 
-# This machine's runtime folder, else the one beside run/ that builds before it kept.
+# This machine's runtime folder, that of the old folder, else the one beside run/ that builds before it kept.
 runtime_node() {
-  runtime_in "$run/runtime" || runtime_in "$base/runtime"
+  runtime_in "$run/runtime" && return 0
+  if [ -n "$old" ] && runtime_in "$old/runtime"; then return 0; fi
+  runtime_in "$base/runtime"
 }
 
-# The Node a window or host of Agent Tower noted for this machine in run/<host>/host-node (launcher.js noteNode), as
+# The Node a window or host of Agent Tower noted for this machine in the host-node file $1 (launcher.js noteNode), as
 # launch.js would start the host where there is no copy under runtime/: one on the window's PATH, which the launcher's
 # may not have (launchd's has no Homebrew folder), or VS Code's own program run as Node.
 noted_node() {
-  [ -r "$run/host-node" ] || return 1
+  [ -r "$1" ] || return 1
   n_cmd=
   n_el=
   while IFS= read -r l || [ -n "$l" ]; do
     case $l in command=/*) n_cmd=\${l#command=} ;; electron=1) n_el=1 ;; esac
-  done < "$run/host-node"
+  done < "$1"
   [ -n "$n_cmd" ] && [ -f "$n_cmd" ] && [ -x "$n_cmd" ] || return 1
   node=$n_cmd
   electron=$n_el
@@ -417,8 +451,12 @@ path_node() {
   return 1
 }
 
-if host_runs; then exit 0; fi
+if host_runs "$run"; then exit 0; fi
+# A host that began before the machine was renamed runs on in the old folder, and runs the tasks.
+if [ -n "$old" ] && host_runs "$old"; then exit 0; fi
 
+# Only an Agent Tower no editor keeps is gone: a build or a Node not found below is a problem to log, which a window
+# that opens puts right.
 if ! kept; then
   forget "no editor keeps a copy of Agent Tower"
   exit 0
@@ -426,23 +464,29 @@ fi
 
 if [ -e "$run/stopped.json" ]; then exit 0; fi
 
+# Where the host's copy is taken from: this machine's folder, or while that has no build.json the old folder, whose
+# stop holds as well until a window uses the host again. A Node is looked for in the old folder after this one.
+src=$run
+if [ -n "$old" ] && [ ! -e "$run/build.json" ] && [ -e "$old/build.json" ]; then src=$old; fi
+if [ "$src" != "$run" ] && [ -e "$src/stopped.json" ]; then exit 0; fi
+
 main=
-if [ -r "$run/build.json" ]; then
-  j=$(cat "$run/build.json" 2>/dev/null)
+if [ -r "$src/build.json" ]; then
+  j=$(cat "$src/build.json" 2>/dev/null)
   case $j in *'"main":"'*) main=\${j#*'"main":"'}; main=\${main%%'"'*} ;; esac
 fi
 case $main in *\\*) main= ;; esac
 copy=
 case $main in /*/src/agent-host/main.js) if [ -f "$main" ]; then copy=$main; fi ;; esac
-runtime_node || noted_node || path_node || node=
+runtime_node || noted_node "$run/host-node" || { [ -n "$old" ] && noted_node "$old/host-node"; } || path_node || node=
+runtimes="$run/runtime"
+noted="$run/host-node"
+if [ -n "$old" ]; then runtimes="$run/runtime, $old/runtime"; noted="$run/host-node or $old/host-node"; fi
 
-if [ -z "$copy" ] && [ -z "$node" ]; then
-  forget "neither the host's copy nor a Node is left"
-  exit 0
-fi
-if [ -z "$main" ]; then tell no-build "$run/build.json names no host to start"; exit 0; fi
+if [ -z "$copy" ] && [ -z "$node" ]; then tell nothing-to-start "neither the host's copy nor a Node is left in $src"; exit 0; fi
+if [ -z "$main" ]; then tell no-build "$src/build.json names no host to start"; exit 0; fi
 if [ -z "$copy" ]; then tell no-copy "$main is not there"; exit 0; fi
-if [ -z "$node" ]; then tell no-node "no Node under $run/runtime or $base/runtime, none noted in $run/host-node, nor a Node 20 or later on PATH"; exit 0; fi
+if [ -z "$node" ]; then tell no-node "no Node under $runtimes or $base/runtime, none noted in $noted, nor a Node 20 or later on PATH"; exit 0; fi
 
 mkdir -p "$run" 2>/dev/null
 cd "$base" 2>/dev/null || cd /
@@ -517,11 +561,36 @@ const writeIfOther = (file, text, mode) => {
   return true;
 };
 
+/* The name of a folder under run/ that bin/run-folder notes (noteRun), '' for none. */
+function notedRun(d) {
+  let text = '';
+  try { text = fs.readFileSync(runFileOf(d), 'utf8'); } catch (_) { return ''; }
+  let name = '';
+  for (const line of text.split('\n')) if (line.startsWith('name=')) name = line.slice(5);
+  return RUN_NAME.test(name) ? name : '';
+}
+
+/*
+ * Notes in bin/run-folder the name of this machine's folder under run/ (d.run) while a build.json is in it, which the
+ * launcher goes back to while the folder of the machine's name then has none: a Mac's name, which uname -n and
+ * dirs.js hostName() give, changes with the network it is on, and the folder of a new name holds no build until a
+ * window claims one there. A folder with no build.json, such as that of a host the launcher started under a new name,
+ * leaves the name noted before. The name, not the path, is noted: the launcher takes <base> from its own path, so that
+ * two windows naming one folder by two paths note the same. Returns whether the file changed.
+ */
+function noteRun(d) {
+  const name = path.basename(d.run);
+  if (path.dirname(d.run) !== path.join(d.base, 'run') || !RUN_NAME.test(name)) return false;
+  if (!fs.existsSync(path.join(d.run, 'build.json'))) return false;
+  return writeIfOther(runFileOf(d), `# agent-tower run folder format=1\nname=${name}\n`);
+}
+
 /*
  * Writes the launcher of the system `platform` for the folders `d` (dirs.js) unless it is there already, or one of a
  * later format is; on Windows with start-host.json beside it (launcher-win.js configOf(), for the user's profile folder
- * `home`). `extensionDirs` are extensions folders a window ran from, added to bin/extension-dirs; `node` is the Node to
- * note in run/<host>/host-node (noteNode). Returns { file, changed, newer }; throws when it cannot be written.
+ * `home`), which names run/<host> itself. `extensionDirs` are extensions folders a window ran from, added to
+ * bin/extension-dirs; `node` is the Node to note in run/<host>/host-node (noteNode); elsewhere bin/run-folder notes
+ * the name of run/<host> (noteRun). Returns { file, changed, newer }; throws when it cannot be written.
  */
 function install(d, { extensionDirs = [], text, node = null, platform = process.platform, home = os.homedir() } = {}) {
   const file = pathOf(d, platform);
@@ -535,6 +604,7 @@ function install(d, { extensionDirs = [], text, node = null, platform = process.
   if (had !== want) { writeAtomic(file, want, 0o700); changed = true; }
   if (noteDirs(d, extensionDirs)) changed = true;
   if (noteNode(d, node)) changed = true;
+  if (platform !== 'win32' && noteRun(d)) changed = true;
   return { file, changed, newer: false };
 }
 
@@ -563,15 +633,19 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
   return false;
 }
 
-/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs and
-   run/<host>/host-node, and bin/ when nothing else is in it; returns whether anything went. */
+/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs,
+   run/<host>/host-node, bin/run-folder and the host-node of the folder it names, and bin/ when nothing else is in it;
+   returns whether anything went. */
 function remove(d, platform = process.platform) {
   let changed = false;
-  for (const f of [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : []), dirsFileOf(d), nodeFileOf(d)]) {
+  const was = notedRun(d);
+  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : []), dirsFileOf(d), nodeFileOf(d), runFileOf(d)];
+  if (was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
+  for (const f of files) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
   }
   try { fs.rmdirSync(path.dirname(pathOf(d))); } catch (_) { /* not empty, or not there */ }
   return changed;
 }
 
-module.exports = { script, install, remove, kept, newerThere, formatOf, noteNode, nodeText, pathOf, configFileOf, dirsFileOf, nodeFileOf, logOf, extensionId, FORMAT, NAME };
+module.exports = { script, install, remove, kept, newerThere, formatOf, noteNode, nodeText, noteRun, notedRun, pathOf, configFileOf, dirsFileOf, runFileOf, nodeFileOf, logOf, extensionId, FORMAT, NAME };

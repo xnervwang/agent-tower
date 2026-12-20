@@ -272,14 +272,83 @@ echo "the host says hello"
     })();
     eq(env, [true, ['started']], 'as does one in VSCODE_EXTENSIONS');
     const bare = await removal('launcher-nothing-left', () => {}, { copy: false, runtime: false });
-    eq([bare.table, bare.there, logged(bare.w)[0].slice(1)], [user, false, ['removed', 'neither the host\'s copy nor a Node is left']],
-      'neither the host\'s copy nor a Node left: the launcher removes its lines and itself too');
+    launch(bare.w);
+    if (!noLocalNode) note('the launcher with neither a copy nor a Node is checked where /usr/local/bin has no node');
+    else {
+      eq([bare.table === user, bare.there, logged(bare.w).map((l) => l.slice(1))], [false, true, [['nothing-to-start', `neither the host's copy nor a Node is left in ${bare.w.d.run}`]]],
+        'neither the host\'s copy nor a Node left while an editor keeps Agent Tower: the launcher keeps its lines and itself, and logs it once for the window to tell');
+    }
     const stopped = await removal('launcher-uninstalled-stopped', (w) => fs.writeFileSync(w.d.stopped, '{"at":1}\n'), { extension: false });
     eq([stopped.there, stopped.words], [false, ['removed']], 'a stopped host does not keep the lines of an uninstalled Agent Tower');
-    const renamed = await removal('launcher-renamed-uninstalled', () => {}, { extension: false, launch: { path: toolsNamed('renamed-box') } });
+    const renamed = await removal('launcher-renamed-uninstalled', (w) => {
+      L.install(w.d, { node: { command: '/nowhere/node', env: {} } });
+      fs.mkdirSync(path.join(w.base, 'run', 'renamed-box'), { recursive: true });
+      fs.writeFileSync(path.join(w.base, 'run', 'renamed-box', 'host-node'), L.nodeText({ command: '/nowhere/other', env: {} }));
+    }, { extension: false, launch: { path: toolsNamed('renamed-box') } });
     const renamedLog = path.join(renamed.w.base, 'run', 'renamed-box', 'launcher.log');
-    eq([renamed.table, renamed.there, fs.readFileSync(renamedLog, 'utf8').split('\t').slice(1)], [user, false, ['removed', 'no editor keeps a copy of Agent Tower\n']],
-      'with the machine renamed and no copy of Agent Tower left, the launcher still removes its lines and itself, and logs it under the new name');
+    eq([renamed.table, renamed.there, fs.readFileSync(renamedLog, 'utf8').split('\t').slice(1), fs.existsSync(L.nodeFileOf(renamed.w.d)),
+      fs.existsSync(path.join(renamed.w.base, 'run', 'renamed-box', 'host-node')), fs.existsSync(L.runFileOf(renamed.w.d))],
+    [user, false, ['removed', 'no editor keeps a copy of Agent Tower\n'], false, false, false],
+    'with the machine renamed and no copy of Agent Tower left, the launcher still removes its lines and itself, logs it under the new name, and removes the Node noted under either name and the note of the old one');
+  }
+
+  {
+    /* The machine's name changed since its entry was made: uname -n names a folder under run/ that no window has used,
+       with no build.json. The entry noted the old one (bin/run-folder). */
+    const NEW = 'renamed-box';
+    const renamed = (name, setUp = () => {}, o = {}) => {
+      const w = world(name, o);
+      fs.writeFileSync(w.table, C.withLines(user, w.id, w.lines));
+      L.install(w.d);
+      setUp(w);
+      const r = launch(w, { path: toolsNamed(NEW) });
+      const now = path.join(w.base, 'run', NEW);
+      const log = (() => { try { return fs.readFileSync(path.join(now, 'launcher.log'), 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(1)); } catch (_) { return []; } })();
+      return { w, r, now, log, table: fs.readFileSync(w.table, 'utf8'), there: fs.existsSync(w.launcher) };
+    };
+    const a = renamed('launcher-renamed-start');
+    const rec = await recorded(a.w);
+    for (let t = 0; t < 2000 && !fs.existsSync(path.join(a.now, 'host.log')); t += 50) await wait(50);
+    eq([fs.readFileSync(L.runFileOf(a.w.d), 'utf8'), a.table.includes(a.w.lines[1]), a.there, rec && rec.slice(1, 4), rec && rec.slice(-1), a.log.map((l) => l[0]), fs.existsSync(path.join(a.now, 'host.log'))],
+      [`# agent-tower run folder format=1\nname=${dirsOf.hostName()}\n`, true, true, [`arg=${a.w.main}`, 'arg=--home', `arg=${a.w.base}`], [`node=${a.w.node}`], ['started'], true],
+      'renamed: with no build.json under the new name, the launcher starts the copy and the Node copied under the folder the entry noted, keeps its lines, and logs the start and the host\'s output under the new name');
+    const none = renamed('launcher-renamed-no-note', (w) => fs.unlinkSync(L.runFileOf(w.d)));
+    eq([none.there, none.table.includes(none.w.lines[1]), none.log.map((l) => l[0]), !!(await recorded(none.w, 0))], [true, true, [noLocalNode ? 'nothing-to-start' : 'no-build'], false],
+      'with no folder noted, no other machine\'s folder is looked in: nothing starts, and the entry stays');
+    const own = renamed('launcher-renamed-own-build', (w) => {
+      const main = path.join(w.base, 'run', NEW, 'host', '2.1.0-fedcba987654', 'src', 'agent-host', 'main.js');
+      fs.mkdirSync(path.dirname(main), { recursive: true });
+      fs.writeFileSync(main, '// the copy a window of the new name claimed\n');
+      fs.writeFileSync(path.join(w.base, 'run', NEW, 'build.json'), JSON.stringify({ build: 'fedcba987654', main }));
+    });
+    const ownRec = await recorded(own.w);
+    eq([ownRec && ownRec[1], ownRec && ownRec.slice(-1)], [`arg=${path.join(own.w.base, 'run', NEW, 'host', '2.1.0-fedcba987654', 'src', 'agent-host', 'main.js')}`, [`node=${own.w.node}`]],
+      'once a window has claimed a build under the new name, that one starts, with the Node of the folder noted found after this one\'s');
+    const stopped = renamed('launcher-renamed-stopped', (w) => fs.writeFileSync(w.d.stopped, '{"at":1}\n'));
+    eq([stopped.log, !!(await recorded(stopped.w, 0)), stopped.there], [[], false, true], 'a stop the user made under the old name holds: nothing starts');
+    const host = tmp('launcher-renamed-host-process');
+    const main = path.join(host, 'host', 'src', 'agent-host', 'main.js');
+    fs.mkdirSync(path.dirname(main), { recursive: true });
+    fs.writeFileSync(main, 'setTimeout(() => {}, 60000);\n');
+    const live = cp.spawn(process.execPath, [main], { stdio: 'ignore' });
+    try {
+      await wait(200);
+      const running = renamed('launcher-renamed-host-runs', (w) => hosting(w, live.pid, Date.now()));
+      eq([running.log, !!(await recorded(running.w, 0))], [[], false], 'a host started before the rename runs on in the old folder: nothing starts and nothing is logged');
+    } finally {
+      live.kill('SIGKILL');
+    }
+  }
+
+  {
+    /* What the window tells of it (src/scheduled-tasks/summary.js). */
+    const S = require(path.join(root, 'src', 'scheduled-tasks', 'summary.js'));
+    const file = path.join(tmp('launcher-summary'), 'launcher.log');
+    fs.writeFileSync(file, '2026-12-20T18:59:12Z\tnothing-to-start\tneither the host\'s copy nor a Node is left in /h/.agent-tower/run/box\n');
+    const news = S.launcherNews(file, 0);
+    eq([news.problems.map((p) => p.word), S.launcherText(news, 'darwin')], [['nothing-to-start'],
+      'While VS Code was closed, the launcher that starts the background host found neither a build of Agent Tower nor a Node to start it with (neither the host\'s copy nor a Node is left in /h/.agent-tower/run/box), so scheduled tasks may not have run.'],
+    'the window\'s summary counts nothing-to-start as a problem and says it');
   }
 
   {
