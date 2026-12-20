@@ -22,11 +22,17 @@
 const { kit, sentIn } = require('./t1-menu');
 const { BOX } = require('../helper/stand-in-turns/claude-call-box');
 const path = require('path');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 const NARROW = 180;
 const EDITOR = '#workbench\\.parts\\.editor';
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the three rows' boxes, heads and words, and the values the page resolves its variables to. Null until
    all three rows are drawn and the turn has ended. */
@@ -93,6 +99,7 @@ function narrow(w) {
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -120,7 +127,7 @@ async function run(t) {
       for (const [what, r] of [['the MCP call\'s box', v.mcp], ['the problems\' box', v.diag]]) {
         check(r.edge.top > 0 && near(r.edge.top, v.shell.edge.top) && near(r.edge.left, r.edge.top) && r.edge.style === 'solid' && same(r.edge.color, v.well),
           `${kind}: ${what} has the shell box's solid edge, as wide and in its colour (--cc-well-border)`, { edge: r.edge, shell: v.shell.edge, well: v.well });
-        check(r.body.top - r.head.bottom >= -0.5 && r.body.top - r.head.bottom <= v.em, `${kind}: ${what} starts clear under its row, less than a line under it`, { head: r.head, body: r.body, em: v.em });
+        check(r.body.top - r.head.bottom >= -tol(0.5) && r.body.top - r.head.bottom <= v.em, `${kind}: ${what} starts clear under its row, less than a line under it`, { head: r.head, body: r.body, em: v.em });
         check(!!r.out && r.out.line === 0, `${kind}: no line runs across the top of ${what} over its result`, r.out);
       }
       check(near(gaps[0], gaps[1], 1), `${kind}: the MCP call's box and the problems' box are as far under their rows as each other`, gaps);
@@ -129,12 +136,12 @@ async function run(t) {
       check(!!m.label && m.label.rect.width <= 1 && m.label.clip === 'inset(50%)' && m.label.text === 'OUT', `${kind}: the MCP call's result shows no OUT column, OUT still there to be read out`, m.label);
       check(m.pre.family === v.pageFont && m.pre.size >= v.em * 0.85 && m.pre.size <= v.em * 1.15 && m.pre.line >= m.pre.size * 1.15 && m.pre.line <= m.pre.size * 2 && m.pre.fill[3] === 0,
         `${kind}: the result is in the page's font at about the text's size on even lines, with no fill`, { pre: m.pre, pageFont: v.pageFont, em: v.em });
-      check(m.textLeft - m.body.left > 0.5 && m.textLeft - m.body.left <= 2 * v.em && m.out.rect.left >= m.body.left - 0.5 && m.out.rect.right <= m.body.right + 0.5,
+      check(m.textLeft - m.body.left > 0.5 && m.textLeft - m.body.left <= 2 * v.em && m.out.rect.left >= m.body.left - tol(0.5) && m.out.rect.right <= m.body.right + tol(0.5),
         `${kind}: the result is set in from the box's edge, by less than two letters, and inside the box`, { out: m.out, textLeft: m.textLeft, box: m.body, em: v.em });
       check(m.pre.text.includes('rate: 0.07'), `${kind}: the result is the tool's`, m.pre.text);
       check(Number(m.weight) >= 400 && Number(m.weight) <= 600, `${kind}: the MCP tool's words are in a regular or medium weight, not bold`, m.weight);
       if (check(!!m.req, `${kind}: the MCP row shows Request`, m.req)) {
-        check(m.req.size >= v.em * 0.75 && m.req.size <= v.em + 0.05 && !m.req.cut && m.req.rect.right <= m.head.right + 0.5, `${kind}: Request is no larger than the text, whole, inside its row`, { req: m.req, em: v.em, head: m.head });
+        check(m.req.size >= v.em * 0.75 && m.req.size <= v.em + 0.05 && !m.req.cut && m.req.rect.right <= m.head.right + tol(0.5), `${kind}: Request is no larger than the text, whole, inside its row`, { req: m.req, em: v.em, head: m.head });
         check(kind === 'high-contrast' ? /underline/.test(m.req.deco) : !/underline/.test(m.req.deco), `${kind}: Request is underlined ${kind === 'high-contrast' ? '' : 'only '}in high contrast`, m.req);
       }
       if (kind === 'dark') {

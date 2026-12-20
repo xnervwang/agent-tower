@@ -35,10 +35,12 @@ const SP = require('./screen-px');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-running-rows] Sleep and count.';
 const THEMES = [['dark', 'Dark 2026', 'vscode-dark'], ['light', 'Light 2026', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']];
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+const near = (a, b) => SP.near(a, b, PX);
 /* The size of a screen pixel in page pixels. When the window is zoomed out, edges and rings are drawn on whole screen
    pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 /* In the page: the background command's row, the subagent's call row and the task's end, and the page's variables as
    they resolve there. */
@@ -167,8 +169,8 @@ async function run(t) {
       const b = r.bash, a = r.agent;
       // RR1. The Running pill at the right end of the command's row, in the outcome pill's inks.
       const fill = tag === 'light' ? b.strongFill : tag === 'hc' ? 'rgba(0, 0, 0, 0)' : b.readFill;
-      check(b.pill.text === 'Running' && near(b.pill.right, b.headEnd) && b.pill.size <= b.chat + 0.5 && b.pill.size >= b.chat * 0.75 && Number(b.pill.weight) >= 500 && !b.pill.cut
-        && b.pill.color === (tag === 'light' ? b.strong : b.read) && b.pill.fill === fill && parseFloat(b.pill.radius) >= b.pill.h / 2 - 0.5,
+      check(b.pill.text === 'Running' && near(b.pill.right, b.headEnd) && b.pill.size <= b.chat + tol(0.5) && b.pill.size >= b.chat * 0.75 && Number(b.pill.weight) >= 500 && !b.pill.cut
+        && b.pill.color === (tag === 'light' ? b.strong : b.read) && b.pill.fill === fill && parseFloat(b.pill.radius) >= b.pill.h / 2 - tol(0.5),
         `${tag}: "Running" sits at the right end of the command's row, no bigger than the chat's text, at weight 500 or more, whole, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
       if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && parseFloat(b.pill.padBlock) >= 0 && parseFloat(b.pill.padBlock) <= b.pill.size * 0.3,
         'hc: the pill is outlined in the contrast border, a little room above and below its words', b.pill);

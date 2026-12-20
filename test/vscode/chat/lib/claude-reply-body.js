@@ -28,6 +28,12 @@
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { FIRST, LAST_LINE, STOPPED } = require('../helper/stand-in-turns/claude-reply-body');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 /* In the page, with the words of the last full reply selected: the selection colours of a paragraph of it and of the
    message box with its words selected, and the same colours worked out from the theme's colours the way the panel does
@@ -97,6 +103,8 @@ function readLinks() {
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
    FIRST sits from its paragraph's left edge, how far under the words its time line is, and how many lines it takes. */
 function readTimeLine([first, width]) {
+  /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more. */
+  const tol = (d) => (1 / window.devicePixelRatio > 1 ? Math.max(d, 1 / window.devicePixelRatio) : d);
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
   if (width) log.style.maxWidth = `${width}px`;
@@ -132,11 +140,11 @@ function readTimeLine([first, width]) {
   const pLeft = p.getBoundingClientRect().left;
   out.line = line;
   out.buttons = buttons;
-  const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= 1) && !!line && line.right <= (buttons[0] || {}).left + 0.5;
-  const under = buttons.every((b) => b.top >= mb.bottom - 0.5);
+  const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= tol(1)) && !!line && line.right <= (buttons[0] || {}).left + tol(0.5);
+  const under = buttons.every((b) => b.top >= mb.bottom - tol(0.5));
   out.place = beside ? 'beside' : under ? 'under' : 'neither';
-  out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= 0.5 && Math.abs(buttons[1].right - end) <= 0.5
-    && Math.abs(buttons[0].right - buttons[1].left) <= 0.5 && buttons.every((b) => b.self) && (beside || under);
+  out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= tol(0.5) && Math.abs(buttons[1].right - end) <= tol(0.5)
+    && Math.abs(buttons[0].right - buttons[1].left) <= tol(0.5) && buttons.every((b) => b.self) && (beside || under);
   log.style.maxWidth = was;
   return out;
 }
@@ -168,13 +176,14 @@ function readStopped(words) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const kindOf = (name) => (/High Contrast/.test(name) ? 'vscode-high-contrast' : /Light/.test(name) ? 'vscode-light' : 'vscode-dark');
   const c = await common.open(t, 'reply-body', { CLAUDE_STAND_IN_PROFILE: 'claude-reply-body' });
   if (!c) return;
-  const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+  const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
   const same = (x, y) => Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1);
   const wear = async (name) => {
     await theme(name);
@@ -263,10 +272,10 @@ async function run(t) {
     const actsRough = (r, tuck) => {
       if (!r || !(r.line > 0) || !(r.size > 0)) return [{ what: 'no row or no line read', r }];
       const rough = [], gap = r.nextUnder - (r.under + r.height);
-      if (r.under < -r.line * tuck - 0.5) rough.push({ what: 'over the words', by: -r.under });
-      if (r.height < r.size - 0.5 || r.height > r.line * 2) rough.push({ what: 'its height', height: r.height });
+      if (r.under < -r.line * tuck - tol(0.5)) rough.push({ what: 'over the words', by: -r.under });
+      if (r.height < r.size - tol(0.5) || r.height > r.line * 2) rough.push({ what: 'its height', height: r.height });
       if (r.over || r.cut) rough.push({ what: 'buttons over each other or cut short' });
-      if (!/interrupted-row/.test(r.next) || gap < -0.5 || gap > r.line) rough.push({ what: 'the Interrupted row', gap });
+      if (!/interrupted-row/.test(r.next) || gap < -tol(0.5) || gap > r.line) rough.push({ what: 'the Interrupted row', gap });
       return rough;
     };
     const lateRough = actsRough(late, 0);

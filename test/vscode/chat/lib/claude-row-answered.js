@@ -19,6 +19,7 @@
 const C = require('./t2-cards');
 const { readRow, placed } = require('./claude-row-folds');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-answered] Raise the level, add the second file and raise the level again.';
 /* The arrow's glyph as readRow gives it: pointing down, pointing right (codicon chevron-down, chevron-right). */
@@ -58,6 +59,7 @@ const ran = (x) => !!x && !x.running && !x.held;
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { call, check, shot, until, folder } = t;
+  const PX = await SP.screenPx(t.page);
   const { LEVELS, NEW, RELEASE, DONE } = C.turnOf('claude-row-answered');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
@@ -92,7 +94,7 @@ async function run(t) {
     check(C.fileText(folder, LEVELS.file) === LEVELS.before.replace(LEVELS.old, LEVELS.new), 'the call made its change, its result still held back', C.fileText(folder, LEVELS.file));
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
-    check(placed(open1), 'the caret a little after the count, not over it, at the row\'s end inside its head, about the size of its words', open1 && { state: open1.state, chev: open1.chev, column: open1.column, headRight: open1.headRight, size: open1.size });
+    check(placed(open1, PX), 'the caret a little after the count, not over it, at the row\'s end inside its head, about the size of its words', open1 && { state: open1.state, chev: open1.chev, column: open1.column, headRight: open1.headRight, size: open1.size });
     check(!!open1 && open1.rows.length === 2 && /^− LEVEL = 3$/.test(open1.rows[0]) && /^\+ LEVEL = 4$/.test(open1.rows[1]), 'its change under it: LEVEL = 3 removed, LEVEL = 4 added', open1 && open1.rows);
     const darkQuiet = await f.evaluate(quietInk);
     check(!!open1 && !!darkQuiet && open1.ink === darkQuiet, 'the caret in the quiet ink the dark theme resolves --cc-quiet to', { caret: open1 && open1.ink, quiet: darkQuiet });
@@ -119,7 +121,7 @@ async function run(t) {
     await away();
     const wOpen = await rowWhen('Write', opened) || await row('Write');
     check(opened(wOpen) && wOpen.words === '2 lines', 'once allowed the Write\'s row opens at once, "2 lines" at its right and the caret down, its call still running', wOpen);
-    check(placed(wOpen), 'the caret a little after "2 lines", not over it, at the row\'s end inside its head, about the size of its words', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column, headRight: wOpen.headRight, size: wOpen.size });
+    check(placed(wOpen, PX), 'the caret a little after "2 lines", not over it, at the row\'s end inside its head, about the size of its words', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column, headRight: wOpen.headRight, size: wOpen.size });
     check(!!wOpen && wOpen.stateRole === 'button' && wOpen.spoken === '2 lines, diff' && wOpen.carets === 1, '"2 lines" and the caret after it are one button named "2 lines, diff"', wOpen && { role: wOpen.stateRole, spoken: wOpen.spoken, carets: wOpen.carets });
     check(!!wOpen && wOpen.rows.length === 2 && wOpen.rows[0] === '1 LEVEL_A = 1' && wOpen.rows[1] === '2 LEVEL_B = 2', 'its lines under it, numbered 1 and 2', wOpen && wOpen.rows);
     const lightQuiet = await f.evaluate(quietInk);

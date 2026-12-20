@@ -34,6 +34,8 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default 
    as the page lays its boxes on whole screen pixels there (screen-px.js). */
 const SLACK = 0.5;
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
 /* Whether a computed length such as '11.99px' is `px` pixels within near()'s tolerance. */
 const len = (v, px) => near(parseFloat(v), px);
@@ -48,7 +50,7 @@ const caretOk = (k) => !!k && k.display === 'inline-block' && near(parseFloat(k.
 const footPlace = (L, size) => {
   const f = L.foot, last = L.lines[L.lines.length - 1];
   const mid = (b) => (b.top + b.bottom) / 2;
-  return { held: f.more.top <= f.open.top + SLACK && f.more.bottom >= f.open.bottom - SLACK && Math.abs(mid(f.more) - mid(f.open)) <= 1,
+  return { held: f.more.top <= f.open.top + SLACK && f.more.bottom >= f.open.bottom - SLACK && Math.abs(mid(f.more) - mid(f.open)) <= tol(1),
     before: f.more.left <= L.lines[0].left + SLACK && f.more.left >= L.lines[0].left - size,
     under: f.open.top - last.bottom >= -SLACK && f.open.top - last.bottom <= size / 2, right: near(f.open.right, L.linesRight) };
 };

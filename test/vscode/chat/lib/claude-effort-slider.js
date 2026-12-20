@@ -86,18 +86,20 @@ const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - 
 const clear = (a) => !!a && a[3] === 0;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The width of the first of `marks`: two dots further apart than this do not touch. */
 const m0 = (marks) => (marks[0] ? marks[0].w : 0);
 /* Whether part `p` of slider `s` (positions from the track's top left) lies inside the track. */
-const inTrack = (p, s) => !!p && p.x >= -0.5 && p.y >= -0.5 && p.x + p.w <= s.w + 0.5 && p.y + p.h <= s.h + 0.5;
+const inTrack = (p, s) => !!p && p.x >= -tol(0.5) && p.y >= -tol(0.5) && p.x + p.w <= s.w + tol(0.5) && p.y + p.h <= s.h + tol(0.5);
 /* Whether the knob of slider `x` stands on the mark of level `effort`, the fill running up to it from the track's left
    end, the marks before it under the fill. */
 const onLevel = (x, effort) => {
   const marks = x.kids.filter((p) => /\beffort-step\b/.test(p.cls));
   const fill = x.kids.find((p) => /\beffort-fill\b/.test(p.cls)), knob = x.kids.find((p) => /\beffort-thumb\b/.test(p.cls));
   const at = marks.find((m) => m.effort === effort);
-  return !!at && !!fill && !!knob && near(knob.cx, at.cx, 1) && near(fill.x, 0) && fill.w >= knob.cx - 0.5 && fill.w <= knob.x + knob.w * 1.5;
+  return !!at && !!fill && !!knob && near(knob.cx, at.cx, 1) && near(fill.x, 0) && fill.w >= knob.cx - tol(0.5) && fill.w <= knob.x + knob.w * 1.5;
 };
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */

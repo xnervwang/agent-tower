@@ -174,16 +174,18 @@ function readPlaces() {
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether card `x.card` is as wide as the message box and over it, the box inside the page and in its middle. */
 const onBox = (x) => !!x.composer && near(x.card.x, x.composer.x) && near(x.card.right, x.composer.right) && x.composer.x > 0 && x.composer.right < x.vw
-  && Math.abs(x.composer.x - (x.vw - x.composer.right)) <= 1;
+  && Math.abs(x.composer.x - (x.vw - x.composer.right)) <= tol(1);
 /* Whether part `b` has round corners: some, and no rounder than half its height. */
 const round = (b) => !!b && parseFloat(b.radius) > 0 && parseFloat(b.radius) <= b.h / 2 + 0.01;
 /* Whether part `b` is square and between one and two and a half times `em` high. */
-const squareOf = (b, em) => !!b && Math.abs(b.w - b.h) <= 0.5 && b.h >= em && b.h <= em * 2.5;
+const squareOf = (b, em) => !!b && Math.abs(b.w - b.h) <= tol(0.5) && b.h >= em && b.h <= em * 2.5;
 /* Whether `gap` lies between 0 (or within half a pixel over) and `most`. */
-const gapIn = (gap, most) => gap >= -0.5 && gap <= most;
+const gapIn = (gap, most) => gap >= -tol(0.5) && gap <= most;
 const mid = (b) => b.y + b.h / 2;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -245,12 +247,12 @@ async function run(t) {
       check(near(cp[0], cp[2]) && near(cp[1], cp[3]) && cp.every((v) => v > 0 && v <= x.em * 1.5),
         `${what} (${name}): as much room over what is in it as under, as much at one side as at the other, in a page ${x.innerWidth}px wide`, cp);
       check(x.title.size >= x.em - 0.05 && x.title.size <= x.em * 1.3 && Number(x.title.weight) >= 600 && x.title.line >= x.title.size * 1.2 && x.title.line <= x.title.size * 1.8 && same(x.title.color, want.strong)
-        && !!x.fold && x.title.right - x.title.pad[1] <= x.fold.x + 0.5,
+        && !!x.fold && x.title.right - x.title.pad[1] <= x.fold.x + tol(0.5),
         `${what} (${name}): the title at the chat's size or a little over, semibold, on lines with room between them, in the strong ink, its words clear of the fold button`, { title: x.title, fold: x.fold, want: want.strong });
       check(!!x.file && x.file.mono && x.file.weight === '700', `${what} (${name}): what the title names in the editor's font in bold`, x.file);
       if (x.labelEnd !== null && x.file) check(x.file.x - x.labelEnd >= 2, `${what} (${name}): a space between the question and the name of the file`, { labelEnd: x.labelEnd, file: x.file.x });
-      check(!!x.fold && squareOf(x.fold, x.em) && round(x.fold) && x.fold.right <= x.card.right - x.card.edgeW + 0.5 && x.card.right - x.fold.right <= x.em * 1.5
-        && Math.abs(mid(x.fold) - (x.title.y + x.title.pad[0] + x.title.line / 2)) <= 2 && same(x.fold.color, want.quiet),
+      check(!!x.fold && squareOf(x.fold, x.em) && round(x.fold) && x.fold.right <= x.card.right - x.card.edgeW + tol(0.5) && x.card.right - x.fold.right <= x.em * 1.5
+        && Math.abs(mid(x.fold) - (x.title.y + x.title.pad[0] + x.title.line / 2)) <= tol(2) && same(x.fold.color, want.quiet),
       `${what} (${name}): the fold button square with round corners, inside the card near its right edge, on the title's first line, in the quiet ink`, { fold: x.fold, card: x.card, title: x.title, want: want.quiet });
     };
     /* The answers and the box for other words, in theme `name`. */
@@ -258,7 +260,7 @@ async function run(t) {
       const a = x.answers;
       const gaps = a.slice(1).map((b, i) => b.y - a[i].bottom);
       const inAt = a.length ? a[0].words - a[0].x : NaN;
-      check(a.length >= 3 && a.every((b) => near(b.h, a[0].h) && b.h >= b.line - 0.5 && b.h <= x.em * 2.5 && Number(b.weight) >= 500 && b.words !== null && near(b.words - b.x, inAt))
+      check(a.length >= 3 && a.every((b) => near(b.h, a[0].h) && b.h >= b.line - tol(0.5) && b.h <= x.em * 2.5 && Number(b.weight) >= 500 && b.words !== null && near(b.words - b.x, inAt))
         && inAt >= x.em * 0.5 && inAt <= x.em * 4 && gaps.every((g) => near(g, gaps[0]) && gapIn(g, x.em)),
         `${what} (${name}): the answers all as high and as far apart, their words all as far in, after their numbers, at a medium weight or more`, { answers: a.map((b) => ({ h: b.h, words: b.words - b.x, weight: b.weight })), gaps });
       const lit = a.find((b) => b.lit) || a[0];
@@ -361,10 +363,10 @@ async function run(t) {
         check(onBox(x), `the question card (${name}): as wide as the message box and over it, the box in the middle of a page ${x.vw}px wide`,
           { card: { x: x.card.x, right: x.card.right }, composer: x.composer && { x: x.composer.x, right: x.composer.right }, vw: x.vw });
         check([x.fold, x.close].every((b) => !!b && squareOf(b, x.em) && near(b.w, x.fold.w) && round(b) && same(b.color, want.quiet)) && gapIn(x.close.x - x.fold.right, x.em) && x.close.x - x.fold.right > 0.5
-          && Math.abs(mid(x.fold) - mid(x.close)) <= 1,
+          && Math.abs(mid(x.fold) - mid(x.close)) <= tol(1),
           `the question card (${name}): its fold and cancel buttons alike, square and round, in the quiet ink, side by side on one line, apart and not far`, { fold: x.fold, close: x.close, want: want.quiet });
         tabIn = x.tabName && x.tab ? x.tabName.x - x.tab.x : NaN;
-        check(!!x.tab && !!x.tabName && tabIn >= x.tab.size * 0.8 && tabIn <= x.tab.size * 2 && x.tabName.right <= x.tab.right + 0.5,
+        check(!!x.tab && !!x.tabName && tabIn >= x.tab.size * 0.8 && tabIn <= x.tab.size * 2 && x.tabName.right <= x.tab.right + tol(0.5),
           `the question card (${name}): a header not answered yet has its name a little in, after its ring, inside the header`, { tab: x.tab, name: x.tabName });
         check(!!x.legend && gapIn(x.legend.y - x.head.bottom, x.em * 1.5), `the question card (${name}): the question a little under the row of headers, not over it`, { legend: x.legend, head: x.head });
         check(!!x.last && !!x.submit && gapIn(x.submit.y - x.last.bottom, x.em * 2) && !!x.hint && gapIn(x.hint.y - x.submit.bottom, x.em),

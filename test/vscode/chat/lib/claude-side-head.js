@@ -29,12 +29,18 @@ const { kit } = require('./t1-menu');
 const { rgba } = require('./claude-diff-sides');
 const { pointerAway } = require('./pointer-away');
 const { sideLeftAsFound } = require('./editor-room');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
 const NEAR = 0.5;
 const SAME_INK = 0.004;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+const near = (a, b) => SP.near(a, b, PX, NEAR);
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
 const FIRST = 'Side bar header';
 const SECOND = 'Renamed in the side bar';
@@ -72,6 +78,7 @@ function readSide() {
 
 /* t: { page, call, ext, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, ext, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -154,10 +161,10 @@ async function run(t) {
        higher than Bookmarks and a line of the title's words. */
     const headRough = (x) => {
       const b = x.buttons[0], rough = [];
-      const inside = (e) => !!e && e.y >= x.rect.y - NEAR && e.y + e.h <= x.rect.y + x.rect.h + NEAR && e.x >= x.rect.x - NEAR && e.right <= x.rect.right + NEAR;
+      const inside = (e) => !!e && e.y >= x.rect.y - tol(NEAR) && e.y + e.h <= x.rect.y + x.rect.h + tol(NEAR) && e.x >= x.rect.x - tol(NEAR) && e.right <= x.rect.right + tol(NEAR);
       if (x.border !== '0px') rough.push({ what: 'a hairline under it', border: x.border });
       if (!inside(b && b.rect) || !inside(x.inner && x.inner.rect)) rough.push({ what: 'Bookmarks or the title not inside it', head: x.rect, mark: b && b.rect, title: x.inner && x.inner.rect });
-      if (!b || x.rect.h > b.rect.h + x.inner.size + NEAR) rough.push({ what: 'too high', h: x.rect.h });
+      if (!b || x.rect.h > b.rect.h + x.inner.size + tol(NEAR)) rough.push({ what: 'too high', h: x.rect.h });
       return rough;
     };
     const hr = headRough(r);
@@ -166,11 +173,11 @@ async function run(t) {
       { inner: r.inner, color: r.text.color, strong: r.tokens.strong, col: r.col });
     const m = r.buttons[0];
     const mid = (e) => e.y + e.h / 2;
-    check(!!m && m.title === 'Bookmarks' && Math.abs(m.rect.w - m.rect.h) <= NEAR && m.rect.h >= r.inner.size && m.rect.h <= r.inner.size * 2.5 && Math.abs(mid(m.rect) - mid(r.rect)) <= 1
+    check(!!m && m.title === 'Bookmarks' && Math.abs(m.rect.w - m.rect.h) <= tol(NEAR) && m.rect.h >= r.inner.size && m.rect.h <= r.inner.size * 2.5 && Math.abs(mid(m.rect) - mid(r.rect)) <= tol(1)
       && parseFloat(m.radius) > 0 && parseFloat(m.radius) <= m.rect.h / 2,
       'Bookmarks is a square on the header\'s middle line, its corners round', m);
-    check(!!m && !!m.mark && Math.abs(m.mark.w - m.mark.h) <= NEAR && m.mark.x >= m.rect.x - NEAR && m.mark.right <= m.rect.right + NEAR && Math.abs(mid(m.mark) - mid(m.rect)) <= 1
-      && Math.abs(m.mark.x + m.mark.w / 2 - (m.rect.x + m.rect.w / 2)) <= 1 && parseFloat(m.stroke) >= 0.5 && parseFloat(m.stroke) <= 2.5, 'its mark square in its middle, drawn in thin lines', m);
+    check(!!m && !!m.mark && Math.abs(m.mark.w - m.mark.h) <= tol(NEAR) && m.mark.x >= m.rect.x - tol(NEAR) && m.mark.right <= m.rect.right + tol(NEAR) && Math.abs(mid(m.mark) - mid(m.rect)) <= tol(1)
+      && Math.abs(m.mark.x + m.mark.w / 2 - (m.rect.x + m.rect.w / 2)) <= tol(1) && parseFloat(m.stroke) >= 0.5 && parseFloat(m.stroke) <= 2.5, 'its mark square in its middle, drawn in thin lines', m);
     check(!!m && Math.abs(m.rect.right - (r.rect.right - r.col)) <= m.rect.w / 2, 'Bookmarks at the column\'s right end', { right: m.rect.right, head: r.rect, col: r.col });
     await shot('claude-side-head-01-dark', { features: ['claude-side-head'], part: SIDE,
       expect: `A new Claude Code conversation in the secondary side bar, Dark 2026: at the top of the page "${FIRST}" in bold at the left and one line-drawn bookmark at the right, in a low strip with no line under it. Not: a clock or a plus beside the bookmark, a line under the strip, or an empty strip.` });
@@ -196,8 +203,8 @@ async function run(t) {
     const b1 = await openBox();
     check(!!b1.box && b1.box.label === 'Session name' && b1.box.value === FIRST && b1.box.all && b1.display !== 'none', 'a click on the title opens a box named Session name holding the title, all of it selected', b1.box);
     const boxGap = b1.box ? b1.buttons[0].rect.x - b1.box.rect.right : NaN;
-    check(!!b1.box && near(b1.box.rect.x, r.text.rect.x) && b1.box.rect.h >= r.inner.size && b1.box.rect.y >= b1.rect.y - NEAR && b1.box.rect.y + b1.box.rect.h <= b1.rect.y + b1.rect.h + NEAR
-      && boxGap >= -NEAR && boxGap <= r.inner.size,
+    check(!!b1.box && near(b1.box.rect.x, r.text.rect.x) && b1.box.rect.h >= r.inner.size && b1.box.rect.y >= b1.rect.y - tol(NEAR) && b1.box.rect.y + b1.box.rect.h <= b1.rect.y + b1.rect.h + tol(NEAR)
+      && boxGap >= -tol(NEAR) && boxGap <= r.inner.size,
       'the box starts where the title did, inside the header, and ends a little before Bookmarks, not over it', { box: b1.box && b1.box.rect, title: r.text.rect, mark: b1.buttons[0].rect, head: b1.rect });
     await shot('claude-side-head-02-box', { features: ['claude-side-head'], part: SIDE,
       expect: `The same side bar with the title's box open at the top: "${FIRST}" selected in a box with a focus ring that reaches the bookmark at the right. Not: a VS Code input box at the top of the window, or the strip gone.` });

@@ -22,6 +22,12 @@ const common = require('./t3-replies-common');
 const { WAIT } = require('../helper/stand-in-turns/claude-wait-dot');
 const { openCodeView } = require('./claude-card-groups');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const CARD = '#log .permission:not(.settled)';
@@ -74,6 +80,7 @@ function readMark() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -95,7 +102,7 @@ function oneMark(check, name, tag, x, page) {
   const panel = kind === 'light' ? x.ink.panelLight : x.ink.panelDark;
   check(x.ink.mark === panel && x.ink.panelDark !== x.ink.panelLight, `${page}, ${name}: the mark resolves to the panel's ${kind === 'light' ? 'darker' : 'lighter'} blue`, x.ink);
   const d = x.card && x.card.dot;
-  check(!!x.card && x.card.folded && !!d && d.content === '""' && d.bg === x.ink.mark && Math.abs(d.width - d.height) <= 0.5 && d.width >= x.card.size * 0.3 && d.width <= x.card.size * 0.7 && d.radius === '50%',
+  check(!!x.card && x.card.folded && !!d && d.content === '""' && d.bg === x.ink.mark && Math.abs(d.width - d.height) <= tol(0.5) && d.width >= x.card.size * 0.3 && d.width <= x.card.size * 0.7 && d.radius === '50%',
     `${page}, ${name}: the folded card's title has its round dot in the mark, smaller than its letters`, { card: x.card, mark: x.ink.mark });
 }
 

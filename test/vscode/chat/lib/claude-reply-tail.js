@@ -22,6 +22,12 @@
  * 0.5px. The theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 const EXPECT = { expect: 'The READY reply with its time line in small grey type under its words, starting under the R of READY, and Copy (two squares) and Bookmark on the same line at the right end of the reply, the two buttons touching; READY at the left edge with nothing before it. Not: the time before READY, a gap between the buttons, a single-sheet copy icon, the time line running under the buttons, an icon cut off or off the line of the time.' };
@@ -76,13 +82,14 @@ function readTail(width) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
   const c = await common.open(t, 'reply-tail');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   try {
     await c.send('Reply with the single word READY');
     check(!!(await c.ended('READY')), 'the stand-in answers a message', await c.state().catch(() => null));
@@ -93,20 +100,20 @@ async function run(t) {
       const { reply } = r;
       const [copy, mark] = reply.buttons;
       /* An icon whole inside its button, in its middle within a pixel. */
-      const inMiddle = (b) => !!b.icon && b.icon.left >= b.box.left - 0.5 && b.icon.right <= b.box.right + 0.5 && b.icon.top >= b.box.top - 0.5 && b.icon.bottom <= b.box.bottom + 0.5
-        && Math.abs((b.icon.left + b.icon.right) / 2 - (b.box.left + b.box.right) / 2) <= 1 && Math.abs((b.icon.top + b.icon.bottom) / 2 - (b.box.top + b.box.bottom) / 2) <= 1;
-      check(reply.buttons.length === 2 && reply.buttons.every((b) => Math.abs(b.box.width - b.box.height) <= 0.5 && near(b.box.width, copy.box.width) && b.box.height >= r.size && b.box.height <= r.size * 2.5 && inMiddle(b)),
+      const inMiddle = (b) => !!b.icon && b.icon.left >= b.box.left - tol(0.5) && b.icon.right <= b.box.right + tol(0.5) && b.icon.top >= b.box.top - tol(0.5) && b.icon.bottom <= b.box.bottom + tol(0.5)
+        && Math.abs((b.icon.left + b.icon.right) / 2 - (b.box.left + b.box.right) / 2) <= tol(1) && Math.abs((b.icon.top + b.icon.bottom) / 2 - (b.box.top + b.box.bottom) / 2) <= tol(1);
+      check(reply.buttons.length === 2 && reply.buttons.every((b) => Math.abs(b.box.width - b.box.height) <= tol(0.5) && near(b.box.width, copy.box.width) && b.box.height >= r.size && b.box.height <= r.size * 2.5 && inMiddle(b)),
         `${tag}: Copy and Bookmark are square and alike, each icon whole in its middle`, reply.buttons);
       check(near(mark.box.right, reply.box.right) && near(mark.box.left, copy.box.right),
         `${tag}: Bookmark ends at the reply's right end and Copy is right before it with no gap (${(mark.box.right - reply.box.right).toFixed(1)}px, ${(mark.box.left - copy.box.right).toFixed(1)}px)`, reply);
       check(reply.buttons.every((b) => b.color === r.quiet), `${tag}: Copy and Bookmark are in the quiet ink, ${r.quiet}`, reply.buttons);
-      check(reply.acts.height >= copy.box.height - 0.5 && reply.acts.height <= r.size * 2.5, `${tag}: under the last reply of the turn the row of Copy and Bookmark is as high as its buttons at least, not more than two and a half lines (${reply.acts.height.toFixed(1)}px)`, reply.acts);
+      check(reply.acts.height >= copy.box.height - tol(0.5) && reply.acts.height <= r.size * 2.5, `${tag}: under the last reply of the turn the row of Copy and Bookmark is as high as its buttons at least, not more than two and a half lines (${reply.acts.height.toFixed(1)}px)`, reply.acts);
       for (const width of [0, 500]) {
         const x = width ? await c.f.evaluate(readTail, width) : r;
         const y = x.reply;
         const mid = (b) => (b.top + b.bottom) / 2;
         check(y.metaFloat === 'none' && y.word && y.meta && y.line && near(y.word.left, y.p.left) && near(y.line.left, y.p.left) && y.meta.top >= y.p.bottom - 4
-          && y.meta.right <= y.buttons[0].box.left + 0.5 && y.buttons.every((b) => Math.abs(mid(b.box) - mid(y.meta)) <= 1),
+          && y.meta.right <= y.buttons[0].box.left + tol(0.5) && y.buttons.every((b) => Math.abs(mid(b.box) - mid(y.meta)) <= tol(1)),
           `${tag}: with the log ${x.logWidth}px wide READY and its time line under it start at the paragraph's left edge, the line on the row of Copy and Bookmark and ending clear of them`, y);
       }
       check(r.made.color === r.read && r.made.spacing === 'normal', `${tag}: on a reply starting with a heading the time, under the words, is in the reading ink with no spacing of the heading's`, r.made);

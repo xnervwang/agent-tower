@@ -43,6 +43,8 @@ const { kit } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -312,7 +314,7 @@ async function run(t) {
            to spare. */
         const line = parseFloat(dlg.nameLine);
         check(dlg.padY[0] === dlg.padY[1] && parseFloat(dlg.padX) > 0 && parseFloat(dlg.listGap) >= 0 && line >= 1.2 * dlg.em && line <= 1.8 * dlg.em && parseFloat(dlg.nameEnd) > 0
-          && (dlg.under || (dlg.plainH !== null && dlg.plainH >= line - 0.5 && dlg.plainH <= line + 2 * parseFloat(dlg.padY[0]) + dlg.em)),
+          && (dlg.under || (dlg.plainH !== null && dlg.plainH >= line - tol(0.5) && dlg.plainH <= line + 2 * parseFloat(dlg.padY[0]) + dlg.em)),
         `a command's row whose words fit on one line, with no source under them, is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide: as much room over its words as under them, some at its sides, the rows clear of one another, the name on evenly spaced lines and clear of its line`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
@@ -334,10 +336,10 @@ async function run(t) {
         /* Under the slider or over it, clear of it by no more than the words' size: claude-page-tip.js spot puts a tip
            over its element where the page has no room under the element or that room is taken (freeAt). The edge is
            one screen pixel where that is more than a page pixel (screen-px.js). */
-        const clear = (d) => d >= -0.5 && d <= tipped.font;
+        const clear = (d) => d >= -tol(0.5) && d <= tipped.font;
         check(tp.text === 'Click or drag to set effort level' && (clear(tp.top - sl.bottom) || clear(sl.top - (tp.top + tp.height))) && parseFloat(tp.radius) > 0 && parseFloat(tp.radius) < tp.height / 2
-          && SP.isEdge(tp.border, 1, PX) && tp.left >= -0.5 && tp.right <= tipped.vw + 0.5
-          && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= -0.5),
+          && SP.isEdge(tp.border, 1, PX) && tp.left >= -tol(0.5) && tp.right <= tipped.vw + tol(0.5)
+          && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= -tol(0.5)),
         'the tip says Click or drag to set effort level, just under the slider or over it, its middle at the slider\'s or kept inside the page, with a hairline edge and rounded corners', tipped);
         await shot('menu-words-04-effort-tip', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The model popup open, the pointer on the Effort slider, and a small rounded box with a thin edge just under the slider saying "Click or drag to set effort level". No second, square system tooltip.' });
@@ -362,7 +364,7 @@ async function run(t) {
         && md.switchWeight === '400' && md.keysText === 'Shift Tab to switch',
       'the keys in a smaller type, only outlined, holding their words, with rounded corners, a space between them, and "to switch" at weight 400', md);
       check(md.row.left > 0 && near(md.row.left, md.row.right) && parseFloat(md.row.radius) > 0 && parseFloat(md.row.radius) < md.row.h / 2
-        && md.row.iconRight !== null && md.row.words >= md.row.iconRight - 0.5 && md.row.words - md.row.iconRight <= md.chat,
+        && md.row.iconRight !== null && md.row.words >= md.row.iconRight - tol(0.5) && md.row.words - md.row.iconRight <= md.chat,
         'each row as far in from the menu\'s two sides, with rounded corners, its words just after its icon', md.row);
       /* Manual's row whatever mode the conversation is in: the program may start it in another. */
       const hand = await f.evaluate(() => {

@@ -31,6 +31,11 @@
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 const LONG = ['Reply with the single word LONG', ...Array.from({ length: 24 }, (_, i) => `line ${i + 1} of a long message with \`code ${i + 1}\` in it`)].join('\n');
 
@@ -103,7 +108,7 @@ function readOwn() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
-  const PX = await SP.screenPx(page);
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
@@ -111,7 +116,7 @@ async function run(t) {
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const read = () => c.f.evaluate(readOwn);
   const when = (ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   const away = async () => {
     await c.f.hover('#input');
     await c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
@@ -140,7 +145,7 @@ async function run(t) {
       check(!!l.more.arrow && l.more.position === 'absolute', `${tag}: Show more has its arrow, taking no row of its own`, l.more);
       /* On the last line: its top no higher than a line over the words' foot, its foot inside the box, a line high with
          no more than half the words' size more. */
-      check(l.more.rect.top >= l.clip.bottom - l.line - 1 && l.more.rect.bottom <= l.box.bottom + 0.5 && l.more.rect.height >= l.line - 0.5 && l.more.rect.height <= l.line + l.size / 2,
+      check(l.more.rect.top >= l.clip.bottom - l.line - tol(1) && l.more.rect.bottom <= l.box.bottom + tol(0.5) && l.more.rect.height >= l.line - tol(0.5) && l.more.rect.height <= l.line + l.size / 2,
         `${tag}: Show more is over the end of the last, faded line, inside the box, about a line high`, { more: l.more.rect, clip: l.clip, line: l.line, box: l.box });
       const sides = l.more.arrowSides.map(parseFloat);
       check(sides.length === 2 && sides[0] >= 0 && sides[0] === sides[1], `${tag}: Show more's arrow has as much room at either side`, l.more.arrowSides);
@@ -208,7 +213,7 @@ async function run(t) {
         const sz = h.short.size;
         check(near(f.rect.width, f.rect.height) && f.rect.width >= sz * 1.4 && f.rect.width <= sz * 2.4, `${tag}: Fork or rewind is a square button (${f.rect.width}x${f.rect.height})`, f);
         const fin = b.right - f.rect.right;
-        check(f.rect.top >= b.top - 0.5 && f.rect.bottom <= b.bottom + 0.5 && fin > 0 && fin <= sz, `${tag}: it is inside the box, just in from its right`, { fork: f.rect, box: b });
+        check(f.rect.top >= b.top - tol(0.5) && f.rect.bottom <= b.bottom + tol(0.5) && fin > 0 && fin <= sz, `${tag}: it is inside the box, just in from its right`, { fork: f.rect, box: b });
         check(f.bg === h.short.want.fill, `${tag}: it is on the message's fill ${h.short.want.fill}`, { bg: f.bg });
         if (tag === 'dark') {
           await shot('claude-own-message-04-pointer-dark', { features: ['claude-own-message'], part: common.EDITOR,

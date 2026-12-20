@@ -23,6 +23,12 @@ const { pointerAway } = require('./pointer-away');
 const { programFolder } = require('./windows-text');
 const { ROWS } = require('../helper/stand-in-turns/claude-call-rows');
 const { widthTo } = require('./editor-room');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
@@ -71,7 +77,7 @@ function readRows() {
     well: probe('border-top-color', 'var(--cc-well-border)'), strong: probe('color', 'var(--at-ink-strong)'), oddEdge: probe('color', 'var(--cc-odd-character-border)') };
 }
 /* Whether row `r`'s Open diff shows inside its head, clear of the head's words. */
-const diffClear = (r) => !!r && !!r.diff && r.diff.w > 0 && r.diff.h > 0 && r.diff.x >= r.head.x - 0.5 && r.diff.right <= r.head.right + 0.5
+const diffClear = (r) => !!r && !!r.diff && r.diff.w > 0 && r.diff.h > 0 && r.diff.x >= r.head.x - tol(0.5) && r.diff.right <= r.head.right + tol(0.5)
   && r.wordBoxes.every((b) => Math.min(b.right, r.diff.right) - Math.max(b.x, r.diff.x) <= 0.5 || Math.min(b.bottom, r.diff.bottom) - Math.max(b.y, r.diff.y) <= 0.5);
 /* Whether a command's programs are drawn bolder than the rest of it, in the strong ink `strong`. */
 const bolder = (r, strong) => !!r && r.programs.length > 0 && r.programs.every((p) => Number(p.weight) > Number(r.preWeight) && p.color === strong);
@@ -79,6 +85,7 @@ const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)\s*$/.exec(String(c)); return
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

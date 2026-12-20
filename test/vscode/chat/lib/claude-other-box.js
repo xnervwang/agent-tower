@@ -75,6 +75,8 @@ function readOther() {
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -119,7 +121,7 @@ async function run(t) {
       /* Under the name by no more than half the chat's size; over the row's foot by its padding and no more than half
          that size besides. */
       const under = e.box.y - e.name.bottom, foot = e.row.bottom - e.box.bottom - e.row.padBottom;
-      check(near(e.box.x, e.name.x) && near(e.box.right, e.name.right) && under >= -0.5 && under <= e.em / 2 && foot >= -0.5 && foot <= e.em / 2,
+      check(near(e.box.x, e.name.x) && near(e.box.right, e.name.right) && under >= -tol(0.5) && under <= e.em / 2 && foot >= -tol(0.5) && foot <= e.em / 2,
         `${name}: the box under Other's name and as wide as it, just under it and inside the row's foot`, { box: e.box, name: e.name, row: e.row, under, foot });
       /* As much room over the words as under them and at the left as at the right, each a quarter of the chat's size
          to one and a half; lines 1.2 to 1.8 times it; rounded less than half its height; its height its line's, its
@@ -130,7 +132,7 @@ async function run(t) {
         { pad: e.pad, edge: [e.edgeW, e.edgeStyle], radius: e.radius, line: e.line, size: e.size, h: e.box.h });
       check(same(e.hint.ink, want.hint) && near(e.hint.opacity, HINT_OPACITY[name], 0.01),
         `${name}: the placeholder in ${name === 'hc' ? 'the text colour at .7' : "the panel's quiet ink, not faded"}`, { hint: e.hint, want: want.hint });
-      check(Math.abs(e.hint.shift) <= 1, `${name}: the placeholder lies level with where the words go, within a pixel`, e.hint.shift);
+      check(Math.abs(e.hint.shift) <= tol(1), `${name}: the placeholder lies level with where the words go, within a pixel`, e.hint.shift);
       /* The ring at least a pixel wide, starting at the box's edge or inside it. */
       check(same(e.edge, want.accent) && e.ring.style === 'solid' && e.ring.w >= 1 - 0.01 && e.ring.offset <= 0.01 && same(e.ring.color, want.accent),
         `${name}: with the focus, the edge and a ring from it in the page's accent`, { edge: e.edge, ring: e.ring, want: want.accent });

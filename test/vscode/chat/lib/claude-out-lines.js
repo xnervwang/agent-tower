@@ -21,6 +21,10 @@ const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
 const { pointerAway } = require('./pointer-away');
 const { widthTo, sideBarAway } = require('./editor-room');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -71,7 +75,7 @@ function readOut() {
   return { status: document.body.dataset.status || '', theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], width: innerWidth, boxes };
 }
 
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
 const box = (v, key) => (v && v.boxes || []).find((b) => b.cmd === call(key).command) || null;
 const hangOf = (l) => parseFloat(l.indent);
 const kept = (l) => l.cls === 'out-line' && l.ws === 'pre' && l.to === 'ellipsis' && l.ox === 'clip';
@@ -81,6 +85,7 @@ const setIn = (l, ch) => hangOf(l) > SLACK && hangOf(l) <= 4 * ch;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call: api, check, shot, until } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);

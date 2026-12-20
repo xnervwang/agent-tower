@@ -84,6 +84,8 @@ function readPill() {
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const CLEAR = [0, 0, 0, 0];
 
@@ -135,7 +137,7 @@ async function run(t) {
       /* After the context ring by no more than half the words' size, level with it within a pixel. */
       const gap = rest.prev ? rest.btn.x - rest.prev.right : null;
       check(near(rest.pill.x, rest.btn.x) && near(rest.pill.w, rest.btn.w) && near(rest.pill.h, rest.btn.h) && rest.pillPad.every((p) => p === 0) && !!rest.prev
-        && gap >= -0.5 && gap <= rest.size / 2 && Math.abs((rest.btn.y + rest.btn.h / 2) - (rest.prev.y + rest.prev.h / 2)) <= 1,
+        && gap >= -tol(0.5) && gap <= rest.size / 2 && Math.abs((rest.btn.y + rest.btn.h / 2) - (rest.prev.y + rest.prev.h / 2)) <= tol(1),
         `${name}: the pill round it is the same box, just after the context ring and level with it`, { pill: rest.pill, btn: rest.btn, prev: rest.prev, pillPad: rest.pillPad });
       if (name === 'dark') look = rest;
       check(same(rest.bg, CLEAR) && same(rest.pillBg, CLEAR) && !rest.ring && rest.outline.style === 'none', `${name}: at rest it is unfilled, with no edge or ring`, rest);
@@ -146,8 +148,8 @@ async function run(t) {
            the buttons with no more than the words' size to spare; the placeholder where the text starts. */
         const R = rest.rows;
         const atTop = R.input.y - R.composer.y;
-        check(atTop >= -0.5 && atTop <= 2 && R.input.h >= R.em * 1.2 && R.input.h <= R.em * 4.2 && near(R.tools.y, R.input.y + R.input.h)
-          && rest.btn.y >= R.tools.y - 0.5 && rest.btn.y + rest.btn.h <= R.tools.y + R.tools.h + 0.5 && R.tools.h <= rest.btn.h + R.em,
+        check(atTop >= -tol(0.5) && atTop <= 2 && R.input.h >= R.em * 1.2 && R.input.h <= R.em * 4.2 && near(R.tools.y, R.input.y + R.input.h)
+          && rest.btn.y >= R.tools.y - tol(0.5) && rest.btn.y + rest.btn.h <= R.tools.y + R.tools.h + tol(0.5) && R.tools.h <= rest.btn.h + R.em,
           "the text's row right under the box's top edge holding a line, and the row of buttons right under it holding the buttons", R);
         check(!!R.hint && near(R.hint.y - R.input.y, R.inputTop), "the placeholder where the text starts", { hint: R.hint, input: R.input, inputTop: R.inputTop });
       }

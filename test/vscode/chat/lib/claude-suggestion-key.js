@@ -34,6 +34,11 @@ const SP = require('./screen-px');
 const { KEY } = require('../helper/stand-in-turns/claude-suggestion-key');
 const { pointerAway } = require('./pointer-away');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const TAG = '[turn:claude-suggestion-key]';
 const NEAR = 0.5;
@@ -83,7 +88,7 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'suggestion-key');
   if (!c) return;
-  const PX = await SP.screenPx(t.page);
+  PX = await SP.screenPx(t.page);
   const near = (a, b) => SP.near(a, b, PX, NEAR);
   /* What would make the Tab key `k` after the words `w` rough, the chat's text `chat` high: further from them than a
      letter's height or touching them, too low for its letters inside its edges, higher than a line of the chat's text
@@ -91,7 +96,7 @@ async function run(t) {
   const keyRough = (k, w, chat) => {
     const rough = [], gap = k.box.left - w.box.right, edges = parseFloat(k.widths[0]) + parseFloat(k.widths[2]);
     if (!(gap > 0.5 && gap <= chat)) rough.push({ what: 'its distance from the words', gap });
-    if (k.box.height < k.size * 1.15 + edges - NEAR || k.box.height > chat * 1.6 + edges + NEAR) rough.push({ what: 'its height', key: k.box.height, chat });
+    if (k.box.height < k.size * 1.15 + edges - tol(NEAR) || k.box.height > chat * 1.6 + edges + tol(NEAR)) rough.push({ what: 'its height', key: k.box.height, chat });
     return rough;
   };
   const read = () => c.f.evaluate(readKey);
@@ -119,7 +124,7 @@ async function run(t) {
         `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, a little room kept at its end for the slant`, { words: w, quiet: v.quiet });
       check(!!w && !!v.input && near(w.box.left, v.input.box.left + v.input.padLeft), `${name}: the words start where the box's words start`, { words: w && w.box, input: v.input });
       if (!check(!!k && k.text === 'Tab' && k.tag === 'KBD', `${name}: the Tab key follows the words while the box has the keyboard`, { key: k, focused: v.focused })) continue;
-      check(k.size <= v.chat + NEAR && k.size >= v.chat * 0.75 && Number(k.weight) >= 500 && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
+      check(k.size <= v.chat + tol(NEAR) && k.size >= v.chat * 0.75 && Number(k.weight) >= 500 && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
         `${name}: the key is no bigger than the chat's text, at weight 500 or more, upright, in the words' ink and font`, { key: k, quiet: v.quiet, family: w.family });
       const kw = k.widths.map(parseFloat);
       check(kw.every((x) => near(x, kw[0]) && x >= Math.min(1, PX) - 0.02 && x <= 2) && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
@@ -187,7 +192,7 @@ async function run(t) {
     const lw = long.words, lk = long.key;
     check(!!lw && lw.cut && lw.overflow === 'ellipsis', 'a suggestion longer than the box is wide is cut with an ellipsis', lw);
     const lr = lw && lk ? keyRough(lk, lw, long.chat) : ['none'];
-    check(lr.length === 0 && lk.box.right <= long.hint.box.right + NEAR,
+    check(lr.length === 0 && lk.box.right <= long.hint.box.right + tol(NEAR),
       'the Tab key stays whole a little after the cut words, inside the box', { rough: lr, words: lw && lw.box, key: lk && lk.box, hint: long.hint && long.hint.box });
     await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-06-long-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,

@@ -31,6 +31,8 @@ const SP = require('./screen-px');
 /* The size of a screen pixel in page pixels. When the window is zoomed out, edges are drawn on whole screen pixels
    (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const STEPS = Array.from({ length: 14 }, (_, i) => `${i + 1}. Step ${i + 1} of the plan, which reads \`expenses/cli.py\` and writes a test for it.`).join('\n');
 const PLAN = [
   '# Add a version flag', '', '## Context', '',
@@ -135,7 +137,7 @@ function readTab(last) {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+const near = (a, b) => SP.near(a, b, PX);
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -171,7 +173,7 @@ async function run(t) {
       const L = x.lists;
       const gaps = [L.second, L.nested, L.nestedSecond, L.looseSecond];
       check(near(L.olPad, L.ulPad) && L.olPad >= x.size && L.olPad <= x.size * 3, `both kinds of list are as far in, room for their marks and not far out (${name})`, L);
-      check(gaps.every((g) => near(g, gaps[0])) && gaps[0] >= 0 && gaps[0] <= x.line && L.first <= gaps[0] + 0.5,
+      check(gaps.every((g) => near(g, gaps[0])) && gaps[0] >= 0 && gaps[0] <= x.line && L.first <= gaps[0] + tol(0.5),
         `list items and a list inside an item all as far apart, no more than a line (${name})`, L);
       const K = x.block;
       /* A thin edge: one screen pixel at least, 2px at most, the same on every side. */
@@ -184,14 +186,14 @@ async function run(t) {
         `its code with as much room over as under and at each side, none cut short, as much room over the block as under it, at the chat's code size on lines with room between them (${name})`, K);
       const T = x.table;
       check(!!T && near(T.width, T.column) && thin(T.border) && same(T.edge, x.want.edge) && T.radius > 0 && T.radius <= T.size && same(T.bg, x.want.well)
-        && T.size >= x.size * 0.8 && T.size <= x.size + 0.5 && near(T.margin[0], T.margin[1]) && T.margin[0] >= x.size * 0.3 && T.margin[0] <= x.size * 1.5,
+        && T.size >= x.size * 0.8 && T.size <= x.size + tol(0.5) && near(T.margin[0], T.margin[1]) && T.margin[0] >= x.size * 0.3 && T.margin[0] <= x.size * 1.5,
         `a table is the column's width in a thin box edge with round corners on the well, its words no bigger than the plan's, as much room over it as under (${name})`, { table: T, want: x.want });
       const inner = T ? T.headMid[1] : NaN;
       check(!!T && [T.headFirst, T.headMid, T.headLast, T.cell].every((p) => p.every((v) => v > 0) && near(p[0], T.cell[0]) && near(p[2], T.cell[2]))
-        && near(T.headMid[1], T.headMid[3]) && near(T.headFirst[1], inner) && near(T.headLast[3], inner) && near(T.headFirst[3], T.headLast[1]) && T.headFirst[3] >= inner - 0.5
+        && near(T.headMid[1], T.headMid[3]) && near(T.headFirst[1], inner) && near(T.headLast[3], inner) && near(T.headFirst[3], T.headLast[1]) && T.headFirst[3] >= inner - tol(0.5)
         && near(T.cell[3], T.headFirst[3]) && T.cellsCut.length === 0,
         `its cells all have as much room over and under, as much between them, and at a row's ends at least that much; no cell's words cut short (${name})`, T);
-      check(!!T && T.headSize <= T.cellSize + 0.5 && T.headSize >= T.cellSize * 0.8 && Number(T.headWeight) >= 600 && same(T.headInk, x.want.strong) && same(T.line, x.want.strongLine) && same(T.line2, x.want.edge),
+      check(!!T && T.headSize <= T.cellSize + tol(0.5) && T.headSize >= T.cellSize * 0.8 && Number(T.headWeight) >= 600 && same(T.headInk, x.want.strong) && same(T.line, x.want.strongLine) && same(T.line2, x.want.edge),
         `its head no bigger than its cells, in the strong ink and bold, a stronger line under it and the box edge's over each next row (${name})`, { table: T, want: x.want });
       const A = x.link;
       const thick = A ? parseFloat(A.thick) : NaN;
@@ -205,18 +207,18 @@ async function run(t) {
         await page.mouse.move(frameBox.x + 2, frameBox.y + 2);
       }
       const Q = x.quote;
-      check(!!Q && Q.pad[3] >= x.size * 0.3 &&Q.pad[3] <= x.size * 2 && Q.width >= Math.min(1, PX) - 0.02 && Q.width <= 4 && same(Q.line, hc ? x.want.border : x.want.quoteLine) && Q.bg[3] === 0 && same(Q.ink, x.want.fg) && Q.firstTop <= Q.pad[0] + 0.5,
+      check(!!Q && Q.pad[3] >= x.size * 0.3 &&Q.pad[3] <= x.size * 2 && Q.width >= Math.min(1, PX) - 0.02 && Q.width <= 4 && same(Q.line, hc ? x.want.border : x.want.quoteLine) && Q.bg[3] === 0 && same(Q.ink, x.want.fg) && Q.firstTop <= Q.pad[0] + tol(0.5),
         `a quote's words a little in from a thin line at its left in ${hc ? "the theme's border colour" : 'the quiet ink at 75%'}, on no fill in the theme's text colour (${name})`, { quote: Q, want: x.want });
-      check(x.size >= x.chat - 0.5 && x.size <= x.chat * 1.3 && x.line >= x.size * 1.3 && x.line <= x.size * 1.9, `the plan at the chat's size or a little over, on lines with room between them (${name})`, { size: x.size, line: x.line, chat: x.chat });
+      check(x.size >= x.chat - tol(0.5) && x.size <= x.chat * 1.3 && x.line >= x.size * 1.3 && x.line <= x.size * 1.9, `the plan at the chat's size or a little over, on lines with room between them (${name})`, { size: x.size, line: x.line, chat: x.chat });
       check(near(x.pad[0], x.pad[1]) && x.pad[0] >= x.size * 0.8 && x.pad[0] <= x.size * 3 && x.pad[2] >= x.line, `the column as far in from each side of the tab, not hard against its edges, with room under its end (${name})`, { pad: x.pad, vw: x.vw });
       const [bt, br, bb, bl] = x.banner.borders;
-      check(x.banner.top >= -0.5 && x.banner.top <= x.line && near(x.banner.left, x.banner.bodyLeft) && bt === 0 && br === 0 && bb >= Math.min(1, PX) - 0.02 && bb <= 2 && bl === 0 && same(x.banner.line, x.want.hairline) && x.banner.bg[3] === 0,
+      check(x.banner.top >= -tol(0.5) && x.banner.top <= x.line && near(x.banner.left, x.banner.bodyLeft) && bt === 0 && br === 0 && bb >= Math.min(1, PX) - 0.02 && bb <= 2 && bl === 0 && same(x.banner.line, x.want.hairline) && x.banner.bg[3] === 0,
         `Ready for review is a strip at the top of the column, its left on the column's, with only a hairline under it (${name})`, { banner: x.banner, want: x.want.hairline });
-      check(x.banner.size >= x.size * 0.85 && x.banner.size <= x.size + 0.5 && Number(x.strong.weight) >= 600 && x.hint.display === 'inline-block' && x.hint.top < x.strong.bottom && x.hint.bottom > x.strong.top && x.hint.left > x.strong.right
-        && x.hint.size <= x.banner.size + 0.5 && x.hint.size >= x.banner.size * 0.75 && same(x.hint.color, x.want.quiet), `its words bold, the hint after them on their line, not over them, no bigger, in the quiet ink (${name})`, { strong: x.strong, hint: x.hint, want: x.want.quiet });
+      check(x.banner.size >= x.size * 0.85 && x.banner.size <= x.size + tol(0.5) && Number(x.strong.weight) >= 600 && x.hint.display === 'inline-block' && x.hint.top < x.strong.bottom && x.hint.bottom > x.strong.top && x.hint.left > x.strong.right
+        && x.hint.size <= x.banner.size + tol(0.5) && x.hint.size >= x.banner.size * 0.75 && same(x.hint.color, x.want.quiet), `its words bold, the hint after them on their line, not over them, no bigger, in the quiet ink (${name})`, { strong: x.strong, hint: x.hint, want: x.want.quiet });
       check(x.bannerText === 'Ready for review Select text to add comments on the plan', `the strip has a space between its two sentences, as the panel's page does (${name})`, x.bannerText);
       check(x.h1.size > x.h2.size + 0.5 && x.h2.size > x.size + 0.5 && x.h1.size <= x.size * 2.2 && Number(x.h1.weight) >= 600 && Number(x.h2.weight) >= 600, `the headings bold, the first bigger than the second, the second bigger than the plan's words (${name})`, { h1: x.h1, h2: x.h2, size: x.size });
-      check(x.code.size >= x.size * 0.8 && x.code.size <= x.size + 0.5 && near(x.code.pad[0], x.code.pad[2]) && near(x.code.pad[1], x.code.pad[3]) && x.code.pad[1] > 0 && x.code.pad[1] <= x.size * 0.6
+      check(x.code.size >= x.size * 0.8 && x.code.size <= x.size + tol(0.5) && near(x.code.pad[0], x.code.pad[2]) && near(x.code.pad[1], x.code.pad[3]) && x.code.pad[1] > 0 && x.code.pad[1] <= x.size * 0.6
         && x.code.radius > 0 && x.code.radius <= x.code.height / 2, `inline code no bigger than the plan's words, with room at its sides, round corners (${name})`, x.code);
       check(hc ? same(x.code.bg, x.want.hcFill) && same(x.code.color, x.want.hcInk) : same(x.code.bg, x.want.fill) && same(x.code.color, x.want.text),
         hc ? 'in a high contrast theme the code keeps the theme\'s own pair of colours' : `the code is on the control fill in the text's colour (${name})`, { code: x.code, want: x.want });

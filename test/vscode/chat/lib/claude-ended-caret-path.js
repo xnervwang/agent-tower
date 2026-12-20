@@ -27,6 +27,9 @@ const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 const { DECLINED, DONE, LEFT, END } = require('../helper/stand-in-turns/claude-ended-fold');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
@@ -182,10 +185,10 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (n) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', n);
   /* One screen pixel in page pixels (screen-px.js): more than one where the window is zoomed out. */
-  const PX = await SP.screenPx(t.page);
+  PX = await SP.screenPx(t.page);
   const c = await common.open(t, 'ended-caret-path');
   if (!c) return;
-  const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+  const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
   const samePoint = (p, q) => Array.isArray(p) && near(p[0], q[0], 0.01) && near(p[1], q[1], 0.01);
   const caretOf = (n) => c.f.locator('#log .tool.tl > .tool-head').filter({ has: c.f.locator('.tool-summary', { hasText: n }) }).first().locator(':scope > .tool-state > .ended-caret');
   const away = async () => {

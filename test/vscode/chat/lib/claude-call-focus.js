@@ -26,6 +26,12 @@
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { FOCUS } = require('../helper/stand-in-turns/claude-call-focus');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
@@ -132,13 +138,14 @@ function readProblems({ tool, width }) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const get = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const themeWas = await get('workbench.colorTheme');
   const c = await common.open(t, 'call-focus');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
   const read = (sel, focus = true) => c.f.evaluate(readFocus, { sel, focus });
   const ringed = (o, ring) => o.style === ring.style && near(o.width, ring.width) && o.color === ring.color;
   try {
@@ -159,13 +166,13 @@ async function run(t) {
       /* An MCP row's head, which the keyboard stops on (a Read row's head is not a stop; its file name is). */
       const head = await read(PARTS.head(FOCUS.mcp));
       const out = head.outline.offset + head.outline.width;
-      check(head.visible && ringed(head.outline, head.ring) && head.outline.offset >= 0 && !!head.clip && head.box.left - out >= head.clip.left - NEAR && head.box.right + out <= head.clip.right + NEAR,
+      check(head.visible && ringed(head.outline, head.ring) && head.outline.offset >= 0 && !!head.clip && head.box.left - out >= head.clip.left - tol(NEAR) && head.box.right + out <= head.clip.right + tol(NEAR),
         `${name}: an MCP row's head with the keyboard's focus has the page's focus ring outside it, clear of its words, and inside the log`, head);
 
       const restState = await read(PARTS.state(FOCUS.diag), false);
       const state = await read(PARTS.state(FOCUS.diag));
       check(!!state.visible && state.outline.style === 'none' && ringed(state.after, state.ring)
-        && state.after.left <= NEAR && state.after.right <= NEAR && state.after.height >= state.words.height - NEAR && !!state.clip && state.box.right - state.after.right <= state.clip.right + NEAR,
+        && state.after.left <= NEAR && state.after.right <= NEAR && state.after.height >= state.words.height - tol(NEAR) && !!state.clip && state.box.right - state.after.right <= state.clip.right + tol(NEAR),
         `${name}: "No problems reported" with the keyboard's focus has the page's focus ring round its words, as high as them at least and inside the log, not the browser's own`, state);
       check(!!restState.color && state.color === restState.color, `${name}: "No problems reported" stays in the quiet ink while it has the focus`, { rest: restState.color, focused: state.color });
       if (tag === 'dark') {
@@ -175,7 +182,7 @@ async function run(t) {
 
       const restFile = await read(PARTS.file('Read'), false);
       const file = await read(PARTS.file('Read'));
-      check(file.visible && file.box.left <= file.words.left + NEAR && file.box.right >= file.words.right - NEAR && near(file.words.left, restFile.words.left),
+      check(file.visible && file.box.left <= file.words.left + tol(NEAR) && file.box.right >= file.words.right - tol(NEAR) && near(file.words.left, restFile.words.left),
         `${name}: a Read row's file name with the keyboard's focus reaches past its words at either side, its words where they were`, { rest: restFile, focused: file });
 
       const restRequest = await read(PARTS.request(FOCUS.mcp), false);
@@ -198,7 +205,7 @@ async function run(t) {
     if (!(await problemsOpen())) await c.f.locator(`${PARTS.head(FOCUS.diag)}:has(~ .tool-body .problem)`).first().click({ timeout: 10000 }).catch(() => {});
     const probs = await until(() => c.f.evaluate(readProblems, { tool: FOCUS.diag, width: 200 }).then((v) => (v && v.narrow ? v : null)), 10000, 200);
     const n = probs && probs.narrow;
-    check(!!n && n.lead > n.line * 1.5 && near(n.head, n.lead) && n.chevTop < n.top + n.line && n.chevRight <= n.right + NEAR && n.chevRight >= n.right - n.line,
+    check(!!n && n.lead > n.line * 1.5 && near(n.head, n.lead) && n.chevTop < n.top + n.line && n.chevRight <= n.right + tol(NEAR) && n.chevRight >= n.right - n.line,
       `at 200px, the head of the problems' row whose words wrap is as high as its words, the arrow at the end of its first line rather than on a line of its own (head ${n ? n.head : '?'}px, words ${n ? n.lead : '?'}px)`, probs);
     const cut = probs && probs.cut;
     check(!!cut && cut.wideLines === 1 && cut.msgLines === 1 && cut.srcTop !== null && cut.srcTop > cut.msgTop + 1 && cut.srcWords === `${FOCUS.problem.source} ${FOCUS.problem.code}`,

@@ -82,6 +82,8 @@ function bringIn(has) {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast']]);
@@ -157,7 +159,7 @@ async function run(t) {
     const [edit, write, denied] = wide;
     check(wide.every((r) => r && r.coloured && r.width >= WIDE), `the three rows' boxes are at least ${WIDE}px wide`, wide.map((r) => r && { width: r.width, coloured: r.coloured }));
     const size = edit ? edit.rows.size : 0;
-    check(!!edit && size >= edit.want.editor - 0.5 && size <= 1.5 * Math.max(edit.want.editor, edit.want.chat),
+    check(!!edit && size >= edit.want.editor - tol(0.5) && size <= 1.5 * Math.max(edit.want.editor, edit.want.chat),
       "wide, an allowed change's lines are no smaller than the editor's code, and not large", edit && { size, want: edit.want });
     /* Side by side or in one column, as the width of its box has the Edit drawn: the same size either way. */
     sizedAs(check, edit, size, 'the Edit', 'wide');

@@ -30,6 +30,11 @@ const SP = require('./screen-px');
 const { LIT } = require('../helper/stand-in-turns/claude-deny-box-lit');
 const { pointerAway } = require('./pointer-away');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const CARD = '.permission:not(.settled)';
 const BOX = `${CARD} .perm-deny-row .perm-deny`;
@@ -141,7 +146,7 @@ const NARROW_SIZES = Object.freeze([10]);
  */
 async function edgeCases(t, c, box) {
   const { call, check, until } = t;
-  const PX = await SP.screenPx(c.f);
+  PX = await SP.screenPx(c.f);
   const was = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;').catch(() => undefined);
   const size = (n) => call('await vscode.workspace.getConfiguration().update("chat.fontSize", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', n);
   const took = async (n) => {
@@ -157,7 +162,7 @@ async function edgeCases(t, c, box) {
     const plain = Math.max(0, ...xs.filter((x) => !x.wide).map((x) => x.padRight));
     for (const x of xs) {
       check(x.focused && x.rowSize === x.size && x.less > 0 && SP.near(x.less, xs[0].less, PX) && x.content === ENTER(x.wide)
-        && x.width > 0 && x.padRight >= x.width + x.right - 0.5 && (!x.wide || x.padRight > plain),
+        && x.width > 0 && x.padRight >= x.width + x.right - tol(0.5) && (!x.wide || x.padRight > plain),
         `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows "${x.wide ? 'Enter to send' : 'Enter'}" with its words clear of it${x.wide ? ', more room kept than for "Enter"' : ''}, its text area inside the page's middle and as much narrower than it as at ${xs[0].px}px`,
         { ...x, lessAtFirst: xs[0].less, roomForEnter: plain });
     }
@@ -192,7 +197,7 @@ function heldBacks() {
   });
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* No's own "Esc", written from its data-esc. */
 const ESC = (content) => content === '"Esc"' || content === 'attr(data-esc)';
@@ -202,6 +207,7 @@ const brief = (x) => x && (x.settled ? x : { at: x.at, hasFocus: x.hasFocus, lit
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -282,12 +288,12 @@ async function run(t) {
         `${name}: "${typed.wide ? 'Enter to send' : 'Enter'}" at the box's right, inside it, no larger than the box's words, on a line no lower than its words`, { after: a, wide: typed.wide, box: typed.boxSize });
       check(hc ? same(a.color, typed.want.primary) && near(a.opacity, 0.7, 0.01) : same(a.color, typed.want.quiet) && near(a.opacity, 1, 0.01),
         `${name}: in the ${hc ? "theme's text colour at .7" : 'quiet ink'}`, { color: a.color, opacity: a.opacity, want: hc ? typed.want.primary : typed.want.quiet });
-      check(a.width > 0 && typed.padRight >= a.width + parseFloat(a.right) - 0.5, `${name}: the words keep clear of "${typed.wide ? 'Enter to send' : 'Enter'}", the box's room at its right at least as wide as it`, { padRight: typed.padRight, words: a.width, right: a.right });
+      check(a.width > 0 && typed.padRight >= a.width + parseFloat(a.right) - tol(0.5), `${name}: the words keep clear of "${typed.wide ? 'Enter to send' : 'Enter'}", the box's room at its right at least as wide as it`, { padRight: typed.padRight, words: a.width, right: a.right });
       if (name === 'dark') {
         await shot('claude-deny-box-lit-01-words-dark', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers "1 Yes", "2 Yes, allow ..." and "3 No", none of them filled blue; at the right of No the grey words "Esc to cancel"; under them the box for other words ringed in blue with "${WORDS}" in it and the grey words "Enter to send" at its right end. No 4 at the box's left. Not: a blue "1 Yes", "Esc" alone at No's right, or a 4 before the words.` });
         const thin = await c.f.evaluate(narrowed, 420);
-        check(!thin.wide && thin.content === ENTER(false) && thin.width > 0 && thin.padRight >= thin.width + thin.right - 0.5 && thin.padRight < typed.padRight,
+        check(!thin.wide && thin.content === ENTER(false) && thin.width > 0 && thin.padRight >= thin.width + thin.right - tol(0.5) && thin.padRight < typed.padRight,
           'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps less room, its words still clear of it', { thin, wide: typed.padRight });
         await edgeCases(t, c, box);
         await box.click();

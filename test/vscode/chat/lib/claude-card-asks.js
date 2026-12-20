@@ -45,6 +45,8 @@ const squash = (s) => String(s || '').replace(/\s+/g, '');
 /* Whether paths `a` and `b` are the same, a Windows drive's letter in either case. */
 const samePath = (a, b) => typeof a === 'string' && typeof b === 'string' && (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A folder rule's name as the second answer shows it after "reading from ": whole up to 64 characters, else its first
    28 and last 22 round " … ". */
@@ -203,7 +205,7 @@ async function run(t) {
     check(!!x && x.titleLines.length === 2 && squash(x.titleLines[0]).startsWith('Allowwritetoquarterly-') && squash(x.titleLines.join('')) === squash(`Allow write to ${LONG_NAME}?`),
       `at ${w353} pixels the title is two lines, the file's name starting on the first right after "Allow write to"`, x && x.titleLines);
     /* Two lines of the title, neither crowded nor far apart, whatever height the system's fonts give them. */
-    check(!!x && x.titleRect.h >= 2 * 1.2 * x.vars.size && x.titleRect.h <= 2 * 2.2 * x.vars.size && !!x.folderRect && x.folderRect.y > x.titleRect.y + x.titleRect.h - 0.5,
+    check(!!x && x.titleRect.h >= 2 * 1.2 * x.vars.size && x.titleRect.h <= 2 * 2.2 * x.vars.size && !!x.folderRect && x.folderRect.y > x.titleRect.y + x.titleRect.h - tol(0.5),
       'the title two lines high, the folder line under it', x && { title: x.titleRect, folder: x.folderRect, size: x.vars.size });
     check(!!x && !x.viewDiff, 'no View diff line under the answers', x && x.viewDiff);
     await shot('claude-card-asks-02-long-name-dark', { features: ['claude-card-asks'], part: common.EDITOR,
@@ -223,7 +225,7 @@ async function run(t) {
       check(!!x && squash(x.title).startsWith('Allowreadingfromnote.txt?') && samePath(x.folder, outside) && !x.box && !x.json && !x.what,
         `${key}: a Read outside the folder: "Allow reading from note.txt?", the folder in full under it, and no box of its input`, x && { title: x.title, folder: x.folder, box: !!x.box, json: x.json });
       const under = x && x.folderRect ? x.answersTop - (x.folderRect.y + x.folderRect.h) : null;
-      check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - 0.5 && under >= -0.5 && under <= 2 * x.vars.size,
+      check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - tol(0.5) && under >= -tol(0.5) && under <= 2 * x.vars.size,
         `${key}: the folder line under the title, the answers clear under it and not far from it`, x && { title: x.titleRect, folder: x.folderRect, answers: x.answersTop, under });
       /* The program's rule is //<folder>/** on Linux and macOS; the stand-in writes no Windows form of it. */
       if (process.platform !== 'win32') {
@@ -248,7 +250,7 @@ async function run(t) {
     const boxOk = (b, v, theme, rows) => {
       check(!!b && b.role === 'group' && b.label === 'Details', `${theme}: the box is a group named Details`, b && { role: b.role, label: b.label });
       const first = b && b.rows[0], last = b && b.rows[b.rows.length - 1];
-      const inside = !!b && b.rect.x >= -0.5 && b.rect.x + b.rect.w <= v.cardW + 0.5 && b.rows.every((r) => r.at.x >= b.rect.x - 0.5 && r.at.x + r.at.w <= b.rect.x + b.rect.w + 0.5);
+      const inside = !!b && b.rect.x >= -tol(0.5) && b.rect.x + b.rect.w <= v.cardW + tol(0.5) && b.rows.every((r) => r.at.x >= b.rect.x - tol(0.5) && r.at.x + r.at.w <= b.rect.x + b.rect.w + tol(0.5));
       check(!!b && b.bg === v.well && inside && !!first && near(first.at.y - b.rect.y, b.rect.y + b.rect.h - (last.at.y + last.at.h), 1) && first.at.y > b.rect.y
         && (theme === 'hc' ? b.border === v.border && parseFloat(b.borderWidth) > 0 : true),
         `${theme}: in the card's well, inside the card, its rows inside it with as much room over them as under them`, b && { bg: b.bg, well: v.well, box: b.rect, rows: b.rows.map((r) => r.at), border: b.border });
@@ -258,8 +260,8 @@ async function run(t) {
       /* A row is its name and value set on one baseline, a line neither crowded nor loose; the rows clear of each other
          and evenly apart. */
       const gaps = b ? b.rows.slice(1).map((r, i) => r.at.y - (b.rows[i].at.y + b.rows[i].at.h)) : [];
-      check(!!b && b.rows.every((r) => r.lineHeight >= r.valueSize * 1.15 && r.lineHeight <= r.valueSize * 2 && r.height >= r.lineHeight - 0.5 && r.height <= r.lineHeight * 1.5)
-        && gaps.every((g) => g >= -0.5 && near(g, gaps[0], 1)),
+      check(!!b && b.rows.every((r) => r.lineHeight >= r.valueSize * 1.15 && r.lineHeight <= r.valueSize * 2 && r.height >= r.lineHeight - tol(0.5) && r.height <= r.lineHeight * 1.5)
+        && gaps.every((g) => g >= -tol(0.5) && near(g, gaps[0], 1)),
         `${theme}: each row one even line, the rows clear of each other and as far apart as each other`, b && { gaps, rows: b.rows.map((r) => [r.height, r.lineHeight]), box: b.rect });
     };
     for (const key of ['dark', 'light', 'hc']) {

@@ -22,11 +22,15 @@ const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { FOOT } = require('../helper/stand-in-turns/claude-box-foot');
 const path = require('path');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Default High Contrast', 'high-contrast']]);
 const SETTINGS = Object.freeze(['agentTower.chat.timestamps', 'agentTower.chat.turnFigures']);
 const EDITOR = '#workbench\\.parts\\.editor';
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
 /* In the page: the four call rows of the turn and its reply, for each row the box (the change's box where it draws the
@@ -77,6 +81,7 @@ function readFoot(words) {
 }
 
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

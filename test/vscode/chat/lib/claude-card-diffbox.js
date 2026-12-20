@@ -69,6 +69,8 @@ function readBox(want) {
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -109,7 +111,7 @@ async function run(t) {
         `${what} (${name}): an edge as wide all round, ${name === 'hc' ? 'in the theme\'s contrast border' : 'drawn in nothing'}`, { edges: x.edges, styles: x.edgeStyles, colors: x.edgeColors, want: x.want.edge });
       check(parseFloat(x.radii[0]) > 0 && x.radii.every((r) => r === x.radii[0]), `${what} (${name}): its corners rounded, all four alike`, x.radii);
       const over = x.prev ? x.top - x.prev.bottom : null, under = x.next ? x.next.top - x.bottom : null;
-      check(!!x.prev && !!x.next && over >= -0.5 && over <= x.em && under >= -0.5 && under <= 2 * x.em,
+      check(!!x.prev && !!x.next && over >= -tol(0.5) && over <= x.em && under >= -tol(0.5) && under <= 2 * x.em,
         `${what} (${name}): clear under the folder line and close to it, the answers clear under it and not far from it`, { over, under, em: x.em, top: x.top, bottom: x.bottom, prev: x.prev, next: x.next });
       const r0 = x.rows[0], rn = x.rows[x.rows.length - 1];
       const roomOver = r0.textTop - x.top, roomUnder = x.bottom - rn.textBottom;

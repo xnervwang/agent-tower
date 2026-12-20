@@ -127,6 +127,8 @@ function readAccount() {
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -160,18 +162,18 @@ async function run(t) {
       const u = await until(async () => { const y = await f.evaluate(readUsage); return y.open && y.drawn ? y : null; }, 15000, 200);
       if (!check(!!u, `a click on the ring opens Context usage with its count and its bar (${name})`, await f.evaluate(readUsage))) continue;
       /* A dialog inside the page, as far from either side of it. */
-      const middle = (d) => d.left >= -0.5 && d.right <= d.vw + 0.5 && Math.abs(d.left - (d.vw - d.right)) <= 1;
+      const middle = (d) => d.left >= -tol(0.5) && d.right <= d.vw + tol(0.5) && Math.abs(d.left - (d.vw - d.right)) <= tol(1);
       check(middle(u), `Context usage is inside the page and in its middle (${name})`, u);
-      check(near(u.bodySize, u.chat) && u.figSize >= u.bodySize - 0.5 && u.figSize <= u.bodySize * 1.3, `its words are in the chat's ${u.chat}px and the count of tokens a little larger (${name})`, u);
+      check(near(u.bodySize, u.chat) && u.figSize >= u.bodySize - tol(0.5) && u.figSize <= u.bodySize * 1.3, `its words are in the chat's ${u.chat}px and the count of tokens a little larger (${name})`, u);
       check(same(u.figInk, u.strong), `the count of tokens is in the strong ink (${name})`, { fig: u.figInk, strong: u.strong });
       check(u.trackH >= u.bodySize * 0.3 && u.trackH <= u.bodySize && same(u.trackBg, u.hairline), `the bar is thin, no higher than the words, on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
       check(u.compactH >= u.bodySize * 1.2 && u.compactH <= u.bodySize * 2.5, `Compact is a little higher than a line of the words (${name})`, u.compactH);
-      if (u.compactPos === 'absolute') check(u.compactTop >= -0.5 && u.compactTop <= u.bodySize, `Compact is a little under the top of the dialog's contents, set beside the count (${name})`, u.compactTop);
+      if (u.compactPos === 'absolute') check(u.compactTop >= -tol(0.5) && u.compactTop <= u.bodySize, `Compact is a little under the top of the dialog's contents, set beside the count (${name})`, u.compactTop);
       check(u.compactRadius > 0 && u.compactRadius <= u.compactH / 2, `Compact has round corners (${name})`, u.compactRadius);
       const kinds = u.rows.filter((r) => r.name);
       check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),
         `its table lists System prompt, Messages, Autocompact buffer and Free space (${name})`, kinds.map((r) => r.name));
-      check(kinds.length > 0 && kinds.every((r) => near(r.pctW, kinds[0].pctW) && !r.pctCut && near(r.pctRight, 0) && Math.abs(r.gap - kinds[0].gap) <= 1 && r.gap > 0.5 && r.gap <= r.pctSize * 2),
+      check(kinds.length > 0 && kinds.every((r) => near(r.pctW, kinds[0].pctW) && !r.pctCut && near(r.pctRight, 0) && Math.abs(r.gap - kinds[0].gap) <= tol(1) && r.gap > 0.5 && r.gap <= r.pctSize * 2),
         `the shares are one column at the rows' right end, all as wide, none cut short, each as far after its count of tokens and not over it (${name})`, kinds);
       const buf = kinds.find((r) => r.buffer), free = kinds.find((r) => r.free);
       check(!!buf && same(buf.sw, u.quietIn) && buf.sw[3] === 1, `the Autocompact buffer's swatch is the dialog's quiet ink at full opacity (${name})`, { sw: buf && buf.sw, want: u.quietIn });
@@ -206,7 +208,7 @@ async function run(t) {
       check(!rw.inRow && rw.inBox && first.current && same(first.bg, rw.fill) && first.outline === 'none',
         'the focus stays on the list, not on a row; the first row is the current one, on the list\'s hover fill and without a frame', rw);
       check(rw.rows.every((y) => near(y.left, first.left) && y.height >= rw.chat * 1.6 && y.height <= rw.chat * 4) && first.left >= 0 && first.left <= rw.chat * 2
-        && first.ago <= rw.chat + 0.5 && first.ago >= rw.chat * 0.75,
+        && first.ago <= rw.chat + tol(0.5) && first.ago >= rw.chat * 0.75,
         'the rows start in one column a little in from the box\'s edge, have room for their words, and show their time no bigger than the chat\'s text', rw.rows);
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readRewind)).open || null, 5000, 100), 'Esc closes Rewind', null);
@@ -215,7 +217,7 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const acc = await until(async () => { const y = await f.evaluate(readAccount); return y.open && y.rows.length ? y : null; }, 15000, 200);
     if (check(!!acc, '/usage opens Account and usage with its rows', await f.evaluate(readAccount))) {
-      check(acc.left >= -0.5 && acc.right <= acc.vw + 0.5 && Math.abs(acc.left - (acc.vw - acc.right)) <= 1, 'Account and usage is inside the page and in its middle', acc);
+      check(acc.left >= -tol(0.5) && acc.right <= acc.vw + tol(0.5) && Math.abs(acc.left - (acc.vw - acc.right)) <= tol(1), 'Account and usage is inside the page and in its middle', acc);
       const pads = (y) => y.pad.split(' ').map(parseFloat);
       check(acc.rows.every((y) => { const [t, b] = pads(y); return near(t, b) && t >= 0 && t <= y.size / 2 && y.line >= y.size * 1.2 && y.line <= y.size * 1.7; })
         && acc.rows.some((y) => { const [t, b] = pads(y); return near(y.height, y.line + t + b); }),

@@ -127,12 +127,12 @@ function scrollRough(x, px = 1) {
   const B = x.box, C = x.content, em = x.em, rough = [];
   const len = (v) => parseFloat(v);
   const slack = 0.5 + (px > 1 ? px : 0);
-  if (!B.pad.every((v) => Math.abs(v - B.pad[0]) <= 0.5) || !(B.pad[0] > 0) || B.pad[0] > em * 2) rough.push({ what: "the box's room is uneven, none or wide", pad: B.pad });
+  if (!B.pad.every((v) => Math.abs(v - B.pad[0]) <= slack) || !(B.pad[0] > 0) || B.pad[0] > em * 2) rough.push({ what: "the box's room is uneven, none or wide", pad: B.pad });
   if (B.overflow !== 'hidden') rough.push({ what: 'the box scrolls itself', overflow: B.overflow });
   if (!(C.max > 0) || C.gutter !== 'stable' || !(C.lane > 0)) rough.push({ what: "nothing scrolls, or its scroll bar's lane is not kept", max: C.max, gutter: C.gutter, lane: C.lane });
   if (C.x < B.x + B.edge - slack || C.right > B.right - B.edge + slack || C.bottom > B.bottom - B.edge + slack) rough.push({ what: "what scrolls runs over the box's border", box: B, content: C });
   if (Math.abs(C.x + C.pad[3] - (B.x + B.edge + B.pad[3])) > 1 + (px > 1 ? px : 0)) rough.push({ what: "its words do not start where the title's do", words: C.x + C.pad[3], title: B.x + B.edge + B.pad[3] });
-  if (C.pad.some((v) => v < -0.5) || !(C.pad[2] > 0) || C.pad[2] > em * 2.5) rough.push({ what: 'no room or too much under its last line', pad: C.pad });
+  if (C.pad.some((v) => v < -slack) || !(C.pad[2] > 0) || C.pad[2] > em * 2.5) rough.push({ what: 'no room or too much under its last line', pad: C.pad });
   if (x.words.right > C.right - C.lane + slack) rough.push({ what: "its words run into the scroll bar's lane", words: x.words.right, lane: C.right - C.lane });
   if (!x.close || x.close.right > B.right - B.edge + slack || B.right - B.edge - x.close.right > B.pad[1] + slack) rough.push({ what: '× not in the box\'s room at its right', close: x.close, box: B });
   for (const [part, p] of [['foot', x.after], ['top', x.before]]) {

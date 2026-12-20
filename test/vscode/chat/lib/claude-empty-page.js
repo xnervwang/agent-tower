@@ -20,6 +20,12 @@
  * put back to Dark 2026 and WIDTH.
  */
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const WIDE = 786;
 const NEAR = 0.5;
 
@@ -48,6 +54,7 @@ function readEmpty() {
 
 /* t: { page, f, id, check, shot, until, lookTheme, themes, share, layout, pageOf, clear, markGroup, width, slack } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, id, check, shot, until, lookTheme, themes, share, layout, pageOf, clear, markGroup, width, slack } = t;
   const theme = (name) => themes.find((x) => x.name === name);
   const say = (v) => v && `${v.vw}x${v.vh}px: wordmark ${v.wordmark && `${v.wordmark.w}x${v.wordmark.h} at ${v.wordmark.x},${v.wordmark.y}`}, heading at ${v.head && v.head.y}; `
@@ -73,13 +80,13 @@ async function run(t) {
   console.log(`  note  claude empty page, Dark 2026 ${say(first)}`);
   /* The wordmark a little taller than a line of the text and not huge, set apart from Recent sessions under it. */
   const sized = (v) => !!v && !!v.wordmark && !!v.head && v.wordmark.h >= v.fs * 1.2 && v.wordmark.h <= v.fs * 2.5 && v.gap > 0 && v.gap <= v.fs * 2
-    && v.head.y >= v.wordmark.y + v.wordmark.h - NEAR;
+    && v.head.y >= v.wordmark.y + v.wordmark.h - tol(NEAR);
   check(sized(first), `claude empty page: the wordmark a little taller than a line of the text on a page ${first.vw} pixels wide, clear over Recent sessions`, first);
   /* The official wordmark alone in the wordmark's row, its starburst in Claude's orange and its name in the strong ink. */
   /* Its drawing filling the wordmark's row, in the drawing's own shape (172 by 24), not stretched. */
   const official = (v) => !!v && !!v.art && v.art.only && v.art.label === 'img Claude Code' && v.art.ink === v.want.strong
     && v.art.fills.length === 11 && v.art.fills[0] === '#D97757' && v.art.fills.slice(1).every((x) => x === 'currentColor')
-    && Math.abs(v.art.box.h - v.wordmark.h) <= NEAR && Math.abs(v.art.box.w - v.art.box.h * 172 / 24) <= 1 && Math.abs(v.wordmark.w - v.art.box.w) <= NEAR;
+    && Math.abs(v.art.box.h - v.wordmark.h) <= tol(NEAR) && Math.abs(v.art.box.w - v.art.box.h * 172 / 24) <= tol(1) && Math.abs(v.wordmark.w - v.art.box.w) <= tol(NEAR);
   check(official(first),
     "claude empty page: the wordmark is Claude Code's official one, in its own shape, its name in the strong ink, as the Claude Code panel's", first && first.art);
 
@@ -96,7 +103,7 @@ async function run(t) {
     l.hidden = was;
     return out;
   }).catch(() => null);
-  check(!!learn && learn.shown && Math.abs(learn.h - first.wordmark.h) <= NEAR && learn.under > 0 && learn.under <= first.fs * 2.5,
+  check(!!learn && learn.shown && Math.abs(learn.h - first.wordmark.h) <= tol(NEAR) && learn.under > 0 && learn.under <= first.fs * 2.5,
     "claude empty page: over Learn Claude Code the wordmark stays as high and the card starts clear under it, not far from it, as the Claude Code panel's checklist", { learn, wordmark: first.wordmark, fs: first.fs });
 
   /* A minute after the page drew its rows, their times move on. */
@@ -114,7 +121,7 @@ async function run(t) {
     check(!!v && v.hovered && v.fill === v.want[fill], `claude empty page, ${name}: a row under the pointer on the panel's hover fill (${fill})`, v);
     check(!!v && v.time === v.want.ink && v.want.ink !== v.want.quiet, `claude empty page, ${name}: its time in the page's primary ink under the pointer, not the quiet ink`, v);
     const [style, width, ...ink] = v && typeof v.outline === 'string' ? v.outline.split(' ') : [];
-    if (edge) check(!!v && style === 'dashed' && parseFloat(width) > 0 && ink.join(' ') === v.want.accent && parseFloat(v.offset) <= 0 && -parseFloat(v.offset) >= parseFloat(width) - NEAR,
+    if (edge) check(!!v && style === 'dashed' && parseFloat(width) > 0 && ink.join(' ') === v.want.accent && parseFloat(v.offset) <= 0 && -parseFloat(v.offset) >= parseFloat(width) - tol(NEAR),
       `claude empty page, ${name}: a dashed edge of the focus colour inside the row`, v);
     else check(!!v && v.outline.startsWith('none'), `claude empty page, ${name}: no edge round the row`, v);
     if (name === 'Dark 2026') {
@@ -135,7 +142,7 @@ async function run(t) {
       || await g.evaluate(readEmpty).catch(() => null);
     if (v) console.log(`  note  claude empty page, Dark 2026 wide ${say(v)}`);
     const grew = v && v.wordmark ? v.wordmark.h - first.wordmark.h : 0;
-    check(sized(v) && grew > NEAR && Math.abs(v.gap - first.gap) <= NEAR,
+    check(sized(v) && grew > NEAR && Math.abs(v.gap - first.gap) <= tol(NEAR),
       `claude empty page: the wordmark taller on a page ${v ? v.vw : '?'} pixels wide than on the narrow one, as far over Recent sessions, as the Claude Code panel's`, { wide: v, narrow: first.wordmark });
     check(!!v && official(v), 'claude empty page: the official wordmark in its own shape on the wide page, as the Claude Code panel\'s', v && v.art);
     check(!!v && !!v.head && Math.abs((v.head.y - v.wordmark.y) - (first.head.y - first.wordmark.y) - grew) <= NEAR,

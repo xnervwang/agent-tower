@@ -93,6 +93,8 @@ function readFiles() {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const same = (a, b, d = 2) => Array.isArray(a) && Array.isArray(b) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= d) && (b.length < 4 || Math.abs(a[3] - b[3]) <= d);
 
@@ -158,9 +160,9 @@ async function run(t) {
          quarter of the name's size to one after the name, in words no larger and not much smaller, ending inside the
          row's padding. */
       const gap = lit.folderLeft - lit.nameRight;
-      check(!!lit.mark && near(lit.mark.left, lit.padLeft) && lit.mark.w >= lit.nameSize && lit.mark.w <= lit.nameSize * 2 && lit.nameLeft >= lit.mark.left + lit.mark.w - 0.5
+      check(!!lit.mark && near(lit.mark.left, lit.padLeft) && lit.mark.w >= lit.nameSize && lit.mark.w <= lit.nameSize * 2 && lit.nameLeft >= lit.mark.left + lit.mark.w - tol(0.5)
         && lit.nameWeight === '400' && gap >= lit.nameSize / 4 && gap <= lit.nameSize
-        && lit.folderSize <= lit.nameSize && lit.folderSize >= lit.nameSize * 0.75 && lit.folderRight <= lit.w - lit.padRight + 0.5,
+        && lit.folderSize <= lit.nameSize && lit.folderSize >= lit.nameSize * 0.75 && lit.folderRight <= lit.w - lit.padRight + tol(0.5),
         `(${name}) the mark in a column of its own at the row's padding, the name after it, the folder a short gap after the name a little smaller, inside the row`, lit);
       const litFolder = hc ? lit.ink : name === 'light' ? one.inks.litFolderLight : one.inks.litFolderDark;
       check(same(lit.ink, hc ? one.inks.row : one.inks.strong) && same(lit.mark.ink, hc ? lit.ink : one.inks.litMark) && same(lit.folderInk, litFolder),
@@ -169,7 +171,7 @@ async function run(t) {
       check(same(lit.ink, want.lit) && same(lit.mark.ink, want.litMark) && same(lit.folderInk, want.litFolder),
         `(${name}) the lit row's ink, mark and folder as the Claude Code panel draws them in this theme`, { ink: lit.ink, mark: lit.mark.ink, folder: lit.folderInk, panel: want });
       /* The ring drawn inside the row's edge, so that it is not cut by the list's edge nor runs into the next row. */
-      check(lit.ringStyle === 'solid' && lit.ring[0] >= 1 && lit.ring[1] <= 0 && -lit.ring[1] >= lit.ring[0] - 0.5 && (name !== 'hcl' || same(lit.fill, one.inks.selection)) && (name !== 'hc' || lit.fill[3] === 0),
+      check(lit.ringStyle === 'solid' && lit.ring[0] >= 1 && lit.ring[1] <= 0 && -lit.ring[1] >= lit.ring[0] - tol(0.5) && (name !== 'hcl' || same(lit.fill, one.inks.selection)) && (name !== 'hc' || lit.fill[3] === 0),
         `(${name}) the lit row ringed inside its edge${name === 'hcl' ? ", on the theme's selection" : name === 'hc' ? ', unfilled' : ''}`, { ring: lit.ring, style: lit.ringStyle, fill: lit.fill, selection: one.inks.selection });
       const expect = `The list of files open over the message box in ${idOf}, for "@sum": the row "sum.js" with its letters s, u, m marked${hc ? ' and underlined' : ' in a stronger ink, not bold'}, then "src/" a little smaller and quieter just after it. A page mark at the row's left in a column a little wider than the mark. The row lit with a ring in the theme's accent${hc ? ', a clearly visible one' : ', thin, round a faint fill'}, corners only slightly rounded, a small even gap between the ring and the list's edge on each side and above and below. No scroll bar.`;
       const picture = { features: ['claude-file-rows'], part: EDITOR, expect };

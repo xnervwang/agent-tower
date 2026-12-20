@@ -51,6 +51,8 @@ const SLACK = 0.5;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out, an edge a whole number
    of screen pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 
 /* In the page: the theme's kind, the colours the panel's formulas give from the theme's (want), and each shell call's
@@ -251,7 +253,7 @@ async function run(t) {
         check(long.moreText.trim() === `${FRAME.long.more} more lines`, `${name}: the count says ${FRAME.long.more} more lines`, long.moreText);
         check(near(long.more.lh, long.line) && long.more.h >= long.more.lh - SLACK && long.more.h <= long.more.lh * 2, `${name}: the count's button is on a line of the output's, no more than two of them high`, long.more);
         const mid = (x) => x.top + x.h / 2;
-        check(long.more.top >= long.lastLine - SP.edge(1, PX) - SLACK && long.more.top <= long.lastLine + long.line && Math.abs(mid(long.more) - mid(long.open)) <= 1 && near(long.open.h, long.line),
+        check(long.more.top >= long.lastLine - SP.edge(1, PX) - SLACK && long.more.top <= long.lastLine + long.line && Math.abs(mid(long.more) - mid(long.open)) <= tol(1) && near(long.open.h, long.line),
           `${name}: the button starts under the output's last line, not over it, Open in editor beside it on the same middle line, a line of the output's high`, { more: long.more, open: long.open, last: long.lastLine });
         const foot = Math.max(long.more.bottom, long.open.bottom);
         check(long.h >= foot - SLACK && long.h - foot <= long.line, `${name}: the box holds its foot whole, with no more than a line under it`, { h: long.h, foot, line: long.line });

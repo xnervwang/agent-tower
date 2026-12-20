@@ -157,6 +157,8 @@ function tipRule(menu, label, size, view) {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* What would make the tip shown in `x` for row `i` rough beside the menu at `side`: off that side of the menu or over
    it, further from it than a line of its words, inside the page no longer, off its label's level (unless keeping it
@@ -168,10 +170,10 @@ function tipRough(x, i, side) {
   const levelTop = mid(l) - t.height / 2;
   const pressed = levelTop < line || levelTop + t.height > v.height - line;
   const rough = [];
-  if (!(gap >= -0.5)) rough.push({ what: 'over the menu', by: -gap });
+  if (!(gap >= -tol(0.5))) rough.push({ what: 'over the menu', by: -gap });
   if (gap > line) rough.push({ what: 'far from the menu', by: gap });
-  if (t.left < -0.5 || t.top < -0.5 || t.right > v.width + 0.5 || t.bottom > v.height + 0.5) rough.push({ what: 'out of the page', tip: t, view: v });
-  if (!pressed && Math.abs(mid(t) - mid(l)) > 2) rough.push({ what: 'off its label', by: mid(t) - mid(l) });
+  if (t.left < -tol(0.5) || t.top < -tol(0.5) || t.right > v.width + tol(0.5) || t.bottom > v.height + tol(0.5)) rough.push({ what: 'out of the page', tip: t, view: v });
+  if (!pressed && Math.abs(mid(t) - mid(l)) > tol(2)) rough.push({ what: 'off its label', by: mid(t) - mid(l) });
   if (x.tip.scrollWidth > x.tip.clientWidth + 1) rough.push({ what: 'words cut short', by: x.tip.scrollWidth - x.tip.clientWidth });
   if (x.tip.broken.length) rough.push({ what: 'a word split over two lines', words: x.tip.broken });
   return rough;
@@ -260,7 +262,7 @@ async function run(t) {
         const edgeW = parseFloat(s.edgeWidth), radius = parseFloat(s.radius);
         check((p.wanted.shadow === 'none' ? s.shadow === 'none' : s.shadow !== 'none') && edgeW >= Math.min(1, PX) - 0.02 && edgeW <= 2 && s.edgeStyle === 'solid'
           && radius > 0 && radius <= p.tip.height / 2 && s.pad.every((v) => v > 0 && v <= s.size * 1.2)
-          && s.size >= chat * 0.75 && s.size <= chat + 0.5 && s.line >= s.size * 1.15 && s.line <= s.size * 1.7
+          && s.size >= chat * 0.75 && s.size <= chat + tol(0.5) && s.line >= s.size * 1.15 && s.line <= s.size * 1.7
           && s.pointer === 'none' && s.wrap === 'pre-wrap' && p.tip.hiddenToReaders === 'true',
           `${tag}: ${p.wanted.shadow === 'none' ? 'no shadow' : 'a shadow'}, a thin edge, round corners, room round its words, which are no bigger than the chat's text on lines with room between them; no pointer, hidden from the screen reader`, { style: s, height: p.tip.height, chat });
         const look = { features: ['claude-place-tip'], part: EDITOR,
@@ -331,7 +333,7 @@ async function run(t) {
       if (check(!!z, `${w.view.width}px: the pointer on "This session" shows its tip`, z || await read())) {
         const st = z.tip.style;
         const lines = Math.round((z.tip.clientHeight - st.pad[0] - st.pad[2]) / st.line);
-        check(z.tip.box.left >= -0.5 && z.tip.box.right <= z.menu.left + 0.5 && lines >= 2 && z.tip.scrollWidth <= z.tip.clientWidth + 1 && z.tip.broken.length === 0,
+        check(z.tip.box.left >= -tol(0.5) && z.tip.box.right <= z.menu.left + tol(0.5) && lines >= 2 && z.tip.scrollWidth <= z.tip.clientWidth + 1 && z.tip.broken.length === 0,
           `${z.view.width}px: the tip between the page's left side and the menu, its words over ${lines} lines, none cut short or split`, { tip: z.tip, menu: z.menu, lines });
         placed(z, 0, 'left', `${z.view.width}px`);
         await shot('place-tip-06-narrowed', { features: ['claude-place-tip'], part: EDITOR,

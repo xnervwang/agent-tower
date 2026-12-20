@@ -25,10 +25,16 @@ const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
 const { pointerAway } = require('./pointer-away');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const NEAR = 0.5;
 const SAME_INK = 0.004;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+const near = (a, b) => SP.near(a, b, PX, NEAR);
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
 const TITLE = 'Header rename';
 const OC_TITLE = 'OpenCode header rename';
@@ -64,6 +70,7 @@ function readHead() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const conf = (key) => call('return vscode.workspace.getConfiguration("workbench").inspect(arg).globalValue;', key);
   const put = (key, value) => call(`await vscode.workspace.getConfiguration("workbench").update(arg[0], arg[1] === null ? undefined : arg[1], vscode.ConfigurationTarget.Global);
@@ -88,12 +95,12 @@ async function run(t) {
     const fs = r.font;
     /* The header holds its button, with no more than its words' size to spare. */
     const b0 = r.buttons[0];
-    check(!!b0 && r.head.h >= b0.rect.h - NEAR && r.head.h - b0.rect.h <= fs, 'the header holds its button with little to spare', { head: r.head, button: b0 && b0.rect, font: fs });
+    check(!!b0 && r.head.h >= b0.rect.h - tol(NEAR) && r.head.h - b0.rect.h <= fs, 'the header holds its button with little to spare', { head: r.head, button: b0 && b0.rect, font: fs });
     check(r.buttons.map((b) => [b.id, b.title, b.label]).join() === 'headMarks,Bookmarks,Bookmarks',
       'Bookmarks alone, as the panel names it', r.buttons.map((b) => [b.id, b.title, b.label]));
     for (const b of r.buttons) {
       /* A square 1.6 to 2.6 times the words' size inside the header, rounded less than half its height. */
-      check(near(b.rect.w, b.rect.h) && b.rect.h >= fs * 1.6 && b.rect.h <= fs * 2.6 && b.rect.y >= r.head.y - NEAR && b.rect.y + b.rect.h <= r.head.y + r.head.h + NEAR
+      check(near(b.rect.w, b.rect.h) && b.rect.h >= fs * 1.6 && b.rect.h <= fs * 2.6 && b.rect.y >= r.head.y - tol(NEAR) && b.rect.y + b.rect.h <= r.head.y + r.head.h + tol(NEAR)
         && parseFloat(b.radius) > 0 && parseFloat(b.radius) < b.rect.h / 2, `${b.label}: a square inside the header with rounded corners`, b);
       /* The mark square, 0.9 to 1.6 times the words' size, in the button's middle, in lines a thirteenth to a sixth of
          that size wide. */
@@ -108,7 +115,7 @@ async function run(t) {
       'Bookmarks: the panel\'s bookmark, drawn on its 20px grid', { view: m.view, paths: m.paths });
     check(r.pencil.length === 1 && r.pencil[0] === 'M5.915 12.52L3.825', 'the rename pencil is the panel\'s', r.pencil);
     /* Inside the page, ending within the words' size of the column's right edge. */
-    check(m.rect.right <= r.width + NEAR && Math.abs((r.width - m.rect.right) - r.col) <= fs, 'Bookmarks ends near the column\'s right edge, inside the page', { right: m.rect.right, width: r.width, col: r.col });
+    check(m.rect.right <= r.width + tol(NEAR) && Math.abs((r.width - m.rect.right) - r.col) <= fs, 'Bookmarks ends near the column\'s right edge, inside the page', { right: m.rect.right, width: r.width, col: r.col });
 
     // PH2. "Untitled": not drawn at rest; under the pointer with its pencil.
     check(!!r.text && !r.text.disabled && !r.text.named && r.text.opacity === '0' && r.inner.words === 'Untitled' && r.edit.display === 'none',

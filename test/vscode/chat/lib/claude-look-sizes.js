@@ -39,6 +39,8 @@ const { readFloat, checkFloat } = require('./menu-float');
 const SP = require('./screen-px');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -176,12 +178,12 @@ async function run(t) {
       /* Lines 1.1 to 1.8 times the words' size; a row holding its two lines, with no more than twice that size to spare. */
       const lineOk = (v) => parseFloat(v) >= em * 1.1 && parseFloat(v) <= em * 1.8;
       const two = described.length ? parseFloat(described[0].nameLine) + parseFloat(described[0].descLine) : 0;
-      check(described.length === m.rows.length && described.every((r) => Math.abs(r.height - described[0].height) <= 0.5 && r.height >= two - 0.5 && r.height <= two + 2 * em),
+      check(described.length === m.rows.length && described.every((r) => Math.abs(r.height - described[0].height) <= tol(0.5) && r.height >= two - tol(0.5) && r.height <= two + 2 * em),
         "each model's row with its line under its name is one height, holding both lines", m.rows.map((r) => [r.name, r.height]));
       check(described.every((r) => lineOk(r.nameLine) && lineOk(r.descLine)), "its name's lines and its line's evenly spaced", m.rows.slice(0, 2));
       /* Inside the page and over the message box, at least ten lines of the words high or the whole room there. */
       const room = m.look.box === null ? m.view : m.look.box;
-      check(m.menu.top >= -0.5 && m.menu.top + m.menu.height <= room + 0.5 && m.menu.height >= Math.min(10 * em, room) - 1,
+      check(m.menu.top >= -tol(0.5) && m.menu.top + m.menu.height <= room + tol(0.5) && m.menu.height >= Math.min(10 * em, room) - tol(1),
         'the popup is inside the room over the message box and many rows high there', { top: m.menu.top, height: m.menu.height, room, em, view: m.view });
       check(/\bmodel-menu-title\b/.test(m.first), '"Model" heads the list and scrolls with it', m.first);
       check(!!m.title && parseFloat(m.title.size) <= em && parseFloat(m.title.size) >= em * 0.75 && m.title.weight === '500',
@@ -195,7 +197,7 @@ async function run(t) {
       check(tall(m.effort) && tall(m.switches), 'Effort and Ultracode under the list each hold their line, with no more than a few lines\' room', { effort: m.effort, switches: m.switches, em });
       check(m.scrolls && Math.abs(m.list.height - (m.menu.height - 2 - under)) <= 1,
         `the list scrolls in the rest: ${Math.round(m.menu.height - 2 - under)}px`, { list: m.list, menu: m.menu, under });
-      check(!!m.title && m.rows[0].nameTop >= m.title.bottom - 0.5 && m.rows[0].nameTop - m.title.bottom <= 2 * em, 'Default\'s name just under "Model", clear of it',
+      check(!!m.title && m.rows[0].nameTop >= m.title.bottom - tol(0.5) && m.rows[0].nameTop - m.title.bottom <= 2 * em, 'Default\'s name just under "Model", clear of it',
         { nameTop: m.rows[0].nameTop, title: m.title && m.title.bottom, menuTop: m.menu.top });
     }
     if (m) {
@@ -206,10 +208,10 @@ async function run(t) {
       /* Its foot over the inside of the box's edge by no more than twice the words' size; the float's own check
          (lib/menu-float.js) then takes that gap as the one to keep. */
       const foot = L.inner === null ? null : L.inner - L.bottom;
-      check(foot !== null && foot >= -0.5 && foot <= 2 * m.em, 'and its foot just over the inside of the message box\'s edge, as the panel\'s popup stands over its box\'s padding box', { ...L, foot });
+      check(foot !== null && foot >= -tol(0.5) && foot <= 2 * m.em, 'and its foot just over the inside of the message box\'s edge, as the panel\'s popup stands over its box\'s padding box', { ...L, foot });
       checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: foot === null ? NaN : Math.round(foot * 100) / 100, inside: true });
       /* No wider than the box and inside its right end; over a box wide enough, at least 20 of the words' size wide. */
-      check(L.width <= L.boxWidth + 0.5 && L.left + L.width <= L.boxRight + 0.5 && L.width >= Math.min(L.boxWidth - 2, 20 * m.em) - 0.5,
+      check(L.width <= L.boxWidth + tol(0.5) && L.left + L.width <= L.boxRight + tol(0.5) && L.width >= Math.min(L.boxWidth - 2, 20 * m.em) - tol(0.5),
         'and no wider than the message box, inside its right end', { width: L.width, left: L.left, box: L.boxWidth, boxRight: L.boxRight, em: m.em });
       check(!!L.shadow && L.shadow !== 'none', 'with a shadow under it', L.shadow);
       check(same(L.title, want.menuQuiet) && same(L.desc, want.menuQuiet), '"Model" and the lines under the names in the menu\'s quiet ink', { title: L.title, desc: L.desc, want: want.menuQuiet });
@@ -217,7 +219,7 @@ async function run(t) {
       const inLeft = L.lit ? L.lit.left - L.listLeft : null, toBar = L.lit ? L.listRight - L.bar - L.lit.right : null;
       check(!!L.lit && same(L.lit.bg, want.fill) && parseFloat(L.lit.radius) > 0 && parseFloat(L.lit.radius) < L.lit.h / 2 && inLeft > 0,
         'the lit row on the faint fill with rounded corners, inside the list', { lit: L.lit, listLeft: L.listLeft, want: want.fill });
-      check(!!L.lit && m.scrolls && Math.abs(inLeft - toBar) <= 1 && L.bar >= m.em / 4 && L.bar <= m.em,
+      check(!!L.lit && m.scrolls && Math.abs(inLeft - toBar) <= tol(1) && L.bar >= m.em / 4 && L.bar <= m.em,
         'and as far from the list\'s thin scroll bar as from its left side', { lit: L.lit, listRight: L.listRight, bar: L.bar, inLeft, toBar, scrolls: m.scrolls });
       const faded = await f.evaluate(async () => {
         const list = document.querySelector('#modelMenu .model-list');
@@ -266,13 +268,13 @@ async function run(t) {
       'the title in words no smaller than the box\'s and not much larger, on an evenly spaced line, a step brighter than the words', { head: ex.head, strong: ex.strong, words: ex.words && ex.words.color });
       /* A square 1.4 to 2.6 times the words' size, rounded less than half of it, inside the box, level with the title. */
       const sq = (b) => SP.near(b.w, b.h, PX) && b.h >= em * 1.4 && b.h <= em * 2.6 && parseFloat(b.radius) > 0 && parseFloat(b.radius) < b.h / 2;
-      check(!!ex.close && sq(ex.close) && ex.close.right <= ex.right - SP.edge(1, PX) + 0.5 && !!ex.head && Math.abs((ex.close.top + ex.close.h / 2) - (ex.head.top + ex.head.h / 2)) <= 2,
+      check(!!ex.close && sq(ex.close) && ex.close.right <= ex.right - SP.edge(1, PX) + tol(0.5) && !!ex.head && Math.abs((ex.close.top + ex.close.h / 2) - (ex.head.top + ex.head.h / 2)) <= tol(2),
         '× is a square button with rounded corners inside the box\'s right edge, level with the title', { close: ex.close, right: ex.right, head: ex.head });
       /* One height, on one line, clear of each other, as much room over and under their words and at each side. */
       const a = ex.answers;
       const evenPad = (b) => { const p = b.pad.split(' ').map(parseFloat); return p.length <= 2 || (SP.near(p[0], p[2], PX) && SP.near(p[1], p[3], PX)); };
       check(a.length === 2 && a.every((b) => SP.near(b.h, a[0].h, PX) && SP.near(b.top, a[0].top, PX) && b.h >= em * 1.4 && b.h <= em * 2.6 && parseFloat(b.radius) > 0
-        && parseFloat(b.radius) < b.h / 2 && evenPad(b)) && a[0].right <= a[1].x + 0.5,
+        && parseFloat(b.radius) < b.h / 2 && evenPad(b)) && a[0].right <= a[1].x + tol(0.5),
         'Copy to clipboard and Save to file are one height on one line, clear of each other, with rounded corners and even room round their words', ex.answers);
     }
     if (ex) {
@@ -291,10 +293,10 @@ async function run(t) {
       /* Near the top: in the top quarter of the page, as the panel holds a dialog with no answers at its foot. */
       check(help.top >= 0 && help.top <= help.view / 4 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover),
         `which stays near the top of the page, ${Math.round(help.top)}px under it in a view ${help.view}px high`, help);
-      check(help.top + help.height <= help.view + 0.5, 'and ends inside the page', help);
+      check(help.top + help.height <= help.view + tol(0.5), 'and ends inside the page', help);
       /* In the middle from side to side, inside the page, and wide enough for its list: 30 of the words' size, or most of
          a narrower page. */
-      check(help.x >= 0 && help.right <= help.pageW && Math.abs(help.x - (help.pageW - help.right)) <= 1 && help.w >= Math.min(30 * help.em, help.pageW * 0.8),
+      check(help.x >= 0 && help.right <= help.pageW && Math.abs(help.x - (help.pageW - help.right)) <= tol(1) && help.w >= Math.min(30 * help.em, help.pageW * 0.8),
         'it is in the middle of the page from side to side, inside it', { w: help.w, x: help.x, right: help.right, page: help.pageW, em: help.em });
     }
     await shot('claude-look-sizes-04-help', { features: ['claude-look-sizes'], part: EDITOR,
@@ -316,7 +318,7 @@ async function run(t) {
       /* Two facts one after the other, the first on a single line. */
       const i = facts.rows.findIndex((r, k) => k + 1 < facts.rows.length && Math.abs(r.h - facts.line) <= 0.5);
       const gap = i >= 0 ? facts.rows[i + 1].top - facts.rows[i].top - facts.rows[i].h : null;
-      check(facts.line >= facts.size * 1.2 && facts.line <= facts.size * 1.8 && gap !== null && gap >= -0.5 && gap <= facts.size,
+      check(facts.line >= facts.size * 1.2 && facts.line <= facts.size * 1.8 && gap !== null && gap >= -tol(0.5) && gap <= facts.size,
         'Status\'s facts are on evenly spaced lines, clear of one another and close', { ...facts, gap });
     }
     await page.keyboard.press('Escape');

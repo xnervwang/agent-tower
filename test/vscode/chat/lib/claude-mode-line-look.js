@@ -129,6 +129,8 @@ function readLine() {
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Two opaque colours mixed in sRGB, `p` of the first. */
 const mix = (a, b, p) => [0, 1, 2].map((i) => Math.round(a[i] * p + b[i] * (1 - p))).concat(1);
@@ -200,9 +202,9 @@ async function look(t) {
     await focus();
     const wide = await until(async () => { const x = await lineNow(); return x && x.focused && x.settled ? x : null; }, 5000, 200) || await lineNow();
     /* On the words' one line: its top between the line's top and middle, after the words and before × with no overlap. */
-    const onLine = (x, top) => x.learn.y >= top - 0.5 && x.learn.y <= top + x.head.line / 2;
-    check(!!wide && wide.lines === 1 && wide.learn.float === 'inline-end' && onLine(wide, wide.text.y) && wide.learn.x - wide.learn.margins[3] >= wide.clauseRight - 0.5
-      && !!wide.close && wide.learn.right <= wide.close.x + 0.5 && wide.learn.h >= wide.head.size * 1.4 && wide.learn.h <= wide.head.size * 2.4,
+    const onLine = (x, top) => x.learn.y >= top - tol(0.5) && x.learn.y <= top + x.head.line / 2;
+    check(!!wide && wide.lines === 1 && wide.learn.float === 'inline-end' && onLine(wide, wide.text.y) && wide.learn.x - wide.learn.margins[3] >= wide.clauseRight - tol(0.5)
+      && !!wide.close && wide.learn.right <= wide.close.x + tol(0.5) && wide.learn.h >= wide.head.size * 1.4 && wide.learn.h <= wide.head.size * 2.4,
       'in a page as wide as the tab, Learn more is on the words\' one line after them, before × and clear of it',
       wide && { width: wide.width, lines: wide.lines, learn: { x: round(wide.learn.x - wide.box.x), y: round(wide.learn.y - wide.box.y), h: wide.learn.h }, wordsRight: round(wide.clauseRight - wide.box.x), close: wide.close && round(wide.close.x - wide.box.x), float: wide.learn.float });
     await shot('mode-line-look-01-wide-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
@@ -236,13 +238,13 @@ async function look(t) {
       /* The words no larger than the chat's and not much smaller, on lines 1.2 to 1.8 times their size, under the line's
          top and after the sign. */
       const lh = v.head.line;
-      check(v.head.size <= v.chat && v.head.size >= v.chat * 0.75 && lh >= v.head.size * 1.2 && lh <= v.head.size * 1.8 && v.text.y > o.y + 0.5 && v.head.x >= v.sign.right - 0.5
+      check(v.head.size <= v.chat && v.head.size >= v.chat * 0.75 && lh >= v.head.size * 1.2 && lh <= v.head.size * 1.8 && v.text.y > o.y + 0.5 && v.head.x >= v.sign.right - tol(0.5)
         && v.head.weight === '500' && same(v.head.color, want.strong) && same(v.clause.color, want.read),
         `${name}: the words after the sign and under the line's top, no larger than the chat's, on evenly spaced lines, the title at a medium weight in the strong ink and the rest in the read ink`,
         { head: at(v.head), text: at(v.text), size: v.head.size, chat: v.chat, line: lh, weight: v.head.weight, title: v.head.color, rest: v.clause.color, want: [want.strong, want.read] });
       /* Square, the words' size to 1.6 times it, inside the line, its middle within 2px of the first line's. */
       const firstMid = v.text.y + lh / 2;
-      check(near(v.sign.w, v.sign.h) && v.sign.w >= v.head.size && v.sign.w <= v.head.size * 1.6 && v.sign.x > o.x && Math.abs(v.sign.y + v.sign.h / 2 - firstMid) <= 2 && same(v.sign.color, MARK[name]),
+      check(near(v.sign.w, v.sign.h) && v.sign.w >= v.head.size && v.sign.w <= v.head.size * 1.6 && v.sign.x > o.x && Math.abs(v.sign.y + v.sign.h / 2 - firstMid) <= tol(2) && same(v.sign.color, MARK[name]),
         `${name}: the info sign square, inside the line before the words and level with their first line, in the panel's blue ${MARK[name].slice(0, 3)}`, { sign: at(v.sign), firstMid: round(firstMid - o.y), color: v.sign.color });
       /* Learn more at the right end of the words' last line when that line has room for it, else of a line of its own
          under them: a font that sets the words narrower leaves the room (learnPlace()). */
@@ -260,15 +262,15 @@ async function look(t) {
       /* × inside the box's right edge, over no part of Learn more, 1.2 to 2.4 times the words' size, its middle within
          2px of the first line's. */
       const overLearn = Math.min(v.close.right, v.learn.right) - Math.max(v.close.x, v.learn.x) > 0.5 && Math.min(v.close.bottom, v.learn.bottom) - Math.max(v.close.y, v.learn.y) > 0.5;
-      check(v.close.right <= o.right + 0.5 && !overLearn && v.close.w >= v.head.size * 1.2 && v.close.w <= v.head.size * 2.4
-        && v.close.h >= v.head.size * 1.2 && v.close.h <= v.head.size * 2.4 && Math.abs(v.close.y + v.close.h / 2 - firstMid) <= 2 && same(v.close.color, want.quiet),
+      check(v.close.right <= o.right + tol(0.5) && !overLearn && v.close.w >= v.head.size * 1.2 && v.close.w <= v.head.size * 2.4
+        && v.close.h >= v.head.size * 1.2 && v.close.h <= v.head.size * 2.4 && Math.abs(v.close.y + v.close.h / 2 - firstMid) <= tol(2) && same(v.close.color, want.quiet),
         `${name}: the × inside the box's right edge, level with the words' first line, in the quiet ink`, { close: at(v.close), firstMid: round(firstMid - o.y), color: v.close.color, want: want.quiet });
       /* The words' lines, or Learn more's own line as far as its margin box reaches (its bottom margin pulls it up into
          the line it is on); under them as much room before the line's edge as over them under its top edge, within a
          pixel. */
       const wordsHeight = Math.max(lh * v.lines, v.learn.bottom + v.learn.margins[2] - v.text.y);
       const over = v.text.y - v.line.y - v.line.widths[0], under = v.line.bottom - v.line.widths[2] - v.text.bottom;
-      check(near(v.text.h, wordsHeight) && Math.abs(under - over) <= 1 && near(v.input.y, v.line.bottom + v.boxTopWidth),
+      check(near(v.text.h, wordsHeight) && Math.abs(under - over) <= tol(1) && near(v.input.y, v.line.bottom + v.boxTopWidth),
         `${name}: the line ends as far under its words, or under Learn more on a line of its own, as they are under its top, and the message box's words start right under it`,
         { text: at(v.text), lines: v.lines, place: fit.place, wordsHeight: round(wordsHeight), over: round(over), under: round(under), input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
       /* The line docked right on the box's top, outside it: its top and sides the box's edge, round top corners, no edge
@@ -296,11 +298,11 @@ async function look(t) {
     const more = await until(async () => { const x = await lineNow(); return x && x.link && x.learnText === 'Show less' && x.focused && x.settled ? x : null; }, 5000, 200) || await lineNow();
     const dark = await f.evaluate(inks, FORMULAS.dark);
     const o = more && more.box;
-    check(!!more && !!more.link && near(more.link.x, more.head.x) && more.link.y >= more.clauseBottom - 0.5 && more.link.deco === 'underline' && same(more.link.color, mix(dark.quiet, dark.read, 0.65)),
+    check(!!more && !!more.link && near(more.link.x, more.head.x) && more.link.y >= more.clauseBottom - tol(0.5) && more.link.deco === 'underline' && same(more.link.color, mix(dark.quiet, dark.read, 0.65)),
       'Learn more puts the Permission modes link on a line of its own under the description, at the words\' left edge, underlined in the quiet ink',
       more && more.link && { x: round(more.link.x - o.x), words: round(more.head.x - o.x), y: round(more.link.y - o.y), wordsEnd: round(more.clauseBottom - o.y), deco: more.link.deco, color: more.link.color, want: mix(dark.quiet, dark.read, 0.65) });
     /* After the link and clear of it, inside the box's right edge, its top within the link's line. */
-    check(!!more && !!more.link && more.learn.x >= more.link.right - 0.5 && more.learn.right <= o.right + 0.5 && more.learn.y >= more.link.y - more.head.line / 2 && more.learn.y <= more.link.y + more.head.line / 2,
+    check(!!more && !!more.link && more.learn.x >= more.link.right - tol(0.5) && more.learn.right <= o.right + tol(0.5) && more.learn.y >= more.link.y - more.head.line / 2 && more.learn.y <= more.link.y + more.head.line / 2,
       'and Show less after it on that line, inside the box\'s right edge', more && more.link && { fromRight: round(o.right - more.learn.right), dy: round(more.learn.y - more.link.y), linkRight: round(more.link.right - o.x), x: round(more.learn.x - o.x) });
     await shot('mode-line-look-05-more-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
       expect: `The line now reads "${title} · Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call …" over several lines; under the last one, at the left, an underlined grey "Permission modes" link, and at the right end of the same line a bordered button "Show less". Not: the link blue, or the link straight after Show less.` });

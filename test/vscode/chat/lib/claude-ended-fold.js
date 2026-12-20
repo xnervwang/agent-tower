@@ -30,6 +30,11 @@ const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 const { DECLINED, CUT, DONE, BASH, LEFT, END } = require('../helper/stand-in-turns/claude-ended-fold');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
@@ -85,7 +90,7 @@ function readRing(name) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const PX = await SP.screenPx(t.page);
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   for (const e of [DECLINED, DONE, LEFT]) {
     const file = path.join(folder, e.file);
@@ -105,7 +110,7 @@ async function run(t) {
     const near = (a, b) => SP.near(a, b, PX, NEAR);
     /* Whether focus ring `ring` (readRing) goes round the pill and the caret: past both their ends, as high as the pill
        at least, on its middle. */
-    const round = (ring) => ring.left <= ring.pill.left + NEAR && ring.right >= ring.caretRight - NEAR && ring.height >= ring.pill.height - NEAR
+    const round = (ring) => ring.left <= ring.pill.left + tol(NEAR) && ring.right >= ring.caretRight - tol(NEAR) && ring.height >= ring.pill.height - tol(NEAR)
       && near(ring.top + ring.height / 2, ring.pill.top + ring.pill.height / 2);
     const away = async () => {
       await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
@@ -131,7 +136,7 @@ async function run(t) {
         check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, r.caret.height) && r.caret.width >= got.chat * 0.6 && r.caret.width <= got.chat * 1.2,
           `${what} has one caret after its pill, a small square icon about the size of the words`, r && { carets: r.carets, caret: r.caret, chat: got.chat });
         const after = r && r.caret ? r.caret.left - r.state.right : null;
-        check(!!r && !!r.caret && after >= -NEAR && after <= got.chat && r.caret.right <= r.headRight + NEAR,
+        check(!!r && !!r.caret && after >= -tol(NEAR) && after <= got.chat && r.caret.right <= r.headRight + tol(NEAR),
           `${what}: the caret clear after the pill and close to it, inside its row`,
           r && { state: r.state, caret: r.caret, column: r.column, head: r.headRight });
         check(!!r && !!r.caret && near((r.caret.top + r.caret.bottom) / 2, (r.state.top + r.state.bottom) / 2), `${what}: the caret on the pill's middle`, r && { state: r.state, caret: r.caret });
@@ -163,9 +168,10 @@ async function run(t) {
           const head = [...document.querySelectorAll('#log .tool.tl > .tool-head')].find((h) => (h.querySelector('.tool-summary') || {}).textContent === n);
           const b = head && head.querySelector(':scope > .tool-open-diff');
           if (!b) return null;
+          const give = 1 / window.devicePixelRatio > 1 ? 1 / window.devicePixelRatio : 0.5;
           const cs = getComputedStyle(b), r = b.getBoundingClientRect(), p = head.querySelector(':scope > .tool-state').getBoundingClientRect(), h = head.getBoundingClientRect();
           return { hidden: b.hidden, display: cs.display, opacity: cs.opacity, width: Math.round(r.width), title: b.title, over: head.matches(':hover'),
-            clear: r.right <= p.left + 0.5 || r.left >= p.right - 0.5, inside: r.left >= h.left - 0.5 && r.right <= h.right + 0.5 };
+            clear: r.right <= p.left + give || r.left >= p.right - give, inside: r.left >= h.left - give && r.right <= h.right + give };
         }, name(DECLINED));
         check(!!diffBtn && diffBtn.over && !diffBtn.hidden && diffBtn.display !== 'none' && diffBtn.opacity === '1' && diffBtn.width > 0 && diffBtn.clear && diffBtn.inside && diffBtn.title === 'Open diff',
           'Dark 2026: pointed at, the declined Edit shows Open diff, inside its row and clear of its pill', diffBtn);

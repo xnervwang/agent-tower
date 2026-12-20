@@ -36,6 +36,8 @@ const MESSAGE = '[turn:claude-diff-cap] Write the list, grow the plan and fetch 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 /* Whether a computed outline is a solid one drawn at all, in colour `color`. */
 const outlineIs = (o, color) => { const m = /^([0-9.]+)px solid (.+)$/.exec(String(o || '')); return !!m && Number(m[1]) > 0 && m[2] === color; };
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
@@ -102,7 +104,7 @@ function readCard() {
         footRadius: [rs.borderBottomLeftRadius, rs.borderBottomRightRadius].map(parseFloat),
         more: { color: ms.color, size: parseFloat(ms.fontSize), weight: ms.fontWeight, decoration: ms.textDecorationLine, rect: rect(more),
           /* Cut where its words reach past its own box (its ::after, a larger target, is not its words). */
-          cut: (() => { const rg = document.createRange(); rg.selectNodeContents(more); const w = rg.getBoundingClientRect(), b = more.getBoundingClientRect(); return w.left < b.left - 0.5 || w.right > b.right + 0.5; })() },
+          cut: (() => { const rg = document.createRange(); rg.selectNodeContents(more); const w = rg.getBoundingClientRect(), b = more.getBoundingClientRect(); return w.left < b.left - (onePx > 1 ? onePx : 0.5) || w.right > b.right + (onePx > 1 ? onePx : 0.5); })() },
       };
     }
   }
@@ -177,7 +179,7 @@ async function run(t) {
   /* The change's box of card `v` held to its cap, a row joined under it; `tag` names the card. */
   const judgeBox = (tag, v) => {
     const d = v && v.diff;
-    check(!!d && d.long && d.full && d.rect.height <= d.max + 0.5 && d.max >= v.chat * 4 && d.max <= v.limit * 0.6 && d.scroll.height > d.scroll.client + 1 && d.overflowY === 'auto',
+    check(!!d && d.long && d.full && d.rect.height <= d.max + tol(0.5) && d.max >= v.chat * 4 && d.max <= v.limit * 0.6 && d.scroll.height > d.scroll.client + 1 && d.overflowY === 'auto',
       `${tag}: the long change's box is held to a few lines at least and well under the page, and scrolls`, d && { max: d.max, height: d.rect.height, long: d.long, full: d.full, scroll: d.scroll, limit: v.limit, chat: v.chat });
     check(!!d && d.tabIndex === '0', `${tag}: the box takes the focus`, d && d.tabIndex);
     const r = v && v.row;
@@ -200,7 +202,7 @@ async function run(t) {
       `${tag}: the button in the read ink, no larger than the chat's words and not bold${v && v.hc ? ', underlined' : ''}`, r && { more: r.more, inks: v.inks });
     /* One line: the button whole inside the row, the row no taller than a few of the chat's lines. */
     const m = r && r.more.rect;
-    check(!!r && !r.more.cut && m.left >= r.rect.left - 0.5 && m.right <= r.rect.right + 0.5 && m.top >= r.rect.top - 0.5 && m.bottom <= r.rect.bottom + 0.5 && r.rect.height <= 3 * v.chat,
+    check(!!r && !r.more.cut && m.left >= r.rect.left - tol(0.5) && m.right <= r.rect.right + tol(0.5) && m.top >= r.rect.top - tol(0.5) && m.bottom <= r.rect.bottom + tol(0.5) && r.rect.height <= 3 * v.chat,
       `${tag}: the row one line high, the button whole inside it`, r && { row: r.rect, more: r.more.rect, chat: v.chat });
   };
 
@@ -226,7 +228,7 @@ async function run(t) {
     const was = d0 ? d0.scroll.top : 0;
     await C.key(f, `${CARD} > .perm-diff`, 'ArrowDown');
     const down = await until(async () => { const x = await f.evaluate(readCard); return x && x.diff && x.diff.scroll.top > was ? x : null; }, 5000, 100);
-    check(!!down && down.diff.lineH > 0 && down.diff.scroll.top - was <= down.diff.lineH + 0.5, 'Down on the box scrolls it by a line at most', down && { from: was, to: down.diff.scroll.top, line: down.diff.lineH });
+    check(!!down && down.diff.lineH > 0 && down.diff.scroll.top - was <= down.diff.lineH + tol(0.5), 'Down on the box scrolls it by a line at most', down && { from: was, to: down.diff.scroll.top, line: down.diff.lineH });
     await f.evaluate(() => { const b = document.querySelector('#log .permission:not(.settled) > .perm-diff'); if (b) b.scrollTop = 0; });
     /* The button: down a page at a time to the end, then back to the top. */
     let at = await cardIn('dark', (x) => isList(x) && x.diff.scroll.top === 0 && x.row.below);
@@ -293,18 +295,18 @@ async function run(t) {
     const isFetch = (x) => !!x.address && Number.isFinite(x.viewSet) && x.viewSet > 0;
     const fetch = await cardIn('dark', isFetch);
     if (check(!!fetch, 'the WebFetch asks with its card, the address in a box', fetch || await f.evaluate(readCard))) {
-      check(fetch.viewSet <= fetch.limit + 0.5, `the card, with no command, has a view no taller than the page less the blocks under the log (${fetch.viewSet}px)`, { set: fetch.viewSet, limit: fetch.limit });
-      check(fetch.cardMax <= fetch.viewSet + 0.5 && fetch.cardMax >= fetch.viewSet * 0.5 && fetch.cardOverflow === 'auto' && fetch.card.height <= fetch.cardMax + 0.5,
+      check(fetch.viewSet <= fetch.limit + tol(0.5), `the card, with no command, has a view no taller than the page less the blocks under the log (${fetch.viewSet}px)`, { set: fetch.viewSet, limit: fetch.limit });
+      check(fetch.cardMax <= fetch.viewSet + tol(0.5) && fetch.cardMax >= fetch.viewSet * 0.5 && fetch.cardOverflow === 'auto' && fetch.card.height <= fetch.cardMax + tol(0.5),
         'the card is at most its room, which is no taller than its view and a fair part of it', { max: fetch.cardMax, view: fetch.viewSet, overflow: fetch.cardOverflow, height: fetch.card.height });
       const fits = fetch.address;
-      check(fits.max > 0 && fits.max < fetch.cardMax && fits.height <= fits.max + 0.5,
+      check(fits.max > 0 && fits.max < fetch.cardMax && fits.height <= fits.max + tol(0.5),
         'the address\'s box is held under the card\'s room', { address: fits, card: fetch.cardMax });
       const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
       await layout(area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.3);
       /* Read once the card has the narrow page's view too, which it is given after its width. */
       const held = await cardIn('dark', (x) => !!x.address && x.address.full && x.card.width < 450 && Number.isFinite(x.viewSet) && x.viewSet > 0);
       const a = held && held.address;
-      check(!!a && a.full && a.max <= held.viewSet * 0.6 && a.max >= held.chat * 3 && a.height <= a.max + 0.5 && a.sizing === 'border-box' && a.overflowY === 'auto' && a.scroll.height > a.scroll.client + 1,
+      check(!!a && a.full && a.max <= held.viewSet * 0.6 && a.max >= held.chat * 3 && a.height <= a.max + tol(0.5) && a.sizing === 'border-box' && a.overflowY === 'auto' && a.scroll.height > a.scroll.client + 1,
         'on a narrow page the address is held to a part of the view, with its padding, and scrolls', held ? { address: a, view: held.viewSet } : await f.evaluate(readCard));
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       await C.tap(f, `${CARD} button[data-decision="deny"][data-request="${fetch.request}"]`);

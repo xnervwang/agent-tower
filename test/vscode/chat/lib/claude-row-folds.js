@@ -18,6 +18,10 @@
  */
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
 
 const MESSAGE = '[turn:claude-row-folds] Raise the level and add the second file.';
 /* How far two lengths may be apart and still be the same. */
@@ -93,12 +97,16 @@ const opened = (x) => freed(x) && x.open && x.opens === 'true' && x.glyph === DO
 const shut = (x) => freed(x) && !x.open && x.opens === 'false' && x.glyph === RIGHT && x.body === 'none';
 /* The arrow of row `x` (readRow) placed with nothing rough about it: after the words and not over them, no more than half
    its width from them, ending at the column's end within half its width and inside the head, between 0.6 and 1.4 of
-   the row's words' size wide. */
-const placed = (x) => !!x && !!x.state && !!x.chev && x.chev.left >= x.state.right - NEAR && x.chev.left - x.state.right <= x.chev.width / 2
-  && Math.abs(x.chev.right - x.column) <= x.chev.width / 2 && x.chev.right <= x.headRight + NEAR && x.chev.width >= x.size * 0.6 && x.chev.width <= x.size * 1.4;
+   the row's words' size wide. A screen pixel is `px` page pixels (screen-px.js), this step's own unless given. */
+const placed = (x, px = PX) => {
+  const slack = px > 1 ? Math.max(NEAR, px) : NEAR;
+  return !!x && !!x.state && !!x.chev && x.chev.left >= x.state.right - slack && x.chev.left - x.state.right <= x.chev.width / 2
+    && Math.abs(x.chev.right - x.column) <= x.chev.width / 2 && x.chev.right <= x.headRight + slack && x.chev.width >= x.size * 0.6 && x.chev.width <= x.size * 1.4;
+};
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { LEVELS, NEW, DONE } = C.turnOf('claude-row-folds');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });

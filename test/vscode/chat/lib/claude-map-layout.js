@@ -32,6 +32,11 @@ const SP = require('./screen-px');
 const { RUN } = require('../helper/stand-in-turns/claude-map-run');
 const { pointerAway } = require('./pointer-away');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']];
 const EMPTY = 'Agents and tasks show here while they run.';
 
@@ -129,12 +134,12 @@ function readRun() {
 async function whileRuns(t, theme) {
   const { page, check, shot, until } = t;
   /* One screen pixel in page pixels: the dialog's 1px edge is drawn on whole screen pixels where the window is zoomed out (screen-px.js). */
-  const PX = await SP.screenPx(page);
+  PX = await SP.screenPx(page);
   const c = await kit.conversation(t, 'map-run');
   if (!c) return;
   const read = () => c.f.evaluate(readRun);
   const when = (ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
-  const near = (a, b, by = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= by;
+  const near = (a, b, by = 0.5) => SP.near(a, b, PX, by);
   const MARK = { dark: [34, 197, 94], light: [34, 197, 94], 'high-contrast': [34, 197, 94] };
   /* The red, green and blue, 0 to 255, of a colour as getComputedStyle gives it: rgb() or color(srgb). */
   const channels = (c) => {
@@ -173,7 +178,7 @@ async function whileRuns(t, theme) {
         `${tag}: the subagent's dot is the running mark, square, in rgb(${MARK[tag].join(', ')})`, { dot: sd, mark: MARK[tag], got: channels(sd && sd.fill) });
       /* The chevron inside the row, no further in than the chat's size; the time and tokens ending before it. */
       const goIn = s.sub.card.right - s.sub.go.right;
-      check(goIn >= -0.5 && goIn <= s.chat && s.sub.nums.right <= s.sub.go.left + 0.5,
+      check(goIn >= -tol(0.5) && goIn <= s.chat && s.sub.nums.right <= s.sub.go.left + tol(0.5),
         `${tag}: the subagent's time and tokens end before the chevron, which is just inside the row's right edge`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
       const fb = s.filter;
       /* Its height 1.2 to 2.2 times the chat's size. */
@@ -202,6 +207,7 @@ async function whileRuns(t, theme) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -210,7 +216,7 @@ async function run(t) {
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const read = () => c.f.evaluate(readLayout);
   const when = (ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
-  const near = (a, b, by = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= by;
+  const near = (a, b, by = 0.5) => SP.near(a, b, PX, by);
   try {
     const inks = {};
     for (const [name, tag] of THEMES) {
@@ -236,7 +242,7 @@ async function run(t) {
         { intro: s.intro, size: s.introSize, ink: s.introInk, quiet: s.quiet, heads: s.heads });
       /* A dot a quarter of the chat's size to one across; the chevron inside the row, no further in than that size. */
       check(s.name === 'This session' && s.weight === '600' && !!s.dot && s.dot.width >= s.chat / 4 && s.dot.width <= s.chat && !/^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(s.dot.fill)
-        && !!s.go && s.go.right <= s.card.right + 0.5 && s.card.right - s.go.right <= s.chat,
+        && !!s.go && s.go.right <= s.card.right + tol(0.5) && s.card.right - s.go.right <= s.chat,
       `${tag}: this conversation's row reads "This session" in a semibold weight, after a small dot, with a chevron just inside its edge`,
       { name: s.name, weight: s.weight, dot: s.dot, card: s.card, go: s.go });
       /* Ending at the words' right edge; at their left edge in a high contrast theme, a little out to the left of it, by

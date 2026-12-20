@@ -22,6 +22,11 @@ const { kit } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'dark'], ['hc', 'Default High Contrast', 'high-contrast']]);
 
 /* In the page: the two menus' parts as drawn, and the page's menu inks resolved inside each menu. */
@@ -95,7 +100,7 @@ function readMenus() {
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
-  const PX = await SP.screenPx(page);
+  PX = await SP.screenPx(page);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -157,7 +162,7 @@ async function run(t) {
       /* Lines 1.1 to 1.8 times their words' size. */
       const spaced = (line, size) => size > 0 && parseFloat(line) >= size * 1.1 && parseFloat(line) <= size * 1.8;
       check(spaced(d.nameLine, d.nameSize) && spaced(d.descLine, d.descSize), `${name}: names and lines on evenly spaced lines`, d);
-      check(d.boxWidth !== null && d.width <= d.boxWidth + 0.5 && (d.boxRight === null || d.right <= d.boxRight + 0.5) && d.width >= Math.min(d.boxWidth - 2, 20 * d.em) - 0.5,
+      check(d.boxWidth !== null && d.width <= d.boxWidth + tol(0.5) && (d.boxRight === null || d.right <= d.boxRight + tol(0.5)) && d.width >= Math.min(d.boxWidth - 2, 20 * d.em) - tol(0.5),
         `${name}: the mode menu no wider than the message box and inside its right end`, d);
       check(d.otherName === d.ink && d.currentName === d.strong, `${name}: names in the menu's ink, the mode in use's in the strong ink`, d);
       check(d.desc[0] === d.quiet && d.desc[1] === '1', `${name}: a mode's line in the quiet ink, drawn whole`, d);

@@ -11,6 +11,12 @@
  * wrap. The cards go when the step ends. Lengths within NEAR.
  */
 const { openClaude, EDITOR } = require('./t4-context');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const NEAR = 0.5;
 const ROW = 350;
@@ -37,6 +43,7 @@ function readRow(width) {
 }
 
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { check, shot, call, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -65,7 +72,7 @@ async function run(t) {
       'claude-attach-row: the second card ends inside the row', { row: v, second: b });
     check(b.full > b.shown + 1 && b.ellipsis === 'ellipsis',
       'claude-attach-row: the card that does not fit is narrowed, its name cut short with an ellipsis', b);
-    check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= NEAR && c.remove > 0 && Math.abs(c.remove - wide.cards[i].remove) <= NEAR),
+    check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= tol(NEAR) && c.remove > 0 && Math.abs(c.remove - wide.cards[i].remove) <= tol(NEAR)),
       'claude-attach-row: each card\'s file icon and its × are as wide as in a wide row', { narrow: v.cards, wide: wide && wide.cards });
     await shot('claude-attach-row-01-dark', { features: ['claude-attach-row'], part: EDITOR,
       expect: `A Claude Code chat tab in Dark Modern. Over the message box, on one row in a strip ${ROW}px wide at its left, two grey cards each with a file icon, a name and an ×: "${CARDS[0].name}" and after it "Failed test: test_attach_row…", its name cut short with "…" before its ×. Not: the second card on a row of its own under the first, a card running past the row's right end, an × cut off.` });

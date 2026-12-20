@@ -26,6 +26,11 @@ const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 const { EDIT, NEW, END } = require('../helper/stand-in-turns/claude-count-fold');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
@@ -84,7 +89,7 @@ function readRing(name) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const PX = await SP.screenPx(t.page);
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, EDIT.file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -127,7 +132,7 @@ async function run(t) {
         check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, r.caret.height) && r.caret.width >= got.chat * 0.6 && r.caret.width <= got.chat * 1.2,
           `${what}: one caret after the count, a small square icon about the size of the words`, r && { carets: r.carets, caret: r.caret, chat: got.chat });
         const after = r && r.caret ? r.caret.left - r.state.right : null;
-        check(!!r && !!r.caret && after >= -NEAR && after <= got.chat && r.caret.right <= r.headRight + NEAR,
+        check(!!r && !!r.caret && after >= -tol(NEAR) && after <= got.chat && r.caret.right <= r.headRight + tol(NEAR),
           `${what}: the caret clear after the count and close to it, inside its row`, r && { state: r.state, caret: r.caret, column: r.column, head: r.headRight });
         check(!!r && !!r.caret && near((r.caret.top + r.caret.bottom) / 2, (r.state.top + r.state.bottom) / 2), `${what}: the caret on the count's middle`, r && { state: r.state, caret: r.caret });
         check(!!r && r.stroke === got.quiet && r.ink === got.quiet && r.turn === '90deg', `${what}: the caret in the row's quiet ink (${got.quiet}), as its words, pointing down`, r && { stroke: r.stroke, ink: r.ink, quiet: got.quiet, turn: r.turn });
@@ -173,7 +178,7 @@ async function run(t) {
       const ring = await c.f.evaluate(readRing, name(EDIT));
       check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === back.ring && ring.outline.startsWith('solid '),
         `Dark 2026: held by the keyboard, it has the page's focus ring, the panel's accent (${back.ring})`, { ring, page: back.ring });
-      check(!!ring && ring.left <= ring.count.left + NEAR && ring.right >= ring.caretRight - NEAR && ring.height >= ring.count.height - NEAR
+      check(!!ring && ring.left <= ring.count.left + tol(NEAR) && ring.right >= ring.caretRight - tol(NEAR) && ring.height >= ring.count.height - tol(NEAR)
         && near(ring.top + ring.height / 2, ring.count.top + ring.count.height / 2),
         'that ring round the count and the caret, past both their ends, as high as the count at least, on its middle', ring);
       await shot('claude-count-fold-06-focus-dark', { features: ['claude-count-fold'], part: common.EDITOR,

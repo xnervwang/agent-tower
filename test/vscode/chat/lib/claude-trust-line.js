@@ -96,6 +96,8 @@ function readLine() {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 /* Two colours the same within a 255th of each channel, however the page writes them. */
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= 0.004); };
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
@@ -192,8 +194,8 @@ async function run(t) {
       check(l.bg === l.want.bg, `the line's fill (${name}): the panel's amber tray worked out from the page`, { bg: l.bg, want: l.want.bg });
       const firstMid = l.first ? (l.first.top + l.first.bottom) / 2 : NaN;
       const midOf = (b) => b.top + b.height / 2;
-      check(l.iconColor === l.want.mark && l.icon.width >= l.font * 0.8 && l.icon.width <= l.font * 1.8 && Math.abs(midOf(l.icon) - firstMid) <= 1.5
-        && l.icon.left >= l.box.left + l.edge.width - 0.5 && l.icon.left - l.box.left <= l.font * 2 && l.icon.right <= l.textBox.left + 0.5,
+      check(l.iconColor === l.want.mark && l.icon.width >= l.font * 0.8 && l.icon.width <= l.font * 1.8 && Math.abs(midOf(l.icon) - firstMid) <= tol(1.5)
+        && l.icon.left >= l.box.left + l.edge.width - tol(0.5) && l.icon.left - l.box.left <= l.font * 2 && l.icon.right <= l.textBox.left + tol(0.5),
         `the warning mark (${name}): about the size of the words in the panel's warning colour, a little in, centred on their first line and before them`, { color: l.iconColor, want: l.want.mark, icon: l.icon, line: l.box, first: l.first, text: l.textBox });
       check(svgOf(l.iconMask) === DRAWN.warning && l.iconFill === l.want.mark && l.iconGlyph === 'none',
         `the warning mark (${name}): the panel's own warning drawn through a mask in the warning colour, not the icon font's glyph`, { mask: svgOf(l.iconMask), fill: l.iconFill, glyph: l.iconGlyph });
@@ -202,14 +204,14 @@ async function run(t) {
         `the sentence (${name}): no bigger than the chat's text, on lines with room between them, medium weight or more in the strong ink`, { font: l.font, lh: l.lh, chat: x.chat, color: l.color, text: l.text, want: l.want });
       const firstLine = l.review.top - l.box.top < l.lh + 9;
       const rr = parseFloat(l.reviewLook.radius);
-      check(l.review.height >= l.reviewLook.lh - 0.5 && l.review.height <= l.lh * 1.5 && l.reviewLook.edgeWidth >= Math.min(1, PX) - 0.02 && l.reviewLook.edgeWidth <= 2 && l.reviewLook.edge === l.want.hairline
+      check(l.review.height >= l.reviewLook.lh - tol(0.5) && l.review.height <= l.lh * 1.5 && l.reviewLook.edgeWidth >= Math.min(1, PX) - 0.02 && l.reviewLook.edgeWidth <= 2 && l.reviewLook.edge === l.want.hairline
         && rr > 0 && rr <= l.review.height / 2 && l.reviewLook.bg === l.want.control && !l.reviewCut
         && l.reviewLook.color === l.want.strong && Number(l.reviewLook.weight) >= 500 && l.reviewLook.lh >= l.font * 1.2 && l.reviewLook.lh <= l.font * 1.8 && l.reviewLook.words === 'Review trust'
-        && l.review.left >= l.box.left - 0.5 && l.review.right <= l.box.right + 0.5 && (!firstLine || l.review.right <= l.hide.left + 0.5),
+        && l.review.left >= l.box.left - tol(0.5) && l.review.right <= l.box.right + tol(0.5) && (!firstLine || l.review.right <= l.hide.left + tol(0.5)),
         `Review trust (${name}): a button no higher than a line and a half, with a thin hairline edge, round corners and the control's fill, its words whole, inside the line${firstLine ? ' and clear of Hide on its first line' : ''}`,
         { review: l.review, look: l.reviewLook, want: l.want, line: l.box, hide: l.hide });
       const hr = parseFloat(l.hideLook.radius), fromEnd = l.box.right - l.hide.right;
-      check(l.hide.width >= l.hide.height - 0.5 && l.hide.height >= l.font && l.hide.height <= l.font * 2.5 && fromEnd >= -0.5 && fromEnd <= l.font && Math.abs(midOf(l.hide) - firstMid) <= 1.5
+      check(l.hide.width >= l.hide.height - tol(0.5) && l.hide.height >= l.font && l.hide.height <= l.font * 2.5 && fromEnd >= -tol(0.5) && fromEnd <= l.font && Math.abs(midOf(l.hide) - firstMid) <= tol(1.5)
         && l.hideLook.color === l.want.quiet && hr > 0 && hr <= l.hide.height / 2,
         `Hide (${name}): about the size of the words in the quiet ink, round, near the line's end and inside it, centred on its first line`, { hide: l.hide, look: l.hideLook, quiet: l.want.quiet, line: l.box, first: l.first });
       check(x.welcome.shown && x.welcome.mark && !!x.welcome.words && x.welcome.words.visibility === 'hidden',

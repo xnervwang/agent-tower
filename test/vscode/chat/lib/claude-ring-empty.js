@@ -17,9 +17,14 @@ const { openClaude, hoverRing, EDITOR } = require('./t4-context');
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const EMPTY_NAME = '0% context used, see usage or compact';
 const LINES = ['100% of context remaining until auto-compact.', 'Click to see usage or compact.'];
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+const near = (a, b) => SP.near(a, b, PX);
 
 /* In the page: the box's place and look, the ring's and the composer's places, the ring's hover look, and the colours
    the theme's variables resolve to, through a probe element. */
@@ -55,6 +60,7 @@ function look() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { check, shot, call, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -74,12 +80,12 @@ async function run(t) {
     const l = await f.evaluate(look);
     const b = l.box;
     const above = b ? l.composer.top - b.bottom : NaN;
-    check(!!b && b.brief && b.left >= -0.5 && b.right <= l.view + 0.5 && b.cut.length === 0 && near(b.left, l.ring.left) && above >= -0.5 && above <= l.chat,
+    check(!!b && b.brief && b.left >= -tol(0.5) && b.right <= l.view + tol(0.5) && b.cut.length === 0 && near(b.left, l.ring.left) && above >= -tol(0.5) && above <= l.chat,
       'the box is inside the page with neither line cut short, starts at the ring\'s left edge and ends a little above the message box, not over it', l);
     const radius = b ? parseFloat(b.radius) : NaN;
     check(!!b && radius > 0 && radius <= b.height / 2 && b.background === l.want.menu, 'its corners are round and its background is the theme\'s menu background', { radius: b && b.radius, background: b && b.background, want: l.want.menu });
     const first = b ? parseFloat(b.first) : NaN, second = b ? parseFloat(b.second) : NaN;
-    check(!!b && first <= l.chat + 0.5 && first >= l.chat * 0.75 && second <= first + 0.5 && second >= l.chat * 0.7,
+    check(!!b && first <= l.chat + tol(0.5) && first >= l.chat * 0.75 && second <= first + tol(0.5) && second >= l.chat * 0.7,
       'its lines are no bigger than the chat\'s text, the second no bigger than the first', { first: b && b.first, second: b && b.second, chat: l.chat });
     check(l.ringHover.background === l.want.fill, 'the hovered ring has the 14% hover fill of the row\'s buttons (--at-fill-hover)', { got: l.ringHover.background, want: l.want.fill });
     const again = await conv.read();

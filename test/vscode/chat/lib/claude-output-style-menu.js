@@ -71,6 +71,8 @@ function readStyles() {
 }
 
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -121,7 +123,7 @@ async function run(t) {
     const em = x.em;
     const widest = Math.min(44 * em, x.dock.w);
     check(!!o.slash && near(x.menu.x, o.slash.x) && near(x.menu.b, o.slash.b), 'the menu takes the / list\'s place: its left and bottom edges match the list\'s', { menu: x.menu, slash: o.slash });
-    check(x.menu.w <= x.dock.w + 0.5 && x.menu.w >= Math.min(x.dock.w, 20 * em) - 0.5 && !!o.slash && x.menu.radius === o.slash.radius && SP.isEdge(x.menu.border, 1, PX),
+    check(x.menu.w <= x.dock.w + tol(0.5) && x.menu.w >= Math.min(x.dock.w, 20 * em) - tol(0.5) && !!o.slash && x.menu.radius === o.slash.radius && SP.isEdge(x.menu.border, 1, PX),
       'the menu is no wider than the message box, with a hairline edge and the / list\'s corners', { menu: x.menu, dock: x.dock, em, slash: o.slash && o.slash.radius });
     /* Four lengths of a padding or margin, from its computed one to four. */
     const four = (v) => { const p = String(v).split(' ').map(parseFloat); return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]]; };
@@ -148,7 +150,7 @@ async function run(t) {
       'Build a custom style has the drawn chevron, under a hairline set in alike from each side', { mark: rows[3].mark, line: x.line });
     /* The menu holds its heading and rows with no more than twice the words' size to spare for its padding and line. */
     const parts = (x.head ? x.head.h : 0) + rows.reduce((s, r) => s + r.h, 0);
-    check(x.menu.h >= parts - 0.5 && x.menu.h <= parts + 2 * em, 'the menu holds its heading, its rows and the line with little to spare', { h: x.menu.h, parts, em });
+    check(x.menu.h >= parts - tol(0.5) && x.menu.h <= parts + 2 * em, 'the menu holds its heading, its rows and the line with little to spare', { h: x.menu.h, parts, em });
     check(x.ad === rows[0].id && x.controls === 'cl-style-list', 'the message box points to the list and its lit row', { ad: x.ad, controls: x.controls });
     await shot('output-style-menu-01-dark', { features: ['claude-output-style-menu'], part: EDITOR,
       expect: 'A Claude Code chat tab with a menu open just above the message box, aligned with the box\'s left edge and about half as wide as the box on a wide tab, no title bar and no ×. At its top the small grey heading "Output style"; then the rows "Default", with a thin check at its right end and a thin blue ring round the row on a light fill, "Explanatory" and "Learning"; a thin line across, a little in from each side; then "Build a custom style" with a thin chevron ">" at its right end. The conversation above with the message "Reply with the single word ready." and the answer.' });

@@ -37,6 +37,8 @@ const CARD = '.question.cc-ask.docked:not(.settled)';
 
 /* In the page: the open card, its box and the row under it, where their parts are, and their inks. */
 function readRoom() {
+  /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more. */
+  const tol = (d) => (1 / window.devicePixelRatio > 1 ? Math.max(d, 1 / window.devicePixelRatio) : d);
   const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
   if (!card || !card.getClientRects().length) return null;
   const form = card.querySelector('.q-form');
@@ -75,7 +77,7 @@ function readRoom() {
     row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, words: step ? step.textContent : '', ...rect(row),
       /* The words cut where they reach past the button's own box (its ::after, a larger target, is not its words). */
       cut: !!step && (() => { const rg = document.createRange(); rg.selectNodeContents(step); const w = rg.getBoundingClientRect(), b = step.getBoundingClientRect();
-        return w.left < b.left - 0.5 || w.right > b.right + 0.5; })(),
+        return w.left < b.left - tol(0.5) || w.right > b.right + tol(0.5); })(),
       arrow: step && step.querySelector('.q-more-arrow') ? step.querySelector('.q-more-arrow').className : '', after: row.previousElementSibling === form },
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
     low: lowOf(),
@@ -101,6 +103,8 @@ function readRoom() {
 }
 
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const wordsFor = (n) => `${n} more option${n === 1 ? '' : 's'}`;
 
@@ -130,7 +134,7 @@ async function run(t) {
     };
     /* The card's room in its view: no taller than the view and taking a fair part of it, the questions' box a few lines
        high at least and shorter than the card. */
-    const fits = (r) => r.cardMax <= r.view + 0.5 && r.cardMax >= r.view * 0.5 && r.boxMax >= 3 * r.fs && r.boxMax < r.cardMax;
+    const fits = (r) => r.cardMax <= r.view + tol(0.5) && r.cardMax >= r.view * 0.5 && r.boxMax >= 3 * r.fs && r.boxMax < r.cardMax;
     const sums = (r, where) => {
       check(near(r.view, r.viewFor, 1.5) && r.view > 300, `${where}: the card's view is the column it stands in less the other blocks of the bar under the log (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
       check(fits(r), `${where}: the card is no taller than its view and takes a fair part of it, the questions' box a few lines high at least and shorter than the card`,
@@ -153,7 +157,7 @@ async function run(t) {
     const top = await boxTo(0);
     const r2 = top && await when((x) => !!x.row && x.row.words === wordsFor(x.below));
     if (check(!!r2 && r2.below > 0 && r2.row.after && r2.row.hidden === 'true' && /arrow-down/.test(r2.row.arrow) && !r2.row.cut && r2.row.height > 0 && r2.row.height <= 2.5 * r2.fs
-      && r2.row.y >= r2.box.bottom - 0.5 && r2.row.bottom <= r2.main.y + 0.5,
+      && r2.row.y >= r2.box.bottom - tol(0.5) && r2.row.bottom <= r2.main.y + tol(0.5),
       'with answers cut at the box\'s foot, the row right under it says how many ("N more options" and a down arrow), hidden from a screen reader, its words whole, between the box and the main button, no taller than a line or two', r2 || await now())) {
       check(r2.marks[1] && !r2.marks[0] && r2.footLine === r2.quiet && /gradient/.test(r2.mask), 'the box is marked as having more below: its foot hairline in the quiet ink, its words fading there', r2);
       await shot('claude-ask-room-01-dark', { features: ['claude-ask-room'], part: EDITOR,
@@ -197,7 +201,7 @@ async function run(t) {
       if (!check(!!y, `in a window whose view is about ${aim}px${narrow ? ', narrowed,' : ''} the card is under the step ${step} of its view`, y || await now())) continue;
       const L = y.low;
       cardWidth = L.width;
-      const hintOk = !!L.hint && (L.noHint ? L.hint.display === 'none' : !!L.hint.y && L.hint.y >= y.main.bottom - 0.5 && L.hint.bottom <= L.card.bottom + 0.5);
+      const hintOk = !!L.hint && (L.noHint ? L.hint.display === 'none' : !!L.hint.y && L.hint.y >= y.main.bottom - tol(0.5) && L.hint.bottom <= L.card.bottom + tol(0.5));
       check(near(L.pad[0], L.pad[1]) && L.pad[0] > 0 && L.pad[0] <= y.fs && fits(y) && hintOk,
         `at the view ${y.view}px the card has as much padding over its contents as under them, no taller than its view, its hint ${L.noHint ? 'left out' : 'under the main button, inside the card'}`,
         { pad: L.pad, max: y.cardMax, view: y.view, box: y.boxMax, hint: L.hint, main: y.main, noHint: L.noHint, under: y.under });
@@ -207,13 +211,13 @@ async function run(t) {
       if (step <= 330) {
         /* The answers' words beside their names on their lines in one column, or under their names at their left edge. */
         const [a1, a2] = L.answers;
-        const laid = !!a1 && !!a2 && (L.beside ? a1.words[0] > a1.name[2] - 0.5 && Math.abs(a1.words[1] - a1.name[1]) < 3 && near(a1.words[0], a2.words[0])
-          : a1.words[1] >= a1.name[3] - 0.5 && near(a1.words[0], a1.name[0], 1));
-        check(L.takesMark === L.beside && laid && a1.words[2] <= L.card.right + 0.5,
+        const laid = !!a1 && !!a2 && (L.beside ? a1.words[0] > a1.name[2] - tol(0.5) && Math.abs(a1.words[1] - a1.name[1]) < 3 && near(a1.words[0], a2.words[0])
+          : a1.words[1] >= a1.name[3] - tol(0.5) && near(a1.words[0], a1.name[0], 1));
+        check(L.takesMark === L.beside && laid && a1.words[2] <= L.card.right + tol(0.5),
           `at the view ${y.view}px on a card ${L.width}px wide the answers' words are ${L.beside ? 'on their lines, beside their names, in one column' : 'under their names, at their left edge'}, inside the card`, { beside: L.beside, takes: L.takesMark, answers: L.answers, card: L.card });
       }
       if (step === 300) {
-        check(L.takesMark ? L.gap <= over + 0.5 && L.gap >= -y.fs : near(L.gap, over), `at the view ${y.view}px the card ${L.takesMark ? 'reaches nearer the message box, meeting its top edge' : 'keeps its place over the message box'}`, { gap: L.gap, over, takes: L.takesMark, fs: y.fs });
+        check(L.takesMark ? L.gap <= over + tol(0.5) && L.gap >= -y.fs : near(L.gap, over), `at the view ${y.view}px the card ${L.takesMark ? 'reaches nearer the message box, meeting its top edge' : 'keeps its place over the message box'}`, { gap: L.gap, over, takes: L.takesMark, fs: y.fs });
         if (!shotLow) {
           shotLow = true;
           await shot('claude-ask-room-03-low', { features: ['claude-ask-room-low'], part: EDITOR,

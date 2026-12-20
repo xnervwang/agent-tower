@@ -26,6 +26,8 @@ const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern
 /* The size of a screen pixel in page pixels. When the window is zoomed out, the focus ring's offset is a whole number
    of screen pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 /* In the page: the filter's button, the Agent call's row and what the map shows. */
 function read() {
@@ -132,9 +134,9 @@ async function run(t) {
       'the subagent\'s second line, "Finished", on one line cut with an ellipsis rather than broken inside a word', map && map.meta);
     const L = map && map.lines;
     const em = map ? map.size : 0;
-    check(!!L && L.display === 'flex' && !!L.title && !!L.time && !!L.meta && L.time.left - L.title.right >= -0.5 && L.time.left - L.title.right <= em * 1.5 && L.time.bottom <= L.meta.top + 1,
+    check(!!L && L.display === 'flex' && !!L.title && !!L.time && !!L.meta && L.time.left - L.title.right >= -tol(0.5) && L.time.left - L.title.right <= em * 1.5 && L.time.bottom <= L.meta.top + tol(1),
       'the subagent\'s row is two lines, as the panel\'s child row: its title takes the room its time leaves on the first line, a little before the time and not over it', L);
-    check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= 0.5 && L.tokens.left >= L.meta.right - 0.5,
+    check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= tol(0.5) && L.tokens.left >= L.meta.right - tol(0.5),
       'and the tokens on the second line after it, at the right under the time', L);
     await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box', 'claude-map-child-rows'], part: kit.EDITOR,
       expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. Not: a thin hairline ring, the word "Finished" split over two lines.' });

@@ -41,6 +41,8 @@ const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { sideLeftAsFound } = require('./editor-room');
 const SP = require('./screen-px');
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -204,7 +206,7 @@ function readMcp() {
 }
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+const near = (a, b) => SP.near(a, b, PX);
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -313,7 +315,7 @@ async function run(t) {
       check(near(lined.line.bottom, lined.box.top) && lc[0] > 0 && near(lc[0], lc[1]) && lc[2] === 0 && lc[3] === 0 && lined.line.bottomEdge === 'none' && lined.box.radius === '0px 0px',
         "the line is outside the box, right on its top: its corners round at its top, no edge at its bottom, the box's top corners square under it", lined);
       /* Close over the box: not over it, and less than a line of the page's words above it. */
-      const standsOn = (bottom, top, em) => typeof bottom === 'number' && bottom <= top + 0.5 && top - bottom <= em;
+      const standsOn = (bottom, top, em) => typeof bottom === 'number' && bottom <= top + tol(0.5) && top - bottom <= em;
       await f.fill('#input', '/');
       const s = await until(async () => { const x = await f.evaluate(readLine); return x.menu ? x : null; }, 15000, 200);
       check(!!s && standsOn(s.menu.bottom, s.box.top, s.em) && s.menu.over, "the / list ends a little over the box's top, not over the box, and over the line", s);
@@ -354,8 +356,8 @@ async function run(t) {
        or held lower than ten of its letters' heights, about five rows, where the room over the box is more. */
     const menuRough = (x, id) => {
       const m = x[id], room = x.boxTop - x.pageTop, rough = [];
-      if (m.bottom > x.boxTop + 0.5) rough.push({ what: 'over the box', by: m.bottom - x.boxTop });
-      if (m.top < x.pageTop - 0.5) rough.push({ what: "up past the page's top", by: x.pageTop - m.top });
+      if (m.bottom > x.boxTop + tol(0.5)) rough.push({ what: 'over the box', by: m.bottom - x.boxTop });
+      if (m.top < x.pageTop - tol(0.5)) rough.push({ what: "up past the page's top", by: x.pageTop - m.top });
       if (!(m.max >= Math.min(10 * m.em, room - m.em))) rough.push({ what: 'too low', max: m.max, em: m.em, room });
       return rough;
     };
@@ -388,7 +390,7 @@ async function run(t) {
     await f.fill('#input', '@pf-');
     const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && x.rows.length === FILES.length ? x : null; }, 20000, 200);
     if (check(!!at, `"@pf-" lists the ${FILES.length} files made for the step`, await f.evaluate(readAt))) {
-      check(!at.scrolls && at.rows.every((r) => edgeNear(r.right, at.rows[0].right) && at.edge - r.right >= -0.5 && at.edge - r.right <= at.em / 2),
+      check(!at.scrolls && at.rows.every((r) => edgeNear(r.right, at.rows[0].right) && at.edge - r.right >= -tol(0.5) && at.edge - r.right <= at.em / 2),
         "while the list does not scroll, the rows all end at one place, a little inside the list's right edge", at);
       /* The list held shorter than its rows, as in a short view. */
       await f.evaluate(() => { document.getElementById('menu').style.maxHeight = '60px'; });
@@ -448,7 +450,7 @@ async function run(t) {
       const ses = st.sections.find((s) => s.title === 'Session');
       check(!!env && env.over.length === 0, 'no label of Environment runs out of its column', env);
       check(!!env && env.word > env.width * 0.4, '"Organization" is wider than 40% of the rows here', env);
-      check(!!env && !!ses && [env, ses].every((x) => x.first >= x.word - 0.5 && x.values.every((v) => Math.abs(v - x.values[0]) <= 1)) && env.first > ses.first + 0.5,
+      check(!!env && !!ses && [env, ses].every((x) => x.first >= x.word - tol(0.5) && x.values.every((v) => Math.abs(v - x.values[0]) <= tol(1))) && env.first > ses.first + 0.5,
         "each section's labels are no narrower than their widest word and its values start in one column: Environment's labels wider than Session's", { env, ses });
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-05-status-narrow', { features: ['claude-popup-fit'], part: SIDE,
@@ -466,7 +468,7 @@ async function run(t) {
       if (!check(!!m, `/mcp opens MCP servers with Add server in its title bar (${name})`, await f.evaluate(readMcp))) continue;
       check(m.addTitle === 'Add server', `Add server has its words as its title (${name})`, m.addTitle);
       if (name === 'narrow') {
-        check(Math.abs(m.add.width - m.add.height) <= 1 && m.add.height >= m.titleLine * 0.8 && m.add.height <= m.titleLine * 2.5 && !!m.words && m.words.width <= 1 && m.words.height <= 1,
+        check(Math.abs(m.add.width - m.add.height) <= tol(1) && m.add.height >= m.titleLine * 0.8 && m.add.height <= m.titleLine * 2.5 && !!m.words && m.words.width <= 1 && m.words.height <= 1,
           'on a page at most 22em wide Add server is its mark alone in a square about as high as the title\'s line, its words left for a screen reader', m);
         check(m.titleHeight <= m.titleLine * 1.5, 'the title "MCP servers" stays on one line', m);
         check(!!m.close && near(m.close.left - m.add.right, 0) && near(m.add.top + m.add.height / 2, m.close.top + m.close.height / 2),
@@ -477,7 +479,7 @@ async function run(t) {
       } else {
         check(!!m.words && m.words.width > 20 && !m.wordsCut && Number(m.addWeight) >= 500, `wider, Add server shows its words whole, at weight 500 or more (${name})`, m);
         const gap = m.close ? m.close.left - m.add.right : NaN;
-        check(gap >= -0.5 && gap <= m.titleLine / 2 && Math.abs(m.add.top + m.add.height / 2 - (m.close.top + m.close.height / 2)) <= 1,
+        check(gap >= -tol(0.5) && gap <= m.titleLine / 2 && Math.abs(m.add.top + m.add.height / 2 - (m.close.top + m.close.height / 2)) <= tol(1),
           `Add server ends a little before the close button, not over it, centred on its line (${name})`, { add: m.add, close: m.close });
       }
       check(same(m.link, m.linkWant), `the link is in the panel's link colour (${name})`, { link: m.link, want: m.linkWant });
@@ -485,9 +487,9 @@ async function run(t) {
          that and the link under the hairline, a run of its own words, all inside the dialog. */
       const e = m.empty;
       const gapDown = e ? e.foot.top - (e.none.top + e.none.height) : NaN;
-      check(!!e && e.none.height >= e.noneLine * 1.5 && !e.noneCut && gapDown >= -0.5 && gapDown <= e.noneLine * 2 && e.footEdge >= Math.min(1, PX) - 0.02 && e.footEdge <= 2 && same(e.footEdgeColour, e.hairline)
-        && e.linkDisplay === 'inline' && e.link.top >= e.foot.top + e.footEdge - 0.5 && e.link.left >= e.box.left - 0.5 && e.link.right <= e.box.right + 0.5 && e.link.width < e.foot.width * 0.9
-        && !!e.content && e.content.inner === e.content.outer && near(e.none.width, e.foot.width) && e.none.width <= e.boxWidth + 0.5,
+      check(!!e && e.none.height >= e.noneLine * 1.5 && !e.noneCut && gapDown >= -tol(0.5) && gapDown <= e.noneLine * 2 && e.footEdge >= Math.min(1, PX) - 0.02 && e.footEdge <= 2 && same(e.footEdgeColour, e.hairline)
+        && e.linkDisplay === 'inline' && e.link.top >= e.foot.top + e.footEdge - tol(0.5) && e.link.left >= e.box.left - tol(0.5) && e.link.right <= e.box.right + tol(0.5) && e.link.width < e.foot.width * 0.9
+        && !!e.content && e.content.inner === e.content.outer && near(e.none.width, e.foot.width) && e.none.width <= e.boxWidth + tol(0.5),
         `with no server the dialog lays out the panel's empty state: its words with room over and under, a thin hairline a little under them and the link under it, a run of its own words, all inside the dialog with no scroll bar (${name})`, e);
 
       check(name === 'hc' ? m.linkLine === 'underline' && m.wordsLine === 'underline' : m.linkLine === 'none',

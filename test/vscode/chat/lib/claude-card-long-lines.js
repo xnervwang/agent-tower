@@ -32,12 +32,18 @@ const B = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 
 const L = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-line-cut.js'));
 const { pointerAway } = require('./pointer-away');
 const { sideBarAway, widthTo } = require('./editor-room');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const MESSAGE = '[turn:claude-card-long-lines] Change the month in show.js.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
 const NARROW = 393;
 const WIDE = 600;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the open card's change box, each of its lines (its own text, what a cut added before and after it, its
    indent, the left of its first two rows), the note over the box and its button, the view and fonts the card is laid
@@ -107,6 +113,7 @@ function readCard() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { CARD, BEFORE, DONE } = C.turnOf('claude-card-long-lines');
   C.putFiles(folder, { [CARD.file]: BEFORE });
@@ -162,12 +169,12 @@ async function run(t) {
     check(!!add && !!del && add.wraps === 'break-spaces' && del.wraps === 'break-spaces' && v.lines[0].wraps === 'pre', `${tag}: a changed line keeps its spaces where it wraps, an unchanged one stays on its row`,
       v && v.lines.map((l) => l.wraps));
     const n = v && v.note;
-    check(!!n && n.next && n.text === `Long lines are cut here. ${B.OPEN_WORDS}` && n.rect.bottom <= v.box.rect.top + 0.5 && v.box.rect.top - n.rect.bottom <= v.chat && n.color === v.inks.read
+    check(!!n && n.next && n.text === `Long lines are cut here. ${B.OPEN_WORDS}` && n.rect.bottom <= v.box.rect.top + tol(0.5) && v.box.rect.top - n.rect.bottom <= v.chat && n.color === v.inks.read
       && n.size >= v.chat * 0.75 && n.size <= v.chat + 0.05 && n.line >= n.size * 1.15 && n.line <= n.size * 2,
       `${tag}: over the box, clear of it and close to it, "Long lines are cut here. ${B.OPEN_WORDS}" in the read ink, no larger than the chat's, on an even line`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
     const o = n && n.open;
     check(!!o && o.text === B.OPEN_WORDS && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && Number(o.weight) >= 400 && Number(o.weight) <= 600
-      && o.room && !o.cut && o.border === 'none' && near(o.size, n.size) && o.rect.height >= o.size && o.rect.height <= o.size * 2.2 && o.rect.right <= v.box.rect.right + 0.5,
+      && o.room && !o.cut && o.border === 'none' && near(o.size, n.size) && o.rect.height >= o.size && o.rect.height <= o.size * 2.2 && o.rect.right <= v.box.rect.right + tol(0.5),
       `${tag}: ${B.OPEN_WORDS} in the control fill inside a hairline, not bold, at the note's size, its words whole with room at both sides, inside the card's width`, o && { open: o, inks: v.inks });
   };
 
@@ -220,7 +227,7 @@ async function run(t) {
     check(!!v && fitOf(v), `at ${WIDE}px and ${v ? v.page.height : '?'}px high the lines all fit as the panel reckons it`, v && { page: v.page, chat: v.chat, code: v.code });
     check(!!v && v.box.preview === 'long lines' && v.box.cap === '20' && !v.note && !!del && del.text === CARD.oldLine && !del.end && !del.front && add.text === CARD.newLine,
       'none is cut, no note over the box, and the box is marked to hold 20 of the chat\'s lines', v && { box: v.box, note: v.note, del: del && del.text.length });
-    check(!!v && v.view > 0 && v.box.rect.height <= v.box.max + 0.5 && v.box.max <= v.view + 0.5 && v.box.max >= v.chat * 4,
+    check(!!v && v.view > 0 && v.box.rect.height <= v.box.max + tol(0.5) && v.box.max <= v.view + tol(0.5) && v.box.max >= v.chat * 4,
       'its box keeps within its greatest height, which is a few lines at least and no more than the view',
       v && { max: v.box.max, height: v.box.rect.height, view: v.view, full: v.box.full });
     check(!!del && del.hang === '4' && add.hang === '4' && del.rows.length >= 2 && near(del.rows[1].left - del.left, del.padding) && near(del.padding, add.padding),

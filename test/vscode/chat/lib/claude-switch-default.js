@@ -23,6 +23,12 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const PROFILE = 'claude-switch-default';
 const DARK = 'Default Dark Modern';
@@ -65,6 +71,7 @@ function readSwitch() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const log = path.join(t.root, 'claude-switch-default-control.jsonl');
   const moved = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).model); } catch (_) { return []; } };
@@ -90,7 +97,7 @@ async function run(t) {
     return when((r) => !r.open && r.current === id && r.lines.length === lines);
   };
   /* The menu's foot a little over the box: not over it, and less than a line of the page's words above it. */
-  const placed = (r) => !!r && r.menuFoot !== null && r.menuFoot <= r.boxTop + 0.5 && r.boxTop - r.menuFoot <= r.em;
+  const placed = (r) => !!r && r.menuFoot !== null && r.menuFoot <= r.boxTop + tol(0.5) && r.boxTop - r.menuFoot <= r.em;
   const gapOf = (r) => (r && r.menuFoot !== null ? (r.boxTop - r.menuFoot).toFixed(1) : '?');
   try {
     await c.send('Reply with the single word READY');
@@ -137,7 +144,7 @@ async function run(t) {
       await c.f.fill('#input', 'first line\nsecond line');
       await when((r) => r.boxHeight > (one ? one.boxHeight : 0) + 10, 5000);
       const two = await openMenu();
-      check(placed(two) && !!one && Math.abs((two.boxTop - two.menuFoot) - (one.boxTop - one.menuFoot)) <= 1,
+      check(placed(two) && !!one && Math.abs((two.boxTop - two.menuFoot) - (one.boxTop - one.menuFoot)) <= tol(1),
         `${tag}: over a box of two lines the menu's foot is as far over the box as over a box of one, ${gapOf(two)}px over its top`, two || await read());
       await closeMenu();
       await c.f.fill('#input', '');

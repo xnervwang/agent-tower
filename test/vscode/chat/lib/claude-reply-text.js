@@ -34,6 +34,8 @@ const SP = require('./screen-px');
 /* The size of a screen pixel in page pixels. When the window is zoomed out, the frame under the pointer is drawn on
    whole screen pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 /* The narrow page, under the panel's (max-width: 380px) breakpoint. */
 const NARROW = 346;
 const { LAST_LINE, NOISE, BIG, TEXT } = require('../helper/stand-in-turns/claude-reply-text');
@@ -117,10 +119,10 @@ const actsRough = (a) => {
   const rough = [];
   const same = (x, y) => SP.near(x, y, PX);
   if (!same(a.copy.width, a.mark.width)) rough.push({ what: 'unlike', copy: a.copy.width, mark: a.mark.width });
-  if (a.copy.width < a.size - 0.5 || a.copy.width > a.size * 2.5) rough.push({ what: 'width', width: a.copy.width, size: a.size });
+  if (a.copy.width < a.size - tol(0.5) || a.copy.width > a.size * 2.5) rough.push({ what: 'width', width: a.copy.width, size: a.size });
   if (!same(a.copy.left + a.copy.width, a.mark.left)) rough.push({ what: 'not side by side', by: a.mark.left - a.copy.left - a.copy.width });
   if (!same(a.mark.left + a.mark.width, a.end)) rough.push({ what: "Bookmark off the reply's right end", by: a.mark.left + a.mark.width - a.end });
-  if (a.icon.left < a.copy.left - 0.5 || a.icon.left + a.icon.width > a.copy.left + a.copy.width + 0.5) rough.push({ what: "Copy's icon outside its button", icon: a.icon, copy: a.copy });
+  if (a.icon.left < a.copy.left - tol(0.5) || a.icon.left + a.icon.width > a.copy.left + a.copy.width + tol(0.5)) rough.push({ what: "Copy's icon outside its button", icon: a.icon, copy: a.copy });
   return rough;
 };
 
@@ -162,7 +164,7 @@ async function run(t) {
       if (r.hc) check(!!r.code && r.code.color === r.codeWant.color && r.code.fill === r.codeWant.fill, `${name}: inline code has the theme's preformatted colours (${r.code && r.code.color} on ${r.code && r.code.fill})`, { code: r.code, want: r.codeWant });
       check(r.pre === r.primary, `${name}: a code block's plain words are in the panel's text colour (${r.pre})`, { pre: r.pre, primary: r.primary });
       check(!!r.table && r.table.more && /gradient/.test(r.table.mask), `${name}: a table wider than the reply fades at its right`, r.table);
-      check(r.firstWords === 'BODY-FIRST' && r.firstWidth <= r.mdWidth + 0.5 && r.firstWidth >= r.mdWidth - 3 * (r.link ? r.link.size : 13),
+      check(r.firstWords === 'BODY-FIRST' && r.firstWidth <= r.mdWidth + tol(0.5) && r.firstWidth >= r.mdWidth - 3 * (r.link ? r.link.size : 13),
         `${name}: the first paragraph is no wider than the reply and not squeezed (${r.firstWidth && r.firstWidth.toFixed(1)} of ${r.mdWidth.toFixed(1)})`, { first: r.firstWidth, md: r.mdWidth });
       check(!!r.copy && /rect x='2\.625' y='2\.625'/.test(decodeURIComponent(r.copy.squares)), `${name}: Copy's icon under the reply is the code block's two squares`, r.copy);
       if (key === 'dark') {
@@ -195,7 +197,7 @@ async function run(t) {
     await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'end' }); });
     const a = await c.f.evaluate(readActs);
     const rough = actsRough(a);
-    check(rough.length === 0 && !!wideActs && a.copy.width <= wideActs.copy.width + 0.5,
+    check(rough.length === 0 && !!wideActs && a.copy.width <= wideActs.copy.width + tol(0.5),
       `${NARROW} pixels wide: Copy and Bookmark under the reply are alike side by side at the reply's right end, Copy's icon inside it, no wider than on the wide page`, { rough, a, wide: wideActs });
     await shot('claude-reply-text-narrow', { features: ['claude-reply-text'], part: common.EDITOR,
       expect: `The Claude Code chat narrowed in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it the grey time line from the words' left edge, with Copy (two rounded squares) and Bookmark close together at the right end of that line's row. Not: the two buttons as far apart as on the wide page, the time line running under them, a scrollbar under the log.` });

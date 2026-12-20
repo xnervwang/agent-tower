@@ -25,6 +25,12 @@
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
 const IDLE_TIP = 'No agents are working · Click to open the agent map';
@@ -81,6 +87,7 @@ const FRAME_WORDS = /\[Subagent hand-back\]|agentId:|<usage>|subagent_tokens/;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -144,7 +151,7 @@ async function run(t) {
       check(!!idle, `${tag}: once nothing runs the pill stays under the box, "Agents" with a grey dot`, idle || await now());
       if (!idle) continue;
       check(idle.title.split('\n').pop() === IDLE_TIP, `${tag}: its hover says "${IDLE_TIP}"`, idle.title);
-      check(!!idle.dot && idle.dot.fill === idle.quiet && idle.dot.opacity === '0.75' && idle.dot.width > 0 && Math.abs(idle.dot.width - idle.dot.height) <= 0.5 && idle.dot.width < idle.labelSize,
+      check(!!idle.dot && idle.dot.fill === idle.quiet && idle.dot.opacity === '0.75' && idle.dot.width > 0 && Math.abs(idle.dot.width - idle.dot.height) <= tol(0.5) && idle.dot.width < idle.labelSize,
         `${tag}: its dot is a small round one, smaller than the pill's words, of the quiet ink, ${idle.quiet}, at three quarters`, { dot: idle.dot, words: idle.labelSize });
       const m2 = await openMap();
       const s2 = m2 && sub(m2);

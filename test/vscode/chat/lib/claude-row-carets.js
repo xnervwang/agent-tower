@@ -29,6 +29,12 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { DECLINED, FAILED, DONE, WRITING, BASH, END } = require('../helper/stand-in-turns/claude-row-carets');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']];
 /* How far two lengths may be apart and still be the same. */
@@ -36,7 +42,7 @@ const NEAR = 0.5;
 /* Whether row `r`'s caret is about the size of the chat's text `chat` (0.6 to 1.4 of it) and, with `after`, square and a
    little after the words of its state, not over them: no more than half its width from them. */
 const caretFits = (r, chat, after) => !!r && !!r.caret && r.caret.width >= chat * 0.6 && r.caret.width <= chat * 1.4
-  && (!after || (Math.abs(r.caret.width - r.caret.height) <= NEAR && r.caret.left >= r.state.right - NEAR && r.caret.left - r.state.right <= r.caret.width / 2));
+  && (!after || (Math.abs(r.caret.width - r.caret.height) <= tol(NEAR) && r.caret.left >= r.state.right - tol(NEAR) && r.caret.left - r.state.right <= r.caret.width / 2));
 
 /* The page's theme, the inks the caret is drawn in, and each row of the turn by its file's name or its tool: its
    state's words and attributes, its ink and underline, the boxes of its state and caret, the caret's ink and turn, the
@@ -73,6 +79,7 @@ function readRows() {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   for (const e of [DECLINED, FAILED, DONE]) {
     const file = path.join(folder, e.file);

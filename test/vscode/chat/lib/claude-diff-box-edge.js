@@ -43,6 +43,8 @@ const WIDE = 393;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 const NEAR = 0.5;
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
 /* The panel's reckoning of the characters a line holds (claude-diff-fold.js perLine): the pixels of a box that are not
    its text, a character's width in ems, the size of a change's text as a part of the page's, the lines' 5 rows. */
@@ -253,7 +255,7 @@ async function claudeCode(t, theme) {
       // DE2. The ring right inside the edge.
       const focused = await tabTo('edit');
       const e = await edgeIn('SUMMARY', 'edit', (v) => v.theme === tag && !!v.ring, 5000);
-      check(focused && !!e && !!e.ring && e.ring.style === 'solid' && e.ring.width > 0 && e.ring.offset < 0 && -e.ring.offset >= e.ring.width - NEAR && e.ring.color === e.ink.accent,
+      check(focused && !!e && !!e.ring && e.ring.style === 'solid' && e.ring.width > 0 && e.ring.offset < 0 && -e.ring.offset >= e.ring.width - tol(NEAR) && e.ring.color === e.ink.accent,
         `${tag}: Tab from the element before it focuses the Edit's box, its ring inside the box, in the accent`, e && { focused, ring: e.ring, accent: e.ink.accent });
       const px = await across('edit');
       const ringRight = !!e && !!e.ring && px.every((p, k) => isInk(p, e.accentRgb) === underRing(e.ring, k, PX));

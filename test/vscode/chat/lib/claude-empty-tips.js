@@ -12,6 +12,12 @@
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const TIPS = require('../../../../chat/media/claude-empty-tips.js');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const NEAR = 0.5;
 const KEY = TIPS.KEY;
@@ -44,6 +50,7 @@ function readTip({ mode, key, pick, count }) {
 }
 
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { check, shot, call } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', 'Default Dark Modern');
@@ -75,7 +82,7 @@ async function run(t) {
         'claude-empty-tips: the caps\' words and frames are in the line\'s colour', c);
       check(c.caps.every((x) => x.size < c.chat && x.size >= c.chat * 0.7 && Number(x.weight) >= 400 && Number(x.weight) <= 600),
         "claude-empty-tips: the caps' words are a little smaller than the chat's text, not bold", { caps: c.caps, chat: c.chat });
-      check(c.caps.every((x) => x.top > 0 && x.bottom > x.top && x.width >= x.textWidth - NEAR),
+      check(c.caps.every((x) => x.top > 0 && x.bottom > x.top && x.width >= x.textWidth - tol(NEAR)),
         'claude-empty-tips: each cap is framed, the frame thicker at its foot, the cap as wide as its words at least', c.caps);
       check(k.left - s.right > NEAR && k.left - s.right <= c.chat, 'claude-empty-tips: the two caps are a little apart, clear of each other', { shift: s, tab: k, chat: c.chat });
     }

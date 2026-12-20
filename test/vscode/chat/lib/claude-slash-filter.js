@@ -27,6 +27,8 @@ const SP = require('./screen-px');
 const { sideLeftAsFound } = require('./editor-room');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -148,7 +150,7 @@ async function run(t) {
       const words = x.filter.line;
       const [pt, pb, et, eb] = [x.filter.padTop, x.filter.padBottom, x.filter.edgeTop, x.filter.edgeBottom].map(parseFloat);
       const thin = (e) => e >= Math.min(1, PX) - 0.02 && e <= 2;
-      check(Math.abs(pt - pb) <= 0.5 && pt > 0 && pt <= x.filter.size * 0.6 && thin(et) && thin(eb) && x.filter.shrink === '0'
+      check(Math.abs(pt - pb) <= tol(0.5) && pt > 0 && pt <= x.filter.size * 0.6 && thin(et) && thin(eb) && x.filter.shrink === '0'
         && words >= x.filter.size * 1.15 && words <= x.filter.size * 1.7 && SP.near(x.filter.h, words + pt + pb + et + eb, PX),
       `(${where}, ${name}) the filter is ${Math.round(x.filter.h * 100) / 100}px high: as much room over its words as under them, on lines with room between them, inside a thin edge, and the list under it does not squeeze it`, x.filter);
       const ground = name === 'light' ? x.want.overEditor : name === 'dark' ? x.want.lifted : x.want.ground;

@@ -48,6 +48,8 @@ const THEMES = Object.freeze([
 ]);
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
@@ -171,7 +173,7 @@ async function run(t) {
       if (!check(!!x, `${name}: the Sandbox dialog is open`, x)) continue;
       const B = x.box, C = x.content;
       const size = await f.evaluate(sizes, SEL);
-      check(!!size && B.x >= -0.5 && B.right <= size.view + 0.5 && Math.abs(B.x - (size.view - B.right)) <= 1, `${name}: the box inside the view, in its middle`, { size, box: B });
+      check(!!size && B.x >= -tol(0.5) && B.right <= size.view + tol(0.5) && Math.abs(B.x - (size.view - B.right)) <= tol(1), `${name}: the box inside the view, in its middle`, { size, box: B });
       const rough = scrollRough(x, PX);
       check(rough.length === 0, `${name}: nothing of the dialog rough: even room in the box, which does not scroll itself; what scrolls inside its border with its scroll bar's lane kept, its words starting where the title's do and clear of that lane, some room under its last line; × in the box's room at its right; the parts at its top and foot held there taking no room`,
         { rough, box: B, content: C, words: x.words, close: x.close });

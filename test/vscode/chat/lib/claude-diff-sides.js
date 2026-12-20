@@ -90,6 +90,8 @@ function rgba(s) {
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A computed box-shadow of one shadow as { color, x, y, blur, spread }; null for none or for several. */
 function shadowOf(s) {
@@ -142,7 +144,7 @@ function drawnAs(check, r, what, tag, empty) {
     `${tag}: each of ${what}'s empty cells is striped on the slant`, hatch.map((h) => h.g));
   check(hatch.every((h) => h.g && h.g.stops.every((x) => (rgba(x.color) || [0, 0, 0, 1])[3] === 0 || sameInk(x.color, r.want.hatch))),
     `${tag}: in 14% of the panel's text colour, ${r.want.hatch}`, hatch.map((h) => h.g && h.g.stops.map((x) => x.color)));
-  check(hatch.every((h) => { const [w, hh] = String(h.size).split(/\s+/).map(parseFloat); return w > 0 && near(w, hh) && w <= h.line + 0.5; }),
+  check(hatch.every((h) => { const [w, hh] = String(h.size).split(/\s+/).map(parseFloat); return w > 0 && near(w, hh) && w <= h.line + tol(0.5); }),
     `${tag}: in square tiles no larger than a line, so that the stripes show within each line`, hatch.map((h) => [h.size, h.line]));
   check(hatch.every((h) => near(h.height, h.across)), `${tag}: each empty cell as high as the line across from it`, hatch.map((h) => [h.height, h.across]));
   check(cells.filter((c) => c.kind !== 'none').every((c) => c.image === 'none'), `${tag}: no other cell of ${what} is striped`, cells.map((c) => [c.kind, c.image.slice(0, 20)]));

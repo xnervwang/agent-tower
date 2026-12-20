@@ -50,6 +50,8 @@ const EDGE = 8;
 const GAP = 6;
 /* One screen pixel in page pixels, read when the step starts. */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 /* How long the panel waits before it shows a tip; a millisecond less for the timer's own rounding. */
 const WAIT_MS = 499;
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -188,7 +190,7 @@ function readParts() {
    pixels: the surface, edge colour, ink and shadow `want` gives, a 1px edge (one screen pixel where that is more),
    corners of 8px, 5px by 10px round its words at the size `want` gives on lines 1.4 high, taking no pointer. */
 function drawnAsPanel(tip, want, px = 1) {
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
   return !!tip && !!want && tip.shown && tip.bg === want.bg && tip.edge === want.edge && SP.isEdge(tip.edgeWidth, 1, px) && tip.ink === want.ink
     && tip.shadow === want.shadow && tip.radius === '8px' && tip.pad === '5px 10px' && near(tip.size, want.size) && near(tip.line, tip.size * 1.4) && tip.events === 'none';
 }
@@ -205,8 +207,8 @@ function drawnCleanly(tip, want, px = 1) {
   const [pt, pr, pb, pl] = [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]];
   const edge = parseFloat(tip.edgeWidth);
   return tip.bg === want.bg && tip.edge === want.edge && edge >= SP.edge(1, px) - 0.02 && tip.ink === want.ink && tip.shadow === want.shadow
-    && parseFloat(tip.radius) > 0 && parseFloat(tip.radius) < tip.box.height / 2 && Math.abs(pt - pb) <= NEAR && Math.abs(pl - pr) <= NEAR && pt > 0 && pl > 0
-    && tip.size <= want.chat + NEAR && tip.size >= want.chat * 0.75 && tip.line >= tip.size * 1.2 && tip.line <= tip.size * 1.8 && !tip.cut && tip.events === 'none';
+    && parseFloat(tip.radius) > 0 && parseFloat(tip.radius) < tip.box.height / 2 && Math.abs(pt - pb) <= tol(NEAR) && Math.abs(pl - pr) <= tol(NEAR) && pt > 0 && pl > 0
+    && tip.size <= want.chat + tol(NEAR) && tip.size >= want.chat * 0.75 && tip.line >= tip.size * 1.2 && tip.line <= tip.size * 1.8 && !tip.cut && tip.events === 'none';
 }
 
 /* Whether `outline` ("<width> <style>" as read) is a dashed line at least one screen pixel wide (`px` page pixels). */
@@ -287,12 +289,12 @@ async function run(t) {
     `${what}: the title empty and "${words}" in data-tip while the pointer is on it, the tip "${words}" ${x && x.waited !== null ? `${Math.round(x.waited)}ms` : '?'} after the pointer's last move`,
     x && { el: x.el, words: x.tip && x.tip.words, waited: x.waited });
   /* A gap `d` between a tip and what it is about: clear of it, by no more than the chat's size. */
-  const clear = (d, x) => typeof d === 'number' && d >= -NEAR && d <= x.want.chat;
+  const clear = (d, x) => typeof d === 'number' && d >= -tol(NEAR) && d <= x.want.chat;
   /* Whether tip box `p` is inside the page, and either centred on box `b` within a pixel or held in by the page's edge
      (within the chat's size of it) or by `held`, a box whose side it is on within a pixel. */
-  const placed = (x, p, b, held) => p.left >= -NEAR && p.right <= x.view.width + NEAR
-    && (Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= 1 || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat
-      || (!!held && (Math.abs(p.left - held.left) <= 1 || Math.abs(p.right - held.right) <= 1)));
+  const placed = (x, p, b, held) => p.left >= -tol(NEAR) && p.right <= x.view.width + tol(NEAR)
+    && (Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= tol(1) || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat
+      || (!!held && (Math.abs(p.left - held.left) <= tol(1) || Math.abs(p.right - held.right) <= tol(1))));
   /* Just over the message box and what stands on it, clear of it, centred on the button or held in by the box's sides or
      the page's edge. */
   const overBox = (x, what) => {
@@ -307,9 +309,9 @@ async function run(t) {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
     const isUnder = !!p && clear(p.top - a.bottom, x);
     const isOver = !!p && clear(a.top - p.bottom, x);
-    const isSide = side && !!p && clear(b.left - p.right, x) && Math.abs((p.top + p.bottom) / 2 - (b.top + b.bottom) / 2) <= 1;
-    const across = !!p && (from === 'button' ? (Math.abs(p.left - b.left) <= 1 || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat) && p.left >= -NEAR && p.right <= x.view.width + NEAR
-      : from === 'slider' ? p.left < b.right && p.right > b.left && p.left >= -NEAR && p.right <= x.view.width + NEAR : placed(x, p, b, null));
+    const isSide = side && !!p && clear(b.left - p.right, x) && Math.abs((p.top + p.bottom) / 2 - (b.top + b.bottom) / 2) <= tol(1);
+    const across = !!p && (from === 'button' ? (Math.abs(p.left - b.left) <= tol(1) || p.left <= x.want.chat || x.view.width - p.right <= x.want.chat) && p.left >= -tol(NEAR) && p.right <= x.view.width + tol(NEAR)
+      : from === 'slider' ? p.left < b.right && p.right > b.left && p.left >= -tol(NEAR) && p.right <= x.view.width + tol(NEAR) : placed(x, p, b, null));
     check(!!p && (isSide || (side !== 'only' && (under === true ? isUnder : under === false ? isOver : isUnder || isOver) && across)),
       `${what}: ${isUnder ? 'just under' : isOver ? 'just over' : isSide ? 'just left of' : 'neither under nor over'} it, clear of it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, composer: x && x.composer });
   };

@@ -92,13 +92,15 @@ function readStates() {
 }
 
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether the card on page `x` has a view written, no taller than the page less the blocks under the log, and fits in
    it: a card over the message box. */
-const overFits = (x) => !!x.card && x.card.view > 0 && x.card.view <= x.page - x.under + 0.5 && x.card.height <= x.card.view + 0.5;
+const overFits = (x) => !!x.card && x.card.view > 0 && x.card.view <= x.page - x.under + tol(0.5) && x.card.height <= x.card.view + tol(0.5);
 /* Whether the card on page `x` has more room than it had over the box, `over`, the box being out of its way, and no
    more than the page: folded, or in the box's place. */
-const wholeFits = (x, over) => !!x.card && x.card.view > over + 0.5 && x.card.view <= x.page + 0.5 && x.card.height <= x.card.view + 0.5;
+const wholeFits = (x, over) => !!x.card && x.card.view > over + 0.5 && x.card.view <= x.page + tol(0.5) && x.card.height <= x.card.view + tol(0.5);
 /* Whether a folded card on page `x` is one row: no lower than a line of the chat's words, no higher than a few. */
 const oneRow = (c, chat) => !!c && c.height >= chat * 1.5 && c.height <= chat * 4;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));

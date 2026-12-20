@@ -27,6 +27,12 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const { DONE, FAILED, WAIT, END } = require('../helper/stand-in-turns/claude-open-diff');
 const { widthTo } = require('./editor-room');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const WIDTH = 346;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -110,6 +116,7 @@ function readTip(name) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   for (const e of [DONE, FAILED, WAIT]) {
     const file = path.join(folder, e.file);
@@ -132,7 +139,7 @@ async function run(t) {
       await c.again(5000);
       return sized.width;
     };
-    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const near = (a, b) => SP.near(a, b, PX, NEAR);
     const headOf = (name) => c.f.locator('#log .tool.tl > .tool-head').filter({ has: c.f.locator('.tool-summary', { hasText: name }) }).last();
     /* The pointer onto the log's empty corner, until no row is pointed at: a page left by the pointer outside its frame
        keeps what it last pointed at as pointed at. */
@@ -159,7 +166,7 @@ async function run(t) {
       if (drawsAt(r)) check(!!b && b.onTop && b.found && b.found.part === 'button', `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
       else check(!!b && !!b.found && (b.found.part === 'folder' || b.found.part === 'name'), `${tag}: with no room for it, ${what}'s Open diff is not drawn and the pointer there finds the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
       const gap = b && r.counts ? r.counts.left - b.box.right : null;
-      check(!!b && !!r.counts && gap >= -NEAR && gap <= r.icon && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
+      check(!!b && !!r.counts && gap >= -tol(NEAR) && gap <= r.icon && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
         `${tag}: ${what}'s Open diff ends a short gap before its counts, clear of them, on their middle`, r && { button: b && b.box, counts: r.counts, state: r.state });
       check(!!m && !!b && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (b.box.width - r.icon) / 2) && near(m.box.top - b.box.top, (b.box.height - r.icon) / 2),
         `${tag}: ${what}'s mark is the icon size, ${r && r.icon}px, in the button's middle`, r && { mark: m && m.box, button: b && b.box, icon: r.icon });
@@ -194,8 +201,8 @@ async function run(t) {
         /* Under the button by no more than its words' size, inside the page, its middle at the button's within a pixel
            unless the page's edge holds it in. */
         const under = p.top - b.bottom;
-        const centred = Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= 1;
-        check(under >= -NEAR && under <= tipped.tip.font && p.left >= -NEAR && p.right <= tipped.width + NEAR && (centred || p.left <= 16 || tipped.width - p.right <= 16),
+        const centred = Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= tol(1);
+        check(under >= -tol(NEAR) && under <= tipped.tip.font && p.left >= -tol(NEAR) && p.right <= tipped.width + tol(NEAR) && (centred || p.left <= 16 || tipped.width - p.right <= 16),
           `${tag}: the tip is just under the button, its middle at the button's, inside the page`, { button: b, tip: p, under, centred });
         const pad = tipped.tip.pad.split(' ').map(parseFloat);
         check(tipped.tip.color === tipped.want.color && tipped.tip.background === tipped.want.background && tipped.tip.border === tipped.want.border

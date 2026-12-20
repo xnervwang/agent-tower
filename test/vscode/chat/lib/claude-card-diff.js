@@ -166,9 +166,10 @@ async function run(t) {
         const n = getComputedStyle(note), b = getComputedStyle(button);
         const chat = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
         const card = note.closest('.permission').getBoundingClientRect(), bb = button.getBoundingClientRect();
+        const give = 1 / window.devicePixelRatio > 1 ? 1 / window.devicePixelRatio : 0.5;
         return { chat, size: parseFloat(n.fontSize), top: n.marginTop, bottom: n.marginBottom, buttonSize: parseFloat(b.fontSize), weight: b.fontWeight,
           padding: `${b.paddingLeft} ${b.paddingRight}`, border: b.borderTopStyle, ring: b.boxShadow, radius: b.borderTopLeftRadius,
-          cut: button.scrollWidth > button.clientWidth + 1, inCard: bb.left >= card.left - 0.5 && bb.right <= card.right + 0.5, roomIn: parseFloat(b.paddingLeft) > 0 && parseFloat(b.paddingRight) > 0 };
+          cut: button.scrollWidth > button.clientWidth + 1, inCard: bb.left >= card.left - give && bb.right <= card.right + give, roomIn: parseFloat(b.paddingLeft) > 0 && parseFloat(b.paddingRight) > 0 };
       });
       check(!!look && look.size >= look.chat * 0.75 && look.size <= look.chat + 0.05 && look.top === look.bottom && look.buttonSize === look.size
         && Number(look.weight) >= 400 && Number(look.weight) <= 600 && look.roomIn && !look.cut && look.inCard && look.border === 'none' && /inset/.test(look.ring),

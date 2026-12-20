@@ -24,6 +24,12 @@
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-three');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const CARD = '.question.cc-ask.docked:not(.settled)';
 const [DRINK, SIDES, COLOR] = ASK.questions;
@@ -68,6 +74,7 @@ function readCard() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -137,13 +144,13 @@ async function run(t) {
     check(!!folded, 'a click of the mouse on the fold button folds the card and hands the focus on to the message box', folded || await now());
     if (folded) {
       check(folded.close === 'none' && folded.wait && folded.wait.display === 'flex' && folded.wait.width > 100 && /Waiting for your answer…/.test(folded.wait.words)
-        && folded.wait.color === folded.quiet && parseFloat(folded.wait.size) >= folded.em * 0.75 && parseFloat(folded.wait.size) <= folded.em + 0.5,
+        && folded.wait.color === folded.quiet && parseFloat(folded.wait.size) >= folded.em * 0.75 && parseFloat(folded.wait.size) <= folded.em + tol(0.5),
       'folded, the card has no ×, says "Waiting for your answer…" in the quiet ink, no larger than the chat\'s words, beside its fold button', folded);
       /* Folded to one row: its parts on one line, whole, clear of each other and inside the card, which is no taller than
          a few lines of the chat's words. */
       const parts = folded.row.parts, mids = parts.map((p) => p.mid);
       const apart = parts.every((a, i) => parts.every((b, j) => j <= i || Math.min(a.right, b.right) - Math.max(a.x, b.x) <= 0.5));
-      const inCard = parts.every((p) => p.x >= folded.row.card.x - 0.5 && p.right <= folded.row.card.right + 0.5 && p.y >= folded.row.card.y - 0.5 && p.bottom <= folded.row.card.bottom + 0.5);
+      const inCard = parts.every((p) => p.x >= folded.row.card.x - tol(0.5) && p.right <= folded.row.card.right + tol(0.5) && p.y >= folded.row.card.y - tol(0.5) && p.bottom <= folded.row.card.bottom + tol(0.5));
       check(parts.length >= 3 && Math.max(...mids) - Math.min(...mids) <= 2 && apart && inCard && !folded.row.waitCut && folded.height <= folded.em * 4,
         'folded, the card is one row: its headers, the waiting words and the fold button on one line, whole, clear of each other and inside the card', folded.row);
       check(!!(await when((r) => r.said === 'Waiting for your answer. The message box is back.')), 'a screen reader is told the message box is back', await now());

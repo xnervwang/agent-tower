@@ -25,6 +25,8 @@ const CHANNEL = 'Stand-in diff preview';
 const HINT = 'Press Enter to open the diff.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A size that is not laid on screen pixels (a font's), within d as it is. */
 const sizeNear = (a, b, d) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -106,16 +108,16 @@ async function run(t) {
       check(d.label.startsWith('levels.py') && d.modal === 'true' && d.counts.join(' ') === '+1 −1' && d.said === '1 line added, 1 removed' && d.closeLabel === 'Close',
         `${name}: named by the file, its counts "+1 −1" and Close in its head`, d);
       check(d.lines.join('|').includes(LEVELS.old) && d.lines.join('|').includes(LEVELS.new), `${name}: the change's lines under them`, d.lines);
-      check(d.rows.length > 0 && d.rows.every((r) => sizeNear(r.size, x.vars.editorSize, 0.05) && r.line >= r.size * 1.15 && r.line <= r.size * 2 && r.h >= r.line - 0.5) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
+      check(d.rows.length > 0 && d.rows.every((r) => sizeNear(r.size, x.vars.editorSize, 0.05) && r.line >= r.size * 1.15 && r.line <= r.size * 2 && r.h >= r.line - tol(0.5)) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
         `${name}: the lines at the editor's size on even lines, the counts in the card's green and red`, { rows: d.rows, inks: d.countInks, vars: x.vars });
       const right = x.width - (d.rect.x + d.rect.w);
-      check(d.rect.x > 0 && right > 0 && near(d.rect.x, right, 1) && d.rect.y > 0 && d.rect.y + d.rect.h <= x.height + 0.5 && parseFloat(d.radius) > 0 && parseFloat(d.edgeWidth) > 0,
+      check(d.rect.x > 0 && right > 0 && near(d.rect.x, right, 1) && d.rect.y > 0 && d.rect.y + d.rect.h <= x.height + tol(0.5) && parseFloat(d.radius) > 0 && parseFloat(d.edgeWidth) > 0,
         `${name}: inside the page with room at both sides, as much at the left as at the right, clear of the top, its corners rounded`, { rect: d.rect, width: x.width, height: x.height, radius: d.radius });
       check(d.dim === x.vars.scrim && near(d.dimRect.w, x.width) && near(d.dimRect.h, x.height) && d.bg === x.vars.bg && d.edge === x.vars.edge && d.shadow === x.vars.shadow,
         `${name}: over the page's dim, in the editor's background with the floating edge and shadow`, { d, vars: x.vars });
-      const apart = (a, b) => !a || !b || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5;
-      check(near(d.close.w, d.close.h, 1) && d.close.h <= d.head.h + 0.5 && d.close.y >= d.head.y - 0.5 && d.close.y + d.close.h <= d.head.y + d.head.h + 0.5
-        && d.close.x + d.close.w <= d.rect.x + d.rect.w + 0.5 && d.close.x + d.close.w >= d.rect.x + d.rect.w - d.head.h && apart(d.close, d.titleRect) && apart(d.close, d.countsRect),
+      const apart = (a, b) => !a || !b || a.x + a.w <= b.x + tol(0.5) || b.x + b.w <= a.x + tol(0.5);
+      check(near(d.close.w, d.close.h, 1) && d.close.h <= d.head.h + tol(0.5) && d.close.y >= d.head.y - tol(0.5) && d.close.y + d.close.h <= d.head.y + d.head.h + tol(0.5)
+        && d.close.x + d.close.w <= d.rect.x + d.rect.w + tol(0.5) && d.close.x + d.close.w >= d.rect.x + d.rect.w - d.head.h && apart(d.close, d.titleRect) && apart(d.close, d.countsRect),
         `${name}: Close a square inside its head at the dialog's right end, clear of the file's name and the counts`, { head: d.head, close: d.close, title: d.titleRect, counts: d.countsRect, rect: d.rect });
       check(parseFloat(d.titleSize) >= x.vars.chat * 0.9 && parseFloat(d.titleSize) <= x.vars.chat * 1.4 && Number(d.titleWeight) >= 600 && !d.titleCut && d.titleColor === x.vars.strong,
         `${name}: the file's name whole, in bold at about the chat's size in the strong ink`, d);

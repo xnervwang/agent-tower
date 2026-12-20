@@ -18,6 +18,12 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const MESSAGE = '[turn:claude-whole-file] Write the report.';
 const DARK = 'Default Dark Modern';
@@ -75,6 +81,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { WRITE, DONE } = C.turnOf('claude-whole-file');
   fs.rmSync(path.join(folder, WRITE.file), { force: true });
@@ -94,7 +101,7 @@ async function run(t) {
     const drawn = v && v.whole && v.light === (kind === 'light') && v.hc === (kind === 'hc');
     return drawn && (where === 'card' || v.rows.some((r) => r.code > 0)) ? v : null;
   }, 20000, 300)) || read(where);
-  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   /* The row shows a new file's first 6 lines, with a button for the rest (claude-diff-fold.js); the card all of them. */
   const judge = (tag, v, row) => {
     const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, primary: v.primary, fontSize: v.fontSize, rows: v.rows.slice(0, 3) };
@@ -111,7 +118,7 @@ async function run(t) {
     check(!!v && v.rows.every((r) => r.bg === CLEAR && near(parseFloat(r.padLeft), pad0) && r.border.startsWith('0px ')) && pad0 >= 0 && pad0 <= size * 2,
       `${tag}: no line has a fill or an edge at its left, and each starts as far in, a little`, v && v.rows.map((r) => [r.bg, r.padLeft, r.border]));
     check(!!v && v.rows.every((r) => r.signShown === 'hidden'), `${tag}: no plus sign shows before a line`, v && v.rows.map((r) => [r.sign, r.signShown]));
-    check(!!v && v.ch > 0 && v.rows.every((r) => near(r.nWidth, digits * v.ch) && r.signWidth >= v.ch - 0.5 && r.signWidth <= 2 * v.ch + 0.5 && near(r.signWidth, v.rows[0].signWidth)
+    check(!!v && v.ch > 0 && v.rows.every((r) => near(r.nWidth, digits * v.ch) && r.signWidth >= v.ch - tol(0.5) && r.signWidth <= 2 * v.ch + tol(0.5) && near(r.signWidth, v.rows[0].signWidth)
       && near(r.textX, parseFloat(r.padLeft) + r.nWidth + r.signWidth) && near(r.textX, v.rows[0].textX)),
       `${tag}: the numbers take ${digits} characters and the sign's place one to two, the text starting right after them, in one column`,
       v && { ch: v.ch, rows: v.rows.map((r) => [r.padLeft, r.nWidth, r.signWidth, r.textX]) });

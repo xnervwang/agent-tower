@@ -19,6 +19,12 @@ const path = require('path');
 const C = require('./t2-cards');
 const { readWhole } = require('./claude-whole-file');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const MESSAGE = '[turn:claude-create-whole] Write the summary.';
 const DARK = 'Default Dark Modern';
@@ -45,6 +51,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { WRITE, DONE } = C.turnOf('claude-create-whole');
   fs.rmSync(path.join(folder, WRITE.file), { force: true });
@@ -66,7 +73,7 @@ async function run(t) {
     const themed = v && v.light === (kind === 'light') && v.hc === (kind === 'hc');
     return themed && v.rows.some((r) => r.code > 0) ? v : null;
   }, 20000, 300)) || read();
-  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   const judge = (tag, v) => {
     const brief = v && { whole: v.whole, digits: v.digits, split: v.split, ch: v.ch, quiet: v.quiet, fontSize: v.fontSize, rows: v.rows.slice(0, 3), n: v.rows.length };
     check(!!v && v.whole && v.digits === String(digits) && !v.split && v.rows.length === shown.length && v.rows.every((r) => r.k === 'add')
@@ -81,7 +88,7 @@ async function run(t) {
     /* The numbers' column holds its digits whole, the text starts after it and the sign's place, close to them, and
        every line's text starts at one place. */
     const after = (r) => parseFloat(r.padLeft) + r.nWidth + r.signWidth;
-    check(!!v && v.ch > 0 && v.rows.every((r) => r.nWidth >= digits * v.ch - 0.5 && r.textX >= after(r) - 0.5 && r.textX <= after(r) + 3 * v.ch && near(r.textX, v.rows[0].textX)),
+    check(!!v && v.ch > 0 && v.rows.every((r) => r.nWidth >= digits * v.ch - tol(0.5) && r.textX >= after(r) - tol(0.5) && r.textX <= after(r) + 3 * v.ch && near(r.textX, v.rows[0].textX)),
       `${tag}: the numbers' column holds its ${digits} digits, the text starting after it and the sign's place, every line's at one place`,
       v && { ch: v.ch, rows: v.rows.map((r) => [r.padLeft, r.nWidth, r.signWidth, r.textX]) });
   };

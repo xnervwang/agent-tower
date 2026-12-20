@@ -65,6 +65,8 @@ function readAnswers() {
 
 const SP = require('./screen-px');
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 /* The space between each row and the one before it, less the row's own margin over it. */
@@ -76,7 +78,7 @@ const evenRows = (x, box) => {
   const gaps = spaces(x);
   const between = gaps.slice(0, -1), under = gaps[gaps.length - 1] + box.over;
   return x.rows.every((r) => near(r.height, x.rows[0].height, 1) && r.height >= 1.5 * x.em && r.height <= 3 * x.em && near(r.width, x.listWidth))
-    && between.every((g) => g >= -0.5 && near(g, between[0], 1)) && under >= -0.5 && under <= 2 * x.em;
+    && between.every((g) => g >= -tol(0.5) && near(g, between[0], 1)) && under >= -tol(0.5) && under <= 2 * x.em;
 };
 const brief = (x) => x && x.rows.map((r) => ({ decision: r.decision || (r.box ? 'box' : ''), words: r.words, number: r.number, top: r2(r.top), height: r2(r.height), background: r.background, color: r.color }));
 

@@ -86,6 +86,8 @@ function bringIn(arg) {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const said = (rows) => rows.map((r) => `${r.k}:${r.n}:${r.t}`);
 /* Whether a border read as "<width> <style>" is a thin solid edge: one screen pixel at least, 2px at most. */
@@ -133,10 +135,10 @@ async function run(t) {
       'the Edit of plan.py shows its two changes, the line after the second, and "13 unchanged lines" between them: no blank line beside a change, no break between hunks', r2 && said(r2.rows));
     const g = r2 && r2.fold;
     const looks = (x) => !!x && x.display === 'flex' && near(x.pad[0], x.pad[1]) && x.pad[0] > 0 && x.pad[0] <= x.chat * 2 && x.gapPx > 0 && x.gapPx <= x.chat
-      && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && !x.cut && x.fontSize <= x.chat + 0.5 && x.fontSize >= x.chat * 0.7
+      && x.fontStyle === 'normal' && x.whiteSpace === 'nowrap' && !x.cut && x.fontSize <= x.chat + tol(0.5) && x.fontSize >= x.chat * 0.7
       && x.before.content === '""' && x.after.content === '""' && hairline(x.before.border) && hairline(x.after.border) && x.after.grow === '1'
       /* The words after the row's room, the short hairline and the room after it, and not far in. */
-      && x.wordsAt >= x.pad[0] + x.gapPx - 0.5 && x.wordsAt <= x.chat * 4;
+      && x.wordsAt >= x.pad[0] + x.gapPx - tol(0.5) && x.wordsAt <= x.chat * 4;
     check(looks(g), 'the row of lines left out: its words not slanted, on one line and whole, no bigger than the chat\'s text, between a short thin hairline and one that runs on, a little room on each side of them, as far in from each side', g);
     check(!!g && g.color === g.quiet && g.before.color === g.hairline && g.after.color === g.hairline, 'its words in the quiet ink and its hairlines in the hairline colour of the theme', g);
     await f.evaluate(bringIn, ['plan.py', 'RATE']);

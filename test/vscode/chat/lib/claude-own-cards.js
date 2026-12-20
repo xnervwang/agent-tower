@@ -32,11 +32,16 @@ const { sideBarAway } = require('./editor-room');
 const SP = require('./screen-px');
 const { OUTSIDE, NOTE_LINES, SKILL, DONE } = require('../helper/stand-in-turns/claude-own-cards');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const TAG = '[turn:claude-own-cards]';
 const THEMES = Object.freeze({ dark: ['Default Dark Modern', 'vscode-dark'], light: ['Default Light Modern', 'vscode-light'], hc: ['Default High Contrast', 'vscode-high-contrast'] });
 const SKILL_NOTE = 'Claude may use instructions, code, or files from this skill.';
 const squash = (s) => String(s || '').replace(/\s+/g, '');
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the open request card or the MCP server's card, what they show and the colours the page's variables
    resolve to; what of either is left in the log once answered. */
@@ -111,7 +116,7 @@ async function run(t) {
      (cx-chrome-signin opens the chat view there); it is closed while they are read and shown again after. */
   const putSide = await sideBarAway(t);
   const c = await common.open(t, 'own-cards');
-  const PX = await SP.screenPx(page);
+  PX = await SP.screenPx(page);
   if (!c) { await putSide().catch(() => {}); await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
@@ -157,7 +162,7 @@ async function run(t) {
     /* Lines 1.2 to 1.8 times the chat's size; under each a gap of more than none and no more than that size; each at least
        a line high. */
     check(!!card && card.skill.every((s) => s.color === x.vars.quiet && near(s.size, x.vars.size, 0.05) && s.line >= x.vars.size * 1.2 && s.line <= x.vars.size * 1.8
-      && s.gap > 0 && s.gap <= x.vars.size && s.height >= s.line - 0.5),
+      && s.gap > 0 && s.gap <= x.vars.size && s.height >= s.line - tol(0.5)),
       'both in the quiet ink at the chat\'s size on evenly spaced lines, a little room under each', card && { skill: card.skill, vars: x.vars });
     check(!!card && card.box.rows.map((r) => r.join('=')).join('|') === 'Arguments=notes first', 'then the box of its Arguments', card && card.box.rows);
     await shot('claude-own-cards-02-skill-dark', { features: ['claude-own-cards'], part: common.EDITOR,
@@ -177,8 +182,8 @@ async function run(t) {
       const labelIn = row ? card.box.rect.r - row.label.rect.r : null;
       const end = row && row.ends[row.ends.length - 1];
       const countMid = row && row.moreRect ? row.moreRect.y + row.moreRect.h / 2 : null;
-      check(!!row && row.label.text === 'End of text' && labelIn >= 0 && labelIn <= x.vars.size && row.label.rect.y >= row.rect.y - 0.5 && !!row.moreRect
-        && countMid >= row.label.rect.y && countMid <= row.label.rect.b && !!end && row.label.rect.b <= end.rect.y + 0.5,
+      check(!!row && row.label.text === 'End of text' && labelIn >= 0 && labelIn <= x.vars.size && row.label.rect.y >= row.rect.y - tol(0.5) && !!row.moreRect
+        && countMid >= row.label.rect.y && countMid <= row.label.rect.b && !!end && row.label.rect.b <= end.rect.y + tol(0.5),
         `${key}: "End of text" just inside the row's right, on its first line with the count, over the note's last line`, row && { label: row.label, box: card.box.rect, more: row.moreRect, end: end && end.rect });
       check(!!end && end.text === `line ${NOTE_LINES} of the quarterly note` && near(end.size, card.box.size, 0.05) && near(end.line, card.box.line, 0.05) && end.color === x.vars.fg && end.font === card.box.font
         && end.rect.x > card.box.rect.x && end.rect.x - card.box.rect.x <= x.vars.size, `${key}: the note's last line under them in the box's font and size and the text colour, inside the box`, end && { end, box: card.box, fg: x.vars.fg });

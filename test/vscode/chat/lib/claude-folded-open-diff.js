@@ -20,6 +20,12 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 const MESSAGE = '[turn:claude-row-folds] Raise the level and add the second file.';
 /* How far two lengths may be apart and still be the same, and two middles and still be level. */
@@ -82,7 +88,7 @@ const present = (x) => !!x && x.has && !x.hidden && x.display !== 'none';
 const shows = (x) => present(x) && x.opacity === 1;
 /* Its box: square, 1.4 to 2.4 times the count's size; ending before the count's first figure by a gap of no more than
    that size, so that it neither covers the count nor stands apart from it; its middle level with the state's. */
-const placed = (x) => !!x && !!x.button && !!x.state && x.first !== null && Math.abs(x.button.width - x.button.height) <= NEAR
+const placed = (x) => !!x && !!x.button && !!x.state && x.first !== null && Math.abs(x.button.width - x.button.height) <= tol(NEAR)
   && x.button.width >= x.size * 1.4 && x.button.width <= x.size * 2.4 && x.first - x.button.right >= 0 && x.first - x.button.right <= x.size
   && Math.abs((x.button.top + x.button.bottom) / 2 - (x.state.top + x.state.bottom) / 2) <= LEVEL;
 
@@ -96,6 +102,7 @@ function dialogOf() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { LEVELS, NEW, DONE } = C.turnOf('claude-row-folds');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });

@@ -24,6 +24,12 @@
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { LAST_LINE } = require('../helper/stand-in-turns/claude-reply-prose');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 /* In the page: the parts of the last reply, with their computed styles and places, and the panel's inks resolved. */
 function readProse() {
@@ -97,12 +103,13 @@ function readCopy() {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (tid) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', tid);
   const c = await common.open(t, 'prose');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
+  const near = (a, b) => SP.near(a, b, PX);
   /* The look's picture, its name written out for each theme. */
   const take = (key, opts) => (key === 'dark' ? shot('claude-reply-prose-dark', opts)
     : key === 'light' ? shot('claude-reply-prose-light', opts) : shot('claude-reply-prose-hc', opts));
@@ -128,7 +135,7 @@ async function run(t) {
       check(!!r.strong && Number(r.strong.weight) >= 600 && r.strong.color === r.strongInk, `${name}: bold words in the strong ink`, r.strong);
       const g = r.gaps;
       const L = r.line;
-      check(L > 0 && Object.values(g).every((v) => typeof v === 'number' && v >= -0.5 && v <= L) && Math.abs(g.oltable - g.tablecode) <= 1 && Math.abs(g.tablecode - g.codelast) <= 1,
+      check(L > 0 && Object.values(g).every((v) => typeof v === 'number' && v >= -tol(0.5) && v <= L) && Math.abs(g.oltable - g.tablecode) <= tol(1) && Math.abs(g.tablecode - g.codelast) <= tol(1),
         `${name}: no block over the next and no room between blocks taller than a line, as much over a table as over a code block and after it`, { gaps: g, line: L });
       check(!!r.list && r.list.inset >= E && r.list.inset <= 3 * E && r.list.between >= 0 && r.list.between <= L, `${name}: a list's words in far enough for its marks, its items no more than a line apart`, r.list);
       const ip = r.inline ? r.inline.pad : [];
@@ -137,7 +144,7 @@ async function run(t) {
       check(!!r.link && r.link.line === (key === 'hc' ? 'underline' : 'none'), `${name}: a link ${key === 'hc' ? 'has' : 'has no'} line under it at rest`, r.link);
       check(!!r.pre && r.pre.edge >= r.hair - 0.02 && r.pre.edge <= 2 && r.pre.style === 'solid' && r.pre.padLeft >= r.pre.size * 0.4 && r.pre.padLeft <= r.pre.size * 1.5 && !r.pre.cut,
         `${name}: a code block has a thin edge and its code a little in, not cut short`, r.pre);
-      check(!!r.copy && r.copy.top >= -0.5 && r.copy.right >= -0.5 && r.copy.top <= E && r.copy.right <= E && !r.copy.overText && r.copy.name === 'Copy code to clipboard' && !r.copy.pointed && r.copy.color === r.quiet,
+      check(!!r.copy && r.copy.top >= -tol(0.5) && r.copy.right >= -tol(0.5) && r.copy.top <= E && r.copy.right <= E && !r.copy.overText && r.copy.name === 'Copy code to clipboard' && !r.copy.pointed && r.copy.color === r.quiet,
         `${name}: the copy button inside the block at its top right, not over the code, with the pointer off it in the quiet ink, named Copy code to clipboard`, { copy: r.copy, quiet: r.quiet });
       await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
       await take(key, { features: ['claude-reply-prose'], part: common.EDITOR,

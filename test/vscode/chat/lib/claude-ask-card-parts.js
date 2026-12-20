@@ -112,13 +112,15 @@ function readParts() {
 
 const same = (a, b) => !!a && !!b && Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether outline `r` is drawn and in `color`, at least one screen pixel wide. */
 const ringShows = (r, color) => !!r && r.style === 'solid' && r.width >= Math.min(1, PX) - 0.01 && same(r.color, color);
 /* The outer edge of outline `r` round box `b`. */
 const ringBox = (b, r) => { const o = r.offset + r.width; return { x: b.x - o, y: b.y - o, right: b.right + o, bottom: b.bottom + o }; };
 /* Whether box `a` lies inside box `b`; whether boxes `a` and `b` cross. Half a pixel is allowed. */
-const within = (a, b) => !!a && !!b && a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
+const within = (a, b) => !!a && !!b && a.x >= b.x - tol(0.5) && a.y >= b.y - tol(0.5) && a.right <= b.right + tol(0.5) && a.bottom <= b.bottom + tol(0.5);
 const cross = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.5;
 /* Whether lines of a question's words read well at size `size`: neither crowded on each other nor far apart. */
 const lineOk = (size, line) => line >= size * 1.15 && line <= size * 2;
@@ -241,7 +243,7 @@ async function run(t) {
       const h = await once((r) => !!r.tab && r.tab.keys);
       /* The ring's outer edge: the header's box moved by its ::after's insets, then by the outline. */
       const tabRing = h && h.tab && (() => { const [t, r, b, l] = h.tab.after.inset; return ringBox({ x: h.tab.x + l, y: h.tab.y + t, right: h.tab.right - r, bottom: h.tab.bottom - b }, h.tab.after.ring); })();
-      const roundWords = !!tabRing && !!h.tab.text && tabRing.x <= h.tab.text.x + 0.5 && tabRing.right >= h.tab.text.right - 0.5
+      const roundWords = !!tabRing && !!h.tab.text && tabRing.x <= h.tab.text.x + tol(0.5) && tabRing.right >= h.tab.text.right - tol(0.5)
         && tabRing.y < h.tab.text.y + h.tab.text.h / 2 && tabRing.bottom > h.tab.text.y + h.tab.text.h / 2;
       check(onTab && !!h && h.tab.own.style === 'none' && h.tab.after.content === '""' && h.tab.after.position === 'absolute' && ringShows(h.tab.after.ring, want.accent)
         && roundWords && within(tabRing, h.card.inner) && h.tab.others.every((o) => !cross(tabRing, o)),
@@ -279,7 +281,7 @@ async function run(t) {
       const read = async (q) => { await c.f.locator(`${CARD} .q-tab`, { hasText: q.header }).first().click(); return once((r) => r.shown === q.question.replace(/\s+/g, ' ').trim()); };
       /* A question's words at about the chat's size, on lines that neither crowd nor drift apart, whole and between the
          card's sides (its questions' box may scroll, so not its top and foot). */
-      const readable = (r, p) => p.size >= em * 0.9 && p.size <= em * 1.4 && lineOk(p.size, p.line) && !r.legend.cut && p.x >= r.card.inner.x - 0.5 && p.right <= r.card.inner.right + 0.5;
+      const readable = (r, p) => p.size >= em * 0.9 && p.size <= em * 1.4 && lineOk(p.size, p.line) && !r.legend.cut && p.x >= r.card.inner.x - tol(0.5) && p.right <= r.card.inner.right + tol(0.5);
       const s = await read(SHORT);
       check(!!s && s.parts.length === 1 && s.parts[0].kind === 'large' && Number(s.parts[0].weight) >= 500 && readable(s, s.parts[0]) && same(s.parts[0].color, want.strong),
         `${th[1]}: a short question at about the chat's size, bolder than plain, on even lines in the strong ink, whole and inside the card`, s && { parts: s.parts, em, want: want.strong });
@@ -289,7 +291,7 @@ async function run(t) {
       const two = await read(TWO);
       const [p0, p1] = two ? two.parts : [];
       check(!!p0 && !!p1 && two.parts.length === 2 && p0.kind === 'text' && p0.weight === '400' && readable(two, p0) && same(p0.color, want.read)
-        && p1.kind === 'large' && Number(p1.weight) > Number(p0.weight) && readable(two, p1) && p1.y - p0.bottom >= -0.5 && p1.y - p0.bottom <= em * 1.5 && near(p0.x, p1.x),
+        && p1.kind === 'large' && Number(p1.weight) > Number(p0.weight) && readable(two, p1) && p1.y - p0.bottom >= -tol(0.5) && p1.y - p0.bottom <= em * 1.5 && near(p0.x, p1.x),
         `${th[1]}: in two paragraphs, the one that does not ask in a regular weight on even lines in the read ink, over the question on its own line, clear of it and not far from it, the two starting at one edge`, two && { parts: two.parts, em, want: want.read });
       if (th === THEMES.dark) {
         await shot('claude-ask-card-parts-04-dark-two-paragraphs', { features: ['claude-ask-card-parts'], part: EDITOR,
@@ -316,7 +318,7 @@ async function run(t) {
       if (th !== THEMES.dark) want = await inTheme(th);
       const o = await once((r) => r.shown === CITY.question && r.card.cut);
       check(!!o && o.card.cut && o.head.position === 'absolute' && within(o.fold, o.card.inner) && within(o.close, o.card.inner)
-        && near(o.fold.y, o.close.y) && o.close.x - o.fold.right >= -0.5 && o.close.right >= o.legend.x + o.legend.w / 2,
+        && near(o.fold.y, o.close.y) && o.close.x - o.fold.right >= -tol(0.5) && o.close.right >= o.legend.x + o.legend.w / 2,
         `${th[1]}: one short question: the fold and cancel buttons side by side at the card's top right, at one height, clear of each other and inside the card`, o && { card: o.card, head: o.head, fold: o.fold, close: o.close });
       check(!!o && !!o.one && near(o.one.w, 1) && o.one.h <= 2.5 && o.one.clip === 'inset(50%)' && o.one.tabIndex === -1,
         `${th[1]}: its header cut to 1px, out of the tab order`, o && o.one);
@@ -343,7 +345,7 @@ async function run(t) {
     const [TALL] = WORDS.TALL;
     const tall = await once((r) => r.shown.startsWith('Line 01:') && !!r.form && r.form.scrolls);
     check(!!tall && !!tall.form && tall.form.scrolls && !tall.card.scrolls && !tall.card.cut && tall.head.position !== 'absolute' && !!tall.one && tall.one.w > 10 && tall.one.clip === 'none' && same(tall.one.color, want.quiet)
-      && !tall.legend.cut && tall.legend.right <= tall.card.inner.right + 0.5 && tall.legend.lines.every((b) => !cross(b, tall.fold) && !cross(b, tall.close)),
+      && !tall.legend.cut && tall.legend.right <= tall.card.inner.right + tol(0.5) && tall.legend.lines.every((b) => !cross(b, tall.fold) && !cross(b, tall.close)),
       'one question too tall to fit, its questions\' box scrolling and not the card: its header in its row in the quiet ink, the question\'s words whole, inside the card and clear of the buttons', tall && { card: tall.card, form: tall.form, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
     await shot('claude-ask-card-parts-06-dark-tall-question', { features: ['claude-ask-card-parts'], part: EDITOR,
       expect: 'A Claude Code tab in Dark Modern, the question card over the message box, the box of its questions with a scroll bar and the headers and main button of the card fixed: at its top left the header "Tall" in grey, the chevron and × at the top right of that row, and under the row the long question starting "Line 01: filler text for a layout check.", its answers under it, the one under the pointer on a faint fill. Not: the header missing, the chevron and × over the question\'s words, or a scroll bar down the whole card.' });

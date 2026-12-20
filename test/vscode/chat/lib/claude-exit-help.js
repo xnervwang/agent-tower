@@ -22,6 +22,11 @@ const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
 
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
+
 const near = SP.near;
 /* The theme the window opens in (run.js), and the panel's quiet ink on a notice in it: its quiet ink 65% over its
    reading ink, each channel of the grey that gives, of 255. */
@@ -111,6 +116,7 @@ const dialogWords = () => {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, check, shot, until } = t;
   const c = await common.open(t, 'exit-help');
   if (!c) return;
@@ -131,14 +137,14 @@ async function run(t) {
     /* The mark between 0.9 and 1.6 times the words' size, its middle within 2px of the first line's. */
     check(!!look && g.mark.w >= g.words.size * 0.9 && g.mark.w <= g.words.size * 1.6 && near(g.mark.w, g.mark.h, px, 1)
       && g.mark.left > 0 && g.mark.top > 0 && g.mark.left + g.mark.w <= g.words.left
-      && Math.abs((g.mark.top + g.mark.h / 2) - (g.words.lineTop + g.words.lineH / 2)) <= 2,
+      && Math.abs((g.mark.top + g.mark.h / 2) - (g.words.lineTop + g.words.lineH / 2)) <= tol(2),
       'the error mark inside the box, before the words and clear of them, level with their first line', look && { mark: g.mark, words: g.words });
     check(!!look && near(g.close.w, g.close.h, px, 1) && g.close.w >= g.words.size && g.close.w <= g.words.size * 2.5
       && g.close.right >= 0 && g.close.top >= 0 && !g.close.overWords,
       '× in a square button inside the box\'s top right, over none of the words', look && g.close);
     /* The links no further under Details than the words' size, and as far over the box's bottom as the first line is
        under its top, within 2px. */
-    check(!!look && g.acts.underFold >= 0 && g.acts.underFold <= g.words.size && Math.abs(g.acts.overEdge - g.words.top) <= 2 && !g.cut,
+    check(!!look && g.acts.underFold >= 0 && g.acts.underFold <= g.words.size && Math.abs(g.acts.overEdge - g.words.top) <= tol(2) && !g.cut,
       'the line of links just under Details, clear of the box\'s bottom by as much as the words are of its top, nothing in the box cut short', look && { acts: g.acts, words: g.words, h: g.h, cut: g.cut });
     /* In a theme an earlier step left on, the ink is checked against the panel's formula worked out in the page. */
     const theme = await t.call('return vscode.workspace.getConfiguration().get("workbench.colorTheme");').catch(() => null);
