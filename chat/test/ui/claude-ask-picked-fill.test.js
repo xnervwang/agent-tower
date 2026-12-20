@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -137,8 +138,8 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children.find((c) => c.tagName === 'INPUT'));
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { next++; timers.set(next, { fn, ms }); return next; }, (id) => { timers.delete(id); }, agent);
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { next++; timers.set(next, { fn, ms }); return next; }, (id) => { timers.delete(id); }, agent, pageHook(agent));
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;
   const fire = (type, target) => { for (const fn of (form.listeners[type] || []).slice()) fn({ type, target }); };

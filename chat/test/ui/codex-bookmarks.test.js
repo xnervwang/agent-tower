@@ -22,6 +22,7 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -59,10 +60,10 @@ function replyButtons(agent, kept) {
     return m[0];
   };
   const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
-  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP',
+  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP', 'hook',
     `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
      return { replyActions, marked: () => marked };`);
-  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null);
+  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null, pageHook(agent));
 }
 const buttons = (host) => host.acts.children.map((b) => b.className);
 const pressed = (host) => !!host.markBtn && host.markBtn.classList.contains('on') && host.markBtn.getAttribute('aria-pressed') === 'true';

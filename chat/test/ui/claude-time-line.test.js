@@ -20,6 +20,7 @@ const path = require('path');
 const PL = require('../../media/claude-plan-link.js');
 const { at } = require('./page-order');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -44,8 +45,9 @@ const body = (name) => { const from = PAGE.indexOf(`  function ${name}(`); retur
 
 test('metaRow puts the time in a stamp of its own only when asked to on a Claude Code page', () => {
   const src = body('metaRow');
-  assert.match(src, /if \(stamped && AGENT === 'Claude Code'\) \{/);
-  assert.match(src, /const stamp = el\('span', 'stamp'\);\s*stamp\.appendChild\(time\);\s*meta\.appendChild\(stamp\);\s*return \{ meta, time, stamp \};/);
+  assert.match(src, /const stampIt = stamped \? hook\('stampedMeta'\) : null;\n\s*if \(stampIt\) return stampIt\(meta, time\);/);
+  assert.equal(pageHook('OpenCode')('stampedMeta'), null, 'a Claude Code page alone');
+  assert.match(body('stampedMeta'), /const stamp = el\('span', 'stamp'\);\s*stamp\.appendChild\(time\);\s*meta\.appendChild\(stamp\);\s*return \{ meta, time, stamp \};/);
   assert.match(src, /meta\.appendChild\(time\);\s*return \{ meta, time \};/, 'else as before');
   /* A reply's row, a narration's and the calls' rows ask for it; your messages, requests, questions and errors do not. */
   assert.equal((PAGE.match(/metaRow\('', true\)/g) || []).length, 5, 'a reply, a narration, a call, another call and the problems row');
@@ -83,7 +85,8 @@ test('claude-time-line.css lays the stamp out, after chat.css, on a Claude Code 
 });
 
 test('a Claude Code reply\'s hover names the model as its line does; other pages keep the engine\'s name', () => {
-  assert.match(PAGE, /const named = AGENT === 'Claude Code' \? item\.model \|\| item\.modelId : item\.modelId;\s*if \(named\) parts\.push\(`Model: \$\{named\}`\);/);
+  assert.match(PAGE, /const modelOf = hook\('figuresModel'\);\n\s*const named = modelOf \? modelOf\(item\) : item\.modelId;\s*if \(named\) parts\.push\(`Model: \$\{named\}`\);/);
+  assert.match(PAGE, /function figuresModel\(item\) \{\n\s*return item\.model \|\| item\.modelId;/);
   assert.doesNotMatch(PAGE, /parts\.push\(`Model: \$\{item\.modelId\}`\)/);
 });
 

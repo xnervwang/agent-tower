@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -41,9 +42,13 @@ test('what a request is about, in boxes named as the panel names them', () => {
 });
 
 test('the card takes the question and the boxes, and marks a command outside the sandbox', () => {
-  assert.match(PAGE, /const question = AGENT === 'Claude Code' && !decided && !lines\.headed \? P\.askedQuestion\(req, NEW_LOOK\) : '';\n\s*if \(question\) Object\.assign\(lines, \{ label: question, tool: '' \}\);/);
-  assert.match(PAGE, /const boxes = AGENT === 'Claude Code' && !decided \? P\.askedBoxes\(req, NEW_LOOK\) : null;\n\s*if \(boxes\) Object\.assign\(lines, \{ what: '', detail: '' \}\);/);
-  assert.match(PAGE, /entry\.heading\.querySelector\('\.perm-label'\)\.classList\.toggle\('warns', AGENT === 'Claude Code' && !decided && req\.outsideSandbox === true\);/);
+  assert.match(PAGE, /const questionOf = hook\('cardQuestion'\);\n\s*const question = questionOf && !decided && !lines\.headed \? questionOf\(req, NEW_LOOK\) : '';\n\s*if \(question\) Object\.assign\(lines, \{ label: question, tool: '' \}\);/);
+  assert.match(PAGE, /const boxesOf = hook\('cardBoxes'\);\n\s*const boxes = boxesOf && !decided \? boxesOf\(req, NEW_LOOK\) : null;\n\s*if \(boxes\) Object\.assign\(lines, \{ what: '', detail: '' \}\);/);
+  assert.match(PAGE, /const sandboxWarns = hook\('sandboxWarns'\);\n\s*entry\.heading\.querySelector\('\.perm-label'\)\.classList\.toggle\('warns', !!sandboxWarns && !decided && sandboxWarns\(req\)\);/);
+  assert.match(PAGE, /function cardQuestion\(req, newLook\) \{\n\s*return P\.askedQuestion\(req, newLook\);/);
+  assert.match(PAGE, /function cardBoxes\(req, newLook\) \{\n\s*return P\.askedBoxes\(req, newLook\);/);
+  assert.match(PAGE, /function sandboxWarns\(req\) \{\n\s*return req\.outsideSandbox === true;/);
+  for (const n of ['cardQuestion', 'cardBoxes', 'sandboxWarns']) assert.equal(pageHook('OpenCode')(n), null, `${n}: a Claude Code page alone`);
   assert.match(PAGE, /entry\.boxes = el\('div', 'perm-boxes'\);/);
   assert.match(CSS, /\.perm-label\.warns::before \{/);
   assert.match(CSS, /\.perm-box-text \{/);

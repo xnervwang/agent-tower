@@ -780,6 +780,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,
+     which chat.js makes as window.ClaudeChat and the logic module of chat.js reads claudeImageFile from: right before
+     chat.js. */
+  ['media', 'claude-chat.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

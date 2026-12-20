@@ -121,7 +121,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
 
   /* On a Claude Code or OpenCode page, the words a call was declined with go in a box of their own under the call, not
      in its OUT box. */
-  if (/const yours = LOOK === 'panel' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
+  if (/const yoursOf = hook\('declinedReason'\);\s+const yours = yoursOf \? yoursOf\(declined, feedback\) : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page)
+    && /function declinedReason\(declined, feedback\) \{\s+return declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';/.test(page))
     ok('a call declined with words hides its OUT box and shows the words in a box of their own');
   else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
   has('body[data-look="panel"] .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
@@ -137,7 +138,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
     P.artifactWord(art('Published version 2 at https://claude.ai/artifact/x1')), P.artifactWord(art('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z'))],
   ['Created', 'Created', 'Updated', 'Updated'], 'the word before Open artifact says whether the call made the artifact');
-  if (/if \(href && LOOK === 'panel' && !entry\.artifactLine\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
+  if (/const artifactLine = hook\('artifactLineIn'\);\s+if \(href && artifactLine && !entry\.artifactLine\) artifactLine\(entry\);/.test(page)
+    && /function artifactLineIn\(entry\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
     ok('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   else bad('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   has('body[data-look="panel"] .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');

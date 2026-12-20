@@ -112,7 +112,8 @@ test('paintWarnings() draws the count and Open in editor above the output; press
 
 test('chat.js draws them on a Claude Code or OpenCode page only, for a command that did not fail', () => {
   assert.match(PAGE, /const OH = CF && window\.ClaudeOutHints \? window\.ClaudeOutHints : null;\n\s*const warned = OH \? OH\.warnings\(command, result\) : null;\n\s*if \(warned\) result = warned\.rest;/);
-  assert.match(PAGE, /if \(window\.ClaudeOutHints && LOOK === 'panel'\) window\.ClaudeOutHints\.paintWarnings\(entry, warned, /);
+  assert.match(PAGE, /const warnsOf = hook\('outWarnings'\);\n\s*if \(warnsOf\) warnsOf\(entry, warned, it\);/);
+  assert.match(PAGE, /function outWarnings\(entry, warned, it\) \{\n\s*if \(window\.ClaudeOutHints\) window\.ClaudeOutHints\.paintWarnings\(entry, warned, /);
   assert.match(PAGE, /const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);/);
   assert.match(PAGE, /fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'pressing the count of a status whose advice is hidden shows the whole output');
   assert.match(PAGE, /if \(OH\) OH\.hide\(entry\.outPre, fold\);\n\s*if \(OH\) entry\.outPre\.classList\.toggle\('out-status', OH\.status\(command, result, CF\.foldOf\(command, result, ps\)\)\);/);

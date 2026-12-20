@@ -61,7 +61,7 @@ test("a Claude Code or OpenCode reply has Copy and Bookmark only; the conversati
   const start = PAGE.indexOf('function replyActions(host, tail) {');
   const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
   assert.match(body, /host\.acts\.append\(host\.copyBtn\);/, 'Copy first on every page');
-  assert.match(body, /host\.acts\.append\(host\.copyBtn\);[\s\S]*?\*\/\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', LOOK === 'panel' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
+  assert.match(body, /host\.acts\.append\(host\.copyBtn\);[\s\S]*?\*\/\n\s*const markTip = hook\('markTip'\);\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', markTip \? markTip\(false\) : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
     'then Bookmark on every page, and nothing more outside the Codex branch');
   assert.equal((body.match(/reply-more/g) || []).length, 1, 'the … button is made in the Codex branch alone');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');

@@ -149,5 +149,6 @@ test("a question is the same; another subagent's request and another agent's pag
 test('the page draws the call again at the end of fill(), once the row it drew is drawn, and the line itself is read as before', () => {
   const fill = PAGE.slice(PAGE.indexOf('  function fill(entry, item) {'), PAGE.indexOf('  function upsert(item) {'));
   assert.match(fill, /else if \(view\.pin\) schedulePin\(\);\n(?:\s*\/\*.*\*\/\n)?\s*refillChildCalls\(item\);\n {2}\}\n/);
-  assert.match(PAGE, /const line = AGENT === 'Claude Code' && item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
+  assert.match(PAGE, /const lineOf = hook\('agentGoesOn'\);\n\s*const line = lineOf \? lineOf\(item\) : '';/);
+  assert.match(PAGE, /function agentGoesOn\(item\) \{\n\s*return item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
 });

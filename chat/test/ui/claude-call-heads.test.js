@@ -210,7 +210,9 @@ test('the editor\'s problems name the file they are asked for apart from "get di
 test('chat.js gives an MCP call\'s row the tool\'s words alone and writes what it works on, the problems\' file too, after them', () => {
   assert.match(PAGE, /const HD = LOOK === 'panel' && window\.ClaudeCallHeads \? window\.ClaudeCallHeads : null;/);
   assert.match(PAGE, /return head \? \{ \.\.\.head, \.\.\.\(HD \? \{ summary: head\.tool \} : \{\}\), mcp: true \} : null;/);
-  assert.match(PAGE, /if \(HD && \(mcp \|\| \(problems && !asking\)\)\) \{\n\s*const on = inFolder\(\(mcp \? own\.about : problems\.head\.about\) \|\| ''\);\n\s*HD\.about\(entry\.summary, FR && AGENT === 'Claude Code' \? FR\.escaped\(on\) : on, document\);\n\s*HD\.together\(entry\.summary, entry\.summary\.textContent\);/);
+  assert.match(PAGE, /if \(HD && \(mcp \|\| \(problems && !asking\)\)\) \{\n\s*const on = inFolder\(\(mcp \? own\.about : problems\.head\.about\) \|\| ''\);\n\s*const escapeOn = hook\('escapedWords'\);\n\s*HD\.about\(entry\.summary, escapeOn \? escapeOn\(on\) : on, document\);\n\s*HD\.together\(entry\.summary, entry\.summary\.textContent\);/);
+  assert.match(PAGE, /function escapedWords\(on\) \{\n\s*return FR \? FR\.escaped\(on\) : on;/, 'escaped on a Claude Code page, as its other words are');
+  assert.match(PAGE, /function escapedWords\(on\) \{\n\s*return FR \? FR\.escaped\(on\) : on;/, 'escaped on a Claude Code page, as its other words are');
   assert.match(PAGE, /if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);/);
   assert.match(PAGE, /put\(entry\.exit, shown == null \? '' : `Exit code \$\{shown\}`\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(HD\) HD\.beside\(entry\.lead, shown == null \? '' : `Exit code \$\{shown\}`\);/);
 });

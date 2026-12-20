@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -29,7 +30,9 @@ function rule(selector) {
 }
 
 test('a declined question is marked on a Claude Code page in the new look only, and says Declined', () => {
-  assert.match(PAGE, /const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item\.decision !== 'answered';/);
+  assert.match(PAGE, /const declinedOf = hook\('askDeclined'\);\n\s*const declined = !!declinedOf && declinedOf\(NEW_LOOK, decided, item\);/);
+  assert.match(PAGE, /function askDeclined\(newLook, decided, item\) \{\n\s*return newLook && decided && item\.decision !== 'answered';/);
+  assert.equal(pageHook('OpenCode')('askDeclined'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-declined', declined\);/);
   assert.match(PAGE, /put\(entry\.askWords, declined \? 'Declined' : 'Answered'\)/);
 });

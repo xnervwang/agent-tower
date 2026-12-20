@@ -139,9 +139,10 @@ test("a request card's box is the group Proposed change, the lines drawn in it a
 
 test('the page names the row and the card on a Claude Code or OpenCode page, not on a Codex one, and loads the file before chat.js', () => {
   assert.match(PAGE, /const DN = LOOK === 'panel' && window\.ClaudeDiffName \? window\.ClaudeDiffName : null;/);
-  assert.match(PAGE, /entry\.diffBox\.hidden = !change;\n.*\n\s+if \(DN\) DN\.nameRow\(entry\.diffBox, change, item, \{ wf: WF, claude: AGENT === 'Claude Code' \}\);/,
+  assert.match(PAGE, /function nameRowChange\(entry, change, item\) \{\n\s*if \(DN\) DN\.nameRow\(entry\.diffBox, change, item, \{ wf: WF, claude: AGENT === 'Claude Code' \}\);/);
+  assert.match(PAGE, /entry\.diffBox\.hidden = !change;\n.*\n\s+const nameChange = hook\('nameRowChange'\);\n\s*if \(nameChange\) nameChange\(entry, change, item\);/,
     'the row is named each time it is filled, after its change is drawn');
   assert.match(PAGE, /if \(DN\) DN\.nameCard\(entry\.cardDiff, shown, \{ wf: WF, isNew: AGENT === 'Claude Code' && req\.hasDiff === true, notApplied: !!file && file\.notApplied \}\);/);
-  assert.ok(PAGE.indexOf('DN.nameCard(entry.cardDiff') > PAGE.indexOf('drawChange(entry.cardDiff, shown'), "the card's lines are named after they are drawn");
+  assert.ok(PAGE.indexOf('if (nameCard) nameCard(entry, shown, req, file);') > PAGE.indexOf('drawChange(entry.cardDiff, shown'), "the card's lines are named after they are drawn");
   assert.ok(at('claude-diff-name.js') >= 0 && at('claude-diff-name.js') < at('chat.js'));
 });

@@ -273,7 +273,7 @@ test('the page paints a call row with it after claude-row-waits.js and before th
   assert.ok(paintAt > 0, "a call's row is painted");
   const hrAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');
   const efoldAt = PAGE.indexOf('if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds(');
-  const notesAt = PAGE.indexOf('window.ClaudeToolNotes.paint(entry, item');
+  const notesAt = PAGE.indexOf('if (toolNotes) toolNotes(entry, item);');
   const inAt = PAGE.indexOf("if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;");
   const fileAt = PAGE.indexOf('paintToolFile(entry, !!prev', PAGE.indexOf("case 'tool': {", PAGE.indexOf('function fill(entry, item)')));
   assert.ok(hrAt > 0 && efoldAt > hrAt && paintAt > efoldAt, 'after claude-row-waits.js and claude-ended-fold.js, which give a head its button and arrow back');

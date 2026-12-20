@@ -227,7 +227,7 @@ test('chat.js says Failed and places the words before the line folds them; the p
   assert.ok(failedAt > 0 && wordAt > failedAt && emptyAt > wordAt, 'Failed comes before the empty state of a failed row');
   assert.match(PAGE, /entry\.state\.classList\.toggle\('ef-word', !!failedWord\);/);
   const paintAt = PAGE.indexOf('if (EF) EF.paint(entry, item, AGENT);');
-  const notesAt = PAGE.indexOf('window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) })');
+  const notesAt = PAGE.indexOf('if (toolNotes) toolNotes(entry, item);');
   assert.ok(paintAt > 0 && notesAt > paintAt, 'the boxes are placed before the line is drawn');
   const toolCase = PAGE.lastIndexOf("case 'tool': {", paintAt);
   assert.ok(toolCase > 0 && PAGE.indexOf("case 'subagent':", toolCase) > notesAt, 'in the tool row\'s drawing');

@@ -67,7 +67,7 @@ test('an image file at a relative path on a Claude Code page is "[Image: <alt>]"
   assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', 'Claude Code'), { text: '[Image: rel]', title: '', file: true, link: true });
   assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', '', 'Claude Code'), { text: '[Image: october-2026-spending.png]', title: '', file: true, link: true }, 'its file name without words');
   assert.deepEqual(P.imageLink('a.SVG', '', 'Claude Code'), { text: '[Image: a.SVG]', title: '', file: true, link: true });
-  for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']) assert.equal(P.claudeImageFile(`x.${ext}`), `x.${ext}`, ext);
+  for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']) assert.equal(require('../../media/claude-chat.js').claudeImageFile(`x.${ext}`), `x.${ext}`, ext);
 });
 
 test('any other image at a path on a Claude Code page is no link, its hover what was blocked, as the panel draws it', () => {

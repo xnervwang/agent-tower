@@ -19,6 +19,7 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const KIT = require('../../media/kit.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -74,7 +75,7 @@ function timeLines(rows) {
   };
   assert.match(PAGE, /entry\.time\.textContent = stamp\(item\.at\);\n\s*if \(item\.turn != null && item\.at\) turnSent\.set\(item\.turn, item\.at\);/,
     'a message keeps the time its turn was sent, when it has a turn and a time');
-  const ctx = { KIT, el: (tag, cls) => node(cls) };
+  const ctx = { KIT, hook: pageHook('Codex'), el: (tag, cls) => node(cls) };
   vmod.runInNewContext(`${cut("  const p2 = (n) => String(n).padStart(2, '0');", '  const DAYS = [')}\n${cut("  /* The time each turn's message was sent", "  /* The figures over a call's row")}
     this.stampIn = stampIn; this.turnSent = turnSent; this.stamp = stamp;`, ctx);
   const out = [];

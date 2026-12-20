@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const PAGE = chatText.script();
 const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has ${re}`); return m[0]; };
@@ -25,14 +26,14 @@ const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has 
    is none), pressed if `on`; with `named`, the hover and the screen reader name as a pair. With `given`, the row's item
    is given to paintMark rather than held by the entry, as a failed row's is while its entry is made (fillTurnError). */
 function hover(MP, on, agent = 'Codex', named = false, given = false) {
-  const run = new Function('MP', 'marked', 'AGENT', 'named', 'given',
+  const run = new Function('MP', 'marked', 'AGENT', 'named', 'given', 'hook',
     `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host, item = host\.item\) \{[\s\S]*?\n {2}\}\n/)}
      const attrs = {};
      const btn = { title: '', classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = v; } };
      const host = given ? { markBtn: btn } : { item: { id: 'i3' }, markBtn: btn };
      if (given) paintMark(host, { id: 'i3' }); else paintMark(host);
      return named ? [host.markBtn.title, attrs['aria-label']] : host.markBtn.title;`);
-  return run(MP, new Set(on ? ['i3'] : []), agent, named, given);
+  return run(MP, new Set(on ? ['i3'] : []), agent, named, given, pageHook(agent));
 }
 
 /* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */

@@ -189,7 +189,8 @@ test('the version row is drawn for the command menu of a Claude Code or OpenCode
 });
 
 test('the page keeps the version the commands message gives and puts the row after the menu\'s other rows', () => {
-  assert.match(PAGE, /let programVersion = '';\n\s*const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
+  assert.match(PAGE, /\n {2}let programVersion = '';\n/);
+  assert.match(PAGE, /\n {2}const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;\n/);
   assert.match(PAGE, /hostCommands = Array\.isArray\(m\.page\)[^\n]*\n\s*programVersion = typeof m\.version === 'string' \? m\.version : '';/);
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
   const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, look: LOOK, version: programVersion }, el) : null;");

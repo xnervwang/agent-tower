@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -35,10 +36,11 @@ test('in a high contrast theme the stop button of a Claude Code page is clay wit
 
 test('a turn whose last row is a call you stopped has no Interrupted row, on a Claude Code page only', () => {
   assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
-  const at = PAGE.indexOf('function stoppedCallEnds(turn) {');
+  assert.match(PAGE, /function stoppedCallEnds\(turn\) \{\n\s*const ends = hook\('stoppedLastCall'\);\n\s*return !!ends && ends\(turn\);/);
+  assert.equal(pageHook('OpenCode')('stoppedLastCall'), null, 'a Claude Code page alone');
+  const at = PAGE.indexOf('function stoppedLastCall(turn) {');
   assert.ok(at >= 0);
   const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(body, /if \(AGENT !== 'Claude Code'\) return false;/);
   assert.match(body, /last\.item\.kind === 'permission' && last\.item\.toolItem\) last = nodes\.get\(last\.item\.toolItem\);/, 'a request stands for its call');
   assert.match(body, /last\.item\.kind !== 'tool'/, 'any call: Edit, Write, Bash');
   assert.match(body, /o\.label === 'Stopped' \|\| o\.label === 'Interrupted'/);

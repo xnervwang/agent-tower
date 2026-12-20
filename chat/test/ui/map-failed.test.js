@@ -40,7 +40,8 @@ test('a background subagent says on its call what it waits for or is on', () => 
   assert.equal(C.backgroundAgentLine({ status: 'running' }, true), 'Waiting for your permission: see the request below');
   assert.equal(C.backgroundAgentLine({ status: 'done' }, false), '', 'one that ended keeps its words');
   assert.equal(C.backgroundAgentLine({ status: 'running', last: 'x'.repeat(200) }, false).length, 'Working in the background: '.length + 120);
-  assert.match(PAGE, /const line = AGENT === 'Claude Code' && item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
+  assert.match(PAGE, /const lineOf = hook\('agentGoesOn'\);\n\s*const line = lineOf \? lineOf\(item\) : '';/);
+  assert.match(PAGE, /function agentGoesOn\(item\) \{\n\s*return item\.state !== 'running' \? C\.backgroundAgentLine\(item\.child, childWaits\(item\.child\.childId\)\) : '';/);
 });
 
 test("the sections' notes and the cards of detached commands and claude -p sessions", () => {

@@ -15,6 +15,7 @@ const path = require('path');
 const N = require('../../media/claude-tool-notes.js');
 const vm = require('../../src/ui/view-model');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -172,9 +173,10 @@ test('the view model gives a call\'s row the engine\'s forClaude and invalidInpu
 });
 
 test('chat.js draws the line at the end of a Claude Code tool row, and the style keeps it to open rows', () => {
-  const at = PAGE.indexOf('window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) })');
+  assert.match(PAGE, /function toolNotes\(entry, item\) \{\n\s*if \(window\.ClaudeToolNotes\) window\.ClaudeToolNotes\.paint\(entry, item, \{ refill: \(\) => fill\(entry, entry\.item\) \}\);/);
+  assert.equal(pageHook('OpenCode')('toolNotes'), null, 'a Claude Code page alone');
+  const at = PAGE.indexOf("const toolNotes = hook('toolNotes');");
   assert.ok(at > 0, 'chat.js calls the part');
-  assert.match(PAGE.slice(at - 200, at), /AGENT === 'Claude Code' && window\.ClaudeToolNotes/);
   const toolCase = PAGE.lastIndexOf("case 'tool': {", at);
   const nextCase = PAGE.indexOf("case 'subagent':", toolCase);
   assert.ok(toolCase > 0 && at > toolCase && at < nextCase, 'the call is in the tool row\'s drawing');

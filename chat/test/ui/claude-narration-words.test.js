@@ -32,6 +32,7 @@ const M = require('../../../src/engines/claude/mapper.js');
 const vmod = require('../../src/ui/view-model.js');
 const TURN = require('../../../test/vscode/chat/helper/stand-in-turns/claude-narration-words.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -108,9 +109,11 @@ function page() {
     /* The page's textGrew with no turn being written (head idle): the row takes all its text and is drawn. */
     textGrew: (e) => { e.text = e.full; rendered.push(e.item.id); }, CT: null, RO: null, CM: null, C: { subagentShare: () => '' },
     markSubOut() {}, markFocusOut() {}, view: { focus: false }, scheduleSide() {}, schedulePin() {}, refillChildCalls() {},
+    pageHookOf: (given) => pageHook('Claude Code', given),
   };
   const names = Object.keys(env);
-  const rows = new Function(...names, `${code}\nreturn { upsert, thinking };`)(...names.map((k) => env[k]));
+  /* The hooks of a Claude Code page's part (claude-chat.js), with the page's own functions they call. */
+  const rows = new Function(...names, `const hook = pageHookOf({ el, put, P, api, callFiguresInto, replyActions });\n${code}\nreturn { upsert, thinking };`)(...names.map((k) => env[k]));
   const row = (id) => log.children.find((c) => c.dataset.id === id);
   return { ...env, upsert: rows.upsert, thinking: rows.thinking, rendered, acts, errors, row, ids: () => log.children.map((c) => c.dataset.id) };
 }

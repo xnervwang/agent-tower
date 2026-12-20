@@ -26,6 +26,7 @@ const SC = require(path.join(ROOT, 'media', 'claude-search-card.js'));
 const IB = require(path.join(ROOT, 'media', 'claude-input-box.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const PAGE = chatText.script();
 const BOX_CAP = read('claude-box-cap.js');
@@ -115,7 +116,8 @@ test("the end row of a request's fields box shows the last value when that value
   assert.match(BOX_CAP, /const fields = list \? null : card\.querySelector\(':scope > \.perm-detail\.cc-inputs:not\(\[hidden\]\)'\);/);
   assert.match(BOX_CAP, /s\.row = el\('div', s\.inputs \? 'box-row cc-inputs-row' : 'box-row'\);/);
   assert.match(BOX_CAP, /const pieces = text === null \? \[\] : C\.endLines\(text, width\);/);
-  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
+  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n {2}\}\n/, "the panel look's hook (fieldsBoxEnd)");
+  assert.match(PAGE, /const boxEnd = hook\('fieldsBoxEnd'\);\n\s*if \(boxEnd\) boxEnd\(entry, inputs, ownInputs, req\);\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
   assert.match(BOX_CAP, /s\.endText = s\.inputs && ends\.has\(card\) \? ends\.get\(card\) : null;/);
   assert.match(INPUT_CSS, /\.perm-detail\.cc-inputs:has\(\+ \.box-row:not\(\[hidden\]\)\) \{\s*margin-bottom: -1px;\s*border-bottom-left-radius: 0;\s*border-bottom-right-radius: 0;/);
   assert.doesNotMatch(INPUT_CSS, /\.box-row\.cc-inputs-row \{\s*border-color: transparent;/, "the row keeps the box edge's colour, as the panel's does");
@@ -124,7 +126,9 @@ test("the end row of a request's fields box shows the last value when that value
 });
 
 test('an answered request leaves no row on a Claude Code page; any other page keeps a row for a request whose call has none', () => {
-  assert.match(PAGE, /if \(decided && AGENT === 'Claude Code'\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /const answeredGoes = hook\('answeredCardGoes'\);\n\s*if \(decided && answeredGoes\) answeredGoes\(entry\);/);
+  assert.match(PAGE, /function answeredCardGoes\(entry\) \{\n\s*entry\.el\.hidden = true;/);
+  assert.equal(pageHook('OpenCode')('answeredCardGoes'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 

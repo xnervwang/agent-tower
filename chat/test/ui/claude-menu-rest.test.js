@@ -210,7 +210,7 @@ test('keys on the slider move its level and stay off the menu around it', () => 
 });
 
 test('a slider that had the focus has it again once drawn anew; the effort box\'s other parts and the rest of the page give it none', () => {
-  const src = partOf('  function renderEffort() {', "\n  /* A Claude Code or OpenCode page's levels are one slider");
+  const src = partOf('  function renderEffort() {', '\n  /* The levels of `e`, one each, the one in use lit');
   /* The page's el, whose elements take words among their children as the page's do. */
   const words = (tag, cls, text) => {
     const e = el(tag, cls, text);

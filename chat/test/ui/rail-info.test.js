@@ -39,7 +39,7 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   const JS = chatText.script();
   assert.match(JS, /LOOK === 'codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
   assert.match(JS, /if \(row\.classList\.contains\('outline-rule'\)\) \{\n\s*if \(row\.dataset\.target\) jumpTo\(nodes\.get\(row\.dataset\.target\)\);\n\s*else \{ scrollEnd\(\);/);
-  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', LOOK === 'panel' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
+  assert.match(JS, /const markTip = hook\('markTip'\);\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', markTip \? markTip\(false\) : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
     'a Codex reply has Bookmark too');
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });

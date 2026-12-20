@@ -233,5 +233,5 @@ test("an OpenCode page's question card, without the new look's tabs, is not reac
   const ring = RULES.filter((r) => /\.q-other:focus$/.test(r.selector) && /vscode-high-contrast/.test(r.selector) && r.decl['outline-width'] === '2px');
   assert.ok(ring.length >= 1, "a high contrast rule rings Other's box");
   for (const r of ring) assert.ok(r.selector.includes('.cc-tabs'), `only the new look's card, which only a Claude Code page has (${r.selector})`);
-  assert.match(chatText.script(), /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
+  assert.match(chatText.script(), /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/);
 });

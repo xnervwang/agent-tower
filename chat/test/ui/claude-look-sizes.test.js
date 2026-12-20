@@ -143,8 +143,9 @@ test("an MCP call's box is in 12px at the usual font size, the editor's problems
 });
 
 test("a Claude Code page marks every call whose tool's name starts with mcp__, and only those", () => {
-  const m = /entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && (\/\^mcp__\/)\.test\(String\(item\.name \|\| ''\)\)\);/.exec(PAGE);
-  assert.ok(m, 'chat.js marks the row');
+  assert.match(PAGE, /const mcpCall = hook\('mcpCallRow'\);\n\s*entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && !!mcpCall && mcpCall\(item\)\);/, 'chat.js marks the row');
+  const m = /function mcpCallRow\(item\) \{\n\s*return (\/\^mcp__\/)\.test\(String\(item\.name \|\| ''\)\);/.exec(PAGE);
+  assert.ok(m, "claude-chat.js's hook, a Claude Code page's");
   const isMcp = (name) => /^mcp__/.test(String(name || ''));
   assert.ok(isMcp('mcp__claude-vscode__getDiagnostics'), "the editor's problems");
   assert.ok(isMcp('mcp__ide__getDiagnostics'), "a terminal's server for the editor");

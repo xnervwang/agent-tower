@@ -27,7 +27,9 @@ const rule = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, s
 
 test('a call row\'s head has no hover on a Claude Code page, set after every title the row gives it', () => {
   const titles = [...PAGE.matchAll(/entry\.head\.title = /g)].map((m) => m.index);
-  const gone = PAGE.indexOf("if (AGENT === 'Claude Code') entry.head.removeAttribute('title');");
+  const gone = PAGE.indexOf("if (headNoTip) headNoTip(entry);");
+  assert.match(PAGE, /const headNoTip = hook\('headNoTip'\);\n\s*if \(headNoTip\) headNoTip\(entry\);/);
+  assert.match(PAGE, /function headNoTip\(entry\) \{\n\s*entry\.head\.removeAttribute\('title'\);/, "claude-chat.js's hook, which a Claude Code page alone has");
   assert.ok(gone > 0, 'the head\'s title removed on a Claude Code page');
   const inRow = titles.filter((i) => i > PAGE.indexOf("if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt'") - 1 && i < gone + 2000);
   assert.ok(inRow.length >= 5 && inRow.every((i) => i < gone), 'after the titles the call\'s row sets');
