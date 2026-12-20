@@ -15,7 +15,10 @@
  *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
  * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
- * scheduler; the tasks it listed last stay on the page with their buttons greyed out.
+ * scheduler; the tasks it listed last stay on the page with their buttons greyed out. While a task is set to run with
+ * VS Code closed, a line says whether the system's entry that starts the host does so (src/agent-host/autostart.js):
+ * it does, or tasks run only while VS Code is open, because the user chose so or has not answered (a button allows
+ * it), or because the entry could not be written (why, and a button to try again).
  *
  * What it draws comes from model(), which the tests read too; body() makes the page's HTML from it; create() registers
  * the view and hands each click to its owner (src/scheduled-tasks/window.js).
@@ -53,15 +56,30 @@ const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >
  *   host: { state, reason }, state one of 'ok', 'loading', 'gone', 'stopped', 'unsupported', 'failed'
  *   titleOf(target) -> { title, sourceId, sessionId } of the conversation a task sends to ('' title when not known)
  *   open: the ids of the tasks whose runs are shown
- * Returns { host, background, trusted, loaded, active, unseen, attention, groups: [{ key, name, folder, here, rows }] }.
+ *   entry: the system's entry as it was last made ({ state, reason, needed, consent }: autostart.js reconcile's state and
+ *          reason, whether a task wants it, the user's answer), or null
+ * Returns { host, background, trusted, loaded, active, unseen, attention, entry, groups: [{ key, name, folder, here, rows }] },
+ * `entry` the line about it ({ tone, text, act, label }) or null.
  * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, last: { text, tone, why, ago }
  * or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove }, open,
  * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen }] }.
  */
+/* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
+function entryLine(e) {
+  if (!e || e.needed !== true) return null;
+  const why = String(e.reason || '');
+  const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
+  if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background host could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
+  if (e.consent === false) return { tone: 'warn', text: 'Tasks run only while VS Code is open, as you chose.', act: 'allowClosed', label: 'Run While Closed' };
+  if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.', act: 'allowClosed', label: 'Allow' };
+  if (e.state === 'installed') return { tone: '', text: 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: '', label: '' };
+  return null;
+}
+
 function model(list, ctx = {}) {
   const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
   const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
-  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, groups: [] };
+  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry), groups: [] };
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
   /* This machine as the scheduler names it, else as this window works it out. */
   const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';
@@ -163,6 +181,8 @@ function banners(m) {
     out.push(`<div class="banner bad">The scheduled tasks could not be read: ${esc(h.reason || 'no reason given')}. <button data-act="retry">Try Again</button></div>`);
   }
   if (!m.trusted) out.push('<div class="banner">This workspace is not trusted, so the tasks are shown but cannot be changed from this window.</div>');
+  const e = m.entry;
+  if (e) out.push(`<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>`);
   return out.join('');
 }
 
@@ -313,4 +333,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { create, model, body, shell, agoOf, VIEW, RUNS_SHOWN };
+module.exports = { entryLine, create, model, body, shell, agoOf, VIEW, RUNS_SHOWN };

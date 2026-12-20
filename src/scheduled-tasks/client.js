@@ -20,6 +20,8 @@
  *   runNow(id)                    { runId }, refused for a task that waits for approval
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
+ *   entry()                       the host's entry that starts it while VS Code is closed, made again now
+ *                                 ({ state, reason, wanted, needed, consent })
  *   running()                     whether a host answers, connecting when one runs
  *   onChanged(fn)                 fn(id) for each event schedules.changed { id } the host's scheduler sends to the
  *                                 windows (the link's onModuleEvent): { dispose }
@@ -53,6 +55,7 @@ function createClient({ link, log = () => {} }) {
     resume: byId('resume'),
     runNow: byId('runNow'),
     pauseAll: () => ask('pauseAll', {}),
+    entry: () => ask('entry', {}),
     markSeen: (id, runIds) => (idOk(id) && Array.isArray(runIds) && runIds.length
       ? ask('markSeen', { id, runIds: runIds.filter((r) => typeof r === 'string').slice(0, 200) }) : Promise.resolve({})),
     running: () => Promise.resolve().then(() => link().running()).catch(() => false),
