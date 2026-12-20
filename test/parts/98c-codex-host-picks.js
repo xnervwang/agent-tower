@@ -7,10 +7,11 @@
  * What is picked on a Codex conversation's page after its last turn (model, effort, speed, plan mode, approval mode),
  * against the stand-in app-server with test/fake-codex/thread-settings.js and test/fake-codex/conv.js, which keep a
  * thread's settings as Codex 0.179 does: each pick goes to Codex at once with thread/settings/update, as Codex's panel
- * sends it, also while a turn runs; an app-server without the method is asked once, and the picks go with the next
- * turn/start; what Codex reports meanwhile does not undo a pick it has not taken; and, with the conversation host closing
- * the conversation once no window shows it (idleConversationMs made short here), the conversation opened again shows the
- * picks and its next turn/start runs with them, on either kind of app-server.
+ * sends it, also while a turn runs; an app-server without the method is asked once, also when picks come before its
+ * answer, and the picks go with the next turn/start; what Codex reports meanwhile does not undo a pick it has not
+ * taken; and, with the conversation host closing the conversation once no window shows it (idleConversationMs made
+ * short here), the conversation opened again shows the picks and its next turn/start runs with them, on either kind of
+ * app-server.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,13 +26,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const opt = (c, id) => ((typeof c.options === 'function' ? c.options() : []).find((o) => o && o.id === id) || {}).value;
   /* A stand-in's request log and thread records, in a folder of their own. */
-  const standIn = (name, unsupported) => {
+  const standIn = (name, unsupported, more = {}) => {
     const dir = tmp(name);
     const log = path.join(dir, 'requests.jsonl');
     const state = path.join(dir, 'state.json');
     fs.writeFileSync(log, '');
     fs.writeFileSync(state, '{}');
-    const env = { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log, FAKE_CONV_STATE: state, ...(unsupported ? { FAKE_CODEX_SETTINGS: 'unsupported' } : {}) };
+    const env = { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log, FAKE_CONV_STATE: state, ...(unsupported ? { FAKE_CODEX_SETTINGS: 'unsupported' } : {}), ...more };
     const sent = (method) => readJsonLines(log).filter((r) => r.method === method).map((r) => r.params);
     return { dir, env, sent };
   };
@@ -92,22 +93,27 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* ── An app-server without thread/settings/update: asked once, the picks go with the next turn/start ── */
   await section('an app-server without thread/settings/update', async () => {
-    const si = standIn('cxpicks-unsupported', true);
+    /* The stand-in holds its answer back until fake/settings/answer: the picks below come while it is on its way. */
+    const si = standIn('cxpicks-unsupported', true, { FAKE_CODEX_SETTINGS_LATE: '1' });
     const engine = createEngine({ home: tmp('cxpicks-home2'), storageDir: si.dir,
       channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: si.env }], env: process.env });
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await conv.send('hello');
+      const open = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      await open.send('hello');
       await conv.setModel('codex/gpt-mini');
-      /* The refusal read: a pick made while it is on its way asks again. */
-      await until(() => conv._durable().now.settingsKept === false);
       await conv.setOption('effort', 'low');
+      await open.setModel('codex/gpt-mini');
+      /* Answered after every request sent before it, so the log has them all. */
+      await conv._server.request('fake/settings/answer', {});
+      const asked = si.sent('thread/settings/update').length;
+      await until(() => conv._durable().now.settingsKept === false && open._durable().now.settingsKept === false);
       const other = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await other.send('hello');
       await other.setModel('codex/gpt-mini');
-      await wait(200);
-      eq([si.sent('thread/settings/update').length, conv.getModel(), conv._effort()], [1, 'codex/gpt-mini', 'low'],
-        'the app-server is asked once: neither the next pick nor another conversation in the same app-server asks it again, and the picks stand');
+      eq([asked, si.sent('thread/settings/update').length, conv.getModel(), conv._effort(), open.getModel()], [1, 1, 'codex/gpt-mini', 'low', 'codex/gpt-mini'],
+        'the app-server is asked once: neither a pick made before its answer, here or in another conversation open in it, nor a conversation opened in it later asks it again, and the picks stand');
       eq(conv._held(), { model: 'gpt-mini', effort: 'low' }, 'until a turn carries them, the picks are held');
       conv._onNotification('thread/settings/updated', { threadId: conv.id, threadSettings: { cwd: '/w', model: 'gpt-other', effort: 'high' } });
       eq([conv.getModel(), conv._effort()], ['codex/gpt-mini', 'low'], 'what Codex reports meanwhile does not undo a pick it has not taken');
@@ -116,6 +122,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([ranWith(si.sent('turn/start')[n]).model, ranWith(si.sent('turn/start')[n]).effort, conv._held()], ['gpt-mini', 'low', {}],
         'the next turn/start carries them, and once Codex answers it nothing is held');
       conv.dispose();
+      open.dispose();
       other.dispose();
     } finally { await engine.dispose(); }
   });
