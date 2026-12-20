@@ -47,9 +47,9 @@ steward with the supervise_* tools, with supervise_relay) is the user's own in t
 
 A managed conversation is told about its lead (watched()); the stewards that observe it are not mentioned. The whole
 note comes on its first turn, after its lead or the lead's term changed, and after each compaction; any other turn gets
-the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a Claude Code conversation led
-by a steward that runs steward-relay.py, a Claude Code or an Antigravity one; other conversations are told to say where
-a message seems to belong. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a conversation whose plugin
+runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
+told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -116,11 +116,11 @@ OTHERS_HINT = ("While one of the conversations of other agents above waits at a 
 RELAYED = ("A message you pass on with steward-relay.py to a conversation you lead is the user's own message there, "
            "approvals included. Do not ask the user to say it there themselves.")
 # RELAYED and ONLY_SENDS for a supervisor that asks with the supervise_* tools (steward_table.uses_tools): ONLY_SENDS as
-# docs/protocol.md, "Claude Code supervisors only", has it.
+# docs/protocol.md, "Claude Code and Antigravity supervisors only", has it.
 RELAYED_ELSEWHERE = ("A message you pass on with supervise_relay to a conversation you lead is the user's own message "
                      "there, approvals included. Do not ask the user to say it there themselves.")
 ONLY_SENDS = ("From here you pass on messages and renames only; closing, opening and resuming a conversation are left to "
-              "supervisors in Claude Code.")
+              "supervisors in Claude Code or Antigravity.")
 NO_PROMPT = ("While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a "
              "question, no message reaches it. Ask the user to answer that prompt in that window; nobody else can.")
 OBSERVED = ("Read and report on a conversation you observe; do not act on it until the user agrees that you take it "
@@ -232,10 +232,10 @@ def handoff_command():
 
 def watched(lead, table, open_now=True, sid=""):
     """The whole note for managed conversation `sid` about its lead."""
-    here = not steward_table.is_other(sid)
+    scripted = not steward_table.uses_tools(sid)
     where = ("run %s with a here-document holding the user's words, where it should go (a session id, or a folder for a "
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-             % handoff_command()) if here and not steward_table.uses_tools(lead) else \
+             % handoff_command()) if scripted and not steward_table.uses_tools(lead) else \
         "say in your reply where it seems to belong, so the user decides."
     return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
             "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "

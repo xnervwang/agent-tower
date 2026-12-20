@@ -53,9 +53,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
     'it has no retitle skill: none in shared/copies.json, no fill for one, and no copy of one in the plugin');
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
-  eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'retitle.py', 'steward.py',
+  eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
     'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'run-python.sh']
-    .filter((f) => !plain(f)), [], 'it carries the hooks, the row, message and rename commands, the supervisor\'s scripts and what they import, and run-python.sh');
+    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import, and run-python.sh');
+  /* Nor the rename command: nothing in the plugin tells the model to run it, and it could only answer that Antigravity
+     conversations are not renamed. */
+  eq([plain('retitle.py'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.py'))], [false, false],
+    'it does not carry retitle.py, neither as a listed copy nor as a file left in the plugin');
 
   const all = [];
   const walk = (rel) => {
@@ -179,6 +183,30 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const third = hook(at({ hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: 'look into the flaky test' }));
     eq([next.status, later.out, /work plan \(1 doing\)/.test(steps(third.out).join('\n')), turnNew.status],
       [0, {}, true, 0], 'after a Stop that ends the turn, the next PreInvocation starts a new turn even with the same words, and one within the turn adds nothing');
+  }
+
+  /* Before the first row there is no injected block, so the offer of a plan carries the row command for when the MCP
+     server is unavailable, starting Python as the extension found it here (plan_common.launcher(): launcher.json beside
+     the hooks), and the maintain skill sends the model to that command rather than to a python3 of its own. */
+  {
+    const conv = 'c0ffee00-0000-4000-8000-0000000000d4';
+    const at = (more) => event(more.hookEventName, { conversationId: conv, rootConversationId: conv, ...more });
+    const launcherFile = path.join(plugin, 'hooks', 'launcher.json');
+    fs.writeFileSync(launcherFile, JSON.stringify({ row: ['py', '-3'] }));
+    try {
+      hook(at({ hookEventName: 'PreInvocation', invocationNum: 0, lastUserInput: 'sort out the release notes' }));
+      hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
+      const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
+      const reason = String(stop.out.reason || '');
+      const fallback = new RegExp(`unavailable, use run_command with py -3 \\S*/hooks/plan-row\\.py \\S*${conv}\\.json add <state> TITLE`);
+      eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
+        [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Python found here');
+    } finally {
+      fs.rmSync(launcherFile, { force: true });
+    }
+    const skill = fs.readFileSync(path.join(root, ROOT, 'skills', 'maintain', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+    eq([skill.includes('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.py'), /the first row.{0,200}note the plugin added once[^.]*to offer one/.test(skill)],
+      [false, true], 'the maintain skill gives no python3 command of its own for the first row, and points to the command in the offer of a plan');
   }
 
   /* Events it does not answer, a subagent's events, and input it cannot read all give {}. */

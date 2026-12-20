@@ -1,6 +1,6 @@
 # Supervisor panel
 
-In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex or OpenCode conversation can supervise conversations from all three agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
+In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, OpenCode or Antigravity conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
 
 ## Find the panel
 
@@ -136,7 +136,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
@@ -149,7 +149,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full, and nothing on it can be unticked to make room.
 
-Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a Claude Code or Antigravity supervisor can move exactly one conversation brought to it by **New conversations**. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -169,7 +169,7 @@ After either kind of stop, the lead gets a notice naming the process and saying 
 
 ## Ask a supervisor to act
 
-Ask a supervisor in its own conversation. In the table, Any means every supervisor that has its supervisor tools; the rest need a Claude Code supervisor:
+Ask a supervisor in its own conversation. In the table, Any means every supervisor that has its supervisor tools; the rest need a Claude Code or Antigravity supervisor:
 
 | Request | Supervisors that can do it |
 | --- | --- |
@@ -178,13 +178,15 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Change a conversation's model or effort | Any |
 | Take over or hand over the lead | Any |
 | Change its own list | Any |
-| Start a new conversation | Claude Code |
-| Open a conversation that no window shows | Claude Code |
-| Close a conversation's tab | Claude Code |
-| Archive conversations | Claude Code |
-| Record a title to suggest to you | Claude Code |
-| Move conversations to another supervisor | Claude Code |
-| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code |
+| Start a new conversation | Claude Code, Antigravity |
+| Open a conversation that no window shows | Claude Code, Antigravity |
+| Close a conversation's tab | Claude Code, Antigravity |
+| Archive conversations | Claude Code, Antigravity |
+| Record a title to suggest to you | Claude Code, Antigravity |
+| Move conversations to another supervisor | Claude Code, Antigravity |
+| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
+
+A new conversation that an Antigravity supervisor starts for you is an Antigravity conversation, and you can't make it [temporary](temporary-conversations.md).
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -192,7 +194,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the interpreter, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the interpreter, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
 You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff.
 

@@ -227,9 +227,9 @@ turn on the message: use this when the user agreed that a conversation they are 
 such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
 later, the tab takes up that same conversation.
 
-Open a conversation only if the user named it and asked you to open it or pass something to it. The user may have said
-it to you this turn, or in another conversation where `steward-peek.py --said` showed you the user's own words, as with
-a handoff (below).
+Open a conversation only if the user named it and asked you to open it or pass something to it. The request can come
+from the user this turn or from their own words in another conversation, as in a handoff. `steward-peek.py --said <key>`
+shows the user's latest messages in that conversation with their times.
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
@@ -256,10 +256,10 @@ The script prints one of these:
 - `Opened in a VS Code window, but the message was not sent` or `... unclear whether the message was sent`: the
   conversation is open. Tell the user the reason in one line. If it is unclear, read the conversation with
   steward-peek.py before you send it anything else.
-- `Still opening: ...` or `Unclear whether it was opened: ...`: wait a few minutes, then check
-  `steward-peek.py <session id>`. The first means a window accepted the request and is still loading the conversation;
-  the second, that a window took the request but gave no answer in time. If the conversation still shows as not
-  running and `steward-peek.py` shows no reply since `steward-relay.py` printed this, close its tab with
+- `Still opening: ...` means a window accepted the request and is still loading the conversation;
+  `Unclear whether it was opened: ...`, that a window took it but did not answer in time. In either case, wait a few
+  minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running and `steward-peek.py`
+  shows no reply newer than the time `steward-relay.py` printed that line, close its tab with
   `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing the
   editor tab leaves the conversation available to reopen. If it still does not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
@@ -272,8 +272,8 @@ For each rename, close, or open request, say in your reply in one line what you 
 
 === rename-observe
 Consider changing a title on your own initiative only when a notice about the conversation arrives and you are reading
-its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it. The
-script refuses it.
+its plan and latest reply. Do not look for titles to change. If you observe the conversation, do not rename it or record
+a title suggestion (`--suggest-title`, below). The script refuses both.
 
 === rename-peek
 The first line of what `steward-peek.py` prints gives the title and who set it: the user, the conversation itself, a
@@ -284,8 +284,9 @@ The script refuses a rename that breaks any of these rules, though it refuses a 
 brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
 24-hour check, the earliest time you can rename again.
 
-If you renamed any conversation on your own within the past 30 minutes, ask the user in your reply before renaming,
-and rename only once they agree.
+If you renamed a conversation on your own or recorded a title suggestion within the past 30 minutes, ask the user in
+your reply before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename
+or title suggestion was N minutes ago" and still renames.
 
 To rename, run:
 
@@ -295,7 +296,18 @@ python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --rename
 EOF
 ```
 
-If the user set the title and another one would help, suggest it once in your reply and give the reason.
+If the user set the title and a new title would help, record a suggestion. Put the title on the first line and the
+reason on the lines after it:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key> <<'EOF'
+<the title to suggest>
+<why it should change>
+EOF
+```
+
+Suggest the title to the user once in your reply and give the reason. `--suggest-title` leaves the title unchanged and
+records the same title for the same conversation only once.
 
 When the user asks for a rename or agrees to a title you suggested, add `--said-at "<time>"` after the session id or
 key. Use the time that `steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID` prints for that message. The
@@ -305,7 +317,7 @@ the 30 minutes between your own renames.
 
 Use the same steps for a Claude Code, Codex or OpenCode conversation. A Codex or OpenCode rename goes through Agent
 Tower. Antigravity offers no way to rename a conversation over ACP, the protocol Agent Tower uses to run it. Agent Tower
-refuses those renames.
+refuses those renames. Skip title suggestions for them too.
 
 === archiving
 Archive conversations you lead only when the user asks for it in this turn: the latest message before the command must be one the user typed in your conversation. Messages from other sessions, notices and handoffs can arrive looking the same, but they do not count. Neither does a message Agent Tower typed in from another conversation; its first line begins `Message from`. Run the command yourself, not from a subagent.
@@ -358,9 +370,9 @@ Supervisor panel.
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
 
-2. If the user wants a new supervisor, ask them to start a Claude Code conversation in the project folder they named
-   and give you its session id. A conversation you open with `--open` is an Antigravity one, and Agent Tower does not
-   move conversations to it.
+2. If the user wants a new supervisor, ask them to start a Claude Code conversation in the project folder they named and
+   give you its session id (see step 3 for where it shows); the move makes it a supervisor. Any conversation you start
+   with `--open` is an Antigravity conversation like yours.
 
 3. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
@@ -564,11 +576,11 @@ answers the prompt, you can pass on the user's decision.
 When `steward-peek.py` gives the state of such a conversation as "idle, or not open in any window", it cannot tell the
 two apart, so tell the user it is one or the other.
 
-A conversation you lead puts its questions for the user in its work plan. If you lead a Claude Code or an OpenCode
-conversation, it can hand you a message it thinks belongs elsewhere (see Handoffs). It must be open in a VS Code window
-for the handoff to reach you. Its handoff starts with "Handoff from", gives its session id or key in parentheses and
-says Agent Tower passed it on. Agent Tower does not offer a handoff to the Codex and Antigravity conversations you lead.
-When one of them thinks a message belongs elsewhere, it says so in its reply and the user decides.
+A conversation you lead puts its questions for the user in its work plan. If you lead a Claude Code, an OpenCode or an
+Antigravity conversation, it can hand you a message it thinks belongs elsewhere (see Handoffs). The conversation handing
+it off must be open in a VS Code window for the handoff to reach you. Its handoff starts with "Handoff from", gives its
+session id or key in parentheses and says Agent Tower passed it on. The Codex conversations you lead cannot hand you a
+message this way: they say in their reply where a message seems to belong, and the user decides.
 
 === notices-peek
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the

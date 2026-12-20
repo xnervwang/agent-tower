@@ -7,10 +7,12 @@
  * What steward.py tells a supervisor each turn, and a conversation about its lead, by how the supervisor asks: one that
  * runs steward-relay.py (Claude Code, and Antigravity, steward_table.SCRIPT_SOURCES) or one with the supervise_* tools
  * (Codex, OpenCode). An Antigravity supervisor is told to pass messages on with steward-relay.py, and is not told it
- * only passes on messages and renames; a Claude Code conversation it leads is offered a handoff, as one a Claude Code
- * supervisor leads is. What a Codex and an OpenCode supervisor, and a conversation one of them leads, are told stays
- * word for word as it was, and so is what a conversation of another agent is told about its lead. steward_table.py's
- * SCRIPT_SOURCES is src/supervisors/keys.js's.
+ * only passes on messages and renames; a Claude Code or an Antigravity conversation it leads is offered a handoff, as
+ * one a Claude Code supervisor leads is. A Codex and an OpenCode supervisor are told that closing, opening and resuming
+ * are left to Claude Code and Antigravity supervisors; the rest of what they, and a conversation one of them leads, are
+ * told stays word for word as it was, and so is what a Codex conversation is told about its lead. steward_table.py's
+ * SCRIPT_SOURCES is src/supervisors/keys.js's. The two tables in the docs that list what only these supervisors do name
+ * both agents.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -26,7 +28,7 @@ const OCS = 'opencode:ses_0000SUPERVISOR01', OCM2 = 'opencode:ses_0000LOOKEDAFTE
 const RELAYED = (how) => `A message you pass on with ${how} to a conversation you lead is the user's own message there, approvals included. `
   + 'Do not ask the user to say it there themselves.';
 const ONLY_SENDS = 'From here you pass on messages and renames only; closing, opening and resuming a conversation are left to supervisors in '
-  + 'Claude Code.';
+  + 'Claude Code or Antigravity.';
 const NO_PROMPT = 'While one of these conversations outside Claude Code waits at a prompt for tool approval or an answer to a question, no '
   + 'message reaches it. Ask the user to answer that prompt in that window; nobody else can.';
 const LEAD = (title, key, line) => `Your lead supervisor is "${title}" (${key}). It watches this conversation for the user through Agent Tower: it reads `
@@ -81,7 +83,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(told('codex', CXS), SUPERVISED('Codex lead', '2 Claude Code, 1 Antigravity', [1, 2, 3]) + RELAYED('supervise_relay')
     + ` Where they stand now:\n- "Codex lead job 1" (${M1}): lead; not running\n- "Codex lead job 2" (${AGM1}, Antigravity): lead; idle, or not open in `
     + `any window; where its plan is was not recorded\n- "Codex lead job 3" (${CL2}): lead; not running\n${ONLY_SENDS} ${NO_PROMPT}`,
-  'a Codex supervisor is told, word for word as before, to pass messages on with supervise_relay, and that it passes on messages and renames only');
+  'a Codex supervisor is told, word for word as before, to pass messages on with supervise_relay, and that it passes on messages and renames only, '
+    + 'the rest being left to supervisors in Claude Code or Antigravity');
   eq(told('opencode', OCS), SUPERVISED('OpenCode lead', '1 Claude Code, 1 OpenCode', [1, 2]) + RELAYED('supervise_relay')
     + ` Where they stand now:\n- "OpenCode lead job 1" (${M2}): lead; not running\n- "OpenCode lead job 2" (opencode-plus:ses_0000LOOKEDAFTER2, `
     + `OpenCode): lead; idle, or not open in any window; where its plan is was not recorded\n${ONLY_SENDS} ${NO_PROMPT}`,
@@ -98,8 +101,27 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(told('claude', CL1), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
     'a Claude Code conversation an Antigravity supervisor leads is offered a handoff to it with steward-relay.py --handoff');
   eq(told('claude', CL3).endsWith(BELONGS + HANDOFF), true, 'as one a Claude Code supervisor leads still is');
-  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
-    'an Antigravity conversation it leads is told, as before, to say in its reply where a message belongs');
+  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
+    'an Antigravity conversation an Antigravity supervisor leads is offered a handoff with its own plugin\'s steward-relay.py --handoff');
+  eq(told('antigravity', AGM1), LEAD('Codex lead', CXS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
+    'one a Codex supervisor leads is told to say in its reply where a message belongs, as a Claude Code conversation a Codex supervisor leads is');
+  eq(told('codex', CXM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
+    'a Codex conversation is told, word for word as before, to say in its reply where a message belongs, whoever leads it');
+
+  /* docs/supervisor.md's table of what a supervisor can be asked, and the rows of docs/protocol.md that ONLY_SENDS and
+     the commands follow, name both agents whose supervisors run steward-relay.py. */
+  {
+    const doc = fs.readFileSync(path.join(root, 'docs', 'supervisor.md'), 'utf8');
+    const part = doc.split('## Ask a supervisor to act')[1] || '';
+    const rows = part.split('\n').filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith('| Request |')).map((l) => l.split('|').map((c) => c.trim()))
+      .map((c) => c[2]);
+    const protocol = fs.readFileSync(path.join(root, 'docs', 'protocol.md'), 'utf8');
+    eq([rows.filter((w) => w !== 'Any' && w !== 'Claude Code, Antigravity'), rows.filter((w) => w === 'Claude Code, Antigravity').length,
+      /the rest need a Claude Code or Antigravity supervisor:/.test(part),
+      ['| Claude Code and Antigravity commands |', '| Claude Code and Antigravity supervisors only |'].filter((r) => !protocol.includes(r))],
+    [[], 7, true, []],
+    'docs/supervisor.md says which requests need a Claude Code or an Antigravity supervisor, and docs/protocol.md has the rows ONLY_SENDS names');
+  }
 
   const tables = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf.claude)})\nimport steward_table as t\n`
     + `print(json.dumps([list(getattr(t, "SCRIPT_SOURCES", ())), [t.uses_tools(k) if hasattr(t, "uses_tools") else None for k in sys.argv[1:]]]))`,

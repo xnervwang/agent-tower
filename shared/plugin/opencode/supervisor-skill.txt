@@ -297,10 +297,11 @@ answers the prompt, you can pass on the user's decision.
 When `supervise_peek` gives the state of such a conversation as "idle, or not open in any window", it cannot tell the
 two apart, so tell the user it is one or the other.
 
-A conversation you lead puts its questions for the user in its work plan. It can hand you a message it thinks belongs
-elsewhere (see Handoffs). The conversation must be open in a VS Code window for the handoff to reach you. A handoff from
-a Codex or OpenCode conversation starts with "Handoff from", gives the conversation key in parentheses, and says
-Agent Tower passed it on.
+A conversation you lead puts its questions for the user in its work plan, and an OpenCode one can also hand you a
+message it thinks belongs elsewhere (see Handoffs). The conversation handing it off must be open in a VS Code window for
+the handoff to reach you. Its handoff starts with "Handoff from", gives the conversation's key in parentheses and says
+Agent Tower passed it on. The conversations you lead that are not OpenCode ones cannot hand you a message this way: they
+say in their reply where a message seems to belong, and the user decides.
 
 === notices-peek
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
@@ -345,7 +346,7 @@ turn." line. `supervise_peek` with the conversation's session id shows its lates
 3. Choose where the words go:
    - A conversation you lead: a plain send. One you observe: see "Leading and observing" first.
    - If the words belong in a conversation that no window shows, or in a new conversation, tell the user: only a Claude
-     Code supervisor can open one. Pass nothing on until the user says what to do.
+     Code or an Antigravity supervisor can open one. Pass nothing on until the user says what to do.
    - If you are not sure where they go, ask the user, name the places you considered, and pass nothing on until the
      user answers.
 

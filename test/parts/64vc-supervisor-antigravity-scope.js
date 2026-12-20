@@ -19,7 +19,9 @@
  * to a Claude Code conversation, a draft in the Answer view, a model change, and reading a conversation and its plan.
  * Refused, with the reason pinned: a rename of an Antigravity conversation, a move to a conversation that is not a
  * Claude Code one, and making a new Antigravity conversation temporary. Last, a Claude Code conversation that an
- * Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor.
+ * Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor; so does an Antigravity
+ * conversation it leads, with the command its own plugin's steward.py gives it, run as that command line, which starts
+ * Python as plan_common.launcher() found it (launcher.json beside the hooks).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -289,6 +291,54 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       const got = delivered.filter(([k, text]) => k === AG && text.startsWith('Handoff from')).pop();
       eq([r.code, said1(r).startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got && got[1].includes(`(${CLM})`)], [0, true, true],
         'a Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor');
+    }
+
+    /* ── A handoff from an Antigravity conversation it leads ── */
+    if (process.platform === 'win32') note('no POSIX shell here, so an Antigravity conversation\'s handoff command was not run');
+    else {
+      const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim();
+      const launcherFile = path.join(hooks.agy, 'launcher.json');
+      fs.writeFileSync(launcherFile, JSON.stringify({ row: [exe] }));
+      const agmListeners = new Set();
+      const stopAgm = agy.checks.track(AGMID, { on: (fn) => { agmListeners.add(fn); return () => agmListeners.delete(fn); } });
+      try {
+        const note1 = lf(cp.spawnSync(python, ['-B', path.join(hooks.agy, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
+        const m = /do not start background work for it here: run (.+? --handoff) with a here-document/.exec(note1);
+        const command = m ? m[1] : '';
+        const words = command.split(' ');
+        eq([words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
+          [true, true], 'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there');
+        const line = `${command} <<'EOF'\nThe user asked here for the release dates; that is the release conversation's work.\nEOF`;
+        const kid = cp.spawn('/bin/sh', ['-c', line], { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        kid.stdout.on('data', (d) => { out += d; });
+        let busy = false;
+        const seen = new Set();
+        const timer = setInterval(async () => {
+          if (busy) return;
+          busy = true;
+          try {
+            let names = [];
+            try { names = fs.readdirSync(relayDir); } catch (_) { names = []; }
+            const fresh = names.filter((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n) && !seen.has(n));
+            if (fresh.length) {
+              for (const n of fresh) seen.add(n);
+              const ev = { type: 'toolCall', name: 'run_command', id: `call-${++calls}`, input: { CommandLine: line } };
+              for (const fn of agmListeners) fn(ev);
+              await svc.pass();
+            }
+          } finally { busy = false; }
+        }, 50);
+        const code = await new Promise((r) => kid.on('close', r));
+        clearInterval(timer);
+        while (busy) await new Promise((r) => setTimeout(r, 20));
+        const got = delivered.filter(([k, text]) => k === AG && text.startsWith('Handoff from') && text.includes(`(${AGM})`)).pop();
+        eq([code, lf(out).trim().split('\n')[0].startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got],
+          [0, true, true], 'run as its run_command call, that command writes a handoff the window confirms, and the handoff reaches the lead');
+      } finally {
+        stopAgm();
+        fs.rmSync(launcherFile, { force: true });
+      }
     }
   } finally {
     stopAgy(); stopClaude();

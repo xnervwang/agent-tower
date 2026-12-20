@@ -75,14 +75,18 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
     eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
       relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude)),
-      missing(made.claude, ['Claude Code, Codex or OpenCode conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
-        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation', 'does not reach a Codex or OpenCode conversation',
+      missing(made.claude, ['Claude Code, Codex, OpenCode or Antigravity conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
+        '`antigravity:` followed by its conversation id', '(antigravity:', 'Antigravity)',
+        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation',
+        'does not reach a Codex, OpenCode or Antigravity conversation', 'Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation',
+        'If the target is a Codex, OpenCode or Antigravity supervisor', 'A Codex conversation you lead cannot hand you a message this way',
         'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
     [true, [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
-      + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
-      + '--resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session id');
+      + 'relay option a supervisor runs, and treats Codex and Antigravity conversations as it treats OpenCode ones: the codex: and antigravity: keys, '
+      + 'the list lines, --close, --resume and --archive by key, no SendMessage, no move to one, and the chat page\'s own link to a title or session '
+      + 'id; of those it leads, Antigravity and OpenCode ones hand off and Codex ones do not');
     /* Claude Code's skill has the supervisor move conversations itself with steward-relay.py --transfer, as the script
        and Agent Tower do, and nowhere tells it not to or says that only the user can. */
     const flat = made.claude.replace(/\s+/g, ' ');
@@ -114,36 +118,39 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
         missing(s, TOOLS), CLAUDE_ONLY.filter((w) => s.includes(w)), /`thread`/.test(s),
         missing(s, ['Only a Claude Code or an Antigravity supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
-          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done']),
+          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done', 'only a Claude Code or an Antigravity supervisor can open one',
+          'and an OpenCode one can also hand you a message', 'that are not OpenCode ones cannot hand you a message this way']),
         UNNAMED.filter((w) => s.includes(w))],
       [true, true, true, [], [], agent === 'codex', [], []],
       `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the seven supervise tools`
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
-        + 'and says what only a Claude Code or an Antigravity supervisor can do and that the supervisor has to be open in Agent Tower, naming no '
-        + 'other extension');
+        + 'and says what only a Claude Code or an Antigravity supervisor can do, that the supervisor has to be open in Agent Tower and that only '
+        + 'an OpenCode conversation hands off to it, naming no other extension');
     }
     /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
-       covers the relay options a Claude Code supervisor has, but --suggest-title and --temp (an Antigravity conversation
-       cannot be temporary); it names none of the supervise tools and none of Claude Code's own tools, and does not say
-       that only a Claude Code supervisor can open, close or archive conversations. Every command names a script by its
-       full path. */
+       covers the relay options a Claude Code supervisor has, but --temp (an Antigravity conversation cannot be
+       temporary); it names none of the supervise tools and none of Claude Code's own tools, and does not say that only a
+       Claude Code supervisor can open, close or archive conversations. Every command names a script by its full path. */
     {
       const s = made.antigravity || '';
       const [, description, version] = front(s);
       const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
-        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', '--suggest-title', '--temp', 'Only a Claude Code supervisor',
+        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', '--temp', 'Only a Claude Code supervisor',
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
-        relayed.filter((o) => !['--suggest-title', '--temp'].includes(o) && !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
+        relayed.filter((o) => o !== '--temp' && !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
         missing(s, ['steward-relay.py', 'steward-peek.py', 'steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
           OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
-          'starts a new Antigravity conversation', 'If you lead a Claude Code or an OpenCode conversation, it can hand you a message']),
+          'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
+          'The Codex conversations you lead cannot hand you a message this way',
+          'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key>']),
         commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
         UNNAMED.filter((w) => s.includes(w))],
       [true, true, true, [], [], [], [], true, []],
       'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.py, steward-peek.py and '
         + 'steward-relay.py by their full path in the plugin\'s folder, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
-        + 'resuming, archiving, moving and drafting as a Claude Code supervisor does, and takes a handoff from a Claude Code conversation it leads');
+        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, and takes a handoff from a Claude Code, an '
+        + 'OpenCode or an Antigravity conversation it leads');
     }
   }
 

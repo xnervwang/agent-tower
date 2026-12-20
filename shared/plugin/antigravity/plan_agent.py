@@ -73,10 +73,11 @@ EXAMPLE_SESSION_ID = "a9000000-0000-4000-8000-000000000000"
 TURN_FIELD = "turn_id"
 
 # Antigravity names the conversation running a shell command in this variable of the command's environment, which
-# message.py, retitle.py and the supervisor's scripts read.
+# message.py and the supervisor's scripts read.
 SELF_ENV = "ANTIGRAVITY_CONVERSATION_ID"
-# Antigravity offers no way to rename a conversation over ACP, so the plugin has no retitle skill and the injection does
-# not remind the conversation of its title (inject-work-plan.py title_due). The other agents' plan_agent.py do not set it.
+# Antigravity offers no way to rename a conversation over ACP, so the plugin has neither the retitle skill nor retitle.py
+# (shared/copies.json), and the injection does not remind the conversation of its title (inject-work-plan.py
+# title_due). The other agents' plan_agent.py do not set it.
 RENAMES = False
 NO_GROUPING = "its conversations are kept by id, not by project"
 
@@ -212,7 +213,11 @@ def stop_output(payload, text):
 
 
 def offer_how(path):
-    return "start one now with %s, plan=%s" % (MCP_TOOLS, path)
+    """The offer of a plan comes before any injected block, so it also gives the row command for when the server is
+    unavailable, starting Python as plan_common.launcher() finds it."""
+    from plan_common import launcher_quoted
+    return "start one now with %s, plan=%s; if the server is unavailable, use run_command with %s add <state> TITLE%s" % (
+        MCP_TOOLS, path, _command(path), " (in PowerShell, with & and a space in front)" if launcher_quoted() else "")
 
 
 def settle_how(path):
