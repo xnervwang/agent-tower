@@ -16,7 +16,7 @@
  * The file is run/<host>/engines-config/<key>.json, 0600 in a 0700 folder, with the format, the host's writer stamp and
  * the window; a folder reached through a link has the same file. A file of a newer format, or one a window of a newer
  * build wrote, is not replaced; a link is not written through. The newest settings are those of the newest build's
- * window, then the latest. loadable() gives configure channels without variables, and names what cannot start as the
+ * window, then the latest, of those this machine wrote (src/schedules/machine.js machineId()). loadable() gives configure channels without variables, and names what cannot start as the
  * window would have started it. A window's configure names its first folder (remote.js folder()), again when its folders
  * change, and the host's configure hook keeps them.
  */
@@ -160,6 +160,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     E.save(nd, { folder: b, engines: { claude: { channels: [{ name: 'B' }], storageDir: '' } }, from: { build: 'y', installed: 100, version: '2.0.0' }, now: () => 99 });
     E.save(nd, { folder: c, engines: { claude: { channels: [{ name: 'C' }], storageDir: '' } }, from: { build: 'x', installed: 300, version: '2.0.0' }, now: () => 20 });
     eq(E.newest(nd).folder, c, 'the newest are those of the newest build\'s window, and of those the latest');
+    const { machineId } = require(path.join(root, 'src', 'schedules', 'machine.js'));
+    const other = path.join(nd.base, 'other');
+    fs.mkdirSync(other, { recursive: true });
+    E.save(nd, { folder: other, engines: { claude: { channels: [{ name: 'O' }], storageDir: '' } }, from: { build: 'z', installed: 900, version: '2.0.0' },
+      writer: { machine: 'machine-id:0123456789abcdef0123456789abcdef' }, now: () => 500 });
+    const all = E.readAll(nd);
+    eq([E.newest(nd).folder, all.elsewhere.length, all.files.length], [c, 1, 3], 'settings another machine wrote, newer as they are, are not read');
+    eq(E.newest(nd, { machine: 'machine-id:0123456789abcdef0123456789abcdef' }).folder, other, 'that machine reads them as its own');
+    eq(E.readAll(nd).files.every((f) => !f.data.writer || !f.data.writer.machine || f.data.writer.machine === machineId()), true, 'the others are this machine\'s or carry no machine');
     eq(E.newest(dirs(tmp('engines-config-none'))), null, 'with none kept there is nothing');
 
     const kept = E.keep(engines());

@@ -17,7 +17,7 @@ const { writeTrust } = require('./trust');
 
 /*
  * deps: vscode; setting (the full name of the switch, agentTower.chat.scheduledTasks); stamp() (the window's writer
- * stamp, writer-stamp.js stampOf); base (the host's folder, dirs.js home(); a test seam); log(line).
+ * stamp, src/schedules/format.js writerStamp()); base (the host's folder, dirs.js home(); a test seam); log(line).
  * Returns { dispose, record } (record() writes now, for the checks).
  */
 function createTrustRecorder({ vscode, setting, stamp = () => null, base, log = () => {} }) {

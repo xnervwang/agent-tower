@@ -9,7 +9,8 @@
  * writeTrust() keeps { format, writer, folder, realPath, trusted, at } in schedules/trust/<key>.json, 0600 in 0700
  * folders, the key that of the folder's real path: a folder reached through a link has the same record. A newer format
  * is not replaced, and a link is not written through. trustOf() reads the nearest record, the folder's own or that of
- * the nearest folder above it; another machine's record is passed over; a newer format reads 'newer'; none, 'unknown'.
+ * the nearest folder above it; another machine's record is passed over, machines told apart on both sides by
+ * src/schedules/machine.js machineId(); a newer format reads 'newer'; none, 'unknown'.
  *
  * A window records each of its folders on this machine, with its own trust, while scheduled tasks are on: when it
  * starts, when its folders change, when trust is granted and when the switch is turned on; with the switch off it writes
@@ -23,7 +24,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const T = H('trust.js');
   const { createTrustRecorder } = H('trust-recorder.js');
   const { folderKey } = H('folder-key.js');
-  const { machineId } = H('writer-stamp.js');
+  const { machineId } = require(path.join(root, 'src', 'schedules', 'machine.js'));
+  const { writerStamp } = require(path.join(root, 'src', 'schedules', 'format.js'));
   const base = tmp('trust');
   const repo = path.join(base, 'code', 'repo');
   const sub = path.join(repo, 'packages', 'app');
@@ -51,6 +53,11 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.mkdirSync(outside, { recursive: true });
     eq([T.trustOf(outside, { base }).state, T.trustOf(path.join(base, 'gone'), { base }).state], ['unknown', 'unknown'], 'with no record, or no such folder, it is unknown');
     eq(T.trustOf(repo, { base, machine: 'linux:another-machine' }).state, 'unknown', 'a record another machine wrote is passed over');
+    const own = path.join(base, 'code', 'own');
+    fs.mkdirSync(own, { recursive: true });
+    T.writeTrust({ base, folder: own, trusted: true, writer: writerStamp({ build: 'w', version: '2.0.0', installed: 1 }) });
+    eq([T.trustOf(own, { base }).state, T.trustOf(own, { base }).writer.machine], ['trusted', machineId()],
+      'a record a window stamps with the scheduled tasks\' writer stamp is this machine\'s when the host reads it: both take the one machine id');
     const k = folderKey(repo);
     const file = path.join(base, 'schedules', 'trust', `${k.key}.json`);
     const v = JSON.parse(fs.readFileSync(file, 'utf8'));

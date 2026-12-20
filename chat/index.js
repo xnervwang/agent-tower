@@ -444,10 +444,7 @@ function start(context, log, gate, channel, core) {
   /* Whether the user trusts this window's folders, for the scheduled tasks that run there while no window is open
      (src/agent-host/trust-recorder.js); nothing is written while scheduled tasks are off. */
   subs.push(require('../src/agent-host/trust-recorder').createTrustRecorder({ vscode, setting: `${brand.prefix}.scheduledTasks`, log,
-    stamp: () => {
-      const order = require('../src/build-order').buildOrder(path.join(__dirname, '..'));
-      return require('../src/agent-host/writer-stamp').stampOf({ build: require('../src/agent-host/remote').windowBuild(), version: order.version, installed: order.installed });
-    } }));
+    stamp: () => require('../src/schedules/format').writerStamp() }));
   /* A change of agentTower.chat.codex.contextWindow applies to the Codex conversations started or opened afterwards: an
      open one keeps the window Codex loaded it with until Codex loads it again (src/engines/codex/context-window.js).
      One notice for each change, after the typing stops, and only when an open conversation keeps another window. */

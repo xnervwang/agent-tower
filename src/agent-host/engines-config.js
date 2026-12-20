@@ -11,8 +11,9 @@
  *
  *   { format, writer, from, folder, realPath, at, engines, withheld }
  *
- * `writer` is the host that wrote it (writer-stamp.js), `from` the window whose configure it holds ({ build, installed,
- * version } of its hello). `engines` has the shape of context.js pack() with only the fields listed below, so that
+ * `writer` is the host that wrote it (src/schedules/format.js writerStamp()), `from` the window whose configure it holds
+ * ({ build, installed, version } of its hello). Machines that share a home folder and a host name share run/<host>/: a
+ * file another machine wrote (writer.machine, src/schedules/machine.js machineId()) is not read. `engines` has the shape of context.js pack() with only the fields listed below, so that
  * loadable() gives it to configure as a window would.
  *
  * What is kept is a list, field by field; a field not on it is not written, so one an engine adds later stays off the
@@ -36,6 +37,7 @@ const path = require('path');
 const { privateDir, writeAtomic, readJson } = require('./files');
 const { folderKey, KEY } = require('./folder-key');
 const { newerBuild } = require('../build-order');
+const { machineId } = require('../schedules/machine');
 
 const FORMAT = 1;
 const DIR = 'engines-config';
@@ -202,7 +204,7 @@ const fromOf = (f) => ({ build: String((f && f.build) || ''), installed: Number(
 /*
  * Keeps the settings of a window's configure for its first folder. `folder` is that folder as the window names it,
  * `engines` the configure's packed engines, `from` the window ({ build, installed, version }), `writer` this host's
- * stamp (writer-stamp.js). Resolves nothing: returns { written, file, why }, `why` one of 'no-folder' (none given, or it
+ * stamp (src/schedules/format.js writerStamp()). Resolves nothing: returns { written, file, why }, `why` one of 'no-folder' (none given, or it
  * cannot be resolved), 'link' (the folder or the file is a link), 'newer-format', 'newer-window'.
  */
 function save(d, { folder, engines, from, writer, now = Date.now } = {}) {
@@ -221,14 +223,17 @@ function save(d, { folder, engines, from, writer, now = Date.now } = {}) {
   return { written: true, file, why: '' };
 }
 
-/* The files kept, [{ key, data }], with those of a newer format apart (`newer`): { files, newer }. */
-function readAll(d) {
+/* The files kept, [{ key, data }], with those of a newer format apart (`newer`) and those another machine wrote
+   (`elsewhere`): { files, newer, elsewhere }. `machine` is this machine's id (machineId()). */
+function readAll(d, { machine } = {}) {
   const dir = dirOf(d);
   const files = [];
   const newer = [];
-  if (isLink(dir)) return { files, newer };
+  const elsewhere = [];
+  const mine = machine || machineId();
+  if (isLink(dir)) return { files, newer, elsewhere };
   let names = [];
-  try { names = fs.readdirSync(dir); } catch (_) { return { files, newer }; }
+  try { names = fs.readdirSync(dir); } catch (_) { return { files, newer, elsewhere }; }
   for (const n of names.sort()) {
     const m = /^([0-9a-f]{16})\.json$/.exec(n);
     if (!m || !KEY.test(m[1])) continue;
@@ -238,15 +243,17 @@ function readAll(d) {
     if (!data || !Number.isInteger(data.format) || data.format < 1) continue;
     if (data.format > FORMAT) { newer.push(m[1]); continue; }
     if (!data.engines || typeof data.engines !== 'object') continue;
+    const w = data.writer;
+    if (w && typeof w.machine === 'string' && w.machine && w.machine !== mine) { elsewhere.push(m[1]); continue; }
     files.push({ key: m[1], data });
   }
-  return { files, newer };
+  return { files, newer, elsewhere };
 }
 
-/* The settings a host with no window loads: those of the newest build's window, and of those the latest written; null
-   when none are kept. */
-function newest(d) {
-  const { files } = readAll(d);
+/* The settings a host with no window loads: those of the newest build's window, and of those the latest written, of
+   the files this machine wrote; null when none are kept. */
+function newest(d, opts = {}) {
+  const { files } = readAll(d, opts);
   let best = null;
   for (const f of files) {
     if (!best) { best = f; continue; }

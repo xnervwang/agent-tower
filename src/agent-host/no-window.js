@@ -21,19 +21,18 @@ const path = require('path');
 const { readJson } = require('./files');
 const enginesConfig = require('./engines-config');
 
-/* The format of schedules/enabled.json this build reads. */
-const ENABLED_FORMAT = 1;
-
-/* Whether scheduled tasks are on: schedules/enabled.json under the host's folder says enabled true, in a format this
-   build reads. A link there counts as off. */
+/* Whether scheduled tasks are on, as the scheduler reads it (src/schedules/store.js enabled()): schedules/enabled.json
+   under the host's folder says enabled true and runInBackground not false, in a format this build reads
+   (src/schedules/format.js). A link there counts as off. */
 function scheduledTasksOn(d) {
   const file = path.join(d.base, 'schedules', 'enabled.json');
   try { if (fs.lstatSync(file).isSymbolicLink()) return false; } catch (_) { return false; }
   const v = readJson(file);
-  return !!v && Number.isInteger(v.format) && v.format >= 1 && v.format <= ENABLED_FORMAT && v.enabled === true;
+  return !!v && Number.isInteger(v.format) && v.format >= 1 && !require('../schedules/format').tooNew(v) && v.enabled === true && v.runInBackground !== false;
 }
 
-/* (params, from) => void, for each window's configure. `writer()` gives this host's stamp (writer-stamp.js stampOf). */
+/* (params, from) => void, for each window's configure. `writer()` gives this host's stamp (src/schedules/format.js
+   writerStamp()). */
 function createKeeper({ d, writer = () => null, log = () => {}, now } = {}) {
   let said = '';
   return (params, from) => {
@@ -61,4 +60,4 @@ function createNoWindowConfigure({ d, readEnv = (o) => require('./login-env').re
   };
 }
 
-module.exports = { scheduledTasksOn, createKeeper, createNoWindowConfigure, ENABLED_FORMAT };
+module.exports = { scheduledTasksOn, createKeeper, createNoWindowConfigure };

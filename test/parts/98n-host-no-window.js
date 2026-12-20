@@ -16,8 +16,8 @@
  * takes that window's options (its restart(), which waits for the turns that run); a later window of an older build
  * does not, as before.
  *
- * noWindowConfigure() itself: only while schedules/enabled.json says scheduled tasks are on, in a format this build
- * reads; with the newest kept settings and the login shell's environment; 'env-failed' when that cannot be read.
+ * noWindowConfigure() itself: only while schedules/enabled.json says scheduled tasks are on and runInBackground is not
+ * off, in a format this build reads; with the newest kept settings and the login shell's environment; 'env-failed' when that cannot be read.
  */
 const fs = require('fs');
 const path = require('path');
@@ -170,6 +170,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor with enabled false');
     enabled({ format: 2, writer: {}, enabled: true });
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor with a newer format of enabled.json');
+    enabled({ format: 1, writer: {}, enabled: true, runInBackground: false });
+    eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'scheduled tasks are off', 'nor while the windows run their conversations themselves (runInBackground false)');
     enabled({ format: 1, writer: {}, enabled: true });
     eq((await N.createNoWindowConfigure({ d, readEnv: ok })()).skip, 'no window has given settings to keep', 'with scheduled tasks on and nothing kept, nothing loads');
     eq(reads, 0, 'and the login shell is not read for nothing');

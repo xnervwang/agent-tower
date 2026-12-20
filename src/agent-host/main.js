@@ -109,7 +109,7 @@ function main(argv = process.argv.slice(2)) {
   /* Each window's settings kept for its first folder, and the engines loaded with them when no window comes
      (no-window.js). */
   const noWindow = require('./no-window');
-  const keep = noWindow.createKeeper({ d, log, writer: () => require('./writer-stamp').stampOf({ build: copy ? copy[1] : '', version, installed }) });
+  const keep = noWindow.createKeeper({ d, log, writer: () => require('../schedules/format').writerStamp({ build: copy ? copy[1] : '', version, installed }) });
   host = createHost({
     d,
     version,

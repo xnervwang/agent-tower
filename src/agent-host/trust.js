@@ -17,7 +17,7 @@
  *
  * trustOf() reads what holds for a folder, nearest first: the record of its own real path, else that of the nearest
  * folder above it that has one, as a task's folder may be a folder inside the one a window opened. A record another
- * machine wrote (writer.machine, writer-stamp.js) is passed over, since machines that share a home folder may have
+ * machine wrote (writer.machine, src/schedules/machine.js machineId()) is passed over, since machines that share a home folder may have
  * different folders at the same path. With no record, the state is 'unknown': the window that made a task trusted it
  * then (the task keeps that), and nothing has said otherwise since; what the scheduler does with that is its own.
  */
@@ -26,7 +26,7 @@ const path = require('path');
 const { privateDir, writeAtomic, readJson } = require('./files');
 const { home } = require('./dirs');
 const { folderKey, realFolder, keyOfReal } = require('./folder-key');
-const { machineId } = require('./writer-stamp');
+const { machineId } = require('../schedules/machine');
 
 const FORMAT = 1;
 
@@ -37,7 +37,8 @@ function isLink(p) {
 }
 
 /*
- * Records whether `folder` is trusted. `writer` is the window's stamp (writer-stamp.js stampOf). Returns { written,
+ * Records whether `folder` is trusted. `writer` is the window's stamp (src/schedules/format.js writerStamp()),
+ * whose `machine` trustOf() compares. Returns { written,
  * file, why }, `why` one of 'no-folder' (it cannot be resolved), 'link' (a folder on the way or the file is a link),
  * 'newer-format'.
  */
