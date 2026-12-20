@@ -62,18 +62,31 @@ module.exports = async ({ eq, note, tmp }) => {
   eq(store.claimOf(id), undefined, 'and a released one is gone');
 
   /* ── The switch ── */
-  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, tooNew: false }, 'with no switch file the tasks are off');
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, tooNew: false }, 'with no switch file the tasks are off');
   const sw = path.join(store.root, 'enabled.json');
   writeJson(sw, { format: 1, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: true, runInBackground: true, autostart: null, tooNew: false }, 'the windows\' switch turns them on, the user not yet asked about the entry');
+  eq(store.enabled(), { enabled: true, runInBackground: true, autostart: null, newConversations: false, tooNew: false }, 'the windows\' switch turns them on, the user not yet asked about the entry, those that start a new conversation not');
   writeJson(sw, { format: 1, writer: {}, enabled: true, runInBackground: false });
   eq(store.enabled().runInBackground, false, 'and says when agentTower.chat.runInBackground is off');
   writeJson(sw, { format: 1, writer: {}, enabled: true, autostart: false });
   eq(store.enabled().autostart, false, 'and the user\'s answer about the entry that runs tasks with VS Code closed');
   writeJson(sw, { format: 1, writer: {}, enabled: true, autostart: 'yes' });
   eq(store.enabled().autostart, null, 'an answer that is not true or false is none');
+  writeJson(sw, { format: 1, writer: {}, enabled: true, newConversations: true });
+  eq(store.enabled().newConversations, true, 'and whether the tasks that start a new conversation run');
+  writeJson(sw, { format: 1, writer: {}, enabled: true, newConversations: 'yes' });
+  eq(store.enabled().newConversations, false, 'anything but true leaves those off');
   writeJson(sw, { format: 2, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, tooNew: true }, 'a switch of a newer format leaves them off');
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, newConversations: false, tooNew: true }, 'a switch of a newer format leaves them off');
+
+  /* ── The conversations to archive ── */
+  eq(store.archiveDue(), [], 'no conversation waits to be archived at first');
+  store.addArchive(id, ['codex:a', 'codex:b']);
+  store.addArchive(id, ['codex:b', 'codex:c']);
+  eq([store.archiveDue(), (fs.statSync(store.paths.archiveOf(id)).mode & 0o777).toString(8)], [[{ id, keys: ['codex:a', 'codex:b', 'codex:c'] }], '600'],
+    'a task\'s conversations to archive are kept once each, in a file of its own readable by its owner only');
+  store.putArchive(id, []);
+  eq([store.archiveDue(), fs.existsSync(store.paths.archiveOf(id))], [[], false], 'an empty list removes the file');
 
   /* ── Removal ── */
   store.remove(id);

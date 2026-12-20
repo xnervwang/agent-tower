@@ -20,6 +20,9 @@
  * machine wrote (writer.machine, src/schedules/machine.js machineId()) is passed over, since machines that share a home folder may have
  * different folders at the same path. With no record, the state is 'unknown': the window that made a task trusted it
  * then (the task keeps that), and nothing has said otherwise since; what the scheduler does with that is its own.
+ *
+ * trustedFolders() lists the folders this machine's windows recorded as trusted, for the form that makes a task that
+ * starts a new conversation: it offers them beside the window's own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -83,4 +86,24 @@ function trustOf(p, { base = home(), machine } = {}) {
   return { state: 'unknown', of };
 }
 
-module.exports = { FORMAT, trustDir, writeTrust, trustOf };
+/* The folders this machine's windows recorded as trusted, by their real paths, sorted; [] when none can be read. */
+function trustedFolders({ base = home(), machine } = {}) {
+  const dir = trustDir(base);
+  if (isLink(dir)) return [];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) { return []; }
+  const mine = machine || machineId();
+  const out = new Set();
+  for (const n of names) {
+    if (!n.endsWith('.json')) continue;
+    const file = path.join(dir, n);
+    const rec = isLink(file) ? null : readJson(file);
+    if (!rec || rec.format !== FORMAT || rec.trusted !== true || typeof rec.realPath !== 'string' || !path.isAbsolute(rec.realPath)) continue;
+    if (rec.writer && typeof rec.writer.machine === 'string' && rec.writer.machine && rec.writer.machine !== mine) continue;
+    if (realFolder(rec.realPath) !== rec.realPath) continue;
+    out.add(rec.realPath);
+  }
+  return [...out].sort();
+}
+
+module.exports = { FORMAT, trustDir, writeTrust, trustOf, trustedFolders };

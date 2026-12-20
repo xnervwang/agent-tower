@@ -29,12 +29,30 @@
  *   schedules.entry {}                    the system's entry that starts the host while no window is open, made to be
  *                                         as the tasks and the user's answer want it now (below): { state, reason,
  *                                         wanted, needed, consent }
+ *   schedules.newChoices { engine }       what the form offers for a task that starts a new conversation of `engine`:
+ *                                         { models: [{ id, name }], efforts: [{ value, name }], modes: [{ value, name,
+ *                                         unasked }], defaultUnasked }: the models the host's engines list for it, and
+ *                                         the efforts and modes a conversation of it the host has open offers (none
+ *                                         when it has none open), `unasked` true for a mode in which a new
+ *                                         conversation runs every tool without asking (src/schedules/permission.js
+ *                                         startsUnasked), `defaultUnasked` true where the engine's own setting makes
+ *                                         every new conversation of it run so
  *
  * schedules.list's answer carries `autostart`, that entry as it was last made here ({ state, reason, wanted, needed,
  * consent }, null before), and `blocked` while nothing runs for a reason other than the windows' switch.
  *
  * Every change of a task, its state or its records is told to the windows as the module event schedules.changed { id }
  * (moduleApi() emit), for them to read that task again.
+ *
+ * A task that starts a new conversation each time is made only in a folder the windows trust (trust.js trustOf:
+ * trusted), and, where its mode makes its conversations run every tool without asking (or the engine's own setting does
+ * for any mode), only with the user's confirmation of it in the task (permission.unasked true): a request without it is
+ * refused, unasked-unconfirmed, for the window to ask the user and send it again. The conversations such a task started
+ * that the core hands to be archived (scheduler.js onRetire: those past the latest 20 runs, every one once the user
+ * deletes the task) go into <base>/schedules/archive/<id>.json and are archived as the session list's Archive does it,
+ * through a window (the window action 'archive', host-supervisors.js the same), every ARCHIVE_MS and once handed: one
+ * that still runs (a turn, a wait for the user, work in the background) waits for its end, one no open window lists
+ * waits for one that does, and one archived already is done with. Nothing is archived while no window is open.
  *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
@@ -49,7 +67,8 @@
  * conversations of its agent and not it; with no conversation of that agent listed, or LIST_CUT_AT or more of them (a
  * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
  *
- * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), scheduler, requests, dispose() }: holdsHost() is true
+ * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, dispose() }
+ * (archive() looks at the conversations to archive now): holdsHost() is true
  * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent
  * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), or a run is
  * waiting or under way, for host.js not to end as idle then; fn(holding) hears each change of it.
@@ -76,7 +95,7 @@
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
- * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf.
+ * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs.
  *
  * No editor API here.
  */
@@ -88,6 +107,10 @@ const { createScheduleChecks } = require('./checks');
 const { createScheduleRequests } = require('./schedule-requests');
 
 const LIST_CUT_AT = 100;
+/* How often the conversations to archive are looked at. */
+const ARCHIVE_MS = 60e3;
+/* The states of a conversation that still runs. */
+const STILL_RUNS = Object.freeze(['working', 'waiting', 'background']);
 
 function create(opts = {}) {
   return (api) => {
@@ -117,6 +140,7 @@ function create(opts = {}) {
 
     async function targetGone(task) {
       const t = task.target || {};
+      if (t.kind !== 'conversation') return null;
       try { if (typeof api.relist === 'function') await api.relist(); } catch (_) { /* the rows listed before */ }
       let rows = [];
       try { rows = api.sessions() || []; } catch (_) { return null; }
@@ -136,6 +160,11 @@ function create(opts = {}) {
       dispatch: opts.dispatch || delivery || undefined,
       blocked,
       onWant: () => { entrySoon(); },
+      onRetire: (task, keys) => {
+        try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
+        say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
+        archiveSoon();
+      },
       context: api,
       targetGone: opts.targetGone || targetGone,
       machine: opts.machine,
@@ -180,8 +209,27 @@ function create(opts = {}) {
     /* ---------- what a task made from a window keeps ---------- */
     const safe = (fn) => { try { return fn(); } catch (_) { return null; } };
     const trustNow = (cwd) => { const tr = cwd ? safe(() => trustOf(cwd)) : null; return tr && tr.of ? { trusted: tr.state === 'trusted', realPath: tr.of, at: now() } : null; };
+    const permissionModes = require('../schedules/permission');
+    /* Whether a new conversation of `target` runs every tool without asking. */
+    const unaskedOf = (t) => permissionModes.startsUnasked(String(t.engine || ''), String((t.settings && t.settings.permissionMode) || ''),
+      { runsUnasked: () => (typeof api.runsUnasked === 'function' ? api.runsUnasked(String(t.engine || '')) : null) });
+    /* Why a task that starts new conversations of `t`, with `permission`, is not made or changed so, or ''. */
+    function newFault(t, permission) {
+      const cwd = String(t.cwd || '');
+      const tr = cwd && path.isAbsolute(cwd) ? safe(() => trustOf(cwd)) : null;
+      if (!tr || tr.state !== 'trusted') return `untrusted: VS Code has not trusted ${cwd || 'its folder'} in a window of this machine, so no task starts a conversation there`;
+      if (unaskedOf(t) && !(permission && permission.unasked === true)) {
+        return 'unasked-unconfirmed: its new conversations would run every tool without asking, which the user has to confirm for the task';
+      }
+      return '';
+    }
     function filled(a) {
       const src = a && a.task && typeof a.task === 'object' ? a.task : null;
+      if (src && src.target && src.target.kind === 'new') {
+        const why = newFault(src.target, src.permission);
+        if (why) return { refused: why };
+        return src.trust ? a : Object.assign({}, a, { task: Object.assign({}, src, { trust: trustNow(String(src.target.cwd || '')) }) });
+      }
       const t = src && src.target && src.target.kind === 'conversation' ? src.target : null;
       if (!t) return a;
       const task = Object.assign({}, src);
@@ -198,10 +246,26 @@ function create(opts = {}) {
       if (!rec) { try { await api.open(String(t.sessionId || ''), { engine: String(t.engine || '') }); } catch (_) { /* not readable now */ } rec = safe(() => api.record(String(t.key || ''))); }
       return (rec && rec.permission && rec.permission.mode) || '';
     }
+    /* A change that makes a task start new conversations, or changes how, is held to what a new one is. */
+    function changed(a) {
+      const id = String((a && a.id) || '');
+      const before = store.task(id);
+      const patch = a && a.patch && typeof a.patch === 'object' ? a.patch : {};
+      const t = 'target' in patch ? patch.target : before && before.target;
+      if (!t || t.kind !== 'new' || !before || (!('target' in patch) && !('permission' in patch))) return a;
+      const why = newFault(t, 'permission' in patch ? patch.permission : before.permission);
+      if (why) return { refused: why };
+      return 'target' in patch && !('trust' in patch) ? Object.assign({}, a, { patch: Object.assign({}, patch, { trust: trustNow(String(t.cwd || '')) }) }) : a;
+    }
     async function resumed(a) {
       const id = String((a && a.id) || '');
       const task = store.task(id);
       const s = store.state(id);
+      /* A task that starts new conversations, paused because one ran with more unasked than its runs found before,
+         takes the mode its next one finds once the user resumes it. */
+      if (task && task.target && task.target.kind === 'new' && s && s.status === 'paused' && s.pausedReason === 'permission-widened' && task.permission && task.permission.recorded) {
+        scheduler.update({ id, revision: task.revision, patch: { permission: Object.assign({}, task.permission, { recorded: '' }) } }, user);
+      }
       const t = task && task.target && task.target.kind === 'conversation' ? task.target : null;
       if (t && s && s.status === 'paused') {
         if (s.pausedReason === 'permission-widened') {
@@ -221,8 +285,8 @@ function create(opts = {}) {
     const changing = (fn) => async (a, who) => { const r = await fn(a, who); entrySoon(); return r; };
     const subs = [
       api.handle('schedules.list', (a) => Object.assign(scheduler.list(a || {}), { autostart: entryOut() })),
-      api.handle('schedules.create', changing((a) => scheduler.create(filled(a || {}), user))),
-      api.handle('schedules.update', changing((a) => scheduler.update(a || {}, user))),
+      api.handle('schedules.create', changing((a) => { const f = filled(a || {}); return f && f.refused ? f : scheduler.create(f, user); })),
+      api.handle('schedules.update', changing((a) => { const f = changed(a || {}); return f && f.refused ? f : scheduler.update(f, user); })),
       api.handle('schedules.delete', changing((a) => scheduler.remove(a || {}))),
       api.handle('schedules.pause', changing((a) => scheduler.pause(a || {}))),
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
@@ -231,12 +295,71 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
+      api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
         await scheduler.tick();
         await entryNow();
         return entryOut() || { state: 'absent', reason: 'off: this host makes no entry', wanted: false, needed: false, consent: null };
       }),
     ];
+    /* What the form offers for a task that starts a new conversation of `engine`. */
+    async function newChoices(engine) {
+      const registry = require('../engines/registry');
+      if (!registry.isEngine(engine)) return { refused: `agent-unknown: ${JSON.stringify(engine.slice(0, 40))} is no agent this version of Agent Tower knows` };
+      const models = typeof api.models === 'function' ? await api.models(engine) : [];
+      let options = [];
+      try {
+        const row = (api.sessions() || []).find((r) => r && r.open && r.engine === engine);
+        options = row && typeof api.options === 'function' ? api.options(api.hostKeyOf(row.sourceId, row.sessionId)) : [];
+      } catch (_) { options = []; }
+      const valuesOf = (id) => ((options.find((o) => o.id === id) || {}).values || []).filter((v) => !v.disabledBy).map((v) => ({ value: v.value, name: v.name }));
+      const target = (mode) => ({ engine, settings: { permissionMode: mode } });
+      return { models, efforts: valuesOf('effort'), modes: valuesOf('mode').map((v) => Object.assign(v, { unasked: unaskedOf(target(v.value)) })), defaultUnasked: unaskedOf(target('')) };
+    }
+
+    /* ---------- the conversations to archive ---------- */
+    let archiving = null, archiveAgain = false;
+    const sessionStore = require('../session-store');
+    const archivedNow = () => { try { return sessionStore.archivedIn(path.join(require('../files').sharedHome(), sessionStore.STORE_DIR)); } catch (_) { return new Set(); } };
+    async function archiveDue() {
+      const due = store.archiveDue();
+      if (!due.length) return;
+      if (!(Number(safe(() => api.windows())) > 0)) return;
+      const marked = archivedNow();
+      for (const { id, keys } of due) {
+        const left = [];
+        const asked = new Map();
+        for (const key of keys) {
+          const i = key.indexOf(':');
+          const engine = i > 0 ? key.slice(0, i) : '', sid = i > 0 ? key.slice(i + 1) : '';
+          const sourceId = engine ? api.sourceIdOf(engine) : '';
+          if (!sourceId || !sid) continue;
+          if (marked.has(sessionStore.storeKey(sourceId, sid))) continue;
+          const rec = safe(() => api.record(key));
+          if (rec && STILL_RUNS.includes(rec.state)) { left.push(key); continue; }
+          (asked.get(sourceId) || asked.set(sourceId, []).get(sourceId)).push({ key, sid });
+        }
+        for (const [sourceId, list] of asked) {
+          let got = null;
+          try { got = await api.windowAction('archive', { sourceId, sessionIds: list.map((x) => x.sid) }, {}); } catch (_) { got = null; }
+          const rows = Array.isArray(got) ? got : got && Array.isArray(got.results) ? got.results : [];
+          const done = new Set(rows.filter((r) => r && r.outcome === 'archived').map((r) => r.sessionId));
+          for (const x of list) if (!done.has(x.sid)) left.push(x.key);
+          if (done.size) say(`scheduled tasks: archived ${done.size} conversation${done.size === 1 ? '' : 's'} task ${id} started`);
+        }
+        if (left.length !== keys.length) { try { store.putArchive(id, left); } catch (e) { say(`scheduled tasks: the conversations of task ${id} to archive: ${(e && e.message) || e}`); } }
+      }
+    }
+    function archiveSoon() {
+      if (archiving) { archiveAgain = true; return archiving; }
+      archiving = (async () => {
+        do { archiveAgain = false; await archiveDue(); } while (archiveAgain);
+      })().catch((e) => say(`scheduled tasks: archiving: ${(e && e.message) || e}`)).finally(() => { archiving = null; });
+      return archiving;
+    }
+    const archiveTimer = setInterval(() => { archiveSoon(); }, Number(opts.archiveMs) > 0 ? Number(opts.archiveMs) : ARCHIVE_MS);
+    if (typeof archiveTimer.unref === 'function') archiveTimer.unref();
+
     /* What the host knows of the conversation behind a model's request. */
     function conversationOf(key) {
       let rec = null;
@@ -285,7 +408,9 @@ function create(opts = {}) {
       holdsHost: () => scheduler.holdsHost(),
       onHoldsHost(fn) { holders.add(fn); return { dispose: () => holders.delete(fn) }; },
       setDispatch: (fn) => scheduler.setDispatch(fn),
+      archive: () => archiveSoon(),
       dispose() {
+        clearInterval(archiveTimer);
         for (const s of subs) s.dispose();
         holders.clear();
         requests.dispose();
@@ -296,4 +421,4 @@ function create(opts = {}) {
   };
 }
 
-module.exports = { create, LIST_CUT_AT };
+module.exports = { create, LIST_CUT_AT, ARCHIVE_MS };

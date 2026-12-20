@@ -103,6 +103,15 @@ const FIELDS = Object.freeze({
      greyed, its tasks keep no host running and want no entry, and a run of one while no window is open is skipped,
      no-window (src/agent-host/schedule-dispatch.js). */
   resumesWithoutWindow: 'boolean',
+  /* With no VS Code window open, the conversation host can start a new conversation of it in a folder (moduleApi
+     create(), with the model, effort and mode a scheduled task keeps) and send it a scheduled task's message. A task
+     that starts a new conversation of it each time can then run while VS Code is closed: it does so unless told
+     otherwise, keeps the host running and wants the system's entry (src/schedules/scheduler.js), and the form offers
+     Run while VS Code is closed for it (src/scheduled-tasks/form.js). One that cannot has that option off and greyed,
+     its tasks keep no host running and want no entry, and a run of one while no window is open is skipped, no-window
+     (src/agent-host/schedule-dispatch.js). The host needs its engines loaded all the same: by a window's configure
+     before, or with none from the settings a window left on disk (host.js loadWithoutWindow()). */
+  startsWithoutWindow: 'boolean',
   /* What its conversation does with a message that comes while one of its turns runs: 'steer', takes it into that
      turn, or 'queue', keeps it for a turn of its own once that one has ended. A scheduled task's run sends once no turn
      runs; one that finds a turn begun as it is about to send waits for it again for an engine that steers, and for one
@@ -140,6 +149,9 @@ const ENGINES_GIVEN = [
     plusFolder: true,
     /* The host starts its program with --resume and the conversation's id (src/engines/claude/conversation.js). */
     resumesWithoutWindow: true,
+    /* Its createSession() makes the conversation with the model, effort and permission mode asked for and starts the
+       program with --session-id at its first message, a window or none (src/engines/claude/index.js). */
+    startsWithoutWindow: true,
     /* Its program takes a message sent during a turn in after a tool's result (src/engines/contract.js send). */
     midTurnMessage: 'steer',
   },
@@ -173,6 +185,9 @@ const ENGINES_GIVEN = [
     plusFolder: true,
     /* The host's app-server resumes the thread by its id (thread/resume). */
     resumesWithoutWindow: true,
+    /* The host's app-server starts the thread (thread/start) in the folder, and its mode option sets the approval
+       settings before the first message. */
+    startsWithoutWindow: true,
     /* The host hands it every message by turn/steer, into the turn that runs (src/agent-host/codex-deliver.js). */
     midTurnMessage: 'steer',
   },
@@ -205,6 +220,8 @@ const ENGINES_GIVEN = [
     plusFolder: false,
     /* The host's OpenCode server loads the session by its id. */
     resumesWithoutWindow: true,
+    /* The host's OpenCode server starts the session in the folder (session/new). */
+    startsWithoutWindow: true,
     /* A message sent during a turn is held, shown at the end of the conversation, until a turn of its own takes it up
        (chat/src/opencode/index.js send). */
     midTurnMessage: 'queue',
@@ -240,6 +257,9 @@ const ENGINES_GIVEN = [
     /* Not until its own session handle (ACP session/load) is in and has been tried with no window open: until then its
        tasks run only while VS Code is open. Change this once that has been measured. */
     resumesWithoutWindow: false,
+    /* Not until its own session handle is in and starting a conversation with it has been tried with no window open:
+       until then its tasks that start a new conversation run only while VS Code is open. Change this once measured. */
+    startsWithoutWindow: false,
     /* As its design has it, agy takes a prompt sent during a turn into that turn; to be measured with its session
        handle as well. */
     midTurnMessage: 'steer',

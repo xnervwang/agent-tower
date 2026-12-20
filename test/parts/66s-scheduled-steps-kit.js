@@ -61,6 +61,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const choice = { key: 'opencode\ns1', sourceId: 'opencode', sessionId: 's1', engine: 'opencode', title: 'Conversation', cwd: '/w/ws', agent: 'OpenCode', here: true };
     const preview = F.previewOf({ ...start, preset: 'weekdays', time: '09:03', tz: 'Asia/Tokyo' }, { now: NOW, readerZone: 'UTC' });
     pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start, choices: [choice], missing: null, zones: ['UTC'], preview, error: '' }), 'nonce', 'csp'));
+    /* A task that starts a new conversation, with a run that started one, and the form with that choice made. */
+    const fresh = { machine: 'm-here', newConversations: true, tasks: [{ task: task('f00000000007', { target: { kind: 'new', engine: 'opencode', cwd: '/w/ws', settings: {} } }),
+      state: { status: 'active' }, unseen: 0, lastRuns: [{ runId: 'f-1', outcome: 'done', summary: 'Fresh.', seen: true, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3, conversationKey: 'opencode:s9' }] }] };
+    pages.push(V.body(V.model(fresh, { ...ctx, open: new Set(['f00000000007']) })));
+    pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start: { ...start, target: F.NEW, folder: '/w/ws', engine: 'opencode' }, choices: [choice], missing: null,
+      zones: ['UTC'], preview, error: '', newOn: true, folders: [{ path: '/w/ws', here: true }] }), 'nonce', 'csp'));
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
