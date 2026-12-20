@@ -4,8 +4,8 @@
   "agentTower.resources.removeNow.title": "Agent Tower: Remove Now",
   "agentTower.resources.unregister.title": "Agent Tower: Unregister",
   "agentTower.chat.chooseReplyStreaming.title": "Choose How Replies Stream",
-  "agentTower.chat.replyStreaming.description": "How a reply that is still being written is drawn on the chat pages. A change applies to a reply being written from its next piece on.",
-  "agentTower.chat.replyStreaming.paragraphs": "By paragraphs, as the Claude Code panel draws one: the first paragraph shows as it comes, each after it once the blank line after it comes, and a list a few items at a time. The rest shows as soon as the reply stops.",
-  "agentTower.chat.replyStreaming.lines": "By lines: a line shows once it ends, or after a second if it is still being written. The rest shows as soon as the reply stops.",
-  "agentTower.chat.replyStreaming.asItArrives": "As it arrives: each piece of the reply shows as it comes."
+  "agentTower.chat.replyStreaming.description": "How the chat pages show a reply while it streams. Changing this setting during a reply takes effect when the agent next sends text.",
+  "agentTower.chat.replyStreaming.paragraphs": "By paragraphs, as in the Claude Code panel: the first paragraph appears as it streams, each later paragraph when the blank line that follows it arrives, and lists a few items at a time. Any remaining text appears as soon as the reply stops.",
+  "agentTower.chat.replyStreaming.lines": "By lines: a line appears once it ends, or after a second if it is still being written. Any remaining text appears as soon as the reply stops.",
+  "agentTower.chat.replyStreaming.asItArrives": "As it arrives: text appears as soon as the agent sends it."
 }
