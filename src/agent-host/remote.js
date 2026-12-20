@@ -1280,8 +1280,10 @@ function connectHost(options = {}) {
  * options: actions ({ name: (args) => result }, window-actions.js NAMES), shouldReconnect() (whether to connect again
  * after a drop; by default always), log; test seams as connectHost's (dirs, makeClient, version, connectMs,
  * reconnectMs). Returns { running(), request(method, params), module(name, args),
- * onConnect(fn), dispose() }: running() connects when it can and resolves whether a host answers; module() rejects with
- * a code of client.js GONE when none does.
+ * onConnect(fn), onNotification(fn), dispose() }: running() connects when it can and resolves whether a host answers;
+ * module() rejects with a code of client.js GONE when none does; onNotification(fn) hands fn(method, params) each
+ * notification the host sends on this link other than a window action, which the link answers itself, such as a
+ * module's word that what it keeps changed (src/scheduled-tasks/client.js).
  */
 function connectWindow(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -1311,6 +1313,10 @@ function connectWindow(options = {}) {
     module: (name, args) => request('module', { name, args: plain(args === undefined ? null : args) }),
     onConnect(fn) { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
     onDisconnect: (fn) => client.onDisconnect(fn),
+    onNotification(fn) {
+      if (disposed || typeof fn !== 'function') return { dispose() {} };
+      return client.onNotification((method, params) => { if (!disposed && method !== 'windowAction') fn(method, params); });
+    },
     /* Connects again now if a drop left it apart and shouldReconnect() says so. */
     nudge: () => client.nudge(),
     dispose() { disposed = true; if (served) served.dispose(); client.close(); },
