@@ -4614,9 +4614,9 @@
   const TOOL_STATE_WORDS = { running: 'Running…', done: '', error: '', aborted: 'Stopped' };
   const CHILD_STATE_WORDS = { running: 'Running…', done: 'Finished', stopped: 'Stopped', failed: 'Failed' };
   const KEYS = { allowOnce: '1', allowSession: '2', deny: '3' };
-  /* The line under the question of an OpenCode write or edit request and of a Codex change request for one file, as
-     Claude Code's card has it (paintOcFileLine). */
-  const OCFILE = (AGENT === 'OpenCode' || AGENT === 'Codex') && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* The line under the question of a write or edit request of a program that speaks ACP (OpenCode's, Antigravity's:
+     CAPS acpRequests) and of a Codex change request for one file, as Claude Code's card has it (paintOcFileLine). */
+  const OCFILE = (CAPS.has('acpRequests') || AGENT === 'Codex') && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The width of the names in an MCP call's input (HD.nameWidth), measured the first time one is listed. */
   let nameWidth = null;
   /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
@@ -9353,9 +9353,10 @@
             entry.lit = lit;
             paintLit(entry);
           });
-        } else if (AGENT === 'OpenCode') {
-          /* OpenCode's card lights the answer the focus moves to and keeps it lit once the focus leaves, as Claude
-             Code's panel does: the one Enter gives (answerFirst) and the focus goes back to (focusBack). */
+        } else if (CAPS.has('acpRequests')) {
+          /* The card of a request of a program that speaks ACP (OpenCode's, Antigravity's) lights the answer the focus
+             moves to and keeps it lit once the focus leaves, as Claude Code's panel does: the one Enter gives
+             (answerFirst) and the focus goes back to (focusBack). */
           entry.actions.dataset.lit = '';
           entry.actions.addEventListener('focusin', (e) => {
             const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
@@ -12522,11 +12523,10 @@
   /* The runs' lines as placeFocusLines last worked them out, by key (P.focusLines). */
   let focusLinesNow = new Map();
   const FV = window.FocusView || null;
-  /* The pages whose Focus view folds a turn's thinking with its calls, as the Claude Code panel does: one row for every
-     step between two rows it keeps, named and timed once for them all (media/focus-folds.js). The others fold the
-     runs of calls alone, a thought with words in a row of its own. */
-  const FOLD_PAGES = new Set(['Claude Code', 'OpenCode']);
-  const FF = FOLD_PAGES.has(AGENT) && window.FocusFolds ? window.FocusFolds : null;
+  /* A page of the panel look folds a turn's thinking with its calls in Focus view, as the Claude Code panel does: one row
+     for every step between two rows it keeps, named and timed once for them all (media/focus-folds.js). A Codex page
+     folds the runs of calls alone, a thought with words in a row of its own. */
+  const FF = LOOK === 'panel' && window.FocusFolds ? window.FocusFolds : null;
   /* On a Codex page Focus view's lines say what their calls did as Codex's panel does (codex-timeline.js focusWords). */
   const CX_WORDS = LOOK === 'codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null;
   /* On a Claude Code page, the rows of the subagents that run, which go under the runs' rows (paintFocusAgents): a
@@ -14123,10 +14123,13 @@
     + 'codex exec runs, claude -p workers and claude --bg sessions. They keep the conversation\'s dot green. A card\'s hover text is its whole command line.'
     : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
     + 'background subagents and claude --bg sessions, and commands that left Claude Code. A card\'s hover text is its command line, up to its first 500 characters.'
+    : AGENT === 'Antigravity' ? 'Work this conversation started that is still running after its turn, such as commands that left Antigravity. '
+    + 'A card\'s hover text is its command line, up to its first 500 characters.'
     : 'Work this conversation started that is still running after its turn: commands OpenCode moved to the '
     + 'background, commands that left OpenCode, and opencode runs. A card\'s hover text is its command line, up to its first 500 characters.';
   const STOP_TIP = 'Sends SIGTERM to it and to what it started, then SIGKILL to any still running 3 seconds later.';
-  const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : AGENT === 'OpenCode' ? 'Asks OpenCode to stop it.' : 'Asks Codex to stop it.';
+  const ENGINE_STOP_TIP = AGENT === 'Claude Code' ? 'Asks Claude Code to stop it.' : AGENT === 'OpenCode' ? 'Asks OpenCode to stop it.'
+    : AGENT === 'Antigravity' ? 'Asks Antigravity to stop it.' : 'Asks Codex to stop it.';
   const NO_STOP = {
     subagent: 'OpenCode cannot stop one subagent on its own; stopping the turn stops its subagents.',
     proc: 'Stopping it needs /proc, to check that the process is this conversation\'s, and this system has none.',
@@ -14134,6 +14137,7 @@
   };
   const CODEX_NO_STOP = { pid: 'This Codex cannot stop it from here.' };
   const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
+  const ANTIGRAVITY_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'Antigravity did not say which process runs it.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
   /* The sections a Claude Code conversation's map adds. */
   const TASKS_NOTE = 'Commands, Monitors and other tasks Claude Code runs in the background for this conversation. A card\'s hover text is its whole title.';
@@ -14289,7 +14293,8 @@
     b.type = 'button';
     b.dataset.key = e.key;
     if (label !== 'Stop') b.dataset.busy = 'Stopping…';
-    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : AGENT === 'Claude Code' ? { ...NO_STOP, ...CLAUDE_NO_STOP } : NO_STOP;
+    const words = AGENT === 'Codex' ? { ...NO_STOP, ...CODEX_NO_STOP } : AGENT === 'Claude Code' ? { ...NO_STOP, ...CLAUDE_NO_STOP }
+      : AGENT === 'Antigravity' ? { ...NO_STOP, ...ANTIGRAVITY_NO_STOP } : NO_STOP;
     const why = e.stop ? '' : e.kind === 'subagent' ? words.subagent : e.pid ? words.proc : words.pid;
     if (why) {
       b.setAttribute('aria-disabled', 'true');
@@ -15765,10 +15770,10 @@
   function answerFirst(entry) {
     /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; with its box for
        other words lit, Enter on the card gives nothing, as the panel's card has no answer of its own for that.
-       OpenCode's gives the one it has lit too. */
+       The card of an ACP program's request (OpenCode's, Antigravity's) gives the one it has lit too. */
     if (RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey && entry.lit === RC.REASON) return false;
     const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide)
-      : AGENT === 'OpenCode' && !entry.approvalCard ? (entry.decide || []).find((b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : null;
+      : CAPS.has('acpRequests') && !entry.approvalCard ? (entry.decide || []).find((b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : null;
     if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
     if (!first) return false;
@@ -17594,9 +17599,9 @@
     attachBtn.hidden = CX ? !caps.images : !C.addMenu(takes()).length;
     /* Whether what "+" attaches includes images, which shows only in its menu. */
     attachBtn.dataset.images = caps.images ? 'true' : 'false';
-    /* An OpenCode page has / and its hint only while OpenCode offers commands of its own; the page's own commands
-       still come with a typed /. */
-    const anyCommand = AGENT === 'OpenCode' ? commands.length > 0 : slashCommands('').length > 0;
+    /* The page of a program whose commands are ACP's (OpenCode's, Antigravity's: CAPS acpCommands) has / and its hint
+       only while the agent offers commands of its own; the page's own commands still come with a typed /. */
+    const anyCommand = CAPS.has('acpCommands') ? commands.length > 0 : slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = running();
@@ -18265,9 +18270,10 @@
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
     before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } })
-    /* An OpenCode page's, which its /help opens: the same dialog over its menu's Slash Commands section, OpenCode's
-       commands among them, listing the commands alone, since OpenCode has no Claude Code skills to ask the host for. */
-    : AGENT === 'OpenCode' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
+    /* The page's of a program whose commands are ACP's (OpenCode's, Antigravity's: CAPS acpCommands), which its /help
+       opens: the same dialog over its menu's Slash Commands section, the agent's commands among them, listing the
+       commands alone, since the agent has no Claude Code skills to ask the host for. */
+    : CAPS.has('acpCommands') && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
       commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
       before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); }, skills: false }) : null;
   /* The menu's row is picked with the mouse on mousedown: the click that follows lands beside the menu, so a box that
@@ -18345,12 +18351,13 @@
       list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
         run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
     }
-    /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
-       standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
-       commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
-       OpenCode conversation's effort option; /help the Slash commands dialog (SD), as a Claude Code page's /help does,
-       and where the page has none the menu a slash in the box opens. */
-    if (AGENT === 'OpenCode') {
+    /* The /effort, /bookmarks, /mention and /help of the page of a program whose commands are ACP's (OpenCode's,
+       Antigravity's: CAPS acpCommands), as a Claude Code page has them above, none of them standing in for a command of
+       the agent's own: one it lists by the same name (its own or one of the user's commands) hides the page's
+       (composer.js slashItems). /effort opens the model menu at its efforts, which set the conversation's effort
+       option; /help the Slash commands dialog (SD), as a Claude Code page's /help does, and where the page has none the
+       menu a slash in the box opens. */
+    if (CAPS.has('acpCommands')) {
       if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
         own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
           run: () => openAfterPick(() => {
@@ -18401,10 +18408,10 @@
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
   /* `afterSlash`: the words were typed after a slash, in the box or in the menu's field. */
-  const slashCommands = (query, box = '', afterSlash = false) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box, afterSlash });
+  const slashCommands = (query, box = '', afterSlash = false) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, look: LOOK, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box, afterSlash });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
-  const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
+  const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT, look: LOOK })
     .filter((c) => c.section === 'Slash Commands' && !(c.page && c.name === 'help'));
 
   /* A row's name with the letters typed so far in bold, as the Claude Code panel shows its matches: where they stand
@@ -19365,8 +19372,9 @@
     if (act === 'accept') {
       e.preventDefault();
       if (menu.kind === 'slash' && e.key === 'Enter') {
-        /* Taking an agent's command only puts it in the box in an OpenCode conversation (accept). */
-        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: AGENT === 'OpenCode', around: !!menu.around });
+        /* Taking an agent's command only puts it in the box where its commands are ACP's, which take what is typed
+           after them (CAPS acpCommands: an OpenCode or Antigravity conversation; accept). */
+        const how = C.slashEnter({ items: menu.items, index: menu.index, query: menu.token.query, fills: CAPS.has('acpCommands'), around: !!menu.around });
         if (how.stay) return;
         if (how.send) { closeMenu(); submit(); return; }
         accept(how.pick);

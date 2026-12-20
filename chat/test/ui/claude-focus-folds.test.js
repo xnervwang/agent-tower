@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Focus view on a Claude Code page folds a turn's thinking with its calls, as the Claude Code panel does
- * (media/focus-folds.js, media/chat.js FOLD_PAGES): the turn of the stand-in claude program that the window step
+ * (media/focus-folds.js, media/chat.js FF): the turn of the stand-in claude program that the window step
  * claude-focus-steps plays, thirteen steps between your message and the reply (four thoughts with words, five commands
  * of which one fails, three reads and a code search), goes through Claude Code's engine (src/engines/claude/mapper.js)
  * and the view model as the page gets it, and comes out as one fold with one row: no thought in a row of its own, the
@@ -61,8 +61,7 @@ async function items() {
 }
 
 test("a Claude Code page takes the folds in; a Codex page does not", () => {
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[[^\]]*'Claude Code'[^\]]*\]\);/);
-  assert.doesNotMatch(PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/)[0], /Codex/, 'a Codex page keeps its runs of calls');
+  assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/, 'a page of the panel look, as a Claude Code page is; a Codex page keeps its runs of calls');
 });
 
 test('thirteen steps between your message and the reply are one fold, its thoughts in it, said in one row', async () => {

@@ -259,8 +259,8 @@ test('the page loads the folds after focus-view.js and before chat.js, their she
   assert.ok(at('focus-folds.css') > at('chat.css'), 'focus-folds.css after chat.css');
 });
 
-test("chat.js takes the folds in on the pages FOLD_PAGES names, and on the others keeps its runs of calls", () => {
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[[^\]]*\]\);\n\s*const FF = FOLD_PAGES\.has\(AGENT\) && window\.FocusFolds \? window\.FocusFolds : null;/);
+test("chat.js takes the folds in on the pages of the panel look, and on a Codex page keeps its runs of calls", () => {
+  assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/);
   assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;/, 'every thought folds away there');
   assert.match(PAGE, /FF \? FF\.lines\(items, out, \{ busy: !!head && head\.status !== 'idle', thoughtMs: foldThoughtMs \}\) : P\.focusLines\(items, out\)/, 'one fold for every step between two kept rows');
   assert.match(PAGE, /\(e\.item\.kind === 'reasoning' && \(!!FF \|\| !P\.thoughtSaid\(e\.item\)\)\)/, 'a thought is hidden from its first drawing there');

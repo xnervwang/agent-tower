@@ -124,3 +124,33 @@ test('Antigravity\'s words for its program quitting while a turn runs are told a
   assert.deepEqual(vm.exitOf({ message: 'OpenCode stopped' }, 'opencode'), { by: '', details: 'OpenCode stopped' }, 'OpenCode keeps its own');
   assert.equal(vm.exitOf({ message: 'Antigravity exited (SIGKILL)' }, 'opencode'), null, 'and only its own');
 });
+
+test("an Antigravity page's command menu is laid out as the Claude Code panel's, its instructions named for its GEMINI.md and its export for Markdown", () => {
+  const C = require('../../media/composer.js');
+  const own = [{ name: 'instructions', description: "Open this folder's GEMINI.md, made empty if there is none", icon: 'book' },
+    { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true }];
+  const rows = C.slashItems([{ name: 'review', description: 'Review the changes' }], own, '', { agentName: 'Antigravity', look: 'panel' });
+  const row = (name) => rows.find((r) => r.name === name);
+  assert.deepEqual([row('instructions').section, row('instructions').label, row('instructions').note], ['Customize', 'Instructions', 'GEMINI.md files']);
+  assert.deepEqual([row('export').section, row('export').label, row('export').note], ['Session', 'Export session', 'Save as Markdown']);
+  assert.ok(C.slashItems([], own, 'gemini', { agentName: 'Antigravity', look: 'panel' }).some((r) => r.name === 'instructions'), 'found by the words of its own description');
+  assert.equal(row('review').section, 'Slash Commands', "the agent's own commands under Slash Commands");
+  assert.ok(C.slashItems([], own, '', { agentName: 'Antigravity' }).every((r) => !r.section), 'laid out so for a page of the panel look alone');
+});
+
+/* What chat.js still does on an OpenCode page alone, which an Antigravity page does not take, by a piece of each line
+   that branches so: OpenCode's own part and its modules (its plan's question, Recent models), Review changes, its
+   export, its rewind list and Esc twice for it, its models named by their ids with Choose a model and Reload the model
+   list, its modes, the info box's Copy all, the messages a stop gives back to the box, OpenCode Agent Plus's words for a
+   copied reply, and its own words for what the engine stops. */
+const OPENCODE_ALONE = ['const OCK = ', 'const OP = ', 'const RM = ', 'const OCC = ', 'window.SessionExport', 'const REW = ', "'Asks OpenCode to stop it.'", '? id : P.modelLabel(id)',
+  'if (rows.length && ', "'Choose a model'", "'Reload the model list'", 'applyMode()', 'perm.shown && ', "e.key === 'Escape' && !composing", 'const listRewindsOnEsc = ',
+  'const mine = ', "act.title = 'Copied'", "sayToReader('Copied to clipboard')", '? 1500 : 2000'];
+
+test('the branches on an OpenCode page left in chat.js are those an Antigravity page is not to take; it takes the others by its look and abilities', () => {
+  const PAGE = require('./page-text').script();
+  const left = PAGE.split('\n').filter((l) => /AGENT [!=]== 'OpenCode'/.test(l) && !/^\s*(\/\*|\*)/.test(l));
+  assert.deepEqual(left.filter((l) => !OPENCODE_ALONE.some((s) => l.includes(s))), [], 'each line left is one of those');
+  assert.deepEqual(OPENCODE_ALONE.filter((s) => !left.some((l) => l.includes(s))), [], 'and each of those is still there');
+  assert.doesNotMatch(PAGE, /AGENT === 'Antigravity' && window\./, 'no module is made for an Antigravity page by its name');
+});

@@ -229,9 +229,9 @@ test('an OpenCode page makes its own list, reading its messages as a Claude Code
     'loaded after the marks it draws, before claude-extras.js and chat.js');
 });
 
-/* The block of the page's OpenCode commands (pageCommands). */
+/* The block of the page's commands of an ACP program's page, an OpenCode one's among them (pageCommands). */
 const BLOCK = (() => {
-  const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
+  const i = PAGE.indexOf("    if (CAPS.has('acpCommands')) {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
   return i < 0 ? '' : PAGE.slice(i, PAGE.indexOf('\n    }\n', i));
 })();
 

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What the chat page (media/chat.js) does on a page of the panel look, a Claude Code or an OpenCode page
+ * What the chat page (media/chat.js) does on a page of the panel look, a Claude Code, OpenCode or Antigravity page
  * (data-look="panel"), that a Codex page does not, and what it does on a Claude Code page alone. Its pure functions are
  * for the tests (require) and for chat.js's logic module. create(S) is for the page: chat.js calls it once on such a
  * page with the names of its own that S gives, and it gives back `names`, the modules chat.js reads by those names
@@ -365,6 +365,18 @@
   function toolNotes(entry, item) {
     if (window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });
   }
+  /* The question of an open request to write or edit a file in the Claude Code panel's new look, set in `lines`: "Allow
+     write to <file>?" or "Make this edit to <file>?", its file named once, from the request's kind and path; any other
+     request keeps its words. It is the panel look's, for a page whose own part does not word a request (an Antigravity
+     page's): a Claude Code page asks with its own askLines and an OpenCode page with its part's. It gives
+     { searchAsk, mcpAsk } as those do, both null (fill). */
+  function fileAskLines(lines, req) {
+    if (/^(write|edit)$/.test(String(req.kind || '')) && req.path) {
+      const name = P.pathParts(req.path).name;
+      Object.assign(lines, { label: req.kind === 'write' ? 'Allow write to' : 'Make this edit to', tool: `${name}?`, file: name });
+    }
+    return { searchAsk: null, mcpAsk: null };
+  }
   /* The question of an open request's card in the Claude Code panel's new look, set in `lines`; it gives what it found
      the request to be, { searchAsk, mcpAsk }, each null when it is not one (fill). */
   function askLines(lines, req, commands) {
@@ -450,6 +462,7 @@
   /* The panel look's hooks, which both of its pages have, and a Claude Code page's, which that page alone has. */
   const LOOK_HOOKS = {
     artifactLineIn,
+    askLines: fileAskLines,
     backgroundStopped,
     blockActions,
     declinedReason,

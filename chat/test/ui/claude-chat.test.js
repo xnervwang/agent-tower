@@ -36,7 +36,7 @@ const NAMES = ['AAL', 'AP', 'CALLHEAD', 'CAS', 'CD', 'CE', 'CEW', 'CESC', 'CFD',
   'NL', 'PERCH', 'PL', 'RC', 'RL', 'RN', 'RR', 'RW', 'RX', 'SC', 'SCT', 'SP', 'SPROG', 'SR', 'SRM', 'TN', 'VR', 'WF', 'WO',
   'WS'].sort();
 /* The hooks of the panel look, on both of its pages, and those of a Claude Code page alone. */
-const LOOK_HOOKS = ['artifactLineIn', 'backgroundStopped', 'blockActions', 'declinedReason', 'failedOut', 'fieldsBoxEnd',
+const LOOK_HOOKS = ['artifactLineIn', 'askLines', 'backgroundStopped', 'blockActions', 'declinedReason', 'failedOut', 'fieldsBoxEnd',
   'headerFocus', 'markTip', 'nameCardChange', 'nameRowChange', 'outLines', 'outWarnings', 'problemsRow', 'textFigures',
   'timeSpans', 'wholeRowLine'];
 const CLAUDE_HOOKS = ['agentGoesOn', 'alwaysWords', 'answerPlaces', 'answerUntitled', 'answeredCardGoes', 'askDeclined', 'askLines',
@@ -164,7 +164,7 @@ test("claudeImageFile is claude-chat.js's, which the logic module asks for on a 
 });
 
 test('the panel look\'s hooks are on both of its pages, a Claude Code page\'s own on that page alone', () => {
-  assert.deepEqual(fns(made('Claude Code')), [...LOOK_HOOKS, ...CLAUDE_HOOKS].sort());
+  assert.deepEqual(fns(made('Claude Code')), [...new Set([...LOOK_HOOKS, ...CLAUDE_HOOKS])].sort(), "a Claude Code page's askLines its own, in place of the look's");
   assert.deepEqual(fns(made('OpenCode')), LOOK_HOOKS);
   assert.equal(hooksOf('Codex')('markTip'), null, 'a Codex page has no part to ask');
 });
@@ -364,6 +364,22 @@ test('a call\'s row\'s hooks do what their branches did, on the pages those were
   assert.equal(cc.firedPrompt({ item: { wakeup: true } }), true);
   assert.equal(cc.firedPrompt({ item: {} }), false);
   assert.equal(cc.firedPrompt({}), false);
+});
+
+test('the panel look asks a file\'s write or edit in the panel\'s words, on a page whose own part words no request (an Antigravity page)', () => {
+  const { askLines } = made('Antigravity');
+  for (const [kind, label] of [['write', 'Allow write to'], ['edit', 'Make this edit to']]) {
+    const lines = { label: 'Allow', tool: 'write_to_file', what: 'notes/a.txt' };
+    assert.deepEqual(askLines(lines, { kind, tool: 'write_to_file', path: '/w/notes/a.txt' }), { searchAsk: null, mcpAsk: null });
+    assert.deepEqual([lines.label, lines.tool, lines.file], [label, 'a.txt?', 'a.txt'], kind);
+  }
+  const command = { label: 'Allow', tool: 'run_command', what: 'ls' };
+  askLines(command, { kind: 'command', tool: 'run_command', command: 'ls' });
+  assert.deepEqual(command, { label: 'Allow', tool: 'run_command', what: 'ls' }, 'a command keeps its words');
+  const nowhere = { label: 'Allow', tool: 'write_to_file' };
+  askLines(nowhere, { kind: 'write', tool: 'write_to_file' });
+  assert.deepEqual(nowhere, { label: 'Allow', tool: 'write_to_file' }, 'and so does a write that names no file');
+  assert.notEqual(made('Claude Code').askLines, askLines, "a Claude Code page asks with its own");
 });
 
 test('a request card\'s hooks do what their branches did on a Claude Code page', () => {

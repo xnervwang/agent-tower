@@ -197,7 +197,7 @@ test('claude-box-cap.css, claude-view-under.css and claude-file-named.css apply 
 test('chat.js holds a Codex page\'s change box in its card and draws the card\'s file line', () => {
   assert.match(PAGE, /\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/, 'the box is held in its card on every page');
   assert.doesNotMatch(PAGE, /LOOK === 'panel' && window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint/);
-  assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
+  assert.match(PAGE, /const OCFILE = \(CAPS\.has\('acpRequests'\) \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
   assert.match(PAGE, /const cxFileAsks = hook\('fileLineAsks'\);\n\s*if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| \(cxFileAsks \? cxFileAsks\(\) : false\)\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/,
     'NEW_LOOK is off on a Codex page, yet its card gets the file line');
   /* A Claude Code page uses its own painter (RC.fileCard). */

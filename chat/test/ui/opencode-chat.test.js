@@ -97,10 +97,9 @@ test('its hooks are an OpenCode page\'s alone, and on an OpenCode page hook() gi
   const look = fns(CC.create({ AGENT: 'OpenCode', LOOK: 'panel', window: {}, P }));
   const claude = fns(CC.create({ AGENT: 'Claude Code', LOOK: 'panel', window: {}, P }));
   const codex = fns(CX.create({ AGENT: 'Codex', LOOK: 'codex', P }));
-  for (const n of HOOKS) {
-    assert.ok(!look.includes(n), `the panel look's part has no ${n} of its own on an OpenCode page`);
-    assert.ok(!codex.includes(n), `a Codex page has no ${n}`);
-  }
+  for (const n of HOOKS) assert.ok(!codex.includes(n), `a Codex page has no ${n}`);
+  assert.ok(!look.includes('replyCopy'), "the panel look's part has no replyCopy of its own on an OpenCode page");
+  assert.ok(look.includes('askLines'), "the panel look's part has an askLines, which this part's comes before on an OpenCode page");
   assert.ok(!claude.includes('replyCopy') && claude.includes('askLines'), 'a Claude Code page asks with its own askLines');
   const hook = pageHook({ AGENT: 'OpenCode' });
   assert.equal(hook('replyCopy')(), 'Copy the reply');
