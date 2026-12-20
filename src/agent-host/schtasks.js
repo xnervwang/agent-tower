@@ -32,8 +32,8 @@
  *
  * The action, and so the window it may show: Windows PowerShell is a console program, and a console program a task
  * starts for the signed-in user gets a console window. Of the ways around it, -WindowStyle Hidden alone shows the
- * window before PowerShell hides it, and does not hide it at all where Windows Terminal is the default terminal, as it
- * is on Windows 11 (microsoft/terminal#12464); wscript.exe with a script is due to stop working when VBScript is off by
+ * window before PowerShell hides it, and does not hide it at all where Windows Terminal is the default terminal, which
+ * Windows 11 lets it be (microsoft/terminal#12464); wscript.exe with a script is due to stop working when VBScript is off by
  * default, around 2027; S4U ("whether the user is signed in or not") needs the batch logon right. conhost.exe
  * --headless is the console host in the mode every pseudoconsole runs it in (CreatePseudoConsole, which Windows
  * Terminal and VS Code's terminal use), so it shows no window and hands nothing to Windows Terminal; it is not a
