@@ -2853,7 +2853,7 @@
         }
       };
       /* In the narrow box IDE context shows its words where Codex's composer footer would: its footer keeps on one line
-         the parts it has (attach, the approval mode, Plan or Goal, the model, IDE context and send) and shows IDE
+         the parts it has (attach, the approval mode, Plan or Goal, the model, IDE context and send or stop) and shows IDE
          context's words by the room left after them (FooterLabel fit), so the words show where those parts, IDE context
          with its words, fit on one line of the row's width with the row's gaps and ROW_KEEP between its two groups
          (footerWordsFit). The narrow box has them on two lines (composer-fit.js), but each part is taken at its own
@@ -2864,7 +2864,9 @@
          room here. */
       const footerFits = () => {
         if (!shownEl(ideBtn) || !shownEl(wordsOf.ide())) return true;
-        const parts = ['#attach', '.cx-mode', '#planToggle', ':scope > .goal-chip', '.model-pill', '#ideCtx', '.send-group']
+        /* The approval mode and the send (or stop) button each, not the send group that holds them: it holds the mode
+           too, which would count twice. */
+        const parts = ['#attach', '.cx-mode', '#planToggle', ':scope > .goal-chip', '.model-pill', '#ideCtx', '#send', '#stop']
           .map((q) => row.querySelector(q)).filter((e) => shownEl(e)).map((e) => e.getBoundingClientRect().width + cutBy(e));
         const s = getComputedStyle(row);
         return footerWordsFit(parts, row.clientWidth - px(s.paddingLeft) - px(s.paddingRight), px(s.columnGap), ROW_KEEP, GRAIN);

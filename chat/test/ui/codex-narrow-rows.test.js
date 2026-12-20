@@ -156,14 +156,16 @@ test('IDE context keeps its words where the parts of Codex\'s footer fit on one 
   const C = require('../../media/codex-chrome.js');
   assert.equal(typeof C.footerWordsFit, 'function');
   /* The parts as a Codex page in a sidebar draws them: attach, the approval mode as its icon, "5.5 Medium", IDE context
-     with its words, send; the row 2px between its parts. Pages 299, 339 and 399px wide give the row 256, 296 and 356px. */
-  const parts = [26, 28, 72, 107, 28];
+     with its words, send (the send button itself: the send group around it and the mode stretches over the buttons'
+     line); the row 2px between its parts. Pages 299, 339 and 399px wide give the row 255, 295 and 355px. */
+  const parts = [26, 30, 77, 107, 26];
   const fit = (room) => C.footerWordsFit(parts, room, 2, C.ROW_KEEP);
-  assert.equal(fit(256), false, '299px page: Codex shows IDE context as an icon alone there');
-  assert.equal(fit(296), true, '339px page: Codex shows its words there');
-  assert.equal(fit(356), true, '399px page');
-  assert.equal(C.footerWordsFit([26, 0, 72, 107, 28], 256, 2, C.ROW_KEEP), true, 'a part not shown takes no room, nor a gap');
-  assert.equal(C.footerWordsFit(parts, 277, 2, 8, 0), true, 'exactly the room fits');
-  assert.equal(C.footerWordsFit(parts, 276, 2, 8, 0), false, 'one pixel short does not fit');
-  assert.equal(C.footerWordsFit(parts, 276, 2, 8, 1), true, 'unless within the grain given');
+  assert.equal(fit(255), false, '299px page: Codex shows IDE context as an icon alone there');
+  assert.equal(fit(295), true, '339px page: Codex shows its words there');
+  assert.equal(fit(355), true, '399px page');
+  assert.equal(C.footerWordsFit([26, 0, 77, 107, 26], 250, 2, C.ROW_KEEP), true, 'a part not shown takes no room, nor a gap: without the mode it fits in 250px');
+  assert.equal(C.footerWordsFit([26, 0, 77, 107, 26], 249, 2, C.ROW_KEEP), false);
+  assert.equal(C.footerWordsFit(parts, 282, 2, 8, 0), true, 'exactly the room fits');
+  assert.equal(C.footerWordsFit(parts, 281, 2, 8, 0), false, 'one pixel short does not fit');
+  assert.equal(C.footerWordsFit(parts, 281, 2, 8, 1), true, 'unless within the grain given');
 });
