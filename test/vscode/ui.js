@@ -4229,7 +4229,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }
       await offBoth();
       const shut = await until(() => sl.evaluate(() => !document.querySelector('.sl-ctx-sub') && !!document.querySelector('.sl-ctx')), 3000, 100);
-      check(!!shut, `moving the pointer off both ${label} and its submenu closes the submenu and leaves the menu open`);
+      /* The menu also closes when the window loses the focus (session-list-page.js, on the window's blur), as when
+         another window opens on the same screen; what is open and which has the focus tell that apart. */
+      check(!!shut, `moving the pointer off both ${label} and its submenu closes the submenu and leaves the menu open`, shut ? null : {
+        list: await sl.evaluate(() => ({ submenu: !!document.querySelector('.sl-ctx-sub'), menu: !!document.querySelector('.sl-ctx'), focused: document.hasFocus() })).catch((e) => String(e.message)),
+        window: await page.evaluate(() => document.hasFocus()).catch((e) => String(e.message)) });
       await slClose();
     }
     await menuOn(SLT.quiet);
