@@ -389,6 +389,10 @@ function writeSettings(user, extra) {
        (src/host/codex-settings-panel.js codexContextMeter): the steps read the row under the box with its ring.
        cx-scope looks at a Codex page with neither setting set. */
     'agentTower.chat.contextMeter': true,
+    /* No day's Agent Tower tip in place of the line under an empty page's wordmark (chat/media/tower-tips.js): the
+       steps that read that line read the host's words or the Claude Code panel's tips. The tip's own steps turn it on
+       (lib/tower-tips.js). */
+    'agentTower.chat.dailyTip': false,
     ...(ZOOM.level ? { 'window.zoomLevel': ZOOM.level } : {}),
     ...extra,
   }, null, 2));

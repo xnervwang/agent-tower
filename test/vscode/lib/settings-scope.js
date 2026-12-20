@@ -90,6 +90,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.model',
   'agentTower.chat.autosave',
   'agentTower.chat.hideOnboarding',
+  'agentTower.chat.dailyTip',
   'agentTower.chat.respectGitIgnore',
   'agentTower.chat.useCtrlEnterToSend',
   'agentTower.chat.ctrlJInsertsNewline',

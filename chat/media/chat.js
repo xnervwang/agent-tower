@@ -3880,7 +3880,24 @@
   /* After the first message sent from a Claude Code page, the line under its wordmark is one of the panel's tips. */
   const TIPS = AGENT === 'Claude Code' ? window.ClaudeEmptyTips || null : null;
   const tipStore = (() => { try { return window.localStorage; } catch (_) { return null; } })();
-  if (TIPS) TIPS.paint({ doc: document, store: tipStore, agent: AGENT, mac: /^Mac/.test(navigator.platform || '') });
+  /* The day's Agent Tower tip (tower-tips.js) takes the line's place on every agent's page while agentTower.chat.dailyTip
+     is on, once a message has been sent from an Agent Tower page (the host's record, a Claude Code page's own, or a
+     folder whose latest conversations Recent sessions lists); until then the page keeps the line it has, and with the
+     setting off a Claude Code page has the panel's tips again. The host says what it knows in the page's HTML
+     (body[data-tip]) and again with the message box's settings ('composer'). */
+  const TOWER = window.TowerTips || null;
+  let towerTip = TOWER ? TOWER.infoOf(document.body.dataset.tip) : null;
+  let recentListed = false;
+  const tipMac = /^Mac/.test(navigator.platform || '');
+  function paintTip() {
+    const p = document.querySelector('#welcome .welcome-words > p');
+    if (TOWER && towerTip && p) {
+      const sent = towerTip.sent || recentListed || (TIPS ? TIPS.hasSent(tipStore) : false);
+      if (TOWER.paint({ p, doc: document, info: { ...towerTip, sent }, now: new Date(), mac: tipMac, open: (href) => api.postMessage({ type: 'openLink', href }) })) return;
+    }
+    if (TIPS) TIPS.paint({ doc: document, store: tipStore, agent: AGENT, mac: tipMac });
+  }
+  paintTip();
   const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
   const ASKS_CAP = AGENT === 'Claude Code' ? window.ClaudeCommandCap || null : null;
   function paintWelcome() {
@@ -13554,6 +13571,8 @@
     box.replaceChildren();
     box.hidden = !rows.length;
     if (box.parentElement) box.parentElement.classList.toggle('has-recent', rows.length > 0);
+    /* A folder with conversations has been used: the day's tip stays over its latest conversations. */
+    if (rows.length && !recentListed) { recentListed = true; if (towerTip && towerTip.on) paintTip(); }
     if (!rows.length) return;
     box.append(el('div', 'recent-head', 'Recent sessions'));
     const marks = $('agentMarks');
@@ -20511,6 +20530,8 @@
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);
       if (learn()) learn().paint();
+      /* The tip's settings changed: drawn again, the Claude Code panel's tip picked again only then. */
+      if (TOWER && m.tip) { const next = TOWER.infoOf(m.tip); const changed = JSON.stringify(next) !== JSON.stringify(towerTip); towerTip = next; if (changed) paintTip(); }
       paintThreshold();
       placeholder();
       renderAttachments();

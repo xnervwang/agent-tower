@@ -1,0 +1,84 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The extension's side of the day's Agent Tower tip (media/tower-tips.js): what the chat pages and the chat sidebar's
+ * home page are told about it, in their HTML (data-tip) and again with the message box's settings when one of the
+ * settings below changes.
+ *
+ *   create({ vscode, memo, version })   { info(), noteSent(), affects(e) }
+ *     info()       { on, lang, docs, skip, sent }: whether agentTower.chat.dailyTip is on, the language of VS Code's
+ *                  display, the address of this version's handbook, the ids of the tips whose feature is off, and
+ *                  whether a message has been sent from an Agent Tower chat page on this machine
+ *     noteSent()   records that a message has been sent, in the extension's global state (`memo`)
+ *     affects(e)   whether the configuration change `e` changes info()
+ *   docsOf(version)     the handbook's folder in the public repository at the tag of `version`
+ *   skipOf(vscode)      the ids of the tips whose feature is off (NEEDS)
+ *
+ * A feature that is off by default, scheduled tasks, keeps its tip until the user turns it off by hand: the tip is how
+ * one learns it is there.
+ */
+const tokenMode = require('../../../src/token-mode');
+const TT = require('../../media/tower-tips');
+
+const SETTING = 'agentTower.chat.dailyTip';
+const SENT_KEY = 'agentTower.chat.messageSent';
+const REPO = 'https://github.com/xnervwang/agent-tower';
+
+const read = (vscode, key, fallback) => {
+  const i = key.lastIndexOf('.');
+  try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), fallback); } catch (_) { return fallback; }
+};
+/* Whether the user has set `key` to false in any of their settings, as against leaving its default. */
+const turnedOff = (vscode, key) => {
+  const i = key.lastIndexOf('.');
+  let s = null;
+  try { s = vscode.workspace.getConfiguration(key.slice(0, i)).inspect(key.slice(i + 1)); } catch (_) { s = null; }
+  return !!s && [s.globalValue, s.workspaceValue, s.workspaceFolderValue].includes(false);
+};
+
+/* Each feature a tip needs (tower-tips.js `needs`), with the settings that turn it on. */
+const NEEDS = Object.freeze({
+  workPlan: (v) => tokenMode.effective(v, 'agentTower.chat.workPlan') === true,
+  conversationBrief: (v) => tokenMode.effective(v, 'agentTower.chat.conversationBrief') === true,
+  resources: (v) => tokenMode.effective(v, 'agentTower.chat.resources') === true,
+  conversationsView: (v) => read(v, 'agentTower.conversationsView', true) !== false,
+  planBar: (v) => read(v, 'agentTower.chat.planBar', true) !== false,
+  scheduledTasks: (v) => !turnedOff(v, 'agentTower.chat.scheduledTasks') && read(v, 'agentTower.chat.runInBackground', true) !== false,
+  runInBackground: (v) => read(v, 'agentTower.chat.runInBackground', true) !== false,
+  reopenShortcut: (v) => read(v, 'agentTower.chat.reopenClosedSessionShortcut', true) !== false,
+  conversationNavigation: (v) => read(v, 'agentTower.chat.conversationNavigation', true) !== false,
+  replyImages: (v) => read(v, 'agentTower.chat.replyImages', true) !== false,
+});
+/* The settings info() reads, for affects(). */
+const KEYS = Object.freeze([SETTING, tokenMode.SETTING, 'agentTower.chat.workPlan', 'agentTower.chat.conversationBrief', 'agentTower.chat.resources',
+  'agentTower.conversationsView', 'agentTower.chat.planBar', 'agentTower.chat.scheduledTasks', 'agentTower.chat.runInBackground',
+  'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.conversationNavigation', 'agentTower.chat.replyImages']);
+
+function skipOf(vscode) {
+  const off = new Set(Object.keys(NEEDS).filter((k) => { try { return !NEEDS[k](vscode); } catch (_) { return false; } }));
+  return TT.TIPS.filter((t) => t.needs.some((n) => off.has(n))).map((t) => t.id);
+}
+const docsOf = (version) => `${REPO}/blob/${/^\d+\.\d+\.\d+$/.test(String(version || '')) ? `v${version}` : 'main'}/docs/`;
+
+function create({ vscode, memo = null, version = '' } = {}) {
+  let sent = false;
+  try { sent = !!memo && memo.get(SENT_KEY) === true; } catch (_) { sent = false; }
+  return {
+    info() {
+      let lang = 'en';
+      try { lang = TT.langOf(vscode.env && vscode.env.language); } catch (_) { lang = 'en'; }
+      return { on: read(vscode, SETTING, true) !== false, lang, docs: docsOf(version), skip: skipOf(vscode), sent };
+    },
+    noteSent() {
+      if (sent) return;
+      sent = true;
+      try { if (memo) Promise.resolve(memo.update(SENT_KEY, true)).catch(() => {}); } catch (_) { /* kept for this session only */ }
+    },
+    affects: (e) => !!e && KEYS.some((k) => { try { return e.affectsConfiguration(k); } catch (_) { return false; } }),
+  };
+}
+
+module.exports = { SETTING, SENT_KEY, NEEDS, KEYS, create, docsOf, skipOf };

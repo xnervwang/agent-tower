@@ -763,6 +763,11 @@ function acpCapsOf(engine) {
   return { acpRequests: acp, acpCommands: acp };
 }
 
+/* What the host says of the day's Agent Tower tip (chat/src/host/tower-tip.js info()), or null without one. */
+function towerTipOf(towerTip) {
+  try { return towerTip && typeof towerTip.info === 'function' ? towerTip.info() || null : null; } catch (_) { return null; }
+}
+
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
@@ -1045,6 +1050,9 @@ class ChatPanel {
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
     this.visibleModels = typeof opts.visibleModels === 'function' ? opts.visibleModels : null;
     this.composer = typeof opts.composer === 'function' ? opts.composer : null;
+    /* The day's Agent Tower tip on the empty page (chat/src/host/tower-tip.js): `towerTip.info()` is what the page is
+       told, in its HTML and with the message box's settings; `towerTip.noteSent()` is called when a message goes. */
+    this.towerTip = opts.towerTip && typeof opts.towerTip.info === 'function' ? opts.towerTip : null;
     this.permissionMode = opts.permissionMode && typeof opts.permissionMode.get === 'function' ? opts.permissionMode : null;
     this.forkFrom = typeof opts.forkFrom === 'function' ? opts.forkFrom : null;
     this.detached = typeof opts.detached === 'function' ? opts.detached : null;
@@ -1341,6 +1349,8 @@ class ChatPanel {
     let splashTitle = '';
     try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
     if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
+    /* The day's tip goes in the page's HTML, so that its first frame has it in place of the line under the wordmark. */
+    const tipInfo = towerTipOf(this.towerTip);
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1353,7 +1363,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2289,7 +2299,8 @@ ${files.scripts}
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     /* With the timing of the keys typed into the box (media/key-times.js). */
-    this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
+    const tip = towerTipOf(this.towerTip);
+    this.post({ type: 'composer', ...(tip ? { tip } : {}), ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
       typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
@@ -3323,6 +3334,7 @@ ${files.scripts}
           break;
         }
         const extra = this.extraOf(msg);
+        if (this.towerTip && typeof this.towerTip.noteSent === 'function') { try { this.towerTip.noteSent(); } catch (_) { /* the tip's record only */ } }
         /* The key that does the other one of the follow-up behaviour (agentTower.chat.codex.followUpQueueMode) for this
            message while a turn runs. */
         if (msg.reverse === true && this.state.status !== 'idle' && this.takesQueue()) extra.followUp = this.followUpMode() === 'steer' ? 'queue' : 'steer';

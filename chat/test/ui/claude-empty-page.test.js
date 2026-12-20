@@ -167,6 +167,8 @@ function pageOf(agent) {
     AGENT: agent, KIT: { age: (t, n) => `${Math.floor((n - t) / 60e3)}m` }, hostNow: () => state.now, stamp: (ms) => `stamp ${ms}`,
     $: (id) => ({ recent, welcome }[id] || null), el: (tag, cls, text) => { const e = new Box(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     api: { postMessage() {} }, window: { RecentAges: ages }, document: { hasFocus: () => true, get activeElement() { return state.active; } },
+    /* The day's tip, drawn again once the list has rows (tower-tips.test.js). */
+    recentListed: false, paintTip() {},
   };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintRecent = paintRecent;`, sandbox);
   return { paint: sandbox.paintRecent, recent, c, state };

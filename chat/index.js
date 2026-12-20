@@ -1434,6 +1434,7 @@ function start(context, log, gate, channel, core) {
       /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
       connectProvider: conv.engine === 'opencode' ? () => connectProvider() : undefined,
       composer: composerSettings,
+      towerTip,
       permissionMode: {
         get: () => autoEdit.get(entry.id),
         set: (on) => autoEdit.set(entry.id, on),
@@ -1615,6 +1616,14 @@ function start(context, log, gate, channel, core) {
   const composerSettings = () => ({ ...require('./src/host/typing-delay').settingsOf(cfg()), ctrlEnter: cfg().get('useCtrlEnterToSend') === true, ctrlJ: cfg().get('ctrlJInsertsNewline') !== false, escapeStops: cfg().get('escapeStops') !== false,
     contextThreshold: Math.max(0, Math.min(100, Number(cfg().get('contextUsageThreshold')) || 0)), attachFile: cfg().get('attachOpenFile') !== false,
     attachSelection: cfg().get('attachSelection') !== false, replyStreaming: cfg().get('replyStreaming'), hideOnboarding: cfg().get('hideOnboarding') === true });
+  /* The day's Agent Tower tip on the empty pages (src/host/tower-tip.js), which goes to the pages with the box's
+     settings when a setting it reads changes. */
+  let extensionVersion = '';
+  try { extensionVersion = String(require(path.join(context.extensionPath, 'package.json')).version || ''); } catch (_) { extensionVersion = ''; }
+  const towerTip = require('./src/host/tower-tip').create({ vscode, memo: context.globalState, version: extensionVersion });
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (towerTip.affects(e)) for (const c of chats) if (!c.disposed) c.settingsChanged();
+  }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'replyStreaming', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
   }));
@@ -3240,10 +3249,13 @@ function start(context, log, gate, channel, core) {
     standby: sidebarStandby,
     /* The home page's Sketch editor loads its files from the chat pages' folder, as their pages do. */
     chatUri: context.extensionUri,
+    /* The day's Agent Tower tip over the home page's message box, as on a chat page's empty page. */
+    towerTip,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'codex.composerEnterBehavior'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) sidebar.boxKeysChanged();
+    if (towerTip.affects(e)) sidebar.tipChanged();
   }));
   /* Codex's commands, keys and settings around its panel, and the link over TODO comments (src/host/codex-cmds.js). The
      link of Claude Code or OpenCode shows while its program is there as New Conversation's auto finds it
