@@ -12034,7 +12034,7 @@ body.vscode-high-contrast[data-look="codex"] {
   --cx-on-accent: var(--vscode-button-foreground);
   --cx-accent-hover: var(--vscode-button-hoverBackground);
 }
-body[data-agent="Codex"]:not(.vscode-high-contrast) {
+body[data-look="codex"]:not(.vscode-high-contrast) {
   --vscode-focusBorder: var(--cx-accent);
   --vscode-button-background: var(--cx-accent-fill);
   --vscode-button-foreground: var(--cx-on-accent);

@@ -18,10 +18,8 @@ const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).sort();
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const count = (text, part) => text.split(part).length - 1;
 
-/* What is still on data-agent="Codex", with why. chat.css's rule that points the theme's colours at a Codex page's green
-   starts where the sidebar's home page ends the part of chat.css it embeds (src/host/chat-sidebar.js ACCENT_END, which
-   names that rule's first line): it moves to data-look with that end. */
-const KEPT = [{ file: 'chat.css', text: '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {\n', count: 1, host: path.join('src', 'host', 'chat-sidebar.js') }];
+/* What is still on data-agent="Codex", with why: { file, text, count, host }, the host's file naming that text. */
+const KEPT = [];
 
 test('no style sheet tells a Claude Code or OpenCode page by its not being Codex\'s', () => {
   const found = SHEETS.filter((f) => count(read(f), ':not([data-agent="Codex"])') > 0).map((f) => `${f}: ${count(read(f), ':not([data-agent="Codex"])')}`);

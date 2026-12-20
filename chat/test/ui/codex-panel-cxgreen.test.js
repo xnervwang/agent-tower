@@ -35,8 +35,7 @@ const valueIn = (rules, selector, prop) => {
   for (const [sel, body] of rules) if (sel === selector && declOf(body, prop) !== undefined) v = declOf(body, prop);
   return v;
 };
-/* The rule that points the theme's colours at the green is still on data-agent (page-look-selectors.test.js KEPT). */
-const codexOnly = (sel) => sel.split(',').every((s) => /\[data-(?:look="codex"|agent="Codex")\]/.test(s.replace(/:not\([^)]*\)/g, '')));
+const codexOnly = (sel) => sel.split(',').every((s) => /\[data-look="codex"\]/.test(s.replace(/:not\([^)]*\)/g, '')));
 
 const CHAT = rulesOf(read('chat.css'));
 const TOKENS = ['--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent', '--cx-accent-hover'];
@@ -70,7 +69,7 @@ test('the words on the green can be read: at least 4.5 to 1 against the fill in 
 });
 
 test('outside a high contrast theme a Codex page points the theme’s focus, button and progress colours at the tokens', () => {
-  const sel = 'body[data-agent="Codex"]:not(.vscode-high-contrast)';
+  const sel = 'body[data-look="codex"]:not(.vscode-high-contrast)';
   assert.equal(valueIn(CHAT, sel, '--vscode-focusBorder'), 'var(--cx-accent)');
   assert.equal(valueIn(CHAT, sel, '--vscode-button-background'), 'var(--cx-accent-fill)');
   assert.equal(valueIn(CHAT, sel, '--vscode-button-foreground'), 'var(--cx-on-accent)');

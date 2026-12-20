@@ -101,7 +101,7 @@ test('Goal\'s cross in the home toolbar is the round one Codex\'s home page draw
 test('Codex\'s sign-in page over the home page uses the same green as in a tab', () => {
   const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const start = CHAT.indexOf("/* ---------- a Codex page's accent: the green of the extension's icon ---------- */");
-  const end = CHAT.indexOf('\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {', start);
+  const end = CHAT.indexOf('\nbody[data-look="codex"]:not(.vscode-high-contrast) {', start);
   assert.ok(start >= 0 && end > start, 'chat.css has the tokens under that heading, before the rule that sets the theme\'s colours to them');
   const tokens = CHAT.slice(start, end);
   for (const sel of ['body[data-look="codex"]', 'body.vscode-light[data-look="codex"]', 'body.vscode-high-contrast[data-look="codex"]']) {
@@ -122,7 +122,7 @@ test('on Codex\'s home page the send button, the dialogs\' main buttons and the 
   /* Only on Codex's home page are the theme's button colours set to the green tokens: on the send button, the Share
      feedback dialog and the prompt to reconnect an MCP server, as on a Codex conversation's page (chat.css). */
   const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  const PAGE = CHAT.slice(CHAT.indexOf('\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {'));
+  const PAGE = CHAT.slice(CHAT.indexOf('\nbody[data-look="codex"]:not(.vscode-high-contrast) {'));
   const page = PAGE.slice(0, PAGE.indexOf('}') + 1);
   const green = rule('body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts)');
   for (const [name, token] of [['--vscode-button-background', '--cx-accent-fill'], ['--vscode-button-foreground', '--cx-on-accent'], ['--vscode-button-hoverBackground', '--cx-accent-hover']]) {

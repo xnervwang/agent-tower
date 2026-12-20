@@ -149,7 +149,7 @@ test('a Codex page\'s request card has the tokens the answers are drawn with', (
   /* The ink, fills and accent come from the page (chat.css), the main button's on a Codex page in Codex's colours. */
   const chat = read('chat.css');
   for (const t of ['--at-ink-read', '--at-fill-hover', '--at-accent', '--at-hairline-strong', '--at-main-button-fill']) assert.ok(new RegExp(`${t}\\s*:`).test(chat), t);
-  assert.ok(rules(chat).some((r) => r.sels.includes('body[data-agent="Codex"]:not(.vscode-high-contrast)') && decl(r.body, '--at-main-button-fill')));
+  assert.ok(rules(chat).some((r) => r.sels.includes('body[data-look="codex"]:not(.vscode-high-contrast)') && decl(r.body, '--at-main-button-fill')));
 });
 
 test('a Codex card that opens a link keeps its own answers, side by side', () => {
