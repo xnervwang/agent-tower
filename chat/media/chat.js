@@ -2362,6 +2362,43 @@
     });
   }
 
+  /* The chips of a message waiting in the queue, as the message it becomes shows them beside its words
+     (cardsBesideWords), as Claude Code's own page draws a held prompt with the chips of its message: `q` a row of
+     head().held or head().queued. A picture without a data: URL or a file of its own (the page's own copy of the
+     message, or one the agent gives by name alone) takes the copies the page kept of the pictures it sent with those
+     words: of `kept` ([{ text, urls }], oldest first), the first with as many pictures, which leaves `kept`, so that
+     each copy goes to one row. */
+  function queuedCards(q, kept) {
+    const list = q && Array.isArray(q.attachments) ? q.attachments.filter((a) => a && typeof a.kind === 'string') : [];
+    const pics = list.filter((a) => a.kind === 'image');
+    let urls = null;
+    if (pics.some((a) => !a.url && !a.path) && Array.isArray(kept)) {
+      const words = String(q.sent != null ? q.sent : q.text || '').trim();
+      const same = (t) => t === words || (!!t && !!words && (words.startsWith(t) || t.startsWith(words)));
+      const i = kept.findIndex((k) => k && Array.isArray(k.urls) && k.urls.length === pics.length && same(String(k.text || '')));
+      if (i >= 0) urls = kept.splice(i, 1)[0].urls;
+    }
+    let n = 0;
+    const filled = urls ? list.map((a) => (a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) : list;
+    return cardsBesideWords(filled, q && q.supervisor ? '' : String((q && q.text) || ''));
+  }
+  /* The words of a message in Codex's queue that has none of its own (`list` its attachments), as Codex's own page names
+     one: its long paste by its start, or Pasted text, and how many more pastes there are; else how many selections it
+     has; else how many pictures; else its files by name. */
+  function codexQueueWords(list) {
+    const all = Array.isArray(list) ? list.filter((a) => a && typeof a.kind === 'string') : [];
+    const count = (kind) => all.filter((a) => a.kind === kind).length;
+    const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const pastes = all.filter((a) => a.kind === 'paste');
+    if (pastes.length) {
+      const first = String(pastes[0].name || '').trim() || 'Pasted text';
+      return pastes.length > 1 ? `${first} (+${many(pastes.length - 1, 'more pasted text attachment')})` : first;
+    }
+    if (count('selection')) return many(count('selection'), 'selection');
+    if (count('image')) return many(count('image'), 'image');
+    return all.map((a) => String(a.name || '')).filter(Boolean).join(', ');
+  }
+
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
      preview: `name`, the file's name, except that a pasted picture's name (image.png, image or image <n>) or no name
      gives Image, or Image <at + 1> where the image is one of `count` that went together. */
@@ -2998,7 +3035,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -12801,6 +12838,27 @@
      the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
      with Resume, over them. */
   let agentQueueNow = null;
+  /* The pictures of a message in Codex's queue, small before its words as Codex's own page draws them: from the data:
+     URL Codex gives, or read from the file Codex was given, as a sent picture's card reads it (attachmentEl). Null for
+     a message with none to draw. */
+  function codexQueuedThumbs(list) {
+    const pics = (Array.isArray(list) ? list : []).filter((a) => a && a.kind === 'image').map((a) => P.attachmentCard(a)).filter((c) => c.dataUrl || c.thumb);
+    if (!pics.length) return null;
+    const box = el('span', 'queued-thumbs');
+    for (const c of pics) {
+      const img = el('img', 'att-img');
+      img.alt = 'Image attachment';
+      img.draggable = false;
+      if (c.dataUrl) img.src = c.dataUrl;
+      else {
+        img.dataset.src = c.thumb;
+        askImage(c.thumb, true);
+        drawAttImage(img);
+      }
+      box.append(img);
+    }
+    return box;
+  }
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
     const rows = [];
@@ -12820,8 +12878,11 @@
       const { meta, time } = metaRow();
       time.textContent = it.at ? stamp(it.at) : '';
       const clip = el('div', 'fold-clip');
-      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-      clip.append(meta, el('div', 'bubble', words));
+      const bubble = el('div', 'bubble');
+      const thumbs = codexQueuedThumbs(it.attachments);
+      if (thumbs) bubble.append(thumbs);
+      bubble.append(it.text || P.codexQueueWords(it.attachments));
+      clip.append(meta, bubble);
       box.append(clip);
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
@@ -12966,16 +13027,70 @@
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
-      const key = JSON.stringify(agentQueueNow);
+      /* A picture's data: URL counts by its length and its end, so that a head does not turn megabytes into a string. */
+      const key = JSON.stringify(agentQueueNow, (k, v) => (k === 'url' && typeof v === 'string' && v.length > 256 ? `${v.length}:${v.slice(-64)}` : v));
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
     queuedNow = h.queued || [];
+    queuedDrawing = { pictures: sentPictures.slice(), cards: new Map() };
     const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];
+    queuedCardsKept = queuedDrawing.cards;
+    queuedDrawing = null;
     /* Queued is said once, under the last of the messages queued together. */
     rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });
     queuedEl.replaceChildren(...(h.sendWait && (h.held || []).length ? [sendWaitLine(h.sendWait)] : []), ...rows);
     keepQueuedLast();
+  }
+  /* The pictures a head names by their key (src/ui/chat-panel.js pageHead), as the host sent them, the last
+     PAGE_PICTURES_MAX of them: a queued message's large picture comes once, not with every head. */
+  const PAGE_PICTURES_MAX = 64;
+  const pagePictures = new Map();
+  function keepPictures(list) {
+    for (const [key, url] of Object.entries(list && typeof list === 'object' ? list : {})) {
+      if (typeof url !== 'string') continue;
+      pagePictures.delete(key);
+      pagePictures.set(key, url);
+    }
+    while (pagePictures.size > PAGE_PICTURES_MAX) pagePictures.delete(pagePictures.keys().next().value);
+  }
+  /* Head `h` with each picture it names by its key back in its place, on the queued rows (held, queued) and in Codex's
+     queue; one the page does not have draws as an image's icon. The head as it came where it names none. */
+  function withPictures(h) {
+    if (!h || typeof h !== 'object') return h;
+    const named = (list) => Array.isArray(list) && list.some((a) => a && typeof a.picture === 'string');
+    const put = (a) => {
+      if (!a || typeof a.picture !== 'string') return a;
+      const out = { ...a };
+      delete out.picture;
+      if (pagePictures.has(a.picture)) out.url = pagePictures.get(a.picture);
+      return out;
+    };
+    const rows = (list) => (Array.isArray(list) && list.some((r) => r && named(r.attachments)) ? list.map((r) => (r && named(r.attachments) ? { ...r, attachments: r.attachments.map(put) } : r)) : list);
+    const held = rows(h.held);
+    const queued = rows(h.queued);
+    const items = h.agentQueue ? rows(h.agentQueue.items) : null;
+    if (held === h.held && queued === h.queued && (!h.agentQueue || items === h.agentQueue.items)) return h;
+    return { ...h, held, queued, ...(h.agentQueue ? { agentQueue: { ...h.agentQueue, items } } : {}) };
+  }
+  /* While paintQueued draws the queue: the copies of the pictures the page sent that no row has taken in this drawing
+     (queuedCards), and the cards drawn, by key (queuedCardEl). queuedCardsKept holds the last drawing's, which the next
+     takes its cards from, so that a head drawing the queue again does not decode its pictures again. */
+  let queuedDrawing = null;
+  let queuedCardsKept = new Map();
+  /* The card of attachment `a` on a queued row (attachmentEl): the one the last drawing drew for the same attachment, or
+     a new one. */
+  function queuedCardEl(a) {
+    const text = typeof a.text === 'string' ? `${a.text.length}:${a.text.slice(0, 64)}:${a.text.slice(-64)}` : '';
+    const key = [a.kind, a.name, a.path || '', a.startLine || 0, a.endLine || 0, a.opened === true, a.url ? `${a.url.length}:${a.url.slice(-64)}` : '', text].join('\n');
+    const kept = queuedCardsKept.get(key);
+    const card = kept && kept.length ? kept.shift() : attachmentEl(a);
+    if (queuedDrawing) {
+      const drawn = queuedDrawing.cards.get(key) || [];
+      drawn.push(card);
+      queuedDrawing.cards.set(key, drawn);
+    }
+    return card;
   }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
      the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
@@ -13002,7 +13117,17 @@
       row.append(mark, meta, box);
       return row;
     }
-    clip.append(meta, el('div', 'bubble', C.queuedText(q)));
+    /* What went with it, as the message it becomes shows it (fill, 'user'): its chips above its time and its words, in
+       its box, as Claude Code's own page draws a held prompt; a message of nothing but those has no words in their
+       place. */
+    const cards = P.queuedCards(q, queuedDrawing ? queuedDrawing.pictures : sentPictures.slice());
+    clip.append(meta, el('div', 'bubble', cards.length && !String(q.text || '').trim() ? '' : C.queuedText(q)));
+    if (cards.length) {
+      const att = el('div', 'user-att');
+      att.append(...cards.map(queuedCardEl));
+      box.append(att);
+      row.dataset.chips = '';
+    }
     box.append(clip);
     row.append(box);
     /* The supervisor named in small words under the box, as under its messages in the log. */
@@ -13049,6 +13174,7 @@
   }
 
   function applyHead(h) {
+    h = withPictures(h);
     head = h;
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
@@ -19369,6 +19495,7 @@
   window.addEventListener('message', (e) => gate.put(e.data || {}));
   function takeMessage(m) {
     if (typeof m.now === 'number') skew = m.now - Date.now();
+    if (m.type === 'pictures') { keepPictures(m.pictures); return; }
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }

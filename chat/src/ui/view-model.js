@@ -17,8 +17,9 @@
  *   { type: 'ui.agent', engine }  the conversation's agent ('opencode', the default, 'claude' or 'codex'), which names
  *                     it in the line on a turn it started by itself
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
- *   { type: 'ui.queued', text, images?, documents?, selections? }   a message sent while a turn runs (the counts say what went with
- *                     one without text); it leaves the queue when its userMessage arrives, or when the user stops the
+ *   { type: 'ui.queued', text, images?, documents?, selections?, attachments? }   a message sent while a turn runs (the counts
+ *                     say what went with one without text, `attachments` what went with it as sentAttachments() names
+ *                     it); it leaves the queue when its userMessage arrives, or when the user stops the
  *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP). A Codex conversation keeps none:
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
@@ -1596,6 +1597,27 @@ function attachmentsOf(list) {
       ...(a.opened === true ? { opened: true } : {}),
       /* Kept as `text` for the card to open, where the engine gives it (src/engines/contract.js Attachment). */
       ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
+}
+
+/* What goes with a message the page sends, as its queued row names it until the agent gives the message back
+   (ui.queued `attachments`), from the `extra` the conversation is sent (src/ui/chat-panel.js extraOf), an array of
+   images or { images, documents, files }: the editor's file or lines that went by themselves first, then the pictures,
+   the documents and the files and lines the user added, the order of a held message's chips in Claude Code's panel.
+   Each by its kind, its name and where it is, with none of its data: the page draws a picture from the copy it kept
+   as it sent it, and the head goes to the page with every update. */
+function sentAttachments(extra) {
+  const ex = Array.isArray(extra) ? { images: extra } : extra && typeof extra === 'object' ? extra : {};
+  const files = (Array.isArray(ex.files) ? ex.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
+  const fileOf = (f) => {
+    const lines = typeof f.text === 'string' && lineOf(f.startLine) ? { startLine: lineOf(f.startLine), endLine: Math.max(lineOf(f.startLine), lineOf(f.endLine)) } : {};
+    return { kind: typeof f.text === 'string' ? 'selection' : 'file', name: String(f.name || f.path.split(/[\\/]/).pop()), path: f.path, ...lines, ...(f.opened === true ? { opened: true } : {}) };
+  };
+  return attachmentsOf([
+    ...files.filter((f) => f.opened === true).map(fileOf),
+    ...(Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i === 'object').map((i) => ({ kind: 'image', name: String(i.name || 'image') })),
+    ...(Array.isArray(ex.documents) ? ex.documents : []).filter((d) => d && typeof d === 'object').map((d) => ({ kind: 'document', name: String(d.name || 'Document') })),
+    ...files.filter((f) => f.opened !== true).map(fileOf),
+  ]);
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
@@ -3413,7 +3435,7 @@ function reduce(s, ev, now) {
       const images = Math.max(0, Math.floor(Number(ev.images) || 0));
       const selections = Math.max(0, Math.floor(Number(ev.selections) || 0));
       const documents = Math.max(0, Math.floor(Number(ev.documents) || 0));
-      if (!text.trim() && !images && !selections && !documents) return s;
+      if (!text.trim() && !images && !selections && !documents && !attachmentsOf(ev.attachments).length) return s;
       const qseq = s.qseq + 1;
       const from = supervisorOf(text);
       const peer = from ? null : senderOf(text);
@@ -3424,6 +3446,8 @@ function reduce(s, ev, now) {
       if (images) q.images = images;
       if (documents) q.documents = documents;
       if (selections) q.selections = selections;
+      const attached = attachmentsOf(ev.attachments);
+      if (attached.length) q.attachments = attached;
       return { ...s, qseq, queued: [...s.queued, q] };
     }
 
@@ -3673,6 +3697,7 @@ const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
 module.exports = {
   WAKEUP_LINE,
+  sentAttachments,
   isQuietReply,
   initialState,
   reduce,
