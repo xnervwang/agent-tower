@@ -297,10 +297,14 @@ const wrap = (text) => `<system-update>\n${text}\n</system-update>`;
    `plan`, since a call names its own session. */
 const STATES = ['discussing', 'todo', 'doing', 'waiting', 'parked', 'done', 'dropped'];
 const WAITING_ON = ['user', 'build', 'someone', 'session', 'other'];
+/* The waiting_on value that takes who a row waits on off it. An enum with an empty value is refused by Gemini models,
+   which turn every request that declares such a tool into a 400, so the tools offer this word and hand plan-row.py the
+   empty --waiting-on it stands for. */
+const WAITING_ON_NONE = 'none';
 const BRIEF_WIDTH = { summary: 400, doing: 80, progress: 100, next: 60 };
 const COMMON = {
   note: { type: 'string', description: "Replace the row's note; an empty string removes it." },
-  waiting_on: { type: 'string', enum: [...WAITING_ON, ''], description: 'For a row in the waiting state: who or what it is waiting for (user, build, someone, session or other); an empty string removes it.' },
+  waiting_on: { type: 'string', enum: [...WAITING_ON, WAITING_ON_NONE], description: `For a row in the waiting state: who or what it is waiting for (user, build, someone, session or other); ${WAITING_ON_NONE} removes it.` },
   question: { type: 'string', description: 'With waiting_on user: the one question the user has to answer.' },
   awaits: { type: 'string', description: "The conversation or the row of this plan that a waiting row waits for. Give a conversation by its key (a Claude Code session id, codex:<thread id> or opencode:<session id>) and a row by its number; an empty string removes it. If waiting_on is left out, the tool sets it to session for a key and to other for a row number." },
   awaits_title: { type: 'string', description: 'The title of the conversation given in awaits, for when no Agent Tower window lists that conversation.' },
@@ -1140,7 +1144,9 @@ function opts(a, names) {
 /* What a plan tool call returns to the model: plan-row.py's own words, or why it could not run. */
 async function runTool(tool, sessionID, input) {
   if (!SESSION.test(String(sessionID || ''))) return `This conversation's id (${sessionID}) is not an OpenCode session id, so it has no work plan.`;
-  const args = [planPath(sessionID), ...tool.argv(input && typeof input === 'object' ? input : {})];
+  const given = input && typeof input === 'object' ? input : {};
+  /* waiting_on none is plan-row.py's empty --waiting-on, which takes who the row waits on off it (WAITING_ON_NONE). */
+  const args = [planPath(sessionID), ...tool.argv(given.waiting_on === WAITING_ON_NONE ? { ...given, waiting_on: '' } : given)];
   const r = await runScript('plan-row.py', args, '');
   if (r.missing) return r.missing;
   if (r.killed) return `The work plan command did not finish within ${PYTHON_TIMEOUT_MS / 1000} seconds, so the change may not have been made. Run it again.`;

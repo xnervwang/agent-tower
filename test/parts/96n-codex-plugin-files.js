@@ -84,4 +84,30 @@ module.exports = async ({ eq, note, tmp, root }) => {
     written && written.nodes.map((n) => [n.title, n.state])],
   [{ name: 'work_plan', version: '1.0.0' }, true, [['Port the parser', 'doing']]],
   'the plugin\'s MCP server is work_plan, offers the row, wake-up and title tools, and add_row writes the plan in the agent-work-plan-agent-tower data directory');
+
+  /* Its tools as a model given them through Codex may be Gemini, which refuses a request whose tools have parameters
+     that are not an object (a top-level anyOf or oneOf) or an enum value that is empty or not a string; taking who a
+     row waits on off it is said with waiting_on none. */
+  const enums = (schema, at, out = []) => {
+    if (!schema || typeof schema !== 'object') return out;
+    if (Array.isArray(schema.enum)) out.push({ at, values: schema.enum });
+    for (const [k, v] of Object.entries(schema)) if (k !== 'enum' && v && typeof v === 'object') enums(v, `${at}.${k}`, out);
+    return out;
+  };
+  eq([tools.filter((t) => !t.inputSchema || t.inputSchema.type !== 'object' || t.inputSchema.anyOf || t.inputSchema.oneOf).map((t) => t.name),
+    tools.flatMap((t) => enums(t.inputSchema, t.name)).filter((e) => e.values.some((v) => typeof v !== 'string' || v === '')),
+    ['set_row', 'add_row'].map((n) => ((tools.find((t) => t.name === n) || {}).inputSchema || { properties: {} }).properties.waiting_on.enum)],
+  [[], [], [['user', 'build', 'someone', 'session', 'other', 'none'], ['user', 'build', 'someone', 'session', 'other', 'none']]],
+  'its tools\' parameters are objects with no empty or non-string enum value, as Gemini\'s function calling takes, and waiting_on offers none');
+  const calls = [{ id: 1, method: 'initialize', params: {} },
+    { id: 2, method: 'tools/call', params: { name: 'add_row', arguments: { plan, state: 'waiting', title: 'Ship', waiting_on: 'build' } } },
+    { id: 3, method: 'tools/call', params: { name: 'set_row', arguments: { plan, row: '2', waiting_on: 'none' } } }];
+  const r2 = require('child_process').spawnSync(python, [path.join(root, ROOT, 'agent-work-plan', 'hooks', 'plan-mcp.py')], {
+    cwd: path.join(root, ROOT, 'agent-work-plan'), input: calls.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
+    env: { ...process.env, CODEX_HOME: home }, encoding: 'utf8', timeout: 60000 });
+  let after = null;
+  try { after = JSON.parse(fs.readFileSync(plan, 'utf8')); } catch (_) { /* not written */ }
+  const ship = after && after.nodes.find((n) => n.title === 'Ship');
+  eq([r2.status, ship && [ship.state, ship.waitingOn || null]], [0, ['waiting', null]],
+    'set_row with waiting_on none takes who the row waits on off it, the row keeping its state');
 };
