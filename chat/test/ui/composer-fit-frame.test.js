@@ -20,7 +20,8 @@
  * reports as "ResizeObserver loop completed with undelivered notifications". A change to the row's parts or the page's
  * looks while the row waits for that frame, as pick-room.js sets the mode picker's room in its own observer in the same
  * round, waits for that fitting too. The window steps narrow-row-frames and cx-jumps read the row on every frame, and
- * narrow-row-frames narrows the box alone and checks it is not fitted in its observer and the page reports no loop.
+ * narrow-row-frames narrows the box alone and checks the row is not fitted in the box's observer and the page reports
+ * no loop.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -119,7 +120,7 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
 test('a page width laid out before the row was fitted for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
   /* A page dragged in a side bar now and then has a new width laid out with no fitting for it on that frame, as when its
      resize event comes a frame late: the box's observer is then the first to hear of it, after the frame was laid out
-     with the old width's steps, and hears of the page's root with it. */
+     with the old width's fitting steps, and hears of the page's root with it. */
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const p = page(agent);
     p.composer.clientWidth = 266;
@@ -231,7 +232,8 @@ test('the … button\'s open menu stays open as the row is fitted again while it
 
 test('a width of the box that differs by less than a pixel, its clientWidth the same, is fitted on the next frame', () => {
   /* Where a CSS pixel is not a whole number of the screen's, as in a window zoomed out, the box can widen by a fraction
-     of a pixel after the row was fitted, and that fraction may be all the mode's words were short of when it was fitted. */
+     of a pixel after the row was fitted, and that fraction may be all the mode picker's words were short of when it
+     was fitted. */
   for (const agent of ['Claude Code', 'OpenCode']) {
     const p = page(agent);
     const fine = p.resizes.find((r) => r !== p.resizes[0] && r.targets.length === 1 && r.targets[0] === p.composer);
@@ -239,7 +241,7 @@ test('a width of the box that differs by less than a pixel, its clientWidth the 
     p.composer.getBoundingClientRect = () => ({ left: 0, right: 380.5, top: 0, bottom: 26, width: 380.5, height: 26 });
     p.composer.dataset.fit = 'probe';
     p.sized();
-    assert.equal(p.frames.length, 0, `${agent}: the box's width observer sees no new clientWidth`);
+    assert.equal(p.frames.length, 0, `${agent}: the observer the box shares with the page's root sees no new clientWidth`);
     fine.cb([{ target: p.composer }]);
     assert.equal(p.frames.length, 1, `${agent}: the exact width's observer asks for a frame`);
     p.run();

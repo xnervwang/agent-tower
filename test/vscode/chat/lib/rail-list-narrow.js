@@ -6,32 +6,33 @@
 /*
  * rail-list-narrow: the rail of a narrow Claude Code and OpenCode page while the list of your messages is open
  * (claude-row-look.css, media/rail-peek.js), for test/vscode/chat/run.js. Each page is a new conversation in the chat's
- * side bar, dragged until the page is WIDTHS pixels wide: all of them 400 or narrower, where the page keeps no room for
- * the rail while the list is closed. Each page gets a made-up conversation, sent as the extension sends one
- * (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run on to the end of their lines:
- * a message of yours, a reply, a shell call's row (its description, and its command and output in the box under it)
- * and a block of code, each mostly words of one letter.
+ * side bar, dragged until the page is each of the WIDTHS in turn: all of them 400 pixels or narrower, where the page
+ * keeps no room for the rail while the list is closed. Each page gets a made-up conversation, sent as the extension
+ * sends one (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run on to the end of
+ * their lines: a message of yours, a reply, a shell call's row (its description, and its command and output in the box
+ * under it) and a block of code, each mostly words of one letter.
  *
  * With the list closed and the pointer away from the rail:
  *   RN1 the rail is not drawn and takes no clicks, as on any page that narrow at rest.
- * Then with the list opened by the rail's handle, and each of those four brought into the rail's height in turn:
+ * Then with the list opened by the rail's handle, and each of those parts (the shell call's three separately) brought
+ * into the rail's height in turn:
  *   RN2 the rail is drawn and takes clicks while the list is open;
  *   RN3 none of the part's words runs past the log's column (the step notes how far its rightmost word in the rail's
  *       height ends from the column's end: a message of yours runs to its box's edge, so a rail over the column's end
- *       meets it);
+ *       meets the message);
  *   RN4 no word of the log overlaps the rail's buttons by more than half a pixel. A word is each run of characters
  *       but spaces in the log's text, measured by the boxes of its drawn letters (without the font's room above the
  *       tallest and under the deepest) and clipped by the boxes around it that clip what they hold, such as a block
  *       of code that scrolls sideways; words that are not drawn, including a screen reader's own, do not count.
  * Then with the list closed by a click in the log:
  *   RN5 the log's column is back where it was before the list opened, and the rail is not drawn again.
- * Each time the list opens from its handle or that click closes it, with the log's lines wrapping again at the other
- * width:
+ * Each time the list opens from its handle or that click closes it, with the log's lines wrapping again as its width
+ * changes:
  *   RN6 the row being read (the first row that reaches below the log's top) keeps its distance from the top, within
  *       a pixel. The step also notes how far the first line of your message and of the block of code moved.
  *
  * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
- * conversations, the stand-in's channel and the rail's setting.
+ * conversations, the stand-in claude program's channel and the rail's setting.
  */
 const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
@@ -186,7 +187,7 @@ function readRail(arg) {
     const left = b.left + e.clientLeft, top = b.top + e.clientTop;
     return { left, top, right: left + e.clientWidth, bottom: top + e.clientHeight };
   };
-  /* The boxes that clip `host`'s words, up to the log's own, or null where they are not drawn at all. */
+  /* The boxes that clip `host`'s words, up to the log's own, or null where the words are not drawn at all. */
   const clipsOf = (host) => {
     const out = [];
     for (let e = host; e; e = e.parentElement) {

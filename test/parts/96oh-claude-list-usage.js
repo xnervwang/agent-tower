@@ -7,8 +7,8 @@
  * Agent Tower's copy of the usage meter in Claude Code's session list: the Claude Code block of Account & usage has a
  * bar for each of the plan's 5-hour, weekly and Fable windows, like the bars at the foot of Claude Code 2.1.352's list,
  * graded against the program's warning share, and a bar near or at its limit shows while the section is folded.
- *   windows   the windows held for the editor (program-notes.js heldWindows()), merged as the panel merges each
- *             rate_limit_event's, and those of a get_usage answer (windowsOfUsage())
+ *   windows   the windows held for the editor (program-notes.js heldWindows()), merged as Claude Code's panel merges
+ *             each rate_limit_event's, and those of a get_usage answer (windowsOfUsage())
  *   bars      the meter's bars (account.js meterBars()): names, whole percents, reset times and levels
  *   account   the engine's accountInfo() gives them for the channel shown, from any of its conversations, whether or
  *             not one is in front; it gives none for a cloud provider, and none after a sign-in or sign-out
@@ -20,9 +20,9 @@
  *             section is folded, alone
  *   dialog    the Account and usage dialog lists the plan's windows as Claude Code 2.1.352's new look names them, from
  *             the same table as the meter (account.js LIMIT_NAMES, limitsOf()), graded by the program's warning share,
- *             which a rate_limit_event's windows carry along (program-notes.js withWindows()); the page says when each
- *             resets, with the day for all but the 5-hour window, and how long until then (claude-extras.js usageView(),
- *             timeLeft()); drawn over the list, a bar carries its level and the time left too
+ *             which a rate_limit_event's windows carry along (program-notes.js withWindows()); the chat page says when
+ *             each resets, with the day for all but the 5-hour window, and how long until then (claude-extras.js
+ *             usageView(), timeLeft()); drawn over the list, a bar carries its level and the time left too
  *   credits   under the bars the dialog lists the usage credits row of get_usage's `extra_usage` as that new look
  *             writes it, for the plans that get it (account.js creditsOf()): a bar of the share
  *             spent with "$12.34 / $50.00 spent", "Unlimited" or what was spent, and the words that no more can be
@@ -138,7 +138,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(a.accountInfo(ID).bars, [{ label: '5-hour limit', percent: 30, resetsAt: sec(2) * 1000, level: 'normal' }, { label: 'Weekly limit', percent: 12, resetsAt: sec(72) * 1000, level: 'normal' }],
       'account: a rate_limit_event\'s windows are the Claude Code block\'s bars');
     if (fired > before) ok('account: a rate_limit_event\'s windows fire a change, so that the block is drawn again'); else bad('account: a rate_limit_event\'s windows fire a change');
-    eq(a.accountInfo(ID).rows.map((r) => r.value), ['No figures yet'], 'account: they come before the conversation has figures');
+    eq(a.accountInfo(ID).rows.map((r) => r.value), ['No figures yet'], 'account: the bars come before the conversation has figures');
     const c2 = fakeConv({ id: ID2, channel: 'Work' });
     c2.info = claudeAi();
     a.track(c2);
@@ -168,7 +168,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(!!a.accountInfo(ID).conversation, true, 'account: and the bars come with the conversation\'s figures');
 
     a.accountChanged();
-    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a window signing the program in or out empties the meter');
+    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a sign-in or sign-out in any window empties the meter');
     u.emit(ev({ five_hour: { utilization: 0.5, resetsAt: sec(2) } }));
     const bedrock = fakeConv({ id: ID2, channel: 'Work' });
     bedrock.info = { account: { apiProvider: 'bedrock' }, pid: 0, models: [] };
@@ -221,9 +221,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const ca = CA.createClaudeAccount({ vscode, engines: () => listed, engine: () => own, openUsage: async () => true });
     const r = await Promise.resolve(ca.detailsView({ sessionId: ID }));
     eq([!!r && !!r.view, r && r.view && r.view.usage && r.view.usage.kind], [true, 'limits'],
-      'details: View details in the list gets the dialog\'s figures from the Claude Code engine itself, not from the sign-in engines it lists');
+      'details: View details in the list gets the dialog\'s figures from the Claude Code engine itself, not from the sign-in engines the list shows');
     const wiring = fs.readFileSync(path.join(root, 'chat', 'index.js'), 'utf8');
-    if (/createClaudeAccount\(\{ vscode, log, engines: \(\) => backend\.engines\(\), engine: \(\) => backend\.engine\('claude'\),/.test(wiring)) ok('details: the extension gives it the Claude Code engine itself');
+    if (/createClaudeAccount\(\{ vscode, log, engines: \(\) => backend\.engines\(\), engine: \(\) => backend\.engine\('claude'\),/.test(wiring)) ok('details: the extension gives createClaudeAccount() the Claude Code engine itself');
     else bad('details: chat/index.js gives createClaudeAccount() engine: () => backend.engine(\'claude\')');
   }
 
@@ -265,7 +265,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       { label: 'Weekly Sonnet limit', window: 'seven_day_sonnet', percent: 3, resetsAt: 0, level: 'normal' },
       { label: 'Opus limit', window: 'model_scoped', percent: 12, resetsAt: NOW + 50 * 3600e3, level: 'normal' },
       { label: 'Claude Code', window: 'limits', percent: 40, resetsAt: NOW + 30 * 3600e3, level: 'normal' },
-    ], 'dialog: the windows by the names of the panel\'s new look, a model\'s as "<model> limit", then a team\'s own limit by its surface\'s name, each with its key and graded against the program\'s warning share');
+    ], 'dialog: the windows by the names of the panel\'s new look, a model\'s as "<model> limit", then a team\'s own limit by its surface\'s name, each with its window key and graded against the program\'s warning share');
     eq(A.limitsOf({ five_hour: { utilization: 99.5, resets_at: iso(1) }, seven_day: { utilization: 100, resets_at: iso(9) } }, 'pro').map((l) => l.level), ['normal', 'full'],
       'dialog: with no warning share from the program, only a window at its limit is graded');
     eq(['pro', undefined, null, 'team', 'max'].map((p) => A.limitsOf({ seven_day_sonnet: { utilization: 3, resets_at: null } }, p).length), [0, 0, 1, 1, 1],
@@ -299,7 +299,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const bars = X.usageView({ signIn: { method: 'claudeAi' }, account: {}, limits: listed }, NOW).usage.bars || [];
     eq(bars.map((b) => [b.label, /^at /.test(b.reset) ? 'time' : / at /.test(b.reset) ? 'day' : b.reset, b.left, b.level]), [
       ['5-hour limit', 'time', '2h', 'high'], ['Weekly limit', 'day', '3d', 'full'], ['Weekly Sonnet limit', '', '', ''], ['Opus limit', 'day', '2d 2h', ''], ['Claude Code', 'day', '1d 6h', ''],
-    ], 'dialog: the page says when each window resets, with the day for every window but the 5-hour one (told apart by its key), and how long until then, and keeps a bar\'s level near or at its limit');
+    ], 'dialog: the page says when each window resets, with the day for every window but the 5-hour one (told apart by its window key), and how long until then, and keeps a bar\'s level near or at its limit');
 
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
@@ -333,7 +333,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       [row({ value: 'Unlimited' }), row({ value: '\u20ac12.50 spent' }), row({ value: '1 credit spent' }), '12.5 / 50 credits spent'],
       'credits: with no monthly limit, "Unlimited" on a Pro or Max plan and what was spent on a Team or Enterprise one, in credits when the answer counts in credits');
       eq([of({ ...cap, currency: 'JPY' }, 'max').notes[0].text, of({ ...cap, currency: 'chf' }, 'max').notes[0].text, of({ ...cap, currency: 'US$' }, 'max'), of({ ...cap, used_credits: '12' }, 'max')],
-        ['\u00a51,234 / \u00a55,000 spent', 'CHF 12.34 / CHF 50.00 spent', null, null], 'credits: a currency in whole units, one with no symbol of its own shown by its code, and none for an odd currency or amount');
+        ['\u00a51,234 / \u00a55,000 spent', 'CHF 12.34 / CHF 50.00 spent', null, null], 'credits: a currency in whole units, one with no symbol of its own shown by its code, and no row for an odd currency or amount');
       const hit = of({ is_enabled: false, spend_limit_reached: true, monthly_limit: 5000, used_credits: 5000 }, 'pro', { warning: 80 });
       eq([hit, of({ is_enabled: false, spend_limit_reached: true, monthly_limit: null }, 'max'), of({ is_enabled: false, disabled_reason: 'out_of_credits' }, 'pro'),
         of({ is_enabled: false, disabled_reason: 'org_spend_cap_reached', monthly_limit: 0 }, 'max')], [
@@ -369,7 +369,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const stop = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop'), sign = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before');
     eq([/color: var\(--at-ink-strong\);/.test(stop), /font-weight: 500;/.test(stop), /column-gap: 6px;/.test(stop), /flex-wrap: nowrap;/.test(stop),
       /background: var\(--cc-warning-mark\);/.test(sign), /mask: var\(--cc-sign-warning\) center \/ contain no-repeat;/.test(sign)], [true, true, true, true, true, true],
-    'credits: the note that no more can be spent is in the strong text colour and one weight heavier, after the panel\'s warning sign in the caution\'s colour, on one line beside it');
+    'credits: the note that no more can be spent is in the strong text colour and one weight heavier, after the panel\'s warning sign in the warning colour, on one line beside it');
 
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
@@ -392,7 +392,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       ], 'waiting: the meter\'s 5-hour and weekly windows, not its Fable one, to two decimal places, graded against the program\'s warning share');
       eq([A.knownLimitsOf({ five_hour: { utilization: 1, resetsAt: sec(-1) } }, NOW), A.knownLimitsOf({ seven_day: { utilization: 0.5, resetsAt: sec(5) } }, NOW), A.knownLimitsOf(null, NOW)],
         [[{ label: '5-hour limit', window: 'five_hour', percent: 0, resetsAt: 0, level: 'normal' }], [], []],
-        'waiting: a window already reset at 0% with no reset time, and none without a 5-hour window');
+        'waiting: a window already reset at 0% with no reset time, and no windows at all without a 5-hour window');
 
       const a = A.createAccount({ channels: () => [{ name: 'Work', program: '', args: [], env: {} }], env: {}, home: tmp('waiting-home'), managed: '', transcriptOf: () => '', now: () => NOW });
       const c = fakeConv({ channel: 'Work' });
@@ -553,7 +553,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         'opening: while the program is asked again, the host at once gives the dialog the account the engine already knows, to show while it waits');
       e.release();
       await tick();
-      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid'], [3, 'ready', 1, 'meter@example.invalid']], 'opening: the answer\'s figures follow, to take its place');
+      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid'], [3, 'ready', 1, 'meter@example.invalid']], 'opening: the answer\'s figures follow, to take the place of the loading view');
       h.x.dispose();
     }
     {
