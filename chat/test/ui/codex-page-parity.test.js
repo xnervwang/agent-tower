@@ -24,9 +24,9 @@ const rule = (selector) => {
 
 test("with agentTower.chat.userMessageEdge on, your messages have only the bar down their left edge and large corners on every agent's page, and a high contrast theme keeps the frame", () => {
   assert.match(rule('body .msg.user .user-box'), /border-top-width: 0;\s*border-right-width: 0;\s*border-bottom-width: 0;/, 'no top, right or bottom line on any agent\'s page');
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.user \.user-box \{[^}]*border-top-width: 0;/, 'not only on the other agents\' pages');
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.msg\.user \.user-box \{[^}]*border-top-width: 0;/, 'not only on the other agents\' pages');
   assert.match(CSS, /\n\.msg\.user \.user-box \{\n\s*border-radius: var\(--at-radius\);\n\s*padding: 6px 12px 6px 10px;/, 'the large corners of the Claude Code panel\'s new look, a Codex page\'s too');
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.user .user-box {'), 'not only on the other agents\' pages');
+  assert.ok(!CSS.includes('body[data-look="panel"] .msg.user .user-box {'), 'not only on the other agents\' pages');
   assert.match(rule('body.vscode-high-contrast .msg.user .user-box'), /border-width: 1px 1px 1px 3px;/);
 });
 
@@ -35,7 +35,7 @@ test("on a Codex page a notice's folded line keeps all its words, cut by the pag
   const long = 'x'.repeat(300);
   assert.equal(O.asideLine({ label: 'Agent Tower notice', line: long }), `Agent Tower notice: ${long}`, 'no "…" of the page\'s own after 200 characters');
   assert.equal(O.asideLine({ label: 'Hook feedback', text: long }), `Hook feedback: ${'x'.repeat(200)}…`, 'a line other pages fold to keeps its cut');
-  assert.match(rule('body[data-agent="Codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
+  assert.match(rule('body[data-look="codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
 });
 
 test("an opened notice replaces its one-line summary with the full text on every page; on a Codex page, clicking the text folds it again", () => {
@@ -49,14 +49,14 @@ test("on a Codex page a wake-up's badge heads the message, and looks and hovers 
   assert.match(PAGE, /entry\.wake\.title = zh \? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';/,
     'the same hover on every page');
   assert.ok(!PAGE.includes("entry.wake.removeAttribute('title')"), 'no page takes the hover off');
-  assert.ok(!CSS.includes('[data-agent="Codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
+  assert.ok(!CSS.includes('[data-look="codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
 });
 
 test("Show more and Show less draw no codicon arrow on any agent's page; every page, a Codex page included, has the Claude Code panel's caret in its place", () => {
   assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), thoughtCaret\('fold-caret'\)\);/,
     'the words, then the caret');
   assert.match(rule('.msg.user .fold-more .codicon, .msg.user .fold-less .codicon'), /display: none;/);
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
 });
 
 test("on a Codex page your messages have Copy message, its icon alone, which copies the message's words and says Copied, as Codex's own page has it", () => {

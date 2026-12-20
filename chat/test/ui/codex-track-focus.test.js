@@ -504,8 +504,8 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.equal(CH.questionCovers({ el: { hidden: true } }), false, 'its card hidden');
   assert.match(body, /bottom\.toggleAttribute\(CHR\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
   assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again when a card is folded or opened with its button');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
-  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
 });
 

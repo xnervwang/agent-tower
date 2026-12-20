@@ -18,7 +18,7 @@ const U = require('../../media/context-usage.js');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CU = fs.readFileSync(path.join(MEDIA, 'context-usage.css'), 'utf8');
 const EX = fs.readFileSync(path.join(MEDIA, 'claude-extras.css'), 'utf8');
-const SCOPE = 'body:not([data-agent="Codex"]) ';
+const SCOPE = 'body[data-look="panel"] ';
 
 /* The declarations of the rule whose selector is exactly `sel`, as a map of property to value. */
 function rule(css, sel) {
@@ -100,7 +100,7 @@ test('each model\'s counts are drawn in pieces that break between them, and an e
 });
 
 test('in a high contrast theme the bar and Free space\'s swatch are an edge with no ground', () => {
-  const r = rule(CU, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cu-track,\nbody.vscode-high-contrast:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])');
+  const r = rule(CU, 'body.vscode-high-contrast[data-look="panel"] .cu-track,\nbody.vscode-high-contrast[data-look="panel"] .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])');
   assert.equal(r['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
   assert.equal(r.background, 'none');
 });

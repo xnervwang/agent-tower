@@ -276,7 +276,7 @@ test('the answer the keys moved the focus to is ringed in the accent, one clicke
     assert.ok(at >= 0, `claude-look.css has ${sel}`);
     return LOOK.slice(at, LOOK.indexOf('}', at));
   };
-  const on = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
+  const on = 'body[data-look="panel"] .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
   assert.match(rule(`${on}:has(> input:not(.q-other):focus)`), /outline: 1px solid var\(--cc-quiet\);\n\s*outline-offset: -1px;/);
   assert.match(rule(`${on}:has(> input:not(.q-other):focus-visible)`), /outline-color: var\(--at-accent\);/);
 });

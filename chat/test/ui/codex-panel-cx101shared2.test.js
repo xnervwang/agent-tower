@@ -32,16 +32,16 @@ function rule(sel) {
 }
 
 test('a stopped turn says Interrupted at 12/13 of the chat\'s font size on a Codex page, with the dot centred on the Interrupted line', () => {
-  assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row'), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' });
-  assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row::before'), { top: 'calc(5px + 0.5lh - 3.5px)' });
-  assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row[data-steps="last"]::after'), { height: '0.5lh' });
+  assert.deepEqual(rule('body[data-look="codex"] .interrupted-row'), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' });
+  assert.deepEqual(rule('body[data-look="codex"] .interrupted-row::before'), { top: 'calc(5px + 0.5lh - 3.5px)' });
+  assert.deepEqual(rule('body[data-look="codex"] .interrupted-row[data-steps="last"]::after'), { height: '0.5lh' });
   /* The same as on a Claude Code page, and on an OpenCode page (claude-interrupted.css). */
   const cc = fs.readFileSync(path.join(MEDIA, 'claude-interrupted.css'), 'utf8');
-  assert.match(cc, /body:not\(\[data-agent="Codex"\]\) \.interrupted-row \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
+  assert.match(cc, /body\[data-look="panel"\] \.interrupted-row \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   assert.match(cc, /top: calc\(5px \+ 0\.5lh - 3\.5px\);/);
   /* In chat.css the Codex .interrupted-row rule comes after the shared hollow dot's rule; the shared rule keeps the
      dot's border for every page. */
-  assert.ok(CSS.indexOf('\nbody[data-agent="Codex"] .interrupted-row {') > CSS.indexOf('\nbody .interrupted-row::before {'));
+  assert.ok(CSS.indexOf('\nbody[data-look="codex"] .interrupted-row {') > CSS.indexOf('\nbody .interrupted-row::before {'));
 });
 
 test('a Codex page\'s patch row draws its change side by side only where the shared rule finds its box wide enough', () => {
@@ -59,9 +59,9 @@ test('a Codex page\'s patch row draws its change side by side only where the sha
 });
 
 test('your message on a Codex page has the shared fill and the strong ink, its time on its first line, and the shared fold', () => {
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)\)? \.msg\.user(?! \+ details)/, 'no rule in chat.css for your message leaves a Codex page out');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\]\)? \.msg\.user(?! \+ details)/, 'no rule in chat.css for your message leaves a Codex page out');
   assert.equal(rule('body .msg.user .user-box:where(*)').padding, '7px 11px 7px 8px', '7px over and under the words, 11px after them, 8px after the bar');
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\):not\(\[data-off~="timestamps"\]\) #log \.msg\.user/);
+  assert.doesNotMatch(CSS, /\[data-look="panel"\]:not\(\[data-off~="timestamps"\]\) #log \.msg\.user/);
   assert.ok(rule('body .msg.user, body #pinned')['--own-bg'], 'the fill on every agent\'s page');
   assert.equal(rule('body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text').color, 'var(--own-text, var(--at-ink-strong))');
   assert.equal(rule('body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before').width, '0');
@@ -69,11 +69,11 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.equal(rule('body .msg.user .fold-more'), null);
   const own = fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8');
   assert.match(own, /\nbody\[data-agent\] \.msg\.user \.fold-more \{\n\s*position: absolute;\n\s*right: -3px;\n\s*bottom: -4px;\n\s*margin: 0;\n\}/);
-  assert.doesNotMatch(own, /data-agent="Codex"\][^{]*\.fold-(more|less)/, 'no rule there excludes a Codex page');
+  assert.doesNotMatch(own, /data-look="(?:codex|panel)"\][^{]*\.fold-(more|less)/, 'no rule there excludes a Codex page');
   /* In a narrow log a Codex page's time stays at the start of the first line, as on the other pages. */
   const narrow = CSS.slice(CSS.indexOf('@container (max-width: 600px) {'), CSS.indexOf('@media (max-width: 665px)'));
   assert.ok(narrow.includes('.tl > .meta {'));
-  assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
+  assert.doesNotMatch(narrow, /data-look="codex"\] \.msg\.user \.meta/);
 });
 
 test('a Codex turn\'s change card goes in its last reply, after its words and before its actions, and has no dot of its own', () => {
@@ -84,7 +84,7 @@ test('a Codex turn\'s change card goes in its last reply, after its words and be
   assert.match(body, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the turn\'s last row elsewhere');
   /* The actions made later go after the card: replyActions appends them to the reply. */
   assert.match(JS, /\n {6}host\.el\.appendChild\(host\.acts\);\n/);
-  assert.deepEqual(rule('body[data-agent="Codex"] .msg.reply > .changes-card.tl'), { margin: '12px 0 0', padding: '0' }, 'its box 4px further down, 16px under the words');
-  assert.deepEqual(rule('body[data-agent="Codex"] .msg.reply > .changes-card.tl::before,\nbody[data-agent="Codex"] .msg.reply > .changes-card.tl::after'), { display: 'none' });
+  assert.deepEqual(rule('body[data-look="codex"] .msg.reply > .changes-card.tl'), { margin: '12px 0 0', padding: '0' }, 'its box 4px further down, 16px under the words');
+  assert.deepEqual(rule('body[data-look="codex"] .msg.reply > .changes-card.tl::before,\nbody[data-look="codex"] .msg.reply > .changes-card.tl::after'), { display: 'none' });
   assert.match(CSS, /\n\.changes-box \{\n\s*clear: left;\n\s*margin-top: 4px;/);
 });

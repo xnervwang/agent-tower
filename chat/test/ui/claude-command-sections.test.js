@@ -33,7 +33,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const RULES = rulesOf(SHEET);
 const ROWS = rulesOf(ROWS_SHEET);
 
-const MENU = 'body:not([data-agent="Codex"]) #menu[data-kind="slash"]';
+const MENU = 'body[data-look="panel"] #menu[data-kind="slash"]';
 const ROW = `${MENU} .menu-item`;
 const HEAD = `${MENU} .model-group-label.panel-section`;
 const AFTER = `${HEAD}.after`;
@@ -74,7 +74,7 @@ test('the sheet loads after chat.css and claude-command-rows.css, and its rules 
   assert.ok(at('claude-command-sections.css') > at('chat.css'), 'after chat.css');
   assert.ok(at('claude-command-sections.css') > at('claude-command-rows.css'), 'after claude-command-rows.css, whose --inset and --row-end it uses');
   assert.ok(at('claude-command-sections.css') > at('claude-look.css'), 'after claude-look.css, whose inks it uses');
-  for (const [mine, theirs] of [[ROW, '.menu-item'], [HEAD, '.model-group-label'], [HEAD, 'body:not([data-agent="Codex"]) #menu .model-group-label.panel-section'],
+  for (const [mine, theirs] of [[ROW, '.menu-item'], [HEAD, '.model-group-label'], [HEAD, 'body[data-look="panel"] #menu .model-group-label.panel-section'],
     [AFTER, '.model-group-label.panel-section.after']]) {
     assert.ok(compare(specificity(mine), specificity(theirs)) > 0, `${mine} is more specific than ${theirs}`);
   }
@@ -84,7 +84,7 @@ test('every rule is for the command menu of a Claude Code or OpenCode page: none
   const heads = [...SHEET.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
   assert.ok(heads.length >= 8, heads.join('\n'));
   for (const h of heads) {
-    for (const sel of topLevel(h)) assert.ok(sel.trim().replace(/^body\.vscode-high-contrast:not/, 'body:not').startsWith(MENU), sel);
+    for (const sel of topLevel(h)) assert.ok(sel.trim().replace(/^body\.vscode-high-contrast(?=\[data-look="panel"\])/, 'body').startsWith(MENU), sel);
   }
   assert.doesNotMatch(SHEET, /data-kind="at"|#modelMenu/);
 });
@@ -101,7 +101,7 @@ test('a row\'s corners are 4px, the panel\'s --corner-radius-small, lit or not',
 test("a section's name: 12px in from the list's left, 4px over and 3px under its words on the menu's 18px line, 25px high", () => {
   const vars = varsOf(false);
   const h = of(RULES, HEAD);
-  const size = px(of(rulesOf(CHAT_CSS), 'body:not([data-agent="Codex"]) #menu .model-group-label.panel-section')['font-size']);
+  const size = px(of(rulesOf(CHAT_CSS), 'body[data-look="panel"] #menu .model-group-label.panel-section')['font-size']);
   assert.equal(size, 12, "chat.css's size of a section's name, 12/13 of the rows' text");
   const [top, right, bottom, left] = sides(h.padding).map((x) => px(x, vars));
   assert.deepEqual({ top, right, bottom, left }, { top: 4, right: 12, bottom: 3, left: 12 });
@@ -113,10 +113,10 @@ test("a section's name: 12px in from the list's left, 4px over and 3px under its
 
 test("a section's name is in the menu's quiet ink, the theme's description colour in a high contrast theme", () => {
   assert.equal(of(RULES, HEAD).color, 'var(--cc-menu-quiet)');
-  assert.equal(of(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section`).color, 'var(--cc-quiet)');
+  assert.equal(of(RULES, `body.vscode-high-contrast[data-look="panel"] #menu[data-kind="slash"] .model-group-label.panel-section`).color, 'var(--cc-quiet)');
   /* Those inks as claude-look.css works them out, the menu's being the one the model menu's quiet words have. */
-  assert.match(LOOK_CSS, /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-menu-quiet: oklab\(from var\(--cc-quiet\) calc\(l \+ \.03\) a b\);/);
-  assert.match(LOOK_CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-quiet: var\(--vscode-descriptionForeground\);/);
+  assert.match(LOOK_CSS, /body\[data-look="panel"\] \{[^}]*--cc-menu-quiet: oklab\(from var\(--cc-quiet\) calc\(l \+ \.03\) a b\);/);
+  assert.match(LOOK_CSS, /body\.vscode-high-contrast\[data-look="panel"\] \{[^}]*--cc-quiet: var\(--vscode-descriptionForeground\);/);
 });
 
 test('between two sections a line of its own, 4px under the last row and 4px over the next name, in the page\'s hairline', () => {

@@ -23,7 +23,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
 const { RAIL_NARROW } = require('../../media/rail-peek.js');
 
@@ -251,7 +251,7 @@ test('chat.js keeps the row being read in place when the list of your messages o
 
 test('on such a page the rail is not drawn at rest and takes no clicks: it shows while rail-peek.js has rail-peek on it, while one of its buttons has the keyboard\'s focus and while its list is open', () => {
   const block = narrowBlock().replace(/\s+/g, ' ');
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
+  assert.match(block, /body\[data-look="panel"\] #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
   assert.doesNotMatch(SHEET.replace(/\/\*[\s\S]*?\*\//g, '').replace(narrowBlock(), ''), /#rail:not\(\.rail-peek/, 'only on those pages');
 });
 
@@ -259,7 +259,7 @@ test('the rail\'s place over the topmost open request, and without one', () => {
   const top = declsAll(`${PAGE} #rail`).top;
   assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail\'s top uses where the topmost request starts');
   const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });
-  const before = CHAT_CSS.match(/\nbody:not\(\[data-agent="Codex"\]\) #rail \{\n\s*top: ([^;]+);/);
+  const before = CHAT_CSS.match(/\nbody\[data-look="panel"\] #rail \{\n\s*top: ([^;]+);/);
   assert.ok(before, 'chat.css places the rail of a Claude Code or OpenCode page');
   const shared = (h) => length(before[1].replace(/\s+/g, ' '), h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px' });
   for (const h of [500, 760, 1000]) assert.equal(at(h, {}), shared(h), `${h}px: with no request the rail is where chat.css puts it`);

@@ -150,7 +150,7 @@ test('the page sets the button after the rule that shows Open diff, and a click 
 });
 
 test("the sheet shows Open in editor's icon on a row that opens its text, and Open diff's on any other", () => {
-  const rule = /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-open-diff\.opens-text > :not\(\.open-text-icon\),\nbody:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-open-diff:not\(\.opens-text\) > \.open-text-icon \{\n\s*display: none;\n\}/;
+  const rule = /body\[data-look="panel"\] \.tool-head > \.tool-open-diff\.opens-text > :not\(\.open-text-icon\),\nbody\[data-look="panel"\] \.tool-head > \.tool-open-diff:not\(\.opens-text\) > \.open-text-icon \{\n\s*display: none;\n\}/;
   assert.match(CSS, rule);
 });
 

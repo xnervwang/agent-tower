@@ -47,7 +47,7 @@ test('the page draws them after the idle placeholder, smaller, and repaints on f
   assert.match(PAGE, /if \(keys\) inputHint\.replaceChildren\(el\('span', 'input-hint-words', input\.placeholder\), el\('small', 'input-hint-keys', keys\)\);/);
   assert.match(PAGE, /window\.addEventListener\('focus', hintNow\);\n\s*window\.addEventListener\('blur', hintNow\);/);
   assert.match(PAGE, /renderAttachments\(\);\n\s*suggestionMoves\(\);\n\s*paintInputHint\(\);\n\s*\}/, 'a new selection from the editor repaints it');
-  const rule = CSS.slice(CSS.indexOf('body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-keys {'));
+  const rule = CSS.slice(CSS.indexOf('body[data-look="panel"] #input:placeholder-shown + .input-hint.has-keys {'));
   assert.match(rule.slice(0, rule.indexOf('}')), /display: flex;\n\s*flex-wrap: wrap-reverse;\n\s*align-content: flex-end;\n\s*column-gap: 12px;\n\s*height: 1\.5em;\n\s*line-height: 1\.5em;/,
     'side by side 12px apart, one line high, the keys on the line shown where both do not fit');
   const keys = CSS.slice(CSS.indexOf('.input-hint.has-keys > .input-hint-keys {'));

@@ -181,8 +181,8 @@ const ruleOf = (sel) => {
 };
 
 test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with the row\'s words, on a line of its own', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-note]'), /flex-wrap: wrap;/);
-  const note = ruleOf('body:not([data-agent="Codex"]) #status > .st-note');
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-note]'), /flex-wrap: wrap;/);
+  const note = ruleOf('body[data-look="panel"] #status > .st-note');
   for (const d of ['flex: 0 0 100%;', 'padding-left: 20px;', 'color: var(--cc-quiet);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);',
     'font-variant-numeric: tabular-nums;']) assert.ok(note.includes(d), d);
   const dots = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
@@ -190,8 +190,8 @@ test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with t
 });
 
 test('the row\'s dots take the quiet ink, or the warning colour with the words in the strong ink, and stand still', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i'), /animation: none;/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-still] .st-dots i'), /animation: none;/);
 });

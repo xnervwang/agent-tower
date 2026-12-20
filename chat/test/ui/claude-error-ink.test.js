@@ -59,7 +59,7 @@ function rulesOf(css) {
 const RULES = rulesOf(CSS);
 /* What the rules for `selector` in `rules` set, the later over the earlier. */
 const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 const P = `body${NOT_CODEX}`;
 const DARK = `body.vscode-dark${NOT_CODEX}`;
 const LIGHT = `body.vscode-light${NOT_CODEX}`;
@@ -73,10 +73,10 @@ test('the sheet is loaded after chat.css and claude-look.css, and no rule of it 
   assert.ok(pageAt('chat.css') >= 0 && pageAt('chat.css') < pageAt('claude-error-ink.css'), 'after chat.css, whose colour for an error it replaces');
   assert.ok(pageAt('claude-look.css') >= 0 && pageAt('claude-look.css') < pageAt('claude-error-ink.css'), 'after claude-look.css, whose lift it reads');
   assert.ok(RULES.length > 0);
-  const loose = RULES.filter((r) => !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector)
-    && !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-agent="Codex"\] (\.tool\.cc-shell|\.permission)$/.test(r.selector));
+  const loose = RULES.filter((r) => !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-look="panel"\]/.test(r.selector)
+    && !/^body(\.[a-z-]+)*(:not\(\.[a-z-]+\))*\[data-look="codex"\] (\.tool\.cc-shell|\.permission)$/.test(r.selector));
   /* The items for a Codex page set only the tokens. */
-  for (const r of RULES.filter((x) => /\[data-agent="Codex"\] \.permission$/.test(x.selector))) {
+  for (const r of RULES.filter((x) => /\[data-look="codex"\] \.permission$/.test(x.selector))) {
     assert.ok(Object.keys(r.decl).length > 0 && Object.keys(r.decl).every((k) => k.startsWith('--cc-error')), r.selector);
   }
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s');

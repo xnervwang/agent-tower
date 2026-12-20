@@ -31,8 +31,8 @@ const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector, rules = RULES) => css.of(rules, selector);
 const { specificity, compare } = css;
 
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const PILL = `${P} #tools .model-pill`;
 const BTN = `${PILL} #model`;
 const LIT = `${BTN}:is(:hover, [aria-expanded="true"])`;
@@ -42,7 +42,7 @@ test('the sheet comes after chat.css and claude-look.css, and none of its rules 
   assert.ok(styles.includes('claude-model-pill.css'), 'the page loads it');
   assert.ok(at('claude-model-pill.css') > at('chat.css'), 'after chat.css, whose rules for the button it replaces');
   assert.ok(at('claude-model-pill.css') > at('claude-look.css'), 'after claude-look.css, whose inks it uses');
-  assert.deepEqual(RULES.map((r) => r.selector).filter((s) => !/^body(\.[a-z-]+)*:not\(\[data-agent="Codex"\]\)/.test(s)), [],
+  assert.deepEqual(RULES.map((r) => r.selector).filter((s) => !/^body(\.[a-z-]+)*\[data-look="panel"\]/.test(s)), [],
     "every rule names a page that is not Codex's");
   assert.ok(!/@media/.test(CSS), 'no rule hides in an @media block');
 });
@@ -126,7 +126,7 @@ test('the rules win over chat.css\'s for the button and its pill', () => {
     assert.ok(RULES.some((r) => r.selector === s), `the sheet has ${s}`);
     for (const o of over) assert.ok(compare(specificity(s), specificity(o)) >= 0, `${s} ${specificity(s)} over ${o} ${specificity(o)}`);
   }
-  assert.deepEqual(specificity('body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"])'), [2, 3, 1]);
+  assert.deepEqual(specificity('body[data-look="panel"] #tools .model-pill #model:is(:hover, [aria-expanded="true"])'), [2, 3, 1]);
   assert.deepEqual(specificity('body[data-agent] #tools .model-pill #model'), [2, 2, 1]);
 });
 

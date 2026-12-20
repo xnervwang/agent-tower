@@ -50,7 +50,7 @@ function value(css, sel, prop) {
   return m ? m[1].trim() : null;
 }
 const px = (v) => { assert.match(String(v), /^-?\d+(\.\d+)?px$|^0$/, `a length in px: ${v}`); return parseFloat(v); };
-const CC = 'body:not([data-agent="Codex"]) .msg.reply.tl';
+const CC = 'body[data-look="panel"] .msg.reply.tl';
 
 test('replyRooms sizes the Copy and Bookmark row of each reply that ends its turn by what follows the reply', () => {
   const user = { reply: false, ends: true, acts: false, user: true, row: true };
@@ -161,8 +161,8 @@ test('in a log under 230px the buttons take a row of their own under the line, w
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
-    + 'body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'
+  const shown = rule(CSS, 'body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
     + 'body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');

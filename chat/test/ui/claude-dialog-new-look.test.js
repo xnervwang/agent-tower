@@ -20,7 +20,7 @@ const CU = read('context-usage.css');
 const LOOK = read('claude-look.css');
 const EX = read('claude-extras.css');
 const FOOT = read('claude-composer-footer.css');
-const SCOPE = 'body:not([data-agent="Codex"]) ';
+const SCOPE = 'body[data-look="panel"] ';
 
 /* Every rule of `css` whose selector is exactly `sel`, outside any at-rule or inside one whose head starts with
    `within` (only outside when `within` is empty), with their declarations merged in order into a map from property to
@@ -71,7 +71,7 @@ test('the table starts 12px under the bar and its counts take the width of their
 
 test('the space kept for compacting is in the dialog\'s quiet text colour, and the Free space swatch in the stronger hairline colour', () => {
   assert.equal(rule(CU, `${SCOPE}.cu-box .sw-buffer`).background, 'var(--at-ink-quiet)');
-  assert.equal(rule(CU, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cu-box .sw-buffer').background, 'color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg))');
+  assert.equal(rule(CU, 'body.vscode-high-contrast[data-look="panel"] .cu-box .sw-buffer').background, 'color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg))');
   assert.equal(rule(CU, `${SCOPE}.cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])`).background, 'var(--at-hairline-strong)');
 });
 
@@ -172,7 +172,7 @@ test('a server\'s page: the title 2px larger than the chat text, Scope\'s value 
 });
 
 test('Customize\'s five dialogs share the secondary size, the title bar buttons at 500, and the 8px scroll bar', () => {
-  const BOXES = 'body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) ';
+  const BOXES = 'body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) ';
   assert.equal(rule(EX, `${BOXES}:is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from)`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
   const btn = rule(EX, `${BOXES}:is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add)`);
   assert.deepEqual([btn['font-weight'], btn.color], ['500', 'var(--cc-primary)']);

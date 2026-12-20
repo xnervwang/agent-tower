@@ -130,8 +130,8 @@ function rules(css) {
 
 test("the sheet draws a whole file's lines as the panel's new look does, on every page but Codex's", () => {
   const all = rules(SHEET);
-  assert.ok(all.length && all.every((r) => /^body:not\(\[data-agent="Codex"\]\) \.diff-rows\.whole-file /.test(r.selector)), 'a Codex page keeps its own');
-  const of = (selector) => (all.find((r) => r.selector === `body:not([data-agent="Codex"]) ${selector}`) || {}).decl;
+  assert.ok(all.length && all.every((r) => /^body\[data-look="panel"\] \.diff-rows\.whole-file /.test(r.selector)), 'a Codex page keeps its own');
+  const of = (selector) => (all.find((r) => r.selector === `body[data-look="panel"] ${selector}`) || {}).decl;
   assert.deepEqual(of('.diff-rows.whole-file .diff-row'), { 'padding-left': '10px', background: 'none' }, 'a line starts 10px in, with no fill');
   assert.deepEqual(of('.diff-rows.whole-file .diff-n'), { 'min-width': 'calc(var(--digits, 2) * 1ch)', 'padding-right': '0', color: 'var(--cc-quiet, var(--muted))', opacity: '1' },
     'its number in the quiet ink, in a column as wide as the widest number');

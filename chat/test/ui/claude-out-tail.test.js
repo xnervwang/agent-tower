@@ -21,7 +21,7 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const C = 'body:not([data-agent="Codex"])';
+const C = 'body[data-look="panel"]';
 /* `n` lines "row01 xxx…" of `w` x's each, as a script prints them. */
 const rows = (n, w) => `${Array.from({ length: n }, (_, i) => `row${String(i + 1).padStart(2, '0')} ${'x'.repeat(w)}`).join('\n')}\n`;
 const shape = (f) => (f ? [f.head, f.tail - f.head, f.lines.length - f.tail] : null);

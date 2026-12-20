@@ -67,7 +67,7 @@ test("other rows copy as their lines: not a Write's, a text cut short or empty, 
 });
 
 test("a selection takes the text after the change, and before it once begun on a removed line, as the panel's", () => {
-  const P = 'body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff.cc-card)';
+  const P = 'body[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff.cc-card)';
   assert.equal(rule([`${P} :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text`,
     `${P}[data-selects-before] :is(.d-add, .diff-split > .diff-cell.d-ctx:last-child) > .diff-text`]), '-webkit-user-select: none; user-select: none;');
   assert.equal(rule([`${P}[data-selects-before] :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text`]), '-webkit-user-select: text; user-select: text;');
@@ -80,8 +80,8 @@ test("a selection takes the text after the change, and before it once begun on a
 });
 
 test("a copy of a Write's whole box: its lines hidden for that copy, the text in their place till the next frame", () => {
-  assert.equal(rule(['body:not([data-agent="Codex"]) .tool-diff.cc-row[data-copied] > :is(.diff-rows, .diff-rest)']), 'visibility: hidden;');
-  assert.equal(rule(['body:not([data-agent="Codex"]) .tool-diff.cc-row > pre[data-copy]']), 'margin: 0; white-space: pre-wrap; animation: cc-copy-takes-no-room 1ms forwards;');
+  assert.equal(rule(['body[data-look="panel"] .tool-diff.cc-row[data-copied] > :is(.diff-rows, .diff-rest)']), 'visibility: hidden;');
+  assert.equal(rule(['body[data-look="panel"] .tool-diff.cc-row > pre[data-copy]']), 'margin: 0; white-space: pre-wrap; animation: cc-copy-takes-no-room 1ms forwards;');
   assert.match(CSS, /@keyframes cc-copy-takes-no-room \{\s*0%, 100% \{\s*position: absolute;\s*height: 1px;\s*overflow: hidden;\s*\}\s*\}/);
   assert.match(SRC, /if \(!text \|\| box\.hidden \|\| box\.closest\('\[hidden\]'\) \|\| !sel\.containsNode\(box, false\)\) continue;/, 'a box shown that the selection holds whole');
   assert.match(SRC, /doc\.addEventListener\('copy', \(\) => \{/);

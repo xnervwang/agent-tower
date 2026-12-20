@@ -13,18 +13,18 @@
 /* --cc-warning-mark   the panel's warning colour: its own amber for a dark theme, a darker one for a light theme
    --cc-amber-tray     the line's fill: the page's ground .07 lighter with a little amber in a dark theme, the raised
                        surface .03 darker with a little more in a light one, the ground itself in a high contrast one */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --cc-warning-mark: #e1c08d;
   --cc-amber-tray: oklch(from rgb(from var(--at-bg) r g b / 1) calc(l + .07) .028 80);
 }
-body.vscode-light:not([data-agent="Codex"]) {
+body.vscode-light[data-look="panel"] {
   --cc-warning-mark: #a87a00;
   --cc-amber-tray: oklch(from var(--at-raised) calc(l - .03) .03 80);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="panel"] {
   --cc-amber-tray: rgb(from var(--at-bg) r g b / 1);
 }
-body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+body.vscode-high-contrast-light[data-look="panel"] {
   --cc-warning-mark: #8a6408;
 }
 /* The height of the line's lines, worked out where the line sets it, for the parts that are centred on its first. */
@@ -39,7 +39,7 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) {
    Hide 7px apart. Its edge is the message box's, as the panel's docked lines take the edge of the box under them: the
    box's own at rest (the strong hairline, a third of the way to the accent in plan mode on a Claude Code page), the
    colour of the box's mode while the box has the focus (see below), the warning colour in a high contrast theme. */
-body:not([data-agent="Codex"]) #dock > .trust-line {
+body[data-look="panel"] #dock > .trust-line {
   position: relative;
   z-index: 1;
   box-sizing: border-box;
@@ -61,10 +61,10 @@ body:not([data-agent="Codex"]) #dock > .trust-line {
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line[hidden] {
+body[data-look="panel"] #dock > .trust-line[hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {
+body[data-look="panel"] #dock:has(> #composer:focus-within) > .trust-line {
   border-color: var(--vscode-focusBorder);
   border-bottom: none;
 }
@@ -96,13 +96,13 @@ body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="plan"]:
 body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="bypassPermissions"]:checked) > .trust-line {
   --cc-trust-mode: oklch(from var(--cc-error-mark) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line,
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {
+body.vscode-high-contrast[data-look="panel"] #dock > .trust-line,
+body.vscode-high-contrast[data-look="panel"] #dock:has(> #composer:focus-within) > .trust-line {
   border-color: var(--cc-warning-mark);
   border-bottom: none;
 }
 /* Under the line the box has square top corners and a hairline at its top, whatever has the focus. */
-body:not([data-agent="Codex"]) #dock:has(> .trust-line:not([hidden])) > #composer {
+body[data-look="panel"] #dock:has(> .trust-line:not([hidden])) > #composer {
   border-top-color: var(--at-hairline-strong);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
@@ -111,7 +111,7 @@ body:not([data-agent="Codex"]) #dock:has(> .trust-line:not([hidden])) > #compose
 /* Its icon is the panel's warning sign (claude-panel-icons.css) rather than the icon font's, the size of a sign beside
    words (--cc-icon, 16px at the chat's 13px), in the warning colour, centred on the first line to a whole pixel; in the
    text colour with forced colours. */
-body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
+body[data-look="panel"] #dock > .trust-line > .codicon {
   --above: round((var(--cc-trust-line-height) - var(--cc-icon)) / 2, 1px);
   flex: none;
   width: var(--cc-icon);
@@ -122,30 +122,30 @@ body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
   -webkit-mask: var(--cc-sign-warning) center / 100% 100% no-repeat;
   mask: var(--cc-sign-warning) center / 100% 100% no-repeat;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line > .codicon::before {
+body[data-look="panel"] #dock > .trust-line > .codicon::before {
   content: none;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
+  body[data-look="panel"] #dock > .trust-line > .codicon {
     forced-color-adjust: none;
     background: CanvasText;
   }
 }
 /* The sentence runs 30px into Hide's place: its first line leaves Hide 24px, the lines under it run on below. */
-body:not([data-agent="Codex"]) #dock > .trust-line > .hook-text {
+body[data-look="panel"] #dock > .trust-line > .hook-text {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
   margin-inline-end: -30px;
   padding: 0;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .hook-line {
+body[data-look="panel"] #dock > .trust-line .hook-line {
   margin: 0;
   white-space: normal;
   color: var(--cc-ink-strong);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .hook-line::before {
+body[data-look="panel"] #dock > .trust-line .hook-line::before {
   content: "";
   float: inline-end;
   width: 24px;
@@ -155,7 +155,7 @@ body:not([data-agent="Codex"]) #dock > .trust-line .hook-line::before {
 /* Review trust: a button with the hairline for its edge and corners of 4px on the control's fill (the raised surface in
    a light theme, nothing in a high contrast one), 8px either side of its words on lines 1.45 high, the box 22px high at
    12px; floated to the end of the sentence, 10px after it and 4px before what follows. */
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-review {
+body[data-look="panel"] #dock > .trust-line .trust-review {
   float: inline-end;
   margin: 1px 4px calc(1lh - 23px) 10px;
   padding: max(0px, 10px - .5lh) 8px;
@@ -169,35 +169,35 @@ body:not([data-agent="Codex"]) #dock > .trust-line .trust-review {
   text-decoration: none;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-review:hover {
+body[data-look="panel"] #dock > .trust-line .trust-review:hover {
   background: var(--at-fill-hover);
   text-decoration: none;
 }
-body.vscode-light:not([data-agent="Codex"]) #dock > .trust-line .trust-review {
+body.vscode-light[data-look="panel"] #dock > .trust-line .trust-review {
   background: var(--at-raised);
 }
-body.vscode-light:not([data-agent="Codex"]) #dock > .trust-line .trust-review:hover {
+body.vscode-light[data-look="panel"] #dock > .trust-line .trust-review:hover {
   background: linear-gradient(var(--at-fill) 0 0) var(--at-raised);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line .trust-review:hover {
+body.vscode-high-contrast[data-look="panel"] #dock > .trust-line .trust-review:hover {
   border-color: var(--vscode-focusBorder);
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-review[aria-busy="true"] {
+body[data-look="panel"] #dock > .trust-line .trust-review[aria-busy="true"] {
   color: var(--cc-ink-strong);
   cursor: default;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-review:focus-visible {
+body[data-look="panel"] #dock > .trust-line .trust-review:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: 1px;
 }
 
 /* Hide: 24px wide and 20px high at the end of the first line, its icon 16px in the quiet ink on the line's own fill,
    corners of 4px; on the faint fill in the text colour under the pointer. */
-body:not([data-agent="Codex"]) #dock > .trust-line > .hook-acts {
+body[data-look="panel"] #dock > .trust-line > .hook-acts {
   flex: none;
   margin: calc(.5lh - 10px) 0 calc(.5lh - 10px) auto;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-hide {
+body[data-look="panel"] #dock > .trust-line .trust-hide {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -209,20 +209,20 @@ body:not([data-agent="Codex"]) #dock > .trust-line .trust-hide {
   background-color: var(--cc-amber-tray);
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-hide > .codicon {
+body[data-look="panel"] #dock > .trust-line .trust-hide > .codicon {
   font-size: 16px;
 }
-body:not([data-agent="Codex"]) #dock > .trust-line .trust-hide:hover {
+body[data-look="panel"] #dock > .trust-line .trust-hide:hover {
   background-image: linear-gradient(var(--at-fill-hover) 0 0);
   color: var(--cc-primary);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line .trust-hide:hover {
+body.vscode-high-contrast[data-look="panel"] #dock > .trust-line .trust-hide:hover {
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
 
 /* The empty page under it keeps its mark; its line of words and its recent conversations keep their place unseen
    (chat.js paintTrust marks the page while the line shows). */
-body:not([data-agent="Codex"]) #welcome[data-stop-notice] .welcome-words > :is(p, #recent) {
+body[data-look="panel"] #welcome[data-stop-notice] .welcome-words > :is(p, #recent) {
   visibility: hidden;
 }

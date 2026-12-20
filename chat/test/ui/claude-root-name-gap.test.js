@@ -38,7 +38,7 @@ const declared = (body, prop) => {
   return m ? m[1].trim() : null;
 };
 
-const PAGE_BODY = 'body:not([data-agent="Codex"])';
+const PAGE_BODY = 'body[data-look="panel"]';
 const TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'];
 /* Rows whose head text other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
    claude-plan-states.css), and a call that asks a question, whose row shows only its name. */

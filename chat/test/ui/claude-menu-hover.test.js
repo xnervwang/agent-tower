@@ -43,12 +43,12 @@ function beats(x, xs, y, ys) {
   return place(x) > place(y);
 }
 
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const LIT = `${HC} :is(#menu, #modelMenu) .menu-item.active`;
 const LED = `${HC} :is(#menu, #modelMenu)[data-pointer-leads] .menu-item.active`;
 const IN_USE = `${HC} #modelMenu .menu-item.current:not(.active)`;
 const SLIDER = `${HC} #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active`;
-const AT_LED = 'body:not(.vscode-high-contrast):not([data-agent="Codex"]) #menu[data-pointer-leads] .menu-item.at.active';
+const AT_LED = 'body:not(.vscode-high-contrast)[data-look="panel"] #menu[data-pointer-leads] .menu-item.at.active';
 const DASHED = `${HC} :is(.mode-menu .mode-row, .copy-menu .menu-item, .cl-style-row:not(:disabled)):hover:not(:focus-visible)`;
 const FILL = `${HC} :is(.mode-menu .mode-row:not(.off), .cl-style-build):hover`;
 const CURRENT = `${HC} :is(.mode-menu .mode-row.current:not(:focus-visible), .cl-style-row.current)`;
@@ -125,7 +125,7 @@ test('nothing of the sheet for a Codex page, and no line or ring outside a high 
   assert.ok(MINE.length >= 7);
   for (const r of MINE) {
     const head = r.selector.split(' ')[0];
-    assert.ok(head.startsWith('body') && head.includes(':not([data-agent="Codex"])'), r.selector);
+    assert.ok(head.startsWith('body') && head.includes('[data-look="panel"]'), r.selector);
     if (!r.selector.startsWith('body.vscode-high-contrast')) assert.deepEqual(Object.keys(r.decl), ['outline-style'], r.selector);
   }
 });

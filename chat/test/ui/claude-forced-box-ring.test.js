@@ -16,7 +16,7 @@ const path = require('path');
 const { rulesOf, of } = require('./css-rules');
 
 const LOOK = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8');
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const DENY = `${PG} .permission:not(.settled) .perm-deny-row:focus-within`;
 const OTHER = `${PG} .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus`;
 const FORCED = '@media (forced-colors: active)';
@@ -54,7 +54,7 @@ test('the ring keeps the offset of the box\'s own focus rule, which the forced r
 
 test('the rules are for a Claude Code or OpenCode page only, but the request card\'s fold button\'s, which is every page\'s', () => {
   for (const r of blocks(LOOK, FORCED)) {
-    assert.ok(r.selector.startsWith('body') && (r.selector.includes(':not([data-agent="Codex"])')
+    assert.ok(r.selector.startsWith('body') && (r.selector.includes('[data-look="panel"]')
       || r.selector === 'body[data-agent] .permission:not(.settled) .perm-fold::before'), r.selector);
   }
 });

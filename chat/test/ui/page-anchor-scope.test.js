@@ -71,7 +71,7 @@ test('every anchor name the page\'s sheets give a part of each row is kept to th
 
 test('a Claude Code or OpenCode page\'s call row keeps the names of its end, its name and its folder to itself', () => {
   const all = nested(fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8'));
-  const scope = all.find((r) => r.selector === 'body:not([data-agent="Codex"]) .tool-head' && r.decls['anchor-scope']);
+  const scope = all.find((r) => r.selector === 'body[data-look="panel"] .tool-head' && r.decls['anchor-scope']);
   assert.ok(scope, 'a scope on the row');
   assert.deepEqual(scope.around, [SCOPED]);
   assert.deepEqual(scope.decls['anchor-scope'].split(',').map((n) => n.trim()).sort(), ['--row-end', '--row-folder', '--row-name']);

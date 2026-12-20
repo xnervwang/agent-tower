@@ -210,7 +210,7 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   const cx = cells();
   wrapOne('Codex', cx);
   assert.deepEqual(cx.map((x) => x.dataset.longWord), [undefined, undefined, undefined], 'no cell of a Codex page is marked');
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="panel"\] \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody\[data-look="panel"\] \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');
   for (const want of ['width: fit-content;', 'max-width: 100%;', 'border-radius: 8px;', 'background: var(--at-well);', 'margin: 0.85em 0 4px;']) assert.ok(boxed.includes(want), want);
@@ -247,12 +247,12 @@ test('on a Claude Code or OpenCode page Copy and Bookmark always show under the 
   const at = CSS.indexOf('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'),
+  assert.ok(shown.includes('body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'),
     'under the last reply once it ends its turn (chat.js replyActions); a queued message after it does not count (sibling-rules.test.js)');
   assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'under a reply that is pointed at or has the focus');
   assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'under a bookmarked reply');
   assert.ok(!/body\[data-agent="(OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'an OpenCode page as a Claude Code one');
-  assert.deepEqual([...CSS.matchAll(/^\s*body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
-    ['body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {'],
+  assert.deepEqual([...CSS.matchAll(/^\s*body\[data-look="codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
+    ['body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-look="codex"] .msg.reply > .reply-acts > .reply-act {'],
     "a Codex page shows them the same way, and also while its … menu is open or when there is no pointer to hover, as Codex's own page does");
 });

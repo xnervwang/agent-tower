@@ -35,8 +35,8 @@ const CARD = '#log .permission:not(.settled)';
    other than Codex's (ownSelector). The same rules may also set them on a Codex page's shell calls and request
    cards. */
 const DECLARED = Object.freeze({
-  '--cc-status-pending': ['body:not([data-agent="Codex"])'],
-  '--cc-waiting-mark': ['body:not([data-agent="Codex"])', 'body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast-light:not([data-agent="Codex"])'],
+  '--cc-status-pending': ['body[data-look="panel"]'],
+  '--cc-waiting-mark': ['body[data-look="panel"]', 'body.vscode-light[data-look="panel"]', 'body.vscode-high-contrast-light[data-look="panel"]'],
 });
 /* What the body's mark holds, the blue put in: in a dark and in a light theme. */
 const HELD = { dark: 'oklch(from #3b82f6 .7 .16 h)', light: 'oklab(from #3b82f6 .55 a b)' };
@@ -47,8 +47,8 @@ const HELD = { dark: 'oklch(from #3b82f6 .7 .16 h)', light: 'oklab(from #3b82f6 
 function readMark() {
   const colour = (value) => { const p = document.createElement('span'); p.style.backgroundColor = value; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; };
   const declared = { '--cc-status-pending': [], '--cc-waiting-mark': [] };
-  /* A rule's selector without the parts that name a Codex page, that is, a [data-agent="Codex"] outside :not(). */
-  const ownSelector = (text) => text.replace(/\s+/g, ' ').split(/\s*,\s*/).filter((p) => !/\[data-agent="Codex"\](?!\))/.test(p)).join(', ');
+  /* A rule's selector without the parts that name a Codex page, that is, a [data-look="codex"] outside :not(). */
+  const ownSelector = (text) => text.replace(/\s+/g, ' ').split(/\s*,\s*/).filter((p) => !/\[data-look="codex"\](?!\))/.test(p)).join(', ');
   const walk = (list) => {
     for (const r of list || []) {
       for (const k of Object.keys(declared)) {

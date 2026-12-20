@@ -25,9 +25,9 @@ const LOOK = rulesOf(read('claude-look.css'));
 const CHAT = rulesOf(read('chat.css'));
 const files = STYLES.map((s) => s[s.length - 1]);
 
-const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled)';
-const HC_DARK = 'body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .permission:not(.settled)';
+const CARD = 'body[data-look="panel"] .permission:not(.settled)';
+const HC = 'body.vscode-high-contrast[data-look="panel"] .permission:not(.settled)';
+const HC_DARK = 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"] .permission:not(.settled)';
 const ANSWER = '.perm-actions > button[data-decision]';
 const heavier = (a, b) => compare(specificity(a), specificity(b)) > 0;
 
@@ -54,7 +54,7 @@ test('in a high contrast theme the fold and close buttons under the pointer are 
   assert.equal(fold['outline-offset'], '-1px');
   assert.equal(fold.background, 'var(--at-raised)');
   assert.ok(heavier(`${HC} .perm-fold:hover:not(:focus-visible)`, `${CARD} .perm-fold:hover`));
-  const askSel = 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):hover:not(:focus-visible)';
+  const askSel = 'body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):hover:not(:focus-visible)';
   const ask = of(STATES, askSel);
   assert.equal(ask.outline, '1px dashed var(--at-accent)');
   assert.equal(ask['outline-offset'], '-1px');
@@ -97,5 +97,5 @@ test('with the pointer on an answer\'s place or its arrow, the arrow is highligh
 });
 
 test('a Codex page keeps its own', () => {
-  for (const r of STATES) assert.ok(/\[data-agent="Codex"\]|data-agent="Claude Code"/.test(r.selector), r.selector);
+  for (const r of STATES) assert.ok(/\[data-look="(?:codex|panel)"\]|data-agent="Claude Code"/.test(r.selector), r.selector);
 });

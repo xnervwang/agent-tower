@@ -141,7 +141,7 @@ test("the plan's tab shows the whole plan on every page, not cut to the plan car
 });
 
 test("a retry's working line keeps a one-line row's space above and below its two lines, as a wrapped spinner row does", () => {
-  const sel = 'body:not([data-agent="Codex"]) #log > #status[data-retry-note]';
+  const sel = 'body[data-look="panel"] #log > #status[data-retry-note]';
   assert.deepEqual(of(rulesOf(read('retry-note.css')), sel), { 'box-sizing': 'border-box', 'min-height': '1.85em', 'padding-block': '0.175em', 'align-content': 'start' });
   assert.ok(compare(specificity(sel), specificity('body #log > #status')) > 0, "over chat.css's 24px row");
   /* At the chat's 13px size, 2.275px above and below the 19.5px and 18px lines make 42.05px in all, against the
@@ -152,13 +152,13 @@ test("a retry's working line keeps a one-line row's space above and below its tw
 
 test("a hook's warning sign is 15px across on the title's line, its words and the hook's line 20px in", () => {
   const rules = rulesOf(read('chat.css'));
-  const sign = of(rules, 'body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon');
+  const sign = of(rules, 'body[data-look="panel"] .notice.level-warning .blocked-head .codicon');
   assert.deepEqual([sign['align-self'], sign.width, sign.height, sign['margin-left'], sign['font-size']],
     ['flex-start', '15px', 'calc(var(--vscode-chat-font-size, 13px) * 1.5)', '-1px', '15px']);
   const gap = parseFloat(of(rules, '.notice.level-warning .blocked-head').gap);
-  assert.equal(of(rules, 'body:not([data-agent="Codex"]) .notice.level-warning .blocked-source')['margin-left'], `${15 - 1 + gap}px`, 'the hook\'s line at the words\' left');
+  assert.equal(of(rules, 'body[data-look="panel"] .notice.level-warning .blocked-source')['margin-left'], `${15 - 1 + gap}px`, 'the hook\'s line at the words\' left');
   assert.equal(15 + gap, 21, '21px from the sign\'s left edge to the words, as in the panel');
-  assert.ok(compare(specificity('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon'), specificity(".codicon[class*='codicon-']")) > 0, "over the icon font's 16px");
+  assert.ok(compare(specificity('body[data-look="panel"] .notice.level-warning .blocked-head .codicon'), specificity(".codicon[class*='codicon-']")) > 0, "over the icon font's 16px");
 });
 
 test("a compaction's line with a summary takes the focus, opens with Enter or Space, and shows the focus ring", () => {
@@ -175,9 +175,9 @@ test("a compaction's line with a summary takes the focus, opens with Enter or Sp
 test('Interrupted is at 12/13 of the chat\'s size on an OpenCode page too, as on a Claude Code page', () => {
   const sheet = read('claude-interrupted.css');
   const sels = rulesOf(sheet).map((r) => r.selector);
-  assert.deepEqual(sels.slice(0, 3), ['body:not([data-agent="Codex"]) .interrupted-row', 'body:not([data-agent="Codex"]) .interrupted-row::before',
-    'body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after']);
-  assert.ok(sels.every((s) => s.startsWith('body:not([data-agent="Codex"]) ')), 'every rule, the spacing around the row included, on every page but a Codex one', sels);
+  assert.deepEqual(sels.slice(0, 3), ['body[data-look="panel"] .interrupted-row', 'body[data-look="panel"] .interrupted-row::before',
+    'body[data-look="panel"] .interrupted-row[data-steps="last"]::after']);
+  assert.ok(sels.every((s) => s.startsWith('body[data-look="panel"] ')), 'every rule, the spacing around the row included, on every page but a Codex one', sels);
   assert.doesNotMatch(sheet, /data-agent="Claude Code"/, 'no rule for a Claude Code page alone');
 });
 
@@ -186,7 +186,7 @@ test("the new look's plan tab is in VS Code's markdown font, not the chat's", ()
   const font = rules.find((r) => r.selector === 'body.plan-preview[data-look]' && r.decl['--at-page-font']);
   assert.equal(font && font.decl['--at-page-font'], 'var(--vscode-markdown-font-family, var(--vscode-font-family))');
   assert.equal(of(rulesOf(read('chat.css')), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
-  assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "this wins over the chat font that a page other than Codex's takes");
+  assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body[data-look="panel"]')) > 0, "this wins over the chat font that a page other than Codex's takes");
 });
 
 test("the new look's plan tab spaces its lists as the panel's preview does: 1.7em in, items 0.3em apart", () => {
@@ -208,8 +208,8 @@ test("the new look's plan tab draws a code block as the panel's preview does: on
   assert.deepEqual([well('body.plan-preview[data-look]'), well('body.plan-preview[data-look].vscode-light'), well('body.plan-preview[data-look].vscode-high-contrast')],
     ['#ffffff0b', '#00000008', 'transparent'], 'the well of the chat page in an editor tab');
   const look = read('claude-look.css');
-  assert.match(look, /:root\[data-place="tab"\] body\.vscode-dark:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-well: #ffffff0b;/, 'as claude-look.css has it');
-  assert.match(look, /:root\[data-place="tab"\] body\.vscode-light:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-well: #00000008;/);
+  assert.match(look, /:root\[data-place="tab"\] body\.vscode-dark\[data-look="panel"\] \{\n {2}--cc-well: #ffffff0b;/, 'as claude-look.css has it');
+  assert.match(look, /:root\[data-place="tab"\] body\.vscode-light\[data-look="panel"\] \{\n {2}--cc-well: #00000008;/);
   const pre = of(rules, 'body.plan-preview[data-look] #content pre');
   assert.deepEqual([pre['margin-block'], pre.padding, pre.border, pre['border-radius'], pre.background, pre['line-height']],
     ['0.9em', '10px 12px', '1px solid var(--at-box-border)', '8px', 'var(--cc-well)', '1.5']);
@@ -262,7 +262,7 @@ test("the new look's plan tab is on the editor's background, set on the root as 
   const css = read('plan-preview.css');
   assert.match(css, /:root:has\(> body\.plan-preview\[data-look\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
   const chat = read('chat.css');
-  assert.match(chat, /:root\[data-place="tab"\]:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);/, "the chat page's own in a tab");
+  assert.match(chat, /:root\[data-place="tab"\]:has\(> body\[data-look="panel"\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);/, "the chat page's own in a tab");
   assert.match(chat, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'this wins over the side bar\'s background, which the root takes otherwise');
   assert.ok(compare(specificity(':root:has(> body.plan-preview[data-look])'), specificity(':root')) > 0);
 });

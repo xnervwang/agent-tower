@@ -8,7 +8,7 @@
    the buttons and the place of the time line. */
 
 /* An image in a reply has the panel's small corner. */
-body:not([data-agent="Codex"]) .md img.reply-image {
+body[data-look="panel"] .md img.reply-image {
   border-radius: 4px;
 }
 
@@ -18,24 +18,24 @@ body:not([data-agent="Codex"]) .md img.reply-image {
    buttons side by side at the right end of its time line. A command's answer drawn as a note with its Copy
    (claude-command-note.js `said-note`) has the same button, its row reaching 5px left of the words so the icon sits
    under their start. */
-body:not([data-agent="Codex"]) .notice.said-note > .reply-acts {
+body[data-look="panel"] .notice.said-note > .reply-acts {
   gap: 0;
   margin-left: -5px;
 }
-body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act {
+body[data-look="panel"] :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act {
   width: 24px;
   height: 24px;
   margin-block: -1px;
 }
-body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act:not(:hover, :focus-visible, .on, .copied) {
+body[data-look="panel"] :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act:not(:hover, :focus-visible, .on, .copied) {
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act > .codicon {
+body[data-look="panel"] :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act > .codicon {
   font-size: 16px;
 }
 /* The panel's copy icon, as on its code blocks (chat.js copySquares): two squares with round corners in lines 1.25
    wide, the front one over the top left of the one behind. */
-body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-copy > .codicon-copy::before {
+body[data-look="panel"] :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-copy > .codicon-copy::before {
   content: "";
   display: block;
   width: 16px;
@@ -57,11 +57,11 @@ body[data-agent="Claude Code"] .msg.user + .msg.reply.tl {
    words, at its right end, in the place and with the height and room claude-reply-room.css gives that row: the line no
    longer shares it, so it leaves no room for them at its end and has the row's whole width. The class .tl named twice
    outweighs claude-reply-room.css's rules for the row, also those of its narrow log. */
-body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .meta {
+body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .meta {
   height: 20px;
   margin: 0 0 3px;
   line-height: 20px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts {
+body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts {
   margin: var(--acts-gap, 3px) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto;
 }

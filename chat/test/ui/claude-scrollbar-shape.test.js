@@ -27,7 +27,7 @@ const SHEET = read('media', 'claude-scrollbar-colors.css');
 const CHAT_CSS = read('media', 'chat.css');
 const LOOK = read('media', 'claude-look.css');
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const TRACK = `${PAGE} #log::-webkit-scrollbar-track`;
 const THUMB = `${PAGE} #log::-webkit-scrollbar-thumb`;
 const HELD = `${PAGE} #log::-webkit-scrollbar-thumb:active`;

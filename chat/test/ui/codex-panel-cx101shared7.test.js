@@ -19,7 +19,7 @@
  *   - the card narrowed on a low view (claude-view-under.css).
  *
  * On Claude Code and OpenCode pages each rule keeps its specificity: `[data-agent]` weighs the same as
- * `:not([data-agent="Codex"])`, and each item for a Codex page is an extra entry in a selector list, of the same weight
+ * `[data-look="panel"]`, and each item for a Codex page is an extra entry in a selector list, of the same weight
  * as the item beside it. A call's row on a Codex page (.tool-diff.cc-row) keeps its own rules.
  */
 const test = require('node:test');
@@ -32,8 +32,8 @@ const { el, fakeDocument } = require('./codex-fake-page');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const PAGE = read('chat.js');
-const NOT_CODEX = ':not([data-agent="Codex"])';
-const CODEX = '[data-agent="Codex"]';
+const NOT_CODEX = '[data-look="panel"]';
+const CODEX = '[data-look="codex"]';
 /* Whether selector `s` is an item for a Codex page alone. */
 const codexItem = (s) => s.includes(CODEX) && !s.includes(NOT_CODEX);
 /* The selectors of a rule's head, split at its commas outside brackets. */
@@ -116,11 +116,11 @@ test('claude-look.css applies the file line, its counts and the change box on ev
 test('a Codex page\'s request card gets the panel\'s green and red, with the rules ranked against each other as on the other pages', () => {
   const look = read('claude-look.css');
   const pairs = [
-    ['body[data-agent="Codex"] .permission', 'body:not([data-agent="Codex"])', '--cc-added-text'],
-    ['body.vscode-dark[data-agent="Codex"] .permission', 'body.vscode-dark:not([data-agent="Codex"])', '--cc-removed-text'],
-    ['body.vscode-light[data-agent="Codex"] .permission', 'body.vscode-light:not([data-agent="Codex"])', '--cc-added-text'],
-    ['body[data-ground="editor"][data-agent="Codex"] .permission', 'body[data-ground="editor"]:not([data-agent="Codex"])', '--cc-diff-del'],
-    ['body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .permission', 'body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"])', '--cc-removed-text'],
+    ['body[data-look="codex"] .permission', 'body[data-look="panel"]', '--cc-added-text'],
+    ['body.vscode-dark[data-look="codex"] .permission', 'body.vscode-dark[data-look="panel"]', '--cc-removed-text'],
+    ['body.vscode-light[data-look="codex"] .permission', 'body.vscode-light[data-look="panel"]', '--cc-added-text'],
+    ['body[data-ground="editor"][data-look="codex"] .permission', 'body[data-ground="editor"][data-look="panel"]', '--cc-diff-del'],
+    ['body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="codex"] .permission', 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"]', '--cc-removed-text'],
   ];
   const held = pairs.map(([codex, other, prop]) => {
     const r = rules(look).find((x) => x.sels.includes(other) && x.body.includes(prop + ':'));
@@ -134,8 +134,8 @@ test('a Codex page\'s request card gets the panel\'s green and red, with the rul
     assert.equal(cmp(held[j][0], held[i][0]), cmp(held[j][1], held[i][1]), `rules ${i} and ${j}`);
   }
   const ink = read('claude-error-ink.css');
-  for (const sel of ['body[data-agent="Codex"] .permission', 'body.vscode-dark[data-agent="Codex"] .permission', 'body.vscode-light[data-agent="Codex"] .permission',
-    'body.vscode-high-contrast-light[data-agent="Codex"] .permission', 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .permission']) {
+  for (const sel of ['body[data-look="codex"] .permission', 'body.vscode-dark[data-look="codex"] .permission', 'body.vscode-light[data-look="codex"] .permission',
+    'body.vscode-high-contrast-light[data-look="codex"] .permission', 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="codex"] .permission']) {
     const r = ruleOf(ink, sel);
     assert.ok(r && /--cc-error(-text)?:/.test(r.body), `the error ink on ${sel}`);
   }
@@ -157,7 +157,7 @@ test('claude-card-diff.css draws the lines of a request card\'s change box on a 
   }
   assert.ok(ruleOf(css, 'body[data-agent] .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines 10px in');
   assert.ok(ruleOf(css, 'body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines lifted in a dark theme');
-  assert.ok(ruleOf(css, 'body:not([data-agent="Codex"]) .md pre code'), 'the rule for reply code leaves a Codex page out');
+  assert.ok(ruleOf(css, 'body[data-look="panel"] .md pre code'), 'the rule for reply code leaves a Codex page out');
 });
 
 test('claude-diff-colors.css draws the marks and line numbers of a request card\'s change on a Codex page, but not its call rows', () => {

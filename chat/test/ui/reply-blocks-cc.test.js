@@ -75,7 +75,7 @@ test("every agent's page splits its code blocks into lines before the paths in t
   assert.match(CSS, /\n\.md pre code \.code-line \{\n\s*display: block;\n\s*position: relative;\n\s*padding-left: var\(--hang\);\n\s*text-indent: calc\(-1 \* var\(--hang\)\);\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;\n\}/);
   assert.match(CSS, /\nbody:not\(\.cx-prose\) \.md \.code:has\(> \.wrap-code\):not\(\.wrapped\) pre code \.code-line \{\n\s*white-space: pre;\n\s*overflow-wrap: normal;\n\}/, 'let go, they scroll');
   assert.match(CSS, /\n\.md pre code \.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.code-line/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*\.code-line/, 'not only for the other pages');
 });
 
 test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head, scrolling in a box of its own", () => {
@@ -85,7 +85,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\n\.md tbody:not\(:first-child\) > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/, 'under a head (sibling-rules.test.js)');
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
   assert.match(PAGE, /\n    wrapTables\(target\);\n/, 'every agent\'s page has its scrolling box');
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table at the top of its box');
 });
@@ -126,7 +126,7 @@ test("a Claude Code page's send and stop buttons and its focused message box are
   assert.match(CSS, /\nbody\.vscode-high-contrast\[data-agent="OpenCode"\] #stop \{\n\s*--oc-deep: #3f94ed;\n\s*background: var\(--oc-deep\);/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #5aa9ff;/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #status\.working \{\n\s*--st-dots: #5aa9ff;\n\}/);
-  assert.doesNotMatch(CSS, /body\[data-agent="Codex"\][^{]*(\.send-btn|#stop) \{/, 'a Codex page keeps its own button');
+  assert.doesNotMatch(CSS, /body\[data-look="codex"\][^{]*(\.send-btn|#stop) \{/, 'a Codex page keeps its own button');
 });
 
 test("an empty page of every agent lists three of the latest conversations in place of its line, each with only how long ago at its right, with now and Needs input as the Claude Code panel writes them", () => {
@@ -145,7 +145,7 @@ test("a message waiting in the queue on every agent's page, Codex's own queue to
   assert.match(CSS, /\nbody:not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
   assert.match(CSS, /\nbody\.vscode-light:not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 12%, var\(--page-bg\)\);\n\}/);
   assert.match(CSS, /\nbody #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*#queued/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*#queued/, 'not only for the other pages');
   /* Codex's queue is drawn in the same place and the same boxes, Queued beside the box as on the other pages. */
   assert.match(PAGE, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);\n\s*row\.dataset\.queue = it\.id;/);
   assert.match(PAGE, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);

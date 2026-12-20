@@ -66,22 +66,22 @@ const rule = (css, sel) => {
 };
 
 test('the box over the ring is drawn as the panel draws the box over its own', () => {
-  const box = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox');
+  const box = rule(FOOTER, 'body[data-look="panel"] #ctxBox');
   assert.match(box, /padding: 5px 10px;/);
   assert.match(box, /border: 1px solid color-mix\(in srgb, var\(--cc-quiet, var\(--muted\)\) 75%, transparent\);/);
   assert.match(box, /border-radius: 8px;/);
   assert.match(box, /background: var\(--vscode-menu-background, var\(--at-raised\)\);/);
   assert.match(box, /box-shadow: 0 1px 3px rgba\(0, 0, 0, 0\.2\), 0 8px 24px rgba\(0, 0, 0, 0\.32\);/);
-  const hc = rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox');
+  const hc = rule(FOOTER, 'body.vscode-high-contrast[data-look="panel"] #ctxBox');
   assert.match(hc, /border-color: var\(--vscode-contrastBorder\);/);
   assert.match(hc, /box-shadow: none;/);
-  assert.match(rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox.ctx-brief'), /width: min\(286px, 100%\);/);
-  assert.match(rule(FOOTER, 'body.vscode-light:not([data-agent="Codex"]) #ctxBox'), /box-shadow: 0 1px 3px rgba\(0, 0, 0, 0\.08\), 0 8px 24px rgba\(0, 0, 0, 0\.1\);/);
-  assert.match(rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click'), /color: var\(--vscode-foreground\);/);
-  const first = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining:first-child');
+  assert.match(rule(FOOTER, 'body[data-look="panel"] #ctxBox.ctx-brief'), /width: min\(286px, 100%\);/);
+  assert.match(rule(FOOTER, 'body.vscode-light[data-look="panel"] #ctxBox'), /box-shadow: 0 1px 3px rgba\(0, 0, 0, 0\.08\), 0 8px 24px rgba\(0, 0, 0, 0\.1\);/);
+  assert.match(rule(FOOTER, 'body.vscode-high-contrast[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click'), /color: var\(--vscode-foreground\);/);
+  const first = rule(FOOTER, 'body[data-look="panel"] #ctxBox > .ctx-remaining:first-child');
   assert.match(first, /color: var\(--at-ink-read, var\(--vscode-foreground\)\);/);
   assert.match(first, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
-  const hint = rule(FOOTER, 'body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click');
+  const hint = rule(FOOTER, 'body[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click');
   assert.match(hint, /margin-top: 2px;/);
   assert.match(hint, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
   assert.match(PAGE, /ctxBox\.classList\.toggle\('ctx-brief', AGENT !== 'Codex' && out\.length <= 2\);/);
@@ -89,9 +89,9 @@ test('the box over the ring is drawn as the panel draws the box over its own', (
 });
 
 test('the row\'s buttons take the panel\'s hover fill, and a dashed outline in a high contrast theme', () => {
-  assert.match(rule(FOOTER, 'body:not([data-agent="Codex"]) #tools button.tool-btn:hover'), /background: var\(--at-fill-hover\);/);
-  assert.match(rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover'), /background: transparent;/);
-  const hc = rule(FOOTER, 'body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover:not(:focus-visible)');
+  assert.match(rule(FOOTER, 'body[data-look="panel"] #tools button.tool-btn:hover'), /background: var\(--at-fill-hover\);/);
+  assert.match(rule(FOOTER, 'body.vscode-high-contrast[data-look="panel"] #tools button.tool-btn:hover'), /background: transparent;/);
+  const hc = rule(FOOTER, 'body.vscode-high-contrast[data-look="panel"] #tools button.tool-btn:hover:not(:focus-visible)');
   assert.match(hc, /outline: 1px dashed var\(--at-accent\);/);
   assert.match(hc, /outline-offset: -1px;/);
   const css = read('chat.css');

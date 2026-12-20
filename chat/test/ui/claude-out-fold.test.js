@@ -24,7 +24,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'ut
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
 /* A Claude Code or an OpenCode page; not a Codex page. */
-const PAGES = 'body:not([data-agent="Codex"])';
+const PAGES = 'body[data-look="panel"]';
 const ROW = `${PAGES} .tool-out.out-lined .out-fold`;
 
 /* An output of `n` lines, "line 1" to "line n". */

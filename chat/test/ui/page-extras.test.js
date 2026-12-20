@@ -272,5 +272,5 @@ test("on every agent's page a code block's head names its language as the Claude
   assert.match(head, /^\n\.code > \.code-lang \{\n  top: 6px;\n  left: 10px;\n  right: auto;\n  font-family: var\(--at-page-font\);\n  font-weight: 500;/);
   assert.match(head, /\n\.code:has\(> \.code-lang\) > pre \{\n  padding-top: calc\(11px \+ var\(--small\) \* 1\.4\);/, 'the code starts under it');
   assert.match(head, /\ndetails \.code > \.code-lang \{\n  display: none;/, 'a thinking row draws none');
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .code > .code-lang'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="panel"] .code > .code-lang'), 'a Codex page too');
 });

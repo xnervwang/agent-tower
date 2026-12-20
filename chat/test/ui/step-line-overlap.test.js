@@ -49,6 +49,6 @@ test("an open call followed by a thinking row keeps 2.4px less room under its bo
   const OPEN = ':is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),\n'
     + '  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]';
   assert.equal(value(rule(OPEN), 'padding-bottom'), '12px', "an open call's room under its box before another row");
-  const before = rule(`body:not([data-agent="Codex"]) ${OPEN}:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl)`);
+  const before = rule(`body[data-look="panel"] ${OPEN}:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl)`);
   assert.equal(value(before, 'padding-bottom'), '9.6px', "12px less the 2.4px the thinking row's 26.5px would be over the panel's 24px");
 });

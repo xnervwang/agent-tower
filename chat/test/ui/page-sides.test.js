@@ -50,7 +50,7 @@ test('no rule keeps the page\'s side at 20px, and no Codex page rule moves it bu
   assert.doesNotMatch(CSS, /calc\(-15px - var\(--sb|100% \+ 15px \+ var\(--sb/, 'no request width worked out from a 20px side');
   for (const f of fs.readdirSync(MEDIA).filter((x) => /^codex-.*\.css$/.test(x))) {
     const css = fs.readFileSync(path.join(MEDIA, f), 'utf8')
-      .replace(/\nbody\[data-agent="Codex"\] #log \{\n {2}padding-right: var\(--cx-rail-room\);\n\}/, '');
+      .replace(/\nbody\[data-look="codex"\] #log \{\n {2}padding-right: var\(--cx-rail-room\);\n\}/, '');
     assert.doesNotMatch(css, /(^|[\s,}])(#bottom|#log|#pageHead)\s*\{[^}]*\bpadding/m, `${f} keeps the shared sides`);
   }
 });

@@ -74,7 +74,7 @@ test('in a high contrast theme it is the theme\'s own colour for descriptions', 
 /* A rule's selector with its :not() parts taken out, and whether what is left names a Codex page or a part only its
    page has. */
 const outsideNot = (sel) => sel.replace(/:not\([^()]*(\([^()]*\)[^()]*)*\)/g, '');
-const namesCodex = (sel) => /Codex|\bcx-/.test(outsideNot(sel));
+const namesCodex = (sel) => /Codex|data-look="codex"|\bcx-/.test(outsideNot(sel));
 /* The rules of the page's sheets that set the quiet ink or what it is worked out from, as "<sheet>: <selector>". */
 function quietSetters() {
   const setters = [];
@@ -90,7 +90,7 @@ function quietSetters() {
    the .72 the quiet ink is held to, that ground shows in the ink. So a Codex page works the ink out again on its body,
    by the same formulas, from the colour it is drawn on. */
 test('a Codex page works the same quiet ink out on its body, from the colour the page is drawn on', () => {
-  const CODEX = 'body[data-agent="Codex"]';
+  const CODEX = 'body[data-look="codex"]';
   const onPage = (f) => f.replace(/var\(--at-bg\)/g, 'var(--page-bg)');
   const dark = declsOf(CSS, CODEX);
   assert.equal(bare(dark['--at-ink-faded'] || ''), bare(onPage(FADED(PRIMARY_DARK))), "the text colour a fifth of the way into the page's own ground");

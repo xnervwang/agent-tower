@@ -33,7 +33,7 @@ function rules(css) {
   return out;
 }
 const RULES = rules(SHEET);
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 function decls(selector) {
   const hit = RULES.filter((r) => r.selectors.includes(selector));
   assert.ok(hit.length, `no rule for ${selector}`);
@@ -59,7 +59,7 @@ test('every call\'s box but a subagent\'s has the shell box\'s 1px edge and star
 });
 
 test('in a dark theme\'s side bar an MCP call\'s box is the page\'s well', () => {
-  assert.equal(decls(':root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) .tool.mcp-call > .tool-body').background,
+  assert.equal(decls(':root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-look="panel"] .tool.mcp-call > .tool-body').background,
     'var(--cc-well)');
 });
 
@@ -79,12 +79,12 @@ test('an MCP call\'s result has no OUT column and no fill, in the page\'s font 1
 
 test('Request is 12px at the usual font size and underlined in a high contrast theme', () => {
   assert.equal(decls(`${PAGE} .tool-head > .tool-request`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
-  assert.equal(decls('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words')['text-decoration'], 'underline');
+  assert.equal(decls('body.vscode-high-contrast[data-look="panel"] .tool-head > .tool-request > .tool-request-words')['text-decoration'], 'underline');
 });
 
 test('claude-call-heads.css, not this sheet, wraps a narrow row\'s text as one run; this sheet does it only for a Codex page\'s failed command', () => {
-  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET.replace(/\nbody\[data-agent="Codex"\] [^{]*\{[^}]*\}/g, '')), 'this sheet has no rule for a row\'s text or exit code, except on a Codex page');
+  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET.replace(/\nbody\[data-look="codex"\] [^{]*\{[^}]*\}/g, '')), 'this sheet has no rule for a row\'s text or exit code, except on a Codex page');
   /* On a Codex page a failed command is in the shell call box every page shares; its text wraps onto further lines. */
-  assert.deepEqual(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary'), { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' });
-  assert.equal(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code')['align-self'], 'baseline');
+  assert.deepEqual(decls('body[data-look="codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary'), { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' });
+  assert.equal(decls('body[data-look="codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code')['align-self'], 'baseline');
 });

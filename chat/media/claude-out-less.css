@@ -12,10 +12,10 @@
 body[data-agent] .out-more.out-foot-less::after {
   content: '\eab7' / '';
 }
-body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .tool-out .out-foot > .out-more.out-foot-less {
+body.vscode-high-contrast[data-agent][data-look="panel"] .tool-out .out-foot > .out-more.out-foot-less {
   text-decoration: none;
 }
-body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .out-more.out-foot-less > .out-words {
+body.vscode-high-contrast[data-agent][data-look="panel"] .out-more.out-foot-less > .out-words {
   text-decoration: underline;
   text-underline-offset: 2px;
 }

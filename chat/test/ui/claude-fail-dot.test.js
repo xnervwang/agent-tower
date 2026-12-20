@@ -47,7 +47,7 @@ test("on a Claude Code page that red is the panel's error mark, set on every row
   assert.ok(CHAT.findIndex((r) => r.selector === HCL) > CHAT.findIndex((r) => r.selector === CC), 'after the rule for every theme');
   /* The mark is worked out for each theme from the panel's error colour (claude-look.css). */
   const marks = LOOK.filter((r) => '--cc-error-mark' in r.decl).map((r) => r.selector);
-  assert.ok(marks.includes('body:not([data-agent="Codex"])'), marks.join('\n'));
+  assert.ok(marks.includes('body[data-look="panel"]'), marks.join('\n'));
 });
 
 test('the ring of a call that was declined or stopped still wins over the red dot', () => {

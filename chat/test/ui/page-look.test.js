@@ -109,7 +109,7 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and the bo
 
 test("on every agent's page a reply's time, and on the turn's last reply its figures, form one line under the reply's text", () => {
   const block = CSS.slice(CSS.indexOf('\nbody .msg.reply.tl {'));
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.reply.tl'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="panel"] .msg.reply.tl'), 'a Codex page too');
   assert.match(block, /^\nbody \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/);
   assert.match(block, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n  float: none;\n  display: block;\n  box-sizing: border-box;\n  height: 20px;\n  margin: 3px 0 0;\n  overflow: hidden;\n  font-family: var\(--mono\);\n  font-size: var\(--at-stamp-size\);\n  line-height: 20px;\n  color: var\(--at-ink-read\);\n  opacity: var\(--at-stamp-opacity\);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n\}/,
     'one line 20px high, 3px under the words, in the stamp\'s type and ink, ending in an ellipsis rather than wrap');
@@ -250,7 +250,7 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
 test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as in the Claude Code panel, and keeps its label while it shows a check for two seconds; on every page its row shows when idle only under the last reply', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
-  assert.ok(CSS.includes('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\nbody[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'),
+  assert.ok(CSS.includes('\nbody[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\nbody[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'),
     'shown under the last reply when idle: on a Codex page under any last reply, on the other pages only under one that ends its turn');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });

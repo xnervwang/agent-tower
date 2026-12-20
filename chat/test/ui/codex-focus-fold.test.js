@@ -258,10 +258,10 @@ test("a reply's time line goes over its words on a Codex page, its buttons under
 });
 
 test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {
-  const at = CSS.indexOf('body.focus-view[data-agent="Codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,');
+  const at = CSS.indexOf('body.focus-view[data-look="codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,');
   assert.ok(at >= 0, 'the steps\' and the earlier replies\' time lines');
   const rule = CSS.slice(at, CSS.indexOf('}', at));
   assert.match(rule, /details\.reasoning > summary > :is\(\.time, \.elapsed, \.call-figures\) \{\n\s*display: none;/, 'and the thoughts\' times and models');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*height: 20px;\n\s*margin: 0 0 3px;\n\s*line-height: 20px;/, 'the time line keeps its gap to the words, under it now, one line high');
+  assert.match(CSS, /body\[data-look="codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*height: 20px;\n\s*margin: 0 0 3px;\n\s*line-height: 20px;/, 'the time line keeps its gap to the words, under it now, one line high');
   assert.doesNotMatch(CSS, /padding-left: var\(--meta-start\)/, 'no room for the buttons before the time line, which no longer shares their row');
 });

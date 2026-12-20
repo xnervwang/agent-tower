@@ -20,11 +20,11 @@ const ROW_LOOK = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8'
 const rule = (css, sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
 
 test("a Claude Code or OpenCode page's log hides what would run past its sides, as the panel's message list does", () => {
-  const rules = [...ROW_LOOK.matchAll(/\nbody:not\(\[data-agent="Codex"\]\) #log \{([^}]*)\}/g)].map((m) => m[1]);
+  const rules = [...ROW_LOOK.matchAll(/\nbody\[data-look="panel"\] #log \{([^}]*)\}/g)].map((m) => m[1]);
   assert.ok(rules.some((r) => /\n\s*overflow-x: hidden;/.test(r)), 'overflow-x: hidden, as the panel\'s overflow-x:hidden');
   assert.ok(!rules.some((r) => /overflow-y/.test(r)), 'the log still scrolls up and down as chat.css has it');
   assert.match(rule(CSS, '#log'), /overflow-y: auto;/);
-  assert.ok(!/body\[data-agent="Codex"\] #log \{[^}]*overflow-x/.test(CSS + ROW_LOOK), 'a Codex page keeps its own');
+  assert.ok(!/body\[data-look="codex"\] #log \{[^}]*overflow-x/.test(CSS + ROW_LOOK), 'a Codex page keeps its own');
 });
 
 test("a row's time line wraps between its time, its delay and its figures, each part whole, on every agent's page", () => {

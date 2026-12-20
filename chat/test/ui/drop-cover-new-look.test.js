@@ -22,19 +22,19 @@ const rule = (selector) => {
 };
 
 test("a Claude Code or OpenCode page's drop cover: the drop colour and no frame", () => {
-  const cover = rule('body:not([data-agent="Codex"]) #dropCover');
+  const cover = rule('body[data-look="panel"] #dropCover');
   assert.match(cover, /background: var\(--vscode-editorGroup-dropBackground\);/, "VS Code's own drop colour, a translucent grey in Dark Modern");
   assert.match(cover, /border: none;/);
   assert.doesNotMatch(cover, /outline/);
 });
 
 test('in a high contrast theme, a dashed frame in the accent inside its edge', () => {
-  const cover = rule('body.vscode-high-contrast:not([data-agent="Codex"]) #dropCover');
+  const cover = rule('body.vscode-high-contrast[data-look="panel"] #dropCover');
   assert.match(cover, /outline: 2px dashed var\(--at-accent\);\s*outline-offset: -2px;/);
 });
 
 test("its label: smaller padding, a small radius, regular weight on the raised fill, no shadow", () => {
-  const label = rule('body:not([data-agent="Codex"]) #dropCover span');
+  const label = rule('body[data-look="panel"] #dropCover span');
   assert.match(label, /padding: 4px 8px;/);
   assert.match(label, /border-radius: 4px;/);
   assert.match(label, /background: var\(--at-raised\);/);

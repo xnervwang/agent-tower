@@ -253,7 +253,7 @@ test('the page loads the count words before chat.js, its sheet after the colours
   assert.ok(SCRIPTS.some((e) => e[1] === 'claude-count-lead.js') && STYLES.some((e) => e[1] === 'claude-count-lead.css'));
   assert.ok(at('claude-count-lead.css') > at('claude-diff-colors.css'));
   assert.equal(pageLine('  const CLEAD = '), "  const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;");
-  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-state > \.n-lead \{\n  color: var\(--cc-quiet, var\(--muted\)\);\n  font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n  font-variant-numeric: tabular-nums;\n\}/);
+  assert.match(SHEET, /body\[data-look="panel"\] \.tool-state > \.n-lead \{\n  color: var\(--cc-quiet, var\(--muted\)\);\n  font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n  font-variant-numeric: tabular-nums;\n\}/);
 });
 
 test('a screen reader hears the words before the numbers, as the panel names its count', () => {

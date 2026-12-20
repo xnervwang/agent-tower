@@ -27,7 +27,7 @@ const SHEET = rulesOf(read('claude-ended-fold.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const CHAT = rulesOf(read('chat.css'));
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const FOLD = `${PG} .tool-head > .tool-state.ended-fold`;
 const NO = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 /* An edit's lines (view-model.js changeOf). */

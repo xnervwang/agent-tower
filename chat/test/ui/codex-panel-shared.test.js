@@ -73,9 +73,9 @@ for (const agent of ['Codex', 'Claude Code']) {
 test("the jump button's look is the panel's on every agent's page: 28px round, 8px over the message box, its dot ringed in the page's background", () => {
   assert.ok(!/CX_TO_BOTTOM|tb-dots?/.test(PAGE), 'chat.js gives no page a button of its own');
   const selectors = [...CSS.matchAll(/(^|\n)([^{}\n/][^{}]*)\{/g)].map((m) => m[2].trim());
-  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && s.includes('data-agent')), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-agent="Codex"] #toBottom.has-new::after'],
+  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && /data-(?:agent|look)\b/.test(s)), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-look="codex"] #toBottom.has-new::after'],
     'no rule of one agent\'s page but the OpenCode page\'s blue dot and the Codex page\'s green one');
-  assert.match(CSS, /\nbody\[data-agent="Codex"\] #toBottom\.has-new::after \{\n\s*background: #3dd68c;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="codex"\] #toBottom\.has-new::after \{\n\s*background: #3dd68c;\n\}/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #toBottom\.has-new::after \{\n\s*background: #5aa9ff;\n\}/);
   assert.ok(!selectors.some((s) => /\.tb-dot/.test(s)));
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };

@@ -276,6 +276,7 @@ const BODY = Object.freeze({ dark: 'vscode-dark', light: 'vscode-light', hc: 'vs
 function boxOn({ agent = 'Claude Code', theme = 'hc', where = 'row', extra = '' } = {}) {
   const body = el('body', BODY[theme]);
   body.setAttribute('data-agent', agent);
+  body.setAttribute('data-look', agent === 'Codex' ? 'codex' : 'panel');
   let box;
   if (where === 'card') {
     const card = el('div', 'permission');
@@ -328,9 +329,9 @@ test('every rule this check reads is one it can match, and the sheet that draws 
   assert.ok(RULES.length >= 15, `the page's rules for a change's lines are read (${RULES.length})`);
   const own = RULES.filter((r) => r.file === 'claude-card-diff.css');
   assert.equal(own.length, 17, "a card's lines' start, the clear edges in one column and side by side, the bars, the red lines, their ends and the 2px under them, and a Codex card's items of the last eight");
-  for (const r of own) assert.match(r.selector, /^body(\.vscode-high-contrast)?(:not\(\[data-agent="Codex"\]\)|\[data-agent\]|\[data-agent="Codex"\] \.permission \.perm-diff:not\(\.not-applied\)) /, r.selector);
+  for (const r of own) assert.match(r.selector, /^body(\.vscode-high-contrast)?(\[data-look="panel"\]|\[data-agent\]|\[data-look="codex"\] \.permission \.perm-diff:not\(\.not-applied\)) /, r.selector);
   const rows = own.filter((r) => r.selector.includes('.tool-diff.cc-row'));
-  for (const r of rows) assert.ok(r.selector.includes(':not([data-agent="Codex"])'), `${r.selector}: a Codex page's call row keeps its own lines`);
+  for (const r of rows) assert.ok(r.selector.includes('[data-look="panel"]'), `${r.selector}: a Codex page's call row keeps its own lines`);
   assert.ok(at('claude-card-diff.css') > at('chat.css') && at('chat.css') >= 0);
   assert.ok(at('claude-whole-file.css') > at('claude-card-diff.css'), "a whole file's lines are drawn after them");
 });
@@ -454,7 +455,7 @@ test("the bars are the panel's green and red: the theme's added files' colour tu
     }
     return undefined;
   };
-  const P = 'body:not([data-agent="Codex"])';
+  const P = 'body[data-look="panel"]';
   assert.equal(decl(P, '--cc-diff-add'), 'oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)))');
   assert.match(decl(P, '--cc-diff-del'), /^var\(--vscode-gitDecoration-deletedResourceForeground, /);
   /* Only a dark theme's page turns its red, a high contrast page not being given vscode-dark; and a page drawn on the
@@ -462,7 +463,7 @@ test("the bars are the panel's green and red: the theme's added files' colour tu
   const all = SHEETS.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
   const setters = [...all.matchAll(/([^{}]+)\{[^{}]*--cc-diff-(?:add|del):/g)].map((m) => m[1].trim().replace(/\s+/g, ' '));
   /* A Codex page's request card is given them by an item of its own beside each (claude-look.css). */
-  const CX = '[data-agent="Codex"] .permission';
+  const CX = '[data-look="codex"] .permission';
   assert.deepEqual(setters, [`body${CX}, ${P}`, `body.vscode-dark${CX}, body.vscode-dark${P.slice(4)}`,
     `body[data-ground="editor"]${CX}, body[data-ground="both"]${CX}, body[data-ground="editor"]${P.slice(4)}, body[data-ground="both"]${P.slice(4)}`], 'no other rule sets them');
 });

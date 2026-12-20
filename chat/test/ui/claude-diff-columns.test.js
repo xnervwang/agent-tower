@@ -157,7 +157,7 @@ function rulesOf(css) {
 }
 const RULES = rulesOf(CSS);
 const ruleOf = (selector) => (RULES.find((r) => r.selector === selector) || {}).decl;
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 test('the sheet lays out the columns as the panel\'s new look does, on every page but Codex\'s', () => {
   assert.deepEqual(ruleOf(`${P} .diff-rows`), { '--digits': '0' }, 'no number column unless the page sets one');

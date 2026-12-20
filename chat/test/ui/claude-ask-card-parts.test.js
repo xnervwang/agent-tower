@@ -48,8 +48,8 @@ function rule(css, selector) {
   }
   return null;
 }
-const CC = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const CC = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const SUBMIT = '.question.cc-ask.cc-tabs .perm-actions button.q-submit';
 
 test('the main button has no border, 5px above and below and its words 30px in, its edge a ring inside it', () => {
@@ -60,7 +60,7 @@ test('the main button has no border, 5px above and below and its words 30px in, 
   assert.equal(box['padding-bottom'], '5px');
   assert.equal(rule(LOOK_CSS, `${CC} ${SUBMIT}`)['padding-inline'], '30px 8px', 'its words 30px in, 8px kept at its right');
   assert.equal(rule(LOOK_CSS, `${CC} ${SUBMIT}:not(:disabled)`)['box-shadow'], 'inset 0 0 0 1px var(--at-accent)', 'its edge a 1px ring of the accent inside it');
-  assert.equal(rule(LOOK_CSS, `body:not(.vscode-high-contrast):not([data-agent="Codex"]) ${SUBMIT}:enabled:hover`).background, 'var(--at-main-button-fill)',
+  assert.equal(rule(LOOK_CSS, `body:not(.vscode-high-contrast)[data-look="panel"] ${SUBMIT}:enabled:hover`).background, 'var(--at-main-button-fill)',
     'under the pointer it keeps its fill');
 });
 
@@ -71,7 +71,7 @@ test('in a high contrast theme the main button is bolder, edged by the contrast 
   assert.equal(rest['-webkit-text-stroke-width'], '.04em');
   assert.equal(rule(LOOK_CSS, `${HC} ${SUBMIT}:enabled:hover:not(:focus)`)['box-shadow'], 'inset 0 0 0 1px var(--at-accent)');
   assert.equal(rule(LOOK_CSS, `${HC} ${SUBMIT}:focus-visible`)['outline-offset'], '2px');
-  const dark = rule(LOOK_CSS, `body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) ${SUBMIT}:not(:disabled)`);
+  const dark = rule(LOOK_CSS, `body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"] ${SUBMIT}:not(:disabled)`);
   assert.ok(dark && !('box-shadow' in dark) && !('border-color' in dark), 'the dark high contrast rule leaves the edge to the one above');
 });
 

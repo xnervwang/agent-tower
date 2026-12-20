@@ -30,7 +30,7 @@ const P = 'body[data-agent="Claude Code"]';
 const CARD = `${P} .question.cc-ask.cc-tabs.docked.q-folded`;
 const HEAD = `${P} .question.cc-ask.cc-tabs.q-folded > .q-card-head`;
 const ONE = `${P} .question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one`;
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 /* The chat's text size the lengths below are taken at, the usual one. */
 const TEXT = 13;
 

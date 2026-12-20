@@ -276,7 +276,7 @@ test('chat.js draws a Codex page\'s popup as every agent\'s: Model over the list
 });
 
 test("the popup's style is the panel's on every page; Codex's slider and its box are the home page's alone", () => {
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) (#modelMenu|\.model-effort)/, 'no page left out of the new look');
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] (#modelMenu|\.model-effort)/, 'no page left out of the new look');
   assert.match(CSS, /\n#modelMenu \{\n {2}box-sizing: border-box;\n {2}width: min\(100%, 376px\);/);
   assert.match(CSS, /\n\.model-effort-steps \.effort-step\.current::after \{/);
   assert.doesNotMatch(CX_CSS, /#modelMenu/, "the conversation page's list is not Codex's box");

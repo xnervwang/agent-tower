@@ -73,7 +73,7 @@ test('a Codex conversation\'s ring: its label, no warning colour, an outline fro
   assert.equal(R.lowAt(null), false);
   /* Where Codex compacts at 60% of the window the old rule outlined from 45%. */
   assert.equal(R.lowBeforeCompact({ compactAt: 60000, contextWindow: 100000, contextUsed: 46000 }), true, 'the others\' rule as before');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
+  assert.match(CSS, /body\[data-look="codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
 });
 
 test('a window Codex cut to what the model allows says Codex\'s maximum', () => {
@@ -137,7 +137,7 @@ test('every page has ℹ and ♪ after the spacer, at the right, as the Claude C
 
 test('a Codex conversation\'s plan switch is read out as Plan and, while on, is plain grey words', () => {
   assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(AGENT === 'Codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
+  assert.match(CSS, /body\[data-look="codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
 });
 
 test('the handbook says which features work only on Linux, and that a Codex conversation is not told when a detached command ends elsewhere', () => {

@@ -72,7 +72,7 @@ test("a Codex permission request asks in the Claude Code panel's words, on the c
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following file?', path: '/w/NOTES.md' }), { label: 'Make this edit to', tool: 'NOTES.md?' });
   assert.match(PAGE, /if \(cxAsk\) Object\.assign\(lines, cxAsk\);/);
   assert.ok(CSS.includes('\nbody .permission:not(.settled),\nbody .question:not(.settled) {\n  padding: 12px;'), "the raised card of the other agents' pages");
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.(?:permission|question|perm-)/, 'no rule of it kept from a Codex page');
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.(?:permission|question|perm-)/, 'no rule of it kept from a Codex page');
   assert.doesNotMatch(TL_CSS, /cx-request-open #composer \{\n  display: none;/, 'the message box stays under it');
   assert.ok(!TL.includes("'cx-req-acts'") && !TL.includes("'cx-cmd-toggle'") && !TL.includes("'cx-req-files'"), "none of Codex's own page's buttons, command box or file list over it");
   assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/, 'the number keys answer it');

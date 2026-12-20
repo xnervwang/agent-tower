@@ -23,7 +23,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-lines.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const P = 'body:not([data-agent="Codex"]) .tool-out.out-lined';
+const P = 'body[data-look="panel"] .tool-out.out-lined';
 
 /* ---------- which commands list what they found ---------- */
 
@@ -362,13 +362,13 @@ test('a kept line is cut short with an ellipsis and clipped, a wrapping one wrap
   assert.deepEqual(of(rules, `${P} .out-line`), { display: 'block', overflow: 'clip', 'white-space': 'pre', 'text-overflow': 'ellipsis' });
   assert.deepEqual(of(rules, `${P} .out-wraps`), { 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'text-indent': 'var(--hang, 2ch) hanging' });
   assert.deepEqual(of(rules, `${P} .out-clamp`), { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': '2', overflow: 'hidden' });
-  assert.ok(rules.every((r) => r.selector.startsWith('body:not([data-agent="Codex"])')), 'a Codex page keeps its own box');
+  assert.ok(rules.every((r) => r.selector.startsWith('body[data-look="panel"]')), 'a Codex page keeps its own box');
   assert.ok(!/(?:^|[^\w-])(?:scroll|auto)(?:;|\s)/.test(CSS.replace(/\/\*[\s\S]*?\*\//g, '')), 'nothing in the lines scrolls');
   assert.equal(of(rules, `${P} pre.out-row-spare .out-clamp`)['-webkit-line-clamp'], '3', 'a row spared shows');
   assert.deepEqual(of(rules, `${P} .out-rows`), { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': 'var(--rows)', overflow: 'hidden' },
     'a pressed listing\'s line longer than its share cut to it');
   assert.deepEqual(of(rules, `${P} .out-wrap > pre[data-out-stop]:focus-visible`), { outline: 'none' }, 'the box draws no ring of its own');
-  assert.deepEqual(of(rules, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed'),
+  assert.deepEqual(of(rules, 'body[data-look="panel"] .tool-out.out-lined.out-ringed'),
     { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-2px', 'border-radius': '0 0 7px 7px' }, 'its row ringed 2px inside its edge');
 });
 

@@ -39,7 +39,7 @@ function decl(css, selector) {
   }
   return null;
 }
-const C = ':not([data-agent="Codex"])';
+const C = '[data-look="panel"]';
 
 test('the sheet loads after the sheets whose colours it uses, and before the last sheet', () => {
   const me = at('claude-page-inks.css');
@@ -53,7 +53,7 @@ test('the sheet loads after the sheets whose colours it uses, and before the las
 test('no rule of the sheet reaches a Codex page', () => {
   const heads = [...INKS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
   assert.ok(heads.length >= 8);
-  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /^\s*body[^ ]*:not\(\[data-agent="Codex"\]\)/, one);
+  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /^\s*body[^ ]*\[data-look="panel"\]/, one);
 });
 
 test("selected words sit on the page's accent as in the panel: its fill ink over the page, solid in a light theme, the editor's selection in a high contrast one", () => {

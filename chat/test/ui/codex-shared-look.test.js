@@ -34,7 +34,7 @@ test('your message is the shared box with its time at the start of its words, wh
   assert.match(PAGE, /box\.append\(entry\.att, fold, entry\.less\);/);
   assert.ok(!PAGE.includes('box.append(fold, entry.less, entry.att)'), 'no order of its own on a Codex page');
   assert.ok(!CM.includes('entry.el.prepend(entry.meta)'), 'its time is not taken out of the box');
-  assert.ok(!CM_CSS.includes('body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box'), 'no bubble at the right');
+  assert.ok(!CM_CSS.includes('body[data-look="codex"] .msg.user:not(.queued-msg) .user-box'), 'no bubble at the right');
   assert.match(CSS, /\n\.msg\.user \.user-box \{\n\s*border-radius: var\(--at-radius\);/, 'the new look\'s large corners');
 });
 

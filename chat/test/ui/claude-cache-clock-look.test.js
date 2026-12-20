@@ -26,17 +26,17 @@ test('the clock is marked compacted while the cache is cold for a compaction', (
 });
 
 test('after a compaction the clock keeps the buttons\' colour, on any page but a Codex one', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .cl-cache.cold.compacted'), /color: inherit;/);
+  assert.match(ruleOf('body[data-look="panel"] .cl-cache.cold.compacted'), /color: inherit;/);
   assert.match(ruleOf('.cl-cache.cold'), /color: var\(--vscode-errorForeground\);/, 'a Codex page keeps the error colour');
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .cl-cache.cold:not(.compacted)'), /color: var\(--at-ink-quiet, var\(--vscode-descriptionForeground\)\);/,
+  assert.match(ruleOf('body[data-look="panel"] .cl-cache.cold:not(.compacted)'), /color: var\(--at-ink-quiet, var\(--vscode-descriptionForeground\)\);/,
     'on other pages a cache that expired while idle is in the quiet text colour, as the panel\'s new look draws it');
 });
 
 test('the clock\'s icon is a round face with one hand, drawn in the text colour through a mask 20px square', () => {
-  const box = ruleOf('body:not([data-agent="Codex"]) .cl-cache > .codicon-watch');
+  const box = ruleOf('body[data-look="panel"] .cl-cache > .codicon-watch');
   assert.match(box, /width: 20px;/);
   assert.match(box, /height: 20px;/);
-  const face = ruleOf('body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before');
+  const face = ruleOf('body[data-look="panel"] .cl-cache > .codicon-watch::before');
   assert.match(face, /content: '';/, 'not the watch glyph');
   assert.match(face, /background: currentColor;/);
   for (const prop of ['-webkit-mask', 'mask']) {

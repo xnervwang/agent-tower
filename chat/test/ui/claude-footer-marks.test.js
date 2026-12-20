@@ -19,7 +19,7 @@ const { STYLES } = require('../../src/ui/page-files');
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-footer-marks.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const decoded = (v) => decodeURIComponent(String(v || '').replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
 
 test('the sheet loads after the sheets whose rules it replaces', () => {
@@ -30,7 +30,7 @@ test('the sheet loads after the sheets whose rules it replaces', () => {
 });
 
 test('no rule of the sheet reaches a Codex page', () => {
-  for (const r of RULES) for (const one of css.topLevel(r.selector)) assert.match(one, /:not\(\[data-agent="Codex"\]\)|\[data-agent="Claude Code"\]/, one);
+  for (const r of RULES) for (const one of css.topLevel(r.selector)) assert.match(one, /\[data-look="panel"\]|\[data-agent="Claude Code"\]/, one);
 });
 
 test('the plus, the slash in its box, the arrow, the info sign and the x are drawn in lines with round ends', () => {
@@ -71,8 +71,8 @@ test('the empty send arrow is the mode colour 70% over the raised ground: (215,1
 });
 
 test('in a light theme the message box is white 40% into the editor background, or the side bar on a side bar ground', () => {
-  assert.equal(css.of(RULES, `body.vscode-light:not([data-agent="Codex"]) #composer`)['--box-raised'], 'color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)))');
-  assert.equal(css.of(RULES, `body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer`)['--box-raised'], 'color-mix(in srgb, white 40%, var(--vscode-sideBar-background, var(--page-bg)))');
+  assert.equal(css.of(RULES, `body.vscode-light[data-look="panel"] #composer`)['--box-raised'], 'color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)))');
+  assert.equal(css.of(RULES, `body.vscode-light[data-ground="side-bar"][data-look="panel"] #composer`)['--box-raised'], 'color-mix(in srgb, white 40%, var(--vscode-sideBar-background, var(--page-bg)))');
 });
 
 test('a row button rings 2px inside, the send button keeps its ring outside, and the box edge rests while one has the focus', () => {
@@ -80,5 +80,5 @@ test('a row button rings 2px inside, the send button keeps its ring outside, and
   assert.ok(ring);
   assert.equal(ring.decl['outline-offset'], '-2px');
   assert.equal(css.of(RULES, `${P} #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible)`)['border-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
-  assert.equal(css.of(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible)`)['outline-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
+  assert.equal(css.of(RULES, `body.vscode-high-contrast[data-look="panel"] #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible)`)['outline-color'], 'var(--box-at-rest, var(--at-hairline-strong))');
 });

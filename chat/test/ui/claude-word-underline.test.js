@@ -304,7 +304,7 @@ const linkOf = (e) => link(e.tagName.toLowerCase(), String(e.className || '').sp
   Object.fromEntries(Object.entries(e.attrs || {}).map(([k, v]) => [k, String(v)])));
 
 /* The page's body for agent `agent` in theme `theme`. */
-const bodyOf = (agent, theme) => link('body', THEMES[theme], { 'data-agent': agent, 'data-vscode-theme-kind': KIND_OF[theme] });
+const bodyOf = (agent, theme) => link('body', THEMES[theme], { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel', 'data-vscode-theme-kind': KIND_OF[theme] });
 
 /* The change drawn in a box with classes `box` (in one column, or side by side when `sides`), on agent `agent`'s page in
    theme `theme`: each marked character as { k ('+' or '-'), text, chain }, `chain` from the root to it. */

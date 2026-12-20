@@ -69,7 +69,7 @@ const LOOK_RULES = rulesOf(LOOK);
 const CHAT_RULES = rulesOf(CHAT_CSS);
 const of = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.media).map((r) => r.decl));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const BUTTON = `${P} .question.cc-ask.cc-tabs .perm-actions button.q-submit`;
 const LAYER = `${BUTTON} > .q-count:not(:empty)`;
 const COPY = `${BUTTON} > .q-count::before`;

@@ -30,7 +30,7 @@ const LOOK = rulesOf(read('claude-row-look.css'));
 const WAITS = rulesOf(read('claude-row-waits.css'));
 const CHAT = rulesOf(read('chat.css'));
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const COUNT = `${PG} .tool-head > .tool-state.count-fold`;
 const MINUS = '−';
 /* An edit's lines and a new file's (view-model.js changeOf). */

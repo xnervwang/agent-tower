@@ -39,7 +39,7 @@ function value(sel, prop) {
   const m = r && new RegExp(`(?:^|;|\\n)\\s*${prop}: ([^;]+);`).exec(r[1]);
   return m ? m[1].trim() : null;
 }
-const NOT_CX = 'body:not([data-agent="Codex"])';
+const NOT_CX = 'body[data-look="panel"]';
 const CC = 'body[data-agent="Claude Code"] .msg.reply.tl';
 
 test('the sheet loads after chat.css and claude-reply-room.css, whose rules it replaces', () => {
@@ -50,7 +50,7 @@ test('the sheet loads after chat.css and claude-reply-room.css, whose rules it r
 test('every rule is for a Claude Code page, or for any page but a Codex one', () => {
   for (const [sel] of rules(TAIL)) {
     for (const one of sel.split(/,(?![^()]*\))/)) {
-      assert.match(one.trim(), /^body(:not\(\[data-agent="Codex"\]\)|\[data-agent="Claude Code"\]) /, one);
+      assert.match(one.trim(), /^body(\[data-look="panel"\]|\[data-agent="Claude Code"\]) /, one);
     }
   }
 });
@@ -87,7 +87,7 @@ test("Copy's icon is the panel's two squares, drawn in the button's ink", () => 
 
 test("the time line is a line of its own over the words, and Copy and Bookmark keep their row under them", () => {
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
-  const PAGES = 'body:not([data-agent="Codex"])';
+  const PAGES = 'body[data-look="panel"]';
   const LINE = `${PAGES} .msg.reply.tl.tl:not(.remark) > .meta`;
   assert.equal(value(LINE, 'height'), '20px', 'one line 20px high, as chat.css has it');
   assert.equal(value(LINE, 'line-height'), '20px');

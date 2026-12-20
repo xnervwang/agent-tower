@@ -222,13 +222,13 @@ test('Web fetch: an http or https address is a link in the colour of links, whic
 
 test('Web fetch and Web search: the state stays at the end of the first line and the words wrap beside it, the address at any character, over chat.css, which wraps other rows\' parts', () => {
   const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const HEAD = 'body:not([data-agent="Codex"]) .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden])))';
+  const HEAD = 'body[data-look="panel"] .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden])))';
   const at = LOOK.indexOf(`${HEAD} {`);
   assert.ok(at >= 0, 'a rule for the two rows\' heads');
   assert.match(LOOK.slice(at), /^[^{]*\{\s*flex-wrap: nowrap;\s*\}/);
-  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \.tool\[data-tool="WebFetch" i\] > \.tool-head > \.tool-lead > \.tool-summary \{\s*word-break: break-all;\s*\}/);
+  assert.match(LOOK, /body\[data-look="panel"\] \.tool\[data-tool="WebFetch" i\] > \.tool-head > \.tool-lead > \.tool-summary \{\s*word-break: break-all;\s*\}/);
   /* As specific as chat.css's rule that wraps a row's parts, (0,6,1), and in a sheet that comes after it. */
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) :is\(\.tool:not\(\.mcp-row, \.mcp-call, \.diag-row, \.cc-shell, \.agent-row, \.bg-runs, \.asking, \[data-tool="ExitPlanMode"\]\), \.tool\.mcp-call\) > \.tool-head:not\(:has\(> \.tool-dir:not\(\[hidden\]\)\)\) \{\s*flex-wrap: wrap;/);
+  assert.match(CSS, /body\[data-look="panel"\] :is\(\.tool:not\(\.mcp-row, \.mcp-call, \.diag-row, \.cc-shell, \.agent-row, \.bg-runs, \.asking, \[data-tool="ExitPlanMode"\]\), \.tool\.mcp-call\) > \.tool-head:not\(:has\(> \.tool-dir:not\(\[hidden\]\)\)\) \{\s*flex-wrap: wrap;/);
   const { at: order } = require('./page-order');
   assert.ok(order('claude-row-look.css') > order('chat.css'));
 });

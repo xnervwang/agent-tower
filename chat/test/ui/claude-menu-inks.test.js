@@ -34,9 +34,9 @@ function beats(x, xs, y, ys) {
   return at(xs) > at(ys);
 }
 
-const CC = 'body:not([data-agent="Codex"])';
-const CC_NO_HC = 'body:not([data-agent="Codex"]):not(.vscode-high-contrast)';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const CC = 'body[data-look="panel"]';
+const CC_NO_HC = 'body[data-look="panel"]:not(.vscode-high-contrast)';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 
 test('the sheet comes after the sheets whose rules for the two menus it replaces', () => {
   for (const f of ['chat.css', 'claude-look.css', 'claude-menu-hover.css']) assert.ok(at('claude-menu-inks.css') > at(f), f);
@@ -60,7 +60,7 @@ test('in a high contrast theme the lit model\'s line is drawn whole and the list
   const LIST = `${HC} #modelMenu > .model-list`;
   assert.equal(set(LIST)['mask-image'], 'none');
   assert.ok(beats(LIST, 'claude-menu-inks.css', `${CC} #modelMenu > .model-list`, 'claude-look.css'));
-  assert.equal(of(RULES['claude-look.css'], 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-menu-quiet'], 'var(--cc-primary)',
+  assert.equal(of(RULES['claude-look.css'], 'body.vscode-high-contrast[data-look="panel"]')['--cc-menu-quiet'], 'var(--cc-primary)',
     'a high contrast theme\'s quiet ink of a menu is its text colour, drawn whole');
 });
 

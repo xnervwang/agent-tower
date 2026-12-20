@@ -111,10 +111,10 @@ test('fill reads the card once, before the line, in the same call\'s painting', 
 
 test('its place: 6px before a write\'s count of its lines, as before a change\'s counts, after the sheets that place it', () => {
   const rules = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules('claude-row-waits.css'), /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/);
-  assert.match(rules('claude-open-diff.css'), /body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-state > :is\(\.n-add, \.n-del\)\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/,
+  assert.match(rules('claude-row-waits.css'), /body\[data-look="panel"\] \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/);
+  assert.match(rules('claude-open-diff.css'), /body\[data-look="panel"\] \.tool-head:has\(> \.tool-state > :is\(\.n-add, \.n-del\)\) > \.tool-act\.tool-open-diff:not\(\[hidden\]\) \{\s*margin-right: 6px;\s*\}/,
     'the counts\' rule it matches');
-  assert.match(rules('claude-row-look.css'), /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-act:is\(\.tool-open-diff, \.tool-copy\):not\(\[hidden\]\) \{[^}]*margin: 0 2px 0 0;/,
+  assert.match(rules('claude-row-look.css'), /body\[data-look="panel"\] \.tool-head > \.tool-act:is\(\.tool-open-diff, \.tool-copy\):not\(\[hidden\]\) \{[^}]*margin: 0 2px 0 0;/,
     'the rule whose 2px it replaces, by a selector of more classes');
   for (const sheet of ['claude-row-look.css', 'claude-open-diff.css']) assert.ok(at('claude-row-waits.css') > at(sheet), `after ${sheet}`);
 });

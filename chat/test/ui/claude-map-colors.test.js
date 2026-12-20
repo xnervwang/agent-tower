@@ -34,7 +34,7 @@ function constant(re, name, ctx) {
   vm.runInContext(`${m[0]}\nthis.out = ${name};`, c);
   return c.out;
 }
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 const at = (sel) => of(MAP, sel);
 
 test("this conversation's dot is its tab's dot", () => {

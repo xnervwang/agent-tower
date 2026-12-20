@@ -236,20 +236,20 @@ test('chat.js says Failed and places the words before the line folds them; the p
 
 test('the style sheets draw the pill, the arrow, the box and the line as the panel does', () => {
   const rule = (sheet, sel) => { const i = sheet.indexOf(`${sel} {`); assert.ok(i >= 0, `${sel} has a rule`); return sheet.slice(i, sheet.indexOf('}', i)); };
-  const pill = rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word');
+  const pill = rule(CSS, 'body[data-look="panel"] .tool-head > .tool-state.ef-word');
   for (const d of ['font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);', 'background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);', 'color: var(--ef-error-label);',
     'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'outline-offset: -1px;']) assert.ok(pill.includes(d), d);
-  assert.ok(rule(CSS, 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word').includes('15%, transparent'));
-  const hc = rule(CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word');
+  assert.ok(rule(CSS, 'body.vscode-light[data-look="panel"] .tool-head > .tool-state.ef-word').includes('15%, transparent'));
+  const hc = rule(CSS, 'body.vscode-high-contrast[data-look="panel"] .tool-head > .tool-state.ef-word');
   for (const d of ['background: none;', 'outline-color: var(--cc-error-text);', 'color: var(--cc-error-text);']) assert.ok(hc.includes(d), d);
   assert.match(CSS, /--ef-error-mark: oklch\(from var\(--cc-error\) clamp\(\.65, l, \.68\) max\(c, \.19\) h \/ 1\);/);
   assert.match(CSS, /--ef-error-label: oklch\(from var\(--cc-error-text\) \.85 min\(c, \.11\) h\);/);
   /* The caret after Failed is the new look's, drawn by the button that folds the change (claude-failed-fold.test.js):
      no rule draws the icon font's arrow there. */
   assert.ok(!/\.tool-state\.ef-word\) > \.chev/.test(CSS), "no rule draws the row's arrow after Failed");
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
+  assert.ok(rule(CSS, 'body[data-look="panel"] .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   const line = rule(NOTES_CSS, '.tool > .cn-why');
   assert.ok(line.includes('margin-top: 2px;') && line.includes('font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);'));
   assert.ok(rule(NOTES_CSS, '.tool .cn-why-btn').includes('color: var(--cc-primary, var(--vscode-foreground));'));

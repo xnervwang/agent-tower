@@ -48,8 +48,8 @@ function sides(v) {
 const neg = (v) => `calc(-1 * ${v})`;
 
 test('a Codex reply\'s buttons start before its words inside the row, which reaches as far into the log\'s padding', () => {
-  const row = rule('body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
-  const acts = rule('body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts');
+  const row = rule('body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
+  const acts = rule('body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts');
   assert.ok(row && acts);
   const out = sides(value(acts, 'margin')).left;
   assert.equal(out, neg('var(--acts-out)'), 'the buttons start --acts-out before the words');

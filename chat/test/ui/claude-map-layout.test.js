@@ -206,8 +206,8 @@ function rule(sel, indent = '') {
   const body = CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
 }
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const SMALL = 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)';
 
 test("the dialog near the top of the page, 520px wide, its title in 15px, as the panel's new look has its Agent map", () => {
@@ -230,7 +230,7 @@ test("the line under the title and the rows' second lines are in the dialog's qu
   assert.equal(rule(`${NOT_CODEX} .map-main .map-dot.dot-stopped,\n${NOT_CODEX} .map-top > .map-dot.dot-stopped`).background, 'var(--cc-dialog-quiet)', 'a grey dot while it is idle');
   assert.deepEqual([rule(`${NOT_CODEX} .map-main > .map-go`).position, rule(`${NOT_CODEX} .map-main > .map-go`).right], ['absolute', '7px']);
   assert.equal(rule(`${NOT_CODEX} .map-tasks > .map-head.map-plain`).color, 'var(--cc-dialog-quiet)');
-  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
+  assert.match(LOOK, /body\[data-look="panel"\] \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
 });
 
 test("on an OpenCode page, the background tasks under Work left running line up with this conversation's row", () => {
@@ -280,6 +280,6 @@ test('every rule of that part of the sheet leaves a Codex page alone', () => {
   const selectors = [...part.matchAll(/^([^\s@/}][^{]*)\{$/gm)].flatMap((m) => selectorsOf(m[1]));
   assert.ok(selectors.length > 30, 'the rules are found');
   const CLAUDE = /^body(\.vscode-high-contrast(-light)?)?\[data-agent="(Claude Code|OpenCode)"\](:not\(\.vscode-high-contrast\))? /;
-  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast):not([data-agent="Codex"])')
+  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast)[data-look="panel"]')
     && !CLAUDE.test(s)), []);
 });

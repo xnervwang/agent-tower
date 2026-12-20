@@ -142,7 +142,7 @@ function styleOf(e, props, { forced = false } = {}) {
 /* A page's body for `agent` in a theme whose kind is `kind`, and the switches of its model menu and of its command menu. */
 function pageWith(agent, kind) {
   const themes = { dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], hcLight: ['vscode-high-contrast', 'vscode-high-contrast-light'] }[kind];
-  const body = node('body', { classes: themes, attrs: { 'data-agent': agent } });
+  const body = node('body', { classes: themes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } });
   const menu = node('div', { id: 'modelMenu', classes: ['model-menu'] }, body);
   const box = node('div', { classes: ['model-switch-box'] }, menu);
   const modelRow = node('button', { classes: ['model-switch'], attrs: { role: 'switch' } }, box);
@@ -167,8 +167,8 @@ const RING = '0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent)';
    one. */
 const LOOK = plainRulesOf(read('claude-look.css'));
 const PILL = plainRulesOf(read('claude-model-pill.css'));
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 
 /* ---------- the rules ---------- */
 

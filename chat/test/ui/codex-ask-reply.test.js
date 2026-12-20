@@ -45,7 +45,7 @@ test('the message that answers keeps its answers, and Codex\'s page draws each q
   entry.el.append(entry.box);
   part.userEntry(entry);
   assert.deepEqual(entry.body.children.map((c) => [c.className, c.textContent]), [['cx-reply-q', 'Which color?'], ['cx-reply-a', '\n'], ['cx-reply-a', 'Red']]);
-  assert.match(read('media', 'codex-messages.css'), /body\[data-agent="Codex"\] \.msg\.user \.cx-reply-q \{\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
+  assert.match(read('media', 'codex-messages.css'), /body\[data-look="codex"\] \.msg\.user \.cx-reply-q \{\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
 });
 
 test('while the turn that asked runs only the message that answers marks the questions answered', () => {

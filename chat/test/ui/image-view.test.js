@@ -80,8 +80,8 @@ test('on every agent\'s page an image drawn smaller than its size opens larger, 
   assert.equal(P.imageShrunk({ naturalWidth: 1382, naturalHeight: 832, clientWidth: 640, clientHeight: 385 }), true);
   assert.equal(P.imageShrunk({ naturalWidth: 300, naturalHeight: 200, clientWidth: 300, clientHeight: 200 }), false, 'one at its own size stays');
   const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
-  assert.match(rule('body:not([data-agent="Codex"]) #imageView'), /padding: 16px;\n\s*background: color-mix\(in srgb, black 78%, transparent\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .image-view-img'), /border: none;\n\s*border-radius: 4px;/);
+  assert.match(rule('body[data-look="panel"] #imageView'), /padding: 16px;\n\s*background: color-mix\(in srgb, black 78%, transparent\);/);
+  assert.match(rule('body[data-look="panel"] .image-view-img'), /border: none;\n\s*border-radius: 4px;/);
 });
 
 test('the view\'s controls use theme colours, the small radius and the page\'s spacing', () => {

@@ -23,7 +23,7 @@ const ROWS = css.rulesOf(read('claude-composer-rows.css'));
 const CHAT = css.rulesOf(read('chat.css'));
 const LOOK = css.rulesOf(read('claude-look.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const HINT = `${P} #input:placeholder-shown + .input-hint`;
 
 test('the placeholder, the suggestion and the selection keys are in the quiet ink', () => {

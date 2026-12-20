@@ -141,16 +141,16 @@ test('the page reads the card once, counts a freed row, opens it once, and paint
 
 test("its style: a freed row's arrow is given back after its words, always shown and turned once open, after the sheets that hide or place it", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waiting\.waits-folded:has\(> \.tool-body > \.tool-diff:not\(\[hidden\]\)\) > \.tool-head > \.chev::before \{\s*display: inline;\s*\}/,
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waiting\.waits-folded:has\(> \.tool-body > \.tool-diff:not\(\[hidden\]\)\) > \.tool-head > \.chev::before \{\s*display: inline;\s*\}/,
     "claude-open-diff.css hides a waiting change's arrow; a freed row's is shown, its selector one class more than that one's");
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev \{\s*width: auto;\s*margin: 0 -2px 0 -3px;\s*direction: ltr;\s*\}/,
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev \{\s*width: auto;\s*margin: 0 -2px 0 -3px;\s*direction: ltr;\s*\}/,
     "after a write's count of lines the arrow is in the row's flow, as after a change's counts");
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab6';\s*padding: 0;\s*background: none;\s*box-shadow: none;\s*opacity: 1;\s*color: var\(--cc-quiet, var\(--muted\)\);\s*\}/,
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-folded > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab6';\s*padding: 0;\s*background: none;\s*box-shadow: none;\s*opacity: 1;\s*color: var\(--cc-quiet, var\(--muted\)\);\s*\}/,
     'always shown, pointing right while the row is shut, in the quiet ink of the count before it');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-folded\.open > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab4';\s*\}/,
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-folded\.open > \.tool-head:has\(> \.tool-state\.write-lines\) > \.chev::before \{\s*content: '\\eab4';\s*\}/,
     'and down once it is open');
   const OPEN_DIFF = fs.readFileSync(path.join(ROOT, 'media', 'claude-open-diff.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(OPEN_DIFF, /body:not\(\[data-agent="Codex"\]\) \.tool\.waiting:has\(> \.tool-body > \.tool-diff:not\(\[hidden\]\)\) > \.tool-head > :is\(\.chev, \.tool-state\)::before \{\s*display: none;\s*\}/,
+  assert.match(OPEN_DIFF, /body\[data-look="panel"\] \.tool\.waiting:has\(> \.tool-body > \.tool-diff:not\(\[hidden\]\)\) > \.tool-head > :is\(\.chev, \.tool-state\)::before \{\s*display: none;\s*\}/,
     'the rule a freed row overrides is as this sheet expects');
   for (const sheet of ['chat.css', 'claude-row-look.css', 'claude-open-diff.css', 'claude-write-lines.css']) {
     assert.ok(at('claude-row-waits.css') > at(sheet), `after ${sheet}`);

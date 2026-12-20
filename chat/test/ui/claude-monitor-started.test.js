@@ -213,7 +213,7 @@ test('on a log 700px wide or wider a row\'s Open diff has the button\'s height o
   const css = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8');
   const at = css.indexOf('@container (min-width: 700px)');
   assert.ok(at > 0);
-  const rule = 'body:not([data-agent="Codex"]) .tool-head > .tool-act.tool-open-diff:not([hidden]) {';
+  const rule = 'body[data-look="panel"] .tool-head > .tool-act.tool-open-diff:not([hidden]) {';
   const i = css.indexOf(rule, at);
   assert.ok(i > at, 'the rule for a wide log');
   const body = css.slice(i, css.indexOf('}', i));

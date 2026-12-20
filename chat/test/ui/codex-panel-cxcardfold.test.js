@@ -35,7 +35,7 @@ function ruleOf(css, selector) {
 
 const CX = read('codex-timeline.css');
 const LOOK = read('claude-look.css');
-const TITLE = 'body[data-agent="Codex"] .permission:not(.settled) .perm-title';
+const TITLE = 'body[data-look="codex"] .permission:not(.settled) .perm-title';
 
 test('the shared title wraps its parts and puts the fold button after them, which is why a Codex page needs its own layout', () => {
   const shared = ruleOf(read('chat.css'), '.perm-title');
@@ -67,7 +67,7 @@ test('on a Codex page an empty name takes no room in the title', () => {
 
 test('the rules touch the open title of a Codex page only', () => {
   const flat = CX.replace(/\/\*[\s\S]*?\*\//g, '');
-  const mine = [...flat.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => s.startsWith('body[data-agent="Codex"] .permission:not(.settled) .perm-title'));
+  const mine = [...flat.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => s.startsWith('body[data-look="codex"] .permission:not(.settled) .perm-title'));
   assert.equal(mine.length, 1);
   for (const s of mine) assert.ok(!/[+~]/.test(s), `${s}: no sibling combinator`);
 });

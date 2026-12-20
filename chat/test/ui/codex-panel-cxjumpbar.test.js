@@ -49,33 +49,33 @@ test("the rail's buttons: 27px wide, 26px tall, the handle 62px", () => {
 
 test("on a Codex page the rail's right edge is at the scrollbar's left, so the scrollbar keeps its column", () => {
   assert.equal(value(rule(CSS, '#rail'), 'right'), '0', 'chat.css keeps the rail at the right edge for the other pages');
-  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #rail'), 'right'), 'var(--sb, 0px)');
+  assert.equal(value(rule(CHROME, 'body[data-look="codex"] #rail'), 'right'), 'var(--sb, 0px)');
 });
 
 test("a Codex page's column ends 54px short of the page's right edge while the rail can show, 17px clear of the rail", () => {
-  const room = px(value(rule(CHROME, 'body[data-agent="Codex"]'), '--cx-rail-room'));
-  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #log'), 'padding-right'), 'var(--cx-rail-room)');
+  const room = px(value(rule(CHROME, 'body[data-look="codex"]'), '--cx-rail-room'));
+  assert.equal(value(rule(CHROME, 'body[data-look="codex"] #log'), 'padding-right'), 'var(--cx-rail-room)');
   assert.equal(room + SB, 54, "the column's 44px of room and the 10px scrollbar");
   assert.equal(room - RAIL_W, 17, "the rail's left edge 17px past the column's end");
   /* A page 346px wide: the column 276px, as Codex's. */
   const side = px(value(rule(CSS, ':root'), '--page-side')) || 16;
   assert.equal(346 - SB - room - side, 276);
-  assert.equal(px(value(rule(CHROME, 'body[data-agent="Codex"][data-off~="conversationNavigation"]'), '--cx-rail-room')), 35,
+  assert.equal(px(value(rule(CHROME, 'body[data-look="codex"][data-off~="conversationNavigation"]'), '--cx-rail-room')), 35,
     "with the rail off, chat.css's 35px");
 });
 
 test("a Codex page's pinned message and open request follow the log's right padding", () => {
-  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #pinned'), 'right'), 'calc(var(--cx-rail-room) + var(--sb, 0px))');
-  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"]'), '--ask-w'),
+  assert.equal(value(rule(CHROME, 'body[data-look="codex"] #pinned'), 'right'), 'calc(var(--cx-rail-room) + var(--sb, 0px))');
+  assert.equal(value(rule(CHROME, 'body[data-look="codex"]'), '--ask-w'),
     'min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)))',
     "as wide as the message box, giving back what the log's padding takes");
 });
 
 test('a Claude Code or OpenCode page keeps its rail and its column', () => {
   for (const sel of ['#rail', '#log', '#pinned']) {
-    assert.ok(!new RegExp(`(?:^|\\n)[^{}\\n]*:not\\(\\[data-agent="Codex"\\]\\)[^{}\\n]*${quoted(sel)}[^{}\\n]*\\{[^}]*`).test(CHROME),
+    assert.ok(!new RegExp(`(?:^|\\n)[^{}\\n]*\\[data-look="panel"\\][^{}\\n]*${quoted(sel)}[^{}\\n]*\\{[^}]*`).test(CHROME),
       `codex-chrome.css has no rule for ${sel} on the other pages`);
   }
   assert.ok(!/--cx-rail-room/.test(CSS + ROWS), 'nothing outside the Codex page reads the Codex padding');
-  assert.equal(value(rule(ROWS, 'body:not([data-agent="Codex"])'), '--rail-room'), 'calc(35px + var(--sb, 0px))');
+  assert.equal(value(rule(ROWS, 'body[data-look="panel"]'), '--rail-room'), 'calc(35px + var(--sb, 0px))');
 });

@@ -18,7 +18,7 @@
  * Codex takes none).
  *
  * On Claude Code and OpenCode pages the shared rules keep their specificity: `[data-agent]` weighs the same as
- * `:not([data-agent="Codex"])`, and `:not(.settled, .cx-link)` the same as `:not(.settled)`; no page but a Codex one
+ * `[data-look="panel"]`, and `:not(.settled, .cx-link)` the same as `:not(.settled)`; no page but a Codex one
  * has `.cx-link`.
  */
 const test = require('node:test');
@@ -29,7 +29,7 @@ const path = require('path');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const SRC = path.join(__dirname, '..', '..', 'src');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 
 /* Every style rule in a sheet, including those inside @media and @container, as its selectors and its declarations. */
 function rules(css) {
@@ -108,7 +108,7 @@ test('claude-look.css draws a request card\'s answers on a Codex page too, excep
   }
 });
 
-test('each shared rule for the answers weighs the same as its selector with :not([data-agent="Codex"]) and :not(.settled)', () => {
+test('each shared rule for the answers weighs the same as its selector with [data-look="panel"] and :not(.settled)', () => {
   for (const { sel } of answerRules(read('claude-look.css'))) {
     const before = sel.replace(/^body\[data-agent\]/, `body${NOT_CODEX}`)
       .replace(/^body\.vscode-high-contrast\[data-agent\]/, `body.vscode-high-contrast${NOT_CODEX}`)
@@ -142,7 +142,7 @@ test('the answers are drawn with the Claude Code panel\'s new look, on a Codex p
 });
 
 test('a Codex page\'s request card has the tokens the answers are drawn with', () => {
-  const tokens = rules(read('claude-look.css')).filter((r) => r.sels.includes('body[data-agent="Codex"] .permission'));
+  const tokens = rules(read('claude-look.css')).filter((r) => r.sels.includes('body[data-look="codex"] .permission'));
   assert.ok(tokens.length >= 1);
   const all = tokens.map((r) => r.body).join(';');
   for (const t of ['--cc-quiet', '--cc-control-border']) assert.ok(new RegExp(`${t}\\s*:`).test(all), t);

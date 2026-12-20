@@ -82,5 +82,5 @@ test('on Codex\'s page the rail\'s buttons and its list rows show their hover te
 
 test('on Codex\'s page the list of your messages leaves 12px on its left in a narrow panel', () => {
   assert.match(CSS, /#outline \{[^}]*right: calc\(var\(--sb, 0px\) \+ 36px\);/, 'its right edge 36px in, by the rail');
-  assert.match(CSS, /body\[data-agent="Codex"\] #outline \{\n\s+width: min\(280px, calc\(100% - 48px\)\);\n\}/);
+  assert.match(CSS, /body\[data-look="codex"\] #outline \{\n\s+width: min\(280px, calc\(100% - 48px\)\);\n\}/);
 });

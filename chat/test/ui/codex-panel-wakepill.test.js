@@ -176,6 +176,6 @@ test("the page fills the Codex page's part after the badge, the time floats, and
   assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);/,
     'the badge is the first thing in the words on a Codex page');
   assert.match(rule(SHARED, '.msg.user .meta'), /float: left;/, 'the time floats at the start of the words');
-  const badge = rule(CSS, 'body[data-agent="Codex"] .msg.user .bubble > .wake-badge');
+  const badge = rule(CSS, 'body[data-look="codex"] .msg.user .bubble > .wake-badge');
   for (const d of ['display: block;', 'width: fit-content;', 'margin: 1px 0 8px;']) assert.ok(badge.includes(d), d);
 });

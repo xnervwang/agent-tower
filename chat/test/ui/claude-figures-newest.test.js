@@ -47,7 +47,7 @@ test("a setting's change writes an answered question's figures from its call, no
 test("a call's time line on a Claude Code page breaks only after a \"·\", so that no wrapped line begins with one", () => {
   const css = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
   const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
-  const page = 'body:not([data-agent="Codex"])';
+  const page = 'body[data-look="panel"]';
   assert.match(rule(`${page} .meta > .call-figures`), /white-space: nowrap;/, 'no break between the parts and the dots');
   assert.match(rule(`${page} .meta > .call-figures > :is(.fig-sep, .dur-sep)::after`), /content: '\\200b';\n\s*white-space: normal;/, 'a break that shows nothing after each dot');
   assert.match(rule(`${page}:not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before`), /content: '\\00a0\\00b7\\00a0\\200b';/,

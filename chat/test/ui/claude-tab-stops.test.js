@@ -239,9 +239,9 @@ test('the page links the name after the plan link and after claude-read-row.js, 
 
 test("its focus ring is a Read's name's: the page's ring on its own edge, a link's corners, underlined", () => {
   const sheet = rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-name-link.css'), 'utf8'));
-  const ring = of(sheet, 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link[data-name-link]:focus-visible');
+  const ring = of(sheet, 'body[data-look="panel"] .tool-head .tool-summary.file-link[data-name-link]:focus-visible');
   const readRing = of(rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-read-row.css'), 'utf8')),
-    'body:not([data-agent="Codex"]) .tool.read-row > .tool-head .tool-summary.file-link[data-read-link]:focus-visible');
+    'body[data-look="panel"] .tool.read-row > .tool-head .tool-summary.file-link[data-read-link]:focus-visible');
   assert.deepEqual(ring, { outline: 'var(--at-focus-outline)', 'outline-offset': '-1px', 'border-radius': '4px', 'text-decoration': 'underline' });
   assert.deepEqual(ring, readRing, "the same as a Read's name's");
   for (const r of sheet) assert.doesNotMatch(r.selector, /[+~]/, 'no sibling selector in the log');

@@ -125,20 +125,20 @@ body.cx-child-head #parentBar {
 }
 /* The banner of a conversation another program has open, as Codex's page has it: its title, "This is open in another
    app", a line of its own and standing out, over "Close it there to continue here." (chat-editor.js heldText). */
-body[data-agent="Codex"] .held-bar:not(.held-error) .held-text {
+body[data-look="codex"] .held-bar:not(.held-error) .held-text {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-body[data-agent="Codex"] .held-bar:not(.held-error) .held-text::first-line {
+body[data-look="codex"] .held-bar:not(.held-error) .held-text::first-line {
   font-weight: 600;
 }
 /* A sub-agent that takes no message of its own has no message box on Codex's page, nor a line saying why. */
-body[data-agent="Codex"].cx-child-ro #heldBar,
-body[data-agent="Codex"].cx-child-ro #composer,
-body[data-agent="Codex"].cx-child-ro .cx-where,
-body[data-agent="Codex"].cx-child-ro .cx-upgrade-wrap,
-body[data-agent="Codex"].cx-child-ro #queued,
-body[data-agent="Codex"].cx-child-ro #implementAsk {
+body[data-look="codex"].cx-child-ro #heldBar,
+body[data-look="codex"].cx-child-ro #composer,
+body[data-look="codex"].cx-child-ro .cx-where,
+body[data-look="codex"].cx-child-ro .cx-upgrade-wrap,
+body[data-look="codex"].cx-child-ro #queued,
+body[data-look="codex"].cx-child-ro #implementAsk {
   display: none !important;
 }
 .cx-head-title:hover, .cx-head-title:focus-visible {
@@ -572,10 +572,10 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 /* The card of a waiting approval takes the message box's place, as on Codex's own page (chat.js coverBox marks the
    bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their contents and the caret
    kept, until the approval is answered or its card is folded. Work locally stays on its own under the card. */
-body[data-agent="Codex"] #bottom[data-cx-approval] #composer {
+body[data-look="codex"] #bottom[data-cx-approval] #composer {
   display: none;
 }
-body[data-agent="Codex"] #bottom[data-cx-approval] .cx-where {
+body[data-look="codex"] #bottom[data-cx-approval] .cx-where {
   margin-bottom: 0;
   padding-bottom: 10px;
   border-bottom: 1px solid transparent;
@@ -752,7 +752,7 @@ body.cx-chrome #input:placeholder-shown + .cx-input-hint {
   color: var(--at-ink-quiet);
   pointer-events: none;
 }
-body.cx-chrome[data-agent="Codex"] #input::placeholder {
+body.cx-chrome[data-look="codex"] #input::placeholder {
   color: transparent;
 }
 body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
@@ -899,12 +899,12 @@ body.cx-chrome #model .model-name[data-cx-own] {
 }
 /* The effort after the model's name in the quiet ink, as the Claude Code panel draws its model button and a Claude Code
    page has it (claude-model-pill.css), over chat.css's grey. */
-body[data-agent="Codex"] #tools .model-pill #model .model-effort {
+body[data-look="codex"] #tools .model-pill #model .model-effort {
   color: var(--at-ink-quiet);
 }
 /* Under the pointer and while the model's menu is open, the effort takes the colour of the model's name, as a Claude
    Code page has it (claude-model-pill.css). */
-body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
+body[data-look="codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
   color: inherit;
 }
 /* The share of the context window in use, after the context ring (codex-chrome.js paintRingShare), as the official
@@ -957,7 +957,7 @@ body.cx-chrome #ring > .cx-ring-share {
   height: 100%;
   background: var(--vscode-charts-blue);
 }
-body[data-agent="Codex"] .cx-meter-fill {
+body[data-look="codex"] .cx-meter-fill {
   background: var(--cx-accent);
 }
 .cx-meter-mark {
@@ -1032,12 +1032,12 @@ body.vscode-dark .cx-dot, body.vscode-high-contrast:not(.vscode-high-contrast-li
 }
 /* Codex's colours for Ultra and Persistent, from the theme's chart purple as Codex derives them: Persistent's solid
    purple and its words' tint (the solid purple on a light theme). */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --cx-chart-purple: var(--vscode-charts-purple, #b180d7);
   --cx-persistent: color-mix(in srgb, var(--cx-chart-purple) 52%, black);
   --cx-persistent-text: color-mix(in srgb, var(--cx-chart-purple) 50%, white);
 }
-body.vscode-light[data-agent="Codex"], body.vscode-high-contrast-light[data-agent="Codex"] {
+body.vscode-light[data-look="codex"], body.vscode-high-contrast-light[data-look="codex"] {
   --cx-persistent-text: var(--cx-persistent);
 }
 /* Persistent's white button: its ring of the text colour, as the knob's, and on a light theme its mark in the text
@@ -1085,10 +1085,10 @@ body.vscode-light .cx-effort-persistent:not(.current), body.vscode-high-contrast
 /* A Codex page takes the background of where it is, as Codex's own page does: the editor's in a tab, the side bar's in
    the sidebar (data-cx-place, which the host says once the page has loaded); the body itself shows what VS Code draws
    under the page there. */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   background: transparent;
 }
-body[data-agent="Codex"][data-cx-place="tab"] {
+body[data-look="codex"][data-cx-place="tab"] {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
 /* ---- Model popup: start ---- The model popup of the sidebar's home page (#homePop), as Codex's composer draws it
@@ -1785,14 +1785,14 @@ body.cx-chrome #stop.cx-stop-armed::after {
    (--sb, chat.js), so the scrollbar keeps its column at the page's right edge. While the rail can show, the log's right
    padding is its 27px and 17px beside it, so the column ends 44px short of the scrollbar; the pinned message and an
    open request (--ask-w, chat.css) follow that padding. With the rail off the page keeps chat.css's 35px. */
-body[data-agent="Codex"] {
+body[data-look="codex"] {
   --cx-rail-room: 44px;
   --ask-w: min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)));
 }
-body[data-agent="Codex"][data-off~="conversationNavigation"] {
+body[data-look="codex"][data-off~="conversationNavigation"] {
   --cx-rail-room: 35px;
 }
-body[data-agent="Codex"] #rail {
+body[data-look="codex"] #rail {
   right: var(--sb, 0px);
 }
 /* Over an open request, as the rail beside Codex's page stays over its message box with the approval in the box's
@@ -1803,7 +1803,7 @@ body[data-agent="Codex"] #rail {
    bar is tall enough for that term to place the rail. Without a request the last term is the log's part of the page's
    foot, which the other terms keep it over already. Where it has no room there the rail is hidden, as on every agent's
    page (claude-row-look.css #rail.rail-by), and the request keeps its width. */
-body[data-agent="Codex"] #rail {
+body[data-look="codex"] #rail {
   top: max(calc(var(--rail-h) / 2 + 4px), min(calc((100% - var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))) / 2),
     calc(100% - var(--float-h, var(--fade)) - 4px - var(--rail-h) / 2),
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
@@ -1812,13 +1812,13 @@ body[data-agent="Codex"] #rail {
    the box, as Codex's question in its box's place is: the width above reaches into the log's right padding, which the
    box has none of, and would run the card past the page's right side. chat.css says the same for the tabbed card of a
    Claude Code page; this card has no cc-tabs. */
-body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
+body[data-look="codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
 /* Once the question is answered, a choice's row has two columns (chat.css). The user's own answer goes in the second,
    where a picked choice's name goes. Left in the third column, where it sits while the question is open, the text box
    made a column of its own at the row's end, as wide as its starting size, and cut the answer off. */
-body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
+body[data-look="codex"] .question.cc-ask.settled .q-other-row .q-other {
   grid-column: 2;
   margin: 0;
   padding: 0;
@@ -1826,7 +1826,7 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   background: none;
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
-body[data-agent="Codex"] #log {
+body[data-look="codex"] #log {
   padding-right: var(--cx-rail-room);
 }
 /* Opening a conversation that has messages, the page holds itself back until they are drawn and the message box's row
@@ -1837,7 +1837,7 @@ body[data-agent="Codex"] #log {
 #cxOpening {
   display: none;
 }
-body[data-agent="Codex"][data-opening~="rows"] > #cxOpening {
+body[data-look="codex"][data-opening~="rows"] > #cxOpening {
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -1848,14 +1848,14 @@ body[data-agent="Codex"][data-opening~="rows"] > #cxOpening {
   opacity: 0.5;
   pointer-events: none;
 }
-body[data-agent="Codex"][data-opening~="rows"] > #cxOpening svg {
+body[data-look="codex"][data-opening~="rows"] > #cxOpening svg {
   width: 40px;
   height: 40px;
 }
-body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening, #atSplash) {
+body[data-look="codex"][data-opening~="rows"] > :not(#cxOpening, #atSplash) {
   opacity: 0;
 }
-body[data-agent="Codex"] #pinned {
+body[data-look="codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
 }
 /* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the
@@ -1867,12 +1867,12 @@ body[data-agent="Codex"] #pinned {
    box, as chat.css starts it. The pin and 2px round it are cut out of the strip, the cut's corners cut 6px across, so
    that the ring of the page's background under the pin, 6px round its 12px corners, covers what the cut and the round
    corners leave. Rules as specific as chat.css's for the strip, in a sheet after it. */
-body[data-agent="Codex"] #pinned {
+body[data-look="codex"] #pinned {
   --pin-l: max(var(--page-side), calc((100vw - var(--dock)) / 2));
   --pin-r: var(--cx-rail-room);
 }
-body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before,
-body.vscode-high-contrast[data-agent="Codex"] #pinned::before {
+body:not(.vscode-high-contrast)[data-look="codex"] #pinned::before,
+body.vscode-high-contrast[data-look="codex"] #pinned::before {
   bottom: -3px;
   left: calc(-1 * var(--pin-l) - 3px);
   right: calc(-1 * var(--pin-r) - 1px);
@@ -1883,7 +1883,7 @@ body.vscode-high-contrast[data-agent="Codex"] #pinned::before {
     calc(var(--pin-l) + 4px) 6px, calc(var(--pin-l) - 2px) 12px,
     calc(var(--pin-l) - 2px) calc(100% - 8px), calc(var(--pin-l) + 4px) 100%, 0 100%);
 }
-body.vscode-high-contrast[data-agent="Codex"] #pinned::before {
+body.vscode-high-contrast[data-look="codex"] #pinned::before {
   bottom: -2px;
   right: calc(-1 * var(--pin-r));
 }

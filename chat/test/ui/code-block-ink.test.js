@@ -127,7 +127,7 @@ function ruleBody(css, sel) {
 }
 
 test("a code block's plain text is the editor's text colour on every page but Codex's, over chat.css's", () => {
-  const SEL = 'body:not([data-agent="Codex"]) .md pre code';
+  const SEL = 'body[data-look="panel"] .md pre code';
   assert.equal(ruleBody(CSS, SEL), 'color: var(--cc-code-foreground);');
   assert.match(CSS, /\nbody \{\n {2}--cc-code-foreground: var\(--vscode-editor-foreground\);\n/, "the plain text's colour is the editor's text colour");
   assert.doesNotMatch(CSS, /\nbody\.vscode-[^{]*\{[^}]*--cc-code-foreground:/, 'in every kind of theme');

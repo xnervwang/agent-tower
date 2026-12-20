@@ -89,7 +89,7 @@ test("a thinking row has its time, its delay after your message and the model be
   assert.ok(PAGE.includes("if (item.kind === 'reasoning') thoughtModelInto(entry, item);"), 'on every agent\'s page');
   assert.ok(PAGE.includes("entry.rowModel = el('span', 'call-figures');\n      entry.label.before(entry.rowModel);"), 'between the delay and the words');
   assert.match(CSS, /\nbody details\.reasoning > summary > \.call-figures \{\n\s*margin-right: 8px;/);
-  assert.ok(!/body:not\(\[data-agent="Codex"\]\) \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
+  assert.ok(!/body\[data-look="panel"\] \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
   assert.ok(!/details\.reasoning\.tl > summary > :is\(\.time, \.elapsed\)/.test(CSS), "nor a thinking row's");
   assert.ok(PAGE.includes('if (pinText.dataset.time !== at) pinText.dataset.time = at;'), "the pinned copy's words carry its time");
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,

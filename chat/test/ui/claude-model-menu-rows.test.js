@@ -137,7 +137,7 @@ test('the page draws each row with its name, its line and the tooltip of a profi
 });
 
 test('the head of a model\'s line is in the menu\'s ink', () => {
-  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) #modelMenu \.menu-desc > \[data-head\] \{\n\s*color: var\(--cc-menu-ink\);\n\}/);
+  assert.match(LOOK, /body\[data-look="panel"\] #modelMenu \.menu-desc > \[data-head\] \{\n\s*color: var\(--cc-menu-ink\);\n\}/);
 });
 
 /* A stand-in page for the tip module: a model button that holds the keys and names the lit row. */

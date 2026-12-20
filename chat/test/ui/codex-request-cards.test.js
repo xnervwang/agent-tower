@@ -92,7 +92,7 @@ test("a request's card on a Codex page is the other agents' card: its rules hold
   for (const rule of ['.permission:not(.settled),', '.permission:not(.settled) .perm-actions button[data-decision] {', '.perm-actions button[data-esc="Esc"]::after {', '.question.settled.tl > .meta {']) {
     assert.ok(CHAT_CSS.includes(`\nbody ${rule}`), rule);
   }
-  assert.doesNotMatch(CHAT_CSS, /body:not\(\[data-agent="Codex"\]\) \.(?:permission|question|perm-)/, 'none kept from a Codex page');
+  assert.doesNotMatch(CHAT_CSS, /body\[data-look="panel"\] \.(?:permission|question|perm-)/, 'none kept from a Codex page');
   assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays under it');
   for (const gone of ['cx-req-acts', 'cx-cmd-toggle', 'cx-path-chip', 'cx-req-files', 'cx-q-head', 'cx-asked-row', 'cx-form-row cx-form-wait']) assert.ok(!SRC.includes(`'${gone}'`), gone);
   assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/, 'the number keys answer it');

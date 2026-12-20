@@ -123,11 +123,11 @@ test('the window step composer-sides expects the sides a Codex page\'s style she
   const px = (s) => Number(String(s).replace(/px$/, ''));
   const edge = /\n {2}border: (\d+(?:\.\d+)?)px solid /.exec(rule(CSS, '#composer'));
   assert.ok(edge, 'the box\'s edge');
-  const pad = /\n {2}padding: ([\d.]+px) ([\d.]+px) ([\d.]+px) ([\d.]+px);/.exec(rule(CODEX_COMPOSER, 'body[data-agent="Codex"] #input'));
+  const pad = /\n {2}padding: ([\d.]+px) ([\d.]+px) ([\d.]+px) ([\d.]+px);/.exec(rule(CODEX_COMPOSER, 'body[data-look="codex"] #input'));
   assert.ok(pad, 'a Codex page\'s padding round the words');
-  const bar = /\n {2}width: (\d+)px;/.exec(rule(CODEX_COMPOSER, 'body[data-agent="Codex"] #input::-webkit-scrollbar'));
+  const bar = /\n {2}width: (\d+)px;/.exec(rule(CODEX_COMPOSER, 'body[data-look="codex"] #input::-webkit-scrollbar'));
   assert.ok(bar, 'the words\' scroll bar');
-  assert.ok(rule(CODEX_COMPOSER, 'body[data-agent="Codex"] #input').includes('scrollbar-gutter: stable;'), 'the scroll bar\'s space is kept whether or not the words scroll');
+  assert.ok(rule(CODEX_COMPOSER, 'body[data-look="codex"] #input').includes('scrollbar-gutter: stable;'), 'the scroll bar\'s space is kept whether or not the words scroll');
   const left = px(edge[1]) + px(pad[4]);
   const right = px(edge[1]) + px(pad[2]) + px(bar[1]);
   assert.deepEqual([left, right], [12, 12], 'the Claude Code panel\'s 12px a side');

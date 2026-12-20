@@ -24,7 +24,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const FOLD_SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-ended-fold.css'), 'utf8'));
 const CHAT_SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };
 
 /* A call row's head as chat.js makes it: the tool's name, the file's name and its folder, its state with `words`, and

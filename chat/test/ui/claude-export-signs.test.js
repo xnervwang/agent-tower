@@ -20,7 +20,7 @@ const E = require('../../media/claude-export.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const { topLevel } = require('./css-rules');
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 
 /* The declarations of every rule in `css` by its exact selector (comments left out), later rules over earlier. */
 function rules(css) {
@@ -136,7 +136,7 @@ test('the close button holds a cross drawn in lines, not the icon font, and the 
 
 test('a mark is the panel icon size, stroked 1.25 of its 16 units with round ends in the colour of the words; the check in Claude\'s green', () => {
   const ex = read('claude-export.css');
-  const sign = decl(read('claude-look.css'), 'body:not([data-agent="Codex"]) .cl-sign');
+  const sign = decl(read('claude-look.css'), 'body[data-look="panel"] .cl-sign');
   assert.equal(sign.width, 'var(--cc-icon)');
   assert.equal(sign.height, 'var(--cc-icon)');
   assert.equal(sign.fill, 'none');
@@ -155,18 +155,18 @@ test('a mark is the panel icon size, stroked 1.25 of its 16 units with round end
 
 test("the tokens for the marks and the answers are the panel's: icon size, success green, opaque accent, high contrast hover", () => {
   const look = read('claude-look.css');
-  const base = decl(look, 'body:not([data-agent="Codex"])');
+  const base = decl(look, 'body[data-look="panel"]');
   assert.equal(base['--cc-icon'], 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)');
   assert.equal(base['--cc-theme-accent'], 'oklab(from var(--at-accent) l a b / 1)', 'the accent with no see-through left');
   assert.equal(base['--cc-success-mark'], '#5fb983');
-  assert.equal(decl(look, 'body.vscode-light:not([data-agent="Codex"])')['--cc-success-mark'], '#2b9459');
-  const hc = decl(look, 'body.vscode-high-contrast:not([data-agent="Codex"])');
+  assert.equal(decl(look, 'body.vscode-light[data-look="panel"]')['--cc-success-mark'], '#2b9459');
+  const hc = decl(look, 'body.vscode-high-contrast[data-look="panel"]');
   assert.equal(hc['--cc-main-hover'], 'color-mix(in srgb, var(--cc-main-text) 14%, var(--cc-main-fill))');
-  const hcl = decl(look, 'body.vscode-high-contrast-light:not([data-agent="Codex"])');
+  const hcl = decl(look, 'body.vscode-high-contrast-light[data-look="panel"]');
   assert.equal(hcl['--cc-main-hover'], 'color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background))');
   assert.equal(hcl['--cc-success-mark'], '#1f7a47');
   /* The light high contrast rule comes after the one for both high contrast themes, which the light one also has. */
-  assert.ok(look.indexOf('body.vscode-high-contrast-light:not([data-agent="Codex"]) {') > look.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) {'));
+  assert.ok(look.indexOf('body.vscode-high-contrast-light[data-look="panel"] {') > look.indexOf('body.vscode-high-contrast[data-look="panel"] {'));
   /* The accent the opaque one is made from: the focus colour held to a lightness the panel's is held to. */
   const chat = read('chat.css');
   assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b \/ var\(--at-accent-alpha\)\);/);
@@ -176,25 +176,25 @@ test("the tokens for the marks and the answers are the panel's: icon size, succe
 test("a dialog's answers: the focus ring in the opaque accent, the main one's edge in its hover colour; 2px and accent edges in high contrast", () => {
   const look = read('claude-look.css');
   const answers = ':is(.cl-export-actions, .cl-switch-choices) > button';
-  const focus = decl(look, `body:not([data-agent="Codex"]) .cl-cover ${answers}:focus`);
+  const focus = decl(look, `body[data-look="panel"] .cl-cover ${answers}:focus`);
   assert.equal(focus.outline, '1px solid var(--cc-theme-accent)');
   assert.equal(focus['outline-offset'], '1px');
-  const hover = decl(look, `body:not(.vscode-high-contrast):not([data-agent="Codex"]) .cl-cover ${answers}.primary:hover:not(:disabled)`);
+  const hover = decl(look, `body:not(.vscode-high-contrast)[data-look="panel"] .cl-cover ${answers}.primary:hover:not(:disabled)`);
   assert.equal(hover['box-shadow'], 'inset 0 0 0 1px var(--at-main-button-hover)', 'the edge takes the hover fill');
-  const hc = 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover';
+  const hc = 'body.vscode-high-contrast[data-look="panel"] .cl-cover';
   assert.equal(decl(look, hc)['--at-main-button-hover'], 'var(--cc-main-hover)');
   assert.equal(decl(look, `${hc} ${answers}:focus-visible`)['outline-width'], '2px');
   assert.equal(decl(look, `${hc} ${answers}:hover:not(:disabled)`)['box-shadow'], 'inset 0 0 0 1px var(--cc-theme-accent)');
   assert.equal(decl(look, `${hc} ${answers}:not(.primary):hover:not(:disabled)`).background, 'var(--at-quiet-button-fill)', 'the other answer is not filled under the pointer');
   /* The edge at rest stays the theme's button edge. */
-  assert.equal(decl(look, `body:not([data-agent="Codex"]) .cl-cover ${answers.replace('> button', '> button.primary')}`)['box-shadow'], 'inset 0 0 0 1px var(--cc-main-button-border)');
+  assert.equal(decl(look, `body[data-look="panel"] .cl-cover ${answers.replace('> button', '> button.primary')}`)['box-shadow'], 'inset 0 0 0 1px var(--cc-main-button-border)');
 });
 
 test('none of these rules reaches a Codex page', () => {
   const look = read('claude-look.css');
   for (const [sel] of rules(look)) {
     if (!/cl-sign(?![\w-])|cl-sign-|cc-icon|cc-theme-accent|cc-success-mark|cc-main-hover|cl-export-actions|cl-switch-choices/.test(sel + JSON.stringify(rules(look).get(sel)))) continue;
-    for (const one of sel.split(/,(?![^(]*\))/)) assert.match(one, /:not\(\[data-agent="Codex"\]\)/, one);
+    for (const one of sel.split(/,(?![^(]*\))/)) assert.match(one, /\[data-look="panel"\]/, one);
   }
   /* Export session is created on a Claude Code page only, so its own sheet's marks are on no Codex page either. */
   assert.match(read('chat.js'), /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);

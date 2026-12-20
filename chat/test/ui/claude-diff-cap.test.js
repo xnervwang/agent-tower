@@ -26,8 +26,8 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 /* claude-box-cap.css applies to a request card's change and the row under it on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 const CARD_HC = 'body.vscode-high-contrast[data-agent]';
@@ -347,7 +347,7 @@ const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
 
 test('the row\'s sheet applies only to Claude Code and OpenCode pages and the card\'s to every page, and both load after the sheets they replace', () => {
-  const OWN = [P, HC, 'body:not(.vscode-high-contrast):not([data-agent="Codex"])'];
+  const OWN = [P, HC, 'body:not(.vscode-high-contrast)[data-look="panel"]'];
   for (const r of FOLD) assert.ok(OWN.some((o) => r.selector.startsWith(o)), r.selector);
   const EVERY = ['body[data-agent] ', `${CARD_HC} `, 'body:not(.vscode-high-contrast)[data-agent] '];
   for (const r of CAP) assert.ok(EVERY.some((o) => r.selector.startsWith(o)), r.selector);

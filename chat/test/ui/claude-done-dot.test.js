@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CHAT = rulesOf(read('chat.css'));
 /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const LOOK = rulesOf(read('claude-look.css')).filter((r) => !SHELL_ROW.test(r.selector));
 
 const DONE = ['.tl.state-done::before', '.tl.decision-allowOnce::before', '.tl.decision-allowSession::before', '.tl.decision-answered::before'];
@@ -51,7 +51,7 @@ test("a Claude Code page sets Claude's green for it, and no other page sets one"
 });
 
 test("Claude's green is the panel's in each theme: lighter in a dark one, darker in a light one, darker still in a light high contrast one", () => {
-  const page = 'body:not([data-agent="Codex"])';
+  const page = 'body[data-look="panel"]';
   assert.deepEqual(rgb(of(LOOK, page)['--cc-success-mark']), PANEL.dark, 'Dark 2026');
   assert.deepEqual(rgb(of(LOOK, `body.vscode-light${page.slice(4)}`)['--cc-success-mark']), PANEL.light, 'Light 2026');
   assert.deepEqual(rgb(of(LOOK, `body.vscode-high-contrast-light${page.slice(4)}`)['--cc-success-mark']), PANEL.hcLight, 'Default High Contrast Light');

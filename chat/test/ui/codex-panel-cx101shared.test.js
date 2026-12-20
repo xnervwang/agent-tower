@@ -79,13 +79,13 @@ test("the Claude Code and OpenCode pages have the panel's header, whose title is
 });
 
 test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from the page's sides", () => {
-  assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no header rule excludes a Codex page');
+  assert.doesNotMatch(HEAD_CSS, /\[data-look="panel"\]/, 'no header rule excludes a Codex page');
   /* Review changes is a button only a Claude Code page has (claude-extras.js), and it has rules of its own as well. */
   const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
   assert.equal(sels.length, 12, "the rules for the header's box and buttons, all set on the body");
-  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as :not([data-agent="Codex"])`);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings icons are the same size as the drawn marks");
+  for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as [data-look="panel"]`);
+  assert.match(rule(CSS, 'body[data-look="codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/);
+  assert.match(rule(CSS, 'body[data-look="codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings icons are the same size as the drawn marks");
 });
 
 /* A stand-in page with the elements codex-chrome.js create() needs. Its header is the one src/ui/chat-panel.js writes
@@ -240,11 +240,11 @@ test('a Codex page shows the reply actions at rest only under the last reply, as
   assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page does not reserve the panel\'s space under the replies (claude-reply-room.css)');
   const css = rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act');
   assert.match(css, /opacity: 0;/, 'hidden at rest on every page');
-  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.match(shown, /^\nbody\[data-agent="Codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
+  const shown = CSS.slice(CSS.indexOf('\nbody[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.match(shown, /^\nbody\[data-look="codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]\[data-look="panel"\] \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
     'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
-  assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
+  assert.match(rule(CSS, 'body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
 });
 
 test('on a Claude Code or OpenCode page markLines marks the last reply and the space under the other replies', () => {
@@ -391,8 +391,8 @@ test("a Codex conversation open in another app shows its notice in place of the 
   p.releaseReadOnly();
   assert.equal(p.body.classList.contains('cx-held-box'), false, 'gone once the conversation opens here');
   assert.equal(p.dock.children.length, 2);
-  for (const sel of ['body[data-agent="Codex"].cx-held-box #composer,', 'body[data-agent="Codex"].cx-held-box #dock > .cx-where,']) assert.ok(CSS.includes(`\n${sel}\n`), sel);
-  const box = rule(CSS, 'body[data-agent="Codex"] .held-bar.held-box');
+  for (const sel of ['body[data-look="codex"].cx-held-box #composer,', 'body[data-look="codex"].cx-held-box #dock > .cx-where,']) assert.ok(CSS.includes(`\n${sel}\n`), sel);
+  const box = rule(CSS, 'body[data-look="codex"] .held-bar.held-box');
   assert.match(box, /padding: 16px 12px 16px 20px;/);
   assert.match(box, /border: 1px solid var\(--at-hairline-strong\);\n {2}border-radius: 24px;/);
 });

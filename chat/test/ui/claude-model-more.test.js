@@ -173,7 +173,7 @@ test('the page loads the module and its style sheet, which gives the More models
   assert.match(SHEET, /\.menu-item\.model-more:not\(\.active\) \{\n\s*color: var\(--cc-menu-quiet\);/);
   assert.match(SHEET, /\.menu-item\.model-more\[data-more-models="open"\]::after \{\n\s*rotate: -90deg;/);
   assert.match(SHEET, /\.model-locked :is\(\.menu-name, \.menu-desc > \[data-head\], \.model-lock, \.model-check\) \{\n\s*color: var\(--locked-ink, var\(--cc-menu-quiet\)\);/);
-  assert.ok(SHEET.split('\n').every((l) => !/^body:not\(\[data-agent="Codex"\]\)/.test(l)), 'every rule a Claude Code page\'s alone');
+  assert.ok(SHEET.split('\n').every((l) => !/^body\[data-look="panel"\]/.test(l)), 'every rule a Claude Code page\'s alone');
 });
 
 /* The host's list for the page: a stand-in for the panel with the fields postModels() reads. */

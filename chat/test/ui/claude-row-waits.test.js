@@ -143,8 +143,8 @@ test('the page holds a change row while its card is open, draws it again as the 
 
 test("its style: the pointer over a held head is the page's own, not the hand, and the row's change is not drawn, on a Claude Code or OpenCode page", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it, as the panel\'s head of such a row has it');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.waits-card > \.tool-body \{\s*display: none;\s*\}/, 'even on a row opened before its request came');
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-card > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it, as the panel\'s head of such a row has it');
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.waits-card > \.tool-body \{\s*display: none;\s*\}/, 'even on a row opened before its request came');
   assert.equal(HR.HELD, 'waits-card', 'the class the style sheet names');
   assert.ok(at('claude-row-waits.css') > at('chat.css'), "after chat.css, whose pointer for a call's head it replaces");
   assert.ok(at('claude-row-waits.js') >= 0 && at('claude-row-waits.js') < at('chat.js'), 'the page loads the script before chat.js');

@@ -19,8 +19,8 @@ const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* An edit of one long line, cut in a box 265px wide, so that the button under its lines says Show more. */

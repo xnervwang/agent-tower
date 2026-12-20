@@ -3,13 +3,13 @@
    All rights reserved. */
 
 /* A compaction's line in the primary ink while the pointer is on it, as the Claude Code panel's new look draws it. */
-body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line:hover {
+body[data-look="panel"] .compaction.has-summary > .compaction-line:hover {
   color: var(--cc-primary);
 }
 
 /* The name of a slash command you sent, in the panel's command style: semibold, in the editor's font at nine tenths of
    the words' size (chat.js userWords). */
-body:not([data-agent="Codex"]) .msg [data-command-name] {
+body[data-look="panel"] .msg [data-command-name] {
   margin-inline-end: 2px;
   font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
 }
@@ -33,8 +33,8 @@ body[data-agent="Claude Code"] .map-dot.dot-idle.dot-done {
   background: var(--cc-success-mark);
   opacity: 1;
 }
-body:not([data-agent="Codex"]) .map-main .map-dot.dot-background,
-body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
+body[data-look="panel"] .map-main .map-dot.dot-background,
+body[data-look="panel"] .map-top > .map-dot.dot-background {
   background: transparent;
   border: 0;
   box-shadow: inset 0 0 0 calc(3px / 1.71429) #22c55e;

@@ -29,7 +29,7 @@ const CSS = read('chat.css');
 const CHAT = rulesOf(CSS);
 const FOOT = rulesOf(read('claude-box-foot.css'));
 const GAPS = rulesOf(read('claude-log-gaps.css'));
-const PAGES = 'body:not([data-agent="Codex"])';
+const PAGES = 'body[data-look="panel"]';
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
 /* markLines run on its own on a page of agent `agent`, over a log of `rows` followed by the working line and the
@@ -141,7 +141,7 @@ test('every row that can end the log gets the same room under it, clear of the b
     assert.ok(compare(specificity(sel), specificity(own)) > 0, own);
   }
   const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
-  assert.deepEqual(lines, [`${sel} {`, 'body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark) {'],
+  assert.deepEqual(lines, [`${sel} {`, 'body[data-look="codex"] #log > .msg.reply[data-log-end]:not(.remark) {'],
     "chat.css has the shared data-log-end rule and one more for a lone reply on a Codex page");
   assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule looks at the rows after a row');
 });

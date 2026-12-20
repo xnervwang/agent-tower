@@ -18,13 +18,13 @@ const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-footer.css'), 'utf8');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 test("the Focus view button's glyph is at 0.6 opacity while Focus view is off and at full opacity while it is on", () => {
   const DIM = `${P} #focusBtn:not([aria-pressed="true"]) > svg`;
   assert.deepEqual(css.of(RULES, DIM), { opacity: '0.6' });
   /* No other rule outside a Codex page sets an opacity on the button or anything in it. */
-  for (const r of [...RULES, ...css.rulesOf(CHAT_CSS)]) if (/#focusBtn/.test(r.selector) && 'opacity' in r.decl && !r.selector.startsWith('body[data-agent="Codex"]')) {
+  for (const r of [...RULES, ...css.rulesOf(CHAT_CSS)]) if (/#focusBtn/.test(r.selector) && 'opacity' in r.decl && !r.selector.startsWith('body[data-look="codex"]')) {
     assert.equal(r.selector, DIM);
   }
   /* Its 191 bright glyph on the footer's 29 at 0.6 of its opacity: 126, the panel's measured 127 at most. */
@@ -35,7 +35,7 @@ test('the Focus view button itself is not dimmed', () => {
   const MEDIA = path.join(ROOT, 'media');
   for (const f of fs.readdirSync(MEDIA).filter((x) => x.endsWith('.css'))) {
     for (const r of css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'))) {
-      if (!('opacity' in r.decl) || r.selector.startsWith('body[data-agent="Codex"]')) continue;
+      if (!('opacity' in r.decl) || r.selector.startsWith('body[data-look="codex"]')) continue;
       const last = r.selector.split(/\s+|>|\+|~/).filter(Boolean).pop();
       assert.ok(!/^#focusBtn(?![\w-])/.test(last), `${f}: ${r.selector} dims the Focus view button with its focus ring`);
     }

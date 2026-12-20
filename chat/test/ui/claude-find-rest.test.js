@@ -23,7 +23,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const FOLD_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-diff-fold.css'), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 /* ---------- a stand-in page whose hidden is its attribute, the page's style hiding what has it ---------- */
 

@@ -183,7 +183,7 @@ test('a question is the group Waiting for your answer while it waits, none once 
 });
 
 test('the details group draws nothing and stays on a folded card, after chat.css', () => {
-  const rule = /body:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) > \.perm-details:not\(\[hidden\]\) \{([^}]*)\}/.exec(SHEET);
+  const rule = /body\[data-look="panel"\] \.permission:not\(\.settled\) > \.perm-details:not\(\[hidden\]\) \{([^}]*)\}/.exec(SHEET);
   assert.ok(rule, 'the sheet has the rule for the group');
   for (const d of ['display: block;', 'position: absolute;', 'width: 0;', 'height: 0;', 'overflow: hidden;']) assert.ok(rule[1].includes(d), d);
   /* Its five classes, attributes and pseudo-classes outweigh the four of the rule that hides a folded card's parts. */

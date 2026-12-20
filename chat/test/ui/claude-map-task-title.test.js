@@ -172,7 +172,7 @@ test('Codex: a background terminal keeps the Codex card, its title cut to 120 ch
 test('the details of a background task have its whole title, at most three lines of it wrapped', () => {
   assert.match(PAGE, /el\('h3', 'map-title map-task-title', C\.commandTitle\(String\(task\.command \|\| ''\)\) \|\| kindOf\(task\)\)/, 'its title not cut on the page');
   assert.doesNotMatch(PAGE, /el\('h3', 'map-title[^']*', cutTo\(C\.commandTitle\(String\(task\.command/);
-  const sel = 'body:not([data-agent="Codex"]) .map-top > .map-task-title';
+  const sel = 'body[data-look="panel"] .map-top > .map-task-title';
   const at = CSS.indexOf(`\n${sel} {\n`);
   assert.ok(at >= 0, `a rule ${sel} in agent-map-detail.css`);
   const body = CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));

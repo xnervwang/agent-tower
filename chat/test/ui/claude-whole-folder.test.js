@@ -37,7 +37,7 @@ const FILE_ROW = rulesOf(read('tool-file-row.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const EFAIL = rulesOf(read('claude-edit-failure.css'));
 
-const CC = 'body:not([data-agent="Codex"])';
+const CC = 'body[data-look="panel"]';
 const WHOLE = '.tool-dir[data-whole]:not([hidden])';
 const ICON = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 
@@ -133,10 +133,10 @@ test('the canvas measures words at 11px in their font, each figure a nought, in 
 test('on a Claude Code or OpenCode page a whole folder follows the name while it fits, at most 1px short of the row, as the panel\'s', () => {
   const sel = `${CC} .tool-head > ${WHOLE}`;
   assert.deepEqual(of(SHEET, sel), { order: '0', flex: '1000 1 auto', 'max-width': 'calc(100% - 1px)', 'anchor-name': '--whole-folder' });
-  const shared = 'body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden])';
+  const shared = 'body[data-look="panel"] .tool-head > .tool-dir[data-whole]:not([hidden])';
   assert.equal(of(FILE_ROW, shared).order, '9', 'the shared sheet keeps its own rule, which a page without anchor-scope keeps');
   assert.ok(compare(specificity(sel), specificity(shared)) >= 0 && at('claude-whole-folder.css') > at('tool-file-row.css'), 'and this one wins over it');
-  assert.match(BLOCK, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {4}body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {6}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
+  assert.match(BLOCK, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {4}body\[data-look="panel"\] \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {6}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
     'within 6em of filling the row, the name takes the row');
 });
 
@@ -149,7 +149,7 @@ test('its first line keeps the room at its end, on a Read always and on any row 
 test('the row\'s words stand at the end of the folder\'s first line, as wide as they are, and take no room in the row', () => {
   const sel = `${CC} .tool-head:has(> ${WHOLE}) > .tool-state:not(:empty)`;
   assert.deepEqual(of(SHEET, sel), { position: 'absolute', 'position-anchor': '--whole-folder', top: 'anchor(top)', right: 'anchor(right)', translate: '0 calc(.75em - 50%)' });
-  const look = 'body:not([data-agent="Codex"]) .tool-head > .tool-state:not(:empty)';
+  const look = 'body[data-look="panel"] .tool-head > .tool-state:not(:empty)';
   assert.equal(of(LOOK, look).position, 'relative');
   assert.ok(compare(specificity(sel), specificity(look)) > 0, 'over the row look\'s place for them');
   assert.equal(of(SHEET, sel).width, undefined, 'no width of their own: a pill keeps its fill round its word');
@@ -159,8 +159,8 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
   const counts = `${CC} .tool-head:has(> ${WHOLE}):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden])`;
   const failed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .tool-state.ef-word) > .chev:not([hidden])`;
   for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 0 0 -18px' });
-  const lookCounts = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
-  const lookFailed = 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
+  const lookCounts = 'body[data-look="panel"] .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
+  const lookFailed = 'body[data-look="panel"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
   assert.equal(of(LOOK, lookCounts).margin, '0 -2px 0 -3px', 'the row look\'s arrow 3px after the words, 2px past the column');
   /* A failed edit's head has the new look's caret as its fold button (claude-edit-failure.css), with no margin of its own
      for the arrow to win over. */
@@ -176,7 +176,7 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
 
 test('the folder\'s anchor is kept to its row with the names the row look keeps there, and nothing applies where it cannot be', () => {
   assert.deepEqual(rulesOf(TEXT), [], 'every rule is inside @supports (anchor-scope: all)');
-  const look = 'body:not([data-agent="Codex"]) .tool-head';
+  const look = 'body[data-look="panel"] .tool-head';
   const theirs = of(rulesOf(inside(read('claude-row-look.css'), SCOPED)), look)['anchor-scope'];
   const mine = of(SHEET, `${CC} .tool-head`)['anchor-scope'];
   const list = (v) => String(v || '').split(',').map((n) => n.trim()).filter(Boolean).sort();
@@ -214,7 +214,7 @@ test('the page loads the sheet after those whose rules it replaces, and the scri
 test('a count that folds its change, its arrow in its button, ends with the arrow at the folder\'s right edge', () => {
   const sel = `${CC} .tool-head:has(> ${WHOLE}) > .tool-state.ended-fold`;
   assert.deepEqual(of(SHEET, sel), { '--cc-fold-tuck': '0px' });
-  const fold = 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold';
+  const fold = 'body[data-look="panel"] .tool-head > .tool-state.ended-fold';
   const FOLD = rulesOf(read('claude-ended-fold.css'));
   assert.equal(of(FOLD, fold)['--cc-fold-tuck'], '2px', 'elsewhere tucked 2px past the column');
   assert.equal(of(FOLD, fold)['--cc-fold-room'], 'calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck))', 'the room follows it');

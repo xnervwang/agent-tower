@@ -16,7 +16,7 @@
  *     space after a shell call's name and the words under a long output (claude-call-marks.css). A Codex page's rows
  *     compute the link colour with the lift claude-look.css computes, as they have no --cc-lift of their own.
  *
- * A rule for every page selects `[data-agent]`, of the same weight as `:not([data-agent="Codex"])`, so the Claude Code
+ * A rule for every page selects `[data-agent]`, of the same weight as `[data-look="panel"]`, so the Claude Code
  * and OpenCode pages match each rule as strongly; a Codex page's own selectors are separate items of a selector list.
  */
 const test = require('node:test');
@@ -26,7 +26,7 @@ const path = require('path');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 
 /* Every style rule of a sheet, including those inside @media and @container, as its selectors and declarations. */
 function rules(css) {
@@ -80,12 +80,12 @@ test('the command box and the words under the question in claude-look.css reach 
     ['5px 0 5px 8px', '8px', 'var(--cc-card-well)', 'stable']);
   assert.equal(decl(ruleOf(look, 'body[data-agent] .permission:not(.settled) .perm-desc').body, 'color'), 'var(--cc-quiet)');
   assert.equal(decl(ruleOf(look, 'body[data-agent] .permission:not(.settled) .perm-what.mono ~ .perm-desc').body, 'min-height'), '1.5em');
-  const hc = ruleOf(look, 'body.vscode-high-contrast[data-agent="Codex"] .permission:not(.settled) .perm-what.mono');
-  assert.ok(hc && hc.sels.includes('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)'),
+  const hc = ruleOf(look, 'body.vscode-high-contrast[data-look="codex"] .permission:not(.settled) .perm-what.mono');
+  assert.ok(hc && hc.sels.includes('body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)'),
     'the box\'s contrast edge, a new item before the other pages\' item');
   assert.equal(decl(hc.body, 'border-color'), 'var(--vscode-contrastBorder)');
   /* A Codex page's card gets the tokens the box uses. */
-  const tokens = rules(look).find((r) => r.sels.includes('body[data-agent="Codex"] .permission') && decl(r.body, '--cc-card-well'));
+  const tokens = rules(look).find((r) => r.sels.includes('body[data-look="codex"] .permission') && decl(r.body, '--cc-card-well'));
   assert.ok(tokens, 'the --cc-card-well token on a Codex page\'s card');
   /* A Codex page has no command box rule of its own that would override the shared one. */
   assert.ok(!/\.perm-what/.test(read('codex-timeline.css')));
@@ -98,11 +98,11 @@ test('the odd characters of a Codex page\'s command are boxed, and the words on 
     'body.vscode-using-screen-reader[data-agent] .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))']) {
     assert.ok(ruleOf(odd, s), s);
   }
-  const first = ruleOf(odd, 'body[data-agent="Codex"] .permission');
-  assert.ok(first && first.sels.includes('body:not([data-agent="Codex"])') && decl(first.body, '--cc-odd-character-border'));
+  const first = ruleOf(odd, 'body[data-look="codex"] .permission');
+  assert.ok(first && first.sels.includes('body[data-look="panel"]') && decl(first.body, '--cc-odd-character-border'));
   for (const theme of ['vscode-light', 'vscode-high-contrast', 'vscode-high-contrast-light']) {
-    const r = ruleOf(odd, `body.${theme}[data-agent="Codex"] .permission`);
-    assert.ok(r && r.sels.includes(`body.${theme}:not([data-agent="Codex"])`), theme);
+    const r = ruleOf(odd, `body.${theme}[data-look="codex"] .permission`);
+    assert.ok(r && r.sels.includes(`body.${theme}[data-look="panel"]`), theme);
   }
 });
 
@@ -129,23 +129,23 @@ test('the rest of claude-call-marks.css reaches a Codex page, with the exit code
   /* Besides the exit code items, the --cm-link token sits on the other pages' row heads, where claude-page-inks.css
      has already lifted the link colour, and the other pages write a shell call's name and its summary as one run of
      text. */
-  assert.deepEqual(left, ['body:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code',
-    'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-dark:not([data-agent="Codex"]) .tool-head',
-    'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead',
-    'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary)',
-    'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-name',
-    'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)',
-    'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before'],
+  assert.deepEqual(left, ['body[data-look="panel"] .tool-head > .exit-code', 'body.vscode-light[data-look="panel"] .tool-head > .exit-code',
+    'body.vscode-high-contrast[data-look="panel"] .tool-head > .exit-code', 'body.vscode-dark[data-look="panel"] .tool-head',
+    'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead',
+    'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > :is(.tool-name, .tool-summary)',
+    'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-name',
+    'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)',
+    'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before'],
   'the other pages\' exit code items, their link token and their shell rows\' single run of text');
 });
 
 test('a Codex page\'s rows use the same link colour as the other pages, with the lift computed in place', () => {
   const css = read('claude-call-marks.css');
   /* The other pages' rows use the link colour that claude-page-inks.css lifts for their page (--cc-link). */
-  assert.equal(decl(ruleOf(css, 'body.vscode-dark:not([data-agent="Codex"]) .tool-head').body, '--cm-link'), 'var(--vscode-textLink-foreground)');
+  assert.equal(decl(ruleOf(css, 'body.vscode-dark[data-look="panel"] .tool-head').body, '--cm-link'), 'var(--vscode-textLink-foreground)');
   const page = rules(read('claude-page-inks.css')).map((r) => decl(r.body, '--cc-link')).find(Boolean);
   assert.ok(page);
-  const codex = ruleOf(css, 'body.vscode-dark[data-agent="Codex"] .tool-head');
+  const codex = ruleOf(css, 'body.vscode-dark[data-look="codex"] .tool-head');
   assert.ok(codex, 'the token on a Codex page\'s row heads');
   const lift = rules(read('claude-look.css')).map((r) => decl(r.body, '--cc-lift')).find(Boolean);
   assert.ok(lift);
@@ -153,8 +153,8 @@ test('a Codex page\'s rows use the same link colour as the other pages, with the
 });
 
 test('in a dark theme a Codex page\'s command lines get the other pages\' lightness, and its other boxes do not', () => {
-  const fill = rules(read('claude-card-fill.css')).find((r) => r.sels.includes('body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line'));
+  const fill = rules(read('claude-card-fill.css')).find((r) => r.sels.includes('body.vscode-dark[data-look="codex"] .permission .perm-what.mono > .cmd-line'));
   assert.ok(fill, 'a new item for a Codex page\'s command lines');
-  assert.ok(fill.sels.includes('body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line'), 'in the other pages\' rule');
-  assert.ok(!fill.sels.some((x) => x.startsWith('body.vscode-dark[data-agent="Codex"]') && x.includes('perm-box-text')));
+  assert.ok(fill.sels.includes('body.vscode-dark[data-look="panel"] .permission .perm-what.mono > .cmd-line'), 'in the other pages\' rule');
+  assert.ok(!fill.sels.some((x) => x.startsWith('body.vscode-dark[data-look="codex"]') && x.includes('perm-box-text')));
 });

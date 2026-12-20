@@ -25,9 +25,9 @@ const HEAD = '@container composer (max-width: 400px) or style(--fit-lines: 1) {'
 
 test('a marked box on a Claude Code or OpenCode page sets --fit-lines, a Codex page never', () => {
   const rules = css.rulesOf(CSS);
-  assert.equal(css.of(rules, 'body:not([data-agent="Codex"]) #composer[data-fit="lines"]')['--fit-lines'], '1');
+  assert.equal(css.of(rules, 'body[data-look="panel"] #composer[data-fit="lines"]')['--fit-lines'], '1');
   assert.deepEqual(rules.filter((r) => r.selector.includes('[data-fit') || '--fit-lines' in r.decl).map((r) => r.selector),
-    ['body:not([data-agent="Codex"]) #composer[data-fit="lines"]'], 'no other rule sets it, none for a Codex page');
+    ['body[data-look="panel"] #composer[data-fit="lines"]'], 'no other rule sets it, none for a Codex page');
 });
 
 test("both sets of the narrow box's rules take a marked box as well as one 400px wide or less", () => {

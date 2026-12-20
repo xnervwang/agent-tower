@@ -21,7 +21,7 @@ const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const CSS = read('claude-menu-look.css');
 const RULES = rulesOf(CSS);
 const PAGE = read('chat.js');
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 
 test('the sheet comes after the sheets whose rules for the lists it replaces', () => {
   const me = at('claude-menu-look.css');

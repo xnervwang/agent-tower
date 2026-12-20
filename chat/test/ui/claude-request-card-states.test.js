@@ -54,17 +54,17 @@ test('while it compacts the new look draws no line; the working line says Compac
 });
 
 test('a compaction line has wavy lines that give way under 26px, quiet 12/13 words, 34px in all', () => {
-  assert.match(rule('body:not([data-agent="Codex"]) .compaction'), /margin: 0;\n\s*padding: 8px 0;/);
-  const line = rule('body:not([data-agent="Codex"]) .compaction-line');
+  assert.match(rule('body[data-look="panel"] .compaction'), /margin: 0;\n\s*padding: 8px 0;/);
+  const line = rule('body[data-look="panel"] .compaction-line');
   assert.match(line, /margin: -4px 0;\n\s*padding: 4px 0;/);
   assert.match(line, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*line-height: 18px;\n\s*color: var\(--at-ink-quiet\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .compaction-label'), /text-align: center;\n\s*text-wrap: balance;/);
-  const wave = CSS.slice(CSS.indexOf('body:not([data-agent="Codex"]) .compaction-line::before,\nbody:not([data-agent="Codex"]) .compaction-line::after {'));
+  assert.match(rule('body[data-look="panel"] .compaction-label'), /text-align: center;\n\s*text-wrap: balance;/);
+  const wave = CSS.slice(CSS.indexOf('body[data-look="panel"] .compaction-line::before,\nbody[data-look="panel"] .compaction-line::after {'));
   assert.match(wave.slice(0, 900), /height: 7px;\n\s*border-top: none;\n\s*background-color: var\(--at-hairline-strong\);/);
   assert.match(wave.slice(0, 900), /clip-path: inset\(0 max\(12px, \(26px - 100%\) \* 99\) 0 0\);/);
-  const after = CSS.slice(CSS.lastIndexOf('\nbody:not([data-agent="Codex"]) .compaction-line::after {\n'));
+  const after = CSS.slice(CSS.lastIndexOf('\nbody[data-look="panel"] .compaction-line::after {\n'));
   assert.match(after.slice(0, after.indexOf('}')), /clip-path: inset\(0 0 0 max\(8px, \(26px - 100%\) \* 99\)\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .compaction-summary .md'), /margin-left: 20px;\n\s*padding: 6px 0 6px 10px;\n\s*border-left: 1px solid var\(--rule\);/);
+  assert.match(rule('body[data-look="panel"] .compaction-summary .md'), /margin-left: 20px;\n\s*padding: 6px 0 6px 10px;\n\s*border-left: 1px solid var\(--rule\);/);
 });
 
 test('the background pill of a Claude Code page has no fill, 6px corners, 26px high and a green three-dot mark', () => {
