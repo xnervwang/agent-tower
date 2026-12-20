@@ -882,6 +882,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* `now` skips the hour since the last pass, as when the user has just changed when to archive or delete. */
   async function sweep({ now: soon = false } = {}) {
     if (sweeping || closed || !(host.trusted ? host.trusted() : true)) return { ran: false, why: 'busy or not trusted' };
+    /* The pass archives by the record and writes to it; one a later build keeps in a newer format is that build's to
+       go by (session-store.js). */
+    if (store.newer()) return { ran: false, why: 'a later build keeps this project\'s record in a newer format' };
     if (!soon && now() - store.sweepAt() < SWEEP_EVERY_MS) return { ran: false, why: 'done lately' };
     const release = sweepLock();
     if (!release) return { ran: false, why: 'another window is on it' };

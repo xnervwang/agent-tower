@@ -80,7 +80,8 @@
  *                                         with the same `op` gets the first one's answer instead of sending again; one
  *                                         with `again` (an earlier host said `taken`) that this host does not know is
  *                                         answered { end: null, taken: true } and not sent; one this host stopped
- *                                         before the conversation took it fails as `stopping`
+ *                                         before the conversation took it fails as `stopping`. A copy kept by a window
+ *                                         that closed is also known by its words (keptCopy())
  *   abort, setModel, preferEffort, setOption, respondPermission, respondQuestion, checkBackground { key, ... }
  *   reload { key }                        { epoch, seq, events }: the conversation read again; other windows get reset
  *   history { key, before }               { events }: the turns before an earlierHistory event's place (contract.js)
@@ -195,6 +196,28 @@ const HELLO_MS = 10000;
 const LOCK_WAIT_MS = 10000;
 const LOCK_STALE_MS = 30000;
 const OPS_KEPT = 100;
+/*
+ * A window keeps a message it sent until the host's `received` reaches it, which the host sends the moment it has the
+ * message; when the window lets go of the conversation before then, as when it closes, the message is kept for the
+ * conversation's next page (chat/src/host/unsent.js) and sent again under the same `op`. A window of an earlier build
+ * sends such a kept message under an id of its own, as soon as it has attached to the conversation. So a message from a
+ * window counts as one the host had when all of these hold (keptCopy()):
+ *   - the host does not know its `op`, and it does not come `again`;
+ *   - a message with the same words and attachments came from another window less than KEPT_FOR_MS before (unsent.js
+ *     KEEP_MS: kept ones are not sent later than that), and that window let go of the conversation less than
+ *     KEPT_WITHIN_MS after the host had it;
+ *   - its window attached to the conversation less than KEPT_SENT_MS before, and has sent it nothing since but such
+ *     copies.
+ * A record keeps the last SENT_KEPT messages from windows for this, each by a hash of its words and attachments.
+ */
+const KEPT_FOR_MS = 10 * 60 * 1000;
+const KEPT_WITHIN_MS = 5000;
+const KEPT_SENT_MS = 10000;
+const SENT_KEPT = 20;
+/* What tells one message from another for keptCopy(): its words and attachments, the attachments' keys in order. */
+const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
+const wordsHash = (text, extra) => crypto.createHash('sha256')
+  .update(JSON.stringify([String(text || ''), extra && typeof extra === 'object' && Object.keys(extra).length ? inOrder(extra) : null])).digest('hex');
 /* How many of the messages handed to a conversation lately a record keeps with their receipts. */
 const HANDED_KEPT = 20;
 /* How many ended claude --bg sessions and subagents with a report a record keeps for the windows that attach. */
@@ -303,7 +326,8 @@ function pendingItems(ev) {
  *                          'handsOverEach'])
  *   successorWaitMs        SUCCESSOR_WAIT_MS (test seam)
  *   turnDueMs              TURN_DUE_MS (test seam)
- *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS)
+ *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS), keptWithinMs (KEPT_WITHIN_MS),
+ *   keptSentMs (KEPT_SENT_MS)
  *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
  *   shared                 optional: the shared folder whose session list records say which conversations are
  *                          temporary and closed (closed-temps.js); sharedHome() when not given
@@ -323,6 +347,8 @@ function createHost(deps) {
   let uninstallTimer = null;
   let leavingUninstalled = false;
   const letGoSettleMs = deps.letGoSettleMs > 0 ? deps.letGoSettleMs : LET_GO_SETTLE_MS;
+  const keptWithinMs = deps.keptWithinMs > 0 ? deps.keptWithinMs : KEPT_WITHIN_MS;
+  const keptSentMs = deps.keptSentMs > 0 ? deps.keptSentMs : KEPT_SENT_MS;
   const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
@@ -1003,6 +1029,9 @@ function createHost(deps) {
          to the next host (carried.js); the time it was last asked to stop (abort); and, by the window's operation id,
          the answers to the messages an earlier host carried over that this host went on with. */
       answering: new Map(), abortAt: 0, carriedOps: new Map(),
+      /* For keptCopy(): the last messages from windows, { hash, at, client, op, answer, leftAt }, and by window, when
+         it attached and whether it has sent only copies since, { at, copiesOnly }; a window by its connection's nonce. */
+      fromWindows: [], attachedAt: new Map(),
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
@@ -1040,6 +1069,25 @@ function createHost(deps) {
     log(relayed ? `opened ${key} through the earlier host, which still has it` : from ? `opened ${key} here in place of the earlier host's` : `opened ${key}`);
     return rec;
   }
+  /* Window `c` let go of record `rec`, detaching from it or closing: the time is noted on the messages it sent there
+     (KEPT_WITHIN_MS). */
+  function letGoOf(rec, c) {
+    const at = now();
+    for (const m of rec.fromWindows) if (m.client === c.nonce && !m.leftAt) m.leftAt = at;
+    rec.attachedAt.delete(c.nonce);
+  }
+  /* The message from another window than `c` with words and attachments `hash` that this window's message is a copy of
+     (KEPT_FOR_MS), taken out of the record so that it is matched once; null when there is none. A message that is not
+     a copy ends the window's run of copies. */
+  function keptCopy(rec, c, hash) {
+    const at = now();
+    const fresh = rec.attachedAt.get(c.nonce);
+    if (!fresh || !fresh.copiesOnly) return null;
+    rec.fromWindows = rec.fromWindows.filter((m) => at - m.at < KEPT_FOR_MS);
+    const i = at - fresh.at < keptSentMs ? rec.fromWindows.findIndex((m) => m.client !== c.nonce && m.hash === hash && m.leftAt > 0 && m.leftAt - m.at < keptWithinMs) : -1;
+    if (i < 0) { fresh.copiesOnly = false; return null; }
+    return rec.fromWindows.splice(i, 1)[0];
+  }
   /* What record `rec` takes over from `old`, the one whose place it takes: the windows attached to it, the receipts of
      the messages handed to it and the answers to the windows' sends, so that a message is answered once whichever
      record ends its turn. */
@@ -1055,6 +1103,8 @@ function createHost(deps) {
     rec.handedSeq = old.handedSeq;
     rec.abortAt = old.abortAt;
     rec.carriedOps = old.carriedOps;
+    rec.fromWindows = old.fromWindows;
+    rec.attachedAt = old.attachedAt;
     rec.endWaiters = old.endWaiters;
     rec.letGo = old.letGo;
     rec.lastActiveAt = Math.max(rec.lastActiveAt, old.lastActiveAt || 0);
@@ -1555,6 +1605,7 @@ function createHost(deps) {
       pushSnap(rec);
       const out = { epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec), full: !tail, events: tail || rec.ring.all(), pending: rec.journal.pending().open,
         work: [...rec.work.values()] };
+      if (!rec.clients.has(c)) rec.attachedAt.set(c.nonce, { at: now(), copiesOnly: true });
       rec.clients.add(c);
       c.records.add(rec);
       rec.shown = true;
@@ -1563,7 +1614,7 @@ function createHost(deps) {
     },
     detach(p, c) {
       const rec = records.get(String((p && p.key) || ''));
-      if (rec) { rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
+      if (rec) { letGoOf(rec, c); rec.clients.delete(c); c.records.delete(rec); noteState(rec); }
       return true;
     },
     send(p, c) {
@@ -1583,6 +1634,15 @@ function createHost(deps) {
       /* One an earlier host said the conversation took (`taken`), whose conversation this host opened anew (its engine
          cannot suspend, so the turn stopped with that host): over and taken, not sent again. */
       if (op && p.again === true && !rec.relay) { log(`${rec.key}: message ${op} came again from a window, which an earlier host said it took; not sent again`); return { end: null, taken: true }; }
+      /* A copy of a message from another window that let go of the conversation right after the host had it, sent by a
+         window of an earlier build under an id of its own (KEPT_FOR_MS): answered as that one is, not sent again. */
+      const hash = c ? wordsHash(p.text, p.extra) : '';
+      const was = c && p.again !== true ? keptCopy(rec, c, hash) : null;
+      if (was) {
+        log(`${rec.key}: message ${op || '(no id)'} came from a window with the words of ${was.op || 'a message'} from a window that let go right after sending it; it has the answer of that one`);
+        if (op) { rec.ops.set(op, was.answer); while (rec.ops.size > OPS_KEPT) rec.ops.delete(rec.ops.keys().next().value); }
+        return was.answer;
+      }
       /* The message's length and parts only, never its words. */
       const parts = p.extra && typeof p.extra === 'object' ? Object.keys(p.extra).filter((k) => Array.isArray(p.extra[k]) ? p.extra[k].length : !!p.extra[k]) : [];
       log(`${rec.key}: message ${op || '(no id)'} from a window, ${String(p.text || '').length} characters${parts.length ? ` with ${parts.join(', ')}` : ''}`);
@@ -1607,6 +1667,10 @@ function createHost(deps) {
       if (op) {
         rec.ops.set(op, r);
         while (rec.ops.size > OPS_KEPT) rec.ops.delete(rec.ops.keys().next().value);
+      }
+      if (c) {
+        rec.fromWindows.push({ hash, at: now(), client: c.nonce, op, answer: r, leftAt: 0 });
+        if (rec.fromWindows.length > SENT_KEPT) rec.fromWindows.splice(0, rec.fromWindows.length - SENT_KEPT);
       }
       return r;
     },
@@ -1977,6 +2041,7 @@ function createHost(deps) {
         retiring.successor = null;
         if (!closing) { log('the newer host that took the conversations over is gone; waiting for another'); waitForSuccessor(); }
       }
+      for (const rec of records.values()) letGoOf(rec, c);
       for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
       c.records.clear();
       reviewHost();

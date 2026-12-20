@@ -52,6 +52,13 @@
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
  * not tell it again.
  *
+ * Windows of every build read and write a supervisor's file in NOTICES_DIR. The earliest read only `asked`, `stalled`,
+ * `closed`, `ended` and `unwatched` from it, take a question as told when its words are in `asked`, and write the file
+ * back with what they read. So the file keeps `asked` as the questions' words, and what those builds would lose, the
+ * questions' rows, `limits`, `reported` and `unwoken`, is also kept in the supervisor's file in NOTICES_MORE_DIR. A
+ * conversation's rows there count while its words are the ones in the first file; the times there count beside the
+ * first file's, the later of the two winning.
+ *
  * deps:
  *   dir                the folder of the supervisors' table
  *   sessions()         the session table: [{ key, title, activity, running, waitingFor, lastActiveAt, endedAt, plan, open,
@@ -83,6 +90,7 @@ const keys = require('./keys');
 const supervisorLine = require('../supervisor-line');
 
 const NOTICES_DIR = 'steward-notices';
+const NOTICES_MORE_DIR = 'steward-notices-more';
 const GIVEN_FILE = 'steward-questions.json';
 const GIVEN_KEEP_MS = 24 * 3600000;
 const GAP_MS = 60000;
@@ -231,30 +239,49 @@ function create(deps) {
     return e && typeof e === 'object' ? { s: String(e.s || ''), at: Number(e.at) || 0 } : { s: String(e || ''), at: 0 };
   };
   const toldFile = (s) => path.join(deps.dir, NOTICES_DIR, keys.fileNameOf(s) + '.json');
+  const moreFile = (s) => path.join(deps.dir, NOTICES_MORE_DIR, keys.fileNameOf(s) + '.json');
   const mtimeOf = (f) => { try { return fs.statSync(f).mtimeMs; } catch (_) { return 0; } };
-  /* What supervisor `s` was told, read again once another place has written its file. */
-  const toldOf = (s) => {
-    const m = mtimeOf(toldFile(s));
-    if (!told.has(s) || toldAt.get(s) !== m) {
-      const d = readJson(toldFile(s)) || {};
-      const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched),
-        limits: obj(d.limits), reported: obj(d.reported), unwoken: obj(d.unwoken) });
-      toldAt.set(s, m);
-    }
-    return told.get(s);
-  };
-  const saveTold = (s) => {
-    try {
-      fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true });
-      writeAtomic(toldFile(s), JSON.stringify(toldOf(s)) + '\n');
-      toldAt.set(s, mtimeOf(toldFile(s)));
-    } catch (_) { /* told again after a restart */ }
-  };
+  const toldSig = (s) => `${mtimeOf(toldFile(s))}:${mtimeOf(moreFile(s))}`;
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   /* The questions `before` (the told record's: a question's row, "<num>\n<title>", and words, or its words alone as an
      older record kept it) that are question `i` of plan `p`. */
   const askedIs = (p, i) => (e) => (e && typeof e === 'object' ? e.row === p.askIds[i] : e === p.asks[i]);
   const askedWords = (e) => (e && typeof e === 'object' ? String(e.text || '') : String(e || ''));
+  /* Each conversation's questions in the first file, or their rows from the second while the words are the same. */
+  const askedOf = (first, second) => {
+    const out = {};
+    for (const [k, list] of Object.entries(first)) {
+      const rows = second[k];
+      const same = Array.isArray(list) && Array.isArray(rows) && rows.length === list.length && rows.every((e, i) => askedWords(e) === askedWords(list[i]));
+      out[k] = same ? rows : list;
+    }
+    return out;
+  };
+  const later = (a, b) => { const out = { ...obj(a) }; for (const [k, v] of Object.entries(obj(b))) if (!(Number(out[k]) >= Number(v))) out[k] = v; return out; };
+  /* What supervisor `s` was told, read again once another place has written either of its files. */
+  const toldOf = (s) => {
+    const m = toldSig(s);
+    if (!told.has(s) || toldAt.get(s) !== m) {
+      const d = readJson(toldFile(s)) || {}, more = readJson(moreFile(s)) || {};
+      told.set(s, { asked: askedOf(obj(d.asked), obj(more.asked)), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched),
+        limits: later(d.limits, more.limits), reported: later(d.reported, more.reported), unwoken: later(d.unwoken, more.unwoken) });
+      toldAt.set(s, m);
+    }
+    return told.get(s);
+  };
+  /* The second file first, so that a reader that finds the first one new finds its rows. */
+  const saveTold = (s) => {
+    try {
+      const t = toldOf(s);
+      const words = {};
+      for (const [k, list] of Object.entries(t.asked)) words[k] = Array.isArray(list) ? list.map(askedWords) : list;
+      fs.mkdirSync(path.join(deps.dir, NOTICES_MORE_DIR), { recursive: true });
+      writeAtomic(moreFile(s), JSON.stringify({ asked: t.asked, limits: t.limits, reported: t.reported, unwoken: t.unwoken }) + '\n');
+      fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true });
+      writeAtomic(toldFile(s), JSON.stringify({ ...t, asked: words }) + '\n');
+      toldAt.set(s, toldSig(s));
+    } catch (_) { /* told again after a restart */ }
+  };
   const loadGiven = () => { const d = readJson(path.join(deps.dir, GIVEN_FILE)); return d && typeof d === 'object' ? d : {}; };
   const saveGiven = (given, at) => {
     for (const id of Object.keys(given)) {
@@ -569,4 +596,4 @@ const unwokenWith = (list) => {
 };
 
 module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf, replyOf, turnReplyOf, typedOf, waitingWords,
-  NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+  NOTICES_DIR, NOTICES_MORE_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
