@@ -14,7 +14,7 @@
  *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
  * - the steps look for the view in the bottom panel's container package.json puts it in, and take its pictures there,
- *   none of the side bar; tall() maximizes the panel for a picture and puts it back;
+ *   none of the side bar, each with VS Code's notification toasts hidden first (toastsAway());
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise, or leaves it out of the settings when the step
  *   gives it as undefined, as scheduled-view does to read the default before it first turns the setting off;
@@ -143,24 +143,19 @@ module.exports = async ({ eq, tmp, root }) => {
     const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
     eq([parts.length >= 10, parts.filter(([, p]) => !['PANE', 'PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
       'and every picture a step takes is of the bottom panel, the view in it, the editor area or the notifications, none of the side bar');
-    /* The panel maximized for a picture, and put back after; one maximized already is left so. */
-    const fakeWindow = (max) => {
-      const w = { said: [], max };
-      w.call = async (body) => { w.said.push(body); if (/toggleMaximizedPanel/.test(body)) w.max = !w.max; return true; };
-      w.page = { evaluate: async () => w.max };
-      return w;
-    };
-    const ctx = { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true };
-    const a = fakeWindow(false);
-    const ka = K.kit(a, ctx, {});
-    const backA = await ka.tall();
-    const raised = [a.max, a.said.length];
-    await backA();
-    const b = fakeWindow(true);
-    const backB = await K.kit(b, ctx, {}).tall();
-    await backB();
-    eq([raised, a.max, a.said.length, b.max, b.said.length], [[true, 1], false, 2, true, 0],
-      'tall() maximizes the panel for a picture and its function puts it back, and leaves alone a panel the step had maximized');
+    /* VS Code's notification toasts show over the bottom right of the window, where the view is in the bottom panel:
+       every picture of the view or the panel hides them first, as toastsAway() does, which keeps them in the list. */
+    const unshaded = steps.flatMap((n) => {
+      const text = fs.readFileSync(path.join(LIB, n), 'utf8');
+      return [...text.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (PANE|PANEL)\b/g)]
+        .filter((m) => !/await k\.toastsAway\(\);/.test(text.slice(Math.max(0, text.lastIndexOf('\n', text.lastIndexOf('await shot(', m.index) - 1) - 400), m.index)))
+        .map((m) => m[1]);
+    });
+    eq(unshaded, [], 'and each picture of the view or the panel is taken with the notification toasts hidden first');
+    const said = [];
+    const kt = K.kit({ page: {}, call: async (body) => { said.push(body); return true; } }, { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true }, {});
+    await kt.toastsAway();
+    eq([said.length, /executeCommand\("notifications\.hideToasts"/.test(said[0] || '')], [1, true], 'toastsAway() runs VS Code\'s Hide Notification Toasts');
   }
 
   /* ── storeOf ── */

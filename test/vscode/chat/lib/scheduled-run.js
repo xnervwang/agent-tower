@@ -72,14 +72,13 @@ async function run(t) {
     check(!!run1 && run1.what === 'Done' && run1.summary === REPLY, `${NAME}: its arrow shows the run, Done, with the reply's first words`, opened && k.row(opened, task.id));
     const seen = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.unseen; }, 30000);
     check(!!seen && store.runs(task.id).every((x) => x.seen === true), `${NAME}: shown, the run is marked seen, and the count goes`, seen ? k.row(seen, task.id) : store.runs(task.id));
-    const panelBack = await k.tall();
+    await k.toastsAway();
     await k.away();
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the row and its runs is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-run-00-done', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: 'The SCHEDULED TASKS view in the bottom panel, maximized: under "ws" (this window) the task "Run check" with its arrow open, its conversation and next run, "Done" in green '
+      expect: 'The Scheduled Tasks view in the bottom panel: under "ws" (this window) the task "Run check" with its arrow open, its conversation and next run, "Done" in green '
         + 'and "just now"; under it, behind a thin line on the left, one run: its time, "Done" in green and "The build is green." on the line below. Nothing cut off or overlapping.' });
-    await panelBack();
     const page = await c.again(15000);
     const lines = await until(async () => {
       const l = page ? await page.evaluate(linesOnPage).catch(() => null) : null;

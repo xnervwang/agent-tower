@@ -97,14 +97,13 @@ async function run(t) {
     const seen = f ? await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.unseen && !x.attention; }, 30000) : null;
     check(!!seen && store.runs(task.id).every((r) => r.seen === true), `${NAME}: and marks the run seen, so the task's count and its warning edge go`,
       seen ? k.row(seen, task.id) : store.runs(task.id));
-    const panelBack = await k.tall();
+    await k.toastsAway();
     await k.away();
     const rough = f ? await k.look(f) : ['no view'];
     check(rough.length === 0, `${NAME}: nothing of the row and its failed run is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-summary-01-shown', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: 'The SCHEDULED TASKS view in the bottom panel, maximized: under "ws" (this window) the task "Away check" with its arrow open, "Ran once; finished" in green, and its one run '
+      expect: 'The Scheduled Tasks view in the bottom panel: under "ws" (this window) the task "Away check" with its arrow open, "Ran once; finished" in green, and its one run '
         + 'behind a thin line: its time, "Failed" in red and "the turn ended in an error" with the backend\'s words. The words wrap inside the view; nothing is cut off or overlaps.' });
-    await panelBack();
   } finally {
     if (b) await b.close().catch(() => {});
     if (w) await w.close().catch(() => {});

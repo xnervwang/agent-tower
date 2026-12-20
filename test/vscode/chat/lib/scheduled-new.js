@@ -101,12 +101,11 @@ async function run(t) {
     await k.toggle(v, task.id);
     const link = await until(() => v.evaluate((runId) => !!document.querySelector(`a.open-run[data-run="${runId}"]`), ran.runId).catch(() => false), 15000);
     check(!!link, `${NAME}: under the task's arrow the run has Open Conversation`, await k.read(v));
-    const panelBack = await k.tall();
+    await k.toastsAway();
     await k.away();
     await shot('scheduled-new-01-run', { on: w.page, features: ['scheduled-tasks', 'scheduled-new-conversations'], part: PANE,
-      expect: 'The SCHEDULED TASKS view in the bottom panel, maximized: under "ws" (this window) the task "Fresh triage", its target "New conversation in ws — OpenCode", "Done" in green; its arrow '
+      expect: 'The Scheduled Tasks view in the bottom panel: under "ws" (this window) the task "Fresh triage", its target "New conversation in ws — OpenCode", "Done" in green; its arrow '
         + 'open, one run with its time, "Done", an "Open Conversation" link and "A fresh look: all green." below. Nothing cut off or overlapping.' });
-    await panelBack();
     if (link) await v.click(`a.open-run[data-run="${ran.runId}"]`).catch(() => v.evaluate((runId) => { const a = document.querySelector(`a.open-run[data-run="${runId}"]`); if (a) a.click(); }, ran.runId));
     const opened = await until(async () => { const now = await k.tabs(); return now.length === tabsAfter.length + 1 ? now : null; }, 20000);
     check(!!opened, `${NAME}: Open Conversation opens the conversation the run started in a tab`, { tabsAfter, now: await k.tabs() });

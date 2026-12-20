@@ -96,7 +96,7 @@ async function run(t) {
     other = crypto.randomBytes(6).toString('hex');
     const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
     const at = Date.now();
-    store.put({ id: other, revision: 1, name: 'Other folder check', machine: machineId(), machineLabel: machineLabel(),
+    store.put({ id: other, revision: 1, name: 'Other check', machine: machineId(), machineLabel: machineLabel(),
       target: { kind: 'conversation', key: 'opencode:ses_other_folder', engine: 'opencode', sessionId: 'ses_other_folder', cwd: fs.realpathSync(elsewhere), title: 'Elsewhere' },
       prompt: 'Look at the other folder.', schedule: { type: 'cron', cron: '0 8 * * *' }, tz: 'UTC', catchUp: true, expiresAt: null, whenClosed: false,
       permission: { recorded: '' }, maxRunMinutes: 120, createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at },
@@ -114,15 +114,14 @@ async function run(t) {
     const paused = listed ? k.row(listed, other) : null;
     check(!!paused && paused.status === 'Paused' && !paused.next && paused.target === 'Elsewhere',
       `${NAME}: the other folder's task, paused, has no next run, and its conversation by the title it was made with`, paused);
-    const panelBack = await k.tall();
+    await k.toastsAway();
     await k.away();
     const viewRough = await k.look(v);
     check(viewRough.length === 0, `${NAME}: nothing of the list is cut off, overlaps or reaches past its edge`, viewRough);
     await shot('scheduled-form-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: 'The SCHEDULED TASKS view in the bottom panel, maximized: New Task and Pause All on top, then the group "ws" marked "this window" with the count 1 and the task "Weekday check" '
+      expect: 'The Scheduled Tasks view in the bottom panel: New Task and Pause All on top, then the group "ws" marked "this window" with the count 1 and the task "Weekday check" '
         + '(bold), under it its conversation as a link · the next run "<weekday>, <month> <day>, 09:03 GMT+9", under that "Not run yet"; then the group "aaa-other" with '
-        + '"Other folder check", "Elsewhere" and "Paused" in yellow. Each row\'s lines indented under its name; nothing cut off or overlapping.' });
-    await panelBack();
+        + '"Other check", "Elsewhere" and "Paused" in yellow. Each row\'s lines indented under its name; nothing cut off or overlapping.' });
     await c.close();
   } finally {
     if (other) store.drop(other);

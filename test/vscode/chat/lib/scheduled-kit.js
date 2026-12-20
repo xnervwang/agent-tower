@@ -31,9 +31,8 @@
  *   panes()            the titles of the views the Conversations container shows in the bottom panel, in order, where
  *                      the Scheduled tasks view is (package.json views.agentTowerPanel); hasPane() whether it is one
  *   sidePanes()        the same for the Agent Tower - Conversations container in the side bar, the session list's
- *   tall()             the bottom panel maximized, for a picture of the view that shows all of it, as the side bar
- *                      showed it: VS Code's first height of the panel shows a few rows; resolves with a function that
- *                      puts the panel back as it was
+ *   toastsAway()       hides VS Code's notification toasts, kept in its list of notifications, for a picture of the
+ *                      view: they show over the bottom right of the window, where the view is in the bottom panel
  *   palette(words)     the commands the command palette lists for `words`
  *   view()             shows the Scheduled tasks view (Show Scheduled Tasks) and finds its page's frame
  *   read(f)            what the view's page in frame `f` shows (readView below); until(f, test, ms) waits for a read
@@ -240,18 +239,7 @@ function kit(w, t, prof) {
   k.panes = () => headers('agentTowerPanel', PANEL);
   k.sidePanes = () => headers('agentTowerSessions', SIDEBAR);
   k.hasPane = async () => (await k.panes()).some((x) => /^scheduled tasks$/i.test(x));
-  /* As test/vscode/ui.js tells a maximized panel: the editor area is gone. */
-  const maximized = () => page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; }).catch(() => false);
-  k.tall = async () => {
-    if (await maximized()) return async () => {};
-    await exec('workbench.action.toggleMaximizedPanel');
-    await sleep(600);
-    return async () => {
-      if (!await maximized()) return;
-      await exec('workbench.action.toggleMaximizedPanel');
-      await sleep(400);
-    };
-  };
+  k.toastsAway = async () => { await exec('notifications.hideToasts').catch(() => {}); await sleep(300); };
 
   /* The command palette's rows for `words`, then closed. */
   k.palette = async (words) => {

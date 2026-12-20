@@ -26,7 +26,7 @@
  *   yet, New Task to make one and Pause All greyed out. Nothing in it is cut off or overlaps.
  * - Off again: the view and the commands go, and enabled.json says enabled false.
  *
- * Its two pictures take the whole bottom panel, maximized (scheduled-kit.js tall()), to show where the view is.
+ * Its two pictures take the whole bottom panel, to show where the view is.
  */
 const fs = require('fs');
 const path = require('path');
@@ -104,14 +104,13 @@ async function run(t) {
     check(!!b && b.tone === 'warn' && b.buttons.map((x) => x.text).join() === 'Try Again' && !gone.groups.length,
       `${NAME}: with no host running, and none stopped by the user, the view says the host is not running, with Try Again`, gone || await k.read(f));
     check(!!gone && gone.top.find((x) => x.act === 'pauseAll').disabled, `${NAME}: and Pause All is greyed out`, gone && gone.top);
-    let back = await k.tall();
+    await k.toastsAway();
     await k.away();
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel, maximized, on its Conversations tab: the Conversations, Answer and Resources views, and last a SCHEDULED TASKS view with New Task '
+      expect: 'The bottom panel on its Conversations tab: the Conversations, Answer and Resources views, and last a Scheduled Tasks view with New Task '
         + '(filled) and a greyed Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
-    await back();
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 
     // V4. A conversation starts the host; Try Again reads the list.
@@ -129,15 +128,14 @@ async function run(t) {
     const top = tried ? tried.top : [];
     check(top.map((x) => x.text).join() === 'New Task,Pause All' && !top[0].disabled && top[1].disabled && top[1].title === 'No task is active',
       `${NAME}: with New Task to make one, and Pause All greyed out with no task active`, top);
-    back = await k.tall();
+    await k.toastsAway();
     await k.away();
     const rough = await k.look(g);
     check(rough.length === 0, `${NAME}: nothing of the empty view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel, maximized, on its Conversations tab: the Conversations, Answer and Resources views, and last a SCHEDULED TASKS view with New Task '
+      expect: 'The bottom panel on its Conversations tab: the Conversations, Answer and Resources views, and last a Scheduled Tasks view with New Task '
         + '(filled), a greyed Pause All and "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
         + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
-    await back();
     await c.close();
 
     // V5. Off again.
