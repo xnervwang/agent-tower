@@ -30,7 +30,7 @@ An empty list shows `No conversations yet`.
 
 ### When an agent doesn't list its conversations
 
-After 10 seconds without a list from an agent, you still see the rows Agent Tower last read from it. Above the list, you'll see `<Agent> did not list its conversations in time`. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
+If an agent takes longer than 10 seconds to list its conversations, you still see the rows Agent Tower last read from it, and its list replaces them when it arrives. `<Agent> did not list its conversations in time` appears above the list only after three lists in a row came late and the rows you see are at least three minutes old. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
 
 ### When Codex can't be found
 
