@@ -18,6 +18,7 @@ const C = require('../../media/composer.js');
 const X = require('../../media/page-extras.js');
 const { el, icon } = require('./codex-fake-page.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -168,7 +169,7 @@ test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot
   assert.equal(rows({ name: 'mcp__ide__getDiagnostics', input: '{}' }), null, 'the editor\'s problems keep their own row (O.diagnosticsView)');
   assert.equal(rows({ name: 'Bash', input: '{}' }), null);
   assert.equal(rows({ name: 'WebFetch', summary: 'https://example.com' }).name, 'Web fetch');
-  assert.match(PAGE, /const own = NEW_LOOK && AGENT === 'Claude Code' \? ownRow\(item\) : null;\n(?:[^\n]*\n){2}\s*const mcp = !!own && own\.mcp === true && !asking;\n\s*entry\.el\.classList\.toggle\('mcp-row', mcp\);\n\s*if \(mcp\) entry\.name\.title = item\.name; else entry\.name\.removeAttribute\('title'\);/);
+  assert.match(PAGE, /const ownOf = hook\('ownCallRow'\);\n\s*const own = NEW_LOOK && ownOf \? ownOf\(item\) : null;\n(?:[^\n]*\n){2}\s*const mcp = !!own && own\.mcp === true && !asking;\n\s*entry\.el\.classList\.toggle\('mcp-row', mcp\);\n\s*if \(mcp\) entry\.name\.title = item\.name; else entry\.name\.removeAttribute\('title'\);/);
   assert.match(PAGE, /if \(mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'opened once when it ends; closed by the user it stays closed');
   assert.match(PAGE, /const cxMcp = hook\('showsMcpResult'\);\n\s*if \(\(cxMcp \? cxMcp\(\) : false\) && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a Codex page\'s as before');
@@ -236,7 +237,7 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   host.el.appendChild = (k) => host.el.append(k);
   const make = new Function('AGENT', 'el', 'icon', 'addBranchButton', 'MP', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet marked = new Set(); const MARK_TIP = 'Bookmark the reply';
     ${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fnSrc('actButton')}${fnSrc('replyActions')}${fnSrc('paintMark')} return replyActions;`);
-  make('Claude Code', el, icon, () => {}, null, () => null)(host);
+  make('Claude Code', el, icon, () => {}, null, pageHook({ AGENT: 'Claude Code' }))(host);
   assert.equal(host.copyBtn.title, 'Copy response');
   assert.equal(host.copyBtn.getAttribute('aria-label'), 'Copy response to clipboard');
   assert.match(PAGE, /act\.replaceChildren\(icon\('check'\)\);\n\s*if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows the check');

@@ -173,7 +173,7 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
   for (const s of kept) assert.ok(s.includes(NOT_CODEX) || s.includes('[data-agent="Claude Code"]'), s);
   const js = chatText.script();
   /* Only the three common answers get these, not an agent's own answers. */
-  assert.match(js, /if \(!entry\.choiceKey\) \{\s*entry\.places = /);
+  assert.match(js, /if \(!entry\.choiceKey\) \{\s*const placesOf = hook\('answerPlaces'\);\s*entry\.places = /);
   assert.match(js, /const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\)/);
   /* Claude Code's request card, which opens the menu of places, on a Claude Code page alone. */
   assert.match(js, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard/);

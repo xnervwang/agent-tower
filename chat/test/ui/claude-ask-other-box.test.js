@@ -20,6 +20,7 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
@@ -111,7 +112,8 @@ test('the rules win over chat.css\'s for the box and over the page\'s ring for a
 });
 
 test('only a Claude Code page\'s open question card has the box drawn so: a Codex or OpenCode page and an answered card keep theirs', () => {
-  assert.match(PAGE, /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/, 'the new look\'s question card, cc-tabs, only on a Claude Code page');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
+  assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/, 'the new look\'s question card, cc-tabs, only on a Claude Code page');
   /* The placeholder's ellipsis is not the box: it is on an OpenCode page's question card too (claude-placeholder-ellipsis.test.js). */
   const mine = RULES.filter((r) => /\.q-other-row \.q-other(?![\w-])/.test(r.selector) && !/\.q-other:placeholder-shown$/.test(r.selector));
   assert.ok(mine.length >= 7, 'the box\'s rules');

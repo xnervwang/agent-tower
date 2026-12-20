@@ -85,7 +85,8 @@ test("a row of text has the turn's model with its effort, the row right after th
 });
 
 test('the page writes it after the delay, except over the reply that carries the turn\'s figures, which name the model', () => {
-  assert.match(PAGE, /if \(\(item\.kind === 'text' \|\| entry\.narration === true\) && LOOK === 'panel'\) callFiguresInto\(entry, item\);/);
+  assert.match(PAGE, /const textFigures = hook\('textFigures'\);\n\s*if \(textFigures\) textFigures\(entry, item\);/);
+  assert.match(PAGE, /function textFigures\(entry, item\) \{\n\s*if \(item\.kind === 'text' \|\| entry\.narration === true\) callFiguresInto\(entry, item\);/);
   assert.match(PAGE, /const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/);
   assert.match(rule('.with-figures > .call-figures'), /display: none;/);
 });

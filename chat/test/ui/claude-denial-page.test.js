@@ -49,8 +49,9 @@ test('a call a hook, a rule or Don\'t ask mode refused keeps the line under its 
   for (const by of ['rule', 'hook', 'dont_ask', 'auto_mode']) assert.equal(SB.refused({ kind: 'tool', refusedBy: by }), true, by);
   assert.equal(SB.refused({ kind: 'tool', refusedBy: 'rule', outcome: 'declined' }), false, 'not one the user declined');
   for (const none of [{ kind: 'tool' }, { refusedBy: 'somebody' }, null, undefined, 'rule']) assert.equal(SB.refused(none), false, JSON.stringify(none));
-  const line = CHAT_JS.split('\n').find((l) => l.includes('ClaudeShellBox.refused'));
-  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(/, 'chat.js does not mark its command as one row, on a Claude Code page');
+  const line = CHAT_JS.split('\n').find((l) => l.includes('refusedOf(item)'));
+  assert.match(CHAT_JS, /function shellRefused\(item\) \{\n\s*return window\.ClaudeShellBox\.refused\(item\);/, "claude-chat.js's hook, a Claude Code page's alone");
+  assert.match(line, /ccShell && !blocked && !\(!!refusedOf && refusedOf\(item\)\) && window\.ClaudeShellBox\.oneRow\(/, 'chat.js does not mark its command as one row, on a Claude Code page');
   /* The row takes what refused it from the engine's toolResult. */
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   const at = 1000;

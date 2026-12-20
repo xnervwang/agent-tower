@@ -263,10 +263,18 @@ test('a running subagent\'s details show Now and its running call, or else Last 
 
 test('chat.js declares each of its functions once', () => {
   /* A second declaration of a name in the same scope takes the first one's place everywhere, unseen by a check that runs
-     the first one alone: the page then draws every call row with the other function. */
+     the first one alone: the page then draws every call row with the other function. Each of the files chat.js is cut
+     into is a scope of its own (a page part's create is not chat.js's). */
+  const texts = PAGE.split(/(?=^\/\/ BSD 3-Clause License$)/m);
+  const files = chatText.files('script');
+  assert.equal(texts.length, files.length, 'each file starts with its licence');
+  for (const [i, file] of files.entries()) {
+    const text = texts[i];
+    const names = [...text.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
+    const twice = names.filter((n, i) => names.indexOf(n) !== i);
+    assert.deepEqual(twice, [], `functions declared twice in ${file}: ${twice.join(', ')}`);
+  }
   const names = [...PAGE.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
-  const twice = names.filter((n, i) => names.indexOf(n) !== i);
-  assert.deepEqual(twice, [], `functions declared twice in chat.js: ${twice.join(', ')}`);
   for (const n of ['rowPlainHead', 'callHeadInto', 'subActivity']) assert.equal(names.filter((x) => x === n).length, 1, n);
 });
 

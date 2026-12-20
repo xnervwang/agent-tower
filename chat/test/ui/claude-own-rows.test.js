@@ -190,7 +190,8 @@ test('a TaskStop row reads "Stop task" with the task id and the title of the cal
   const calls = [{ id: 'c', name: 'Bash', state: 'done', backgroundOutcome: 'stopped' }, { id: 's', name: 'TaskStop', state: 'done' }];
   assert.equal(FV.lineWords(calls, {}).text, 'Ran a command, used a tool · 1 stopped', 'the command ran, and was stopped');
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;/);
-  assert.match(PAGE, /const bgStopped = LOOK === 'panel' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
+  assert.match(PAGE, /const stoppedOf = hook\('backgroundStopped'\);\n\s*const bgStopped = !!stoppedOf && stoppedOf\(item\);/);
+  assert.match(PAGE, /function backgroundStopped\(item\) \{\n\s*return P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
   assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';/);
   assert.match(PAGE, /const listsOut = HD && CSAY && \(mcp \|\| !!\(own && own\.says && own\.says\.listsResult\)\) && item\.state === 'done' && !declined;/);
   assert.match(PAGE, /const fieldsOut = listsOut && !recordsOut \? CSAY\.jsonFields\(result\) : '';/);

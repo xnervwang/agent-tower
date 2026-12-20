@@ -73,7 +73,8 @@ test('replyRooms sizes the Copy and Bookmark row of each reply that ends its tur
 });
 
 test('a Claude Code or OpenCode page gives each block of a reply Copy and Bookmark, and marks the room only on a reply that ends its turn', () => {
-  assert.match(PAGE, /if \(item\.kind === 'text' && LOOK === 'panel'\) replyActions\(entry\);/, 'each block of a reply, as it is filled');
+  assert.match(PAGE, /const blockActions = hook\('blockActions'\);\n\s*if \(blockActions\) blockActions\(entry, item\);/, 'each block of a reply, as it is filled');
+  assert.match(PAGE, /function blockActions\(entry, item\) \{\n\s*if \(item\.kind === 'text'\) replyActions\(entry\);/, "the panel look's hook");
   assert.match(PAGE, /function replyActions\(host, tail\) \{\n\s*if \(tail\) host\.el\.classList\.add\('turn-tail'\);/, 'a reply that ends its turn gets the turn-tail class');
   assert.match(PAGE, /if \(entry\.row\) \{ entry\.row\.remove\(\); entry\.row = null; \}\n\s*replyActions\(host, true\);/, 'the reply with the turn\'s figures ends its turn');
   const from = PAGE.indexOf('  function markLines() {');

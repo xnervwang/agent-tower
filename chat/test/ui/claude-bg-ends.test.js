@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const AS = require('../../media/claude-agent-steps.js');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const STEPS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
@@ -99,8 +100,10 @@ test('a step-halted dot is an empty ring in the quiet ink, like the main convers
 });
 
 test('on a Claude Code page a command that failed in the background says Failed at its row\'s right, in a failed call\'s pill', () => {
-  assert.match(PAGE, /const bgFailed = AGENT === 'Claude Code' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
+  assert.match(PAGE, /const failedBg = hook\('backgroundFailed'\);\n\s*const bgFailed = !!failedBg && failedBg\(item\);\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
     'a Claude Code page only, in the pill of a failed call (claude-edit-failure.css ef-word)');
+  assert.match(PAGE, /function backgroundFailed\(item\) \{\n\s*return P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';/);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('backgroundFailed'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   const fill = PAGE.slice(PAGE.indexOf("else if (bgStopped) entry.state.textContent = 'Stopped';"));
   assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'it says Failed, checked after the case that says Stopped');
 });
