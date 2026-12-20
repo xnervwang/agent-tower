@@ -101,7 +101,7 @@ test('the sheet comes after chat.css and claude-look.css, whose rules for the le
     assert.match(r.selector, /\.model-effort-steps\[role="slider"\]/, `${r.selector}: the slider alone, not a Codex page's buttons`);
   }
   assert.doesNotMatch(LOOK, /\.model-effort-steps/, 'claude-look.css leaves the levels to this sheet');
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a Codex page keeps a button for each level');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a Codex page keeps a button for each level');
 });
 
 test("the track is the panel's: 76px by 18px with round ends, on the strong hairline, its parts kept inside it", () => {

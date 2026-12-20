@@ -33,11 +33,11 @@
   const heldElsewhere = (entry, name) => OTHERS.some((a) => name.hasAttribute(a))
     || (!!entry.el && !!entry.el.classList && entry.el.classList.contains(READ_ROW));
 
-  function paint(entry, agent) {
+  function paint(entry, look) {
     const name = entry && entry.summary;
     if (!name || !name.classList || typeof name.hasAttribute !== 'function') return;
     const other = heldElsewhere(entry, name);
-    const on = agent !== 'Codex' && name.classList.contains('file-link') && !other;
+    const on = look !== 'codex' && name.classList.contains('file-link') && !other;
     if (on) {
       if (name.getAttribute('role') !== 'link') name.setAttribute('role', 'link');
       if (name.getAttribute('tabindex') !== '0') name.setAttribute('tabindex', '0');

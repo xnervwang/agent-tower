@@ -184,5 +184,5 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
 
 test('a Codex card\'s Deny shows Esc at its right, drawn by the shared rule', () => {
   const js = read('chat.js');
-  assert.match(js, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);\s*if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);
+  assert.match(js, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);\s*if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/);
 });

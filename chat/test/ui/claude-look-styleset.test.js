@@ -251,7 +251,7 @@ test('the model menu: 8px over the box, its left edge on the model button\'s, it
   assert.equal(list['animation-timeline'], 'scroll(self), scroll(self)');
   assert.match(CSS, /@keyframes cc-fade-top \{\s*0%, to \{ --fade-top: 16px; --fade-clear: transparent; \}/);
   assert.match(CSS, /@keyframes cc-fade-bottom \{\s*0%, to \{ --fade-bottom: var\(--fade, 16px\); --fade-clear: transparent; \}/);
-  assert.match(PAGE, /const inset = AGENT === 'Codex' \? 4 : 0;\n\s*modelMenu\.style\.marginLeft = `\$\{Math\.round\(Math\.max\(0, Math\.min\(pill\.left - room\.left - inset,/,
+  assert.match(PAGE, /const inset = LOOK === 'codex' \? 4 : 0;\n\s*modelMenu\.style\.marginLeft = `\$\{Math\.round\(Math\.max\(0, Math\.min\(pill\.left - room\.left - inset,/,
     'the menu\'s left edge on the model button\'s, 4px left of it on a Codex page');
 });
 

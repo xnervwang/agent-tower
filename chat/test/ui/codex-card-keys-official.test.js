@@ -68,7 +68,7 @@ function scrollCard(scrolls) {
   const a = PAGE.indexOf('  function cxShownField(ask) {');
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   // eslint-disable-next-line no-new-func
-  const { cxCardKey } = new Function('AGENT', 'P', 'document', `${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
+  const { cxCardKey } = new Function('AGENT', 'P', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
   card.focus();
   const press = (k, target = doc.activeElement) => {
     const e = { key: k, target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() { e.defaultPrevented = true; } };
@@ -98,8 +98,8 @@ test('Up and Down scroll the answer they pick into sight when the card scrolls, 
 });
 
 test('chat.js lets a Codex question\'s card handle no key while something is open over the page: arrows, Enter and number keys', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
-  assert.match(PAGE, /\(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
+  assert.match(PAGE, /\(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'Enter in the card, as from outside it; other pages keep their existing rule');
   assert.match(PAGE, /\(!openPermission\(\) && !!dockedAsk\(\) && cxCovered\(dockedAsk\(\)\.el\)\)\)\) return;/, 'a number, on a question\'s card and not a request\'s');
   assert.match(PAGE, /pageCardKey: \(e\) => P\.pageCardKey\(e, e\.target\), covered: \(card\) => cxCovered\(card\),\n\s*menuOpen: \(\) => !!menu, lines: \(\) => markLines\(\) \}\)/, 'and the timeline\'s cards are told');

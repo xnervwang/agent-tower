@@ -63,7 +63,7 @@ function wrapOn(agent) {
   let box = null;
   table.replaceWith = (b) => { box = b; };
   const make = new Function('AGENT', 'el', 'requestAnimationFrame', 'ResizeObserver',
-    `${PAGE.slice(start, end)}  const TABLE_STEP = 40;\n  return wrapTables;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(start, end)}  const TABLE_STEP = 40;\n  return wrapTables;`);
   make(agent, (tag, cls) => element(tag, cls), (fn) => frames.push(fn), FakeResizeObserver)({ querySelectorAll: (sel) => (sel === 'table' ? [table] : []) });
   const scroll = box && box.children[0];
   return { box, scroll, table, frames, observers };
@@ -98,7 +98,7 @@ test('on a Codex page a reply\'s table is measured again whenever its box or the
   assert.ok(scroll.classList.contains('more-left') && !scroll.classList.contains('more-right'), 'scrolled to its end, faded only at its left');
   /* With no resize observer in the page the table is measured only on the next frame. */
   const bare = new Function('AGENT', 'el', 'requestAnimationFrame',
-    `${PAGE.slice(PAGE.indexOf('  function wrapTables(target) {'), PAGE.indexOf('  /* How far a press of Left or Right scrolls a table. */'))}  const TABLE_STEP = 40;\n  return wrapTables;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(PAGE.indexOf('  function wrapTables(target) {'), PAGE.indexOf('  /* How far a press of Left or Right scrolls a table. */'))}  const TABLE_STEP = 40;\n  return wrapTables;`);
   const t2 = element('table');
   let b2 = null;
   t2.replaceWith = (b) => { b2 = b; };

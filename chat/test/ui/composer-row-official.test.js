@@ -73,7 +73,7 @@ test('a file name splits before its extension so that a narrow pill cuts the fir
   assert.deepEqual(C.nameParts('a.py'), ['a.py', ''], 'too short a first part keeps the name whole');
   assert.deepEqual(C.nameParts('Makefile'), ['Makefile', '']);
   assert.deepEqual(C.nameParts(''), ['', '']);
-  assert.match(PAGE, /else if \(item\.kind === 'file' && AGENT !== 'Codex'\) \{\n\s*const \[start, end\] = C\.nameParts\(item\.label\);/);
+  assert.match(PAGE, /else if \(item\.kind === 'file' && LOOK === 'panel'\) \{\n\s*const \[start, end\] = C\.nameParts\(item\.label\);/);
   assert.match(CSS, /\.ctx-pill #addSelection > \.ctx-name-start \{\n {2}min-width: 0;\n {2}overflow: hidden;\n {2}text-overflow: ellipsis;/);
   assert.match(CSS, /\.ctx-pill #addSelection > \.ctx-name-end \{\n {2}flex: none;/);
 });

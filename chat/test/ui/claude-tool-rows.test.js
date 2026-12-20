@@ -58,7 +58,7 @@ test('getDiagnostics: the row is named as the Claude Code panel names a server\'
     'the server this extension gives the program is `ide`, written with its first letter a capital');
   assert.deepEqual(O.diagnosticsView(diag({}, [], { name: 'mcp__claude-vscode__getDiagnostics' })).head.name, 'Claude-vscode MCP');
   assert.match(CSS, /body \.tool\.diag-row > \.tool-head \.tool-name::after \{\n\s*content: '\\00a0\\00b7\\0020';/, 'a dot before "get diagnostics", at the end of the name\'s text');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && AGENT !== 'Codex'\);/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && LOOK === 'panel'\);/);
 });
 
 test('getDiagnostics: none is a line ending in an underlined "No problems reported" that opens the result in an editor', () => {
@@ -69,7 +69,7 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
   assert.deepEqual([one.none, one.label, one.rows.length], [false, '1 problem', 2]);
   assert.equal(O.diagnosticsView(diag({ minSeverity: 'Error' }, [])).none, false, 'a call that asked for more than a file is not "none"');
   assert.match(PAGE, /const label = problems && problems\.label \? \(problems\.none \? problems\.label : ''\) :/, 'the count is not written when the problems are listed');
-  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && AGENT !== 'Codex' && \(\(!!problems && problems\.none\)/);
+  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && LOOK === 'panel' && \(\(!!problems && problems\.none\)/);
   assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : entersOpen \? 'output' : '';/,
     'No findings opens the input, also above a result of its own');
   assert.match(PAGE, /const part = entry\.state\.dataset\.opens;\n\s*if \(!part \|\| !entry\.item\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/,
@@ -84,7 +84,7 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
 test('getDiagnostics: the problems show without a count or an OUT label, the arrow only while pointed at', () => {
   assert.match(CSS, /body \.tool\.diag-row \.tool-out > \.tool-row-label \{\n\s*position: absolute;\n\s*width: 1px;\n\s*height: 1px;\n\s*padding: 0;\n\s*overflow: hidden;\n\s*clip-path: inset\(50%\);/,
     'hidden from sight, still read by a screen reader');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('tool-card', AGENT !== 'Codex' && \(\(!!problems && problems\.rows\.length > 0\) \|\| \(!!review && !!review\.view\)\)\);/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('tool-card', LOOK === 'panel' && \(\(!!problems && problems\.rows\.length > 0\) \|\| \(!!review && !!review\.view\)\)\);/);
   assert.match(CSS, /body \.tool\.tool-card\.open > \.tool-head:not\(:hover\):not\(:focus-visible\) \.chev::before \{\n\s*opacity: 0;/);
 });
 
@@ -245,5 +245,5 @@ test('a Codex page draws these as before: no Claude Code card, link or line', ()
   assert.match(PAGE, /const review = AGENT === 'Claude Code' \?/, 'findings are a card on a Claude Code page only');
   assert.match(PAGE, /const own = NEW_LOOK && AGENT === 'Claude Code' \? ownRow\(item\) : null;/, 'the web link and Fetched line hang on ownRow, a Claude Code page\'s');
   assert.match(PAGE, /const CODEX_CALL_NAMES = Object\.freeze\(\{ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search',/, 'Codex\'s web search row keeps its name');
-  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && AGENT !== 'Codex'/);
+  assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && LOOK === 'panel'/);
 });

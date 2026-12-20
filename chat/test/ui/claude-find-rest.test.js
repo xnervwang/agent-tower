@@ -325,7 +325,7 @@ test('the page asks the bar to look in the rest only where a row folds its chang
   new Function('window', 'log', 'nodes', 'input', 'boxBack', 'DF', m[0])(...args, null);
   new Function('window', 'log', 'nodes', 'input', 'boxBack', m[0])(...args);
   assert.deepEqual(made.map((o) => o.untilFound), [true, false, false], 'with the fold; without it; where the line runs on its own');
-  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \?/, 'no fold on a Codex page');
+  assert.match(PAGE, /\n {2}const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \?/, 'no fold on a Codex page');
 
   const at = PAGE.indexOf('\n  function setOpen(entry, open) {');
   const end = PAGE.indexOf('\n  }\n', at);

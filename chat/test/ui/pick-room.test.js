@@ -38,7 +38,7 @@ function row(texts, shown, agent = 'Claude Code') {
   const options = texts.map((t) => ({ textContent: t, hidden: false }));
   const sel = { parentElement: pick, options, selected: shown, get selectedOptions() { return [options[this.selected]]; },
     getBoundingClientRect() { return { width: texts[this.selected].length * 7 }; }, addEventListener: (k, fn) => { listeners[k] = fn; } };
-  const doc = { body: { dataset: { agent } }, querySelectorAll: (q) => (q === R.SELECTS ? [sel] : []) };
+  const doc = { body: { dataset: { agent, look: agent === 'Codex' ? 'codex' : 'panel' } }, querySelectorAll: (q) => (q === R.SELECTS ? [sel] : []) };
   global.getComputedStyle = () => ({ maxWidth: '110px' });
   return { doc, sel, room: () => style.get('--pick-room'), change: () => listeners.change() };
 }

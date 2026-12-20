@@ -147,9 +147,9 @@ const cutsOf = (box) => {
 };
 
 test("only a Codex page's request card cuts its long lines, with the note, as the cards on the other pages do", () => {
-  assert.match(PAGE, /\n {2}const CARD_CUT = AGENT === 'Codex' && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;\n/,
+  assert.match(PAGE, /\n {2}const CARD_CUT = LOOK === 'codex' && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;\n/,
     "CARD_CUT exists only on a Codex page, which has no DF");
-  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? /, "DF is off on a Codex page, so its call rows are not cut");
+  assert.match(PAGE, /\n {2}const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \? /, "DF is off on a Codex page, so its call rows are not cut");
   const given = PAGE.match(/drawChange\([^\n]*CARD_CUT\)/g) || [];
   assert.deepEqual(given, ['drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null, CARD_CUT)'], 'only the card gets CARD_CUT');
   assert.ok(/\n    const cuts = typeof DF !== 'undefined' && DF \? DF : cut;\n/.test(PAGE), 'drawChange uses DF where there is one');

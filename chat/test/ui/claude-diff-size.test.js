@@ -119,7 +119,7 @@ test("the space around the lines is the panel's: 6px above and below them, 10px 
 });
 
 test("only a Claude Code or an OpenCode page's call rows are given cc-row", () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('not-applied', !!CD && !!change && CD\.rowNotApplied\(item\)\);/);
   assert.match(PAGE, /entry\.cardDiff = el\('div', 'tool-diff perm-diff'\);/, 'the request card is a .tool-diff without cc-row, sized as before');

@@ -8,7 +8,7 @@
  * reads, searches, file changes, web searches, and the thoughts among them, which Codex's panel shows inside its row) are
  * one line, folded, its words Codex's ("Edited 2 files, read 5 files, ran 3 commands"); a click shows each step; and the
  * time line (time, duration, context, model) shows once for the turn, over its last reply, the buttons under it
- * (media/codex-timeline.js focusFold, focusWords; chat.js renderSide, META_OVER, markLines; media/focus-view.js rows()).
+ * (media/codex-timeline.js focusFold, focusWords; chat.js renderSide, markLines; media/focus-view.js rows()).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -192,8 +192,8 @@ test('drawn, the line between the replies says Codex\'s words, folded, and opene
 });
 
 test('the page folds a Codex turn so and words its lines so', () => {
-  assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
-  assert.match(PAGE, /const CX_WORDS = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
+  assert.match(PAGE, /if \(out && LOOK === 'codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
+  assert.match(PAGE, /const CX_WORDS = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
   assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
   const pages = PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/);
   assert.ok(pages, 'chat.js names the pages that take the folds in');
@@ -240,12 +240,12 @@ function marker(rows) {
     r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
   }
   return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
 }
 
 test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {
-  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Codex';/, 'a Codex reply is made with its time line first');
-  assert.match(PAGE, /if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);/);
+  assert.match(PAGE, /\n {8}entry\.el\.append\(meta, entry\.body\);\n {8}break;/, 'a Codex reply is made with its time line first, as on every page');
+  assert.doesNotMatch(PAGE, /META_OVER/, 'no condition says which pages');
   const reply = el('div', 'msg reply tl');
   reply.append(el('div', 'md', 'Done.'), el('div', 'meta'), el('div', 'reply-acts'));
   /* The stand-in's querySelector knows simple selectors alone; markLines asks for a child (':scope > .md'). */

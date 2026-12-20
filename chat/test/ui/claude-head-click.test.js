@@ -118,7 +118,7 @@ test('the page asks before the head opens or shuts the row, in the log\'s click 
   const toggles = PAGE.indexOf('{ entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }', at);
   assert.ok(toggles > at && toggles - at < 400, 'before the head opens or shuts the row');
   assert.equal(PAGE.includes('pressedOn'), false, 'a press let go off the button is a click on the head like any other');
-  assert.match(PAGE, /const EFOLD = AGENT !== 'Codex' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/, 'not on a Codex page');
+  assert.match(PAGE, /const EFOLD = LOOK === 'panel' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/, 'not on a Codex page');
 });
 
 test('the pointer over such a head is the page\'s own, over the hand every head has; the button keeps the hand', () => {

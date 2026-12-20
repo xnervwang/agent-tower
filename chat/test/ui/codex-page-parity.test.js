@@ -40,11 +40,11 @@ test("on a Codex page a notice's folded line keeps all its words, cut by the pag
 
 test("an opened notice replaces its one-line summary with the full text on every page; on a Codex page, clicking the text folds it again", () => {
   assert.match(rule('#log details.sys-line[open] > summary'), /display: none;/);
-  assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
+  assert.match(PAGE, /const sysText = LOOK === 'codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
 });
 
 test("on a Codex page a wake-up's badge heads the message, and looks and hovers as on the other pages", () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*\} else if/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*\} else if/,
     'the first thing in the message');
   assert.match(PAGE, /entry\.wake\.title = zh \? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';/,
     'the same hover on every page');
@@ -60,7 +60,7 @@ test("Show more and Show less draw no codicon arrow on any agent's page; every p
 });
 
 test("on a Codex page your messages have Copy message, its icon alone, which copies the message's words and says Copied, as Codex's own page has it", () => {
-  assert.match(PAGE, /entry\.copyMsgBtn = el\('button', 'fork copy-msg'\);\n\s*entry\.copyMsgBtn\.type = 'button';\n\s*entry\.copyMsgBtn\.append\(icon\('copy'\)\);\n\s*entry\.copyMsgBtn\.hidden = AGENT !== 'Codex';/);
+  assert.match(PAGE, /entry\.copyMsgBtn = el\('button', 'fork copy-msg'\);\n\s*entry\.copyMsgBtn\.type = 'button';\n\s*entry\.copyMsgBtn\.append\(icon\('copy'\)\);\n\s*entry\.copyMsgBtn\.hidden = LOOK === 'panel';/);
   assert.match(PAGE, /const copyWords = \(words\) => \{ entry\.copyMsgBtn\.title = words; entry\.copyMsgBtn\.setAttribute\('aria-label', words\); \};\n\s*copyWords\('Copy message'\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);\n\s*copyWords\('Copied'\);/);
   assert.match(PAGE, /actions\.append\(entry\.copyMsgBtn, entry\.editBtn, entry\.forkBtn, entry\.rewindBtn, entry\.menuBtn\);/, 'before Edit message, as there');
@@ -117,7 +117,7 @@ test("the group chat draws another conversation's message, a hand-off and a supe
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
   /* The supervisor goes by its title in the conversation list, and by the title the message carries when the list has
      none; its messages are drawn again as the list changes. */
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
   assert.match(PAGE, /for \(const entry of nodes\.values\(\)\) if \(entry\.sup\) paintSupervisor\(entry\);/);
   assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');
 });

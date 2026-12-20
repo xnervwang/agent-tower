@@ -19,9 +19,10 @@
  * the chat page's handler opens as it opens the page's links to files, and openLink { href }.
  *
  * The tab of a Claude Code or OpenCode page (`look` 'new') is drawn as the Claude Code panel's new look draws its
- * plan preview (media/plan-preview.css body[data-look]), in VS Code's chat fonts as that page has them
- * (src/ui/chat-fonts.js): the page's body carries data-look, and its fonts follow a change of the chat's (fonts()).
- * A Codex page's tab keeps its own look.
+ * plan preview (media/plan-preview.css body[data-plan-look]), in VS Code's chat fonts as that page has them
+ * (src/ui/chat-fonts.js): the page's body carries data-plan-look, and its fonts follow a change of the chat's (fonts()).
+ * A Codex page's tab keeps its own look. Either tab's body says the panel look (data-look="panel"), as media/chat.css
+ * and media/chat.js have drawn every plan tab, which names no agent.
  */
 
 const crypto = require('crypto');
@@ -219,7 +220,7 @@ class PlanPreview {
     const nonce = crypto.randomBytes(16).toString('base64');
     /* A tab in the new look keeps its fonts in a style element of their own, which its inline script updates. */
     const look = this.look
-      ? { fonts: `<script nonce="${nonce}">${chatFonts.inline()}</script>\n${chatFonts.style(chatFonts.read(vscode))}\n`, body: ` data-look="${this.look}"` }
+      ? { fonts: `<script nonce="${nonce}">${chatFonts.inline()}</script>\n${chatFonts.style(chatFonts.read(vscode))}\n`, body: ` data-plan-look="${this.look}"` }
       : { fonts: '', body: '' };
     return `<!DOCTYPE html>
 <html lang="en">
@@ -230,7 +231,7 @@ class PlanPreview {
 ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('plan-preview.css')}">
 ${look.fonts}</head>
-<body class="plan-preview"${look.body}>
+<body class="plan-preview" data-look="panel"${look.body}>
 <div id="find" role="search" hidden>
 <i class="codicon codicon-search" aria-hidden="true"></i>
 <input type="text" placeholder="Find in plan" aria-label="Find in plan" spellcheck="false">

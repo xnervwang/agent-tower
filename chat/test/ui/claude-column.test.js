@@ -245,7 +245,7 @@ test('chat.js keeps the row being read in place when the list of your messages o
   assert.ok(at > 0, 'chat.js marks the page while the list is open');
   const around = js.slice(js.lastIndexOf('\n', js.lastIndexOf('if (', at)), js.indexOf('\n    }\n', at) + 6);
   assert.match(around, /if \(document\.body\.classList\.contains\('outline-open'\) !== (\w+)\) \{/, 'only as the mark changes');
-  assert.match(around, /const reading = AGENT !== 'Codex' && !stick \? readingAt\(\) : null;\s*document\.body\.classList\.toggle\('outline-open', \w+\);/, 'the row being read, taken before the mark changes');
+  assert.match(around, /const reading = LOOK === 'panel' && !stick \? readingAt\(\) : null;\s*document\.body\.classList\.toggle\('outline-open', \w+\);/, 'the row being read, taken before the mark changes');
   assert.match(around, /const entry = reading && nodes\.get\(reading\.id\);\s*if \(entry\) placeRow\(entry, reading\.offset\);/, 'and put back as far under the log\'s top after');
 });
 

@@ -285,8 +285,8 @@ body.cx-tl #log .cx-unshown {
   display: none !important;
 }
 
-/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words (chat.js
-   META_OVER, markLines), and the row of its buttons under them. A Codex page has no room marks (chat.js
+/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words (chat.js,
+   as on every page, markLines), and the row of its buttons under them. A Codex page has no room marks (chat.js
    markLines gives those to the other pages alone). The buttons' row of a reply that has them (the last of its turn)
    is as high as the reply's line (1.2em, at least 24px). Pages no wider than 380px take the other pages' narrower
    buttons.

@@ -226,7 +226,7 @@ function marker(agent, rows, bodyClasses = []) {
   const bodyEl = el('body', bodyClasses.join(' '));
   const document = { body: bodyEl };
   const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set());
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set());
   return fn;
 }
 const reply = (id) => { const r = el('div', 'msg reply tl'); r.dataset.id = id; r.append(el('div', 'reply-acts')); return r; };
@@ -290,7 +290,7 @@ function drawer(agent) {
   const inFolderLine = PAGE.slice(PAGE.indexOf('  const inFolder = '), PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ')) + 1);
   const draw = slice('  function diffCell(', '\n  }\n  function changeLabel(').replace(/\n {2}function changeLabel\($/, '');
   const document = { body: { dataset: { cwd: WS } }, createTextNode: (t) => ({ textContent: String(t), parent: null, remove() { this.parent = null; } }) };
-  return new Function('document', 'el', 'AGENT', `${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent);
+  return new Function('document', 'el', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${cwds.replace(/\n {2}const inFolder = $/, '')}\n${inFolderLine}${draw}\nreturn { drawChange };`)(document, el, agent);
 }
 const patch = () => vm.changeOf(...(({ name, input }) => [name, input])(toolCallOf({ type: 'fileChange', id: 'p1', status: 'completed', changes: [
   { path: `${WS}/NOTES.md`, kind: { type: 'update' }, diff: '@@ -5,2 +5,3 @@\n-Keep one statement per file.\n+Keep one statement per file, named by month.\n+Name it by month.\n context\n' },
@@ -362,7 +362,7 @@ function lockPage(agent) {
   const sent = [];
   const api = { postMessage: (m) => sent.push(m) };
   const fns = new Function('document', 'window', 'el', 'icon', 'api', '$', 'form', 'AGENT', 'placeholder',
-    `${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {});
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {});
   return { ...fns, body, middle, dock, form, where, sent };
 }
 const HELD = 'This is open in another app\nClose it there to continue here.';

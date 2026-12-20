@@ -132,6 +132,7 @@ test('the page starts it as it loads the file, first of its scripts, on a Claude
   for (const [agent, ground] of [['Claude Code', 'editor'], ['OpenCode', 'editor'], ['Codex', undefined]]) {
     const p = pageOf(bg('#121314', '#f3f3f3'), 'vscode-dark');
     p.body.dataset.agent = agent;
+    p.body.dataset.look = agent === 'Codex' ? 'codex' : 'panel';
     const ctx = vm.createContext({ document: p.doc, MutationObserver: p.Observer });
     ctx.self = ctx;
     vm.runInContext(SOURCE, ctx);

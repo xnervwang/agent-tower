@@ -56,8 +56,8 @@ test('the sheet comes after chat.css, whose rules for a command\'s line it repla
 });
 
 test('the page hands a command\'s line to claude-command-note.js, and stamps only a line of no kind', () => {
-  assert.match(PAGE, /const noted = NEW_LOOK && AGENT !== 'Codex' && CN \? CN\.kindOf\(item\) : '';\n\s*if \(CN\) CN\.paint\(entry, item, noted, \{ el, actButton, stamp \}\);\n\s*if \(!noted\) \{\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);\n\s*\}/);
-  assert.match(PAGE, /const CN = AGENT !== 'Codex' && window\.ClaudeCommandNote \? window\.ClaudeCommandNote : null;/);
+  assert.match(PAGE, /const noted = NEW_LOOK && LOOK === 'panel' && CN \? CN\.kindOf\(item\) : '';\n\s*if \(CN\) CN\.paint\(entry, item, noted, \{ el, actButton, stamp \}\);\n\s*if \(!noted\) \{\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);\n\s*\}/);
+  assert.match(PAGE, /const CN = LOOK === 'panel' && window\.ClaudeCommandNote \? window\.ClaudeCommandNote : null;/);
   assert.ok(at('page-extras.js') < at('claude-command-note.js') && at('claude-command-note.js') < at('chat.js'), 'after page-extras.js, before chat.js');
 });
 

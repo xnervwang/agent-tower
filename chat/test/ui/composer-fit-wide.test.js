@@ -121,7 +121,7 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
 });
 
 test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and marks the box only for the narrow box\'s lines', () => {
-  assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
+  assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.look !== 'codex';/);
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n(\s*\/\*[^\n]*\*\/\n)?\s*if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
   assert.match(SCRIPT, /let got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, hasSqueeze\);\n\s*const key = rowKey\(\);\n\s*if \(held && held\.key === key && F\.tighter\(held\.got, got\)\) got = held\.got;\n\s*held = \{ key, got \};\n\s*const parts = partsKey\(\);\n\s*if \(got\.stage === 2\) linesAt = \{ width: composer\.clientWidth, parts \};\n\s*else if \(F\.stays\(linesAt, composer\.clientWidth, parts\)\) got = \{ stage: 2, squeeze: \[\] \};\n\s*else linesAt = null;\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The parts as they are laid out: the pill at stage 1 cut short down to its 52px whatever squeeze is left, the others

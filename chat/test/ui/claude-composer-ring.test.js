@@ -51,7 +51,7 @@ test('in high contrast the track is the contrast border 0.75px wide, and the sha
 
 test('a full window draws the share in the error red, and no other share changes colour', () => {
   assert.deepEqual(of(`${P} #ring.full .fill`), { stroke: 'var(--box-error)' });
-  assert.match(PAGE, /ring\.classList\.toggle\('full', AGENT !== 'Codex' && pct != null && Math\.round\(pct\) >= 100\);/);
+  assert.match(PAGE, /ring\.classList\.toggle\('full', LOOK === 'panel' && pct != null && Math\.round\(pct\) >= 100\);/);
   assert.doesNotMatch(PAGE, /classList\.toggle\('high'/, 'no warning colour from 85% on');
   assert.doesNotMatch(CHAT_CSS, /\.ring\.high/);
   /* The rule for a full window comes after those that colour the share by theme, which it overrides. */
@@ -61,8 +61,8 @@ test('a full window draws the share in the error red, and no other share changes
 
 test('the share is drawn in hundredths of the circle, at least 6 of them, also before anything is used, as the panel draws a new conversation\'s ring; a Codex page keeps its dash shortened by its round caps, and none while nothing is used', () => {
   assert.match(PAGE, /const RING_LEAST = 6;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{Math\.max\(pct \|\| 0, RING_LEAST\)\} 100`\);\n\s*\}/);
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| AGENT !== 'Codex' \? '' : 'hidden';/, 'drawn on a Claude Code or OpenCode page with nothing used');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);\n\s*else \{\n\s*ringFill\.setAttribute\('pathLength', '100'\);\n\s*ringFill\.setAttribute\('stroke-dasharray', `\$\{Math\.max\(pct \|\| 0, RING_LEAST\)\} 100`\);\n\s*\}/);
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| LOOK === 'panel' \? '' : 'hidden';/, 'drawn on a Claude Code or OpenCode page with nothing used');
   /* The same dash worked out as the page does for a few shares, none known (a new conversation's) the first; the panel
      draws "6 100" on a new conversation's page, its ring titled "0% context used". */
   const dash = (pct) => `${Math.max(pct || 0, 6)} 100`;

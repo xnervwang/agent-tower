@@ -59,7 +59,7 @@ test('the menus take a share of the view the page measures, within the room left
   /* On a page other than Codex's, chat.js sets two variables on the dock the menus sit in: --menu-view, the height
      from the top of #middle (the part of the page under its header) to the bottom of the box plus 51px, and
      --menu-lift, the box's padding box. */
-  const block = /if \(f\.height && AGENT !== 'Codex'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
+  const block = /if \(f\.height && LOOK === 'panel'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
   assert.ok(block, "floatH's block for a page other than Codex's");
   assert.match(block[1], /putVar\(dock, '--menu-view', `\$\{Math\.round\(f\.bottom - \(mid \? mid\.getBoundingClientRect\(\)\.top : 0\)\) \+ 51\}px`\);/);
   assert.match(block[1], /putVar\(dock, '--menu-lift', `\$\{padded\}px`\);/);

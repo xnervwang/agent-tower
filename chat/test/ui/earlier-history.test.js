@@ -251,7 +251,7 @@ test('the older messages are read only when Show older messages is pressed, as C
 });
 
 test('a subagent\'s box whose first steps fell off says Older steps are not shown, as Claude Code\'s panel does; Codex\'s page keeps the count', () => {
-  assert.match(PAGE, /c\.more\.textContent = AGENT === 'Codex' \? `\$\{child\.dropped\} earlier step\$\{child\.dropped === 1 \? '' : 's'\} not shown` : 'Older steps are not shown';/);
+  assert.match(PAGE, /c\.more\.textContent = LOOK === 'codex' \? `\$\{child\.dropped\} earlier step\$\{child\.dropped === 1 \? '' : 's'\} not shown` : 'Older steps are not shown';/);
 });
 
 test('a page built again, a second tab and a tab opened later keep the turns loaded; a view drawn anew offers the button again', async () => {

@@ -93,7 +93,7 @@ test('the menu opens with the keys on the mode button, with no ring of the keys 
   assert.match(open, /modePick\.setAttribute\('aria-expanded', 'true'\);/, 'the button says its menu is open, which its look goes by');
   assert.match(PAGE, /if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'a press of the button opens it as by the pointer');
   /* MF is the file's on any page but Codex's, declared before the mode menu. */
-  assert.ok(PAGE.indexOf("const MF = AGENT !== 'Codex' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
+  assert.ok(PAGE.indexOf("const MF = LOOK === 'panel' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
   assert.ok(at('model-menu-focus.js') < at('chat.js'), 'the file before chat.js');
 });
 

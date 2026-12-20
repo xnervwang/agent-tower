@@ -128,7 +128,7 @@ function el(tag, cls, text) {
 /* The page's workItem() on a page of agent `agent`. */
 function page(agent) {
   const ctx = {
-    AGENT: agent, C, MX, el,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', C, MX, el,
     icon: (name) => el('i', `codicon codicon-${name}`),
     hoverOn: (node, text) => { node.title = text || ''; },
     hostNow: () => T0 + 65000,

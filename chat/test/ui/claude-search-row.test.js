@@ -111,7 +111,7 @@ test('the row\'s words hold the pattern in a span of its own and the rest after 
 });
 
 test('the page marks each call\'s row with its tool and splits a search\'s words, on a Claude Code or OpenCode page only', () => {
-  assert.match(PAGE, /const SR = AGENT !== 'Codex' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;/);
+  assert.match(PAGE, /const SR = LOOK === 'panel' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;/);
   assert.match(PAGE, /if \(SR\) entry\.el\.dataset\.tool = String\(item\.name \|\| ''\);/);
   assert.match(PAGE, /const search = !!SR && SR\.isSearch\(item\.name\);/);
   assert.match(PAGE, /const parts = where && !search && said\.startsWith\(where\) \? \{ \.\.\.P\.pathParts\(where\), rest: said\.slice\(where\.length\) \} : null;/,

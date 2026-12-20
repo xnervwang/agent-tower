@@ -94,7 +94,7 @@ test("the time line is a line of its own over the words, and Copy and Bookmark k
   assert.equal(value(LINE, 'margin'), '0 0 3px', '3px over the words, with no room at its end for the buttons');
   assert.equal(value(`${PAGES} .msg.reply.tl.tl:not(.remark) > .reply-acts`, 'margin'),
     'var(--acts-gap, 3px) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto', 'the buttons at the right end of the row under the words, where the reply\'s room puts it');
-  assert.match(PAGE, /if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);/, 'chat.js puts the line before the words');
+  assert.match(PAGE, /\n {8}entry\.el\.append\(meta, entry\.body\);\n {8}break;/, 'chat.js puts the line before the words, on every page');
   assert.ok(!/--meta-drop/.test(text), 'nothing drops it onto a heading\'s baseline');
   assert.ok(!/@container/.test(text));
 });

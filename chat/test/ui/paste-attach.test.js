@@ -96,7 +96,7 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
   const selections = [];
   const opened = [];
   const deps = {
-    AGENT: agent, caps: { text, pdf: true, images: true, files: true }, input, attachEl, documents, images, selections, C,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', caps: { text, pdf: true, images: true, files: true }, input, attachEl, documents, images, selections, C,
     head: contextWindow ? { contextWindow } : { status: 'idle' }, CM: null, el, icon, imageLabel: (i) => i.name,
     renderCtx: () => {}, paintSend: () => {}, openImage: (img) => opened.push(img), addFiles: () => {},
     showLeftOut: (note) => { if (note) banners.push(note); }, sayToReader: (w) => said.push(w),
@@ -192,7 +192,7 @@ test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s,
   assert.match(CSS, /\.att-chip\.att-image\.zoomable \{\n {2}cursor: zoom-in;\n\}/);
   assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × has a button\'s pointer cursor');
   assert.match(CSS, /\.att-chip\.att-image:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
-  assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
+  assert.doesNotMatch(PAGE, /LOOK === 'codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
 });
 
 test('a long paste replaces the selection; one past the limit or with no room adds nothing and says why', async () => {

@@ -104,7 +104,7 @@ test("in forced colours an unchanged line's right cell draws the line between th
 });
 
 test("only a Claude Code or an OpenCode page's call rows are given cc-row, and only those rows draw a change side by side", () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   /* Every call of drawChange but the one in a call row's box draws one column: two arguments, or `false` third. A row's
      fold drawing a change again with the arguments it was drawn with (drawChange(...args)) is not a place of its own. */

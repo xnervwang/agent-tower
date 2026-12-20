@@ -116,7 +116,7 @@ function readTab(last) {
     })(),
     ground: rgba(bs.backgroundColor),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
-    look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
+    look: body.dataset.planLook || '', pageLook: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
     pad: [parseFloat(bs.paddingLeft), parseFloat(bs.paddingRight), parseFloat(bs.paddingBottom)],
     bannerText: banner.innerText.replace(/\s+/g, ' ').trim(),
@@ -168,6 +168,7 @@ async function run(t) {
       const x = await f.evaluate(readTab, LAST);
       const hc = name === 'high contrast';
       check(x.look === 'new', `the tab of a Claude Code page is marked for the new look (${name})`, x.look);
+      check(x.pageLook === 'panel', `and the chat page's style sheet draws it in the panel look (${name})`, x.pageLook);
       check(same(x.ground, x.want.editor), `the tab is on the editor's background, not the side bar's (${name})`, { ground: x.ground, want: x.want.editor });
       check(!!x.font && x.font === x.wantFont, `the plan is in VS Code's markdown font, not the chat's (${name})`, { font: x.font, want: x.wantFont });
       const L = x.lists;

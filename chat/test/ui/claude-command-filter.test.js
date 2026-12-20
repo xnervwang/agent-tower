@@ -186,7 +186,7 @@ test('the field and the list in the menu: open, drawn, closed', () => {
 });
 
 test('the / button opens the filtered menu on a Claude Code or OpenCode page and leaves the box as it is', () => {
-  assert.match(PAGE, /CF = AGENT !== 'Codex' && NEW_LOOK && window\.ClaudeCommandFilter \? window\.ClaudeCommandFilter\.create\(/);
+  assert.match(PAGE, /CF = LOOK === 'panel' && NEW_LOOK && window\.ClaudeCommandFilter \? window\.ClaudeCommandFilter\.create\(/);
   const click = PAGE.slice(PAGE.indexOf("slashBtn.addEventListener('click'"), PAGE.indexOf("slashBtn.addEventListener('click'") + 900);
   assert.match(click, /if \(menu && menu\.filter\) \{ closeMenu\(\); return; \}/, 'pressed again it closes the menu');
   assert.match(click, /if \(CF && !input\.value\.startsWith\('\/'\)\) \{\s*CF\.open\(\);\s*filterMenu\(\);\s*CF\.focus\(\);\s*return;\s*\}/,

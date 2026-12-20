@@ -110,7 +110,7 @@ ${grab('  function renderModelMenu() {', '  /* On a Claude Code or OpenCode page
 function rows() { return modelList.kids.flatMap((g) => g.kids).map((k) => (k.classList.contains('model-more') ? k : k.kids[0])); }`;
 function page(list, current, { selection = 'claude/default', saved = 'claude/default' } = {}) {
   const modelList = new El('div');
-  const ctx = { AGENT: 'Claude Code', C, MN, MM, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
+  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, MM, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     modelFilter: { value: '', hidden: true }, modelActions: new El('div'), modelMenu: { hidden: false }, modelList, titled: (r) => r,
     renderEffort: () => {}, renderSwitches: () => {}, markModel: () => {},
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },

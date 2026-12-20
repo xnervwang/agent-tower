@@ -85,7 +85,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body[data-look="panel"] #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
     background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
     'its Open button is 24px high with 6px corners on the controls\' faint fill');
-  if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
+  if (/bar\.append\(icon\(LOOK === 'codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked like the new look's other
@@ -121,7 +121,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
 
   /* On a Claude Code or OpenCode page, the words a call was declined with go in a box of their own under the call, not
      in its OUT box. */
-  if (/const yours = AGENT !== 'Codex' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
+  if (/const yours = LOOK === 'panel' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
     ok('a call declined with words hides its OUT box and shows the words in a box of their own');
   else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
   has('body[data-look="panel"] .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
@@ -137,7 +137,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
     P.artifactWord(art('Published version 2 at https://claude.ai/artifact/x1')), P.artifactWord(art('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z'))],
   ['Created', 'Created', 'Updated', 'Updated'], 'the word before Open artifact says whether the call made the artifact');
-  if (/if \(href && AGENT !== 'Codex' && !entry\.artifactLine\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
+  if (/if \(href && LOOK === 'panel' && !entry\.artifactLine\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
     ok('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   else bad('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   has('body[data-look="panel"] .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');

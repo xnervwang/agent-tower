@@ -58,7 +58,7 @@ test('blankRuns finds the runs of blank lines a folded message hides the way the
 });
 
 test('on a Claude Code or OpenCode page the blank lines of your message go in spans that a fold hides but still counts in its lines', () => {
-  assert.match(PAGE, /return AGENT === 'Codex' \? out : blankLinesApart\(out\);/, 'not on a Codex page');
+  assert.match(PAGE, /return LOOK === 'codex' \? out : blankLinesApart\(out\);/, 'not on a Codex page');
   const apart = /function blankLinesApart\(nodes\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(apart, /let left = P\.BLANK_RUNS_MAX;/);
   assert.match(apart, /n\.nodeType !== 3 \|\| left <= 0/, 'only text outside a chip or code');

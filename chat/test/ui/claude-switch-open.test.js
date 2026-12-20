@@ -32,7 +32,7 @@ const body = (name) => {
 };
 
 test('a page but a Codex one draws the line\'s words plain, in their full words, and watches whether they are cut short', () => {
-  assert.match(JS, /entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);/);
+  assert.match(JS, /entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(LOOK === 'panel'\) openableSwitch\(entry\);/);
   const made = body('openableSwitch');
   assert.match(made, /entry\.lineFull = el\('span', 'switch-full'\);\n\s*entry\.lineLabel\.append\(entry\.lineFull\);/, 'the full words alone');
   assert.match(made, /if \(switchCut\) switchCut\.observe\(entry\.lineLabel\);/);

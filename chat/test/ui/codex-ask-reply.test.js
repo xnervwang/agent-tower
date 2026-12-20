@@ -59,7 +59,7 @@ test('while the turn that asked runs only the message that answers marks the que
 
 test('a Codex page says nothing under the box of questions left open once the turn is over', () => {
   const page = read('media', 'chat.js');
-  assert.match(page, /const asked = !!head && head\.asking > 0 && AGENT !== 'Codex';/);
+  assert.match(page, /const asked = !!head && head\.asking > 0 && LOOK === 'panel';/);
 });
 
 /* A dock with Work locally and the message box, whose tools end with the send group. */

@@ -108,7 +108,7 @@ function wire(p, { answered = false, agent = 'Claude Code' } = {}) {
   const doc = { activeElement: p.input, body: p.body, selection: 'Caret', getSelection() { return { type: doc.selection }; } };
   const entry = { el: p.card, item: { kind: 'permission', decision: answered ? 'allowOnce' : null }, sent: false };
   const canFocus = (x) => !!x && x !== p.body;
-  const keep = new Function('P', 'document', 'canFocus', 'setTimeout', 'AGENT', `${fnText('keepFocusOnPress')}\nreturn keepFocusOnPress;`)(P, doc, canFocus, (fn) => timers.push(fn), agent);
+  const keep = new Function('P', 'document', 'canFocus', 'setTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fnText('keepFocusOnPress')}\nreturn keepFocusOnPress;`)(P, doc, canFocus, (fn) => timers.push(fn), agent);
   keep(entry);
   const fire = (type, e) => { for (const fn of p.card.listeners[type] || []) fn(e); };
   return {

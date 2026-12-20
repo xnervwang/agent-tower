@@ -207,7 +207,7 @@ test('a code block has a 1px edge, its code 10px in, its copy button 3px down an
 });
 
 test("the copy button's name for a screen reader is the panel's on a Claude Code page", () => {
-  assert.match(PAGE, /btn\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Copy code' : 'Copy code to clipboard'\)/);
+  assert.match(PAGE, /btn\.setAttribute\('aria-label', LOOK === 'codex' \? 'Copy code' : 'Copy code to clipboard'\)/);
 });
 
 test("a narrow page's table cells keep 5px at their sides", () => {

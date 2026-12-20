@@ -99,7 +99,7 @@ test('a model the model box switched to between turns is a line across the log n
   const typed = s.items.find((it) => it.kind === 'other');
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
-  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(LOOK === 'panel'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
   assert.match(PAGE, /put\(entry\.lineFull \|\| entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
   const C = require('../../media/composer.js');
@@ -214,7 +214,7 @@ test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
-  assert.match(PAGE, /if \(change\.kind === 'write' && AGENT === 'Codex'\)/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
+  assert.match(PAGE, /if \(change\.kind === 'write' && LOOK === 'codex'\)/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
 });
 
 test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked again as the turn goes on", () => {

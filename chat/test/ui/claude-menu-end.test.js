@@ -41,5 +41,5 @@ test('the page scrolls its command menu to its end once the lit row is placed, w
   assert.ok(at > 0, 'the line is in chat.js');
   const least = CHAT.lastIndexOf('else if (bottom > pane.scrollTop + pane.clientHeight) pane.scrollTop = bottom - pane.clientHeight;', at);
   assert.ok(least > 0 && at - least < 200, 'right after the lit row is brought into view the least way');
-  assert.match(CHAT, /const VR = AGENT !== 'Codex' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/, 'a Codex page has no VR, its menu as before');
+  assert.match(CHAT, /const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/, 'a Codex page has no VR, its menu as before');
 });

@@ -157,5 +157,5 @@ test("on a Claude Code or OpenCode page a table's box is measured again for its 
   const m = /function wrapTables\(target\) \{([\s\S]*?)\n  \}\n/.exec(CHAT_JS);
   assert.ok(m, 'chat.js wraps a reply\'s tables');
   assert.match(m[1], /requestAnimationFrame\(fade\);/);
-  assert.match(m[1], /if \(AGENT !== 'Codex' && typeof ResizeObserver === 'function'\) new ResizeObserver\(fade\)\.observe\(scroll\);/);
+  assert.match(m[1], /if \(LOOK === 'panel' && typeof ResizeObserver === 'function'\) new ResizeObserver\(fade\)\.observe\(scroll\);/);
 });

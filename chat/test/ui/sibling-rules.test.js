@@ -244,11 +244,11 @@ test('lastReplies picks the replies that no step of a turn or message of the use
 test('a page marks those replies the same way as the lines, and shows their Copy and Bookmark based on that mark', () => {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  assert.match(body, /const last = new Set\(P\.lastReplies\(kids\.map\([\s\S]*if \(AGENT !== 'Codex'\) \{/, 'on every page, before the extra space that only a Claude Code or OpenCode page keeps');
+  assert.match(body, /const last = new Set\(P\.lastReplies\(kids\.map\([\s\S]*if \(LOOK === 'panel'\) \{/, 'on every page, before the extra space that only a Claude Code or OpenCode page keeps');
   /* A step ends the replies before it, and so does your next message, except for the Interrupted row of a turn you
      stopped on a Claude Code or OpenCode page and a hidden row on a Codex page (claude-reply-room.test.js covers what
      the Interrupted row does). */
-  assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
+  assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(LOOK === 'codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
   assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: said\(c\), ends: ends\(c, n\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
   const SHOWN = ['body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,',

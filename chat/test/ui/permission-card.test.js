@@ -258,7 +258,7 @@ test('the deny box: Enter denies with its words, Escape leaves it (on Claude Cod
   assert.equal(P.denyWords('y'.repeat(P.DENY_MAX + 10)).length, P.DENY_MAX);
   assert.match(PAGE, /const told = AGENT === 'Claude Code' \? 'Claude' : AGENT;\n\s*entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   assert.match(PAGE, /entry\.actions\.append\(\.\.\.entry\.decide, entry\.denyRow \|\| entry\.denyBox, entry\.diffBtn\);/, 'under Deny');
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(LOOK === 'codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}\n\s*else if \(entry\.item && !entry\.item\.decision && !entry\.sent\) answer\(entry, 'deny'\);/,
     'Escape gives the focus back to the message box, where it does not decline the request (claude-deny-box-lit.test.js), or on a Codex page to the card');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);/, "the page's Esc, which stops the turn, does not see the box's");
   const answer = /function answer\(entry, decision, opts\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
@@ -419,7 +419,7 @@ test('a plan request whose plan has no card shows the plan in the request, where
 });
 
 test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
-  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+  assert.match(PAGE, /if \(entry && LOOK === 'panel' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
   /* On a card whose answers the agent lists, the box is numbered one more than the answers shown, as the panel's. */
   assert.match(PAGE, /: String\(entry\.decide\.filter\(\(b\) => !b\.hidden\)\.length \+ 1\);/);
   assert.match(PAGE, /function paintDenyKey\(entry\) \{\n\s*if \(!entry\.choiceKey \|\| !entry\.denyRow\) return;/);
@@ -428,11 +428,11 @@ test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do
 
 test('on a Codex request the box for what to do instead comes after its last answer, under Deny and Deny and stop the turn, each of which carries its words, and its number goes to it', () => {
   assert.match(PAGE, /const CODEX_DENIALS = new Set\(\['decline', 'cancel'\]\);/);
-  assert.match(PAGE, /entry\.denyKey = AGENT === 'Codex' \? String\(Math\.max\(0, \.\.\.entry\.decide\.map\(\(b\) => Number\(b\.dataset\.key\) \|\| 0\)\) \+ 1\)/,
+  assert.match(PAGE, /entry\.denyKey = LOOK === 'codex' \? String\(Math\.max\(0, \.\.\.entry\.decide\.map\(\(b\) => Number\(b\.dataset\.key\) \|\| 0\)\) \+ 1\)/,
     'numbered one more than its last answer, whose numbers stay though one is hidden: 5 under a command\'s four');
-  assert.match(PAGE, /if \(entry && AGENT === 'Codex' && e\.key === \(entry\.denyKey \|\| '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
+  assert.match(PAGE, /if \(entry && LOOK === 'codex' && e\.key === \(entry\.denyKey \|\| '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
     'its number takes the focus to it, 4 on a card of the three common answers');
-  assert.match(PAGE, /const open = !!entry\.item && !entry\.item\.decision && \(AGENT !== 'Codex' \|\| \(!entry\.item\.subagent && !!\(entry\.item\.request && entry\.item\.request\.tool\)\)\);/,
+  assert.match(PAGE, /const open = !!entry\.item && !entry\.item\.decision && \(LOOK === 'panel' \|\| \(!entry\.item\.subagent && !!\(entry\.item\.request && entry\.item\.request\.tool\)\)\);/,
     'none for a sub-agent\'s request, nor for one that names no tool, as an MCP server\'s link to open, for which the engine sends no words');
   const CT = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(CT, /if \(entry\.denyBox && e\.target === entry\.denyBox\) return;\n\s*const no = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b && b\.dataset && b\.dataset\.decision === 'decline'/,

@@ -51,7 +51,7 @@ body[data-agent="Claude Code"] .msg.user + .msg.reply.tl {
   padding-top: calc(10px + 4.5px);
 }
 
-/* A reply's time line is over its words on a Claude Code or OpenCode page (chat.js META_OVER): a line of its own,
+/* A reply's time line is over its words on a Claude Code or OpenCode page (chat.js, as on every page): a line of its own,
    20px high, 3px above them and at their left edge, the room above the reply (chat.css, and on a Claude Code page the
    rule above) above it. Copy and Bookmark keep their row under the
    words, at its right end, in the place and with the height and room claude-reply-room.css gives that row: the line no

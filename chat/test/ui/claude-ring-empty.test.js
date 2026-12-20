@@ -84,7 +84,7 @@ test('the box over the ring is drawn as the panel draws the box over its own', (
   const hint = rule(FOOTER, 'body[data-look="panel"] #ctxBox > .ctx-remaining.ctx-click');
   assert.match(hint, /margin-top: 2px;/);
   assert.match(hint, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
-  assert.match(PAGE, /ctxBox\.classList\.toggle\('ctx-brief', AGENT !== 'Codex' && out\.length <= 2\);/);
+  assert.match(PAGE, /ctxBox\.classList\.toggle\('ctx-brief', LOOK === 'panel' && out\.length <= 2\);/);
   assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, c\.top - \(window\.innerWidth < 340 \? 6 : 8\)\);/);
 });
 

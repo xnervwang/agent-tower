@@ -193,7 +193,7 @@ test('every rule is for a Claude Code or OpenCode page only, with no sibling sel
 });
 
 test('the page paints the room on a Claude Code or OpenCode page only, once the row\'s words are written and the fold has painted them', () => {
-  assert.match(PAGE, /const SRM = AGENT !== 'Codex' && window\.ClaudeStatusRoom \? window\.ClaudeStatusRoom : null;/);
+  assert.match(PAGE, /const SRM = LOOK === 'panel' && window\.ClaudeStatusRoom \? window\.ClaudeStatusRoom : null;/);
   const fold = PAGE.indexOf('        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds(');
   const painted = PAGE.indexOf('        if (SRM) SRM.paint(entry, item);\n');
   assert.ok(fold > 0 && painted > fold, 'after the fold, which adds its class and caret to the state');
