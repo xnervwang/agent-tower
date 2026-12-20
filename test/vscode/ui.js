@@ -4179,8 +4179,20 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const closedInGroup = await slWait((r) => !!slFind(r, SLT.perm, 'closed') && (slFind(r, SLT.perm, slGroup) || {}).stripe === 'closed' && !slFind(r, SLT.perm, 'ungrouped'));
     check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group with the grey stripe',
       closedInGroup ? closedInGroup.filter((r) => r.title === SLT.perm) : await slRows().catch(() => null));
-    await slHead('Plugins').click({ button: 'right' });
-    await slItem('Delete Group').click();
+    /* A group that holds conversations goes only once its modal is answered (src/session-list.js deleteGroup): Cancel
+       leaves it as it was, Delete removes it. */
+    const askDelete = async () => {
+      await slHead('Plugins').click({ button: 'right' });
+      await slItem('Delete Group').click();
+      return until(dialog, 8000, 200);
+    };
+    const asked = await askDelete();
+    check(!!asked && asked.message === 'Delete group \u201cPlugins\u201d?' && asked.detail === 'Only the group is deleted. Its 2 conversations move to Ungrouped.'
+      && sameList(asked.buttons.slice().sort(), ['Cancel', 'Delete']), 'Delete Group on a group that holds conversations asks first, saying they move to Ungrouped', asked);
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click();
+    await sleep(500);
+    check(!await dialog() && !!slFind(await slRows(), SLT.cc, slGroup), 'Cancel leaves the group and its conversations as they were');
+    if (await askDelete()) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
   });
 
