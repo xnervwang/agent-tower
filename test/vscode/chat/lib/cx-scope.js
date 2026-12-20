@@ -340,16 +340,10 @@ async function run(t) {
        then window B once it has window A's, so that window A's list ends with the message window B sent last. */
     const listIn = (w) => w.call(`${CHAT} return await api.test.prompts("codex");`).catch(() => null);
     const wroteA = await call(`${CHAT} return await api.test.flushPrompts();`).catch((e) => ({ error: e.message }));
-    /* Window A's own list right after its write: read until it has an entry, with what the first read gave kept, so
-       that a read that comes back empty or fails shows as such. */
-    let firstA;
-    const ownA = await until(async () => {
-      const l = await call(`${CHAT} return await api.test.prompts("codex");`).catch((e) => ({ error: String((e && e.message) || e).slice(0, 300) }));
-      if (firstA === undefined) firstA = Array.isArray(l) ? { entries: l.length } : l;
-      return Array.isArray(l) && l.length ? l : null;
-    }, 10000, 200);
-    const lastA = (ownA || []).slice(-1)[0];
-    if (!firstA || firstA.error || !firstA.entries) console.log(`  note  cx-scope: window A's first read of its own list after its write gave ${JSON.stringify(firstA)}`);
+    /* Window A's own list read once, right after its write: the messages it just wrote are in it, though VS Code may for
+       a moment give the window its global state as it was before the write (src/host/prompt-recall.js SENT_MS). */
+    const firstA = await call(`${CHAT} return await api.test.prompts("codex");`).catch((e) => ({ error: String((e && e.message) || e).slice(0, 300) }));
+    const lastA = Array.isArray(firstA) ? firstA.slice(-1)[0] : undefined;
     const hadA = await until(async () => { const l = await listIn(b); return Array.isArray(l) && l.includes(lastA) ? l : null; }, 20000, 200);
     const wroteB = await b.call(`${CHAT} return await api.test.flushPrompts();`).catch((e) => ({ error: e.message }));
     const inA = await until(async () => { const l = await listIn({ call }); return Array.isArray(l) && l[l.length - 1] === 'Second in window B' ? l : null; }, 20000, 200);
