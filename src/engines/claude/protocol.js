@@ -28,6 +28,14 @@
  * would. Once the position reaches `replay.to` (or the output ends before it), `replay.done()` is called and the lines
  * after it wait until resume().
  *
+ * `steady` says whether every line before `position` has been handled whole and every request of the program's among
+ * them has reached its handler: no line is being handled, and none of the requests served waits for its handler to be
+ * called, which it is in a microtask after its line. A caller that keeps where it is while the program runs (the
+ * engine's running checkpoint, conversation.js) takes `position` only then, so that what it has heard is all that the
+ * output before it says. `beforeLine()` is called before each line is handled once the output is no longer read again,
+ * `onServed()` after a request's handler has been called, and `onDone(id)` once a request of the program's is done
+ * with: answered or refused here, or withdrawn by the program.
+ *
  * MCP servers of the host's own (serveMcp) reach the program over the same channel, as the Agent SDK's in-process
  * servers do: the initialize request names them in sdkMcpServers, and the program sends each MCP message for one of
  * them as a control request mcp_message { server_name, message }, answered with { mcp_response }. A message without an
@@ -52,7 +60,8 @@ class ControlError extends Error {
  *   onNoise(line)     a line that is not JSON
  *   onClose()         once output has ended
  */
-function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {}, onClose = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS, offset = 0, replay = null }) {
+function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {}, onClose = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS, offset = 0, replay = null,
+  beforeLine = () => {}, onServed = () => {}, onDone = () => {} }) {
   let seq = 0, closed = false;
   /* The pieces of the line not ended yet, joined once its newline comes: a line of megabytes comes in many chunks, and
      each chunk is looked through once. `dropped` counts the times what is buffered was thrown away (freeze(),
@@ -62,6 +71,10 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
   /* The byte after the last line handled; set once the protocol is frozen (freeze()). */
   let position = Math.max(0, Number(offset) || 0);
   let frozen = false;
+  /* True while a line is handled; the requests served whose handler has not been called yet (`steady`). */
+  let handling = false;
+  const due = new Set();
+  const hook = (fn, arg) => { try { fn(arg); } catch (_) { /* the caller's */ } };
   /* Reading the output again up to `replay.to` (see above); then the lines wait in `held` until resume(), and a close
      that comes meanwhile after them. */
   let replaying = !!(replay && Number(replay.to) > position);
@@ -104,9 +117,13 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     if (!handler) { refuse(id, `Unsupported control request: ${req.subtype}`); return; }
     const ctl = new AbortController();
     incoming.set(id, ctl);
-    Promise.resolve().then(() => handler(req, { requestId: id, signal: ctl.signal })).then(
-      (result) => { if (incoming.delete(id) && !ctl.signal.aborted) answer(id, result); },
-      (err) => { if (incoming.delete(id) && !ctl.signal.aborted) refuse(id, (err && err.message) || String(err)); },
+    due.add(id);
+    Promise.resolve().then(() => {
+      if (!due.delete(id)) return handler(req, { requestId: id, signal: ctl.signal });
+      try { return handler(req, { requestId: id, signal: ctl.signal }); } finally { hook(onServed); }
+    }).then(
+      (result) => { if (incoming.delete(id) && !ctl.signal.aborted) { answer(id, result); hook(onDone, String(id)); } },
+      (err) => { if (incoming.delete(id) && !ctl.signal.aborted) { refuse(id, (err && err.message) || String(err)); hook(onDone, String(id)); } },
     );
   };
 
@@ -121,7 +138,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     else if (msg.type === 'control_request') { if (!before || replayOpen.has(String(msg.request_id))) serve(msg); }
     else if (msg.type === 'control_cancel_request') {
       const ctl = incoming.get(msg.request_id);
-      if (ctl) { incoming.delete(msg.request_id); ctl.abort(); }
+      if (ctl) { incoming.delete(msg.request_id); ctl.abort(); hook(onDone, String(msg.request_id)); }
     } else onMessage(msg);
   };
   /* The output has been read again up to `replay.to`: what follows waits for resume(), unless that came first. */
@@ -133,10 +150,13 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
   };
   /* One whole line of the output, without its newline. */
   const take = (line) => {
+    if (!replaying) hook(beforeLine);
+    if (frozen || closed) return;
     const end = position + Buffer.byteLength(line, 'utf8') + 1;
     const before = replaying && end <= replayTo;
     position = end;
-    dispatch(line, before);
+    handling = true;
+    try { dispatch(line, before); } finally { handling = false; }
     if (replaying && position >= replayTo) replayed();
   };
   const lineOf = (line) => { if (frozen || closed) return; if (paused) held.push(line); else take(line); };
@@ -167,6 +187,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     pending.clear();
     for (const [, ctl] of incoming) ctl.abort();
     incoming.clear();
+    due.clear();
     onClose();
   };
 
@@ -254,6 +275,7 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
         for (const [, p] of pending) clearTimeout(p.timer);
         pending.clear();
         incoming.clear();
+        due.clear();
         held.length = 0;
         rest = [];
         dropped += 1;
@@ -280,6 +302,9 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
       if (closeHeld) { closeHeld = false; close(); }
     },
     get position() { return position; },
+    /* See above; `handling` while a line is handled, the events it gives among them. */
+    get steady() { return !handling && due.size === 0; },
+    get handling() { return handling; },
     get frozen() { return frozen; },
     get closed() { return closed; },
     get waiting() { return pending.size; },

@@ -24,6 +24,11 @@
  *                          once the runner has that, lets go of it, so that the program goes on and a later host takes
  *                          it on; with `keepInput` the input stays open, the runner let go of at once, for a later host
  *                          that goes on writing to it. Resolves true, or false, doing nothing, for any other program
+ *   keeps                  whether checkpoint() can keep a state with the runner: the spawned child has checkpoint()
+ *                          and the program has not exited
+ *   checkpoint(state)      for such a program: keeps `state` with the runner while the program goes on as it is, its
+ *                          input open and the runner kept; true once kept, false for any other program or when the
+ *                          runner does not keep it (let go of, stopped, its file not written)
  * It throws when the program cannot be started at all.
  *
  * adoptLink(child) gives the same members for a program a later host took on (src/agent-host/runners.js inventory():
@@ -82,6 +87,11 @@ function linkOf(child) {
     end() { try { if (child.stdin) child.stdin.end(); } catch (_) { /* gone */ } },
     kill(signal) { try { child.kill(signal); } catch (_) { /* gone */ } },
     get leaves() { return !exited && typeof child.checkpoint === 'function' && typeof child.detach === 'function'; },
+    get keeps() { return !exited && typeof child.checkpoint === 'function'; },
+    checkpoint(state) {
+      if (exited || typeof child.checkpoint !== 'function') return false;
+      try { return child.checkpoint(state) === true; } catch (_) { return false; }
+    },
     leave(state, { keepInput = false } = {}) {
       if (exited || typeof child.checkpoint !== 'function' || typeof child.detach !== 'function') return Promise.resolve(false);
       let kept = false;
