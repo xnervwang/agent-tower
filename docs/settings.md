@@ -34,6 +34,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.hideOnboarding` | `false` | User or Workspace | [Claude Code](claude.md#before-your-first-message) |
 | `agentTower.chat.respectGitIgnore` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyWholeLines` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |

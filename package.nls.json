@@ -1,3 +1,4 @@
 {
-  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation"
+  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation",
+  "agentTower.chat.replyWholeLines.description": "Draw a reply that is still being written a whole line at a time: a line shows once it ends, or after a second if it is still being written, and the rest of it shows as soon as the reply stops. When off, each piece of the reply is drawn as it comes."
 }

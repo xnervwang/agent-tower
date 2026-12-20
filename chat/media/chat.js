@@ -75,8 +75,9 @@
  * compacts.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
- * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
- * sets, and the block it is still writing is coloured once it is closed or the turn ends. The paths a reply names, and
+ * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn a whole line at a time
+ * (agentTower.chat.replyWholeLines), at a pace its drawing cost sets, and the block it is still writing is coloured once
+ * it is closed or the turn ends. The paths a reply names, and
  * the file of a read, edit or write row, become links once the extension has checked that they are files. An edit's row
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view folds each run
  * of tool calls into one line and keeps your messages and every reply; the message whose reply is being read stays
@@ -478,6 +479,94 @@
       flush() { for (const [key, timer] of [...waiting]) { cancel(timer); run(key); } },
       clear() { for (const timer of waiting.values()) cancel(timer); waiting.clear(); },
       get waiting() { return waiting.size; },
+    };
+  }
+
+  /* How long the line a reply is still writing waits for its end before what it has of it is drawn (lineHold). */
+  const LINE_HOLD_MS = 1000;
+  /* The end of `t` that the Claude Code panel's new look leaves out of a reply it draws as it streams
+     (withoutUnsettledLine): the line still being written while it is only the start of a table's row, or only list,
+     heading-underline or rule marks so far, which drawn would show as a stray bar or bullet or turn the line above into
+     a heading; and with it the row above, when that is a table's first row, whose table only the row under it makes. */
+  const UNSETTLED_LINE = /^([ \t]*\||[-=*+_\d.) \t]*$)/;
+  const TABLE_ROW = /^[ \t]*\|/;
+  const lineAbove = (t, at) => (at < 2 ? 0 : t.lastIndexOf('\n', at - 2) + 1);
+  function withoutUnsettledLine(t) {
+    const last = t.lastIndexOf('\n') + 1;
+    if (!UNSETTLED_LINE.test(t.slice(last))) return t;
+    const above = lineAbove(t, last);
+    const head = TABLE_ROW.test(t.slice(above, last)) && !TABLE_ROW.test(t.slice(lineAbove(t, above), above));
+    const kept = t.slice(0, head ? above : last);
+    return kept.trim() === '' ? t : kept;
+  }
+  /* A code block, a table or HTML in `t`, after which a line of one or two backticks is the fence that closes the block
+     being written (the panel's asItWillLook). */
+  const HOLDS_BLOCK = /^[ \t>*+\-\d.)]*(`{3}|~{3}|<)|^[ \t>]*(\||[:-][: \t-]*\|)/m;
+  const FENCE_START = /^[ \t>]*`{1,2}$/;
+  /* `t` without the newlines it ends with; only its end is read, so that a long reply costs no more for each delta. */
+  const lessEndNewlines = (t) => {
+    let end = t.length;
+    while (end > 0 && t.charCodeAt(end - 1) === 10) end--;
+    return end === t.length ? t : t.slice(0, end);
+  };
+
+  /* What a reply still being written shows, `drawn` what it shows now, as the Claude Code panel draws one: its lines up
+     to the last that has ended, without the ends withoutUnsettledLine leaves out; once `due`, the line being written
+     too, as it is, but not the first backticks of a fence that closes a code block. The newlines it ends with wait for
+     the line after them. What was drawn is not taken back: a line drawn before its end stays as it was drawn until more
+     of it is due or it ends. */
+  function replyShown(text, drawn, due) {
+    const t = String(text || '');
+    let shown = lessEndNewlines(withoutUnsettledLine(t.slice(0, t.lastIndexOf('\n') + 1)));
+    if (due) {
+      let all = withoutUnsettledLine(t);
+      const last = all.lastIndexOf('\n');
+      if (last >= 0 && FENCE_START.test(all.slice(last + 1)) && HOLDS_BLOCK.test(all)) all = all.slice(0, last + 1);
+      all = lessEndNewlines(all);
+      if (all.length > shown.length) shown = all;
+    }
+    return typeof drawn === 'string' && drawn.length > shown.length && t.startsWith(drawn) ? drawn : shown;
+  }
+
+  /* Holds back the line that each reply `holds(key)` says is written a line at a time is still writing, as the Claude
+     Code panel holds back the text of a reply it streams: textOf(key) is all the reply has, shownOf(key) what it shows,
+     by default key.text and key.rendered. shown(key) is what it is to show now (replyShown); changed(key) is told its
+     text grew and says whether what it is to show changed; drew(key, grew) that it was given what to show, `grew` when
+     that is more than before. A line that has not ended waits `ms` from its first character not shown; then due(key)
+     is called, and what it has is to be shown. release() draws, with draw(key), the keys `holds` no longer holds that
+     do not show all their text, and drops their waits: their reply ended, a row came after it or the turn stopped. A key
+     `holds` does not hold is to show all its text. */
+  function lineHold({ holds, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS }) {
+    /* The keys held that do not show all their text, with the wait of the line each is writing. */
+    const behind = new Map();
+    const shown = (key) => (holds(key) ? replyShown(textOf(key), shownOf(key), !!(behind.get(key) || {}).due) : textOf(key));
+    const stop = (key) => {
+      const w = behind.get(key);
+      if (w && w.timer != null) cancel(w.timer);
+      behind.delete(key);
+    };
+    const keep = (key) => {
+      if (!holds(key) || textOf(key) === shownOf(key)) { stop(key); return; }
+      let w = behind.get(key);
+      if (!w) { w = { timer: null, due: false }; behind.set(key, w); }
+      if (w.timer != null || w.due || replyShown(textOf(key), shownOf(key), true) === (shownOf(key) || '')) return;
+      w.timer = later(() => { w.timer = null; w.due = true; due(key); }, ms);
+    };
+    return {
+      shown,
+      /* A reply that shows nothing yet, whose first line is still being written, is to show nothing still. */
+      changed(key) { keep(key); return shown(key) !== (shownOf(key) === undefined && holds(key) ? '' : shownOf(key)); },
+      /* Being given more to show ends the wait: the line left out, if any, waits from now. */
+      drew(key, grew) { if (grew) stop(key); keep(key); },
+      release() {
+        for (const key of [...behind.keys()]) {
+          if (holds(key)) continue;
+          stop(key);
+          if (shownOf(key) !== textOf(key)) draw(key);
+        }
+      },
+      clear() { for (const key of [...behind.keys()]) stop(key); },
+      get waiting() { return behind.size; },
     };
   }
 
@@ -2998,7 +3087,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, LINE_HOLD_MS, replyShown, lineHold, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -3423,7 +3512,7 @@
      (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
      words back over that name. */
   const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
-  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true };
+  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true, wholeLines: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
   const dropped = new Set();
@@ -4894,13 +4983,60 @@
   }
   /* A streaming reply is drawn at the pace P.pacer sets, so that a long one does not take every frame. */
   const pace = P.pacer({
-    draw: (e) => { if (e.rendered === e.text) return; drawEntry(e); if (stick) scrollEnd(); },
+    draw: (e) => { if (e.rendered === e.text) return; drawEntry(e); paintUnwritten(e); if (stick) scrollEnd(); },
     now: () => performance.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (t) => clearTimeout(t),
   });
+  /* A reply the running turn is writing is drawn a whole line at a time while agentTower.chat.replyWholeLines is on, as
+     the Claude Code panel holds back the text of a reply it streams (P.lineHold): `full` is all the reply's row has,
+     `text` what it shows. The line still being written waits for its end, or for P.LINE_HOLD_MS, and is shown at once
+     once the reply is not being written, when a row comes after it or the turn ends or stops (heldLines.release). A
+     delta that leaves what it shows the same draws nothing. Off, each delta is drawn as it comes, as a thought's always
+     is. */
+  const holdsLines = (e) => composerSet.wholeLines !== false && !!e.item && e.item.kind === 'text' && streaming(e);
+  const heldLines = P.lineHold({
+    holds: holdsLines,
+    textOf: (e) => e.full,
+    shownOf: (e) => e.text,
+    draw: (e) => {
+      e.text = e.full;
+      toRender.delete(e);
+      if (staged.contains(e.el)) { scheduleRender(e); return; }
+      drawEntry(e);
+      paintUnwritten(e);
+      if (stick) scrollEnd();
+    },
+    due: (e) => showText(e),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (t) => clearTimeout(t),
+  });
+  /* `full`, all the text of `entry`, a reply's or a thought's row, grew. */
+  function textGrew(entry) {
+    if (!streaming(entry)) { entry.text = entry.full; scheduleRender(entry); }
+    else showText(entry);
+  }
+  /* A row being written shows what heldLines gives it, drawn at the pace P.pacer sets; nothing is drawn when that is
+     what it shows. */
+  function showText(entry) {
+    const next = heldLines.shown(entry);
+    const grew = next !== (entry.text === undefined && holdsLines(entry) ? '' : entry.text);
+    if (grew) { entry.text = next; pace.schedule(entry); }
+    heldLines.drew(entry, grew);
+    paintUnwritten(entry);
+  }
+  /* A reply's row being written a line at a time is out of sight until it is drawn with words, so that it does not
+     stand empty, its time under no words, while its first line is written. */
+  function paintUnwritten(entry) {
+    if (!entry.el || !entry.item || entry.item.kind !== 'text') return;
+    const hide = (holdsLines(entry) && !!entry.full && !entry.rendered) || entry.item.hidden === true;
+    if (entry.el.hidden === hide) return;
+    entry.el.hidden = hide;
+    if (!resetting && !makingRows) markLines();
+  }
   /* At the end of a turn, the entries in plainOpen are drawn again with their code coloured. */
   function turnEnded() {
+    heldLines.release();
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
@@ -9637,10 +9773,9 @@
         if (item.kind === 'reasoning') paintThought(entry);
         /* A thought of a turn in a run of Agent Tower's notices answered quietly folds with the run. */
         if (item.kind === 'reasoning') paintRun(entry, item);
-        if (item.text !== entry.text) {
-          entry.text = item.text;
-          if (streaming(entry)) pace.schedule(entry);
-          else scheduleRender(entry);
+        if (item.text !== entry.full) {
+          entry.full = item.text;
+          textGrew(entry);
         }
         break;
       case 'tool': {
@@ -19414,6 +19549,7 @@
       turnStamps.clear();
       toRender.clear();
       pace.clear();
+      heldLines.clear();
       plainOpen.clear();
       staged.replaceChildren();
       focusLineOf.clear();
@@ -19466,6 +19602,8 @@
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
+      /* A row that came after a reply being written, or the turn's end or stop, draws the line it held back. */
+      heldLines.release();
     } else if (m.type === 'adopt') {
       /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
          it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
@@ -19524,8 +19662,12 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
+      const wasWhole = composerSet.wholeLines !== false;
       composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
-        hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+        wholeLines: m.wholeLines !== false, hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      /* A reply drawn a line at a time draws the line it held back once each delta is to be drawn as it comes; switched
+         back on, its next delta waits for its line. */
+      if (wasWhole && !composerSet.wholeLines) heldLines.release();
       if (KT) KT.set({ on: m.typingDelay === true, slowMs: m.typingDelayLogAbove });
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);

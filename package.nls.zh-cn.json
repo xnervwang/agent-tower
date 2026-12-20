@@ -1,3 +1,4 @@
 {
-  "agentTower.writeAboutRow.title": "Agent Tower：在对话里写这一行"
+  "agentTower.writeAboutRow.title": "Agent Tower：在对话里写这一行",
+  "agentTower.chat.replyWholeLines.description": "正在写的回复按整行显示：一行写完才画出来，一行写了一秒还没写完就先画出已写的部分，回复一停下就把剩下的全部画出来。关闭时，回复每来一段就画一段。"
 }
