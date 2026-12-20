@@ -104,10 +104,10 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
     h1.includes(`>Other supervisor${STEWARD('codex')}</a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor</span>`)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
-  /* The envelope is drawn, not the emoji: a machine without a colour emoji font draws it as a box. No crown is drawn. */
-  const MARK_EMOJI = /[\u{1F451}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
+  /* The bell is drawn, not the emoji: a machine without a colour emoji font draws it as a box. No crown is drawn. */
+  const MARK_EMOJI = /[\u{1F451}\u{1F514}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
   eq([h0, h1, view.body(view.model(svc(tbl1), front, { windows, unreadOf: (rows) => new Set(rows.map((c) => c.key)) }))].map((h) => MARK_EMOJI.test(h)), [false, false, false],
-    'the panel draws no crown, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
+    'the panel draws no crown, bell, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
   eq([h0, h1].map((h) => /class="crown"|M3 12\.5h10/.test(h)).concat(/crown/i.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))), [false, false, false],
     'nor any drawing of a crown');
 

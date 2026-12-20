@@ -141,7 +141,7 @@ print(json.dumps([names, mine, t.claude_data_dir()]))`,
     const keys = [LEAD, LEAD.toUpperCase(), CX, OC, `claude-code:${LEAD.toUpperCase()}`, 'CODEX:x', 'codex:', 'codex:a b', 'claude-code:abc', '', 'x'.repeat(10),
       `codex:${'y'.repeat(200)}`, `codex:${'y'.repeat(201)}`];
     const titles = ['Release notes', 'Fix "the" parser\nnow\u{1F451} \u{1F4E9}️', ' ⏳ Temp\ttitle  ', '', '\u{1F451}', '中'.repeat(250), LEAD, CX,
-      'a\u0000b\u007Fc', 'Unread ✉︎'];
+      'a\u0000b\u007Fc', 'Unread ✉︎', 'Rung \u{1F514}\uFE0F now'];
     const lines = [
       `Sent by the supervisor "Release" (${LEAD}) for the user:`, `Sent by the supervisor (${LEAD}) for the user:`,
       `sent BY THE Supervisor "Release" (${LEAD.toUpperCase()}) FOR the USER:`, `Sent by the steward "Old" (${LEAD}) for the user:`,

@@ -29,7 +29,7 @@ const CLAUDE = 'claude-code';
 const UUID = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
 /* The marks the extensions draw with a title, each with an optional variation selector (as in src/message-line.js). */
-const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
+const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F514}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
 /* What senderOf() skips before the first line. */
 const LEADING = ' \t\n\r\u000b\u000c';
 

@@ -23,7 +23,7 @@
  * dot is laid over them, nothing cut away round it, in the top right corner of the square, its ring reaching the icon's
  * top and right edges, whose edges go on past it on both sides, in a thin black ring of its own that parts it from the
  * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
- * icon: the window puts an envelope after the tab's title (../src/title-marks.js).
+ * icon: the window puts a bell after the tab's title (../src/title-marks.js).
  * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter outlined
  * in gold and a gold frame round the square, which its tab, its rows and the Supervisor panel draw. File names
  * carry a hash of the drawing: VS Code keeps an image it has loaded
