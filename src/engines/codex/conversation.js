@@ -746,6 +746,9 @@ function createConversation(opts) {
      the conversation's state as it began (snapshot()); null between turns. */
   let runTurn = null;
   let base = null;
+  /* The turn turn/start's answer named before its turn/started came: until that is read, the checkpoint keeps it as the
+     turn that runs (durable()). */
+  let answeredTurn = '';
   /* The requests the app-server asked of this conversation (onServerRequest), by their JSON-RPC id: { rpcId, method,
      at, askedAt, from, params (while it is open and was asked before the turn that runs), settled (the event that
      settled it, once it has), declined, quiet (answered under the engine's rules, without asking) }. Kept while open,
@@ -1512,7 +1515,7 @@ function createConversation(opts) {
       const started = r && r.turn && r.turn.id ? String(r.turn.id) : '';
       if (started) answered(started);
       if (started) lastStart = { id: started, input, more };
-      if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+      if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; answeredTurn = started; }
       if (stopOnStart) { stopOnStart = false; if (started && !ended.has(started)) interruptTurn(started); }
     } catch (e) {
       starting--;
@@ -2481,6 +2484,7 @@ function createConversation(opts) {
        it began (durable()). */
     if (method === 'turn/started') {
       const tid = String((p && p.turn && p.turn.id) || '');
+      if (tid && tid === answeredTurn) answeredTurn = '';
       if (tid && !runTurn) { base = snapshot(); runTurn = { turnId: tid, from: lineAt(), asked: undefined, notice: noticeText }; }
       mapper.handle(method, p);
       save();
@@ -2653,12 +2657,17 @@ function createConversation(opts) {
   function durable() {
     /* Between turns, the byte past the last line read: the checkpoint is written only once that line is handled. */
     const from = runTurn ? runTurn.from : (server && server.rpc ? Number(server.rpc.offset) || 0 : 0);
+    /* A turn Codex has answered turn/start with and whose turn/started is not read yet runs, asked for here. It is kept
+       as the turn that runs, with the state and byte of now: a later host reads its turn/started as the start of a turn
+       it asked for, and tells it from Codex's record when that line is no longer kept. */
+    const answered = !runTurn && answeredTurn && answeredTurn === turnId && !ended.has(answeredTurn) ? answeredTurn : '';
     return {
       thread: threadKept(),
       now: settingsNow(),
       base: runTurn && base ? base : snapshot(),
       turnFrom: from,
-      turn: runTurn ? { turnId: runTurn.turnId, asked: runTurn.asked !== false, ...(runTurn.notice !== null && runTurn.notice !== undefined ? { notice: runTurn.notice } : {}) } : null,
+      turn: runTurn ? { turnId: runTurn.turnId, asked: runTurn.asked !== false, ...(runTurn.notice !== null && runTurn.notice !== undefined ? { notice: runTurn.notice } : {}) }
+        : answered ? { turnId: answered, asked: true, ...(noticeText !== null ? { notice: noticeText } : {}) } : null,
       asks: [...asks.values()].map((a) => {
         const out = { ...a };
         if (a.settled || a.quiet) delete out.params;
@@ -3194,6 +3203,10 @@ function createConversation(opts) {
         const x = { id: Number(r.id), method: r.method, clientId: String(r.clientId || ''), answeredAt: null };
         reqs.set(x.id, x);
         if (x.method === 'turn/start') { starting++; asking++; } else if (x.method === 'thread/compact/start') asking++;
+        /* A message the earlier host put into Codex's queue is one this conversation queued, as enqueue() has it from
+           before its request is written: one queued while the running turn ran is not in the state that turn began
+           with. */
+        else if (x.method === 'thread/queue/add' && x.clientId && !mine.has(x.clientId)) mine.set(x.clientId, { resolve: () => {} });
         waits.push({ ...x });
       }
       /* The running turn counts as running from now, since the host asks before it reads anything; it is told again
@@ -3226,7 +3239,7 @@ function createConversation(opts) {
           persisted = true;
           const started = value && value.turn && value.turn.id ? String(value.turn.id) : '';
           answered(started);
-          if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+          if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; answeredTurn = started; }
         } else {
           answered('');
           emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(value) });
@@ -3249,11 +3262,12 @@ function createConversation(opts) {
      * For the engine: one of the requests takeOver() returned in `reqs` still has no answer RECOVER_MS after the
      * output was read on: the earlier host may have gone before it was written. A turn/start whose message Codex's
      * record does not hold ends with an error, the message not sent; one it holds goes on waiting for its turn. Others
-     * are forgotten.
+     * are forgotten, a message for Codex's queue as no longer queued from here.
      */
     async _reqUnanswered(r) {
       const known = reqs.get(Number(r.id));
       if (disposed || !known || known.answeredAt !== null) return;
+      if (r.method === 'thread/queue/add' && r.clientId) mine.delete(String(r.clientId));
       if (r.method !== 'turn/start') { reqs.delete(known.id); return; }
       const holds = r.clientId ? await recordHolds(server, r.clientId) : null;
       if (disposed || known.answeredAt !== null || !reqs.has(known.id) || holds === true) return;
