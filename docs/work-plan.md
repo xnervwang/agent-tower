@@ -1,6 +1,6 @@
 # Work plan
 
-Each Claude Code, Codex or OpenCode conversation can keep a work plan. In the **Work plan** view, each task the agent takes on has a row that shows its state.
+Each Claude Code, Codex, Antigravity or OpenCode conversation can keep a work plan. In the **Work plan** view, each task the agent takes on has a row that shows its state.
 
 The agent's instructions say to start a plan only when there's work to record (one question and one answer don't need a plan). The plan file carries over from one turn to the next, even through compaction, when a summary replaces older turns.
 
@@ -82,7 +82,7 @@ The hover link and the **Open "<title>"** dialog button open a conversation just
 
 ## Write about a row in its conversation
 
-Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
+Click the pen at the end of a row to put `About row <N> (<title>): ` in the conversation's message box. Hover over the pen to see `Agent Tower: Write About This Row in Its Conversation`. The pen works on Agent Tower's Claude Code, Codex, Antigravity and OpenCode pages and appears only in a trusted workspace after the conversation in front has started.
 
 Agent Tower brings the conversation's page to the front in this window, opening it in a tab first if needed. It adds the text after anything you've already typed, with a space between, and places the cursor at the end. Nothing is sent.
 
@@ -171,7 +171,7 @@ The open rows and the plugin's instructions [add to the agent's context](token-c
 
 ## How the agent changes a row
 
-When a row changes state, you'll see the current time recorded for that change by `plan-row.py`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex and OpenCode, the agent uses the plugin's plan tools, which run the same command.
+When a row changes state, you'll see the current time recorded for that change by `plan-row.py`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex, Antigravity and OpenCode, the agent uses the plugin's plan tools, which run the same command.
 
 To move a row to waiting, the agent must say whom or what it waits on: you, a build, someone such as a reviewer, another conversation or something else. Only waiting and discussing rows can wait on someone, and a discussing row only on you, for a decision the agent needs before you agree to the task.
 
@@ -188,7 +188,7 @@ The row command rejects a change if the agent names a row number that isn't in y
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | Minimum messages you send in a conversation without a plan before the agent gets an offer to start one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 
-You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex and OpenCode conversations. The agent gets one offer per conversation, at the end of the first turn that meets both thresholds.
+You can set both offer settings to whole numbers of 1 or more. They apply to Claude Code, Codex, Antigravity and OpenCode conversations. The agent gets one offer per conversation, at the end of the first turn that meets both thresholds.
 
 ## Limits
 

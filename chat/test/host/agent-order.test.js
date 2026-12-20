@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The settings and Choose Model list the agents in the order Claude Code, Codex, OpenCode; agentTower.chat.engine has
- * Antigravity between Codex and OpenCode, the order auto looks for the programs in.
+ * The settings and Choose Model list the agents in the order Claude Code, Codex, OpenCode; agentTower.chat.engine and
+ * agentTower.chat.runInBackground have Antigravity between Codex and OpenCode, the order auto looks for the programs in.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -29,8 +29,8 @@ test('agentTower.chat.engine lists Claude Code, Codex, Antigravity and OpenCode 
   assert.ok(inOrder(model, ['claude/sonnet for Claude Code', 'codex/<model> for Codex', 'for OpenCode.']), 'the examples');
   assert.ok(inOrder(model, ['Claude Code and Codex use their default', 'OpenCode asks you to choose a model']), 'what an empty setting does');
   const bg = props['agentTower.chat.runInBackground'].markdownDescription;
-  assert.ok(inOrder(bg, ['Claude Code, Codex and OpenCode conversations run']));
-  assert.ok(inOrder(bg, ['a Claude Code turn finish', 'Codex and OpenCode turns']), 'what a reload does with the setting off');
+  assert.ok(inOrder(bg, ['Claude Code, Codex, Antigravity and OpenCode conversations run']));
+  assert.ok(inOrder(bg, ['a Claude Code turn finish', 'Codex, Antigravity and OpenCode turns']), 'what a reload does with the setting off');
 });
 
 test('Choose Model lists Claude Code\'s models first, then Codex\'s, then OpenCode\'s providers, each group in the order listed', async () => {

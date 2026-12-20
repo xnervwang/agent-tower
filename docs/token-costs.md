@@ -2,7 +2,7 @@
 
 You can choose a token mode to control which features of Agent Tower's work plan plugin add text to the agent's context. That text costs tokens. What Agent Tower shows in VS Code costs no tokens.
 
-Agent Tower's chat pages set up the plugin in Claude Code, Codex and OpenCode conversations. Claude Code and Codex keep the plugin in their own configuration, so a `claude` or `codex` session you start in a terminal with the same configuration loads it too.
+Agent Tower's chat pages set up the plugin in Claude Code, Codex, Antigravity and OpenCode conversations. Claude Code, Codex and Antigravity keep the plugin in their own configuration, so a `claude`, `codex` or `agy` session you start in a terminal with the same configuration loads it too.
 
 ## Choose a token mode
 
@@ -31,7 +31,7 @@ In every mode except **Interface features**, skill search follows `agentTower.sk
 
 ## The first time
 
-The first time you send a message from an Agent Tower chat page, a card asking which features to run appears above the message box on every open chat page in that window. Chat pages include Claude Code, Codex and OpenCode conversations in editor tabs or in the side bar. The side bar's start page also counts as a chat page. Agent Tower sends your message right away without waiting for you to answer the card.
+The first time you send a message from an Agent Tower chat page, a card asking which features to run appears above the message box on every open chat page in that window. Chat pages include Claude Code, Codex, Antigravity and OpenCode conversations in editor tabs or in the side bar. The side bar's start page also counts as a chat page. Agent Tower sends your message right away without waiting for you to answer the card.
 
 The card also appears on chat pages you open in that window until you answer it. Its title is `Choose which Agent Tower features run`, and its text reads `Some features add text to the agent's context and use tokens. You can change this later from the token mode entry in the status bar.`
 

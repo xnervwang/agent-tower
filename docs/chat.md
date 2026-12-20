@@ -56,11 +56,11 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 ### A chat tab's icon
 
-A chat tab's icon is a large white letter on a rounded square that fills the icon. Claude Code has a **C** on orange, Codex an **X** on green and OpenCode an **O** on blue. The colours match the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
+A chat tab's icon is a large white letter on a rounded square that fills the icon. Claude Code has a **C** on orange, Codex an **X** on green, Antigravity an **A** on magenta and OpenCode an **O** on blue. The orange, green and blue match the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
 The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-For all three agents, a dot on the top right corner of the square shows the conversation's status. A black ring surrounds the dot without shifting the square or the letter.
+For all four agents, a dot on the top right corner of the square shows the conversation's status. A black ring surrounds the dot without shifting the square or the letter.
 
 - Green dot: A turn is running, or the only work still running is background work the conversation started. Hover over the conversation's row in the **Conversations** sidebar to see which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
@@ -564,7 +564,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 | `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax). When the latest reply matches it, the work plan skips its reminders around compaction and its notes on the [time zone](token-costs.md#what-each-feature-adds) and reply images |
-| `agentTower.chat.conversationBrief` | `true` | Has the model keep a [brief](conversations-panel.md#see-where-a-conversation-stands) of each Claude Code, Codex and OpenCode 2 conversation in its plan. Used only in the Custom token mode |
+| `agentTower.chat.conversationBrief` | `true` | Has the model keep a [brief](conversations-panel.md#see-where-a-conversation-stands) of each Claude Code, Codex, Antigravity and OpenCode conversation in its plan. Used only in the Custom token mode |
 
 ## Commands
 

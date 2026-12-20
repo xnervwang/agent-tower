@@ -1,6 +1,6 @@
 # Messages between conversations
 
-Your conversations on this machine can message each other whether they run Claude Code, Codex or OpenCode. Agent Tower adds a first line naming the sender, and the receiving conversation gets the message as input from the VS Code window that shows it.
+Your conversations on this machine can message each other whether they run Claude Code, Codex, Antigravity or OpenCode. Agent Tower adds a first line naming the sender, and the receiving conversation gets the message as input from the VS Code window that shows it.
 
 ## How a message arrives
 
@@ -24,7 +24,7 @@ Your conversation can list up to 100 other conversations on this machine that ar
 
 To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. If the conversation isn't open in a window or running in the background, Agent Tower doesn't open it or keep the message for later.
 
-Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A Claude Code conversation running in a terminal or as a Claude Code background session (`claude --bg`) loads Agent Tower's work plan plugin and can send messages when it uses the same Claude Code configuration folder as the chat pages. Such a conversation can't receive messages. The environment variable `CLAUDE_CONFIG_DIR` names the configuration folder, `~/.claude` if it isn't set. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
+Claude Code, Codex, Antigravity and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A Claude Code conversation running in a terminal or as a Claude Code background session (`claude --bg`) loads Agent Tower's work plan plugin and can send messages when it uses the same Claude Code configuration folder as the chat pages. Such a conversation can't receive messages. The environment variable `CLAUDE_CONFIG_DIR` names the configuration folder, `~/.claude` if it isn't set. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
 
 ### When a conversation can't receive a message
 

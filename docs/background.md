@@ -1,6 +1,6 @@
 # Conversations in the background
 
-By default, Agent Tower runs Claude Code, Codex and OpenCode conversations in its own background process, so you can close the conversation's tab or the VS Code window and leave a turn running. To run conversations in the window, set `agentTower.chat.runInBackground` to `false`.
+By default, Agent Tower runs Claude Code, Codex, Antigravity and OpenCode conversations in its own background process, so you can close the conversation's tab or the VS Code window and leave a turn running. To run conversations in the window, set `agentTower.chat.runInBackground` to `false`.
 
 ![A closed conversation still working in the Conversations sidebar](../images/shots/background.png)
 
@@ -30,13 +30,15 @@ Codex keeps a conversation locked for about a minute after it closes. If a Codex
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
-To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex and OpenCode turns keep running.
+To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
 
 ## If the background process stops
 
-The next window that needs the background process starts a new one. A Claude Code turn in progress keeps running in the same `claude` process. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+If Agent Tower's background process crashes or is killed without handing over your conversations, the next VS Code window that needs it starts a replacement. It takes over the agent programs that are still running, and their turns continue. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
 
-In an OpenCode or Codex tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind an OpenCode turn is lost, so send it again.
+- In Claude Code, your conversation continues in the same `claude` process if it has a turn in progress, a permission request or question waiting for you, queued messages, background work or a prompt it scheduled. You see each step and reply once. You can answer a waiting request or question on the page as usual. An idle `claude` process stops. Your next message starts it again.
+- In Codex, OpenCode and Antigravity (`agy`), the tab shows a running turn again from its start while the turn continues. Each step appears once, and pending permission requests and questions appear again. If no turn is running in Codex, your conversation continues where you left off.
+- If your message is still waiting in Agent Tower and has not reached the agent when the background process stops, it is lost. Send it again. This includes a message you queued behind an OpenCode turn or one you sent after you stopped an Antigravity turn.
 
 ## Scheduled tasks
 

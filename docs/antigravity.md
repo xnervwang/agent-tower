@@ -166,6 +166,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 ## Limits
 
 - You can't rename or delete an Antigravity conversation, or rewind it to an earlier message, because `agy` offers no way to do any of them over ACP.
+- An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open, and its model can't ask for a task.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE keep their conversations elsewhere.
 
 ## See also
