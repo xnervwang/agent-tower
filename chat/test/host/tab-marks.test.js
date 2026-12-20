@@ -16,7 +16,7 @@ fake.install(vscode);
 const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { uriOf } = require('../../src/host/agenttower-source');
-const { tabIcons, DOTS } = require('../../src/host/logo');
+const { tabIcons } = require('../../src/host/logo');
 const marks = require('../../src/shared/title-marks');
 const envelope = require('../../src/shared/envelope');
 const { createSupervisorMarks } = require('../../src/host/supervisor-marks');
@@ -197,19 +197,17 @@ test('a supervisor\'s tab: the crown after the title and before the envelope of 
   }
 });
 
-test("tab icons: the Tower icon's blocks edged in each theme's grey, a green or red dot for working and waiting, a green ring for background work, written once", () => {
+test("tab icons: the agent's letter, a green dot for a turn or background work, a red one for a wait, filled once started and framed otherwise, written once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-icons-'));
   try {
     const files = tabIcons(ROOT, dir);
-    assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background']);
-    assert.match(fs.readFileSync(files.background.dark, 'utf8'), new RegExp(`fill="none" stroke="${DOTS.background.ring}"`), 'a ring, not a dot');
+    assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
     const read = (f) => fs.readFileSync(f, 'utf8');
-    assert.doesNotMatch(read(files.stopped.dark), /<circle/);
-    assert.match(read(files.working.dark), new RegExp(`fill="${DOTS.working}"`));
-    assert.match(read(files.waiting.light), new RegExp(`fill="${DOTS.waiting}"`));
-    /* The blocks' edge is dark grey in a light theme and light grey in a dark one. */
-    assert.match(read(files.waiting.light), /stroke="#3C424B"/);
-    assert.match(read(files.waiting.dark), /stroke="#C5C9CF"/);
+    const dot = (f) => ((/<circle [^>]*fill="(#[^"]+)" stroke="#000000"/.exec(read(f))) || [])[1] || '';
+    /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
+    assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444']);
+    assert.match(read(files.stopped.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
+    assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);
     for (const f of [files.stopped.light, files.working.dark]) assert.match(path.basename(f), /^tab-(stopped|working)-(light|dark)-[0-9a-f]{10}\.svg$/);
     const before = fs.statSync(files.working.dark).mtimeMs;

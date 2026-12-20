@@ -11,7 +11,11 @@
  * list's rows and its New bar's agent menu, the Conversations view's rows, the history list of a chat page, the empty
  * pages of a new Claude Code and a new Codex conversation with the folder's latest conversations under the wordmark,
  * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
- * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), and a Claude Code
+ * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), except the session
+ * list's rows, its New bar's agent button and that button's menu, which draw the agent's letter icon (logo.js
+ * tabDrawings): a row of a conversation open in a tab and stopped, the white letter, C, X or O, on a square of the
+ * agent's colour with no dot; the button and its menu, which name no conversation, the letter in a rounded frame, both
+ * in the agent's colour. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
  * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
@@ -32,7 +36,7 @@ const url = require('url');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CHAT_ROOT = path.join(ROOT, 'chat');
-const { logoFiles } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
+const { logoFiles, tabDrawings } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const CODEX_STAND_IN = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* What the stand-in app-server adds for this step: the folder's threads in its list, and their names. */
@@ -84,6 +88,11 @@ const WORDMARK_STAR = /<path d="([^"]+)" fill="#D97757"\/>/.exec(fs.readFileSync
 const uriOf = (file) => `data:image/svg+xml;base64,${Buffer.from(fs.readFileSync(file, 'utf8').replace(/<script\b[\s\S]*?<\/script>/gi, ''), 'utf8').toString('base64')}`;
 /* Each agent's logo as those lists draw it, by theme. */
 const WANT = Object.fromEntries(AGENTS.map((a) => { const f = logoFiles(CHAT_ROOT, a); return [a, { light: uriOf(f.light), dark: uriOf(f.dark) }]; }));
+/* Each agent's stopped chat tab icon as the session list's rows, New bar's agent button and its menu draw it, by theme. */
+const svgUri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+const WANT_TAB = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).stopped; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
+/* And the framed icon of a conversation not started, as the New bar's agent button and its menu draw it. */
+const WANT_FRAME = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).closed; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
@@ -434,7 +443,8 @@ async function run(t) {
     }
     await clear();
 
-    // AL2. The session list: each agent's row starts with its packed logo, and so does each agent of the New bar's menu.
+    // AL2. The session list: each agent's row of a stopped conversation starts with its stopped chat tab's icon, and so
+    // do the New bar's agent button, for the agent new conversations start with, and each agent of its menu.
     await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
     const sl = await frameWith(() => !!document.querySelector('.sl-root .sl-new'));
     if (!check(!!sl, 'logos: the session list shows')) return;
@@ -450,20 +460,25 @@ async function run(t) {
       await until(() => sl.evaluate((l) => document.body.classList.contains(l ? 'vscode-light' : 'vscode-dark'), which === 'light'), 15000);
       const rows = await until(async () => {
         const r = await readRows().catch(() => null);
-        return r && AGENTS.every((a) => r.some((x) => x.id === ids[a] && x.src === WANT[a][which])) ? r : null;
+        return r && AGENTS.every((a) => r.some((x) => x.id === ids[a] && x.src === WANT_TAB[a][which])) ? r : null;
       }, 30000);
       const seen = rows || await readRows().catch(() => []);
-      check(!!rows, `logos, ${which} theme: the session list's row of each agent's conversation starts with that agent's official logo packed with Agent Tower`,
-        seen.map((x) => ({ agent: agentOf(x.source), title: x.title, logo: AGENTS.find((a) => WANT[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      check(!!rows, `logos, ${which} theme: the session list's row of each agent's stopped conversation starts with that agent's stopped chat tab icon`,
+        seen.map((x) => ({ agent: agentOf(x.source), title: x.title, logo: AGENTS.find((a) => WANT_TAB[a][which] === x.src) || (AGENTS.find((a) => WANT[a][which] === x.src) ? 'an official logo' : x.src ? 'another image' : 'none') })));
+      const button = await sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); const img = b && b.querySelector('img.sl-logo-img');
+        return b ? { label: b.getAttribute('aria-label') || b.title || '', src: img ? img.getAttribute('src') || '' : '' } : null; }).catch(() => null);
+      const buttonAgent = button ? AGENTS.find((a) => button.label.includes(`start in ${NAMES[a]}`)) || (/start in (OpenCode|Agent Tower)/.test(button.label) ? 'opencode' : '') : '';
+      check(!!buttonAgent && button.src === WANT_FRAME[buttonAgent][which], `logos, ${which} theme: the New bar's agent button draws the framed letter icon of the agent new conversations start with`,
+        button && { label: button.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === button.src) || (button.src ? 'another image' : 'none') });
       const titles = AGENTS.map((a) => (seen.find((x) => x.id === ids[a]) || {}).title || TITLES[a]);
       await away();
       await clear();
       if (which === 'light') {
         await shot('agent-logos-01-list-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with Claude Code's logo, an orange starburst of rays; the Codex row with Codex's logo, a knot of six interlaced loops, in black; the OpenCode row with OpenCode's logo, an upright rectangular frame with the lower two thirds of its inside filled faintly, near black. No row of the three starts with a rounded box holding ">_", with curly braces round a dot, or with a letter in a circle. The New bar at the top starts with the logo of the agent a new conversation starts with.` });
+          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The three conversations are open in tabs and stopped: the Claude Code row starts with a small rounded square filled orange holding a bold white C, the Codex row with a green one holding a white X and the OpenCode row with a blue one holding a white O; each letter can be read, and no icon has a dot. No row of the three starts with an orange starburst, a knot of interlaced loops, OpenCode's tall frame with its lower part filled, a rounded box holding ">_" or a letter in a circle. The New bar at the top starts with the agent's letter in a rounded frame, both in the colour of the agent a new conversation starts with, clear inside.` });
       } else {
         await shot('agent-logos-02-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" still starts with the orange starburst, the Codex row "${titles[1]}" with the knot of interlaced loops now in white, and the OpenCode row "${titles[2]}" with the upright frame, now near white. Each logo is clear on the dark background, and none is a rounded box with ">_" or curly braces round a dot.` });
+          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" starts with the orange square holding a white C, the Codex row "${titles[1]}" with the green one holding a white X and the OpenCode row "${titles[2]}" with the blue one holding a white O, each clear on the dark background, with no dot. No row starts with an official logo.` });
       }
       await sl.locator('.sl-new-agent').click();
       const menu = await until(() => sl.evaluate(() => {
@@ -471,15 +486,15 @@ async function run(t) {
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
       }), 5000);
       const byAgent = (a) => (menu || []).find((x) => x.label.startsWith(NAMES[a]) || (a === 'opencode' && /OpenCode|Agent Tower/.test(x.label)));
-      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT[a][which]; }),
-        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its packed official logo`,
-        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_FRAME[a][which]; }),
+        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its framed letter icon`,
+        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, Claude Code with the orange starburst, Codex with the knot of interlaced loops in black and OpenCode (it may be named after Agent Tower) with the upright frame, near black, each logo before its name, all three the same size.' });
+          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: Claude Code\'s orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -503,7 +518,7 @@ async function run(t) {
       check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, OpenCode, top to bottom", newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code with the orange starburst, Codex with the knot of interlaced loops, OpenCode with its square frame." });
+        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code, Codex and OpenCode, each after its letter frame: an orange C, a green X, a blue O." });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();

@@ -97,6 +97,9 @@
    *   el, icon, button, setText   the page's building blocks (kit())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
+   *   rowLogo(img, sourceId, dot, open)  optional: puts the row's icon for its dot and whether its conversation is
+   *                               started in the row's image, which shows both, and returns true; false when the source
+   *                               has none, and the row draws its logo and dot
    *   term()                      the search typed, whose match in the title is marked
    *   restricted()                true in Restricted Mode, where the row's buttons do not show
    *   sig()                       what else the row's look depends on, compared with the last fill's
@@ -165,8 +168,9 @@
       if (r.getAttribute('aria-label') !== name) r.setAttribute('aria-label', name);
       r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
       r._p.stripe.title = stripeWords(row);
-      o.setLogo(r._p.img, row.s);
-      r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
+      const dotted = typeof o.rowLogo === 'function' && o.rowLogo(r._p.img, row.s, row.dot || '', !!row.open) === true;
+      if (!dotted) o.setLogo(r._p.img, row.s);
+      r._p.dot.className = `sl-dot d-${(!dotted && row.dot) || 'none'}`;
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
       r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';

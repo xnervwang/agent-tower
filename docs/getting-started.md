@@ -30,7 +30,7 @@ When Agent Tower starts for the first time, [choose a token mode](token-costs.md
 
 ## Start your first conversation
 
-Open the **Conversations** sidebar from the activity bar; the logo in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it.
+Open the **Conversations** sidebar from the activity bar; the icon in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it.
 
 When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the two tabs in the bottom panel.
 

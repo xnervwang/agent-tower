@@ -2876,9 +2876,9 @@ function start(context, log, gate, channel, core) {
     }
   };
 
-  /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
+  /* A chat tab's icon shows what its conversation is doing, a wait too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: Agent Tower's icon's three blocks in the agent's colour, with its state's dot (src/host/logo.js). */
+  /* Each agent's tab icons: its letter icon, drawn for each state (src/host/logo.js). */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
@@ -4240,6 +4240,8 @@ function start(context, log, gate, channel, core) {
       }
       return logo;
     },
+    /* Its rows in the session list draw its chat tabs' icons, each state's. */
+    rowIcons: () => iconSetOf('opencode'),
     /* A chat tab with no page of the conversation, as one VS Code restored and has not shown since, comes to the front
        as openSession() brings it. */
     reveal: async (id) => {
@@ -4496,6 +4498,8 @@ function start(context, log, gate, channel, core) {
           const files = logoFiles(context.extensionPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
         },
+        /* Their rows in the session list draw their chat tabs' icons, each state's. */
+        rowIcons: (engine) => iconSetOf(engine),
         log });
     } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
     return !!engineSources;

@@ -55,14 +55,15 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 ### A chat tab's icon
 
-Agent Tower's Marketplace icon has an orange block on top, a green block at the bottom left and a blue block at the bottom right. A chat tab uses the same three blocks, all in the colour of its agent's block: orange for Claude Code, green for Codex or blue for OpenCode. Each block has a thin edge, dark grey in a light theme and light grey in a dark theme. The tab icon looks the same whether or not you have the official Claude Code and Codex extensions installed.
+A chat tab's icon is a white letter on a rounded square: **C** for Claude Code, **X** for Codex or **O** for OpenCode, on orange, green or blue, the colours of the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-For all three agents, the top right of the icon shows the conversation's status. The blocks are cut away around the dot so you can see it at tab size.
+The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-- Green dot: A turn is running.
-- Green ring: Only background work started by the conversation is running.
+For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring and the letter moves a little to make room for it, so the dot never covers the letter.
+
+- Green dot: A turn is running, or only background work started by the conversation is running. The tooltip of the conversation's row in the **Conversations** sidebar says which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
-- No dot: The conversation has stopped.
+- No dot: None of these.
 
 An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
 

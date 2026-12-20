@@ -200,6 +200,8 @@ function emitter() {
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
+ *   rowIcons()         optional: { stopped, working, waiting, background } of { light, dark } Uris, the session list's
+ *                      row icons, or null
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front, also a
  *                      chat tab that has no page of it yet
  *   openHere(sessionId, how)  Promise<boolean>: open it in this window; with `how` { background } its tab behind the one
@@ -358,6 +360,7 @@ function createAgentTowerSource(deps) {
     label: LABEL,
     extensionId: EXTENSION_ID,
     get logo() { try { return deps.logo ? deps.logo() : null; } catch (_) { return null; } },
+    get rowIcons() { try { return deps.rowIcons ? deps.rowIcons() : null; } catch (_) { return null; } },
     planDir: () => deps.planDir(),
     planPath: (sessionId) => {
       if (deps.planPath) return deps.planPath(sessionId);

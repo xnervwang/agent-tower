@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * The icons on Claude Code, Codex and OpenCode chat tabs. Each is the three blocks of Agent Tower's own icon
- * (images/icon.svg at the package's root, read from that file), all drawn in the colour of that agent's block: the top
- * block for Claude Code, the bottom left for Codex and the bottom right for OpenCode. Each is edged in the theme's
- * grey. A stopped conversation's icon is plain; otherwise a dot is cut into its top right corner, the same dot for all
- * three agents. No agent's official logo is drawn on a tab, and the icons are the same whether or not Claude Code's and
- * Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
+ * The icons on Claude Code, Codex and OpenCode chat tabs. Each is a letter icon in the colour of that agent's block in
+ * Agent Tower's own icon (images/icon.svg at the package's root, read from that file): the top block for Claude Code,
+ * the bottom left for Codex and the bottom right for OpenCode, with the agent's letter, C, X or O. A started
+ * conversation's icon, which every tab has, is the square filled with that colour and the letter white; one not started
+ * is a rounded frame with the letter in the colour. A green dot while a turn or only background work runs, or a red one
+ * while it waits for the user, sits in a black ring on the top right corner of the square, which keeps its size, inside
+ * the icon, the letter moved down and left out of its way; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
+ * same whether or not Claude Code's and Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
  * reply is shown by the envelope after the tab's title, not by a mark on the icon.
  */
 const test = require('node:test');
@@ -19,7 +21,7 @@ const os = require('os');
 const path = require('path');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, DOTS } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, LETTERS } = logo;
 const ROOT = path.join(__dirname, '..', '..');
 const ICON = path.join(ROOT, '..', 'images', 'icon.svg');
 const LOGOS = path.join(ROOT, 'images', 'logos');
@@ -42,19 +44,48 @@ const ys = (d) => [...d.matchAll(/(?:[ML]\s*[\d.]+\s+|V\s*)([\d.]+)/g)].map((m) 
 const xs = (d) => [...d.matchAll(/(?:[ML]|H)\s*([\d.]+)/g)].map((m) => Number(m[1]));
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
-/* What a tab icon must be: the three blocks, all filled with `fill` and edged in `line`, with no dot when `dot` is
-   null, and otherwise cut round the dot or ring `dot`, a ring's line being `ring` wide. */
-function expected(figure, fill, line, dot, ring) {
-  const blocks = figure.map((b) => `<path d="${b.d}" fill="${fill}" stroke="${line}" stroke-width="1.125" stroke-linejoin="miter"/>`).join('');
+/* What a tab icon must be: with `solid`, the rounded square filled with `fill` and `letter` on it in white; otherwise a
+   frame `frame` wide inside the same square, and the letter, in `fill`; with a `dot` colour, the square the same, the
+   letter moved down and left, and the dot in a black ring at the top right. */
+function expected(letter, fill, solid, frame = 2.2, dot = '') {
+  const square = solid ? `<rect x="1" y="1" width="22" height="22" rx="5" fill="${fill}"/>`
+    : `<rect x="${1 + frame / 2}" y="${1 + frame / 2}" width="${22 - frame}" height="${22 - frame}" rx="${5 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
+  const figure = `${square}<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? '#FFFFFF' : fill}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"${dot ? ' transform="translate(-1.25 1.2)"' : ''}/>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
-  if (!dot) return `${open}${blocks}</svg>`;
-  const mark = typeof dot === 'string' ? `<circle cx="20.5" cy="3.5" r="3.5" fill="${dot}"/>`
-    : `<circle cx="20.5" cy="3.5" r="${3.5 - ring / 2}" fill="none" stroke="${dot.ring}" stroke-width="${ring}"/>`;
-  return `${open}<defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="white"/>`
-    + `<circle cx="20.5" cy="3.5" r="4.5" fill="black"/></mask></defs><g mask="url(#cut)">${blocks}</g>${mark}</svg>`;
+  if (!dot) return `${open}${figure}</svg>`;
+  return `${open}${figure}<circle cx="19.3" cy="4.7" r="4" fill="${dot}" stroke="#000000" stroke-width="1.2"/></svg>`;
+}
+const GREEN = '#22c55e', RED = '#ef4444';
+/* Points along a letter's path data (M, L, H, Z and unrotated A), close together: the middle of its strokes. */
+function letterPoints(d) {
+  const out = [];
+  const tokens = [...d.matchAll(/([MLAHZ])([^MLAHZ]*)/g)].map((m) => [m[1], m[2].trim().split(/[\s,]+/).filter(Boolean).map(Number)]);
+  let x = 0, y = 0, x0 = 0, y0 = 0;
+  const line = (x1, y1) => { for (let i = 0; i <= 40; i++) out.push([x + (x1 - x) * i / 40, y + (y1 - y) * i / 40]); x = x1; y = y1; };
+  for (const [c, a] of tokens) {
+    if (c === 'M') { x = x0 = a[0]; y = y0 = a[1]; out.push([x, y]); }
+    else if (c === 'L') line(a[0], a[1]);
+    else if (c === 'H') line(a[0], y);
+    else if (c === 'Z') line(x0, y0);
+    else if (c === 'A') {
+      /* The endpoint parameterisation of an arc turned to its centre (SVG 1.1, F.6.5), with no rotation. */
+      let [rx, ry, , large, sweep, x1, y1] = a;
+      const dx = (x - x1) / 2, dy = (y - y1) / 2;
+      const k = Math.max(0, (rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx) / (rx * rx * dy * dy + ry * ry * dx * dx));
+      const f = (large === sweep ? -1 : 1) * Math.sqrt(k);
+      const cx = f * rx * dy / ry + (x + x1) / 2, cy = -f * ry * dx / rx + (y + y1) / 2;
+      const t0 = Math.atan2((y - cy) / ry, (x - cx) / rx);
+      let dt = Math.atan2((y1 - cy) / ry, (x1 - cx) / rx) - t0;
+      if (sweep && dt < 0) dt += 2 * Math.PI;
+      if (!sweep && dt > 0) dt -= 2 * Math.PI;
+      for (let i = 0; i <= 80; i++) out.push([cx + rx * Math.cos(t0 + dt * i / 80), cy + ry * Math.sin(t0 + dt * i / 80)]);
+      x = x1; y = y1;
+    }
+  }
+  return out;
 }
 
-test("the tab icons take Agent Tower's icon's three blocks and their colours from images/icon.svg: the top block for Claude Code, the bottom left for Codex, the bottom right for OpenCode", () => {
+test("the tab icons take their colours from Agent Tower's icon's three blocks in images/icon.svg: the top block for Claude Code, the bottom left for Codex, the bottom right for OpenCode", () => {
   const figure = iconFigure();
   assert.strictEqual(figure.length, 3, 'three coloured blocks');
   const [top, ...low] = [...figure].sort((a, b) => mean(ys(a.d)) - mean(ys(b.d)));
@@ -64,50 +95,65 @@ test("the tab icons take Agent Tower's icon's three blocks and their colours fro
   const colour = { claude: top.fill, codex: left.fill, opencode: right.fill };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
-    for (const state of TAB_STATES) {
+    for (const state of ICON_STATES) {
       for (const theme of THEMES) {
-        const fills = [...drawn[state][theme].matchAll(/<path [^>]*fill="([^"]+)"/g)].map((m) => m[1]);
-        assert.deepStrictEqual(fills, [colour[engine], colour[engine], colour[engine]], `${engine}, ${state}, ${theme}: all three blocks in its block's colour`);
+        const fills = [...drawn[state][theme].matchAll(/<rect [^>]*(?:fill|stroke)="(#[^"]+)"/g)].map((m) => m[1]);
+        assert.deepStrictEqual(fills, [colour[engine]], `${engine}, ${state}, ${theme}: the square in its block's colour`);
       }
     }
   }
 });
 
-test('every tab icon is exactly the three blocks edged in the theme\'s grey, with the dot of its state at the top right and the blocks cut away round it', () => {
-  const figure = iconFigure();
+test('every icon is exactly its agent\'s letter, filled once started and in a frame otherwise, with a green or red dot in a black ring for a running or waiting conversation', () => {
   const blocks = towerBlocks(ROOT);
   const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
-  const line = { light: '#3C424B', dark: '#C5C9CF' };
-  const ring = { claude: 2.2, codex: 2, opencode: 2 };
+  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
+  const want = { stopped: [true, ''], working: [true, GREEN], background: [true, GREEN], waiting: [true, RED],
+    closed: [false, ''], closedWorking: [false, GREEN], closedWaiting: [false, RED] };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
-    assert.deepStrictEqual(Object.keys(drawn), TAB_STATES);
+    assert.deepStrictEqual(Object.keys(drawn), ICON_STATES);
     for (const theme of THEMES) {
-      for (const state of TAB_STATES) {
-        assert.strictEqual(drawn[state][theme], expected(figure, colour[engine], line[theme], DOTS[state] || null, ring[engine]), `${engine}, ${state}, ${theme}`);
+      /* Codex's green frame is drawn wider on a light tab bar, where it is pale. */
+      const frame = engine === 'codex' && theme === 'light' ? 2.8 : 2.2;
+      for (const state of ICON_STATES) {
+        const [solid, dot] = want[state];
+        assert.strictEqual(drawn[state][theme], expected(letter[engine], colour[engine], solid, frame, dot), `${engine}, ${state}, ${theme}`);
       }
-      assert.strictEqual(new Set(TAB_STATES.map((s) => drawn[s][theme])).size, 4, `${engine}, ${theme}: four pictures, one for each state`);
+      assert.strictEqual(drawn.working[theme], drawn.background[theme], `${engine}, ${theme}: one green dot for a turn and for background work alone`);
     }
-    for (const state of TAB_STATES) assert.notStrictEqual(drawn[state].light, drawn[state].dark, `${engine}, ${state}: the edge differs by theme`);
+    for (const state of ICON_STATES) {
+      if (engine === 'codex' && !want[state][0]) assert.notStrictEqual(drawn[state].light, drawn[state].dark, `codex, ${state}: its frame wider in a light theme`);
+      else assert.strictEqual(drawn[state].light, drawn[state].dark, `${engine}, ${state}: the same in both themes`);
+    }
   }
-  assert.deepStrictEqual(DOTS, { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } }, 'filled green while a turn runs, a green ring while only background work runs, filled red while it waits for the user');
-  assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'four states, none of them a single agent\'s');
+  /* Each letter, where it is and where a dot moves it, stays inside the widest frame's inner edge; moved, its strokes
+     keep off the dot and its ring, which reach 4.6 from (19.3, 4.7), and the ring stays inside the icon. */
+  for (const [l, d] of Object.entries(LETTERS)) {
+    const pts = letterPoints(d);
+    const inside = (dx, dy) => pts.every(([x, y]) => x + dx - 1.7 >= 3.8 && x + dx + 1.7 <= 20.2 && y + dy - 1.7 >= 3.8 && y + dy + 1.7 <= 20.2);
+    assert.ok(pts.length > 40 && inside(0, 0) && inside(-1.25, 1.2), `${l}: its strokes stay inside the frame`);
+    const near = Math.min(...pts.map(([x, y]) => Math.hypot(x - 1.25 - 19.3, y + 1.2 - 4.7))) - 1.7;
+    assert.ok(near > 4.6, `${l}: moved, its strokes stay out of the dot and its ring (${near.toFixed(2)} from the dot's centre)`);
+  }
+  assert.ok(19.3 + 4.6 < 24 && 4.7 - 4.6 > 0, 'the dot and its ring inside the icon');
+  assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O'], 'a letter for each agent');
+  assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'a tab\'s four states, none of them a single agent\'s');
+  assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');
 });
 
 test("no tab icon draws an agent's official logo", () => {
   const official = fs.readdirSync(LOGOS).map((f) => read(path.join(LOGOS, f)));
   const paths = official.flatMap((svg) => [...svg.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(paths.length >= 4);
-  const tower = Object.values(towerBlocks(ROOT)).map((b) => b.d);
+  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
-    for (const state of TAB_STATES) for (const theme of THEMES) {
+    for (const state of ICON_STATES) for (const theme of THEMES) {
       const svg = drawn[state][theme];
-      assert.deepStrictEqual([...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]), tower, `${engine}, ${state}, ${theme}: only the Tower icon's three blocks`);
+      assert.deepStrictEqual([...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]), [LETTERS[letter[engine]]], `${engine}, ${state}, ${theme}: only its letter`);
       assert.ok(paths.every((d) => !svg.includes(d)), `${engine}, ${state}, ${theme}: no path of a packed official logo`);
-      /* The mask that cuts the blocks round the dot is drawn in black and white; nothing else is. */
-      const drawing = svg.replace(/<defs>[\s\S]*?<\/defs>/, '');
-      assert.doesNotMatch(drawing, /viewBox="0 0 240 300"|<title>|fill="(black|white)"|#D97757|#1F1F1F|#EEEEEE/i, `${engine}, ${state}, ${theme}: no part of an official logo`);
+      assert.doesNotMatch(svg, /viewBox="0 0 240 300"|<title>|fill="(black|white)"|#D97757|#1F1F1F|#EEEEEE/i, `${engine}, ${state}, ${theme}: no part of an official logo`);
     }
   }
 });
@@ -119,8 +165,8 @@ test('the icons are written once into the extension\'s storage, under names that
       const files = tabIcons(ROOT, store, engine);
       const drawn = tabDrawings(ROOT, engine);
       const prefix = engine === 'opencode' ? '' : `${engine}-`;
-      assert.deepStrictEqual(Object.keys(files), TAB_STATES);
-      for (const state of TAB_STATES) for (const theme of THEMES) {
+      assert.deepStrictEqual(Object.keys(files), ICON_STATES);
+      for (const state of ICON_STATES) for (const theme of THEMES) {
         assert.match(path.basename(files[state][theme]), new RegExp(`^${prefix}tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
         assert.strictEqual(path.dirname(files[state][theme]), store, "written into the extension's storage");
         assert.strictEqual(read(files[state][theme]), drawn[state][theme]);
@@ -179,8 +225,8 @@ test("an agent's set is made the first time it is asked for and kept the same af
   try {
     const setOf = tabIconSets({ extensionPath: ROOT, storageDir: store, uri: (f) => ({ fsPath: f }) });
     const claude = setOf('claude');
-    assert.deepStrictEqual(Object.keys(claude), TAB_STATES);
-    assert.deepStrictEqual(Object.keys(setOf('codex')), TAB_STATES, 'every agent has the same four states');
+    assert.deepStrictEqual(Object.keys(claude), ICON_STATES);
+    assert.deepStrictEqual(Object.keys(setOf('codex')), ICON_STATES, 'every agent has the same states');
     assert.match(path.basename(claude.working.dark.fsPath), /^claude-tab-working-dark-/);
     assert.strictEqual(setOf('claude'), claude, 'the same objects, so a tab is not given a new icon for the same state');
     assert.match(path.basename(setOf('codex').waiting.light.fsPath), /^codex-tab-waiting-light-/);
