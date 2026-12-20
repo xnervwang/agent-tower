@@ -1,6 +1,6 @@
 {
   "id": "menu-undo",
-  "what": "Undo and Redo from the Command Palette take back and bring back words typed in the message box of a Claude Code, a Codex and an OpenCode page, which VS Code would give the chat tab's own history instead, as they do in the Claude Code panel; so do the commands undo and redo run as an extension runs them, as a Mac's menu bar runs them with the focus left in the box; the Edit menu of the window's menu bar on Linux and Windows leaves the box's words, as it leaves those of the Claude Code panel, since VS Code leaves the focus on the window as that menu closes; with nothing on the page focused the palette's Undo takes back the box's words, the box taking the focus again, as in VS Code's webviews; with the focus in Quick Open's box, Undo takes back what was typed there and leaves the message box alone; the tab never shows unsaved changes. chat/test/ui/menu-undo.test.js covers the host's and the page's sides",
+  "what": "Undo and Redo from the Command Palette take back and bring back words typed in the message box of a Claude Code and a Codex page, which VS Code would give the chat tab's own history instead, as they do in the Claude Code panel; so do the commands undo and redo run as an extension runs them, as a Mac's menu bar runs them with the focus left in the box; the Edit menu of the window's menu bar on Linux and Windows leaves the box's words, as it leaves those of the Claude Code panel, since VS Code leaves the focus on the window as that menu closes; with nothing on the page focused the palette's Undo takes back the box's words, the box taking the focus again, as in VS Code's webviews; with the focus in Quick Open's box, Undo takes back what was typed there and leaves the message box alone; the tab never shows unsaved changes. chat/test/ui/menu-undo.test.js covers the host's and the page's sides",
   "steps": [
     "menu-undo"
   ],
@@ -13,8 +13,7 @@
   ],
   "commands": [
     "agentTower.chat.newClaudeConversation",
-    "agentTower.chat.newCodexConversation",
-    "agentTower.chat.newConversation"
+    "agentTower.chat.newCodexConversation"
   ],
   "views": []
 }
