@@ -105,10 +105,11 @@ jobs:
         if: always()
         run: node .github/netblock/block.js --remove
 
-      # vsce packs what is in the checkout, so the chat page's bundle that build/pack.sh adds to its package
-      # (build/pack-stage.js) is made into the checkout first.
-      - name: Make the chat page's bundle
-        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd())"
+      # vsce packs what is in the checkout, so the chat page's bundle and the build id that build/pack.sh adds to its
+      # package (build/pack-stage.js) are made into the checkout first. The build id is dated by the tagged commit, not
+      # by the time of the run, so that a rerun makes the same package.
+      - name: Make the chat page's bundle and the build id
+        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd(), { atCommit: true })"
 
       # vsce packs the release, because build/pack.sh leaves the README's relative links as they are. .vscodeignore
       # gives the two the same files.
@@ -119,6 +120,8 @@ jobs:
             --baseContentUrl "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/"
 
       # The files under extension/ are what VS Code installs; the registries keep the rest of the package to themselves.
+      # build-id.json is left out of the comparison: a copy uploaded by hand was packed at another time, from the same
+      # files.
       - name: Compare with the copies the registries already have
         run: |
           [ -f "$RUNNER_TEMP/published.txt" ] || exit 0
@@ -133,7 +136,7 @@ jobs:
             mkdir -p "$dir"
             curl -fsSL --compressed --retry 3 -o "$dir.vsix" "$url"
             unzip -q "$dir.vsix" 'extension/*' -d "$dir"
-            if diff -r "$RUNNER_TEMP/ours/extension" "$dir/extension" > "$dir.diff"; then
+            if diff -r -x build-id.json "$RUNNER_TEMP/ours/extension" "$dir/extension" > "$dir.diff"; then
               echo "$registry's $ver holds the same files as this package; its upload is skipped"
             else
               head -50 "$dir.diff"
