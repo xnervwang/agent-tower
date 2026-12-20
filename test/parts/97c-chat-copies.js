@@ -19,7 +19,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const off = copies.check(root).filter((p) => !/^chat\/(claude|codex)-plugin\//.test(p));
   eq([ours.length > 0, off], [true, []], `the chat's ${ours.length} copies outside the Claude Code and Codex plugins are what node build/copies.js writes`);
   eq(fs.readdirSync(path.join(root, 'chat', 'opencode-plugin', 'skills')).sort(),
-    ours.filter((c) => c.fill && c.path.startsWith('chat/opencode-plugin/skills/')).map((c) => c.path.split('/')[3]).sort(),
+    ours.filter((c) => c.fill && c.path.startsWith('chat/opencode-plugin/skills/')).map((c) => c.path.split('/').slice(-2)[0]).sort(),
     'the OpenCode plugin has no skill the list does not fill');
 
   /* A made-up repository: two shared hooks, an agent's own script and fills, a vendored folder and one plain copy. */

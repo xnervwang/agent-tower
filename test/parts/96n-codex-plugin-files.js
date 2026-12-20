@@ -37,7 +37,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const off = copies.check(root).filter((p) => p.startsWith(`${ROOT}/`));
   eq([listed.filter((c) => !c.fill).length > 0, off.filter((p) => !/\/SKILL\.md:/.test(p))], [true, []],
     'each copy in the Codex plugin is the same as the shared file it is copied from');
-  eq([listed.filter((c) => c.fill).map((c) => [c.path.split('/')[3], c.fill]), off.filter((p) => /\/SKILL\.md:/.test(p))],
+  eq([listed.filter((c) => c.fill).map((c) => [c.path.split('/').slice(-2)[0], c.fill]), off.filter((p) => /\/SKILL\.md:/.test(p))],
     [SKILLS.map((n) => [n, `shared/plugin/codex/${n}-skill.txt`]), []], 'each skill is its shared template filled from shared/plugin/codex');
   {
     const sup = read(`${ROOT}/agent-work-plan/skills/supervisor/SKILL.md`).toString('utf8');

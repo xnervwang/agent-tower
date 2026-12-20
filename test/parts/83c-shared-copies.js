@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 
 /* The folders under chat/ that the package leaves out (.vscodeignore). */
-const UNSHIPPED = new Set(['chat/test', 'chat/codex-skill-fills']);
+const UNSHIPPED = new Set(['chat/test']);
 
 /* Every file under `rel` of `root`, as paths from the root with forward slashes; node_modules and __pycache__ left out. */
 function filesUnder(root, rel, skip = new Set()) {
