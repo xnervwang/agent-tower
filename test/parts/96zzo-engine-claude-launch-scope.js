@@ -18,6 +18,9 @@
  * moment: one whose own window changed back, or that was marked by another window's settings and that window sent
  * nothing since, is kept. A process is never stopped for a start whose program or claude program is not on disk, and
  * the log names the path. Each window's way of starting the program is logged once per change, by the window's name.
+ * Where the host says it knows no window for a conversation (ctx.windowOfConversation gives ''), the machine's values
+ * it reads then say nothing of how that conversation was started, so its process is neither stopped nor marked to go;
+ * with a window known it is judged as before.
  */
 const fs = require('fs');
 const path = require('path');
@@ -64,6 +67,7 @@ function twoWindows({ tmp, root }, name) {
     channels: () => now().chans, claudeSettings: () => now().settings,
     onDidChangeChannels: sub(chanSubs), onDidChangeSettings: sub(setSubs),
     inConversation: (id, fn) => scope.run(s.conv.get(id) || '', fn),
+    windowOfConversation: (id) => (s.conv.get(id) ? s.w[s.conv.get(id)].settings.windowName : ''),
   };
   s.inWindow = (w, fn) => scope.run(w, fn);
   s.configure = (w, change = {}) => {
@@ -234,6 +238,55 @@ async function missingPart(h) {
   }
 }
 
+/* A conversation whose window the host does not know, as one taken over from an earlier host that no window has opened
+   yet, keeps its process when the machine's values differ from how it was started, idle or marked to go; one whose
+   window is known is judged as before. */
+async function unknownWindowPart(h) {
+  const { eq, wait } = h;
+  const s = twoWindows(h, 'unknown');
+  s.start();
+  const UNKNOWN = /its window is not known here/;
+  try {
+    /* Started in alpha's scope, then the host no longer knows its window. */
+    const a = await s.open('A');
+    s.conv.delete(a.id);
+    const pid = a.pid();
+    let mark = s.lines.length;
+    s.configure('B');
+    eq([s.said(STOPPED, mark), s.lines.slice(mark).filter((l) => UNKNOWN.test(l)).length, a.running(), a.pid()], [false, 1, true, pid],
+      'an idle process whose window the host does not know is not stopped when the machine\'s values, now beta\'s, differ from how it was started, and the log says its window is not known');
+    s.configure('B');
+    eq(s.lines.slice(mark).filter((l) => UNKNOWN.test(l)).length, 1, 'that is said once for the same start');
+
+    /* Marked to go while its window was known; then the host no longer knows it, and the machine's values are beta's. */
+    s.conv.set(a.id, 'A');
+    s.configure('A');
+    let asked = null;
+    a.on((ev) => { if (ev.type === 'question') asked = ev; });
+    const turn = a.send('ask');
+    await until(wait, () => !!asked);
+    mark = s.lines.length;
+    s.configure('A', { chans: withVar(s.first.A.chans, 'MARK', '1') });
+    const marked = s.said(DEFERRED, mark);
+    s.conv.delete(a.id);
+    s.configure('B');
+    a.respondQuestion(asked.requestId, { action: 'accept', content: { q0: 'Blue' } });
+    await Promise.race([turn, wait(10000)]);
+    const kept = /kept: its window is not known here/;
+    await until(wait, () => s.said(kept, mark) || s.said(STOPPED, mark));
+    eq([marked, s.said(kept, mark), s.said(STOPPED, mark), a.running(), a.pid()], [true, true, false, true, pid],
+      'a process marked to go while its window was known is kept once idle when the host no longer knows its window, and the log says so');
+
+    /* Its window known again: a change of that window's own start stops the idle process, as before. */
+    s.conv.set(a.id, 'A');
+    mark = s.lines.length;
+    s.configure('A', { chans: withVar(s.first.A.chans, 'MARK', '2') });
+    eq([s.said(STOPPED, mark), s.said(UNKNOWN, mark)], [true, false], 'with its window known, a change of that window\'s start stops the idle process as before');
+  } finally {
+    await s.engine.dispose();
+  }
+}
+
 /* Each window's way of starting the program is logged by its name, once for each change. */
 async function windowLogPart(h) {
   const { eq } = h;
@@ -264,5 +317,6 @@ module.exports = async (h) => {
   await changedBackPart(h);
   await markedByOtherPart(h);
   await missingPart(h);
+  await unknownWindowPart(h);
   await windowLogPart(h);
 };

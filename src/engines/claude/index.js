@@ -551,8 +551,10 @@ function createEngine(ctx = {}) {
       ctx: { ...ctx, env: atStart(ctx.env || env, (e) => extras.envOf(pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd)))),
         channels: () => channels().map(extras.channelOf),
         /* The conversation judges its process by its own window's settings when it looks again on its own
-           (conversation.js relaunchGo). */
-        inConversation: (id, fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn()) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
+           (conversation.js relaunchGo), and keeps it where the host knows no window for it (windowOfConversation
+           gives ''); null stands for a host without the function. */
+        inConversation: (id, fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn()),
+        windowOfConversation: (id) => (typeof ctx.windowOfConversation === 'function' ? ctx.windowOfConversation(id) : null) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
       ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       /* The channel it runs on is kept with it, for the next time it opens (keptChannel). */
