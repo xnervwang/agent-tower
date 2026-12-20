@@ -1,0 +1,100 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Step scheduled-approve of test/vscode/chat/run.js: tasks a model asked for wait in the Scheduled tasks view for the
+ * user's approval, in a window of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on. The window
+ * test's agents play recorded turns and call no tools, so the step puts two such tasks in the host's files as a model's
+ * request leaves them (made by the model of a conversation of the window, pending, at revision 1), and has the view read
+ * the list again.
+ *
+ * - Each waits for approval: Approve… and Reject under it, Run now and Pause greyed out.
+ * - Approve… shows a modal dialog with the whole of the task (its conversation, its times and zone, when it ends, who
+ *   asked for it, its revision and its prompt); approved, the task is active, with its next run and its buttons live,
+ *   and the host keeps the approval of that revision.
+ * - Reject asks too; rejected, the task is cancelled and its buttons to decide go.
+ */
+const crypto = require('crypto');
+const path = require('path');
+const { windowFor, storeOf, kit, SIDEBAR, ROOT } = require('./scheduled-kit');
+
+const NAME = 'scheduled-approve';
+const PROMPT = 'Look at the open pull requests.\nSay which wait for a review.';
+
+/* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
+async function run(t) {
+  const T = { ...t, name: NAME };
+  const { check, shot, until } = T;
+  const prof = windowFor(T, 'sched-approve');
+  const store = storeOf(prof.base);
+  let w = null;
+  const ids = [];
+  try {
+    w = await prof.start();
+    const k = kit(w, T, prof);
+    const c = await k.conversation();
+    if (!c) return;
+    const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
+    const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
+    const real = require('fs').realpathSync(cwd);
+    const at = Date.now();
+    const asked = (name) => {
+      const id = crypto.randomBytes(6).toString('hex');
+      ids.push(id);
+      store.put({ id, revision: 1, name, machine: machineId(), machineLabel: machineLabel(),
+        target: { kind: 'conversation', key: `opencode:${c.id}`, engine: 'opencode', sessionId: c.id, cwd, title: 'Pull requests' }, prompt: PROMPT,
+        schedule: { type: 'cron', cron: '3 9 1 1 *' }, tz: 'UTC', catchUp: true, expiresAt: at + 7 * 86400e3, whenClosed: false, permission: { recorded: '' },
+        maxRunMinutes: 120, createdBy: { kind: 'model', key: `opencode:${c.id}` }, approval: { state: 'pending', revision: 1, at: 0 },
+        trust: { trusted: false, realPath: real, at }, createdAt: at, updatedAt: at });
+      return id;
+    };
+    const yes = asked('Review watch');
+    const no = asked('Nightly sweep');
+    const f = await k.again();
+    const listed = f ? await k.until(f, (r) => !!k.row(r, yes) && !!k.row(r, no), 45000) : null;
+    if (!check(!!listed, `${NAME}: the view lists both tasks the conversation's model asked for`, listed || (f && await k.read(f)))) return;
+
+    // A1. Each waits for approval.
+    const waiting = (x) => !!x && x.status === 'Waiting for your approval' && x.decide.map((b) => b.text).join() === 'Approve…,Reject'
+      && x.acts.find((b) => b.act === 'run').disabled && x.acts.find((b) => b.act === 'pause').disabled && !x.next;
+    check(waiting(k.row(listed, yes)) && waiting(k.row(listed, no)), `${NAME}: each waits for approval, with Approve… and Reject, Run now and Pause greyed out`,
+      [k.row(listed, yes), k.row(listed, no)]);
+    await k.away();
+    const rough = await k.look(f);
+    check(rough.length === 0, `${NAME}: nothing of the two rows is cut off, overlaps or reaches past its edge`, rough);
+    await shot('scheduled-approve-00-pending', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
+      expect: 'The side bar\'s SCHEDULED TASKS view: under "ws" (this window) the tasks "Nightly sweep" and "Review watch", each with its conversation, "Waiting for your '
+        + 'approval" in yellow, and on the line under it Approve… (filled) and Reject side by side. Nothing cut off or overlapping.' });
+
+    // A2. Approve.
+    await k.act(f, yes, 'approve');
+    const shown = await until(() => k.dialog(), 10000);
+    const detail = shown ? shown.detail : '';
+    check(!!shown && shown.message === 'Approve the scheduled task "Review watch"?' && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
+      && detail.includes('Asked for by: the model of the conversation it sends to') && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
+    `${NAME}: Approve… shows the whole task in a modal dialog: its times and zone, when it ends, who asked for it, its revision and its prompt`, shown);
+    if (shown) await k.pressDialog('Approve');
+    const approved = await k.until(f, (r) => { const x = k.row(r, yes); return !!x && !x.status && !x.decide.length && !!x.next && x.acts.every((b) => !b.disabled); }, 30000);
+    const kept = store.task(yes) || {};
+    check(!!approved && kept.approval && kept.approval.state === 'approved' && kept.approval.revision === 1 && (store.state(yes) || {}).status === 'active',
+      `${NAME}: approved, it is active, with its next run and its buttons live, and the host keeps the approval of revision 1`, { row: approved && k.row(approved, yes), task: kept.approval });
+
+    // A3. Reject.
+    await k.act(f, no, 'reject');
+    const sure = await until(() => k.dialog(), 10000);
+    check(!!sure && sure.message === 'Reject the scheduled task "Nightly sweep"?' && sure.buttons.includes('Reject'), `${NAME}: Reject asks first`, sure);
+    if (sure) await k.pressDialog('Reject');
+    const rejected = await k.until(f, (r) => { const x = k.row(r, no); return !!x && x.status === 'Cancelled' && !x.decide.length; }, 30000);
+    check(!!rejected && (store.task(no) || { approval: {} }).approval.state === 'rejected' && (store.state(no) || {}).status === 'cancelled',
+      `${NAME}: rejected, it is cancelled and its buttons to decide go`, rejected ? k.row(rejected, no) : { task: store.task(no), state: store.state(no) });
+    await c.close();
+  } finally {
+    for (const id of ids) store.drop(id);
+    if (w) await w.close().catch(() => {});
+    prof.logs();
+  }
+}
+
+module.exports = { run };
