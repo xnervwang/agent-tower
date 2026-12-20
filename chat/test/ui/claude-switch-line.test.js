@@ -107,7 +107,7 @@ test('no rule gives the switch line a pointer, a fill under it or a menu row\'s 
       assert.equal(name, 'switch-line.css', `only switch-line.css styles the switch line (${name}: ${sel})`);
       /* On Claude Code and OpenCode pages the words are a button that opens them (claude-switch-open.test.js checks
          it), and under the pointer they light to the chat's ink, as in the panel's new look. */
-      if (sel === 'body:not([data-agent="Codex"]) .switch-label.openable' || sel === 'body:not([data-agent="Codex"]) .switch-label.openable:hover') continue;
+      if (sel === 'body[data-look="panel"] .switch-label.openable' || sel === 'body[data-look="panel"] .switch-label.openable:hover') continue;
       assert.doesNotMatch(body, /\bcursor\s*:/, `${sel} sets no pointer`);
       assert.doesNotMatch(sel, /:hover|:focus/, `${sel} changes nothing under the pointer or the keys`);
     }

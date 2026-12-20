@@ -65,8 +65,8 @@ const SHEETS = [['webview default', WEBVIEW_DEFAULT],
 const RULES = SHEETS.flatMap(([sheet, text]) => rulesOf(text).map((r) => ({ ...r, sheet })));
 
 /* The two rules this change adds, which the checks that a Claude Code and an OpenCode page keep their inks leave out. */
-const EFFORT_RULE = 'body[data-agent="Codex"] #tools .model-pill #model .model-effort';
-const CODE_RULE = 'body[data-agent="Codex"] .msg.user .bubble code';
+const EFFORT_RULE = 'body[data-look="codex"] #tools .model-pill #model .model-effort';
+const CODE_RULE = 'body[data-look="codex"] .msg.user .bubble code';
 
 /* ---- matching a selector ---- */
 
@@ -246,7 +246,7 @@ const AGENTS = ['Codex', 'Claude Code', 'OpenCode'];
 function top(agent, theme, place) {
   const html = node('html', { attrs: { 'data-place': place } });
   const classes = [theme, ...(agent === 'Codex' ? ['cx-chrome', 'cx-tl'] : [])];
-  const attrs = { 'data-agent': agent, 'data-cwd': '/w', 'data-conversation': 'c1', 'data-status': 'idle', 'data-vscode-theme-kind': theme,
+  const attrs = { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel', 'data-cwd': '/w', 'data-conversation': 'c1', 'data-status': 'idle', 'data-vscode-theme-kind': theme,
     ...(agent === 'Codex' ? { 'data-cx-place': place } : {}) };
   return [html, node('body', { classes, attrs })];
 }
@@ -334,13 +334,13 @@ test('a Claude Code and an OpenCode page keep their effort and their code in you
       }
     }
     const e = effortChain(agent, 'vscode-dark', 'tab');
-    assert.equal(winner('color', e, last(e), RULES).rule.selector, 'body:not([data-agent="Codex"]) #tools .model-pill #model .model-effort', `${agent}: claude-model-pill.css still colours the effort`);
+    assert.equal(winner('color', e, last(e), RULES).rule.selector, 'body[data-look="panel"] #tools .model-pill #model .model-effort', `${agent}: claude-model-pill.css still colours the effort`);
   }
 });
 
 test('the two rules name a Codex page outside any :not(), so no other page has them', () => {
   for (const s of [EFFORT_RULE, CODE_RULE]) {
-    assert.match(s, /^body\[data-agent="Codex"\] /);
+    assert.match(s, /^body\[data-look="codex"\] /);
     assert.ok(!/[+~]/.test(s), 'no sibling combinator');
   }
 });

@@ -111,7 +111,7 @@ test('the row\'s words hold the pattern in a span of its own and the rest after 
 });
 
 test('the page marks each call\'s row with its tool and splits a search\'s words, on a Claude Code or OpenCode page only', () => {
-  assert.match(PAGE, /const SR = AGENT !== 'Codex' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;/);
+  assert.match(PAGE, /const SR = LOOK === 'panel' && window\.ClaudeSearchRow \? window\.ClaudeSearchRow : null;/);
   assert.match(PAGE, /if \(SR\) entry\.el\.dataset\.tool = String\(item\.name \|\| ''\);/);
   assert.match(PAGE, /const search = !!SR && SR\.isSearch\(item\.name\);/);
   assert.match(PAGE, /const parts = where && !search && said\.startsWith\(where\) \? \{ \.\.\.P\.pathParts\(where\), rest: said\.slice\(where\.length\) \} : null;/,
@@ -134,7 +134,7 @@ function rules(css) {
   return out;
 }
 const RULES = rules(SHEET);
-const ROW = 'body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary';
+const ROW = 'body[data-look="panel"] .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary';
 const rule = (sel) => { const r = RULES.find((x) => x.sel === sel); assert.ok(r, `a rule for ${sel}`); return r; };
 
 test("a search's words are in the text's weight and the quiet ink, and its pattern in 500, the editor's font at .9 and the text's colour", () => {
@@ -147,7 +147,7 @@ test("a search's words are in the text's weight and the quiet ink, and its patte
 });
 
 test("the search's rules come after the rules for every call's words, whose weight and colour they take over at the same weight of selector", () => {
-  const words = rule('body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary');
-  const ink = rule('body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link)');
+  const words = rule('body[data-look="panel"] .tool:not(.other) > .tool-head .tool-summary');
+  const ink = rule('body[data-look="panel"] .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link)');
   assert.ok(rule(ROW).at > words.at && rule(`${ROW}:not(.file-link):not(.plan-link)`).at > ink.at);
 });

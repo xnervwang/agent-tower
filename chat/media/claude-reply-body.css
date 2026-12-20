@@ -8,7 +8,7 @@
 
 /* A link to a web page ends in the panel's arrow-out-of-box icon (its [data-outward] mark), as wide as its small icon,
    in the link's colour; the word joiner keeps it on the line of that word. */
-body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+body[data-look="panel"] .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
   --outward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.375 10L11.375 10.175C11.375 11.295 11.375 11.855 11.157 12.283C10.965 12.659 10.659 12.965 10.283 13.157C9.855 13.375 9.295 13.375 8.175 13.375L5.825 13.375C4.705 13.375 4.145 13.375 3.717 13.157C3.341 12.965 3.035 12.659 2.843 12.283C2.625 11.855 2.625 11.295 2.625 10.175L2.625 7.825C2.625 6.705 2.625 6.145 2.843 5.717C3.035 5.341 3.341 5.035 3.717 4.843C4.145 4.625 4.705 4.625 5.825 4.625L6 4.625'/%3E%3Cpath d='M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625'/%3E%3C/svg%3E");
   --outward-size: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
   content: "\2060" / "";
@@ -26,43 +26,43 @@ body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i
 /* Inline code keeps its spaces, so that where it wraps after a space its fill continues under that space, as the
    panel's paragraphs keep theirs. In a high contrast theme it has the theme's preformatted text colours, a grey of 15%
    under it where the theme has none; in a link it keeps the link's colour. */
-body:not([data-agent="Codex"]) .md :not(pre) > code {
+body[data-look="panel"] .md :not(pre) > code {
   white-space: pre-wrap;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .md :not(pre, a) > code {
+body.vscode-high-contrast[data-look="panel"] .md :not(pre, a) > code {
   color: var(--vscode-textPreformat-foreground, var(--cc-primary, currentColor));
   background: var(--vscode-textPreformat-background, #7f7f7f26);
 }
 
 /* Plain text in a code block (not highlighted as any language) is in the panel's text colour, not the reply's reading
    ink. */
-body:not([data-agent="Codex"]) .md pre {
+body[data-look="panel"] .md pre {
   color: var(--cc-primary, inherit);
 }
 
 /* A table that scrolls sideways has the panel's thin scroll bar: 4px of its 8px drawn, with round ends, 6px in from
    each side of the box; and each side with more of the table beyond it fades out over 36px. */
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll {
+body[data-look="panel"] .md .md-table > .table-scroll {
   scrollbar-color: auto;
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar {
+body[data-look="panel"] .md .md-table > .table-scroll::-webkit-scrollbar {
   height: 8px;
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar-track {
+body[data-look="panel"] .md .md-table > .table-scroll::-webkit-scrollbar-track {
   margin-inline: 6px;
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar-thumb {
+body[data-look="panel"] .md .md-table > .table-scroll::-webkit-scrollbar-thumb {
   background-clip: padding-box;
   border: 2px solid transparent;
   border-radius: 4px;
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-right {
+body[data-look="panel"] .md .md-table > .table-scroll.more-right {
   mask-image: linear-gradient(to left, transparent, #000 36px);
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-left {
+body[data-look="panel"] .md .md-table > .table-scroll.more-left {
   mask-image: linear-gradient(to right, transparent, #000 36px);
 }
-body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-left.more-right {
+body[data-look="panel"] .md .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to left, transparent, #000 36px calc(100% - 36px), transparent);
 }
 
@@ -74,10 +74,10 @@ body[data-agent="Claude Code"] .msg.reply.tl > .md > p:first-child {
 
 /* Under the pointer Copy and Bookmark have the panel's hover fill; in a high contrast theme, which has none, a dashed
    frame 1px in in the theme's focus colour, unless the keyboard's focus ring is on them. */
-body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:hover {
+body[data-look="panel"] .msg.reply > .reply-acts > .reply-act:hover {
   background: var(--at-fill-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] .msg.reply > .reply-acts > .reply-act:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
@@ -85,11 +85,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
    6px before them, 46px from the row's right end. Naming the class twice gives these rules the specificity of
    claude-reply-room.css's rules for a reply's row, which this sheet comes after, without matching their mark. */
 @media (max-width: 380px) {
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl {
+  body[data-look="panel"] .msg.reply.tl.tl {
     --meta-end: 46px;
   }
-  body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act,
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts > .reply-act {
+  body[data-look="panel"] .msg.reply > .reply-acts > .reply-act,
+  body[data-look="panel"] .msg.reply.tl.tl > .reply-acts > .reply-act {
     width: 20px;
   }
 }

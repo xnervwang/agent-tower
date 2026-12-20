@@ -28,7 +28,7 @@ const CHAT = rulesOf(read('chat.css'));
 const DIFF = rulesOf(read('claude-diff-colors.css'));
 const PAGE = read('chat.js');
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const STATE = `${PG} .tool-head > .tool-state`;
 const OPENS = ':is(.fetched-open, [data-opens])';
 const LINK_POINTED = `${PG} .tool-head > .tool-state${OPENS}:hover`;

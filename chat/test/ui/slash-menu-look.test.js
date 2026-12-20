@@ -44,29 +44,29 @@ function px(value) {
 /* ---------- sizes ---------- */
 
 test("on a Claude Code or OpenCode page a section's name is 12px at weight 500, as the panel's new look draws it", () => {
-  const head = ruleOf('body:not([data-agent="Codex"]) #menu .model-group-label.panel-section');
+  const head = ruleOf('body[data-look="panel"] #menu .model-group-label.panel-section');
   assert.equal(px(head['font-size']), 12);
   assert.equal(head['font-weight'], '500');
-  const contrast = ruleOf('body.vscode-high-contrast:not([data-agent="Codex"]) #menu .model-group-label.panel-section');
+  const contrast = ruleOf('body.vscode-high-contrast[data-look="panel"] #menu .model-group-label.panel-section');
   assert.equal(contrast['font-weight'], '600', 'heavier in a high contrast theme, as the panel draws it there');
   assert.match(CSS, /\n\.model-group-label \{[^}]*font-size: 0\.85em;/, 'the other lists keep their headings as they were');
 });
 
 test("on a Claude Code or OpenCode page the words beside a row's name are 11.05px and Switch model's model 12px", () => {
-  assert.equal(px(ruleOf('body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc')['font-size']), 11.05);
-  assert.equal(px(ruleOf('body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail')['font-size']), 12);
+  assert.equal(px(ruleOf('body[data-look="panel"] #menu .menu-item.slash.panel .menu-desc')['font-size']), 11.05);
+  assert.equal(px(ruleOf('body[data-look="panel"] #menu .menu-item.slash.panel .menu-trail')['font-size']), 12);
   /* The panel's rows are the ones renderMenu draws through panelRow, a note with .menu-desc and a model with .menu-trail. */
   assert.match(PAGE, /row\.append\(matchName\('', it\.label, q\), it\.trail \? el\('span', 'menu-trail', it\.trail\) : matchDesc\(it\.label, it\.note \|\| '', q\)\);/);
   assert.match(PAGE, /const row = el\('div', `menu-item slash panel\$\{it\.page \? ' page' : ''\}/);
 });
 
 test("on a Codex page a section's name is 12px at weight 500 and a row's words 11.05px, as on the other pages", () => {
-  const head = ruleOf('body[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section');
+  const head = ruleOf('body[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section');
   assert.equal(px(head['font-size']), 12);
   assert.equal(head['font-weight'], '500');
-  assert.equal(ruleOf('body.vscode-high-contrast[data-agent="Codex"] #menu[data-kind="slash"] .model-group-label.panel-section')['font-weight'], '600',
+  assert.equal(ruleOf('body.vscode-high-contrast[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section')['font-weight'], '600',
     'heavier in a high contrast theme, as on the other pages');
-  assert.equal(px(ruleOf('body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc')['font-size']), 11.05);
+  assert.equal(px(ruleOf('body[data-look="codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc')['font-size']), 11.05);
 });
 
 /* ---------- scrolling ---------- */
@@ -95,12 +95,12 @@ function stage(rows, kind = 'slash', agent = 'Claude Code') {
     head.getBoundingClientRect = at(it.y - 24, 24);
     return [head, row];
   };
-  const names = ['menu', 'CX', 'CH', 'C', 'AGENT', 'NEW_LOOK', 'el', 'icon', 'reviewState', 'menuEl', 'fileTimer', 'panelRow', 'matchName', 'matchDesc', 'VR', 'programVersion', 'slashAsked', 'api'];
+  const names = ['menu', 'CX', 'CH', 'C', 'AGENT', 'LOOK', 'NEW_LOOK', 'el', 'icon', 'reviewState', 'menuEl', 'fileTimer', 'panelRow', 'matchName', 'matchDesc', 'VR', 'programVersion', 'slashAsked', 'api'];
   const close = PAGE.slice(PAGE.indexOf('  function closeMenu() {'), PAGE.indexOf('  /* The slash commands this page runs itself.'));
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
   assert.ok(close.length > 0 && render.length > 0, 'the page has closeMenu and renderMenu');
   const page = new Function(...names, `${close}\n${render}\nreturn { closeMenu, renderMenu, set: (m) => { menu = m; } };`)(
-    null, null, null, {}, agent, agent !== 'Codex', el, el, {}, menuEl, 0, draw, () => el('span'), () => el('span'), null, '', false, { postMessage: () => {} });
+    null, null, null, {}, agent, agent === 'Codex' ? 'codex' : 'panel', agent !== 'Codex', el, el, {}, menuEl, 0, draw, () => el('span'), () => el('span'), null, '', false, { postMessage: () => {} });
   const items = rows.map((r) => ({ ...r, panel: true, name: `r${r.y}` }));
   return {
     menuEl,
@@ -207,11 +207,11 @@ test('a list of another kind opened anew starts at its top too, and a Codex page
 });
 
 test("on a Claude Code or OpenCode page Switch model's model is cut to the row and the / list never scrolls sideways", () => {
-  const trail = ruleOf('body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail');
+  const trail = ruleOf('body[data-look="panel"] #menu .menu-item.slash.panel .menu-trail');
   assert.equal(trail.flex, '0 1 auto', 'the model gives way to the row rather than widening the list');
   assert.equal(trail['min-width'], '0');
   assert.equal(trail.overflow, 'hidden');
   assert.equal(trail['white-space'], 'nowrap');
   assert.equal(trail['text-overflow'], 'ellipsis');
-  assert.equal(ruleOf('body:not([data-agent="Codex"]) #menu[data-kind="slash"]')['overflow-x'], 'hidden', 'no sideways scroll bar under the list');
+  assert.equal(ruleOf('body[data-look="panel"] #menu[data-kind="slash"]')['overflow-x'], 'hidden', 'no sideways scroll bar under the list');
 });

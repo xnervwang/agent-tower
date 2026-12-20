@@ -208,7 +208,7 @@ function pageOf({ place, theme, agent }) {
   const el = (tag, classes, attrs, states = ['focus-within']) => ({ tag, classes, attrs, states, children: [], parent: null, style: {}, seen: new Map() });
   const chain = [
     el('html', [], { 'data-place': place, lang: 'en' }),
-    el('body', t.classes, { 'data-agent': agent }),
+    el('body', t.classes, { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' }),
     el('div', ['cl-cover'], {}),
     el('div', ['cl-dialog-box', 'cl-slash-box'], { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Slash commands', tabindex: '-1' }),
     el('input', ['cl-search'], { type: 'text', placeholder: 'Filter commands…', spellcheck: 'false', 'aria-label': 'Filter commands' }, ['focus', 'focus-visible', 'focus-within', 'placeholder-shown', 'enabled']),

@@ -18,7 +18,7 @@ const { rulesOf, of } = require('./css-rules');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
 const ROW = rulesOf(fs.readFileSync(path.join(MEDIA, 'tool-file-row.css'), 'utf8'));
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const RUN = '.tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
 const NO_FOLDER = '.tool-head:not(:has(> .tool-dir:not([hidden])))';
 

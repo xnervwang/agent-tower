@@ -92,7 +92,7 @@ test('while the log holds the card, the bar\'s strip is clear over it, and the g
   assert.ok(compare(specificity(HC), specificity(CARD)) > 0);
   const LOOK = rulesOf(read('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="panel"]')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
   assert.ok(compare(specificity(CARD), specificity('body[data-agent] .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
   assert.ok(at('claude-card-gap.css') > at('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['border-radius'], '12px');

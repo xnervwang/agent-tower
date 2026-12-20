@@ -10,7 +10,7 @@
  * Contrast Light. Each track's colour, once its change of colour has finished, is compared with the fill worked out in
  * the page apart from the page's CSS, a channel off by one at most:
  *
- *   dark, light      the page's fill, the deeper orange of Agent Tower's icon, #c35422
+ *   dark, light      the page's fill, the deeper orange of Agent Tower's icon (palette.css)
  *   high contrast    the theme's colour for an active option
  *   Ultracode's      the theme's purple chart colour
  *
@@ -21,6 +21,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const palette = require('../../../../chat/test/ui/palette');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id and the class VS Code puts on the page's body for it. */
@@ -29,8 +30,8 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['
 /* The fill of a switch that is on: chat.css --at-page-fill in a dark or a light theme, the theme's colour for an
    active option in a high contrast one. */
 const FILL = Object.freeze({
-  dark: '#c35422',
-  light: '#c35422',
+  dark: palette.page('Claude Code', 'dark').fill,
+  light: palette.page('Claude Code', 'light').fill,
   hc: 'var(--vscode-inputOption-activeBorder)',
   'hc-light': 'var(--vscode-inputOption-activeBorder)',
 });

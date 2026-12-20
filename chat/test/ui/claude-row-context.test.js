@@ -169,7 +169,7 @@ test('each stretch between unchanged lines left out is coloured by itself, as th
 });
 
 test('the page thins the change of a call\'s row on a Claude Code or OpenCode page, and loads the file before chat.js', () => {
-  assert.match(PAGE, /const RX = AGENT !== 'Codex' && window\.ClaudeRowContext \? window\.ClaudeRowContext : null;/);
+  assert.match(PAGE, /const RX = LOOK === 'panel' && window\.ClaudeRowContext \? window\.ClaudeRowContext : null;/);
   assert.match(PAGE, /const change = RX \? RX\.rowContext\(item\.change \|\| null\) : item\.change \|\| null;/, 'the row takes the thinned change');
   assert.equal((PAGE.match(/RX\.rowContext\(/g) || []).length, 1, 'and nothing else: the request card keeps its own lines');
   assert.ok(at('claude-request-card.js') > 0 && at('claude-request-card.js') < at('claude-row-context.js') && at('claude-row-context.js') < at('chat.js'),

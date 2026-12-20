@@ -173,10 +173,10 @@ function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', stew
 
 const prefixOf = (engine) => (!engine || engine === 'opencode' ? '' : `${engine}-`);
 
-/* { light, dark } paths of the packed files of `engine`'s logo (LOGO_FILES), or null for an engine with none or a file
-   that is not there. */
+/* { light, dark } paths of the packed files of `engine`'s logo (LOGO_FILES), or null for an engine with none, for '', or
+   for a file that is not there; OpenCode's, the chat pages' own source's, when no engine is given. */
 function logoFiles(extensionPath, engine = 'opencode') {
-  const names = LOGO_FILES[engine || 'opencode'];
+  const names = LOGO_FILES[engine];
   if (!names) return null;
   const files = Object.fromEntries(THEMES.map((theme) => [theme, path.join(extensionPath, 'images', ...names[theme].split('/'))]));
   return Object.values(files).every((f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) ? files : null;

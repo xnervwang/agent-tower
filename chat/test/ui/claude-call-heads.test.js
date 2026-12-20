@@ -207,7 +207,7 @@ test('the editor\'s problems name the file they are asked for apart from "get di
 });
 
 test('chat.js gives an MCP call\'s row the tool\'s words alone and writes what it works on, the problems\' file too, after them', () => {
-  assert.match(PAGE, /const HD = AGENT !== 'Codex' && window\.ClaudeCallHeads \? window\.ClaudeCallHeads : null;/);
+  assert.match(PAGE, /const HD = LOOK === 'panel' && window\.ClaudeCallHeads \? window\.ClaudeCallHeads : null;/);
   assert.match(PAGE, /return head \? \{ \.\.\.head, \.\.\.\(HD \? \{ summary: head\.tool \} : \{\}\), mcp: true \} : null;/);
   assert.match(PAGE, /if \(HD && \(mcp \|\| \(problems && !asking\)\)\) \{\n\s*const on = inFolder\(\(mcp \? own\.about : problems\.head\.about\) \|\| ''\);\n\s*HD\.about\(entry\.summary, FR && AGENT === 'Claude Code' \? FR\.escaped\(on\) : on, document\);\n\s*HD\.together\(entry\.summary, entry\.summary\.textContent\);/);
   assert.match(PAGE, /if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);/);
@@ -264,10 +264,10 @@ test('the page loads the sheet after the ones whose rules it replaces and the sc
 
 test("a failed command's row keeps Copy command, the arrow and the exit code apart", () => {
   const scoped = HEADS.slice(HEADS.indexOf('@supports (anchor-scope: all) {'));
-  assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
+  assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body\[data-look="panel"\] \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
     'Copy command is placed by the exit code, which comes after the arrow in the row\'s markup');
   assert.ok(PAGE.indexOf("el('span', 'chev'), entry.exit,") > 0, 'the exit code after the arrow, so that the row\'s last part carries the --row-end anchor');
-  const shut = 'body:not([data-agent="Codex"]) .tool.cc-shell.shut-row:not(.open) > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden])))';
+  const shut = 'body[data-look="panel"] .tool.cc-shell.shut-row:not(.open) > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden])))';
   const rule = (sel) => { const i = HEADS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return HEADS.slice(i, HEADS.indexOf('}', i)); };
   assert.match(rule(shut), /grid-template-columns: minmax\(0, 1fr\) auto auto;/, 'folded, a column for the arrow after the exit code');
   assert.match(rule(`${shut} > .chev`), /grid-area: 1 \/ 3;/);

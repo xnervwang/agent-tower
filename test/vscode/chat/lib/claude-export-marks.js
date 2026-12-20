@@ -28,6 +28,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -40,7 +41,7 @@ const SUCCESS = Object.freeze({ 'vscode-dark': '#5fb983', 'vscode-light': '#2b94
 
 /* In the page: the colours and size the panel's formulas give for theme class `kind`, worked out from the theme's own
    colours, each [r, g, b, a], and `success` the green for it. */
-function expected({ kind, success }) {
+function expected({ kind, success, deep }) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -55,7 +56,7 @@ function expected({ kind, success }) {
   const hover = kind === 'vscode-high-contrast'
     ? ink('color-mix(in srgb, oklab(from var(--vscode-editor-background) min(l, .2) a b / 1) 14%, oklab(from var(--vscode-foreground) max(l, .9) a b / 1))')
     : kind === 'vscode-high-contrast-light' ? ink('color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background))')
-      : ink('color-mix(in srgb, #c35422 88%, black)');
+      : ink(`color-mix(in srgb, ${deep} 88%, black)`);
   probe.style.width = 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)';
   const icon = probe.getBoundingClientRect().width;
   const green = ink(success);
@@ -140,7 +141,7 @@ async function run(t) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x) && (x.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
       await pointerAway(page, f, until);
-      const exp = await f.evaluate(expected, { kind, success: SUCCESS[kind] });
+      const exp = await f.evaluate(expected, { kind, success: SUCCESS[kind], deep: palette.colour('claude-code', 'deep') });
       const menu = await k.menuFor(f, '/', (x) => x.open && x.sections.some((s) => s.rows.some((r) => r.name === 'Export session')), 10000);
       if (!check(!!menu, `the command menu lists Export session (${name})`, menu)) continue;
       await f.locator('#menu .menu-item', { hasText: 'Export session' }).first().click({ timeout: 5000 });

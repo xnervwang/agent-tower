@@ -111,7 +111,7 @@ test('a turn\'s changes are a card of its files, their counts and View changes',
   assert.equal(O.otherStyle({ otherKind: 'turn/diff/updated' }), 'row', 'a diff that names no files stays a row');
   assert.match(PAGE, /if \(style === 'changes'\) \{ createChanges\(entry\); return; \}/);
   assert.match(PAGE, /if \(entry\.changes\) \{ fillChanges\(entry, item\); return; \}/);
-  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*if \(AGENT === 'Codex'[^\n]*\n\s*else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens the turn\'s diff on Codex\'s page, else the file');
+  assert.match(PAGE, /const changed = target\.closest\('button\.changes-file'\);\n\s*if \(changed && changed\.dataset\.path\) \{\n\s*if \(LOOK === 'codex'[^\n]*\n\s*else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/, 'a file\'s row opens the turn\'s diff on Codex\'s page, else the file');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);/, 'the diff shows on View changes');
   assert.match(CSS, /\.changes-box \{[^}]*border-radius: 8px;/);
   assert.match(CSS, /\.changes-icon \{[^}]*border-radius: 6px;/);
@@ -139,8 +139,8 @@ test('once its turn has ended, a turn\'s change card goes in the turn\'s last re
   assert.equal(P.changesSpot([{ id: 'i3', kind: 'other', turn: 't1' }], card, new Set(['t1'])), null, 'nothing to go after');
   assert.match(PAGE, /placeFigures\(entry, item\);\n\s*endedTurns\.add\(item\.turn\);\n\s*placeChanges\(\);/, 'when the turn\'s figures come');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);\n\s*placeChanges\(\);/, 'and when the card is drawn after its turn ended, as on reopening');
-  assert.match(PAGE, /if \(!host \|\| !host\.el \|\| !host\.el\.parentNode\) continue;\n\s*if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = !META_OVER && host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,
-    'in the reply, after its words: before the actions, its time line being over the words (META_OVER)');
+  assert.match(PAGE, /if \(!host \|\| !host\.el \|\| !host\.el\.parentNode\) continue;\n\s*if \(LOOK === 'codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== acts\) host\.el\.insertBefore\(c\.el, acts\);/,
+    'in the reply, after its words: before the actions, its time line being over the words on every page');
   assert.match(PAGE, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the row when it is not a reply');
 });
 
@@ -155,6 +155,6 @@ test('a turn\'s change card lists three files, each its folder then its name, 36
     'src/a/ first, then x.js');
   assert.match(CSS, /\.changes-file \{[^}]*line-height: 36px;/);
   assert.match(PAGE, /entry\.filesWhole \? 'Collapse files' : `Show \$\{c\.more\} more file\$\{c\.more === 1 \? '' : 's'\}`\),\n\s+icon\(entry\.filesWhole \? 'chevron-up' : 'chevron-down'\)\);/, 'Collapse files once open, each with its chevron');
-  assert.match(PAGE, /if \(AGENT === 'Codex' && changed\.dataset\.item && !e\.ctrlKey && !e\.metaKey\) api\.postMessage\(\{ type: 'openChanges', itemId: changed\.dataset\.item \}\);\n\s+else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex' && changed\.dataset\.item && !e\.ctrlKey && !e\.metaKey\) api\.postMessage\(\{ type: 'openChanges', itemId: changed\.dataset\.item \}\);\n\s+else api\.postMessage\(\{ type: 'openFile', path: changed\.dataset\.path, line: 0, col: 0 \}\);/,
     'a click opens the turn\'s diff, Ctrl or Cmd the file');
 });

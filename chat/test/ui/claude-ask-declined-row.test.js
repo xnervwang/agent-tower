@@ -38,43 +38,43 @@ test('its title folds its box as an answered one does', () => {
 });
 
 test('no line under its title, and no Show all options in its box', () => {
-  const sel = 'body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-result,\nbody:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-show-all';
+  const sel = 'body[data-look="panel"] .question.settled.q-declined > .perm-result,\nbody[data-look="panel"] .question.settled.q-declined .q-box > .q-show-all';
   assert.match(rule(sel), /display: none;/);
 });
 
 test('Declined is a pill: the reading ink on 17% of itself, 15% of the strong ink in a light theme, the contrast border in a high contrast one', () => {
-  const pill = rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child');
+  const pill = rule('body[data-look="panel"] .question.settled.q-declined .q-state > span:first-child');
   assert.match(pill, /--cc-outcome-share: 17%;/);
   assert.match(pill, /background: color-mix\(in srgb, var\(--cc-outcome-ink\) var\(--cc-outcome-share\), transparent\);/);
   assert.match(pill, /border-radius: 1em;/);
   assert.match(pill, /font-weight: 500;/);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-light .question.settled.q-declined .q-state > span:first-child'), /--cc-outcome-share: 15%;/);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast .question.settled.q-declined .q-state > span:first-child'), /outline-color: var\(--vscode-contrastBorder\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-state'), /margin-left: auto;/);
+  assert.match(rule('body[data-look="panel"].vscode-light .question.settled.q-declined .q-state > span:first-child'), /--cc-outcome-share: 15%;/);
+  assert.match(rule('body[data-look="panel"].vscode-high-contrast .question.settled.q-declined .q-state > span:first-child'), /outline-color: var\(--vscode-contrastBorder\);/);
+  assert.match(rule('body[data-look="panel"] .question.settled.q-declined .q-state'), /margin-left: auto;/);
 });
 
 test('its dot is the quiet ring, not the red of a failure', () => {
-  const dot = rule('body:not([data-agent="Codex"]) .question.tl.settled.q-declined::before');
+  const dot = rule('body[data-look="panel"] .question.tl.settled.q-declined::before');
   assert.match(dot, /border: 1\.5px solid var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(dot, /background: transparent;/);
 });
 
 test('its box has the edge and the fill of a call\'s box, the fill not in a high contrast theme', () => {
-  const box = rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-box');
+  const box = rule('body[data-look="panel"] .question.settled.q-declined .q-box');
   assert.match(box, /padding: 8px 10px;/);
   assert.match(box, /border: 1px solid var\(--cc-well-border\);/);
-  assert.match(rule('body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-declined .q-box'), /background: var\(--cc-well\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend'), /padding-bottom: 0;/);
+  assert.match(rule('body[data-look="panel"]:not(.vscode-high-contrast) .question.settled.q-declined .q-box'), /background: var\(--cc-well\);/);
+  assert.match(rule('body[data-look="panel"] .question.settled.q-declined .q-box legend'), /padding-bottom: 0;/);
 });
 
 test('no rule of it reaches a Codex page', () => {
   for (const line of SHEET.split('\n').filter((l) => l.includes('q-declined') && /\{\s*$|,\s*$/.test(l))) {
-    assert.ok(line.startsWith('body:not([data-agent="Codex"])'), line);
+    assert.ok(line.startsWith('body[data-look="panel"]'), line);
   }
 });
 
 test('in a high contrast theme the active header among several keeps its 2px underline in its own text colour, with a 1px line just inside it', () => {
-  const sel = 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {';
+  const sel = 'body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {';
   const at = LOOK.indexOf(sel);
   assert.ok(at >= 0);
   const body = LOOK.slice(at + sel.length, LOOK.indexOf('}', at));
@@ -87,7 +87,7 @@ test('the question card\'s headers are at 0.9 of the chat\'s text where their ro
   const at = LOOK.indexOf('@container (width < 283px) {');
   assert.ok(at >= 0);
   const body = LOOK.slice(at, LOOK.indexOf('}\n}', at));
-  assert.match(body, /body:not\(\[data-agent="Codex"\]\) \.question\.cc-ask\.cc-tabs \.q-card-head \.q-tab \{\n    font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
+  assert.match(body, /body\[data-look="panel"\] \.question\.cc-ask\.cc-tabs \.q-card-head \.q-tab \{\n    font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(CHAT, /\.question\.cc-ask\.cc-tabs \.q-card-head \{\n  container-type: inline-size;/, 'the row of the headers is the container the query measures');
 });

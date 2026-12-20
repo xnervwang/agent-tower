@@ -23,6 +23,9 @@ const { pageUri } = require('./page-mark');
 
 /* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
+/* Each agent's colours, which the chat pages' sheets take too, from the chat pages' folder: the page's style takes
+   Claude's orange from it. */
+const PALETTE = ['chat', 'media', 'palette.css'];
 const MAX_LOGO_BYTES = 256 * 1024;
 const BOOT = crypto.randomBytes(8).toString('hex');
 
@@ -73,10 +76,11 @@ class SessionListView {
     this.ready = false;
     const dir = vscode.Uri.joinPath(this.extensionUri, 'src', 'page');
     const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => pageUri(view.webview, vscode.Uri.joinPath(dir, f)));
+    const palette = vscode.Uri.joinPath(this.extensionUri, ...PALETTE);
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
-    view.webview.html = pageHtml({ js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
-    view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
+    view.webview.html = pageHtml({ palette: String(pageUri(view.webview, palette)), js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
+    view.webview.options = { enableScripts: true, localResourceRoots: [dir, vscode.Uri.joinPath(this.extensionUri, ...PALETTE.slice(0, -1))] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
@@ -188,14 +192,14 @@ class SessionListView {
   dispose() { try { this.sub.dispose(); } catch (_) { /* gone */ } }
 }
 
-function pageHtml({ js, css, rowJs, rowCss, csp, nonce, boot = '' }) {
+function pageHtml({ palette = '', js, css, rowJs, rowCss, csp, nonce, boot = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${csp}; script-src 'nonce-${nonce}'; img-src ${csp} data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="stylesheet" href="${css}">
+${palette ? `<link rel="stylesheet" href="${palette}">\n` : ''}<link rel="stylesheet" href="${css}">
 <link rel="stylesheet" href="${rowCss}">
 </head>
 <body>
@@ -206,4 +210,4 @@ function pageHtml({ js, css, rowJs, rowCss, csp, nonce, boot = '' }) {
 </html>`;
 }
 
-module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, MAX_LOGO_BYTES, BOOT };
+module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, PALETTE, MAX_LOGO_BYTES, BOOT };

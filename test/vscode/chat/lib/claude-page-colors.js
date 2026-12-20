@@ -12,24 +12,26 @@
  * and an MCP form's Send are read off copies added to the page with the classes the page's scripts give them, so that
  * one page serves every theme:
  *
- *   switch, slider  #c35422 outside a high contrast theme (claude-look.css); the theme's colour for an active option in
+ *   switch, slider  the page's fill outside a high contrast theme (claude-look.css); the theme's colour for an active option in
  *                   one
- *   ring, running   in a high contrast theme the page's mark, #ff8a5b in a dark one and #c35422 in a light one
+ *   ring, running   in a high contrast theme the page's mark, the icon's orange in a dark one and its deeper orange in a light one
  *                   (claude-composer-footer.css, claude-running-rows.css)
- *   sign-in         its main button #c35422 made a shade darker, in every theme, its white text at a contrast of 4.5
+ *   sign-in         its main button the page's deeper orange made a shade darker, in every theme, its white text at a contrast of 4.5
  *                   to 1 or more; its busy mark in a high contrast theme the page's mark (claude-signin.css)
- *   MCP Send        the main button's colours: a #c35422 fill and edge with white text outside a high contrast theme,
+ *   MCP Send        the main button's colours: a deeper orange fill and edge with white text outside a high contrast theme,
  *                   the theme's button colours in one; its text at a contrast of 4.5 to 1 or more against its fill, at
  *                   rest and under the pointer (claude-mcp-form-card.css)
  *
  * Colours are read as the 8-bit sRGB a canvas paints them in, a channel off by two at most. The theme is put back.
  */
 const t3 = require('./t3-replies-common');
+const palette = require('../../../../chat/test/ui/palette');
 
 const THEMES = [['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['hc', 'Default High Contrast', 'vscode-high-contrast'], ['hc-light', 'Default High Contrast Light', 'vscode-high-contrast-light']];
-const DEEP = [195, 84, 34];
-const MARK = { dark: [255, 138, 91], light: DEEP, hc: [255, 138, 91], 'hc-light': DEEP };
+/* The page's colours as palette.css gives a Claude Code page: its fill, and its mark in each theme. */
+const DEEP = palette.rgb(palette.page('Claude Code', 'dark').fill);
+const MARK = Object.fromEntries(['dark', 'light', 'hc', 'hc-light'].map((k) => [k, palette.rgb(palette.page('Claude Code', k).mark)]));
 
 /* In the page, once any colour transition has finished: the parts above as painted, and the theme's colours they fall
    back to, each [r, g, b, a]. */
@@ -102,7 +104,7 @@ async function run(t) {
         + `Send ${rgb(r.send.bg)} / ${rgb(r.send.ink)} edge ${rgb(r.send.edge)}; theme active ${rgb(r.theme.active)}, button ${rgb(r.theme.button)} / ${rgb(r.theme.buttonInk)}`);
       // The switch and the slider.
       const fill = hc ? r.theme.active : DEEP;
-      check(same(r.switchOn, fill), `${at}: a switch that is on shows ${hc ? "the theme's colour for an active option" : 'the page\'s fill #c35422'} (${rgb(r.switchOn)})`, { got: r.switchOn, want: fill });
+      check(same(r.switchOn, fill), `${at}: a switch that is on shows ${hc ? "the theme's colour for an active option" : `the page's fill ${rgb(DEEP)}`} (${rgb(r.switchOn)})`, { got: r.switchOn, want: fill });
       check(same(r.slider, fill), `${at}: the effort slider's fill is the same colour (${rgb(r.slider)})`, { got: r.slider, want: fill });
       // The ring and a running row's mark.
       if (hc) {
@@ -114,12 +116,12 @@ async function run(t) {
       const card = DEEP.map((v) => Math.round(v * 0.92));
       const cardRatio = contrast(r.signinMain.ink, r.signinMain.bg);
       check(same(r.signinMain.bg, card) && same(r.signinMain.ink, [255, 255, 255]) && cardRatio >= 4.5,
-        `${at}: the sign-in page's main button is #c35422 made a shade darker, ${rgb(card)}, with white text at a contrast of ${cardRatio.toFixed(2)} to 1`, r.signinMain);
+        `${at}: the sign-in page's main button is ${rgb(DEEP)} made a shade darker, ${rgb(card)}, with white text at a contrast of ${cardRatio.toFixed(2)} to 1`, r.signinMain);
       // An MCP form's Send, at rest.
       const sendFill = hc ? r.theme.button : DEEP;
       const sendInk = hc ? r.theme.buttonInk : [255, 255, 255];
       check(same(r.send.bg, sendFill) && same(r.send.ink, sendInk) && same(r.send.edge, sendFill),
-        `${at}: an MCP form's Send is ${hc ? "the theme's button colours" : 'a #c35422 fill and edge with white text'} (${rgb(r.send.bg)} / ${rgb(r.send.ink)})`, { send: r.send, fill: sendFill, ink: sendInk });
+        `${at}: an MCP form's Send is ${hc ? "the theme's button colours" : `a ${rgb(DEEP)} fill and edge with white text`} (${rgb(r.send.bg)} / ${rgb(r.send.ink)})`, { send: r.send, fill: sendFill, ink: sendInk });
       const sendRatio = contrast(r.send.ink, under(r.send.bg, r.page));
       check(sendRatio >= 4.5, `${at}: its text has a contrast of ${sendRatio.toFixed(2)} to 1 against its fill`, { send: r.send, page: r.page });
       // Under the pointer.
@@ -135,7 +137,7 @@ async function run(t) {
       const hover = await c.f.evaluate((v) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d'); x.fillStyle = v; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; }, h);
       const hoverWant = hc ? r.theme.buttonHover : DEEP.map((v) => Math.round(v * 0.88));
       const hoverRatio = contrast(r.send.ink, under(hover, r.page));
-      check(same(hover, hoverWant) && hoverRatio >= 4.5, `${at}: under the pointer Send is ${hc ? "the theme's button hover colour" : '#c35422 a shade darker'} (${rgb(hover)}), its text at a contrast of ${hoverRatio.toFixed(2)} to 1`,
+      check(same(hover, hoverWant) && hoverRatio >= 4.5, `${at}: under the pointer Send is ${hc ? "the theme's button hover colour" : `${rgb(DEEP)} a shade darker`} (${rgb(hover)}), its text at a contrast of ${hoverRatio.toFixed(2)} to 1`,
         { hover, want: hoverWant });
       await c.f.hover('#log', { position: { x: 4, y: 24 } }).catch(() => {});
       const look = { features: ['claude page colours'], part: c.EDITOR,

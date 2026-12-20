@@ -98,7 +98,7 @@ test("a call's input shows a command as typed and one-line arguments as name: va
 test('a reply has Copy and Bookmark under it once its turn has ended, and the bookmarks given to the list of your messages are listed there', () => {
   assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
   assert.match(PAGE, /const REPLY_COPY = AGENT === 'OpenCode' \? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
-  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', AGENT !== 'Codex' \? 'Bookmark response' : 'Bookmark the reply'\);/);
+  assert.match(PAGE, /host\.markBtn = actButton\('reply-mark', 'bookmark', LOOK === 'panel' \? 'Bookmark response' : 'Bookmark the reply'\);/);
   assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');
   const items = [{ id: 'i1', kind: 'user', text: 'hi', at: 1 }, { id: 'i2', kind: 'text', text: '## Why it failed\nThe float.', at: 2 },
     { id: 'i3', kind: 'text', text: 'not marked', at: 3 }];
@@ -109,7 +109,7 @@ test('a reply has Copy and Bookmark under it once its turn has ended, and the bo
 
 test("on every agent's page a reply's time, and on the turn's last reply its figures, form one line under the reply's text", () => {
   const block = CSS.slice(CSS.indexOf('\nbody .msg.reply.tl {'));
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.reply.tl'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="panel"] .msg.reply.tl'), 'a Codex page too');
   assert.match(block, /^\nbody \.msg\.reply\.tl \{\n  padding: 10px 0 8px;\n\}/);
   assert.match(block, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n  float: none;\n  display: block;\n  box-sizing: border-box;\n  height: 20px;\n  margin: 3px 0 0;\n  overflow: hidden;\n  font-family: var\(--mono\);\n  font-size: var\(--at-stamp-size\);\n  line-height: 20px;\n  color: var\(--at-ink-read\);\n  opacity: var\(--at-stamp-opacity\);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n\}/,
     'one line 20px high, 3px under the words, in the stamp\'s type and ink, ending in an ellipsis rather than wrap');
@@ -119,10 +119,10 @@ test("on every agent's page a reply's time, and on the turn's last reply its fig
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /body \.msg\.reply\.tl\.remark > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: 0 6px 0 0;\n  line-height: 19\.5px;\n\}/,
     'a remark\'s time comes first on the first line of its text, one line high');
-  assert.match(PAGE, /const over = remark \|\| AGENT === 'Claude Code' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Codex';\n\s*if \(stampLine && \(stampLine\.nextElementSibling === words\) !== over\) \{ if \(over\) words\.before\(stampLine\); else words\.after\(stampLine\); \}/,
-    'chat.js puts a remark\'s time line before its words, and a reply\'s too on a Claude Code, OpenCode or Codex page');
-  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Codex';/, 'the time line goes over the words on a Claude Code, OpenCode or Codex page');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,340}if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);\n\s*else entry\.el\.append\(entry\.body, meta\);/,
+  assert.match(PAGE, /const stampLine = words && n\.querySelector\(':scope > \.meta'\);\n\s*if \(stampLine && stampLine\.nextElementSibling !== words\) words\.before\(stampLine\);/,
+    'chat.js puts a reply\'s time line before its words, a remark\'s too, on every page');
+  assert.doesNotMatch(PAGE, /META_OVER/, 'whatever the agent');
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,340}\n\s*entry\.el\.append\(meta, entry\.body\);\n\s*break;/,
     'the time comes before the words in the row on a Claude Code, OpenCode or Codex page');
 });
 
@@ -250,7 +250,7 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
 test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as in the Claude Code panel, and keeps its label while it shows a check for two seconds; on every page its row shows when idle only under the last reply', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
-  assert.ok(CSS.includes('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\nbody[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'),
+  assert.ok(CSS.includes('\nbody[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\nbody[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'),
     'shown under the last reply when idle: on a Codex page under any last reply, on the other pages only under one that ends its turn');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });

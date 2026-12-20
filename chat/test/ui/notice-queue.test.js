@@ -156,7 +156,7 @@ test('the page has one queue: made once by chat.js, the same one for the parts o
 
 test('the page loads the queue, puts its banner of files left out in it as an answer, and Codex\'s page has none', () => {
   assert.ok(pageAt('notice-queue.js') > 0 && pageAt('notice-queue.js') < pageAt('chat.js'), 'before chat.js');
-  assert.match(PAGE, /const noticeQueue = AGENT !== 'Codex' && window\.NoticeQueue \? window\.NoticeQueue\.forPage\(\{ el, icon \}\) : null;/);
+  assert.match(PAGE, /const noticeQueue = LOOK === 'panel' && window\.NoticeQueue \? window\.NoticeQueue\.forPage\(\{ el, icon \}\) : null;/);
   const paint = /function paintLeftOut\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /if \(leftOut\.text\) noticeQueue\.put\(leftOutEl, 'answer', leftOut\.text, leftOutEl\.querySelector\('\.att-banner-close'\)\);\n\s*else noticeQueue\.drop\(leftOutEl\);/);
   assert.doesNotMatch(/function paintTrust\(trusted\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1], /noticeQueue/, 'the trust line always shows, as Claude Code\'s does');

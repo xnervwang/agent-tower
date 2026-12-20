@@ -19,7 +19,7 @@ const L = require('../../media/claude-line-cut.js');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 /* claude-box-cap.css applies to a request card's change on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 

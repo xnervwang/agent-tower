@@ -21,6 +21,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { colour } = require('../ui/palette');
 const logo = require('../../src/host/logo');
 
 const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS } = logo;
@@ -242,7 +243,7 @@ test('the tab icons read only Agent Tower\'s icon, packed with it, so whether th
   const SRC = read(path.join(ROOT, 'src', 'host', 'logo.js'));
   assert.doesNotMatch(SRC, /vscode|getExtension|anthropic\.claude-code|openai\.chatgpt/, 'logo.js asks VS Code for no extension');
   assert.doesNotMatch(SRC, /claude-pending|claude-done|badges|CLAUDE_RING|claudeRunning/, "logo.js keeps no badges of a single agent");
-  assert.doesNotMatch(SRC, /#ff8a5b|#3dd68c|#5aa9ff/i, "logo.js keeps no copy of the icon's colours");
+  assert.doesNotMatch(SRC, new RegExp(['claude-code', 'codex', 'opencode'].map((a) => colour(a, 'icon')).join('|'), 'i'), "logo.js keeps no copy of the icon's colours");
 });
 
 test("an icon.svg in which logo.js cannot find three blocks gives no tab icons", () => {
@@ -286,7 +287,7 @@ test("an agent's set is made the first time it is asked for and kept the same af
 test("index.js gives each tab its agent's set, with no folder of an official extension and no redraw when extensions change", () => {
   const INDEX = read(path.join(ROOT, 'index.js'));
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
-  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*if \(!set\) return undefined;\n/);
+  assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| ''\);\n\s*if \(!set\) return undefined;\n/);
   /* Every conversation's tab takes its state's icon, a supervisor's tab the supervisor's of that state; an unread reply
      or a conversation marked unread changes only its title, where the window adds the envelope for every agent alike
      (label). */

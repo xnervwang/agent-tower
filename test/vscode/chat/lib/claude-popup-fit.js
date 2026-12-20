@@ -40,6 +40,9 @@ const { pointerAway } = require('./pointer-away');
 const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { sideLeftAsFound } = require('./editor-room');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
+/* Claude's orange, which the usage categories' hues are turned from (claude-context-hues.css). */
+const ORANGE = palette.colour('claude-code', 'orange');
 let PX = 1;
 /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
 const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
@@ -132,7 +135,7 @@ function readHues(arg) {
     return { name: (r.querySelector('.cu-name') || {}).textContent || '', cls: sw ? [...sw.classList].filter((c) => c !== 'cu-sw') : [], bg: sw ? rgba(getComputedStyle(sw).backgroundColor) : null };
   });
   const want = {};
-  for (const [k, [step, c, turn]] of Object.entries(arg.hues)) want[k] = resolve(`oklch(from #d97757 ${arg.steps[step]} ${c} calc(h + ${turn}))`);
+  for (const [k, [step, c, turn]] of Object.entries(arg.hues)) want[k] = resolve(`oklch(from ${arg.orange} ${arg.steps[step]} ${c} calc(h + ${turn}))`);
   const vars = {};
   for (const k of [...Object.keys(arg.hues), 'buffer']) vars[k] = resolve(`var(--context-${k})`);
   const charts = ['rgb(from var(--vscode-charts-orange, #f97316) r g b / 1)', 'var(--vscode-charts-blue, #3b82f6)', 'var(--vscode-charts-green, #22c55e)',
@@ -414,8 +417,8 @@ async function run(t) {
       await kindOf(f, kind);
       await pointerAway(page, f, until);
       await f.click('#ring');
-      const u = await until(async () => { const y = await f.evaluate(readHues, { hues: HUES, steps: STEPS[name] }); return y.open && y.rows.length >= 11 ? y : null; }, 15000, 200);
-      if (!check(!!u, `a click on the ring opens Context usage with the program's categories (${name})`, await f.evaluate(readHues, { hues: HUES, steps: STEPS[name] }))) continue;
+      const u = await until(async () => { const y = await f.evaluate(readHues, { hues: HUES, steps: STEPS[name], orange: ORANGE }); return y.open && y.rows.length >= 11 ? y : null; }, 15000, 200);
+      if (!check(!!u, `a click on the ring opens Context usage with the program's categories (${name})`, await f.evaluate(readHues, { hues: HUES, steps: STEPS[name], orange: ORANGE }))) continue;
       const byId = { 'System prompt': 'prompt', 'System tools': 'tools', 'MCP tools': 'servers', 'MCP server instructions': 'server-text', 'Custom agents': 'agents',
         'Memory files': 'memory', Skills: 'skills', Messages: 'messages' };
       for (const [row, key] of Object.entries(byId)) {

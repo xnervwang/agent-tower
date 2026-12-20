@@ -34,6 +34,7 @@ const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const PROFILE = require('../helper/stand-in-profiles/claude-status-scroll');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-status-box';
@@ -184,7 +185,7 @@ async function run(t) {
     await f.press('#input', 'Enter');
 
     const wait = await until(() => f.evaluate(readLoading, BOX), 15000, 200);
-    const ink = wait && (wait.dark ? '217,119,87' : wait.light ? '198,97,63' : '');
+    const ink = wait && (wait.dark ? palette.rgb(palette.colour('claude-code', 'orange')).join() : wait.light ? palette.rgb(palette.colour('claude-code', 'clay')).join() : '');
     check(!!wait && wait.text === 'Loading status\u2026' && wait.working && wait.ring.content === '""' && wait.ring.width >= 8 && wait.ring.width === wait.ring.height
       && wait.ring.top === 0 && wait.ring.animation === 'cl-working-turn' && wait.ring.state === 'running' && (!ink || wait.ring.ink === ink),
     'until the program answers, the Status dialog says Loading status… after the panel\'s turning ring, open at its top, in Claude\'s orange (the deeper clay in a light theme)', wait);

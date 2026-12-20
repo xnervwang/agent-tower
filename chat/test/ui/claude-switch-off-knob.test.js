@@ -75,7 +75,7 @@ const KNOB_RULES = RULES.filter((r) => /\.switch-thumb\b/.test(subjectOf(r.selec
 /* An element: { tag, id, classes, attrs, parent }. */
 const node = (tag, { id = '', classes = [], attrs = {} } = {}, parent = null) => ({ tag, id, classes: new Set(classes), attrs, parent });
 
-/* One compound selector ("body:not([data-agent="Codex"])", ".switch-track:not(.on)") as a list of tests. */
+/* One compound selector ("body[data-look="panel"]", ".switch-track:not(.on)") as a list of tests. */
 function compound(src) {
   const parts = [];
   let i = 0;
@@ -139,7 +139,7 @@ function styleOf(e, props) {
    and vscode-high-contrast-light on it), and a switch in the model menu and one in the command menu under it. */
 function pageWith(agent, kind) {
   const themes = { dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], hcLight: ['vscode-high-contrast', 'vscode-high-contrast-light'] }[kind];
-  const body = node('body', { classes: themes, attrs: { 'data-agent': agent } });
+  const body = node('body', { classes: themes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } });
   const knobIn = (row, on, ultracode) => {
     const track = node('span', { classes: ['switch-track', ...(on ? ['on'] : []), ...(ultracode ? ['ultracode'] : [])] }, row);
     return node('span', { classes: ['switch-thumb'] }, track);

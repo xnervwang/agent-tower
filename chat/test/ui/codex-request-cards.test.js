@@ -64,7 +64,7 @@ test("a Codex request asks in the Claude Code panel's words: Allow this command?
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', path: '/w/a.py' }), { label: 'Make these edits?', tool: '' });
   assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), { label: 'Allow Codex to connect to example.com?', tool: '' });
   assert.equal(CT.askWords({ heading: 'Ledger' }), null);
-  assert.match(PAGE, /const cxAsk = AGENT === 'Codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
+  assert.match(PAGE, /const cxAsk = LOOK === 'codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
     'a subagent\'s request names it in its question, its tag hidden');
   /* A subagent's request in Codex's own words for one, which name it. */
   const sub = { childId: 'th-9', title: 'Test runner' };
@@ -92,10 +92,10 @@ test("a request's card on a Codex page is the other agents' card: its rules hold
   for (const rule of ['.permission:not(.settled),', '.permission:not(.settled) .perm-actions button[data-decision] {', '.perm-actions button[data-esc="Esc"]::after {', '.question.settled.tl > .meta {']) {
     assert.ok(CHAT_CSS.includes(`\nbody ${rule}`), rule);
   }
-  assert.doesNotMatch(CHAT_CSS, /body:not\(\[data-agent="Codex"\]\) \.(?:permission|question|perm-)/, 'none kept from a Codex page');
+  assert.doesNotMatch(CHAT_CSS, /body\[data-look="panel"\] \.(?:permission|question|perm-)/, 'none kept from a Codex page');
   assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays under it');
   for (const gone of ['cx-req-acts', 'cx-cmd-toggle', 'cx-path-chip', 'cx-req-files', 'cx-q-head', 'cx-asked-row', 'cx-form-row cx-form-wait']) assert.ok(!SRC.includes(`'${gone}'`), gone);
-  assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/, 'the number keys answer it');
+  assert.doesNotMatch(PAGE, /if \(entry && LOOK === 'codex'\) return;/, 'the number keys answer it');
   assert.match(SRC, /const no = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b && b\.dataset && b\.dataset\.decision === 'decline' && !b\.hidden && !b\.disabled\);\n\s*if \(no\) \{ e\.preventDefault\(\); no\.click\(\); \}/, "Esc declines it, as Codex's own does");
 });
 

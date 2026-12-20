@@ -155,25 +155,25 @@ test('the placeholder is one line cut with an ellipsis, a layer the page draws o
   assert.equal(value(hint, 'right'), '11px');
   assert.equal(value(hint, 'pointer-events'), 'none');
   assert.equal(value(rule(CHROME, 'body.cx-chrome .cx-input-hint'), 'display'), 'none');
-  assert.equal(value(rule(CHROME, 'body.cx-chrome[data-agent="Codex"] #input::placeholder'), 'color'), 'transparent');
+  assert.equal(value(rule(CHROME, 'body.cx-chrome[data-look="codex"] #input::placeholder'), 'color'), 'transparent');
   assert.match(CHROME_JS, /if \(hintBox\.nextElementSibling !== hint\) hintBox\.after\(hint\);\n\s*if \(hint\.textContent !== hintBox\.placeholder\) hint\.textContent = hintBox\.placeholder;/);
   assert.match(CHROME_JS, /new MutationObserver\(paintHint\)\.observe\(hintBox, \{ attributes: true, attributeFilter: \['placeholder'\] \}\);/);
   assert.match(CHROME_JS, /function paint\(\) \{\n\s*paintHint\(\);/);
 });
 
 test('with nothing to send, a Codex page\'s send button is the other pages\' in the green', () => {
-  const dark = rule(CHAT_CSS, 'body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty');
+  const dark = rule(CHAT_CSS, 'body[data-look="codex"]:not(.vscode-high-contrast) #send.empty');
   assert.equal(value(dark, 'opacity'), '1');
   assert.equal(value(dark, 'background'), 'color-mix(in srgb, var(--cx-green) 18%, transparent)');
   assert.equal(value(dark, 'color'), 'color-mix(in srgb, var(--cx-green) 64%, transparent)');
-  assert.equal(value(rule(CHAT_CSS, 'body.vscode-light[data-agent="Codex"] #send.empty'), 'background'), 'color-mix(in srgb, var(--cx-green) 16%, transparent)');
+  assert.equal(value(rule(CHAT_CSS, 'body.vscode-light[data-look="codex"] #send.empty'), 'background'), 'color-mix(in srgb, var(--cx-green) 16%, transparent)');
   /* The same percentages as the other pages: OpenCode's tint is 18% of its blue. */
   const oc = rule(CHAT_CSS, 'body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty');
   assert.match(value(oc, 'background'), /var\(--cc-tint\)/);
   assert.match(CHAT_CSS, /--cc-tint: color-mix\(in srgb, var\(--oc-blue\) 18%, transparent\);/);
   /* In a high contrast theme the dashed edge with no fill the other pages have (send-empty-hc.test.js). */
-  const hc = rule(CHAT_CSS, 'body.vscode-high-contrast[data-agent="Codex"] #send.empty');
-  const other = rule(CHAT_CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty');
+  const hc = rule(CHAT_CSS, 'body.vscode-high-contrast[data-look="codex"] #send.empty');
+  const other = rule(CHAT_CSS, 'body.vscode-high-contrast[data-look="panel"] #send.empty');
   for (const p of ['opacity', 'background', 'border-style', 'border-color', 'color']) assert.equal(value(hc, p), value(other, p), p);
   assert.equal(value(hc, 'border-style'), 'dashed');
 });

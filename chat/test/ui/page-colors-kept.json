@@ -1,0 +1,2674 @@
+{
+ "Claude Code page, dark / body": {
+  "--at-page-mark": "rgba(255, 138, 91, 1)",
+  "--at-page-logo": "rgba(255, 138, 91, 1)",
+  "--at-page-fill": "rgba(195, 84, 34, 1)",
+  "--at-main-button-fill": "rgba(195, 84, 34, 1)",
+  "--at-main-button-hover": "rgba(171.6, 73.92, 29.92, 1)",
+  "--at-main-button-text": "rgba(255, 255, 255, 1)",
+  "--at-slider-fill": "rgba(195, 84, 34, 1)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.64, l, 0.8) a b / 1)",
+  "--cc-orange": "rgba(217, 119, 87, 1)",
+  "--cc-mark": "rgba(255, 138, 91, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "--cc-ivory": "rgba(250, 249, 245, 1)",
+  "--cc-edge": "rgba(255, 138, 91, 1)",
+  "--cc-tint": "rgba(255, 138, 91, 0.18)",
+  "--cc-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .72 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .83 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .62 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .62 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .83 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .62 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .72 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .72 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Claude Code page, dark / running row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / background command row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / running subagent row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / focus subagent row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / working status": {
+  "--st-dots": "rgba(255, 138, 91, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, dark / send, nothing to send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(255, 138, 91, 0.18)",
+  "color": "rgba(255, 138, 91, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "Claude Code page, dark / send under the pointer": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, dark / stop": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, dark / context ring arc": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "Claude Code page, dark / context ring": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Claude Code page, dark / perch shade": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(190.96, 104.72, 76.56, 1)"
+ },
+ "Claude Code page, dark / perch on the box": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, dark / jump to the latest": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "oklab(from {--vscode-sideBar-background} max(calc(l + 0.05), 0.195) a b)",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Claude Code page, dark / map working dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "Claude Code page, dark / map running call dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "none",
+  "outline": "2.5px solid rgba(34, 197, 94, 0.35)"
+ },
+ "Claude Code page, dark / agent map": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background-color": "oklab(from {--vscode-sideBar-background} max(calc(l + 0.05), 0.195) a b)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 16%, rgba(0, 0, 0, 0))",
+  "box-shadow": "0 0 0 1px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.24), 0 14px 36px rgba(0, 0, 0, 0.44)",
+  "outline": "0"
+ },
+ "Claude Code page, dark / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "oklab(from {--vscode-sideBar-background} max(l + .05, .195) a b / 1)",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, dark / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / usage loading": {
+  "--cl-usage-ring-ink": "rgba(217, 119, 87, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / dialog working mark": {
+  "--cl-working-ink": "rgba(217, 119, 87, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, dark / plugin busy dot": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "none",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)",
+  "opacity": "1"
+ },
+ "Claude Code page, dark / perch on the empty page": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, dark / MCP form send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid color-mix(in srgb, oklab(from {--vscode-foreground} max(l, clamp(0, (l - .45) * 1000, .79)) a b) 19%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, dark / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "Claude Code page, dark / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "Claude Code page, dark / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "Claude Code page, dark / running row ::before": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(255, 138, 91, 0.35)"
+ },
+ "Claude Code page, dark / background command row ::before": {
+  "--bg-ring": "rgba(255, 138, 91, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(255, 138, 91, 1)",
+  "box-shadow": "none"
+ },
+ "Claude Code page, dark / running subagent row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none",
+  "box-shadow": "inset 0 0 0 1.5px rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "Claude Code page, dark / focus subagent row ::before": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(255, 138, 91, 0.35)"
+ },
+ "Claude Code page, dark / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, dark / dialog working mark ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, dark / jump to the latest ::after": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Claude Code page, light / body": {
+  "--at-page-mark": "rgba(195, 84, 34, 1)",
+  "--at-page-logo": "rgba(255, 138, 91, 1)",
+  "--at-page-fill": "rgba(195, 84, 34, 1)",
+  "--at-main-button-fill": "rgba(195, 84, 34, 1)",
+  "--at-main-button-hover": "rgba(171.6, 73.92, 29.92, 1)",
+  "--at-main-button-text": "rgba(255, 255, 255, 1)",
+  "--at-slider-fill": "rgba(195, 84, 34, 1)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.4, l, 0.56) a b / 1)",
+  "--cc-orange": "rgba(217, 119, 87, 1)",
+  "--cc-mark": "rgba(255, 138, 91, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "--cc-ivory": "rgba(250, 249, 245, 1)",
+  "--cc-edge": "rgba(195, 84, 34, 1)",
+  "--cc-tint": "rgba(255, 138, 91, 0.16)",
+  "--cc-working-mark": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .56 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .65 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .44 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .44 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .65 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .44 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .56 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .56 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Claude Code page, light / running row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / background command row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / running subagent row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / focus subagent row": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / working status": {
+  "--st-dots": "rgba(195, 84, 34, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, light / send, nothing to send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "Claude Code page, light / send under the pointer": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, light / stop": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "none"
+ },
+ "Claude Code page, light / context ring arc": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "Claude Code page, light / context ring": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Claude Code page, light / perch shade": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(190.96, 104.72, 76.56, 1)"
+ },
+ "Claude Code page, light / perch on the box": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, light / jump to the latest": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Claude Code page, light / map working dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "Claude Code page, light / map running call dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "none",
+  "outline": "2.5px solid rgba(34, 197, 94, 0.35)"
+ },
+ "Claude Code page, light / agent map": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background-color": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 16%, rgba(0, 0, 0, 0))",
+  "box-shadow": "0 1px 3px rgba(0, 0, 0, 0.07), 0 12px 32px rgba(0, 0, 0, 0.14)",
+  "outline": "0"
+ },
+ "Claude Code page, light / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, light / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / usage loading": {
+  "--cl-usage-ring-ink": "rgba(198, 97, 63, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / dialog working mark": {
+  "--cl-working-ink": "rgba(198, 97, 63, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, light / plugin busy dot": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "none",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-color": "rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)",
+  "opacity": "1"
+ },
+ "Claude Code page, light / perch on the empty page": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, light / MCP form send": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid color-mix(in srgb, oklab(from {--vscode-foreground} min(l, max(.5, (l - .73) * 1000)) a b) 19%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "Claude Code page, light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "Claude Code page, light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "Claude Code page, light / running row ::before": {
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(195, 84, 34, 0.3)"
+ },
+ "Claude Code page, light / background command row ::before": {
+  "--bg-ring": "rgba(195, 84, 34, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(195, 84, 34, 1)",
+  "box-shadow": "none"
+ },
+ "Claude Code page, light / running subagent row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none",
+  "box-shadow": "inset 0 0 0 1.5px rgb(from color-mix(in srgb, rgba(195, 84, 34, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "Claude Code page, light / focus subagent row ::before": {
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(195, 84, 34, 0.3)"
+ },
+ "Claude Code page, light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, light / jump to the latest ::after": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Claude Code page, hc / body": {
+  "--at-page-mark": "rgba(255, 138, 91, 1)",
+  "--at-page-logo": "rgba(255, 138, 91, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cc-working-mark": "rgba(255, 138, 91, 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .72 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .83 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .62 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .62 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .83 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .62 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .72 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .72 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Claude Code page, hc / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / working status": {
+  "--st-dots": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Claude Code page, hc / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "Claude Code page, hc / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Claude Code page, hc / stop": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, hc / context ring arc": {
+  "--ring-mark": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(255, 138, 91, 1)"
+ },
+ "Claude Code page, hc / context ring": {
+  "--ring-mark": "rgba(255, 138, 91, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Claude Code page, hc / perch shade": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(190.96, 104.72, 76.56, 1)"
+ },
+ "Claude Code page, hc / perch on the box": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, hc / jump to the latest": {
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Claude Code page, hc / map working dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "Claude Code page, hc / map running call dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "2px solid rgba(34, 197, 94, 1)",
+  "box-shadow": "none",
+  "outline": "none"
+ },
+ "Claude Code page, hc / agent map": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "box-shadow": "none",
+  "outline": "0"
+ },
+ "Claude Code page, hc / sign-in main way": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "Claude Code page, hc / sign-in page": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / usage loading": {
+  "--cl-usage-ring-ink": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / dialog working mark": {
+  "--cl-working-ink": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / plugin busy dot": {
+  "background": "none",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)",
+  "opacity": "1"
+ },
+ "Claude Code page, hc / perch on the empty page": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, hc / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "Claude Code page, hc / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "Claude Code page, hc / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "Claude Code page, hc / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "Claude Code page, hc / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / background command row ::before": {
+  "--bg-ring": "rgba(255, 138, 91, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(255, 138, 91, 1)",
+  "box-shadow": "none"
+ },
+ "Claude Code page, hc / running subagent row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none",
+  "box-shadow": "inset 0 0 0 1.5px rgba(255, 138, 91, 1)"
+ },
+ "Claude Code page, hc / focus subagent row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, hc / dialog working mark ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, hc / jump to the latest ::after": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Claude Code page, hc-light / body": {
+  "--at-page-mark": "rgba(195, 84, 34, 1)",
+  "--at-page-logo": "rgba(255, 138, 91, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cc-working-mark": "rgba(195, 84, 34, 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .56 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .65 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .44 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .44 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .65 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .44 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .56 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .56 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Claude Code page, hc-light / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / working status": {
+  "--st-dots": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Claude Code page, hc-light / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "Claude Code page, hc-light / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Claude Code page, hc-light / stop": {
+  "--cc-clay": "rgba(195, 84, 34, 1)",
+  "background": "rgba(195, 84, 34, 1)",
+  "color": "rgba(250, 249, 245, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, hc-light / context ring arc": {
+  "--ring-mark": "rgba(195, 84, 34, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, hc-light / context ring": {
+  "--ring-mark": "rgba(195, 84, 34, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Claude Code page, hc-light / perch shade": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(190.96, 104.72, 76.56, 1)"
+ },
+ "Claude Code page, hc-light / perch on the box": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, hc-light / jump to the latest": {
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Claude Code page, hc-light / map working dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background": "rgba(34, 197, 94, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "Claude Code page, hc-light / map running call dot": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "2px solid rgba(34, 197, 94, 1)",
+  "box-shadow": "none",
+  "outline": "none"
+ },
+ "Claude Code page, hc-light / agent map": {
+  "--map-working-mark": "rgba(34, 197, 94, 1)",
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "box-shadow": "none",
+  "outline": "0"
+ },
+ "Claude Code page, hc-light / sign-in main way": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "Claude Code page, hc-light / sign-in page": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / usage loading": {
+  "--cl-usage-ring-ink": "rgba(198, 97, 63, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / dialog working mark": {
+  "--cl-working-ink": "rgba(198, 97, 63, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / plugin busy dot": {
+  "background": "none",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-color": "rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)",
+  "opacity": "1"
+ },
+ "Claude Code page, hc-light / perch on the empty page": {
+  "color": "{--vscode-foreground}",
+  "fill": "rgba(217, 119, 87, 1)"
+ },
+ "Claude Code page, hc-light / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "Claude Code page, hc-light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "Claude Code page, hc-light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "Claude Code page, hc-light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "Claude Code page, hc-light / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / background command row ::before": {
+  "--bg-ring": "rgba(195, 84, 34, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(195, 84, 34, 1)",
+  "box-shadow": "none"
+ },
+ "Claude Code page, hc-light / running subagent row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none",
+  "box-shadow": "inset 0 0 0 1.5px rgba(195, 84, 34, 1)"
+ },
+ "Claude Code page, hc-light / focus subagent row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Claude Code page, hc-light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, hc-light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "Claude Code page, hc-light / jump to the latest ::after": {
+  "background": "rgba(255, 138, 91, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Codex page, dark / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(61, 214, 140, 1)",
+  "--at-main-button-fill": "rgba(61, 214, 140, 1)",
+  "--at-main-button-hover": "rgba(53.68, 188.32, 123.2, 1)",
+  "--at-main-button-text": "rgba(7, 33, 15, 1)",
+  "--at-slider-fill": "rgba(61, 214, 140, 1)",
+  "--at-accent": "rgba(61, 214, 140, 1)",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "rgba(61, 214, 140, 1)",
+  "--cx-accent-fill": "rgba(61, 214, 140, 1)",
+  "--cx-on-accent": "rgba(7, 33, 15, 1)",
+  "--cx-accent-hover": "rgba(53.68, 188.32, 123.2, 1)",
+  "--vscode-focusBorder": "rgba(61, 214, 140, 1)",
+  "--vscode-button-background": "rgba(61, 214, 140, 1)",
+  "--vscode-button-foreground": "rgba(7, 33, 15, 1)",
+  "--vscode-button-hoverBackground": "rgba(53.68, 188.32, 123.2, 1)",
+  "--vscode-progressBar-background": "rgba(61, 214, 140, 1)"
+ },
+ "Codex page, dark / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / working status": {
+  "--st-dots": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / send": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "rgba(7, 33, 15, 1)",
+  "border": "none"
+ },
+ "Codex page, dark / send, nothing to send": {
+  "background": "rgba(61, 214, 140, 0.18)",
+  "color": "rgba(61, 214, 140, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "Codex page, dark / send under the pointer": {
+  "background": "rgba(53.68, 188.32, 123.2, 1)",
+  "color": "rgba(7, 33, 15, 1)",
+  "border": "none"
+ },
+ "Codex page, dark / stop": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "rgba(7, 33, 15, 1)",
+  "border": "none"
+ },
+ "Codex page, dark / context ring arc": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(61, 214, 140, 1)"
+ },
+ "Codex page, dark / context ring": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Codex page, dark / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / jump to the latest": {
+  "background": "{--vscode-editorWidget-background}",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Codex page, dark / map working dot": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / map running call dot": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / agent map": {
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "outline": "0"
+ },
+ "Codex page, dark / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "background": "oklab(from {--vscode-sideBar-background} max(l + .05, .195) a b / 1)",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "Codex page, dark / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / usage loading": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "Codex page, dark / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / MCP form send": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "rgba(7, 33, 15, 1)",
+  "border": "1px solid {--vscode-editorWidget-border}",
+  "border-color": "rgba(61, 214, 140, 1)"
+ },
+ "Codex page, dark / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "Codex page, dark / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "Codex page, dark / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "Codex page, dark / running row ::before": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(61, 214, 140, 1)",
+  "box-shadow": "none"
+ },
+ "Codex page, dark / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / usage loading ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, dark / jump to the latest ::after": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Codex page, light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(20, 127, 78, 1)",
+  "--at-main-button-fill": "rgba(20, 127, 78, 1)",
+  "--at-main-button-hover": "rgba(17.6, 111.76, 68.64, 1)",
+  "--at-main-button-text": "rgba(255, 255, 255, 1)",
+  "--at-slider-fill": "rgba(20, 127, 78, 1)",
+  "--at-accent": "rgba(20, 127, 78, 1)",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "rgba(20, 127, 78, 1)",
+  "--cx-accent-fill": "rgba(20, 127, 78, 1)",
+  "--cx-on-accent": "rgba(255, 255, 255, 1)",
+  "--cx-accent-hover": "rgba(17.6, 111.76, 68.64, 1)",
+  "--vscode-focusBorder": "rgba(20, 127, 78, 1)",
+  "--vscode-button-background": "rgba(20, 127, 78, 1)",
+  "--vscode-button-foreground": "rgba(255, 255, 255, 1)",
+  "--vscode-button-hoverBackground": "rgba(17.6, 111.76, 68.64, 1)",
+  "--vscode-progressBar-background": "rgba(20, 127, 78, 1)"
+ },
+ "Codex page, light / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / working status": {
+  "--st-dots": "rgba(20, 127, 78, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / send": {
+  "background": "rgba(20, 127, 78, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "Codex page, light / send, nothing to send": {
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "Codex page, light / send under the pointer": {
+  "background": "rgba(17.6, 111.76, 68.64, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "Codex page, light / stop": {
+  "background": "rgba(20, 127, 78, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "Codex page, light / context ring arc": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(20, 127, 78, 1)"
+ },
+ "Codex page, light / context ring": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Codex page, light / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / jump to the latest": {
+  "background": "{--vscode-editorWidget-background}",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Codex page, light / map working dot": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / map running call dot": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / agent map": {
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "outline": "0"
+ },
+ "Codex page, light / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "background": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "Codex page, light / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(255, 138, 91, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / usage loading": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "Codex page, light / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / MCP form send": {
+  "background": "rgba(20, 127, 78, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid {--vscode-editorWidget-border}",
+  "border-color": "rgba(20, 127, 78, 1)"
+ },
+ "Codex page, light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "Codex page, light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "Codex page, light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "Codex page, light / running row ::before": {
+  "background": "rgba(20, 127, 78, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(20, 127, 78, 1)",
+  "box-shadow": "none"
+ },
+ "Codex page, light / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / usage loading ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, light / jump to the latest ::after": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Codex page, hc / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "{--vscode-focusBorder}",
+  "--cx-accent-fill": "{--vscode-button-background}",
+  "--cx-on-accent": "{--vscode-button-foreground}",
+  "--cx-accent-hover": "{--vscode-button-hoverBackground}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Codex page, hc / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / working status": {
+  "--st-dots": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Codex page, hc / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "Codex page, hc / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Codex page, hc / stop": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "rgba(7, 33, 15, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(61, 214, 140, 1)"
+ },
+ "Codex page, hc / context ring arc": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(61, 214, 140, 1)"
+ },
+ "Codex page, hc / context ring": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Codex page, hc / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / jump to the latest": {
+  "background": "{--vscode-editorWidget-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Codex page, hc / map working dot": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / map running call dot": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / agent map": {
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "outline": "0"
+ },
+ "Codex page, hc / sign-in main way": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "Codex page, hc / sign-in page": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / usage loading": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "Codex page, hc / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-editorWidget-border}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "Codex page, hc / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "Codex page, hc / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "Codex page, hc / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "Codex page, hc / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid {--vscode-progressBar-background}",
+  "box-shadow": "none"
+ },
+ "Codex page, hc / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / usage loading ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc / jump to the latest ::after": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "Codex page, hc-light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "{--vscode-focusBorder}",
+  "--cx-accent-fill": "{--vscode-button-background}",
+  "--cx-on-accent": "{--vscode-button-foreground}",
+  "--cx-accent-hover": "{--vscode-button-hoverBackground}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "Codex page, hc-light / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / working status": {
+  "--st-dots": "rgba(20, 127, 78, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Codex page, hc-light / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "Codex page, hc-light / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "Codex page, hc-light / stop": {
+  "background": "rgba(20, 127, 78, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(20, 127, 78, 1)"
+ },
+ "Codex page, hc-light / context ring arc": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(20, 127, 78, 1)"
+ },
+ "Codex page, hc-light / context ring": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "Codex page, hc-light / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / jump to the latest": {
+  "background": "{--vscode-editorWidget-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "Codex page, hc-light / map working dot": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / map running call dot": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / agent map": {
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "outline": "0"
+ },
+ "Codex page, hc-light / sign-in main way": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "Codex page, hc-light / sign-in page": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / usage loading": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "Codex page, hc-light / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-editorWidget-border}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "Codex page, hc-light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "Codex page, hc-light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "Codex page, hc-light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "Codex page, hc-light / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid {--vscode-progressBar-background}",
+  "box-shadow": "none"
+ },
+ "Codex page, hc-light / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / usage loading ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "Codex page, hc-light / jump to the latest ::after": {
+  "background": "rgba(61, 214, 140, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "OpenCode page, dark / body": {
+  "--at-page-mark": "rgba(90, 169, 255, 1)",
+  "--at-page-logo": "rgba(90, 169, 255, 1)",
+  "--at-page-fill": "rgba(63, 148, 237, 1)",
+  "--at-main-button-fill": "rgba(42, 120, 204, 1)",
+  "--at-main-button-hover": "rgba(36.96, 105.6, 179.52, 1)",
+  "--at-main-button-text": "rgba(255, 255, 255, 1)",
+  "--at-slider-fill": "rgba(63, 148, 237, 1)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.64, l, 0.8) a b / 1)",
+  "--cc-edge": "rgba(90, 169, 255, 1)",
+  "--cc-tint": "rgba(90, 169, 255, 0.18)",
+  "--oc-blue": "rgba(90, 169, 255, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .72 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .83 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .62 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .62 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .83 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .62 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .72 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .72 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "OpenCode page, dark / running row": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / background command row": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / running subagent row": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / focus subagent row": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / working status": {
+  "--st-dots": "rgba(90, 169, 255, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / send": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(63, 148, 237, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, dark / send, nothing to send": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(90, 169, 255, 0.18)",
+  "color": "rgba(90, 169, 255, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "OpenCode page, dark / send under the pointer": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(57.96, 136.16, 218.04, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, dark / stop": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(63, 148, 237, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, dark / context ring arc": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "OpenCode page, dark / context ring": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "OpenCode page, dark / perch shade": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / perch on the box": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / jump to the latest": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "oklab(from {--vscode-sideBar-background} max(calc(l + 0.05), 0.195) a b)",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "OpenCode page, dark / map working dot": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "OpenCode page, dark / map running call dot": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "none",
+  "outline": "2.5px solid color-mix(in srgb, rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1) 35%, rgba(0, 0, 0, 0))"
+ },
+ "OpenCode page, dark / agent map": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background-color": "oklab(from {--vscode-sideBar-background} max(calc(l + 0.05), 0.195) a b)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 16%, rgba(0, 0, 0, 0))",
+  "box-shadow": "0 0 0 1px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.24), 0 14px 36px rgba(0, 0, 0, 0.44)",
+  "outline": "0"
+ },
+ "OpenCode page, dark / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "oklab(from {--vscode-sideBar-background} max(l + .05, .195) a b / 1)",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, dark / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(90, 169, 255, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / usage loading": {
+  "--cl-usage-ring-ink": "rgba(217, 119, 87, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / dialog working mark": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / plugin busy dot": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "OpenCode page, dark / perch on the empty page": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / MCP form send": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid color-mix(in srgb, oklab(from {--vscode-foreground} max(l, clamp(0, (l - .45) * 1000, .79)) a b) 19%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(42, 120, 204, 1)"
+ },
+ "OpenCode page, dark / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "OpenCode page, dark / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "OpenCode page, dark / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "OpenCode page, dark / running row ::before": {
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(90, 169, 255, 0.35)"
+ },
+ "OpenCode page, dark / background command row ::before": {
+  "--bg-ring": "rgba(90, 169, 255, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(90, 169, 255, 1)",
+  "box-shadow": "none"
+ },
+ "OpenCode page, dark / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, dark / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, dark / jump to the latest ::after": {
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "oklab(from {--vscode-foreground} max(l, min(calc(l + 0.13), 0.95)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "OpenCode page, light / body": {
+  "--at-page-mark": "rgba(42, 120, 204, 1)",
+  "--at-page-logo": "rgba(90, 169, 255, 1)",
+  "--at-page-fill": "rgba(42, 120, 204, 1)",
+  "--at-main-button-fill": "rgba(42, 120, 204, 1)",
+  "--at-main-button-hover": "rgba(36.96, 105.6, 179.52, 1)",
+  "--at-main-button-text": "rgba(255, 255, 255, 1)",
+  "--at-slider-fill": "rgba(42, 120, 204, 1)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.4, l, 0.56) a b / 1)",
+  "--cc-edge": "rgba(42, 120, 204, 1)",
+  "--cc-tint": "rgba(90, 169, 255, 0.16)",
+  "--oc-blue": "rgba(90, 169, 255, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .56 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .65 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .44 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .44 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .65 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .44 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .56 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .56 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "OpenCode page, light / running row": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / background command row": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / running subagent row": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / focus subagent row": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / working status": {
+  "--st-dots": "rgba(42, 120, 204, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / send": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, light / send, nothing to send": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 0.64)",
+  "border": "none",
+  "opacity": "1"
+ },
+ "OpenCode page, light / send under the pointer": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(38.64, 110.4, 187.68, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, light / stop": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "none"
+ },
+ "OpenCode page, light / context ring arc": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)"
+ },
+ "OpenCode page, light / context ring": {
+  "--ring-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "OpenCode page, light / perch shade": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / perch on the box": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / jump to the latest": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "OpenCode page, light / map working dot": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "OpenCode page, light / map running call dot": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "none",
+  "outline": "2.5px solid color-mix(in srgb, rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1) 35%, rgba(0, 0, 0, 0))"
+ },
+ "OpenCode page, light / agent map": {
+  "--map-working-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background-color": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 16%, rgba(0, 0, 0, 0))",
+  "box-shadow": "0 1px 3px rgba(0, 0, 0, 0.07), 0 12px 32px rgba(0, 0, 0, 0.14)",
+  "outline": "0"
+ },
+ "OpenCode page, light / sign-in main way": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "color-mix(in srgb, rgba(255, 255, 255, 1) 40%, {--vscode-editor-background})",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid color-mix(in srgb, {--vscode-foreground} 11%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, light / sign-in page": {
+  "--signin-working-mark": "rgb(from color-mix(in srgb, rgba(42, 120, 204, 1), oklch(from {--vscode-sideBar-background} 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)))) r g b / 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / usage loading": {
+  "--cl-usage-ring-ink": "rgba(198, 97, 63, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / dialog working mark": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / plugin busy dot": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "OpenCode page, light / perch on the empty page": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / MCP form send": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid color-mix(in srgb, oklab(from {--vscode-foreground} min(l, max(.5, (l - .73) * 1000)) a b) 19%, rgba(0, 0, 0, 0))",
+  "border-color": "rgba(42, 120, 204, 1)"
+ },
+ "OpenCode page, light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "OpenCode page, light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "OpenCode page, light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "OpenCode page, light / running row ::before": {
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2.5px rgba(42, 120, 204, 0.3)"
+ },
+ "OpenCode page, light / background command row ::before": {
+  "--bg-ring": "rgba(42, 120, 204, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(42, 120, 204, 1)",
+  "box-shadow": "none"
+ },
+ "OpenCode page, light / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, light / jump to the latest ::after": {
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "oklab(from {--vscode-foreground} min(l, max(calc(l - 0.08), 0.17)) a b)",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "OpenCode page, hc / body": {
+  "--at-page-mark": "rgba(90, 169, 255, 1)",
+  "--at-page-logo": "rgba(90, 169, 255, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .72 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .83 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .62 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .62 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .83 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .62 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .72 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .72 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "OpenCode page, hc / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / working status": {
+  "--st-dots": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "OpenCode page, hc / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "OpenCode page, hc / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "OpenCode page, hc / stop": {
+  "--oc-deep": "rgba(63, 148, 237, 1)",
+  "background": "rgba(63, 148, 237, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(63, 148, 237, 1)"
+ },
+ "OpenCode page, hc / context ring arc": {
+  "--ring-mark": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(90, 169, 255, 1)"
+ },
+ "OpenCode page, hc / context ring": {
+  "--ring-mark": "rgba(90, 169, 255, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "OpenCode page, hc / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / jump to the latest": {
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "OpenCode page, hc / map working dot": {
+  "--map-working-mark": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "OpenCode page, hc / map running call dot": {
+  "--map-working-mark": "rgba(90, 169, 255, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "2px solid rgba(90, 169, 255, 1)",
+  "box-shadow": "none",
+  "outline": "none"
+ },
+ "OpenCode page, hc / agent map": {
+  "--map-working-mark": "rgba(90, 169, 255, 1)",
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "box-shadow": "none",
+  "outline": "0"
+ },
+ "OpenCode page, hc / sign-in main way": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "OpenCode page, hc / sign-in page": {
+  "--signin-working-mark": "rgba(255, 138, 91, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / usage loading": {
+  "--cl-usage-ring-ink": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "OpenCode page, hc / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "OpenCode page, hc / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.16)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.45)"
+ },
+ "OpenCode page, hc / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.16)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.45)"
+ },
+ "OpenCode page, hc / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.16)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.45)"
+ },
+ "OpenCode page, hc / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid {--vscode-progressBar-background}",
+  "box-shadow": "none"
+ },
+ "OpenCode page, hc / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, hc / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc / jump to the latest ::after": {
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "OpenCode page, hc-light / body": {
+  "--at-page-mark": "rgba(42, 120, 204, 1)",
+  "--at-page-logo": "rgba(90, 169, 255, 1)",
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cu-orange": "rgba(217, 119, 87, 1)",
+  "--context-messages": "oklch(from rgba(217, 119, 87, 1) .56 .12 calc(h + 210))",
+  "--context-prompt": "oklch(from rgba(217, 119, 87, 1) .65 .12 calc(h + 50))",
+  "--context-tools": "oklch(from rgba(217, 119, 87, 1) .44 .15 calc(h + 260))",
+  "--context-servers": "oklch(from rgba(217, 119, 87, 1) .44 .1 calc(h + 150))",
+  "--context-server-text": "oklch(from rgba(217, 119, 87, 1) .65 .08 calc(h + 135))",
+  "--context-agents": "oklch(from rgba(217, 119, 87, 1) .44 .07 calc(h + 25))",
+  "--context-memory": "oklch(from rgba(217, 119, 87, 1) .56 .14 calc(h + 95))",
+  "--context-skills": "oklch(from rgba(217, 119, 87, 1) .56 .15 calc(h + 315))",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "OpenCode page, hc-light / running row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / background command row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / running subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / focus subagent row": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / working status": {
+  "--st-dots": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "OpenCode page, hc-light / send, nothing to send": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "color-mix(in srgb, {--vscode-disabledForeground} 60%, {--vscode-sideBar-background})",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "opacity": "1"
+ },
+ "OpenCode page, hc-light / send under the pointer": {
+  "background": "{--vscode-button-hoverBackground}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-button-border}"
+ },
+ "OpenCode page, hc-light / stop": {
+  "--oc-deep": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "rgba(255, 255, 255, 1)",
+  "border": "1px solid {--vscode-button-border}",
+  "border-color": "rgba(42, 120, 204, 1)"
+ },
+ "OpenCode page, hc-light / context ring arc": {
+  "--ring-mark": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "rgba(42, 120, 204, 1)"
+ },
+ "OpenCode page, hc-light / context ring": {
+  "--ring-mark": "rgba(42, 120, 204, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "none"
+ },
+ "OpenCode page, hc-light / perch shade": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / perch on the box": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / jump to the latest": {
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-input-border}",
+  "border-color": "color-mix(in srgb, {--vscode-foreground} 55%, rgba(0, 0, 0, 0))",
+  "box-shadow": "none"
+ },
+ "OpenCode page, hc-light / map working dot": {
+  "--map-working-mark": "rgba(42, 120, 204, 1)",
+  "background": "rgba(42, 120, 204, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "0"
+ },
+ "OpenCode page, hc-light / map running call dot": {
+  "--map-working-mark": "rgba(42, 120, 204, 1)",
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "2px solid rgba(42, 120, 204, 1)",
+  "box-shadow": "none",
+  "outline": "none"
+ },
+ "OpenCode page, hc-light / agent map": {
+  "--map-working-mark": "rgba(42, 120, 204, 1)",
+  "background-color": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-sideBarActivityBarTop-border}",
+  "border-color": "{--vscode-contrastBorder}",
+  "box-shadow": "none",
+  "outline": "0"
+ },
+ "OpenCode page, hc-light / sign-in main way": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "background-color": "rgba(179.4, 77.28, 31.28, 1)",
+  "color": "{--vscode-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-contrastBorder}"
+ },
+ "OpenCode page, hc-light / sign-in page": {
+  "--signin-working-mark": "rgba(195, 84, 34, 1)",
+  "background": "{--vscode-sideBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / usage loading": {
+  "--cl-usage-ring-ink": "rgba(198, 97, 63, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / dialog working mark": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / plugin busy dot": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}",
+  "opacity": "0.5"
+ },
+ "OpenCode page, hc-light / perch on the empty page": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / MCP form send": {
+  "background": "{--vscode-button-background}",
+  "color": "{--vscode-button-foreground}",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "border-color": "{--vscode-button-background}"
+ },
+ "OpenCode page, hc-light / supervisor label, claude-code lead": {
+  "--apb-lead": "rgba(255, 138, 91, 1)",
+  "background": "rgba(255, 138, 91, 0.12)",
+  "color": "rgba(255, 138, 91, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(255, 138, 91, 0.55)"
+ },
+ "OpenCode page, hc-light / supervisor label, codex lead": {
+  "--apb-lead": "rgba(61, 214, 140, 1)",
+  "background": "rgba(61, 214, 140, 0.12)",
+  "color": "rgba(61, 214, 140, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(61, 214, 140, 0.55)"
+ },
+ "OpenCode page, hc-light / supervisor label, opencode lead": {
+  "--apb-lead": "rgba(90, 169, 255, 1)",
+  "background": "rgba(90, 169, 255, 0.12)",
+  "color": "rgba(90, 169, 255, 1)",
+  "border": "1px solid {--vscode-contrastBorder}",
+  "box-shadow": "inset 0 0 0 1px rgba(90, 169, 255, 0.55)"
+ },
+ "OpenCode page, hc-light / running row ::before": {
+  "background": "{--vscode-progressBar-background}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / background command row ::before": {
+  "background": "rgba(0, 0, 0, 0)",
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid {--vscode-progressBar-background}",
+  "box-shadow": "none"
+ },
+ "OpenCode page, hc-light / running subagent row ::before": {
+  "background": "{--vscode-descriptionForeground}",
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / focus subagent row ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "OpenCode page, hc-light / dialog working mark ::before": {
+  "color": "{--vscode-foreground}"
+ },
+ "OpenCode page, hc-light / jump to the latest ::after": {
+  "background": "rgba(90, 169, 255, 1)",
+  "color": "{--vscode-foreground}",
+  "box-shadow": "0 0 0 2px {--vscode-sideBar-background}"
+ },
+ "session list, dark / usage bar at its high share": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, dark / unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, dark / usage loading": {
+  "--sl-usage-ring-ink": "rgba(217, 119, 87, 1)"
+ },
+ "session list, dark / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "session list, light / usage bar at its high share": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, light / unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, light / usage loading": {
+  "--sl-usage-ring-ink": "rgba(198, 97, 63, 1)"
+ },
+ "session list, light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "session list, hc / usage bar at its high share": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, hc / unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, hc / usage loading": {
+  "--sl-usage-ring-ink": "rgba(217, 119, 87, 1)"
+ },
+ "session list, hc / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(217, 119, 87, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "session list, hc-light / usage bar at its high share": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, hc-light / unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "session list, hc-light / usage loading": {
+  "--sl-usage-ring-ink": "rgba(198, 97, 63, 1)"
+ },
+ "session list, hc-light / usage loading ::before": {
+  "color": "{--vscode-foreground}",
+  "border": "1.5px solid rgba(198, 97, 63, 1)",
+  "border-top-color": "rgba(0, 0, 0, 0)"
+ },
+ "sidebar home page, panel look, dark / body": {
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, panel look, dark / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, panel look, light / body": {
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, panel look, light / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, panel look, hc / body": {
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, panel look, hc / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, panel look, hc-light / body": {
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, panel look, hc-light / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, codex look, dark / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(61, 214, 140, 1)",
+  "--at-accent": "rgba(61, 214, 140, 1)",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "rgba(61, 214, 140, 1)",
+  "--cx-accent-fill": "rgba(61, 214, 140, 1)",
+  "--cx-on-accent": "rgba(7, 33, 15, 1)",
+  "--cx-accent-hover": "rgba(53.68, 188.32, 123.2, 1)",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, codex look, dark / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, codex look, light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(20, 127, 78, 1)",
+  "--at-accent": "rgba(20, 127, 78, 1)",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "rgba(20, 127, 78, 1)",
+  "--cx-accent-fill": "rgba(20, 127, 78, 1)",
+  "--cx-on-accent": "rgba(255, 255, 255, 1)",
+  "--cx-accent-hover": "rgba(17.6, 111.76, 68.64, 1)",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, codex look, light / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, codex look, hc / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "{--vscode-focusBorder}",
+  "--cx-accent-fill": "{--vscode-button-background}",
+  "--cx-on-accent": "{--vscode-button-foreground}",
+  "--cx-accent-hover": "{--vscode-button-hoverBackground}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, codex look, hc / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "sidebar home page, codex look, hc-light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--cx-green": "rgba(61, 214, 140, 1)",
+  "--cx-green-deep": "rgba(20, 127, 78, 1)",
+  "--cx-accent": "{--vscode-focusBorder}",
+  "--cx-accent-fill": "{--vscode-button-background}",
+  "--cx-on-accent": "{--vscode-button-foreground}",
+  "--cx-accent-hover": "{--vscode-button-hoverBackground}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "sidebar home page, codex look, hc-light / history unread dot": {
+  "background": "rgba(217, 119, 87, 1)",
+  "color": "{--vscode-foreground}"
+ },
+ "plan preview, dark / body": {
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.64, l, 0.8) a b / 1)",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "plan preview, light / body": {
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} min(l, 0.56) a b)",
+  "--at-accent": "oklab(from {--vscode-focusBorder} clamp(0.4, l, 0.56) a b / 1)",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "plan preview, hc / body": {
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ },
+ "plan preview, hc-light / body": {
+  "--at-main-button-fill": "{--vscode-button-background}",
+  "--at-main-button-hover": "{--vscode-button-hoverBackground}",
+  "--at-main-button-text": "{--vscode-button-foreground}",
+  "--at-slider-fill": "oklab(from {--vscode-button-background} max(l, 0.5) a b)",
+  "--at-accent": "{--vscode-focusBorder}",
+  "--vscode-focusBorder": "{--vscode-focusBorder}",
+  "--vscode-button-background": "{--vscode-button-background}",
+  "--vscode-button-foreground": "{--vscode-button-foreground}",
+  "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
+  "--vscode-progressBar-background": "{--vscode-progressBar-background}"
+ }
+}

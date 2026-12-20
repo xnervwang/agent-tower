@@ -239,7 +239,7 @@ test('the Account and usage dialog is laid out as the panel\'s new look', () => 
     assert.ok(m, sel);
     return m[1];
   };
-  const P = 'body:not([data-agent="Codex"]) ';
+  const P = 'body[data-look="panel"] ';
   assert.match(rule(`${P}.cl-cover > .cl-dialog-box.cl-usage-box`), /width: min\(426px, calc\(100vw - 32px\)\);/);
   const spoken = rule(`${P}.cl-usage-box .cl-section-title.cl-spoken`);
   for (const d of ['position: absolute;', 'overflow: hidden;', 'clip-path: inset(50%);', 'width: 1px;', 'height: 1px;']) assert.ok(spoken.includes(d), d);

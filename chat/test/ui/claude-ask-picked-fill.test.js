@@ -84,7 +84,7 @@ test('the hover fill is the panel\'s in each theme: 14% of the text colour, 11% 
   assert.equal(of(':root')['--at-fill-hover'], 'color-mix(in srgb, var(--at-fg) 14%, transparent)');
   assert.equal(of('body.vscode-light')['--at-fill-hover'], 'color-mix(in srgb, var(--at-fg) 11%, transparent)');
   assert.equal(of('body.vscode-high-contrast')['--at-fill-hover'], 'transparent');
-  assert.equal(of('body.vscode-high-contrast-light:not([data-agent="Codex"])')['--at-fill-hover'], 'var(--vscode-list-hoverBackground)');
+  assert.equal(of('body.vscode-high-contrast-light[data-look="panel"]')['--at-fill-hover'], 'var(--vscode-list-hoverBackground)');
 });
 
 /* ---------- the mark (pageQuestions, run over fake elements) ---------- */
@@ -136,7 +136,7 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children.find((c) => c.tagName === 'INPUT'));
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `${PAGER}\nreturn pageQuestions;`)(
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
     mk, (node, text) => { node.textContent = text; }, (fn, ms) => { next++; timers.set(next, { fn, ms }); return next; }, (id) => { timers.delete(id); }, agent);
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;

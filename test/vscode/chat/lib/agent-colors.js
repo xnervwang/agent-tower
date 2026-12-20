@@ -12,19 +12,20 @@
  * in, over the page's background wherever the part is see-through, and compared, with each channel off by two at most,
  * against the colour the page's own colour variables give for it:
  *
- *   the page's mark       the icon's orange #ff8a5b (#c35422 in a light theme), its green #3dd68c (#147f4e), its
- *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
+ *   the page's mark       the icon's orange (a deeper orange in a light theme), its green (a deep green), its blue
+ *                         (a deeper blue), as chat/media/palette.css gives them: your message's bar, the message box's edge with
  *                         the focus in it, the context ring's arc and its outline once the context runs low, a running
  *                         call's dot and ring, the working line's dots, a checked box, an answered option, the box of a
  *                         message you edit and the flash of one you jump to, Compacting and a todo in progress, and on a
  *                         Codex page the bar of the account and usage meter
- *   the page's tint       the icon's orange #ff8a5b, green or blue 18% (12% in a light theme) into your message's own
+ *   the page's tint       the icon's orange, green or blue 18% (12% in a light theme) into your message's own
  *                         fill (the text colour 10%, 7% in a light theme, into the page's ground): your message's fill;
  *                         none in high contrast
  *   the box at rest       the page's mark 30% into the box's raised surface
  *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: the deeper orange,
  *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it a
- *                         fill whose contrast with its words is at least 4.5 to 1: #c35422, the green, #2a78cc
+ *                         fill whose contrast with its words is at least 4.5 to 1: the deeper orange, the green, the
+ *                         deeper blue
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
  * The words of your message are read against its fill, at 4.5 to 1 at least. The parts that keep the theme's own colour
@@ -38,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
+const palette = require('../../../../chat/test/ui/palette');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -48,10 +50,13 @@ const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode
 const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hc: 'Default High Contrast', hclight: 'Default High Contrast Light' };
 const WORKBENCH = { dark: 'vs-dark', light: 'vs', hc: 'hc-black', hclight: 'hc-light' };
 const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-contrast', hclight: 'vscode-high-contrast-light' };
-const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
-const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
-const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
-const WORDS = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#2a78cc', light: '#2a78cc' } };
+/* Each agent's colours as palette.css gives its page in a dark and a light theme: the mark, the icon's own colour, the
+   main fill, and the fill of a main button with words on it (a Codex page's is its fill). */
+const byTheme = (pick) => Object.fromEntries(AGENTS.map((a) => [a, { dark: pick(palette.page(NAMES[a], 'dark')), light: pick(palette.page(NAMES[a], 'light')) }]));
+const MARK = byTheme((p) => p.mark);
+const LOGO = Object.fromEntries(AGENTS.map((a) => [a, palette.page(NAMES[a], 'dark').logo]));
+const FILL = byTheme((p) => p.fill);
+const WORDS = byTheme((p) => p.mainFill || p.fill);
 /* Light themes, high contrast light included, take the deeper mark. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
 

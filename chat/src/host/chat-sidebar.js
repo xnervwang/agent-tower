@@ -126,14 +126,15 @@ const embeddedScripts = () => {
   return embedded;
 };
 /* The style sheets of a conversation's page the home page draws its parts with, each embedded whole, in this order (the
-   page loads no file of its own): media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
+   page loads no file of its own): media/palette.css, each agent's colours, which the others and the history list's
+   rows take theirs from; media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
    builds as a conversation's page does (codex-composer.js feedbackDialog); media/codex-model-popup.css, the model
    popup (codex-chrome.js pickerShell); and media/codex-accent.css, the tokens of a Codex page's green, without the rule
    of chat.css that points the theme's colours at them. The tokens take effect while the page is Codex's home page (its
-   body's data-agent, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
+   body's data-look, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
    (codex-signin.css), as do the home page's own buttons (emptyPage). A conversation's page loads each in its place
    among its sheets (src/ui/page-files.js STYLES). */
-const HOME_STYLES = Object.freeze(['codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);
+const HOME_STYLES = Object.freeze(['palette.css', 'codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);
 /* Each sheet the home page could not read, with why, for the sidebar to log (createChatSidebar homePage()): the page is
    drawn without it. */
 const unread = [];
@@ -473,8 +474,8 @@ body.vscode-high-contrast #homeNote { background: transparent; }
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
-/* The Share feedback dialog, the model popup and a Codex page's green: the same sheets a conversation's page has
-   (HOME_STYLES), then Codex's sign-in page's and Sketch's. */
+/* Each agent's colours, the Share feedback dialog, the model popup and a Codex page's green: the same sheets a
+   conversation's page has (HOME_STYLES), then Codex's sign-in page's and Sketch's. */
 ${embeddedStyle()}
 /* A note at the top of the page, as Codex's home page gives one. */
 .home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }
@@ -507,7 +508,7 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 .home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }
 .home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
-<body><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
+<body data-look="panel"><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
 <form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
@@ -554,7 +555,8 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) r
    sign-in page it does not. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
   if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
-  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
+  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent;
+  document.body.dataset.look = m.on ? 'codex' : 'panel'; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 /* The message box's keys, as a conversation's page has them (media/chat.js): Select All, Undo and Redo done in the box,
    since VS Code gives Undo and Redo to the chat tab in front, when it is one, rather than to this view; Alt+Enter, and
@@ -567,22 +569,22 @@ const chords = EK.chordWatch();
 document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
 /* On a Mac Ctrl+F and Ctrl+P in the box move its caret and go no further, as on a conversation's page; Codex's home page
    leaves them to VS Code, as Codex's own does. */
-document.addEventListener('keydown', (e) => { if (document.body.dataset.agent !== 'Codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
+document.addEventListener('keydown', (e) => { if (document.body.dataset.look !== 'codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
 box.addEventListener('keydown', (e) => {
-  const codex = document.body.dataset.agent === 'Codex';
+  const codex = document.body.dataset.look === 'codex';
   if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }
   const history = C.historyKey(e, MAC, codex);
   if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
   const listed = !!(CX && CX.menuOpen());
   if (EK.altEnterKey(e) && !listed) { e.preventDefault(); EK.newLineIn(box, document); return; }
-  if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'Codex' : '', boxKeys.ctrlJ)) {
+  if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'codex' : 'panel', boxKeys.ctrlJ)) {
     e.preventDefault();
     if (!EK.ctrlJGoesOn(MAC, chordSecond)) e.stopPropagation();
     EK.newLineIn(box, document);
     return;
   }
   if (listed) return;
-  const ctrlEnter = codex && window.CodexCmds ? window.CodexCmds.sendsWithCtrl(boxKeys.behavior, box.value, boxKeys.ctrlEnter) : boxKeys.ctrlEnter;
+  const ctrlEnter = document.body.dataset.agent === 'Codex' && window.CodexCmds ? window.CodexCmds.sendsWithCtrl(boxKeys.behavior, box.value, boxKeys.ctrlEnter) : boxKeys.ctrlEnter;
   if (C.enterAction({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, composing: e.isComposing || e.keyCode === 229, ctrlEnter }) === 'send') { e.preventDefault(); go(); }
 });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');

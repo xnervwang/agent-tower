@@ -487,7 +487,7 @@ function body(name) {
 test('the page walks the log\'s rows through its blocks', () => {
   assert.match(CHAT_JS, /const LB = P\.logBlocks\(log, \{/, 'the page keeps its log\'s blocks');
   for (const name of ['remarkRows', 'markLines', 'readingAt']) {
-    assert.doesNotMatch(body(name), /log\.firstElementChild|log\.children|\.nextElementSibling\b(?!\s*===)/, `${name} walks the rows, not the log's children`);
+    assert.doesNotMatch(body(name), /log\.firstElementChild|log\.children|\.nextElementSibling\b(?!\s*!?==)/, `${name} walks the rows, not the log's children`);
     assert.match(body(name), /\bLB\.(first|next|kids)\(/, `${name} through LB`);
   }
   assert.match(body('updatePin'), /LB\.next\(users\[k\]\.el\)/, 'a turn ends at the last row shown before the next message, blocks between them or not');

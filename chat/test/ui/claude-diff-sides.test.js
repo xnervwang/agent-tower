@@ -91,9 +91,9 @@ test('an empty cell is striped at -45 degrees, a stripe every half line, in 14% 
   assert.deepEqual(decls('body .diff-split > .d-none'), { background: 'transparent' }, "a Codex page's empty cell stays clear");
   /* The panel's text colour: the theme's, at a lightness of at least .79 in a dark theme, at most .5 in a light one,
      the theme's own in a high contrast one. */
-  assert.equal(decls('body:not([data-agent="Codex"])', LOOK)['--cc-primary'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)');
-  assert.equal(decls('body.vscode-light:not([data-agent="Codex"])', LOOK)['--cc-primary'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)');
-  assert.equal(decls('body.vscode-high-contrast:not([data-agent="Codex"])', LOOK)['--cc-primary'], 'var(--vscode-foreground)');
+  assert.equal(decls('body[data-look="panel"]', LOOK)['--cc-primary'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)');
+  assert.equal(decls('body.vscode-light[data-look="panel"]', LOOK)['--cc-primary'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)');
+  assert.equal(decls('body.vscode-high-contrast[data-look="panel"]', LOOK)['--cc-primary'], 'var(--vscode-foreground)');
 });
 
 test("in forced colours an unchanged line's right cell draws the line between the columns as its left edge", () => {
@@ -104,7 +104,7 @@ test("in forced colours an unchanged line's right cell draws the line between th
 });
 
 test("only a Claude Code or an OpenCode page's call rows are given cc-row, and only those rows draw a change side by side", () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/);
   /* Every call of drawChange but the one in a call row's box draws one column: two arguments, or `false` third. A row's
      fold drawing a change again with the arguments it was drawn with (drawChange(...args)) is not a place of its own. */

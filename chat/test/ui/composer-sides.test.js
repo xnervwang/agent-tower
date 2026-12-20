@@ -22,7 +22,7 @@ const ROWS = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-compos
 const CHAT = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const INPUT = `${P} #input`;
 const MARKS = `${P} .input-marks`;
 const HINT = `${P} #input:placeholder-shown + .input-hint`;

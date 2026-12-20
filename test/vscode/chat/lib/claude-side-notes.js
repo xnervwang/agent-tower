@@ -29,6 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const palette = require('../../../../chat/test/ui/palette');
 const { WORDS, NOTICE_WORDS } = require('../helper/stand-in-turns/claude-side-notes');
 
 const TAG = '[turn:claude-side-notes]';
@@ -161,7 +162,7 @@ async function run(t) {
     const loading = s && s.usageLoading;
     check(!!loading && loading.text === 'Loading usage data\u2026' && s.usageAccount.includes('Sign-in') && loading.under && s.usageBars.length === 0,
       'until the program answers, Account and usage shows the account the conversation has and, under it, Loading usage data… in place of the bars, as the panel\'s chat dialog does', s && { account: s.usageAccount, loading, bars: s.usageBars, text: s.usage });
-    check(!!loading && loading.ring >= 8 && loading.turns === 'cl-usage-turn' && loading.open && (!s.dark || loading.ink.join() === '217,119,87'),
+    check(!!loading && loading.ring >= 8 && loading.turns === 'cl-usage-turn' && loading.open && (!s.dark || loading.ink.join() === palette.rgb(palette.colour('claude-code', 'orange')).join()),
       'the loading words follow a spinning ring, open at the top, in Claude\'s orange', loading);
     await shot('claude-side-notes-04-usage-waiting', { features: ['claude-side-notes'], part: common.EDITOR,
       expect: 'The Account and usage dialog over a Claude Code chat tab while Claude Code has not answered yet: the title and its close button, the line "Sign-in" with how the conversation signs in, a rule under it, and under that a small orange ring open at its top before "Loading usage data…" in quiet grey. Not: any bar, "Couldn\u2019t load usage data", the words alone at the top of the dialog without the sign-in line.' });

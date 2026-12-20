@@ -26,7 +26,7 @@ function windowOf({ agent = 'Claude Code', scope = false, observers = true, log 
   class RO { constructor(cb) { this.cb = cb; this.seen = []; made.sizes.push(this); } observe(e) { this.seen.push(e); } disconnect() { this.off = true; } }
   class MO { constructor(cb) { this.cb = cb; made.adds.push(this); } observe(target, opts) { this.target = target; this.opts = opts; } disconnect() { this.off = true; } }
   const win = {
-    document: { body: { dataset: { agent } }, getElementById: (id) => (id === 'log' ? log : null) },
+    document: { body: { dataset: { agent, look: agent === 'Codex' ? 'codex' : 'panel' } }, getElementById: (id) => (id === 'log' ? log : null) },
     CSS: { supports: (q) => scope && q === 'anchor-scope: all' },
   };
   if (observers) { win.ResizeObserver = RO; win.MutationObserver = MO; }

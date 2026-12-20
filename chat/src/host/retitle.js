@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { scriptRuns } = require('./shell-calls');
+const engineRegistry = require('../../../src/engines/registry');
 const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
 const { isTimerMessage } = require('../timer-line');
@@ -55,15 +56,14 @@ const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 const ANY_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])set_title$/;
-/* Per engine: the agent's name in a request (plan_agent.AGENT), its conversation ids, and how it asks. A Claude Code
-   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title.
-   Antigravity's agy cannot rename a conversation (`renames` false): its watcher takes no request. */
-const ENGINES = Object.freeze({
-  opencode: { agent: 'OpenCode', session: SESSION },
-  claude: { agent: 'Claude Code', session: ANY_SESSION },
-  codex: { agent: 'Codex', session: ANY_SESSION },
-  antigravity: { agent: 'Antigravity', session: ANY_SESSION, renames: false },
-});
+/* The conversation ids a request may name for an agent whose ids have a shape of their own: OpenCode's start with ses_. */
+const OWN_SESSIONS = Object.freeze({ opencode: SESSION });
+/* Per engine: the agent's name in a request (plan_agent.AGENT, its display name), its conversation ids, and whether
+   its program can rename one (src/engines/registry.js renames). A Claude Code conversation runs retitle.py from its
+   Bash tool; Codex reports the work plan server's tool as work_plan_set_title. Antigravity's agy cannot rename a
+   conversation (`renames` false): its watcher takes no request. */
+const ENGINES = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id,
+  Object.freeze({ agent: d.label, session: OWN_SESSIONS[d.id] || ANY_SESSION, ...(d.renames ? {} : { renames: false }) })])));
 
 /* The renames a Claude Code or Codex command asks for with retitle.py, as { title, asked, suggest }; --suggest asks no
    window. */
@@ -215,7 +215,9 @@ const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== tr
 
 /*
  * deps:
- *   engine              optional: 'opencode' (the default), 'claude', 'codex' or 'antigravity', whose conversations' requests this takes
+ *   engine              optional: 'opencode', 'claude', 'codex' or 'antigravity', whose conversations' requests this takes;
+ *                       the default engine's (src/engines/registry.js isDefault) when not given. For an engine none of
+ *                       those is, it takes none, and says so in the log
  *   dir()               that agent's plans folder; requests are in its retitle/ folder
  *   ids()               the conversations open in this window
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
@@ -243,10 +245,11 @@ function createRetitles(deps) {
   const now = deps.now || Date.now;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const folder = () => path.join(deps.dir(), DIR);
-  const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
+  const engine = deps.engine === undefined || deps.engine === '' ? engineRegistry.defaultEngine().id : String(deps.engine);
   const pollMs = deps.pollMs || (engine === 'codex' ? CODEX_POLL_MS : POLL_MS);
   const spec = ENGINES[engine];
-  if (spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
+  if (!spec) log(`title requests of ${engine} conversations are not taken: no engine here is ${engine}`);
+  if (!spec || spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at, typedAt }], newest last, typedAt as
      typedNow() gave it when the call was seen. */
   const calls = new Map();

@@ -333,5 +333,5 @@ test('the arming belongs to the running turn: it ends when the turn ends and whe
 
 test('chat.js: on a Codex page, once Esc stops the turn the message box gets the focus, and words selected in the log stay selected', () => {
   const page = read('media', 'chat.js');
-  assert.match(page, /else if \(act === 'abort'\) \{ e\.preventDefault\(\); stopTurn\(\); if \(AGENT === 'Codex' && canFocus\(input\) && !selectedInLog\(\)\) input\.focus\(\); \}/);
+  assert.match(page, /else if \(act === 'abort'\) \{ e\.preventDefault\(\); stopTurn\(\); if \(LOOK === 'codex' && canFocus\(input\) && !selectedInLog\(\)\) input\.focus\(\); \}/);
 });

@@ -26,7 +26,7 @@ const PAGE = read('chat.js');
 const SHEET = rulesOf(read('claude-ended-fold.css'));
 const FAIL_CSS = read('claude-edit-failure.css');
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const EDIT = Object.freeze({ kind: 'edit', path: '/w/limit.js', added: 1, removed: 1, rows: Object.freeze([{ k: '-', t: 'const limit = 9;' }, { k: '+', t: 'const limit = 12;' }]) });
 const NOT_FOUND = '<tool_use_error>String to replace not found in file.\nString: const limit = 7;</tool_use_error>';
 

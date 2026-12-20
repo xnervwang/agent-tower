@@ -87,7 +87,7 @@ test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its
   const cx = C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' });
   assert.ok(cx.filter((c) => c.section === 'Codex').length && cx.filter((c) => c.section === 'Codex').every((c) => !c.panel), "a Codex page's own commands under Codex, as Codex draws them");
   assert.ok(cx.filter((c) => c.section !== 'Codex').every((c) => c.panel), "the panel's actions it shares as the panel's rows (codex-shared-menus.test.js)");
-  assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(AGENT !== 'Codex'\) \{\n\s*const model = list\.find/,
+  assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(LOOK === 'panel'\) \{\n\s*const model = list\.find/,
     'Switch model with the model at its right and Focus view as a switch on an OpenCode page too');
 });
 

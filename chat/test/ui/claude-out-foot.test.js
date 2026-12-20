@@ -29,7 +29,7 @@ const TAIL = rulesOf(read('claude-out-tail.css'));
 const LESS = rulesOf(read('claude-out-less.css'));
 const ROWS = rulesOf(read('claude-row-look.css'));
 const MARKS = rulesOf(read('claude-call-marks.css'));
-const PAGES = 'body:not([data-agent="Codex"])';
+const PAGES = 'body[data-look="panel"]';
 
 /* Whether rule `a`, in a sheet loaded at `aAt`, wins over rule `b` in one loaded at `bAt`: the more specific rule
    wins, and on a tie the one loaded later. */
@@ -55,7 +55,7 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
   assert.equal(up, 'var(--cc-sign-caret-up-small)', 'pointing up on Show less');
   assert.equal(of(FOLD, `${PAGES} .tool-out .out-more.out-foot-less::after`)['--cc-out-caret-sign'], up, 'it points up on the Show less under a whole output too');
   assert.equal(of(FOLD, `${PAGES} .tool-out :is(.out-more, .out-less)`).display, 'inline-block', 'the button sets its words and the caret on one line');
-  assert.match(read('claude-out-fold.css'), /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.tool-out :is\(\.out-more, \.out-less\)::after \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
+  assert.match(read('claude-out-fold.css'), /@media \(forced-colors: active\) \{\s*body\[data-look="panel"\] \.tool-out :is\(\.out-more, \.out-less\)::after \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
 });
 
 test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
@@ -63,8 +63,8 @@ test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'this wins over chat.css\'s glyph');
   assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent] .out-more.out-foot-less::after', at('claude-out-less.css')),
     'over claude-out-less.css\'s glyph for the Show less under a whole output, which a Codex page keeps');
-  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
-  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'and Show less is not laid out as two items');
+  assert.equal(of(TAIL, 'body[data-look="panel"] .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
+  assert.equal(of(TAIL, 'body[data-look="panel"] .tool-out .out-less').display, 'inline-block', 'and Show less is not laid out as two items');
   assert.equal(of(LESS, 'body[data-agent] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
 });
 

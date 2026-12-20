@@ -12,11 +12,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { PALETTE, resolve } = require('./palette');
 const P = require('../../media/chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+/* chat.css with each palette.css colour it takes written out, and a rule's start and its declarations in it. */
+const SHOWN = resolve(CSS);
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const block = (sel, decls, { line = false, end = false } = {}) => new RegExp(`${line ? '\\n' : ''}${esc(sel)} \\{\\n${decls.map((d) => `\\s*${esc(d)};`).join('\\n')}${end ? '\\n\\}' : ''}`);
+const CC = PALETTE['claude-code'], OC = PALETTE.opencode;
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
@@ -70,12 +76,12 @@ test("every agent's page splits its code blocks into lines before the paths in t
   assert.match(PAGE.slice(at - 200, at), /const plainCode = document\.body\.classList\.contains\('vscode-using-screen-reader'\);\n\s*$/, 'passing the block\'s language, and plain under a screen reader');
   assert.doesNotMatch(PAGE.slice(at - 200, at), /AGENT/, 'on every page');
   assert.ok(at < PAGE.indexOf('linkFiles(target);', at), 'before the files are linked');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'pressed unless it was let go before the reply was drawn again');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'pressed unless it was let go before the reply was drawn again');
   assert.match(PAGE, /function unwrappedCodeBlocks\(target\) \{\n\s*const off = new Set\(\);\n\s*target\.querySelectorAll\('\.code'\)\.forEach\(\(c, i\) => \{ if \(c\.querySelector\('\.wrap-code'\) && !c\.classList\.contains\('wrapped'\)\) off\.add\(i\); \}\);/);
   assert.match(CSS, /\n\.md pre code \.code-line \{\n\s*display: block;\n\s*position: relative;\n\s*padding-left: var\(--hang\);\n\s*text-indent: calc\(-1 \* var\(--hang\)\);\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;\n\}/);
   assert.match(CSS, /\nbody:not\(\.cx-prose\) \.md \.code:has\(> \.wrap-code\):not\(\.wrapped\) pre code \.code-line \{\n\s*white-space: pre;\n\s*overflow-wrap: normal;\n\}/, 'let go, they scroll');
   assert.match(CSS, /\n\.md pre code \.code-line::after \{\n\s*content: "";\n\s*position: absolute;\n\s*top: 1lh;/);
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.code-line/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*\.code-line/, 'not only for the other pages');
 });
 
 test("a table on every agent's page has no lines between its columns, a rounded filled box and a stronger line under its head, scrolling in a box of its own", () => {
@@ -85,7 +91,7 @@ test("a table on every agent's page has no lines between its columns, a rounded 
   assert.match(CSS, /\n\.md tbody:not\(:first-child\) > tr:first-child > td \{\n\s*border-top-color: var\(--at-hairline-strong\);\n\}/, 'under a head (sibling-rules.test.js)');
   assert.match(CSS, /\n\.md th \{\n\s*color: var\(--at-ink-strong\);\n\s*font-size: calc\(12em \/ 13\);\n\s*font-weight: 600;/);
   assert.doesNotMatch(CSS, /\.md th, \.md td \{/, 'no grid of lines left for any page');
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*\.md (?:table|th|td|:is\(th, td\)|thead|tbody)/, 'not only for the other pages');
   assert.match(PAGE, /\n    wrapTables\(target\);\n/, 'every agent\'s page has its scrolling box');
   assert.match(CSS, /\.md-table > \.table-scroll table \{\n\s*margin: 0;\n\}/, 'its table at the top of its box');
 });
@@ -113,20 +119,20 @@ test("a narrow message box on every agent's page puts the model over its buttons
 });
 
 test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange, an OpenCode page's in OpenCode's blue; high contrast keeps the theme's", () => {
-  assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-mark: #ff8a5b;\n\s*--cc-clay: #c35422;\n\s*--cc-ivory: #faf9f5;/);
+  assert.match(SHOWN, block('body[data-agent="Claude Code"]:not(.vscode-high-contrast)', [`--cc-orange: ${CC.orange}`, `--cc-mark: ${CC.icon}`, `--cc-clay: ${CC.deep}`, '--cc-ivory: #faf9f5']));
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
   assert.match(CSS, /\n#composer \{\n(\s*--[\w-]+: [^\n]+;\n)*\s*--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, 'the focused box\'s edge is the page\'s Claude edge, else the theme\'s accent');
   assert.match(CSS, /\n#composer:focus-within \{\n\s*border-color: var\(--box-mode\);\n\}/);
-  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \{\n\s*--oc-blue: #5aa9ff;\n\s*--oc-deep: #3f94ed;\n\s*--cc-edge: var\(--oc-blue\);/,
+  assert.match(SHOWN, block('body[data-agent="OpenCode"]:not(.vscode-high-contrast)', [`--oc-blue: ${OC.icon}`, `--oc-deep: ${OC.mid}`, '--cc-edge: var(--oc-blue)'], { line: true }),
     'an OpenCode page\'s edge is the blue of Agent Tower\'s mark');
-  assert.match(CSS, /\nbody\.vscode-light\[data-agent="OpenCode"\] \{\n\s*--oc-deep: #2a78cc;\n\s*--cc-edge: var\(--oc-deep\);/, 'a deeper blue in a light theme, which reads on a pale page');
+  assert.match(SHOWN, block('body.vscode-light[data-agent="OpenCode"]', [`--oc-deep: ${OC.deep}`, '--cc-edge: var(--oc-deep)'], { line: true }), 'a deeper blue in a light theme, which reads on a pale page');
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--oc-deep\);\n\s*color: #ffffff;\n\}/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
-  assert.match(CSS, /\nbody\.vscode-high-contrast\[data-agent="OpenCode"\] #stop \{\n\s*--oc-deep: #3f94ed;\n\s*background: var\(--oc-deep\);/);
-  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #5aa9ff;/);
-  assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #status\.working \{\n\s*--st-dots: #5aa9ff;\n\}/);
-  assert.doesNotMatch(CSS, /body\[data-agent="Codex"\][^{]*(\.send-btn|#stop) \{/, 'a Codex page keeps its own button');
+  assert.match(SHOWN, block('body.vscode-high-contrast[data-agent="OpenCode"] #stop', [`--oc-deep: ${OC.mid}`, 'background: var(--oc-deep)'], { line: true }));
+  assert.match(SHOWN, block('body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before', [`background: ${OC.icon}`], { line: true }));
+  assert.match(SHOWN, block('body[data-agent="OpenCode"] #status.working', [`--st-dots: ${OC.icon}`], { line: true, end: true }));
+  assert.doesNotMatch(CSS, /body\[data-look="codex"\][^{]*(\.send-btn|#stop) \{/, 'a Codex page keeps its own button');
 });
 
 test("an empty page of every agent lists three of the latest conversations in place of its line, each with only how long ago at its right, with now and Needs input as the Claude Code panel writes them", () => {
@@ -137,7 +143,7 @@ test("an empty page of every agent lists three of the latest conversations in pl
   assert.match(body, /if \(box\.parentElement\) box\.parentElement\.classList\.toggle\('has-recent', rows\.length > 0\);/);
   assert.match(body, /const when = ago \|\| \(it\.at \? stamp\(it\.at\) : ''\);/, 'the Claude Code panel says now');
   assert.match(body, /const meta = el\('span', 'recent-meta', it\.waiting === true \? '' : when\);/, 'Needs input in place of how long ago, and no agent\'s name');
-  assert.doesNotMatch(body, /AGENT !== 'Codex'|just now/, 'on every page');
+  assert.doesNotMatch(body, /LOOK === 'panel'|just now/, 'on every page');
   assert.match(CSS, /\n#welcome \.welcome-words\.has-recent > p \{\n\s*display: none;\n\}/);
 });
 
@@ -145,7 +151,7 @@ test("a message waiting in the queue on every agent's page, Codex's own queue to
   assert.match(CSS, /\nbody:not\(\.vscode-high-contrast\):not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 18%, var\(--page-bg\)\);\n\}/);
   assert.match(CSS, /\nbody\.vscode-light:not\(\[data-off~="userMessageEdge"\]\) #queued \.msg\.user\.queued-msg:not\(\.peer, \.supervisor\) \{\n\s*--own-bg: color-mix\(in srgb, var\(--own\) 12%, var\(--page-bg\)\);\n\}/);
   assert.match(CSS, /\nbody #queued \.msg\.user\.queued-msg:not\(\.peer\) > \.queued-state \{\n\s*top: 8px;\n\s*right: 12px;\n\s*line-height: 18px;\n\}/);
-  assert.doesNotMatch(CSS, /:not\(\[data-agent="Codex"\]\)[^{]*#queued/, 'not only for the other pages');
+  assert.doesNotMatch(CSS, /\[data-look="panel"\][^{]*#queued/, 'not only for the other pages');
   /* Codex's queue is drawn in the same place and the same boxes, Queued beside the box as on the other pages. */
   assert.match(PAGE, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);\n\s*row\.dataset\.queue = it\.id;/);
   assert.match(PAGE, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/);
@@ -153,9 +159,10 @@ test("a message waiting in the queue on every agent's page, Codex's own queue to
 
 test("a running call on every agent's page has no word and Run in background is link-coloured words at the row's end; only on a Claude Code page is the dot orange", () => {
   assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';/);
-  assert.doesNotMatch(PAGE, /item\.state === 'running' && AGENT !== 'Codex'/, 'a Codex page\'s too');
+  assert.doesNotMatch(PAGE, /item\.state === 'running' && LOOK === 'panel'/, 'a Codex page\'s too');
   assert.match(CSS, /\nbody \.tool-head \.tool-act\.tool-bg \{\n\s*order: 9;\n\s*padding: 0 4px;\n\s*font-size: 12px;\n\s*color: var\(--vscode-textLink-foreground\);\n\s*border: none;\n\}/);
-  assert.match(CSS, /\nbody\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #ff8a5b;\n\s*box-shadow: 0 0 0 2\.5px rgb\(255 138 91 \/ 0\.35\);/);
+  assert.match(SHOWN, block('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before',
+    [`background: ${CC.icon}`, `box-shadow: 0 0 0 2.5px rgb(from ${CC.icon} r g b / 0.35)`], { line: true }));
 });
 
 test("a command's box on every agent's page parts the command from its output with a line, and your next message starts 37px under an open box", () => {

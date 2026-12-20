@@ -53,8 +53,8 @@ const BEHIND_FORMAT = 1;
 
 /* What a host of this build takes on from the host that hands over to it: the engines whose programs it adopts, each
    left running by the earlier host's suspend(), and the format of carried.json it reads (carried.js). Every engine that
-   runs in the host (remote.js HOST_ENGINES) is one. */
-const TAKES = Object.freeze({ programs: Object.freeze(['claude', 'codex', 'opencode', 'antigravity']), carried: carried.FORMAT });
+   runs in the host (remote.js HOST_ENGINES, src/engines/registry.js inHost) is one. */
+const TAKES = Object.freeze({ programs: require('../engines/registry').ids((d) => d.inHost), carried: carried.FORMAT });
 /* For a copy whose manifest says nothing of what its host takes on, a build from before TAKES: the engines whose
    programs its host adopts only where the copy has the file named here (Codex's checkpoint, which its adopt() reads;
    the Antigravity engine, which no build from before TAKES has). Claude Code's and OpenCode's are adopted by the host

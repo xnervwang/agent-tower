@@ -28,7 +28,7 @@ const SHEET = rulesOf(read('claude-row-look.css'));
 const CHAT = rulesOf(read('chat.css'));
 const PAGE = read('chat.js');
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const RING = [
   `${PG} .tool.tl:not(.state-done):has(> .tool-head > .tool-state.declined:not(:empty))::before`,
   `${PG} .tool.tl.state-aborted::before`,

@@ -24,7 +24,7 @@ const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), '
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const CHAT_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
 const { RAIL_NARROW } = require('../../media/rail-peek.js');
 const NARROW_W = Number((/max-width: (\d+)px/.exec(RAIL_NARROW) || [])[1]);

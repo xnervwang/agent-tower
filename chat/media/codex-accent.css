@@ -19,9 +19,9 @@
    (chat/src/host/chat-sidebar.js HOME_STYLES). A high contrast theme keeps the theme's
    colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
    Code page's stays in its clay. */
-body[data-agent="Codex"] {
-  --cx-green: #3dd68c;
-  --cx-green-deep: #147f4e;
+body[data-look="codex"] {
+  --cx-green: var(--palette-codex-icon);
+  --cx-green-deep: var(--palette-codex-deep);
   --cx-accent: var(--cx-green);
   --cx-accent-fill: var(--cx-green);
   --cx-on-accent: #07210f;
@@ -31,12 +31,12 @@ body[data-agent="Codex"] {
      gives it its own here, in every theme (--cx-accent is the theme's focus colour in a high contrast one). */
   --at-accent: var(--cx-accent);
 }
-body.vscode-light[data-agent="Codex"] {
+body.vscode-light[data-look="codex"] {
   --cx-accent: var(--cx-green-deep);
   --cx-accent-fill: var(--cx-green-deep);
   --cx-on-accent: #ffffff;
 }
-body.vscode-high-contrast[data-agent="Codex"] {
+body.vscode-high-contrast[data-look="codex"] {
   --cx-accent: var(--vscode-focusBorder);
   --cx-accent-fill: var(--vscode-button-background);
   --cx-on-accent: var(--vscode-button-foreground);

@@ -16,11 +16,11 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const sheet = (name) => rulesOf(fs.readFileSync(path.join(MEDIA, name), 'utf8'));
 const WELL = `${P} .tool:where(:not(.has-prompt)) > .tool-body`;
-const FAILED = 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool.ef-failed > .tool-body';
-const HOVER = 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool:not(.ef-failed) > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible))';
+const FAILED = 'body.vscode-high-contrast[data-look="panel"] .tool.ef-failed > .tool-body';
+const HOVER = 'body.vscode-high-contrast[data-look="panel"] .tool:not(.ef-failed) > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible))';
 
 test('a call row\'s change has the well border\'s colour, defined for every theme on a Claude Code or OpenCode page', () => {
   assert.equal(of(sheet('claude-call-box.css'), WELL)['border-color'], 'var(--cc-well-border)');

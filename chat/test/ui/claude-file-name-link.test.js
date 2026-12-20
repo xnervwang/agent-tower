@@ -52,9 +52,9 @@ test('on hover the link keeps the link colour and is underlined; in a high contr
   const sheet = fs.readFileSync(path.join(ROOT, 'media', 'claude-file-name-link.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), decls: m[2].trim().replace(/\s+/g, ' ') }));
   assert.deepEqual(rules, [
-    { sel: 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover', decls: 'color: var(--vscode-textLink-foreground);' },
-    { sel: 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.file-link', decls: 'text-decoration: underline;' },
-    { sel: 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:focus-visible', decls: 'padding-inline: 2px; margin-inline: -2px;' },
+    { sel: 'body[data-look="panel"] .tool-head .tool-summary.file-link:hover', decls: 'color: var(--vscode-textLink-foreground);' },
+    { sel: 'body.vscode-high-contrast[data-look="panel"] .tool-head .tool-summary.file-link', decls: 'text-decoration: underline;' },
+    { sel: 'body[data-look="panel"] .tool-head .tool-summary.file-link:focus-visible', decls: 'padding-inline: 2px; margin-inline: -2px;' },
   ]);
   assert.ok(order.at('claude-file-name-link.css') > order.at('chat.css'), 'after chat.css, whose rules for the link it replaces');
   const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');

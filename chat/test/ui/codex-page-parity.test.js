@@ -24,9 +24,9 @@ const rule = (selector) => {
 
 test("with agentTower.chat.userMessageEdge on, your messages have only the bar down their left edge and large corners on every agent's page, and a high contrast theme keeps the frame", () => {
   assert.match(rule('body .msg.user .user-box'), /border-top-width: 0;\s*border-right-width: 0;\s*border-bottom-width: 0;/, 'no top, right or bottom line on any agent\'s page');
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.user \.user-box \{[^}]*border-top-width: 0;/, 'not only on the other agents\' pages');
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.msg\.user \.user-box \{[^}]*border-top-width: 0;/, 'not only on the other agents\' pages');
   assert.match(CSS, /\n\.msg\.user \.user-box \{\n\s*border-radius: var\(--at-radius\);\n\s*padding: 6px 12px 6px 10px;/, 'the large corners of the Claude Code panel\'s new look, a Codex page\'s too');
-  assert.ok(!CSS.includes('body:not([data-agent="Codex"]) .msg.user .user-box {'), 'not only on the other agents\' pages');
+  assert.ok(!CSS.includes('body[data-look="panel"] .msg.user .user-box {'), 'not only on the other agents\' pages');
   assert.match(rule('body.vscode-high-contrast .msg.user .user-box'), /border-width: 1px 1px 1px 3px;/);
 });
 
@@ -35,32 +35,32 @@ test("on a Codex page a notice's folded line keeps all its words, cut by the pag
   const long = 'x'.repeat(300);
   assert.equal(O.asideLine({ label: 'Agent Tower notice', line: long }), `Agent Tower notice: ${long}`, 'no "…" of the page\'s own after 200 characters');
   assert.equal(O.asideLine({ label: 'Hook feedback', text: long }), `Hook feedback: ${'x'.repeat(200)}…`, 'a line other pages fold to keeps its cut');
-  assert.match(rule('body[data-agent="Codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
+  assert.match(rule('body[data-look="codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
 });
 
 test("an opened notice replaces its one-line summary with the full text on every page; on a Codex page, clicking the text folds it again", () => {
   assert.match(rule('#log details.sys-line[open] > summary'), /display: none;/);
-  assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
+  assert.match(PAGE, /const sysText = LOOK === 'codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
 });
 
 test("on a Codex page a wake-up's badge heads the message, and looks and hovers as on the other pages", () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*\} else if/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*\} else if/,
     'the first thing in the message');
   assert.match(PAGE, /entry\.wake\.title = zh \? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';/,
     'the same hover on every page');
   assert.ok(!PAGE.includes("entry.wake.removeAttribute('title')"), 'no page takes the hover off');
-  assert.ok(!CSS.includes('[data-agent="Codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
+  assert.ok(!CSS.includes('[data-look="codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
 });
 
 test("Show more and Show less draw no codicon arrow on any agent's page; every page, a Codex page included, has the Claude Code panel's caret in its place", () => {
   assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), thoughtCaret\('fold-caret'\)\);/,
     'the words, then the caret');
   assert.match(rule('.msg.user .fold-more .codicon, .msg.user .fold-less .codicon'), /display: none;/);
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
+  assert.ok(!CSS.includes('body[data-look="codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
 });
 
 test("on a Codex page your messages have Copy message, its icon alone, which copies the message's words and says Copied, as Codex's own page has it", () => {
-  assert.match(PAGE, /entry\.copyMsgBtn = el\('button', 'fork copy-msg'\);\n\s*entry\.copyMsgBtn\.type = 'button';\n\s*entry\.copyMsgBtn\.append\(icon\('copy'\)\);\n\s*entry\.copyMsgBtn\.hidden = AGENT !== 'Codex';/);
+  assert.match(PAGE, /entry\.copyMsgBtn = el\('button', 'fork copy-msg'\);\n\s*entry\.copyMsgBtn\.type = 'button';\n\s*entry\.copyMsgBtn\.append\(icon\('copy'\)\);\n\s*entry\.copyMsgBtn\.hidden = LOOK === 'panel';/);
   assert.match(PAGE, /const copyWords = \(words\) => \{ entry\.copyMsgBtn\.title = words; entry\.copyMsgBtn\.setAttribute\('aria-label', words\); \};\n\s*copyWords\('Copy message'\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: \(entry\.item && entry\.item\.text\) \|\| '' \}\);\n\s*copyWords\('Copied'\);/);
   assert.match(PAGE, /actions\.append\(entry\.copyMsgBtn, entry\.editBtn, entry\.forkBtn, entry\.rewindBtn, entry\.menuBtn\);/, 'before Edit message, as there');
@@ -117,7 +117,7 @@ test("the group chat draws another conversation's message, a hand-off and a supe
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
   /* The supervisor goes by its title in the conversation list, and by the title the message carries when the list has
      none; its messages are drawn again as the list changes. */
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
   assert.match(PAGE, /for \(const entry of nodes\.values\(\)\) if \(entry\.sup\) paintSupervisor\(entry\);/);
   assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');
 });

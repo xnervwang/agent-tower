@@ -44,6 +44,7 @@ const { createStore, projectOf, keyOf, storeKey, tempsIn, COLORS } = require('./
 const { createClosedHistory } = require('./closed-history');
 const earlierClosed = require('./earlier-closed');
 const sourceIds = require('./source-ids');
+const engineRegistry = require('./engines/registry');
 /* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
    list kept for its own: importMark for the archive, groups, pins and colours, and viewMark for the unread marks and
    the groups' folds. Those two were added to the import later and have a mark of their own, so a project imported
@@ -98,12 +99,15 @@ const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
    in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
    (byAgent), any other source after them in the registry's order. */
-const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+const NEW_ORDER = Object.freeze(engineRegistry.ENGINES.filter((d) => d.settingsDeclared).flatMap((d) => d.sourceIds));
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
 const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
-/* Sources whose conversations the chat pages can also open. */
-const CHAT_SOURCES = ['claude-code', 'codex'];
+/* Sources whose conversations the chat pages can also open: those of the agents the chat pages register a source of
+   their own for (src/engines/registry.js ownSource). */
+const CHAT_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).flatMap((d) => d.sourceIds));
+/* The agents with an extension of their own, whose panel a row may say has the conversation open. */
+const OFFICIAL = Object.freeze(engineRegistry.ids((d) => !!d.officialExtension));
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
@@ -148,7 +152,7 @@ function sessionOf(raw) {
     kind: ELSEWHERE_KINDS.includes(sources.get(e, 'kind')) ? sources.get(e, 'kind') : 'other',
     label: str(sources.get(e, 'label'), 80) || 'another program',
     detail: lines(sources.get(e, 'detail'), 6, 200), running: sources.get(e, 'running') === true,
-    ...(['claude', 'codex'].includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
+    ...(OFFICIAL.includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
     ...(sources.get(e, 'thisWindow') === true ? { thisWindow: true } : {}),
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
     /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */

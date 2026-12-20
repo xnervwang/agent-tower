@@ -142,11 +142,11 @@ test('the box scrolls as a whole in a low view; its words neither scroll nor giv
 });
 
 test("the ring round the lit answer, 1px out and at most 2px wide, stands inside the box's padding at both sides", () => {
-  const page = 'body:not([data-agent="Codex"])';
+  const page = 'body[data-look="panel"]';
   const answer = `${page} .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button`;
   assert.equal(value(LOOK, `${answer}:focus`, 'outline'), '1px solid var(--cc-theme-accent)');
   const offset = px(value(LOOK, `${answer}:focus`, 'outline-offset'));
-  const wide = px(value(LOOK, `body.vscode-high-contrast:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus-visible`, 'outline-width'));
+  const wide = px(value(LOOK, `body.vscode-high-contrast[data-look="panel"] .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus-visible`, 'outline-width'));
   const reach = offset + Math.max(1, wide);
   assert.equal(reach, 3, 'the ring reaches 3px out of the answer');
   const [top, right, bottom, left] = value(EXTRAS, `${page} .cl-cover > .cl-dialog-box`, 'padding').split(/\s+/).map(px);
@@ -157,11 +157,11 @@ test("the ring round the lit answer, 1px out and at most 2px wide, stands inside
 });
 
 test("in a view too low for it the box scrolls as the panel's dialog does: a scroll bar's room kept, the answer reached kept clear of the edge", () => {
-  const box = 'body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box';
+  const box = 'body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box';
   assert.equal(value(EXTRAS, box, 'scrollbar-gutter'), 'stable', 'the room for the scroll bar kept whether or not it shows');
   assert.equal(value(EXTRAS, box, 'scrollbar-color'), 'auto', 'so that the 8px bar of its own is drawn, not one the page sets');
   assert.equal(value(EXTRAS, `${box}::-webkit-scrollbar`, 'width'), '8px');
-  const kept = px(value(EXTRAS, 'body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)', 'margin-right'));
+  const kept = px(value(EXTRAS, 'body[data-look="panel"] .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)', 'margin-right'));
   assert.equal(value(EXTRAS, `${box} > :not(.cl-dialog-head)`, 'margin-right'), '0', 'the bar\'s room in place of the 8px the other dialogs\' parts keep');
   assert.equal(kept, px(value(EXTRAS, `${box}::-webkit-scrollbar`, 'width')), 'so the answers are as wide as in the other dialogs');
   const pad = value(EXTRAS, box, 'scroll-padding-block');
@@ -173,7 +173,7 @@ test("in a view too low for it the box scrolls as the panel's dialog does: a scr
 });
 
 test("the Feedback dialog keeps its buttons in the part that scrolls, with the panel's room there for the ring, and nothing moves", () => {
-  const page = 'body:not([data-agent="Codex"])';
+  const page = 'body[data-look="panel"]';
   const part = `${page} .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions)`;
   assert.match(read('claude-extras.js'), /const acts = el\('div', 'cl-feedback-actions'\);[\s\S]{0,400}out\.push\(acts\);\n {6}dialog\.content\.replaceChildren\(\.\.\.out\);/,
     'its buttons are drawn in the part that scrolls');
@@ -189,7 +189,7 @@ test("the Feedback dialog keeps its buttons in the part that scrolls, with the p
   assert.equal(right + padSide, kept, 'what is in it ends where it did at the right, its padding in place of the margin the other dialogs keep');
   assert.equal(left + padSide, 0, 'and at the left');
   assert.equal(bottom + padBottom, 0, 'and under it');
-  const offset = px(value(LOOK, 'body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus', 'outline-offset'));
+  const offset = px(value(LOOK, 'body[data-look="panel"] .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button:focus', 'outline-offset'));
   const reach = offset + 2;
   assert.ok(padSide >= reach && padBottom >= reach, `room for a ring ${offset}px out and up to 2px wide at the right and under the buttons`);
 });

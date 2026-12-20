@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -35,18 +36,18 @@ const valueIn = (rules, selector, prop) => {
   for (const [sel, body] of rules) if (sel === selector && declOf(body, prop) !== undefined) v = declOf(body, prop);
   return v;
 };
-const codexOnly = (sel) => sel.split(',').every((s) => /\[data-agent="Codex"\]/.test(s.replace(/:not\([^)]*\)/g, '')));
+const codexOnly = (sel) => sel.split(',').every((s) => /\[data-look="codex"\]/.test(s.replace(/:not\([^)]*\)/g, '')));
 
 /* chat.css and a Codex page's green after it, as a page loads them. */
 const CHAT = rulesOf(read('chat.css') + read('codex-accent.css'));
 const TOKENS = ['--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent', '--cx-accent-hover'];
 
 test('a Codex page has the icon green as its accent: the green in a dark theme, the deep green in a light one, the theme’s own in a high contrast one', () => {
-  const dark = 'body[data-agent="Codex"]';
-  const light = 'body.vscode-light[data-agent="Codex"]';
-  const hc = 'body.vscode-high-contrast[data-agent="Codex"]';
-  assert.equal(valueIn(CHAT, dark, '--cx-green'), '#3dd68c');
-  assert.equal(valueIn(CHAT, dark, '--cx-green-deep'), '#147f4e');
+  const dark = 'body[data-look="codex"]';
+  const light = 'body.vscode-light[data-look="codex"]';
+  const hc = 'body.vscode-high-contrast[data-look="codex"]';
+  assert.equal(resolve(valueIn(CHAT, dark, '--cx-green')), colour('codex', 'icon'));
+  assert.equal(resolve(valueIn(CHAT, dark, '--cx-green-deep')), colour('codex', 'deep'));
   assert.equal(valueIn(CHAT, dark, '--cx-accent'), 'var(--cx-green)');
   assert.equal(valueIn(CHAT, dark, '--cx-accent-fill'), 'var(--cx-green)');
   assert.equal(valueIn(CHAT, dark, '--cx-on-accent'), '#07210f', 'near black words on the bright green');
@@ -64,13 +65,14 @@ test('the words on the green can be read: at least 4.5 to 1 against the fill in 
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  assert.ok(ratio('#3dd68c', '#07210f') >= 4.5);
-  assert.ok(ratio('#147f4e', '#ffffff') >= 4.5);
-  assert.ok(ratio('#147f4e', '#ffffff') > ratio('#3dd68c', '#ffffff'), 'the deep green is the one for a pale page');
+  const green = colour('codex', 'icon'), deep = colour('codex', 'deep');
+  assert.ok(ratio(green, '#07210f') >= 4.5);
+  assert.ok(ratio(deep, '#ffffff') >= 4.5);
+  assert.ok(ratio(deep, '#ffffff') > ratio(green, '#ffffff'), 'the deep green is the one for a pale page');
 });
 
 test('outside a high contrast theme a Codex page points the theme’s focus, button and progress colours at the tokens', () => {
-  const sel = 'body[data-agent="Codex"]:not(.vscode-high-contrast)';
+  const sel = 'body[data-look="codex"]:not(.vscode-high-contrast)';
   assert.equal(valueIn(CHAT, sel, '--vscode-focusBorder'), 'var(--cx-accent)');
   assert.equal(valueIn(CHAT, sel, '--vscode-button-background'), 'var(--cx-accent-fill)');
   assert.equal(valueIn(CHAT, sel, '--vscode-button-foreground'), 'var(--cx-on-accent)');
@@ -80,14 +82,14 @@ test('outside a high contrast theme a Codex page points the theme’s focus, but
 });
 
 test('in a high contrast theme a Codex page’s stop button stays green, as a Claude Code page’s stays in its clay', () => {
-  assert.equal(valueIn(CHAT, 'body.vscode-high-contrast[data-agent="Codex"] #stop', 'background'), 'var(--cx-green)');
-  assert.equal(valueIn(CHAT, 'body.vscode-high-contrast-light[data-agent="Codex"] #stop', 'background'), 'var(--cx-green-deep)');
+  assert.equal(valueIn(CHAT, 'body.vscode-high-contrast[data-look="codex"] #stop', 'background'), 'var(--cx-green)');
+  assert.equal(valueIn(CHAT, 'body.vscode-high-contrast-light[data-look="codex"] #stop', 'background'), 'var(--cx-green-deep)');
 });
 
 test('the context ring\'s arc and the map\'s running dots are the page\'s green too', () => {
-  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill', 'stroke'), 'var(--cx-accent)');
-  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"] #background[data-dot="working"] > summary::before, body[data-agent="Codex"] .map-dot.dot-working', 'background'), 'var(--cx-green)');
-  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"] .map-dot.dot-background', 'border-color'), 'var(--cx-green)');
+  assert.equal(valueIn(CHAT, 'body[data-look="codex"]:not(.vscode-high-contrast) .ring .fill', 'stroke'), 'var(--cx-accent)');
+  assert.equal(valueIn(CHAT, 'body[data-look="codex"] #background[data-dot="working"] > summary::before, body[data-look="codex"] .map-dot.dot-working', 'background'), 'var(--cx-green)');
+  assert.equal(valueIn(CHAT, 'body[data-look="codex"] .map-dot.dot-background', 'border-color'), 'var(--cx-green)');
 });
 
 test('a Claude Code or OpenCode page gets none of it: every rule that sets or repoints these colours is on a Codex page only', () => {

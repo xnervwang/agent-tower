@@ -239,7 +239,7 @@ test("the command menu's Export session opens the dialog at once on an OpenCode 
   assert.match(PAGE_JS, /if \(EX && EX\.handles\(m\.type\)\) \{ EX\.onMessage\(m\); return; \}/);
   assert.doesNotMatch(PAGE_JS, /\bSX\b/, 'no name of its own, which the parts of the page the tests run alone would not have');
   const HOST = read('index.js');
-  assert.match(HOST, /const ocExport = \(conv\.engine \|\| 'opencode'\) === 'opencode' \? require\('\.\/src\/host\/session-export'\)\.createSessionExport\(/);
+  assert.match(HOST, /const ocExport = conv\.engine === 'opencode' \? require\('\.\/src\/host\/session-export'\)\.createSessionExport\(/);
   assert.match(HOST, /if \(name === 'export' && ocExport\) return ocExport\.open\(text\);\n\s*if \(name === 'export'\) return exportConversation\(/, 'a Codex conversation saves Markdown as before');
   assert.match(HOST, /sessionExport: ocExport \|\| undefined,/);
   assert.match(read('src', 'ui', 'chat-panel.js'), /if \(this\.sessionExport\) this\.sessionExport\.onMessage\(msg\);/);

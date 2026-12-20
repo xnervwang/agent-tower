@@ -1,0 +1,242 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The engine registry (src/engines/registry.js): the checks its descriptions pass as it loads, what package.json
+ * declares of each engine, that no table written out by engine comes back elsewhere in the code, and that the shared
+ * Python's tables of the agents say what the registry says.
+ *
+ * The scan reads every JavaScript file of the repository outside the tests and the docs, with its comments left out,
+ * and finds four shapes: an object of display names by engine id ({ opencode: 'OpenCode', claude: 'Claude Code' }),
+ * an object between engine ids and source ids ({ claude: 'claude-code' }), an object keyed by three engine ids or more,
+ * a list of three engines or more (by engine id or source id, OpenCode's two ids spread in counting as one), and a
+ * list of objects that carry two engines' labels. Each table kept on purpose is in KEPT with the reason it is not made
+ * from the registry.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+/* The tables the scan leaves, by file and the name they are given, each with why it is not made from the registry. */
+const KEPT = Object.freeze({
+  'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
+  'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
+  'chat/src/host/logo.js LOGO_FILES': "each agent's logo files; the icons and colours are not in the registry yet",
+  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from; the icons and colours are not in the registry yet",
+  'chat/src/host/prompt-recall.js KEYS': "the global state keys each agent's typed messages are stored under, which earlier builds wrote",
+  'chat/src/host/prompt-recall.js MAX': "how many typed messages are kept for each agent's list",
+  'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",
+  'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
+  'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
+});
+
+/* The text with its comments blanked out, the strings and template literals kept, each line where it was. */
+function blankComments(t) {
+  let out = '', i = 0;
+  while (i < t.length) {
+    const c = t[i], n = t[i + 1];
+    if (c === '/' && n === '*') { const j = t.indexOf('*/', i + 2); const end = j < 0 ? t.length : j + 2; out += t.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue; }
+    if (c === '/' && n === '/') { let j = t.indexOf('\n', i); if (j < 0) j = t.length; out += ' '.repeat(j - i); i = j; continue; }
+    if (c === '\'' || c === '"' || c === '`') { let j = i + 1; while (j < t.length && t[j] !== c) { if (t[j] === '\\') j++; j++; } out += t.slice(i, j + 1); i = j + 1; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+/* Past the string or template literal that starts at `i` in `t`: the index of its closing quote. */
+const quoted = (t, i) => { let j = i + 1; while (j < t.length && t[j] !== t[i]) { if (t[j] === '\\') j++; j++; } return j; };
+/* Every object and array literal of `t` (comments blanked) as { open, start, end }. */
+function literals(t) {
+  const out = [], stack = [];
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\'' || c === '"' || c === '`') { i = quoted(t, i); continue; }
+    if (c === '{' || c === '[' || c === '(') stack.push({ open: c, start: i });
+    else if (c === '}' || c === ']' || c === ')') { const top = stack.pop(); if (top && top.open !== '(') out.push({ open: top.open, start: top.start, end: i }); }
+  }
+  return out;
+}
+/* The pieces of a literal between its commas at its own depth. */
+function entriesOf(t, lit) {
+  const body = t.slice(lit.start + 1, lit.end);
+  const parts = []; let depth = 0, cur = '';
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '\'' || c === '"' || c === '`') { const j = quoted(body, i); cur += body.slice(i, j + 1); i = j; continue; }
+    if ('{[('.includes(c)) depth++;
+    if ('}])'.includes(c)) depth--;
+    if (c === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+const unquoted = (s) => { const m = /^'([^']*)'$|^"([^"]*)"$/.exec(s); return m ? (m[1] !== undefined ? m[1] : m[2]) : null; };
+/* The name a literal is given (`const NAME = Object.freeze({`, `NAME: [`), or ''. */
+function nameOf(t, lit) {
+  let before = t.slice(Math.max(0, lit.start - 300), lit.start).replace(/\s+$/, '');
+  for (;;) {
+    const m = /(Object\.freeze|new Set|Object\.assign|Object\.fromEntries|new Map)\s*\($/.exec(before);
+    if (!m) break;
+    before = before.slice(0, m.index).replace(/\s+$/, '');
+  }
+  const m = /([A-Za-z_$][\w$]*)\s*[=:]$/.exec(before);
+  return m ? m[1] : '';
+}
+
+/* Why a literal is a table written out by engine, or '' when it is not one. */
+function shapeOf(t, lit, { label, engineOf }) {
+  const parts = entriesOf(t, lit);
+  if (lit.open === '{') {
+    const pairs = parts.map((p) => /^(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$-]*))\s*:\s*([\s\S]*)$/.exec(p)).filter(Boolean).map((m) => [m[1] || m[2] || m[3], m[4].trim()]);
+    if (pairs.filter(([k, v]) => label[k] && unquoted(v) === label[k]).length >= 2) return 'an object of display names by engine id';
+    const between = ([k, v]) => {
+      const s = unquoted(v);
+      return (label[k] && s !== null && s !== k && engineOf[s] === k) || (engineOf[k] && engineOf[k] !== k && s === engineOf[k]);
+    };
+    if (pairs.some(between)) return 'an object between engine ids and source ids';
+    const keys = new Set(pairs.map(([k]) => k).filter((k) => label[k]));
+    return keys.size >= 3 ? `an object keyed by ${keys.size} engine ids` : '';
+  }
+  const strs = parts.map(unquoted);
+  if (parts.length && parts.every((p, i) => (strs[i] !== null && engineOf[strs[i]]) || /^\.\.\.[\w$.]*OPENCODE_IDS$/.test(p))) {
+    const engines = new Set(parts.map((p, i) => (strs[i] !== null ? engineOf[strs[i]] : 'opencode')));
+    if (engines.size >= 3) return `a list of ${engines.size} engines`;
+  }
+  const labels = Object.values(label).map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const described = parts.filter((p) => p.startsWith('{') && labels.some((l) => new RegExp(`\\blabel\\s*:\\s*'${l}'`).test(p))).length;
+  return described >= 2 ? 'a list of engine descriptions' : '';
+}
+
+/* [{ at: 'file:line', key: 'file name', shape }] of the tables written out by engine in the JavaScript files `files`
+   under `root`. */
+function scan(root, files, known) {
+  const out = [];
+  for (const f of files) {
+    const t = blankComments(fs.readFileSync(path.join(root, f), 'utf8'));
+    for (const lit of literals(t)) {
+      const shape = shapeOf(t, lit, known);
+      if (shape) out.push({ at: `${f}:${t.slice(0, lit.start).split('\n').length}`, key: `${f} ${nameOf(t, lit) || '(unnamed)'}`, shape });
+    }
+  }
+  return out;
+}
+
+module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
+  const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
+  const { FIELDS, ENGINES, check } = registry;
+
+  /* ── The descriptions are checked as the registry loads ── */
+  {
+    eq(ENGINES.map((d) => Object.keys(FIELDS).filter((k) => !Object.prototype.hasOwnProperty.call(d, k))), ENGINES.map(() => []), 'every description has every field');
+    eq([Object.isFrozen(ENGINES), ENGINES.every((d) => Object.isFrozen(d) && Object.isFrozen(d.sourceIds))], [true, true], 'the descriptions cannot be changed once loaded');
+    const given = () => ENGINES.map((d) => ({ ...d, sourceIds: [...d.sourceIds] }));
+    const fails = (change, msg, pattern) => {
+      const list = given();
+      change(list);
+      try { check(list); bad(`${msg}: the registry loaded`); } catch (e) { if (pattern.test(e.message)) ok(`${msg} (${e.message})`); else bad(`${msg}: ${e.message}`); }
+    };
+    fails((l) => { delete l[1].label; }, 'a description without a field does not load', /engine codex has no label/);
+    fails((l) => { l[1].inHost = 'yes'; }, 'nor one with a field of the wrong kind', /inHost of engine codex is not a boolean/);
+    fails((l) => { l[1].colour = 'green'; }, 'nor one with a field the others do not have', /field no engine has: colour/);
+    fails((l) => { l[3].id = l[0].id; }, 'nor two engines with one id', /two engines have the id "claude"/);
+    fails((l) => { l[3].sourceIds = ['codex']; }, 'nor two with one source id', /two engines have the source id "codex"/);
+    fails((l) => { l[3].modelPrefix = l[0].modelPrefix; }, 'nor two with one model prefix', /two engines have the model prefix "claude\/"/);
+    fails((l) => { for (const d of l) d.isDefault = false; }, 'nor a registry without a default engine', /exactly one engine is the default; none are/);
+    fails((l) => { l[0].isDefault = true; }, 'nor one with two', /exactly one engine is the default; claude and opencode are/);
+    fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
+    fails((l) => { l[3].page = 'nope'; }, 'nor a page that is no engine\'s own', /drawn on the page of "nope"/);
+    fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
+    fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
+      'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
+    eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
+      ['opencode', 'opencode', 'codex', '', '', ''], 'one default engine, the engine of the records that name none, and nothing for what is no engine');
+  }
+
+  /* ── What package.json declares of each engine ── */
+  {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const conf = pkg.contributes.configuration;
+    const props = Object.assign({}, ...(Array.isArray(conf) ? conf : [conf]).map((c) => c.properties || {}));
+    const declared = registry.ids((d) => d.settingsDeclared);
+    const enumOf = (key, but) => (props[key] && Array.isArray(props[key].enum) ? props[key].enum.filter((v) => v !== but) : null);
+    eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), [...(enumOf('agentTower.chat.commentCodeLens', 'off') || [])].sort()], [[...declared].sort(), [...declared].sort()],
+      `agentTower.chat.engine and agentTower.chat.commentCodeLens offer the engines the registry says package.json declares (${declared.join(', ')}); `
+        + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither`);
+  }
+
+  /* ── No table written out by engine outside the registry ── */
+  {
+    let listed = '';
+    try { listed = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { listed = ''; }
+    const files = listed.split('\n').filter(Boolean)
+      .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f)));
+    if (!files.length) { note('git lists no JavaScript files here (not a git checkout): the scan for tables written out by engine was not run'); } else {
+      const known = {
+        label: Object.fromEntries(ENGINES.map((d) => [d.id, d.label])),
+        engineOf: Object.fromEntries(ENGINES.flatMap((d) => [[d.id, d.id], ...d.sourceIds.map((s) => [s, d.id])])),
+      };
+      const found = scan(root, files, known);
+      const stray = found.filter((h) => !KEPT[h.key]);
+      if (stray.length) {
+        bad(`tables written out by engine outside src/engines/registry.js; make each from the registry, or add it to KEPT with the reason: ${stray.map((h) => `${h.at} ${h.key.split(' ')[1]} (${h.shape})`).join('; ')}`);
+      } else ok(`no table written out by engine outside the registry, in ${files.length} files (${found.length} kept on purpose)`);
+      const gone = Object.keys(KEPT).filter((k) => !found.some((h) => h.key === k));
+      eq(gone, [], 'every table KEPT names is still there');
+      /* The scan finds each shape it looks for. */
+      const sample = blankComments([
+        "const A = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code' });",
+        "const B = { claude: 'claude-code' };",
+        "const C = { claude: 1, codex: 2, opencode: 3 };",
+        "const D = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];",
+        "const E = [{ id: 'x', label: 'Codex' }, { id: 'y', label: 'Claude Code' }];",
+        "// const F = ['claude', 'codex', 'opencode'];",
+        "const G = ['claude', 'codex'];",
+      ].join('\n'));
+      eq(literals(sample).map((lit) => [nameOf(sample, lit), shapeOf(sample, lit, known)]).filter(([, s]) => s),
+        [['A', 'an object of display names by engine id'], ['B', 'an object between engine ids and source ids'], ['C', 'an object keyed by 3 engine ids'],
+          ['D', 'a list of 3 engines'], ['E', 'a list of engine descriptions']], 'the scan finds each shape, and none in a comment or in a list of two');
+    }
+  }
+
+  /* ── The shared Python's tables of the agents ── */
+  {
+    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+    if (!python) { note('no Python 3.7 or later here: the Python tables were not compared with the registry'); return; }
+    const shared = path.join(root, 'shared', 'plugin');
+    const dir = path.join(tmp('engine-registry-python'), 'hooks');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const sub of ['hooks', 'claude']) {
+      for (const f of fs.readdirSync(path.join(shared, sub)).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, sub, f), path.join(dir, f));
+    }
+    const body = [
+      'import json, sys',
+      `sys.path.insert(0, ${JSON.stringify(dir)})`,
+      'import source_ids, steward_table, agent_states, hook_runner',
+      'print(json.dumps({"OPENCODE_IDS": list(source_ids.OPENCODE_IDS), "CLAUDE": steward_table.CLAUDE, "OTHER_SOURCES": list(steward_table.OTHER_SOURCES),',
+      '  "LABELS": steward_table.LABELS, "HOST_SOURCE": agent_states.HOST_SOURCE, "HOSTS": sorted(hook_runner.HOSTS)}))',
+    ].join('\n');
+    const r = cp.spawnSync(python, ['-B', '-c', body], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    let py = null;
+    try { py = JSON.parse(r.stdout); } catch (_) { py = null; }
+    if (!py) { bad(`the shared Python's tables could not be read: ${(r.stderr || r.stdout || '').slice(-600)}`); return; }
+    const sortedOf = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const bare = ENGINES.find((d) => d.bareKey);
+    const want = {
+      'source_ids.py OPENCODE_IDS': [py.OPENCODE_IDS, [...registry.sourceIdsOf('opencode')], 'its source ids'],
+      'steward_table.py CLAUDE': [py.CLAUDE, bare ? bare.sourceIds[0] : '', 'the source id of the engine keyed by session id alone (bareKey)'],
+      'steward_table.py OTHER_SOURCES': [[...py.OTHER_SOURCES].sort(), ENGINES.filter((d) => !d.bareKey).flatMap((d) => d.sourceIds).sort(), 'the source ids of the other engines'],
+      'steward_table.py LABELS': [sortedOf(py.LABELS), sortedOf(Object.fromEntries(ENGINES.flatMap((d) => d.sourceIds.map((s) => [s, d.label])))), 'every source id with its engine\'s label'],
+      'agent_states.py HOST_SOURCE': [sortedOf(py.HOST_SOURCE), sortedOf(Object.fromEntries(ENGINES.filter((d) => d.inHost).map((d) => [d.id, d.sourceIds[0]]))),
+        'each engine that runs in the host (inHost) with its first source id'],
+      'hook_runner.py HOSTS': [py.HOSTS, registry.ids((d) => d.planHooks).slice().sort(), 'the engines whose plan plugin runs the shared hooks (planHooks)'],
+    };
+    for (const [what, [got, expected, says]] of Object.entries(want)) {
+      if (JSON.stringify(got) === JSON.stringify(expected)) ok(`${what} says what the registry says: ${says}`);
+      else bad(`${what} is ${JSON.stringify(got)} where src/engines/registry.js gives ${JSON.stringify(expected)} (${says})`);
+    }
+  }
+};

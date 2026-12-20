@@ -51,7 +51,7 @@ function rulesOf(css) {
   return out;
 }
 const RULES = rulesOf(CSS);
-const C = 'body:not([data-agent="Codex"])';
+const C = 'body[data-look="panel"]';
 /* The declarations of the rule with selector `sel` outside any @media block (`cond` inside one). */
 function decl(sel, cond = '') {
   const r = RULES.find((x) => x.selector === sel && x.at === cond);
@@ -82,7 +82,7 @@ test('the sheet comes after chat.css and claude-look.css, before the low view ca
 });
 
 test('every rule leaves a Codex page alone', () => {
-  for (const r of RULES) assert.match(r.selector, /^body[^ ]*:not\(\[data-agent="Codex"\]\)/, r.selector);
+  for (const r of RULES) assert.match(r.selector, /^body[^ ]*\[data-look="panel"\]/, r.selector);
 });
 
 test('a reply reads in the reading ink, headings and bold in the strong ink at 600', () => {
@@ -175,13 +175,13 @@ test('code in a line is drawn as the panel draws it', () => {
   assert.equal(c.background, 'color-mix(in srgb, var(--cc-primary, currentColor) 8%, transparent)');
   assert.equal(c.padding, '1px 3px');
   assert.equal(c['border-radius'], '4px');
-  assert.equal(decl(`body.vscode-high-contrast:not([data-agent="Codex"]) .md :not(pre) > code`).color, 'var(--cc-primary, currentColor)');
+  assert.equal(decl(`body.vscode-high-contrast[data-look="panel"] .md :not(pre) > code`).color, 'var(--cc-primary, currentColor)');
 });
 
 test('a link is underlined under the pointer, and always in a high contrast theme', () => {
   assert.equal(decl(`${C} .md a:not(.conv-link)`)['text-decoration'], 'var(--text-link-decoration, none)');
   assert.equal(decl(`${C} .md a:not(.conv-link):is(:hover, :focus-visible)`)['text-decoration'], 'underline');
-  const hc = decl(`body.vscode-high-contrast:not([data-agent="Codex"]) .md a:not(.conv-link)`);
+  const hc = decl(`body.vscode-high-contrast[data-look="panel"] .md a:not(.conv-link)`);
   assert.equal(hc['text-decoration'], 'underline');
   assert.equal(hc['text-decoration-color'], 'currentColor');
   /* In a dark theme a link takes the page's colour from claude-page-inks.css, whose own test checks it; a colour
@@ -193,9 +193,9 @@ test('a code block has a 1px edge, its code 10px in, its copy button 3px down an
   const pre = decl(`${C} .md pre`);
   assert.equal(pre.border, '1px solid oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1))');
   assert.equal(pre['padding-left'], '10px');
-  assert.equal(decl(`body.vscode-light:not([data-agent="Codex"]) .md pre`)['border-color'], 'var(--at-hairline)');
-  assert.equal(decl(`body.vscode-high-contrast:not([data-agent="Codex"]) .md pre`)['border-color'], 'var(--vscode-contrastBorder)');
-  assert.equal(decl(`body.vscode-high-contrast-light:not([data-agent="Codex"]) .md pre`).background, 'transparent');
+  assert.equal(decl(`body.vscode-light[data-look="panel"] .md pre`)['border-color'], 'var(--at-hairline)');
+  assert.equal(decl(`body.vscode-high-contrast[data-look="panel"] .md pre`)['border-color'], 'var(--vscode-contrastBorder)');
+  assert.equal(decl(`body.vscode-high-contrast-light[data-look="panel"] .md pre`).background, 'transparent');
   assert.equal(decl(`${C} .md .code > .code-lang`).color, 'var(--cc-quiet)');
   const copy = decl(`${C} .md .code > .copy`);
   assert.equal(copy.top, '3px');
@@ -207,7 +207,7 @@ test('a code block has a 1px edge, its code 10px in, its copy button 3px down an
 });
 
 test("the copy button's name for a screen reader is the panel's on a Claude Code page", () => {
-  assert.match(PAGE, /btn\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Copy code' : 'Copy code to clipboard'\)/);
+  assert.match(PAGE, /btn\.setAttribute\('aria-label', LOOK === 'codex' \? 'Copy code' : 'Copy code to clipboard'\)/);
 });
 
 test("a narrow page's table cells keep 5px at their sides", () => {

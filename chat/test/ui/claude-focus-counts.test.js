@@ -24,7 +24,7 @@ const CHAT_CSS = strip(read('chat.css'));
 const LOOK_CSS = strip(read('claude-look.css'));
 const CSS = strip(read('claude-diff-colors.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ADDED = `${P} .focus-line .focus-added`;
 const REMOVED = `${P} .focus-line .focus-removed`;
 
@@ -88,7 +88,7 @@ test('the green and red are the ones worked out for a Claude Code or OpenCode pa
   const look = setBy(LOOK_CSS, P);
   assert.ok(look['--cc-added-text'] && look['--cc-removed-text'], 'set for the page');
   for (const theme of ['body.vscode-dark', 'body.vscode-light', 'body.vscode-high-contrast:not(.vscode-high-contrast-light)']) {
-    const set = setBy(LOOK_CSS, `${theme}:not([data-agent="Codex"])`);
+    const set = setBy(LOOK_CSS, `${theme}[data-look="panel"]`);
     assert.ok(set['--cc-added-text'] || set['--cc-removed-text'], `${theme} has its own`);
   }
 });

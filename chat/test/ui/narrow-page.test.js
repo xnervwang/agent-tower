@@ -29,10 +29,10 @@ test('a long word, a turn\'s figures and the placeholder do not make the narrow 
 
 test("a Claude Code or OpenCode page draws the box's placeholder on one line with an ellipsis, as Claude Code's panel does", () => {
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{\n\s*const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);/, 'not on a Codex page');
+  assert.match(PAGE, /if \(LOOK === 'panel'\) \{\n\s*const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);/, 'not on a Codex page');
   assert.match(PAGE, /new MutationObserver\(hintNow\)\.observe\(input, \{ attributes: true, attributeFilter: \['placeholder'\] \}\);/, 'it follows the textarea\'s placeholder');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #input::placeholder \{\n\s*color: transparent;/, "the textarea's own, cut mid-letter in a narrow box, unseen");
-  const hint = CSS.slice(CSS.indexOf('body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint {'));
+  assert.match(CSS, /body\[data-look="panel"\] #input::placeholder \{\n\s*color: transparent;/, "the textarea's own, cut mid-letter in a narrow box, unseen");
+  const hint = CSS.slice(CSS.indexOf('body[data-look="panel"] #input:placeholder-shown + .input-hint {'));
   assert.match(hint.slice(0, hint.indexOf('}')), /top: 10px;\n\s*left: 14px;\n\s*right: 14px;[\s\S]*white-space: nowrap;\n\s*text-overflow: ellipsis;/, 'where the text starts, one line, an ellipsis');
 });
 
@@ -65,7 +65,7 @@ test('the jump button is named Jump to bottom on every agent\'s page, and is the
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   /* A Codex page has the same button, with its new-message dot in the page's green. */
-  assert.deepEqual([...css.matchAll(/body\[data-agent="Codex"\] #toBottom[^{]*\{/g)].map((m) => m[0]), ['body[data-agent="Codex"] #toBottom.has-new::after {'], 'no button of Codex\'s own');
+  assert.deepEqual([...css.matchAll(/body\[data-look="codex"\] #toBottom[^{]*\{/g)].map((m) => m[0]), ['body[data-look="codex"] #toBottom.has-new::after {'], 'no button of Codex\'s own');
   assert.ok(!css.includes('.tb-dots'));
   assert.match(page, /if \(toBottom\) \{ toBottom\.title = 'Jump to bottom'; toBottom\.setAttribute\('aria-label', 'Jump to bottom'\); \}/, 'as the Claude Code panel\'s new look names it');
   assert.ok(!page.includes("'Scroll to bottom'"));

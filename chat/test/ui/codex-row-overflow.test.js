@@ -55,8 +55,8 @@ function sides(v) {
 const neg = (v) => `calc(-1 * ${v})`;
 
 test('a Codex reply\'s buttons start before its words inside the row, which reaches as far into the log\'s padding', () => {
-  const row = rule('body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
-  const acts = rule('body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts');
+  const row = rule('body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
+  const acts = rule('body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts');
   assert.ok(row && acts);
   const out = sides(value(acts, 'margin')).left;
   assert.equal(out, neg('var(--acts-out)'), 'the buttons start --acts-out before the words');
@@ -83,9 +83,9 @@ test('a declined command\'s shield is inside its row, its middle 6px in', () => 
 });
 
 test('every child of a Codex log, a block of older rows as much as a row, paints what stands out of it in the log\'s side room', () => {
-  const room = value(rule('body[data-agent="Codex"] #log > *'), 'overflow-clip-margin');
+  const room = value(rule('body[data-look="codex"] #log > *'), 'overflow-clip-margin');
   assert.equal(room, 'var(--page-side, 16px)', 'a row or a block of a Codex log keeps the log\'s side room to paint in');
-  const other = /body:not\(\[data-agent="Codex"\]\) #log > \.log-block \{\n\s*overflow-clip-margin:\s*([^;]+);/.exec(PROSE);
+  const other = /body\[data-look="panel"\] #log > \.log-block \{\n\s*overflow-clip-margin:\s*([^;]+);/.exec(PROSE);
   assert.ok(other, 'the other pages give a block of the log its room too (claude-reply-prose.css)');
   assert.equal(other[1].trim(), room, 'and the same room');
   const sides = [...CHAT.matchAll(/--page-side:\s*([\d.]+)px;/g)].map((m) => Number(m[1]));
