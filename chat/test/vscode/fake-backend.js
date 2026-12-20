@@ -283,14 +283,14 @@ function pngColour(buf) {
   } catch (_) { return ''; }
 }
 
-/* What a message carried, as the real backend shows it on the message (src/opencode/index.js fileBlocks), and the lines
-   of a reply that says what each was. */
+/* What a message carried, as the real backend shows it on the message (src/opencode/index.js send: a picture with its
+   data, as mapper.js imageAttachment gives it, and fileBlocks), and the lines of a reply that says what each was. */
 function received(extra) {
   const attachments = [];
   const lines = [];
   for (const img of (extra && Array.isArray(extra.images) ? extra.images : [])) {
     const name = String(img.name || 'image');
-    attachments.push({ kind: 'image', name });
+    attachments.push(mapper.imageAttachment(name, img.mediaType, typeof img.data === 'string' ? img.data : ''));
     const colour = pngColour(Buffer.from(String(img.data || ''), 'base64'));
     lines.push(`${name} (${img.mediaType}) is ${colour ? `a ${colour} image` : 'an image'}.`);
   }

@@ -8,8 +8,8 @@
  * test/vscode/chat/run.js. A Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the
  * stand-in claude of lib/t3-replies-common.js) and an OpenCode page, each about 393 pixels wide beside an editor, the
  * width the panel was measured at, show a turn with a thinking row, a file read, a command, a reply and an Agent
- * Tower notice; the command prints 30 lines, so its box folds them under a count and Open in editor, and the turn reads
- * the editor's problems with getDiagnostics, whose box lists one. In Dark 2026, whose text colour is light enough that
+ * Tower notice, drawn as Agent Tower's card; the command prints 30 lines, so its box folds them under a count and Open
+ * in editor, and the turn reads the editor's problems with getDiagnostics, whose box lists one. In Dark 2026, whose text colour is light enough that
  * the page's ground shows through the quiet ink, Light 2026 and Default High Contrast:
  *   the page's quiet ink  the panel's, worked out here from the theme's text colour and the page's ground as the panel
  *                         works it out (lib/agent-logos.js panelInks): the text colour a fifth of the way into the
@@ -206,7 +206,7 @@ function readQuiet() {
     ground, quiet: paint4(quiet), shown: over(quiet, ground), parts: [...parts].map(([k, v]) => `${k} "${v}"`),
     name: (() => { const n = [...log.querySelectorAll('.tool .tool-head .tool-name')].find((e) => /^read$/i.test(e.textContent.trim()));
       return n ? { words: n.textContent.trim(), colour: getComputedStyle(n).color, quiet: getComputedStyle(n).color === quiet } : null; })(),
-    rows: log.querySelectorAll('.tool').length, notices: log.querySelectorAll('.sys-line').length, thinking: log.querySelectorAll('details.reasoning').length };
+    rows: log.querySelectorAll('.tool').length, notices: log.querySelectorAll('details.aside.tower-notice').length, thinking: log.querySelectorAll('details.reasoning').length };
 }
 
 /* WCAG's contrast of two 8-bit sRGB colours. */
@@ -297,7 +297,7 @@ async function run(t) {
           }, 20000, 300) || await chat.evaluate(readQuiet).catch(() => null);
           const tag = `quiet ink, ${NAMES[which]} theme, the ${p.agent} page`;
           if (!check(!!seen && seen.theme === THEMES[which] && seen.body.split(' ').includes(BODY[which]) && seen.rows >= 2 && seen.notices >= 1 && seen.thinking >= 1,
-            `${tag}: in ${THEMES[which]}, the turn's thinking row, its calls' rows and the notice are drawn`, seen)) continue;
+            `${tag}: in ${THEMES[which]}, the turn's thinking row, its calls' rows and the notice, Agent Tower's card, are drawn`, seen)) continue;
           const want = panelInks({ fg: seen.fg, bg: seen.ground, desc: seen.desc.slice(0, 3) }, which).quiet;
           const near = (a, b, d = 2) => a.every((c, i) => Math.abs(c - b[i]) <= d);
           const same = which === 'hc' ? near(seen.quiet, seen.desc, 1) : seen.quiet[3] === 255 && near(seen.quiet.slice(0, 3), want);
@@ -341,7 +341,7 @@ async function run(t) {
           await chat.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; }).catch(() => {});
           const grey = which === 'light' ? 'mid grey, clearly darker than the white page' : which === 'hc' ? 'a light grey, clear on the black page' : 'light grey, clearly lighter than the dark page';
           await picture(`${p.engine} ${which}`, { features: ['page-quiet-ink'], part: EDITOR,
-            expect: `The editor area in a ${NAMES[which]} theme: on the left a ${p.agent} conversation about ${WIDTH} pixels wide, on the right quiet-ink-notes.txt. In the conversation, from the top: your message "Read the April rates and run the checks." with its time in small grey figures, a thinking row "Thought for 3s", a row reading april.csv and a row running npm test whose box shows the first lines of its output and under them "25 more lines" at the left and an underlined Open in editor at the right, then a getDiagnostics row whose box lists bad.ts and a problem "1:7 Error Type 'string' is not assignable to type 'number'. ts 2322"; further down (it may be past the bottom) the reply "The April rates are in, and all 12 checks pass." and the Agent Tower notice about a command left running. Each row's time over it is in small figures a little dimmer than its row's words${which === 'hc' ? ' (in this high contrast theme as bright as the words)' : ''}. The grey words (the calls' tool names or folder, "1:7", "ts 2322", the count${which === 'hc' ? '' : ', Open in editor'}) are ${grey}, as easy to read as the rest${which === 'hc' ? ', and Open in editor is white like the text' : ''}.` });
+            expect: `The editor area in a ${NAMES[which]} theme: on the left a ${p.agent} conversation about ${WIDTH} pixels wide, on the right quiet-ink-notes.txt. In the conversation, from the top: your message "Read the April rates and run the checks." with its time in small grey figures, a thinking row "Thought for 3s", a row reading april.csv and a row running npm test whose box shows the first lines of its output and under them "25 more lines" at the left and an underlined Open in editor at the right, then a getDiagnostics row whose box lists bad.ts and a problem "1:7 Error Type 'string' is not assignable to type 'number'. ts 2322"; further down (it may be past the bottom) the reply "The April rates are in, and all 12 checks pass." and Agent Tower's notice card about a command left running, its mark, "Agent Tower notice" and one line. Each row's time over it is in small figures a little dimmer than its row's words${which === 'hc' ? ' (in this high contrast theme as bright as the words)' : ''}. The grey words (the calls' tool names or folder, "1:7", "ts 2322", the count${which === 'hc' ? '' : ', Open in editor'}) are ${grey}, as easy to read as the rest${which === 'hc' ? ', and Open in editor is white like the text' : ''}.` });
         }
       } finally {
         await closeFile();
