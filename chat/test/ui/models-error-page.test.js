@@ -51,7 +51,7 @@ test('a list of no model is no failure', async () => {
 
 test('the host asks the engines why, and a Codex page judges by that', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /modelsError: \(\) => backend\.modelErrors\(\)\.then\(\(e\) => String\(e\[conv\.engine \|\| 'opencode'\] \|\| ''\)\),/);
+  assert.match(index, /modelsError: \(\) => backend\.modelErrors\(\)\.then\(\(e\) => String\(e\[conv\.engine\] \|\| ''\)\),/);
   const chrome = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
   assert.match(chrome, /if \(m\.error\) modelsState = retries\.failed\(\); else \{ retries\.listed\(\); modelsState = 'ready'; \}/);
   const backend = fs.readFileSync(path.join(ROOT, 'src', 'host', 'backend.js'), 'utf8');

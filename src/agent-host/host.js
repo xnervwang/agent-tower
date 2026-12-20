@@ -167,6 +167,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { lineReader, write, errorOut, settle, FRAME_MAX, BUFFER_MAX } = require('./wire');
+const { EngineError } = require('../engines/contract');
 const { createRing } = require('./ring');
 const { createJournal } = require('./journal');
 const { createLeases } = require('./leases');
@@ -1241,7 +1242,12 @@ function createHost(deps) {
     if (retiring) throw new HostError('moved', 'The conversation is in the conversation host of a newer build.');
     const p = (async () => {
       const b = backendOrThrow();
-      const engine = String(typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : (b.engineOf(sid) || 'opencode'));
+      const engine = String((typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : b.engineOf(sid)) || '');
+      /* No engine to open it with: none is loaded here, or none says it is its own. */
+      if (!engine) {
+        log(`opening ${sid}: no engine here owns it`);
+        throw new EngineError('notFound', `No engine in the conversation host has conversation ${sid}.`);
+      }
       /* One the earlier host still has (retire()) is relayed from it. */
       const holder = relay && relay.alive ? leases.holder(engine, sid) : null;
       if (holder && holder.instanceId === relay.info.instanceId && retiringHolder(holder)) return relayedRecord(sid, engine, cwd);
@@ -1338,7 +1344,12 @@ function createHost(deps) {
     if (retiring) throw new HostError('moved', 'New conversations start in the conversation host of a newer build.');
     const b = backendOrThrow();
     const conv = await b.createSession(cwd, opts || {});
-    const engine = String(conv.engine || b.engineOf(conv.id) || 'opencode');
+    const engine = String(conv.engine || b.engineOf(conv.id) || '');
+    /* The router marks every conversation it makes with its engine; one it did not mark cannot be leased or kept. */
+    if (!engine) {
+      log(`a new conversation ${conv.id} names no engine`);
+      throw new EngineError('notFound', `The new conversation ${conv.id} names no engine.`);
+    }
     try { await lease(engine, String(conv.id)); } catch (e) { log(`the lease of new conversation ${conv.id}: ${e.message}`); }
     return makeRecord(engine, conv);
   }

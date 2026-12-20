@@ -43,8 +43,12 @@ const { AsyncLocalStorage } = require('async_hooks');
 const path = require('path');
 const { newerBuild } = require('../build-order');
 const { normalizeChannels } = require('../engines/channels');
+const engineRegistry = require('../engines/registry');
 
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
+/* Each engine's display name (src/engines/registry.js). */
+const LABELS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.label])));
+/* The field of each engine's context that gives its own settings object, for the engines that have one. */
+const SETTINGS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.ownSettings).map((d) => [d.id, d.ownSettings])));
 /* Variables of VS Code's extension host that describe the extension host itself, not the user's environment. */
 const OWN = /^(VSCODE_(IPC_HOOK|PID$|PARENT_PID|HANDLES_|NLS_CONFIG|AMD_ENTRYPOINT|ESM_ENTRYPOINT|CRASH_REPORTER|CODE_CACHE_PATH|EXTHOST_|RECONNECTION_)|ELECTRON_RUN_AS_NODE$|ELECTRON_NO_ATTACH_CONSOLE$)/;
 
@@ -173,7 +177,6 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
     return { dispose: () => { map.get(id).delete(fn); } };
   };
   const settingsListeners = new Map();
-  const SETTINGS = Object.freeze({ claude: 'claudeSettings', codex: 'codexSettings' });
   /* Each window's channels and settings, keyed by the environment it sent in each configure; one record per window,
      which the window's next configure updates and links its new environment to. `launch` is its launch of Claude
      Code as last logged (launchOf), `left` the build whose values it was last told it leaves to. */

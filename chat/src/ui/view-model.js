@@ -181,6 +181,7 @@ const messageLine = require('../../../src/message-line');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
 const claudeToolNames = require('../../media/claude-tool-names');
+const engineRegistry = require('../../../src/engines/registry');
 
 const MAX_SHOWN = 20000;
 /* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
@@ -196,7 +197,8 @@ const SUBAGENT_NAMED = new Set(['Agent', 'Task', 'task']);
 const BACKGROUND_OUTCOMES = new Set(['completed', 'failed', 'stopped']);
 const CHILD_ENTRIES = 60;
 const CHILD_TEXT = 4000;
-const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+/* The agents with a chat page of their own (src/engines/registry.js page): the agent a page's state names is one of them. */
+const ENGINES = engineRegistry.PAGE_ENGINES;
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
    finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal, which its panel
@@ -212,7 +214,7 @@ const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
 /* Codex's name for the event that brings a whole turn's diff. */
 const TURN_DIFF = 'turn/diff/updated';
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENT_NAMES = Object.freeze(Object.fromEntries(ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
 /* The same line when the turnStart names what began the turn (`origin`). The message that follows it in the turn says
    which task, subagent or prompt it was, and takes the line's place (originNotice). */
 const ORIGIN_NOTES = Object.freeze({

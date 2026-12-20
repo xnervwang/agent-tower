@@ -74,7 +74,7 @@
  * No editor API here.
  */
 const path = require('path');
-const sourceIds = require('../source-ids');
+const engineRegistry = require('../engines/registry');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const codexDeliver = require('./codex-deliver');
 const { outcomeOf, sameText } = require('../delivery-receipt');
@@ -82,12 +82,10 @@ const { outcomeOf, sameText } = require('../delivery-receipt');
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
-const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex', antigravity: 'antigravity' });
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex', antigravity: 'antigravity' });
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
-
-const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
-const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');
+/* The source id of an engine's conversations, the one in use for OpenCode's two, and the engine of a source id; '' for
+   none (src/engines/registry.js). */
+const sourceIdOf = (engine) => engineRegistry.sourceIdOf(engine);
+const engineOfSource = (sourceId) => engineRegistry.engineOfSource(sourceId);
 
 /* The plan file of conversation `id` of `engine`, as the chat pages find it, or ''. */
 function planOf(engine, id) {
@@ -202,7 +200,7 @@ function createModuleApi(inner) {
       const empty = typeof inner.unspoken === 'function' && inner.unspoken(rec);
       if (empty && !rec.clients.size) continue;
       const c = rec.conv;
-      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
+      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: engineRegistry.labelOf(rec.engine) || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
         plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
@@ -210,12 +208,13 @@ function createModuleApi(inner) {
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
-      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
+      /* The router marks every row it lists with its engine; a row whose engine is not known has no key, and is left out. */
+      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || '');
       const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
       if (!key) continue;
       /* A Codex one runs elsewhere, or was active lately, as Codex's own list counts it (chat/src/host/codex-listed.js). */
       const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
-      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
+      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: engineRegistry.labelOf(engine) || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
         lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
         supervises: true, procs: procsOf(r.id) });

@@ -289,8 +289,10 @@ test('on macOS and Windows the first notice says detached commands and opencode 
       assert.deepStrictEqual(h.lines(1), [HEAD + again('1 hour') + TAIL]);
     } finally { h.done(); }
   }
-  assert.ok(noticeLine({ id: A, title: '', row: { num: '1', title: 'x', waitingOn: 'build', note: '' }, since: T0, now: T0 + H, told: 0 }, { seesDetached: false, platform: 'freebsd' })
+  assert.ok(noticeLine({ id: A, engine: 'opencode', title: '', row: { num: '1', title: 'x', waitingOn: 'build', note: '' }, since: T0, now: T0 + H, told: 0 }, { seesDetached: false, platform: 'freebsd' })
     .includes('cannot see detached commands or opencode runs on this system'));
+  assert.ok(noticeLine({ id: A, title: '', row: { num: '1', title: 'x', waitingOn: 'build', note: '' }, since: T0, now: T0 + H, told: 0 }, { seesDetached: false, platform: 'freebsd' })
+    .includes('cannot see detached commands on this system'), 'a conversation whose agent is not known has no runs of its own named');
 });
 
 test('a second check while one runs gets the same result, and a store that cannot be written is logged and tried again', async () => {
