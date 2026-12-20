@@ -16395,6 +16395,7 @@
       if (was !== statusEl.hidden && !resetting) markLines();
       statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
+      redrawAt(Infinity);
       if (asked) {
         statusEl.className = 'waiting';
         statusEl.textContent = 'Waiting for your answer';
@@ -16408,6 +16409,7 @@
        from a program that does not say when it sends. */
     const now = hostNow();
     const r = AGENT === 'Codex' || !RN || !head.retry || RN.lapsed(head.retry, now) ? null : head.retry;
+    redrawAt(r ? RN.overAt(r) - now : Infinity);
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
@@ -16472,6 +16474,15 @@
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
   const retrySaid = { attempt: Infinity, reason: '' };
+  /* The working line drawn again `ms` from now, when the retry it shows is over (RN.overAt), so that its note goes as
+     the retry gets under way: the line's once-a-second clock alone would keep it up to a second longer, and a turn that
+     ends in that second would then take the taller line away with it, moving the rows of a log at its end. Infinity
+     cancels it; a wait past what a timer holds draws the line sooner, which changes nothing. */
+  let retryTimer = 0;
+  function redrawAt(ms) {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+    if (Number.isFinite(ms)) retryTimer = setTimeout(() => { retryTimer = 0; renderStatus(); }, Math.min(Math.max(0, ms) + 10, 0x7fffffff));
+  }
   /* The calls of the turn that runs, in order, a subagent's left out. */
   function turnCalls() {
     const from = head && head.turnStartedAt;
