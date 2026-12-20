@@ -364,8 +364,33 @@ async function olderPages({ chat, call, check, until, sleep, shot, engine }) {
     expect: `A chat page of a long made-up ${name} conversation scrolled to the top of its log after three presses of Show older messages: the button Show older messages centred at the top, a plain button with the input's background and a faint edge, and under it the older turns read so far, a user's message, a thought, the turn's calls with their dots on the line down the left and a reply.` });
 }
 
+/* The room each child of the log that clips what it holds, a drawn row or a block of older rows (chat.css #log > *),
+   keeps beside it to paint what stands out of it, against the log's left padding: `blocks` and `rows` count the log's
+   blocks and its rows, theirs too, `clipping` the children that clip, and `short` names those that keep less room than
+   the padding, with what they keep. */
+function clipRoom() {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const px = (v) => { const m = /(-?[\d.]+)px/.exec(String(v || '')); return m ? Number(m[1]) : 0; };
+  const side = px(getComputedStyle(log).paddingLeft);
+  const short = [];
+  let blocks = 0, rows = 0, clipping = 0;
+  for (const n of log.children) {
+    const block = n.classList.contains('log-block');
+    if (block) blocks++;
+    rows += block ? n.childElementCount : 1;
+    const s = getComputedStyle(n);
+    if ((s.contentVisibility || 'visible') === 'visible') continue;
+    clipping++;
+    if (px(s.overflowClipMargin) < side) short.push(`${n.tagName.toLowerCase()}.${[...n.classList].join('.')} keeps ${s.overflowClipMargin}`);
+  }
+  return { side, blocks, rows, clipping, short: [...new Set(short)].slice(0, 10) };
+}
+
 /* Codex's older turns: the log scrolled to its top OLDER_LOADS times, each bringing the PAGE turns before in above the
-   rows, with nothing shown at the top meanwhile and the row read staying where it was. */
+   rows, with nothing shown at the top meanwhile and the row read staying where it was. Then the log holds blocks of
+   older rows, each of which clips its rows to its own box: every one of them, as every drawn row, keeps the log's side
+   room beside it (codex-timeline.css), where a reply's buttons and Hook feedback reach past the block's box. */
 async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
   const L = 'globalThis.__agentTowerLongHistory';
   const first = await chat.evaluate(topOfLog);
@@ -405,6 +430,9 @@ async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
     check(moved, `the row read stays where it was on the screen as they come in above it (page ${k})`, { at: at.row, now, offset, shift });
     check(!said && !after.shown && !after.words, `and the top of the log shows nothing while they are read or after (page ${k})`, { said, after });
   }
+  const room = await chat.evaluate(clipRoom);
+  check(!!room && room.side > 0 && room.blocks > 0 && room.clipping > 0 && !room.short.length,
+    "a long Codex conversation's log holds blocks of older rows, and each block and each drawn row keeps the log's side room beside it to paint what stands out of it", room);
   const asked = await call(`return ${L}.asked;`);
   const want = Array.from({ length: OLDER_LOADS }, (_, i) => turns.length - PAGE * (i + 1));
   check(JSON.stringify(asked) === JSON.stringify(want), 'each page is asked for from the place of the earliest turn shown', { asked, want });
