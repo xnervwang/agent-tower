@@ -121,8 +121,9 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   }
 
   /* This machine's Python record (src/workplan writeLauncher), once Python was looked for: written when the answer
-     changes, and marked as rewritten on every OpenCode start and every KEEP_RECORD_MS besides, so that another machine
-     sharing the home folder never removes it as a record nobody uses. */
+     changes, and marked as rewritten on every OpenCode start and every KEEP_RECORD_MS besides, once it is an hour old
+     (chat/src/claude-workplan/pythons.js MARK_EVERY_MS), so that another machine sharing the home folder never removes
+     it as a record nobody uses. */
   let looked = false;
   const keepRecord = () => {
     if (!looked || !trusted()) return;
