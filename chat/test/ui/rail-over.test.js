@@ -243,6 +243,30 @@ function picked(sel, list) {
   return list.filter((c) => parts.some((m) => c.parentElement && c.parentElement.id === m[1] && c.classList.contains(m[2]) && !(m[3] && c.classList.contains('settled'))));
 }
 
+test('the open requests are looked for among the children of the log and the dock, not through the whole page', () => {
+  assert.deepEqual([...RailOver.PARENTS], ['log', 'dock'], 'every part of the list starts at the log or the dock');
+  const log = { id: 'log', children: [] };
+  const dock = { id: 'dock', children: [] };
+  const el = (parent, list) => { const e = { parentElement: parent, classList: classes(list) }; e.matches = (sel) => picked(sel, [e]).length === 1; parent.children.push(e); return e; };
+  for (let i = 0; i < 500; i++) el(log, [i % 2 ? 'msg' : 'tool']);
+  el(log, ['permission', 'settled']);
+  const open = el(log, ['permission']);
+  const asked = el(log, ['question']);
+  const nudge = el(dock, ['cx-nudge-card']);
+  el(dock, ['composer']);
+  let scans = 0;
+  const doc = { getElementById: (id) => ({ log, dock })[id] || null, querySelectorAll: (sel) => { scans++; return picked(sel, [...(log.children || []), ...(dock.children || [])]); } };
+  assert.deepEqual(RailOver.asksIn(doc), [open, asked, nudge], 'the open request and question in the log, the suggestion in the dock');
+  assert.equal(scans, 0, 'the page itself is not searched');
+  delete dock.children;
+  assert.deepEqual(RailOver.asksIn(doc), [open, asked], 'where a parent\'s children cannot be read, the page is searched as before');
+  assert.equal(scans, 1);
+  dock.children = [];
+  delete open.matches;
+  RailOver.asksIn(doc);
+  assert.equal(scans, 2, 'and where a child cannot be matched');
+});
+
 test("a Codex page's Approve for me suggestion, shown in place of the message box, counts as a request for the rail: where the rail reaches past the bar's fading strip, the bar and the rail get the rail-by class", () => {
   const dock = { id: 'dock' };
   const ids = { log: { id: 'log' }, status: { id: 'status' }, dock };

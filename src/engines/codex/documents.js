@@ -19,8 +19,8 @@
  * them, as kind 'file' (attachments() gives `text` and `anyFile`). A 'pdf', which is for an agent that reads a PDF's
  * content, is not taken.
  *
- * A 'file' document is stored as the bytes that came; a text document as UTF-8 text, decoded as Claude Code's panel
- * decodes a text file it attaches:
+ * A 'file' document is stored byte for byte as it came. A text document is stored as UTF-8, decoded the way Claude
+ * Code's panel decodes a text file it attaches:
  * UTF-16 big- or little-endian by its byte-order mark, otherwise UTF-8, or windows-1252 when the bytes read as a
  * single-byte encoding (more high bytes outside UTF-8 sequences than such sequences, and none of the bytes or runs
  * that windows-1252 text does not have); bytes that do not decode become U+FFFD, as there.
@@ -142,7 +142,7 @@ function madeFolder(dir, codexHome) {
   return !codexHome || scratch === path.resolve(codexHome, 'scratch');
 }
 
-/* How much of a document's file documentOf() reads to tell whether it is text. */
+/* How many bytes of a document's file documentOf() reads to decide whether it is text. */
 const SNIFF_BYTES = 4096;
 function documentOf(file) {
   const f = typeof file === 'string' ? file : '';

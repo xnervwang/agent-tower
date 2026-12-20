@@ -36,8 +36,9 @@
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
  *
  * Why the messages the agent holds cannot be written to the program yet (a sendWait event, src/engines/contract.js):
- * head().sendWait is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where } until one with no reason clears it;
- * the page draws it as a line over the held rows.
+ * head().sendWait is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where }, with `openHere: true` once an
+ * 'elsewhere' one offers Open here anyway, until one with no reason clears it; the page draws it as a line over the held
+ * rows.
  *
  * A message sent while a turn runs that the agent holds for a turn to take up (a userMessage with `held` and its
  * `messageId`, src/contracts.js) is no item: head().held lists them in the order sent, [{ messageId, text, typed, at,
@@ -1499,6 +1500,7 @@ function endTurn(s, ev, at) {
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
     ...(turn.fast === true ? { fast: true } : {}),
     reason: ev.reason || 'endTurn',
+    ...(turn.mode ? { mode: turn.mode } : {}),
     /* A failure Codex's page offers to resume (the error's `resumable`, which Codex's engine sets), for its Resume. */
     ...(ev.reason === 'error' && ev.error && ev.error.resumable === true ? { resumable: true } : {}),
   };
@@ -2612,6 +2614,8 @@ function reduce(s, ev, now) {
       {
         const loose = s.loose;
         s = takeLoose({ ...startTurn(s, ev.turnId, at, ev.effort), turnBy: '' }, loose);
+        /* The mode the turn runs in (OpenCode's build or plan), which its figures keep for Implement this plan?. */
+        if (typeof ev.mode === 'string' && ev.mode && s.turn) s = { ...s, turn: { ...s.turn, mode: oneLine(ev.mode, 64) } };
         if (QUIET_ORIGINS.includes(ev.origin) && s.turnBy !== 'user') s = { ...s, turnBy: 'message' };
         /* A turn the agent began itself has no user message to explain the reply that follows, unless one came just
            before it. The line is the turn's own (`own`) until what began the turn takes its place (originMessage). */
@@ -3357,7 +3361,7 @@ function reduce(s, ev, now) {
       const reason = ev.reason === 'stale' || ev.reason === 'elsewhere' ? ev.reason : '';
       if (!reason) return s.sendWait ? { ...s, sendWait: null } : s;
       return { ...s, sendWait: { reason, waitsFor: ['turn', 'answer'].includes(ev.waitsFor) ? ev.waitsFor : '', canSwitch: ev.canSwitch === true,
-        where: oneLine(String(ev.where || ''), 120) } };
+        where: oneLine(String(ev.where || ''), 120), ...(reason === 'elsewhere' && ev.openHere === true ? { openHere: true } : {}) } };
     }
 
     case 'ui.heldActions': {

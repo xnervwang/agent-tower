@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Tests for taking back a Claude Code message that waits to be written at all (src/engines/claude/conversation.js
- * waitToWrite(), takeBack()): its held row keeps that it waits (`waiting`) until it is given held again without it,
- * the page offers Remove from queue on it once the queue names it but never Send now, which no program could act on,
- * and the panel takes Remove to the agent's takeBack(); taken back, its words do not come back to the box. And the
- * agent map's words for a prompt of its session that no program delivers now. Events are made up.
+ * Tests for taking back a Claude Code message that has not been written to the program yet
+ * (src/engines/claude/conversation.js waitToWrite(), takeBack()). Its held row keeps the `waiting` flag until the
+ * message is reported held without it. The page offers Remove from queue on that row once the queue lists it, but never
+ * Send now, since no program holds the message yet. The panel passes Remove to the agent's takeBack(). The last test
+ * covers the agent map's text for a session-only prompt that no running program can deliver. Events are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,24 +25,24 @@ const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const lastHead = (panel) => panel.posted.filter((m) => m.head).pop().head;
 
-test('a held row keeps that its message waits to be written until the message is given held again without it', () => {
+test('the waiting flag stays on a held row until an event holds the message without it', () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   s = vm.reduce(s, { type: 'userMessage', messageId: 'w1', text: 'waits', at: 2, held: true, waiting: true });
   assert.deepEqual(vm.head(s).held.map((x) => [x.messageId, x.waiting === true]), [['w1', true]]);
   s = vm.reduce(s, { type: 'userMessage', messageId: 'w1', text: 'waits', at: 3, held: true });
-  assert.deepEqual(vm.head(s).held.map((x) => [x.messageId, x.waiting === true]), [['w1', false]], 'written to the program, it is held as any queued message is');
+  assert.deepEqual(vm.head(s).held.map((x) => [x.messageId, x.waiting === true]), [['w1', false]], 'once written to the program, it is held like any other queued message');
 });
 
-test('the page offers Remove from queue on a waiting row the queue names, and Send now only on rows the program holds', () => {
+test('Remove from queue appears on any row in the queue, waiting or not, but Send now only on rows the program already holds', () => {
   const at = PAGE.indexOf('function heldRows(h)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(fn, /if \(!state \|\| !ids\.includes\(it\.messageId\)\) return row;/, 'the buttons come on any row the queue names');
-  assert.match(fn, /const changeable = held\.filter\(\(it\) => ids\.includes\(it\.messageId\) && !it\.waiting\);/, 'Send now counts only the rows the program has');
-  assert.match(fn, /if \(h\.heldActions\.sendNow && it === changeable\[changeable\.length - 1\]\) \{/, 'and goes on the last of those');
+  assert.match(fn, /if \(!state \|\| !ids\.includes\(it\.messageId\)\) return row;/, 'the queue buttons appear on every row the queue lists');
+  assert.match(fn, /const changeable = held\.filter\(\(it\) => ids\.includes\(it\.messageId\) && !it\.waiting\);/, 'Send now considers only rows the program already holds');
+  assert.match(fn, /if \(h\.heldActions\.sendNow && it === changeable\[changeable\.length - 1\]\) \{/, 'and the button goes on the last of those rows');
 });
 
-test('the panel takes Remove from queue on a waiting message to the agent, and its words stay gone', async () => {
+test('the panel passes Remove from queue on a waiting message to the agent, and the message is not restored', async () => {
   const c = createFakeConversation({ turns: [] });
   c.engine = 'claude';
   const calls = [];
@@ -69,16 +69,16 @@ test('the panel takes Remove from queue on a waiting message to the agent, and i
     c.emit({ type: 'sendWait', reason: '', at: 4 });
     await settle(100);
     assert.deepEqual(calls, ['w1']);
-    assert.deepEqual([lastHead(panel).held, lastHead(panel).heldActions, lastHead(panel).sendWait], [[], null, null], 'its row, its buttons and the line over it go');
-    assert.equal(posted(panel, 'unsent').length, 0, 'taken back, its words do not come back to the message box');
-    assert.equal(posted(panel, 'note').length, 0, 'and nothing says it could not be taken back');
+    assert.deepEqual([lastHead(panel).held, lastHead(panel).heldActions, lastHead(panel).sendWait], [[], null, null], 'the row, its buttons and the line above it are removed');
+    assert.equal(posted(panel, 'unsent').length, 0, 'a message taken back is not put back in the message box');
+    assert.equal(posted(panel, 'note').length, 0, 'and no error note is posted');
   } finally { chat.dispose(); }
 });
 
-test('the agent map says a prompt of the session alone is not delivered while no Claude Code process runs the conversation', () => {
+test('the agent map says a session-only prompt is not delivered while no Claude Code process runs the conversation', () => {
   const at = PAGE.indexOf('function scheduledItem(x)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.match(fn, /: 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again\.'/);
-  assert.match(fn, /x\.durable \? 'Will not be delivered: no Claude Code runs in this project to deliver it\.'/, 'a durable one keeps its own words');
+  assert.match(fn, /x\.durable \? 'Will not be delivered: no Claude Code runs in this project to deliver it\.'/, 'a durable prompt keeps its own reason');
 });

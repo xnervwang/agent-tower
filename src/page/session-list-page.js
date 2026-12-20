@@ -25,6 +25,10 @@
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
  * drawn once none of these holds. A row new to a section still appears where the model puts it, and so does a row that
  * opened or closed since it was drawn, the others keeping their order (heldOrder()).
+ *
+ * The page tells the host which rows are inside its scrolled view ({ kind: 'inView', keys }), once the view has held
+ * still for IN_VIEW_MS and only when they differ from the last it told: some fields a source reads only for rows the
+ * user can see, such as a Codex conversation's goal, and the row is drawn again with them once they come.
  */
 /* `boot` is the id of the extension host that drew this page, from data-boot on #root. */
 function searchToRestore(saved, boot) {
@@ -394,13 +398,42 @@ function dimShare(fg, bg, least) {
     for (const row of rows) {
       seen.add(row.key);
       let r = cache.get(row.key);
-      if (!r) { r = makeRow(); r.setAttribute('role', 'listitem'); cache.set(row.key, r); }
+      if (!r) { r = makeRow(); r.setAttribute('role', 'listitem'); cache.set(row.key, r); if (viewWatch) viewWatch.observe(r); }
       fillRow(r, row, place);
       const at = list.children[i];
       if (at !== r) list.insertBefore(r, at || null);
       i++;
     }
-    for (const [k, r] of cache) if (!seen.has(k)) { if (r === hl) hl = null; if (r === ctxRow) ctxRow = null; r.remove(); cache.delete(k); }
+    for (const [k, r] of cache) {
+      if (seen.has(k)) continue;
+      if (r === hl) hl = null;
+      if (r === ctxRow) ctxRow = null;
+      if (viewWatch) viewWatch.unobserve(r);
+      inViewRows.delete(r);
+      r.remove();
+      cache.delete(k);
+    }
+  }
+
+  /* ── the rows inside the scrolled view ── */
+  /* The rows the view shows are told once it has held still this long, not every row a scroll passes over. */
+  const IN_VIEW_MS = 200;
+  const inViewRows = new Set();
+  let inViewTold = null;
+  let inViewTimer = 0;
+  /* VS Code's webviews all have IntersectionObserver; it calls back only when a row comes into the view or leaves it,
+     a section folding or the filter hiding rows included. */
+  const viewWatch = typeof IntersectionObserver === 'function' ? new IntersectionObserver((seen) => {
+    for (const x of seen) { if (x.isIntersecting) inViewRows.add(x.target); else inViewRows.delete(x.target); }
+    clearTimeout(inViewTimer);
+    inViewTimer = setTimeout(tellInView, IN_VIEW_MS);
+  }, { root }) : null;
+  function tellInView() {
+    const keys = [...new Set([...inViewRows].filter((r) => r.isConnected && r.dataset.key).map((r) => r.dataset.key))].sort().slice(0, 200);
+    const sig = keys.join('\n');
+    if (sig === inViewTold) return;
+    inViewTold = sig;
+    send({ kind: 'inView', keys });
   }
 
   /* ── the model ── */

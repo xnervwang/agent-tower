@@ -66,13 +66,15 @@ const asNamed = (engine, model) => {
 };
 
 /* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
-   settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps a pick for every
-   conversation; '' when it may. With either setting off, a pick becomes Claude Code's own default
-   (src/engines/claude/index.js setRemember). */
+   settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps no pick for the
+   conversation; '' when it may. With the model's setting off, no model is kept for a conversation, and a supervisor's
+   change is not saved as Claude Code's own default either, as a model picked in a chat page is: it would last only
+   until the conversation's program starts again. With the effort's off, an effort picked becomes Claude Code's own
+   default (src/engines/claude/index.js setModel and setRemember). */
 function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
   const r = remember && typeof remember === 'object' ? remember : {};
   if (model && r.model === false) {
-    return `${section}.rememberModelPerConversation is off in this window, so a model picked for one conversation would become the model of every conversation`;
+    return `${section}.rememberModelPerConversation is off in this window, so a model chosen for one conversation would not be kept for it`;
   }
   if (effort && r.effort === false) {
     return `this window cannot keep an effort level to one conversation: ${section}.rememberEffortPerConversation is off`;

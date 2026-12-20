@@ -41,8 +41,8 @@ const ALIASES = [
   { id: 'claude/sonnet', name: 'Sonnet' },
   { id: 'claude/haiku', name: 'Haiku' },
 ];
-/* The names chat.js gives unsetName: a model missing from the list is named from its id, else "Model", as on the
-   panel's button. */
+/* The naming functions chat.js passes to unsetName. A model missing from the list is named from its id, or "Model"
+   when the id names no Claude model, as on the panel's button. */
 const unlisted = (id) => MN.fromId(id, SP.UNKNOWN);
 const names = { pill: MN.pillName, listed: (m) => m.name, unlisted };
 
@@ -67,7 +67,7 @@ test('a Default the list cannot resolve to a model is not named: "Model", as the
   assert.deepEqual(SP.unsetName(ALIASES, 'claude/global.anthropic.claude-opus-5-5[1m]', names), { name: 'Opus 5.5 (1M)', unknown: false },
     'a model the settings name that the list has no row of by its id, as the button names it once it runs');
   assert.deepEqual(SP.unsetName(ALIASES, 'claude/made-up-model', names), { name: 'Model', unknown: false }, 'one whose id names no Claude model, as the panel\'s button names it');
-  assert.equal(SP.unsetName(ALIASES, 'claude/made-up-model', { ...names, unlisted: () => '' }), null, 'when the page gives it no name, unsetName leaves it to the page');
+  assert.equal(SP.unsetName(ALIASES, 'claude/made-up-model', { ...names, unlisted: () => '' }), null, 'unsetName returns null when the page has no name for an unlisted model');
 });
 
 test('the mode button\'s word while the mode is pending sits in a disabled option at the head of the select, selected', () => {

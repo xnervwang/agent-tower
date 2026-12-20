@@ -17,7 +17,7 @@
  *               selection { label, context: { selection, file } }, selectionAdded { item }, files { seq, query, items },
  *               questionErrors { requestId, errors }, planBar { summary }, sound { shown, on }, info { rows, error? },
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
- *               { ctrlEnter, ctrlJ, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
+ *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
@@ -36,7 +36,8 @@
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
- *               openPasted { text }, viewsKept { views }.
+ *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
+ *               count, median, p95, slow, slowest }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -3078,6 +3079,32 @@
   const sendBtn = $('send');
   const statusEl = $('status');
   const queuedEl = $('queued');
+  /* Each row of the log is marked data-drawn a frame after the first frame it is laid out at a height of its own, once
+     the browser has recorded that height (chat.css #log > *): from then on it is skipped while out of sight and keeps
+     that height. A row that comes hidden, or under display: none, has no height until it shows, so it is marked only
+     after it has been drawn, and never skipped at the 40px of a row not yet drawn. */
+  if (log && typeof MutationObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function') {
+    const fresh = new Set();
+    let marking = 0;
+    const mark = () => { marking = 0; for (const e of fresh) if (e.isConnected) e.setAttribute('data-drawn', ''); fresh.clear(); };
+    const heightOf = (r) => (r.borderBoxSize && r.borderBoxSize[0] ? r.borderBoxSize[0].blockSize : r.contentRect.height);
+    const sized = new ResizeObserver((list) => {
+      for (const r of list) {
+        if (!(heightOf(r) > 0)) continue;
+        sized.unobserve(r.target);
+        if (r.target.isConnected) fresh.add(r.target);
+      }
+      if (fresh.size && !marking) marking = requestAnimationFrame(mark);
+    });
+    const take = (nodes) => { for (const n of nodes) if (n.nodeType === 1 && !n.hasAttribute('data-drawn')) sized.observe(n); };
+    new MutationObserver((list) => {
+      for (const m of list) {
+        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { sized.unobserve(n); fresh.delete(n); }
+        take(m.addedNodes);
+      }
+    }).observe(log, { childList: true });
+    take(log.children);
+  }
   const menuEl = $('menu');
   const attachEl = $('attachments');
   const noteEl = $('note');
@@ -3126,6 +3153,8 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
+  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
+  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
@@ -3244,13 +3273,18 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  /* Set once the conversation's first rows have been drawn (rowsDrawn). */
+  /* Set once the conversation's first rows have been drawn (rowsDrawn), or its empty page where it has none. */
   let rowsIn = false;
-  /* Called once, as the page first shows the conversation: its first rows drawn, and no longer held back as a whole
-     ('rows'). The opening block of its HTML is removed then (dropSplash). */
+  /* Called once, as the page first shows the conversation: its first rows drawn, no longer held back as a whole
+     ('rows'), and its message box's row of buttons in sight ('tools'), so that the box is never seen without them. The
+     opening block of its HTML is removed then (dropSplash). That the box waits for its row holds for every page, not
+     only one whose HTML holds it back as a whole: a page VS Code loads again from the HTML it was first given (a
+     reload of the webviews) has the HTML of the conversation as it was then, with no messages, and its rows come with
+     the host's first message all the same; an empty page's first message sent at once does not bring the row in a
+     frame or two after itself. After OPENING_MS the parts show whatever came, and the page with them. */
   const onWhole = [];
   function wholeNow() {
-    if (rowsIn && !opening.has('rows')) for (const f of onWhole.splice(0)) f();
+    if (rowsIn && !opening.has('rows') && !opening.has('tools') && !showing.has('tools')) for (const f of onWhole.splice(0)) f();
   }
   function rowsDrawn() {
     rowsIn = true;
@@ -3266,7 +3300,7 @@
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
       if (part === 'tools' && rowsIn) opened('rows');
-      if (part === 'rows') wholeNow();
+      if (part === 'rows' || part === 'tools') wholeNow();
     };
     /* On a Codex page the page as a whole ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and
        the message box's row with them, or `late`, when OPENING_MS have passed whatever came. */
@@ -3411,12 +3445,48 @@
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
       .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
   }
+  /* On a Claude Code or OpenCode page, the messages typed in its kind's other conversations, which Up goes on to after
+     the conversation's own, as the claude and opencode programs' terminal UIs do (media/prompt-recall.js); asked for the
+     first time Up goes past the oldest message there is. */
+  const PR = (AGENT === 'Claude Code' || AGENT === 'OpenCode') && window.PromptRecall ? window.PromptRecall.create({ post: (m) => api.postMessage(m) }) : null;
+  /* Whether this page has slash command `name`: one of the agent's or the page's own (slashCommands). */
+  const slashKnown = (name) => {
+    const n = String(name || '').toLowerCase();
+    const named = (c) => !!c && typeof c.name === 'string' && (c.name.toLowerCase() === n || (Array.isArray(c.aliases) && c.aliases.some((a) => String(a).toLowerCase() === n)));
+    return commands.some(named) || hostCommands.some(named) || pageCommands().some(named);
+  };
   /* What Up and Down go through: a Codex conversation with no message of its own yet has the messages sent in any
-     Codex conversation before its own, as Codex's new chat page does (CH.prompts). */
+     Codex conversation before its own, as Codex's new chat page does (CH.prompts); a Claude Code or OpenCode
+     conversation has its kind's other conversations' messages before its own (PR). */
   function sentTexts() {
+    if (PR) return window.PromptRecall.history(ownTexts(), PR.list() || [], slashKnown);
     const none = !userEntries.some((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
     const before = none && AGENT === 'Codex' && CH && typeof CH.prompts === 'function' ? CH.prompts() : [];
     return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
+  }
+  /* Up (dir -1) or Down (1) in the message box through the messages sent before (C.historyStep); whether it brought one
+     back or the words typed before. */
+  function recallStep(dir) {
+    const history = sentTexts();
+    const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir, draft: recall.draft });
+    if (!step) return false;
+    if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
+    recall.at = step.at;
+    input.value = step.text;
+    /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
+       Claude Code panel's new look does, so that one Down empties the box again. */
+    const end = dir < 0 && AGENT !== 'Claude Code' ? 0 : step.text.length;
+    input.setSelectionRange(end, end);
+    input.dispatchEvent(new Event('input'));
+    if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+    return true;
+  }
+  /* Whether Up would bring back an older message than any there is: the box is empty, or shows the oldest one brought
+     back with the caret on its first line. */
+  function recallGoesOn() {
+    const t = input.value;
+    if (t.slice(0, input.selectionStart).includes('\n')) return false;
+    return !t || (recall.at === 0 && sentTexts()[0] === t);
   }
   let attSeq = 0;
   /* The Pasted text cards Undo can take off (C.pasteMarks), each card's id mapped to the box's text right after its
@@ -3508,6 +3578,8 @@
   /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
      own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
   const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
+  /* An OpenCode page's Review changes in its header (opencode-changes.js). */
+  const OCC = AGENT === 'OpenCode' && window.OpenCodeChanges ? window.OpenCodeChanges.create({ api, el, tools: $('tools'), spacer: $('tools').querySelector('.spacer') }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -3549,7 +3621,11 @@
     return of(row && row.resolvedModel) || of(String(id || '').replace(/^claude\//, ''));
   }
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
-  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
+  const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head })
+    /* An OpenCode page's, opened as a Claude Code page's, its text the conversation as OpenCode's own export writes it,
+       made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
+    : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
+      words: () => DECISION_WORDS }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -4202,6 +4278,7 @@
       return;
     }
     const unwrappedBlocks = unwrappedCodeBlocks(target);
+    const drawn = drawnMedia(target);
     target.innerHTML = P.markdownHtml(md, C.driveSlashes(CM ? CM.takeComments(text) : text), plainOpen);
     /* On every agent's page a code block's long lines break at the panel's edge, as in the Claude Code panel's new look,
        rather than scrolling sideways (P.codeLines); Codex's page keeps its Wrap button, which makes them scroll again.
@@ -4235,12 +4312,41 @@
       const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
-      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) {
+        /* One drawn before with the same code keeps its block, its picture in it, rather than drawing it again. */
+        const was = drawn.diagram(pre.textContent.replace(/\n$/, ''));
+        if (was) { wrap.replaceWith(was); continue; }
+        window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      }
     }
+    drawn.images(target);
     keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /* The images and the Mermaid diagrams `target` shows, before renderMarkdown draws its text again: a reply that streams
+     is drawn again with each piece that comes, and a picture made anew each time would be decoded or laid out again,
+     its place empty meanwhile. Those drawn again with the same source are put back as they were: images(target) puts
+     each image the new text has where one of the same source and words was before, diagram(code) gives the block of a
+     diagram of that code drawn before, once each. */
+  function drawnMedia(target) {
+    const pics = new Map();
+    const charts = new Map();
+    const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+    const picKey = (img) => `${img.dataset.src || img.getAttribute('src') || ''}\n${img.getAttribute('alt') || ''}`;
+    for (const img of target.querySelectorAll('img')) if (img.dataset.src || img.getAttribute('src')) push(pics, picKey(img), img);
+    for (const box of target.querySelectorAll('div.code')) if (box._diagram && typeof box._diagram.code === 'string') push(charts, box._diagram.code, box);
+    return {
+      diagram: (code) => { const a = charts.get(code); return a && a.length ? a.shift() : null; },
+      images(into) {
+        if (!pics.size) return;
+        for (const img of [...into.querySelectorAll('img')]) {
+          const a = pics.get(picKey(img));
+          if (a && a.length) img.replaceWith(a.shift());
+        }
+      },
+    };
   }
   /*
    * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
@@ -4666,10 +4772,14 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
+    }
+    {
       /* And the last row of the log at rest (data-log-end), when nothing shows after it, not even the working line or
          the queue: a reply, a note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its
-         figures. The page keeps the same room under each of them over the message box (chat.css), so that the end of
-         the conversation does not sit on the bar's fading strip. A request or a question waiting for its answer keeps
+         figures. A Claude Code or OpenCode page keeps the same room under each of them over the message box (chat.css),
+         so that the end of the conversation does not sit on the bar's fading strip; a Codex page keeps the working
+         line's room under a reply that ends its turn, which carries the turn's figures in the line's place, so that the
+         log scrolled to its end does not move as the line goes. A request or a question waiting for its answer keeps
          its own place over the box, and a call's row is not the end of a turn at rest. The figures of a turn the page
          does not show and the rows of a quiet turn are passed over. renderStatus marks the rows again as the working
          line shows or hides. */
@@ -7981,6 +8091,9 @@
     entry.el.classList.toggle('fired', P.firedHead(entry.meta, entry.time, words, tip));
   }
 
+  /* The answers of a Codex request that deny it besides Deny itself: decline (Deny) and cancel (Deny and stop the
+     turn). */
+  const CODEX_DENIALS = new Set(['decline', 'cancel']);
   /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
      keys 1 to 9 press; without them the three buttons made with the request stay. */
   function paintChoices(entry, req) {
@@ -7998,15 +8111,20 @@
       return b;
     });
     /* The answer that denies keeps the box for the words to deny with, as Claude Code's plan card keeps it under
-       "No, keep planning". */
-    entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
+       "No, keep planning"; a Codex request's after its last answer, under Deny and Deny and stop the turn
+       (CODEX_DENIALS), which carry its words as Deny does. */
+    const denies = list.some((c) => c.id === 'deny' || (AGENT === 'Codex' && CODEX_DENIALS.has(c.id)));
+    entry.actions.replaceChildren(...entry.decide, ...(denies ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
   /* The number of the box for other words on a card whose answers the agent lists, as Claude Code's panel numbers it:
-     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone. */
+     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone; on a
+     Codex page one more than its last answer's, whose numbers stay as Codex lists them though one is hidden
+     (codex-timeline.js everydayRequest), 5 under a command's four. */
   function paintDenyKey(entry) {
-    if (AGENT === 'Codex' || !entry.choiceKey || !entry.denyRow) return;
-    entry.denyKey = String(entry.decide.filter((b) => !b.hidden).length + 1);
+    if (!entry.choiceKey || !entry.denyRow) return;
+    entry.denyKey = AGENT === 'Codex' ? String(Math.max(0, ...entry.decide.map((b) => Number(b.dataset.key) || 0)) + 1)
+      : String(entry.decide.filter((b) => !b.hidden).length + 1);
     const key = entry.denyRow.querySelector('.perm-key');
     if (key && key.textContent !== entry.denyKey) key.textContent = entry.denyKey;
   }
@@ -8473,7 +8591,9 @@
           if (!act) return;
           e.preventDefault();
           e.stopPropagation();
-          if (act === 'leave') { if (!escapeFromDeny(entry)) input.focus(); }
+          /* Esc only leaves the box on a Codex page, for the card, whose message box is put away under it; a second
+             Esc there declines the request (codex-timeline.js). */
+          if (act === 'leave') { if (!escapeFromDeny(entry)) { if (AGENT === 'Codex') entry.el.focus({ preventScroll: true }); else input.focus(); } }
           else if (entry.item && !entry.item.decision && !entry.sent) answer(entry, 'deny');
         });
         entry.diffBtn = el('button', 'diff', 'View diff');
@@ -12793,16 +12913,29 @@
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
      and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
-     once. */
+     once. While another process has the conversation open, once the messages have waited as long as Claude Code's
+     panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
+     Open here anyway, which has the agent start its program here anyway. */
   const SEND_WAIT = Object.freeze({
     turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
     answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
     going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
+    held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
+    openHere: 'Open here anyway',
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
   });
   function sendWaitLine(w) {
+    if (w.reason === 'elsewhere' && w.openHere === true) {
+      const notice = el('div', 'send-wait send-wait-held');
+      notice.setAttribute('role', 'status');
+      const b = el('button', 'secondary send-wait-open', SEND_WAIT.openHere);
+      b.type = 'button';
+      b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'openHereAnyway' }); });
+      notice.append(el('p', 'send-wait-text', SEND_WAIT.held(w.where || 'another process')), b);
+      return notice;
+    }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
     const words = w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
@@ -13203,8 +13336,10 @@
   }
   /* Card `c`'s hover text written again from what its lines say now, as mapCard and asRow first write it: its title,
      note and second line, then the numbers at its right where it has them (.map-nums). Its second line ticks, and the
-     hover text says the same time. */
+     hover text says the same time. Not a card that writes a hover text of its own (data-own-hover, scheduledItem),
+     which says nothing of those times and is kept as it was written. */
   function tipAgain(c) {
+    if (c.dataset.ownHover !== undefined) return;
     const lines = [...c.children].filter((x) => x.classList.contains('map-meta'));
     const meta = lines.find((x) => !x.classList.contains('map-nums'));
     const nums = lines.find((x) => x.classList.contains('map-nums'));
@@ -13836,6 +13971,9 @@
     const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
       String(x.prompt || ''));
     const card = d.querySelector('.map-card');
+    /* Its hover text stays as written here while its second line ticks (tipAgain): why it will not be delivered, where
+       it will not, then its schedule and id. */
+    card.dataset.ownHover = '';
     card.title = [x.armed ? '' : x.durable ? 'Will not be delivered: no Claude Code runs in this project to deliver it.'
       : 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.', [x.cron, x.id].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
     return d;
@@ -14777,7 +14915,8 @@
     keep({ foldedRequests: foldedAsks });
   }
   /* A denial carries what the request's deny box holds, when the box is shown, except with `opts.withoutWords` (Esc on
-     Claude Code's card, whose words go to the message box); the plan's comments go either way. `opts.byEscape` says,
+     Claude Code's card, whose words go to the message box), a Codex page's Deny and stop the turn too; the plan's
+     comments go either way. `opts.byEscape` says,
      on a Claude Code page, that the user declined with Esc, as Claude Code's card tells its program. The box gives up
      the focus first, so that the message box can take it back. */
   function answer(entry, decision, opts) {
@@ -14786,7 +14925,8 @@
     for (const b of entry.decide) b.disabled = true;
     const notes = decision === 'deny' ? planNotes.get(entry.item.requestId) || [] : [];
     const words = opts && opts.withoutWords ? '' : entry.denyBox.value;
-    const message = decision === 'deny' && !entry.denyBox.hidden ? P.planFeedback(words, notes) : '';
+    const denies = decision === 'deny' || (AGENT === 'Codex' && CODEX_DENIALS.has(decision));
+    const message = denies && !entry.denyBox.hidden ? P.planFeedback(words, notes) : '';
     planNotes.delete(entry.item.requestId);
     if (document.activeElement === entry.denyBox) entry.denyBox.blur();
     entry.denyBox.disabled = true;
@@ -14819,9 +14959,11 @@
     const call = entry.item.toolItem ? nodes.get(entry.item.toolItem) : null;
     if (call && call.item && call.item.kind === 'tool') fill(call, call.item);
   }
-  /* The deny box of an open request, for an agent that takes words with a denial. */
+  /* The deny box of an open request, for an agent that takes words with a denial; on a Codex page not for a request of
+     a sub-agent's, nor one that names no tool (an MCP server's link to open), for which Codex's engine sends none
+     (src/engines/codex/conversation.js respondPermission). */
   function paintDeny(entry) {
-    const open = !!entry.item && !entry.item.decision;
+    const open = !!entry.item && !entry.item.decision && (AGENT !== 'Codex' || (!entry.item.subagent && !!(entry.item.request && entry.item.request.tool)));
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
@@ -14852,7 +14994,9 @@
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
      left waiting for an answer, answered here or elsewhere; not while the focus is in another text field, a list or box
-     of the page is open, or the page does not have the focus. `sent` marks one this page has answered. On a Codex page
+     of the page is open, or the page does not have the focus, nor once the focus has been put on another control in
+     those 100 ms: a dialog opened then holds it, and gives it back to the button that opened it as it closes. `sent`
+     marks one this page has answered. On a Codex page
      an approval answered here (`here`, from answer() and answerApproval()) gives the focus back at once, as Codex's own
      page does, with the box's words and caret as they were, before the host says the request is over. */
   let asksWaiting = 0;
@@ -14871,8 +15015,11 @@
     clearTimeout(refocusTimer);
     refocusTimer = 0;
     if (CH && here === true) { refocusBox(); return; }
+    const from = document.activeElement;
     refocusTimer = setTimeout(() => {
       refocusTimer = 0;
+      const at = document.activeElement;
+      if (at && at !== from && at !== document.body && at !== document.documentElement) return;
       refocusBox();
     }, 100);
   }
@@ -15069,6 +15216,8 @@
       /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too; on a card
          whose answers the agent lists, the number after the answers shown (paintDenyKey). */
       if (entry && AGENT !== 'Codex' && e.key === (entry.choiceKey ? entry.denyKey : '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* On a Codex page, the number after its last answer (paintDenyKey). */
+      if (entry && AGENT === 'Codex' && e.key === (entry.denyKey || '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
@@ -15723,6 +15872,66 @@
     return box;
   }
 
+  /* An OpenCode page's Recent models, as a Codex page has them (media/recent-models.js): up to three combinations of
+     model and effort picked on OpenCode pages, the latest first, over the list of models and out of its scroll, so that
+     a long list never hides them. The host keeps them as the user picks (src/host/recent-models.js createRecentPicks)
+     and tells them when the page asks, once it has loaded and each time the menu opens, and once a pick is kept
+     ('recentModels' { entries }). The rows are worked out as the menu is drawn, from the models listed and the efforts
+     of the model in use, so that a model no longer listed, and an effort the model in use does not take, are left out;
+     the entries stay. A filter typed in the box hides them. */
+  const RM = AGENT === 'OpenCode' && window.RecentModels ? window.RecentModels : null;
+  let recentKept = [];
+  const modelRecent = el('div', 'model-recent');
+  modelRecent.hidden = true;
+  if (RM) {
+    modelMenu.insertBefore(modelRecent, modelList);
+    api.postMessage({ type: 'recentModels' });
+  }
+  function renderRecent(query) {
+    if (!RM) return;
+    const current = menuCurrent();
+    const e = effortNow();
+    const efforts = e ? e.values.map((v) => v.value) : lastOptions.length ? [] : null;
+    const rows = query ? [] : RM.recentRows({ kind: 'opencode', recent: recentKept, models: models.list, current: { model: current, effort: e ? e.value : '' }, efforts });
+    /* An effort by OpenCode's name for it where the model in use lists it, else as OpenCode names one: its value with a
+       capital. */
+    const named = (r) => {
+      const at = r.model === current && e ? e.values.find((v) => v.value === r.effort) : null;
+      return at ? at.name || at.value : r.effort.charAt(0).toUpperCase() + r.effort.slice(1);
+    };
+    modelRecent.hidden = !rows.length;
+    modelRecent.replaceChildren(...(rows.length ? [el('div', 'model-group-label', 'Recent models'), ...rows.map((r) => modelRow('model-recent-row', r.name,
+      [r.effort ? named(r) : '', r.provider].filter(Boolean).join(' · '), { recentModel: r.model, recentEffort: r.effort }, false))] : []));
+  }
+  /* The entries the host told, drawn at once while the menu is open, the row lit before staying lit. */
+  function takeRecent(entries) {
+    const next = (Array.isArray(entries) ? entries : []).filter((x) => x && typeof x.model === 'string' && x.model).slice(0, RM.MAX_RECENT)
+      .map((x) => ({ model: x.model, effort: typeof x.effort === 'string' ? x.effort : '' }));
+    if (JSON.stringify(next) === JSON.stringify(recentKept)) return;
+    recentKept = next;
+    if (modelMenu.hidden) return;
+    const keyOf = (r) => (r ? JSON.stringify([r.dataset.modelId || '', r.dataset.recentModel || '', r.dataset.recentEffort || '', r.dataset.action || '',
+      r.dataset.family || '', r.dataset.option || '', r.classList.contains('model-effort-label')]) : '');
+    const lit = keyOf(modelRows()[modelIndex]);
+    renderModelMenu();
+    const i = modelRows().findIndex((r) => keyOf(r) === lit);
+    if (i >= 0) { modelIndex = i; markModel(); }
+  }
+  /* A row of Recent models picked: the effort alone for the model in use, as the slider picks it, else the model with
+     the effort to run it at once it is set (chat-panel.js setModel `effort`). An effort of '' is OpenCode's default. */
+  function pickRecent(model, effort) {
+    if (!model) return;
+    const value = effort || 'default';
+    if (model === menuCurrent()) {
+      const e = effortNow();
+      if (e && e.value !== value && e.values.some((v) => v.value === value)) pickEffort(value);
+      return;
+    }
+    models.selection = model;
+    modelPicked = model;
+    api.postMessage({ type: 'setModel', id: model, effort: value });
+  }
+
   function renderModelMenu() {
     /* The listed model the conversation runs, also when Claude Code names it without the context mark its list has. */
     const current = menuCurrent();
@@ -15735,6 +15944,7 @@
     if (AGENT === 'OpenCode') actions.push(modelRow('model-action', 'Reload the model list', '', { action: 'reload' }, false));
     modelActions.replaceChildren(...actions);
     modelActions.hidden = !actions.length;
+    renderRecent(query);
     /* A Codex page's list is Codex's (codex-chrome.js listRows): Default, the recommended set, over its models by Codex's
        names, the experimental ones under Experiments, and Codex's words and Retry where it could not list them; no row
        for a model Codex does not list, as Codex's list has none. */
@@ -15845,7 +16055,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -15892,6 +16102,7 @@
     modelFilter.value = '';
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
+    if (RM) api.postMessage({ type: 'recentModels' });
     if (MM) foldAgain();
     modelMenu.hidden = false;
     placeModels();
@@ -15937,6 +16148,7 @@
       return;
     }
     if (row.classList.contains('model-switch')) { flipSwitch(row); return; }
+    if (row.classList.contains('model-recent-row')) { closeModels(true); pickRecent(row.dataset.recentModel || '', row.dataset.recentEffort || ''); return; }
     if (row.dataset.family) { toggleFamily(row.dataset.family); return; }
     closeModels(true);
     /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
@@ -16381,11 +16593,15 @@
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it) continue;
-      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state });
+      tail.unshift({ id: it.id, kind: it.kind, otherKind: it.otherKind, state: it.state,
+        ...(OP ? { turn: it.turn, reason: it.reason, mode: it.mode, replyId: it.replyId, text: it.kind === 'text' ? it.text : '', hidden: it.hidden === true } : {}) });
       if (it.kind === 'user') break;
     }
     if (head && head.status !== 'idle') implementSawWork = true;
-    const id = caps.implementPlan ? T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered }) : '';
+    /* On an OpenCode page, the key of the plan mode turn to ask about, which is no row's id: no row is marked, and the
+       plan opens nowhere beside. */
+    const id = !caps.implementPlan ? '' : OP ? OP.implementTarget(tail, { idle: !!head && head.status === 'idle', mode: OP.modeOf(lastOptions), answered: planAnswered })
+      : T.implementTarget(tail, { idle: !!head && head.status === 'idle', plan: T.planOn(lastOptions), answered: planAnswered });
     const row = id && !document.body.classList.contains('cx-child-ro') ? nodes.get(id) : null;
     const rowEl = row && row.planRow ? row.el : null;
     if (askedPlanRow && askedPlanRow !== rowEl) delete askedPlanRow.dataset.asked;
@@ -17228,6 +17444,29 @@
       list.push({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
         run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
     }
+    /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
+       standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
+       commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
+       OpenCode conversation's effort option; /help the menu a slash in the box opens, which lists every command this
+       page has and OpenCode's, as a Claude Code page's /help does where it has no Slash commands dialog. */
+    if (AGENT === 'OpenCode') {
+      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
+        own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
+          run: () => openAfterPick(() => {
+            if (modelMenu.hidden) openModels();
+            const step = effortBox.hidden ? null : effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button');
+            if (step) step.focus();
+          }) });
+      }
+      own({ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark',
+        run: () => openAfterPick(() => { if (!outlineOpen) toggleOutline(); }) });
+      if (caps.files) {
+        own({ name: 'mention', description: 'Add a file from this project to your message', icon: 'mention',
+          run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      }
+      own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
+        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+    }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
        whether or not agentTower.chat.focusViewButton shows that button. Codex's own / list has none of it. */
@@ -17717,7 +17956,8 @@
       return;
     }
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
-       (claude-export.js); the box is left as it was before the slash. */
+       (claude-export.js), and so does an OpenCode page's (session-export.js); the box is left as it was before the
+       slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
       putBox(unslashed(), menu.token.start);
       closeMenu();
@@ -18169,19 +18409,20 @@
     /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
       && input.selectionStart === input.selectionEnd) {
-      const history = sentTexts();
-      const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir: e.key === 'ArrowUp' ? -1 : 1, draft: recall.draft });
-      if (step) {
+      if (recallStep(e.key === 'ArrowUp' ? -1 : 1)) {
         e.preventDefault();
-        if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
-        recall.at = step.at;
-        input.value = step.text;
-        /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
-           Claude Code panel's new look does, so that one Down empties the box again. */
-        const end = e.key === 'ArrowUp' && AGENT !== 'Claude Code' ? 0 : step.text.length;
-        input.setSelectionRange(end, end);
-        input.dispatchEvent(new Event('input'));
-        if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+        return;
+      }
+      /* Up past the oldest message on a Claude Code or OpenCode page before its kind's other conversations' messages
+         have come: they are asked for, and this Up is taken once they come if the box is still as it was. */
+      if (e.key === 'ArrowUp' && PR && !PR.list() && recallGoesOn()) {
+        e.preventDefault();
+        const was = { text: input.value, at: recall.at, count: sentTexts().length };
+        PR.ask(() => {
+          if (input.value !== was.text || recall.at !== was.at || document.activeElement !== input) return;
+          if (recall.at >= 0) recall.at += sentTexts().length - was.count;
+          recallStep(-1);
+        });
         return;
       }
     }
@@ -18266,6 +18507,19 @@
   input.addEventListener('click', () => updateMenu());
   /* The / button's menu closes once the focus leaves its own field (media/claude-command-filter.js). */
   input.addEventListener('blur', () => { if (!(menu && menu.filter)) closeMenu(); });
+  /* Each key typed into the box is timed while agentTower.chat.typingDelay is on (media/key-times.js), from its keydown's
+     time stamp, when the browser took the key in, to the end of the frame after it, so the box's listeners above count
+     whichever runs first. A key slower than agentTower.chat.typingDelayLogAbove goes to the extension's log ('slowKey'),
+     with how many rows the log has; Show Typing Delay asks for the latest keys' figures ('keyTimes'). Off, a key does
+     nothing more here. */
+  const KT = window.KeyTimes ? window.KeyTimes.create({
+    raf: (fn) => requestAnimationFrame(fn), now: () => performance.now(), channel: () => new MessageChannel(),
+    post: (m) => api.postMessage(m), rows: () => log.childElementCount,
+  }) : null;
+  if (KT) {
+    input.addEventListener('keydown', (e) => { KT.key(e); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) KT.hidden(); });
+  }
   /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
      Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
   let escAt = 0;
@@ -19101,9 +19355,11 @@
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (OCC && OCC.handles(m.type)) { OCC.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
+    if (RM && m.type === 'recentModels') { takeRecent(m.entries); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the
          reader is on stays where it is, and the bookmarks follow their replies. */
@@ -19249,6 +19505,7 @@
     } else if (m.type === 'composer') {
       composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
         hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      if (KT) KT.set({ on: m.typingDelay === true, slowMs: m.typingDelayLogAbove });
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);
       if (learn()) learn().paint();
@@ -19360,6 +19617,9 @@
       }
     } else if (m.type === 'draftText') {
       api.postMessage({ type: 'draftText', id: m.id, text: input.value });
+    } else if (m.type === 'keyTimes') {
+      /* Show Typing Delay: the figures of the latest keys typed into the box (media/key-times.js). */
+      api.postMessage({ type: 'keyTimes', id: m.id, ...(KT ? KT.figures() : { on: false, count: 0 }) });
     } else if (m.type === 'focus') {
       focusBox();
     } else if (m.type === 'clearBox') {
@@ -19398,6 +19658,8 @@
       acting.delete(String(m.key || ''));
       if (goalBar && m.key === 'goal') goalBar.done();
       if (agentMap) drawMap();
+    } else if (m.type === 'promptHistory') {
+      if (PR) PR.take(m);
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];

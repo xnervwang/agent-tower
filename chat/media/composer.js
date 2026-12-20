@@ -214,8 +214,7 @@
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged',
       description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
-    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
-    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], rawLabel: 'Manage plugins', description: 'Install, enable, or disable plugins', section: 'Customize', place: 1,
       slashRow: { filterOnly: true, description: 'Install, enable, or disable plugins' } },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
@@ -225,7 +224,8 @@
     'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8, searchId: 'sandbox-settings' },
-    /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
+    /* Listed once the host offers a 'terminal' command of the page's, which opens the agent's program in a terminal: on
+       an OpenCode or a Codex page in that agent's words (AGENT_WORDS). */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], rawLabel: 'General config', description: 'Open extension settings', section: 'Settings', place: 0 },
@@ -250,19 +250,28 @@
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. */
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
+     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
+     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     rules Allow in this project saved, which it removes (src/host/opencode-store.js). */
+  /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
+     conversation. */
   const AGENT_WORDS = Object.freeze({
-    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      export: Object.freeze({ description: 'Copy the session as Markdown or save it to a file', note: 'Copy or save as Markdown' }),
+      mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
+      permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
+      terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
-      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
+      terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
   });
 
   /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
-     and the help, the folder's instructions file, this extension's settings and the conversation's status. Every other
-     command is Codex's own. */
-  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
+     and the help, the folder's instructions file, this extension's settings, the conversation's status and Codex
+     opened anew in a terminal. Every other command is Codex's own. */
+  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs', 'terminal']);
   /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
   const CODEX_SECTION = 'Codex';
   /* The title Codex's composer gives its Goal row for the words typed after the slash (`query`): Goal with as many o's
@@ -361,7 +370,7 @@
     const namesOf = (x) => [...(x.a.aliases || []), ...(agentName === CLAUDE ? [] : [...(Array.isArray(x.c.aliases) ? x.c.aliases : []), x.c.name])];
     const agentWords = Object.prototype.hasOwnProperty.call(AGENT_WORDS, agentName) ? AGENT_WORDS[agentName] : {};
     const wordsOf = (x) => ({ ...x.a, ...(Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name] : {}) });
-    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: wordsOf(x).description,
+    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || wordsOf(x).label, id: x.a.id, description: wordsOf(x).description,
       ...(namesOf(x).length ? { aliases: namesOf(x) } : {}), ...(typeof x.a.sortPriority === 'number' ? { sortPriority: x.a.sortPriority } : {}), src: x }
       : { ...asClaude(x.c), src: x });
     const sections = [...bySection].map(([name, list]) => {

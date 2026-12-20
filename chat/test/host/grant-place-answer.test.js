@@ -70,6 +70,6 @@ test('the chat panel answers with the place the page picked, and chat/index.js h
     assert.deepEqual(asked, [['req-b1', 'allowSession', { destination: 'session' }], ['req-b2', 'allowOnce', { readToEnd: true }], ['req-b3', 'allowSession']],
       'a place the program does not know is left out');
   } finally { panel.dispose(); }
-  assert.match(INDEX, /respond: \(requestId, decision, opts\) => \(decision === 'deny' \? conv\.respond\(requestId, decision, opts\)\n\s+: saveEdited\(\)\.then\(\(\) => \{ const extras = allowExtras\(opts\); return extras \? conv\.respond\(requestId, decision, extras\) : conv\.respond\(requestId, decision\); \}\)\)/,
+  assert.match(INDEX, /respond: \(requestId, decision, opts\) => \(decision === 'deny' \|\| \(!!opts && typeof opts\.message === 'string'\) \? conv\.respond\(requestId, decision, opts\)\n\s+: saveEdited\(\)\.then\(\(\) => \{ const extras = allowExtras\(opts\); return extras \? conv\.respond\(requestId, decision, extras\) : conv\.respond\(requestId, decision\); \}\)\)/,
     'an allow reaches the wrapper with what it passes on, once an edited file is saved');
 });

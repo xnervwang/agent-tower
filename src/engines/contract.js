@@ -113,8 +113,8 @@
  *                                           lastActiveAt is then Codex's last write of it, and it has no lastUserAt
  *                                processes, procs   as docs/protocol.md has them, for the processes that hold it
  *                                           elsewhere (src/engines/codex/elsewhere.js), one place in `elsewhere` each
- *                                goal       its Goal, the objective cut to 240 characters, when it has one; a row listed
- *                                           for the first time waits a little for it
+ *                                goal       its Goal, the objective cut to 240 characters, when it has one and it is
+ *                                           known: read only for the rows on the screen (goalsOnScreen)
  *                                hover      lines for the row's hover, at most 6 of at most 200 characters, one for
  *                                           each kind of thing that still runs for it: "A
  *                                           sub-agent is still running", "A background command is still running", "A
@@ -210,6 +210,11 @@
  *                              the goal active gives the conversation, when it is open here, a userMessage with `goal`,
  *                              unless `edit` says the user edited the goal. A "/goal <objective>" message is given and
  *                              read back as a userMessage of the objective with `goal`.
+ *   goalsOnScreen(ids, from)   optional (Codex, src/engines/codex/goals.js, among its remoteCalls): the session list of
+ *                              window `from` (any string naming it) shows the rows of conversations `ids` now, and no
+ *                              others. listSessions() reads no goal: a row carries the goal last known for it, and only
+ *                              the rows on the screen are read, once as each comes into view and again while it is in
+ *                              view and due. Promise of how many reads that asked for
  *   markSeen(ids, seen)        optional (Codex): writes the session list's read mark into Codex's own read receipt,
  *                              read unless `seen` is false and unread then, so that Codex's app agrees with the list;
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
@@ -751,7 +756,8 @@
  *                    a subagent sent while it ran), 'peer' (another conversation's message), 'scheduled' (a scheduled
  *                    prompt) or 'event' (an event from outside the conversation: a channel's message, a timer, a
  *                    check-in), the `origin` of the synthetic
- *                    userMessage that follows.
+ *                    userMessage that follows. OpenCode's names the mode the turn runs in as `mode` (its agent: build,
+ *                    plan), live and replayed, which the turn's figures keep for Implement this plan?.
  *   userMessage      `synthetic: true` says a plugin added the text for the model: a work-plan line, a turn-end
  *                    note. `attachments` names what was sent with the text. A replayed one carries `messageId`, the
  *                    agent's id of that message (rewinding goes by it). `hook: true`, from Codex and with `synthetic`,
@@ -822,8 +828,15 @@
  *                    no longer knows the whole transcript, has to stop first (`waitsFor` 'turn' or 'answer' while a
  *                    turn of its own or a prompt for the user keeps it running, '' while it stops; `canSwitch` while
  *                    switchNow() can stop it at once), 'elsewhere' while another process has the conversation open
- *                    (`where` names it, as "Claude Code's panel"), and '' once no message waits. The page draws it as a
- *                    line over the held rows.
+ *                    (`where` names it, as "Claude Code's panel"; `openHere` once a message has waited for it as long
+ *                    as Claude Code's panel waits before its notice, while openHereAnyway() can start the program here
+ *                    anyway), and '' once no message waits. The page draws it as a line over the held rows.
+ *   historyReplaced  (Claude Code) the turns another process added were given, and the conversation's replay no longer
+ *                    has some of the turns given before them: they are on a branch the program does not go on with.
+ *                    `events` is the whole history as it reads now (the events history() gives), which the page draws
+ *                    in place of what it shows, as Claude Code's panel reads the transcript again then. The conversation
+ *                    host starts the conversation's events again from them, as after reload(), and does not hand the
+ *                    event on.
  *   goal             (Codex) the conversation's goal changed: `goal` is the Goal, or null once it is cleared. When the
  *                    model marks the goal complete, the event carries `achieved`, an Achievement, and the goal is then
  *                    cleared, as Codex's panel clears it; the page writes "Goal achieved in <time>" under the turn it
@@ -1117,7 +1130,7 @@
  *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
  *                    `detail` { reason, prompt }, `prompt` the message as it was sent, for a page to give back.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true,
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, mode?: string, unsolicited?: true,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
@@ -1350,6 +1363,10 @@
  *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
  *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
  *                    A change of it sends the conversation's `options` again.
+ *   implementPlan    optional (Codex, among its remoteCalls; OpenCode, among its conversation's remoteCalls): leaves
+ *                    plan mode and asks the agent to carry out the plan it proposed, the page's Implement this plan?;
+ *                    resolves as send(). OpenCode's switches to build first and sends only once OpenCode has taken it,
+ *                    and refuses while a turn runs.
  *   listModels       optional (Codex, among its remoteCalls): Promise<ModelInfo[]>, the models of the channel the
  *                    conversation is on, which its pages list in place of the engine's listModels() (the first
  *                    channel's): channels can run Codexes with models of their own. A move to another channel, or a

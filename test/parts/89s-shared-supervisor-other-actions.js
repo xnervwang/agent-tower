@@ -117,6 +117,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [1, 'Opened in a VS Code window, but the message was not sent: it is waiting for the user.', 1,
         'Not done: a VS Code window shows it already; a plain send reaches it there'],
       'and it says when the message was not sent, or when the conversation was open already');
+    /* Where it opens: no tab by default, --tab a tab behind, --show a tab in front; the request and its call carry them. */
+    const plain = await relay(LEAD, ['--resume', CX], { input: text, answer: () => ({ outcome: 'submitted', reason: '', opened: true, shown: 'none' }) });
+    const tabbed = await relay(LEAD, ['--resume', CX, '--tab'], { input: text, answer: () => ({ outcome: 'submitted', reason: '', opened: true, shown: 'background' }) });
+    const showed = await relay(LEAD, ['--resume', CX, '--show'], { input: text, answer: () => ({ outcome: 'submitted', reason: '', opened: true, shown: 'front' }) });
+    const of = (r) => { const q = r.asked[0] || {}; const c = q.call || {}; return [r.code, q.tab === true, q.show === true, c.tab === true, c.show === true, 'tab' in c, 'show' in c]; };
+    eq([of(plain), of(tabbed), of(showed)], [[0, false, false, false, false, false, false], [0, true, false, true, false, true, false], [0, false, true, false, true, false, true]],
+      '--tab and --show go into the request and into its call only when given');
+    eq([/^Opened: the conversation was opened with no tab, and the message was sent as the user's message\. It runs in the background/.test(plain.out),
+      /Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button\.$/.test(tabbed.out),
+      /Its tab opened in front, and its window was brought to the front\.$/.test(showed.out)], [true, true, true],
+      'and the answer says whether it opened with no tab, in a tab behind with the user told, or in front', [plain.out, tabbed.out, showed.out]);
+    const both = await relay(LEAD, ['--resume', CX, '--tab', '--show'], { input: text });
+    const closing = await relay(LEAD, ['--close', CX, '--tab']);
+    eq([both.code, both.asked.length, closing.code, closing.asked.length], [2, 0, 2, 0], '--tab with --show, or --tab on another action, is a usage error, and nothing is written');
   }
 
   /* --archive takes session ids and keys together. */

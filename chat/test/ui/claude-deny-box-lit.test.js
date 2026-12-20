@@ -36,25 +36,28 @@ function slice(from, to) {
   return PAGE.slice(a, b);
 }
 
-/* Every rule of a sheet, those inside @media and @container blocks too: { selector, decl, at } for each selector, `at`
-   the head of the block it is in ('' at the top). */
+/* Every rule of a sheet, including those inside @media and @container blocks, as { selector, decl, at, within } for
+   each selector: `at` is the head of the innermost block ('' at the top level) and `within` lists the heads of all
+   enclosing blocks, outermost first. */
 function everyRule(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  let at = '';
+  const blocks = [];
   let depth = 0;
   for (const m of text.matchAll(/([^{}]*)([{}])/g)) {
     const head = m[1].trim();
-    if (m[2] === '}') { depth--; if (depth === 0) at = ''; continue; }
+    if (m[2] === '}') { depth--; if (blocks.length && blocks[blocks.length - 1].depth === depth) blocks.pop(); continue; }
+    if (head.startsWith('@')) { blocks.push({ head, depth }); depth++; continue; }
     depth++;
-    if (head.startsWith('@')) { at = head; continue; }
+    const within = blocks.map((b) => b.head);
+    const at = within.length ? within[within.length - 1] : '';
     const end = text.indexOf('}', m.index + m[0].length);
     const decl = {};
     for (const part of text.slice(m.index + m[0].length, end).split(';')) {
       const i = part.indexOf(':');
       if (i > 0) decl[part.slice(0, i).trim()] = part.slice(i + 1).trim().replace(/\s+/g, ' ');
     }
-    for (const selector of topLevel(head).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl, at });
+    for (const selector of topLevel(head).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl, at, within });
   }
   return out;
 }
@@ -229,7 +232,7 @@ test('Enter: from the empty message box, with the box lit, a denial with its wor
   assert.equal(answerFirst(entry), true);
   assert.deepEqual(answered, ['allowSession'], 'otherwise the answer lit');
   /* A denial carries the box's words (answer), unless it is one by Esc. */
-  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/);
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const denies = decision === 'deny' \|\| \(AGENT === 'Codex' && CODEX_DENIALS\.has\(decision\)\);\n\s*const message = denies && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/);
 });
 
 test('Esc in the box on a Claude Code page declines the request as No does with the box empty and leaves its words to the message box', () => {
@@ -258,7 +261,7 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);
   }
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}/, 'the box\'s Esc');
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
   assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
     "with the new look, a Claude Code card's No and an OpenCode card's Deny say Esc");
 });
@@ -277,9 +280,38 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
     'font-size': 'calc(var(--vscode-chat-font-size, 13px) * .85)', 'line-height': 'calc(var(--vscode-chat-font-size, 13px) + 5px)',
     color: 'var(--cc-quiet)', 'pointer-events': 'none',
   }, 'only with the focus in it and words in it, read by a screen reader as "Enter to send"');
-  assert.deepEqual(one(ROW, '@container middle (width > 35em)'), { '--cc-send': '"Enter to send"', '--cc-send-room': '6.5em' }, 'on a page wider than 35em');
-  assert.match(BASE, /\n#middle:has\(> #log > \.permission:not\(\.settled\)\) \{\n\s*container: middle \/ inline-size;\n\}/, 'the page\'s middle, as wide as the page, is the container measured while a request is open');
-  assert.doesNotMatch(BASE.slice(BASE.indexOf('\n#middle {'), BASE.indexOf('}', BASE.indexOf('\n#middle {'))), /container/, 'and only then: around the log, a size container has each change of the room under its last row lay every row out again');
+  /* "Enter to send" shows on a page wider than 35em, measured on the box's own width: 35em minus the room between the
+     box's text and the page edges. That room is the column's edge on each side (the card is as wide as the message
+     box), the card's 1px border, the card's padding (narrower on a page under 400px), and the box's own padding and 1px
+     border. */
+  assert.equal(Object.assign({}, ...LOOK_RULES.filter((x) => x.selector === ROW && x.at === '').map((x) => x.decl)).container, 'cc-deny / inline-size', 'the box is the size container for its text and its Enter to send hint');
+  const merged = (rules, selector, at = '') => Object.assign({}, ...rules.filter((x) => x.selector === selector && x.at === at).map((x) => x.decl));
+  const edge = Number(/--chat-edge: (\d+)px;/.exec(fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8'))[1]);
+  const cardEdge = parseFloat(merged(everyRule(BASE), '.permission:not(.settled)').border);
+  const CARD = 'body[data-agent] .permission:not(.settled)';
+  const cardSide = { narrow: parseFloat(merged(LOOK_RULES, CARD).padding.split(' ')[1]), wide: parseFloat(merged(LOOK_RULES, CARD, '@media (min-width: 400px)')['padding-inline']) };
+  const row = merged(LOOK_RULES, ROW);
+  const rowSides = row.padding.split(' ').map(parseFloat);
+  const rowLess = rowSides[1] + rowSides[3] + 2 * parseFloat(row.border);
+  assert.deepEqual([edge, cardEdge, cardSide.narrow, cardSide.wide, rowLess], [16, 1, 8, 12, 17], 'the widths between the box\'s text and the page edges');
+  for (const [media, side] of [['@media (width < 400px)', cardSide.narrow], ['@media (min-width: 400px)', cardSide.wide]]) {
+    const query = `@container cc-deny (width > calc(35em - ${2 * edge + 2 * cardEdge + 2 * side + rowLess}px))`;
+    for (const selector of [`${ROW} .perm-deny`, `${ROW}::after`]) {
+      const r = LOOK_RULES.filter((x) => x.selector === selector && x.within.join(' / ') === `${media} / ${query}`);
+      assert.equal(r.length, 1, `claude-look.css has one rule for ${selector} in ${media} ${query}`);
+      assert.deepEqual(r[0].decl, { '--cc-send': '"Enter to send"', '--cc-send-room': '6.5em' }, `${media}: on a page wider than 35em`);
+    }
+  }
+  /* Nothing measures a size container around the log: with one, every change in the space below the log's last row lays
+     out every row again. */
+  const subject = (sel) => { let x = sel; for (let y = ''; y !== x;) { y = x; x = x.replace(/\([^()]*\)/g, ''); } return /#middle[^\s>+~]*$/.test(x); };
+  for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
+    assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /@container middle\b/, `${f} has no @container query on #middle`);
+    for (const r of everyRule(css).filter((x) => subject(x.selector))) {
+      assert.ok(!['container', 'container-type', 'container-name'].some((k) => k in r.decl), `${f}: ${r.selector} does not make #middle a container`);
+    }
+  }
   assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after'), { color: 'var(--cc-primary)', opacity: '.7' },
     "in a high contrast theme the theme's text colour at .7, its selector as heavy as the one it overrides");
   assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');

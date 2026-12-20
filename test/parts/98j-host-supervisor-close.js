@@ -91,8 +91,8 @@ module.exports = async ({ eq, tmp, root }) => {
 
   calls.length = 0;
   const back = await resume(SID, 'Go on with the tests.');
-  eq([back.outcome, back.opened, calls.map((c) => c.slice(0, 2))], ['opened', true, [['window', 'openHere'], ['deliver', `claude:${SID}`]]],
-    'reopened while the host still has it and no window shows it, a window shows it again and then it gets the message there; it is not opened a second time');
+  eq([back.outcome, back.opened, calls.map((c) => c.slice(0, 2))], ['opened', true, [['deliver', `claude:${SID}`]]],
+    'reopened while the host still has it and no window shows it, it gets the message in the host and no window opens a tab for it; it is not opened a second time');
 
   calls.length = 0;
   has = { ...rec, attached: 1 };
@@ -102,6 +102,6 @@ module.exports = async ({ eq, tmp, root }) => {
   calls.length = 0;
   has = null;
   const opened = await resume(SID, '');
-  eq([opened.outcome, calls.map((c) => c.slice(0, 2))], ['opened', [['open', SID], ['window', 'openHere']]], 'one the host does not have is opened, and shown');
+  eq([opened.outcome, calls.map((c) => c.slice(0, 2))], ['opened', [['open', SID]]], 'one the host does not have is opened in the host, and no window opens a tab for it');
   hs.dispose();
 };

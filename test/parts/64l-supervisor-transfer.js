@@ -72,6 +72,12 @@ module.exports = async ({ eq, note, tmp, root, wait, claudeData }) => {
   eq(relayRequest(['--transfer', T, '--auto', M1], 'It belongs there.\n'), { kind: 'transfer', text: 'It belongs there.', fields: { to: T, ids: M1, auto: true } },
     'with --auto, its reason from standard input');
   eq(relayRequest(['--transfer', T, '--auto', M1, M2], 'x'), null, 'and --auto with more than one is not a request the script writes');
+  /* --tab and --show, as steward-relay.py writes them into the call: only when given, and only for --open and --resume. */
+  const abs = path.join(path.sep, 'w');
+  eq([relayRequest(['--resume', M1], 'Go on.\n'), relayRequest(['--resume', M1, '--tab'], 'Go on.\n'), relayRequest(['--open', abs, '--show'], 'Start.\n'), relayRequest(['--close', M1, '--tab'], undefined)],
+    [{ kind: 'resume', text: 'Go on.', fields: { to: M1 } }, { kind: 'resume', text: 'Go on.', fields: { to: M1, tab: true } },
+      { kind: 'open', text: 'Start.', fields: { folder: abs, temp: false, show: true } }, null],
+    'a resume or an open read back from its command names --tab and --show only when given, and --tab on a close is not a request the script writes');
 
   /* A world of its own for each move below: the five conversations, the supervisors' table in `name`, the service on the
      clock `now`, and request(), which writes a request as the script does and returns the service's answer. */

@@ -444,21 +444,20 @@ body[data-opening~="title"] > :not(#atSplash) {
 
 /* ---------- the conversation ---------- */
 
-/* The log's part of the page is a size container only while a request is open, for the box in the request's card
-   (claude-look.css .perm-deny-row): while rules measure a size container around the log, Chrome lays every row of the
-   log out again each time the room under the last row changes (chat.js floatH()), as the message box growing by a
-   line does, over 100 ms a line on a long conversation; otherwise only the rows in sight are. It keeps the containment a container
-   has but for its size, so that what is placed or stacked in it stays as it was. What else measures the page's width
-   here measures the viewport, the same width: #middle spans the body, which has no padding. */
+/* The log's part of the page is no size container: while rules measure a size container around the log, Chrome lays
+   every row of the log out again each time the room under the last row changes (chat.js floatH()), as the message box
+   growing by a line does, over 100 ms a line on a long conversation; otherwise only the rows in sight are. It keeps the
+   style containment a size container has, and no layout containment, which a size container does not have: with it
+   #middle would be a stacking context, and the rail inside it (z-index 21) would go under what opens in the bottom bar
+   (#bottom, z-index 20), where Claude Code's panel keeps its navigation over its lists. What measures the page's width
+   measures the viewport, the same width (#middle spans the body, which has no padding), or, for the box in an open
+   request's card, the box itself (claude-look.css .perm-deny-row). */
 #middle {
   flex: 1 1 auto;
   position: relative;
   display: flex;
   min-height: 0;
-  contain: layout style;
-}
-#middle:has(> #log > .permission:not(.settled)) {
-  container: middle / inline-size;
+  contain: style;
 }
 /* A column, so that an open request can be pushed down to the message box when the conversation is short. The
    scrollbar's room is kept whether or not it shows, and chat.js puts its width in --sb for what lines up with it.
@@ -479,6 +478,21 @@ body[data-opening~="title"] > :not(#atSplash) {
 #log > * {
   flex: none;
   min-width: 0;
+}
+/* A row of the log out of sight is neither laid out nor painted (content-visibility: auto), so that a key typed in the
+   message box, and the bottom bar growing by a line, lay out and paint the rows in sight alone, however long the
+   conversation is. A row is skipped only once it has been drawn (chat.js marks it data-drawn a frame after it comes),
+   and keeps the height it was last drawn at (contain-intrinsic-block-size: auto, which records that height on every
+   row): a row put at the log's end, out of sight until the log follows its end, is drawn at its own height and never
+   at the 40px of a row not yet drawn. A skipped row clips what it holds to its own box, so left out are your messages,
+   whose buttons stand over the message's top edge (.user-actions), and what sticks to an edge of the log or stands
+   over its end (an open request or question and the figure on its card, the status row, the queued messages, the
+   notice of the next message); with a screen reader on, as in Claude Code's panel, no row is skipped. */
+#log > * {
+  contain-intrinsic-block-size: auto 40px;
+}
+body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
+  content-visibility: auto;
 }
 /* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
    is a container for the narrow layout further down. */
@@ -5216,6 +5230,24 @@ body[data-off~="turnFigures"] .tool-clock {
   padding: 0 8px;
   line-height: 20px;
 }
+/* The line over messages that wait while another process has a Claude Code conversation open, once it offers Open
+   here anyway: Claude Code's notice for a session open somewhere else, a warning-tinted block with its words over its
+   button. */
+.send-wait-held {
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 50%, #e5a54b);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vscode-editor-background) 75%, #e5a54b);
+  color: var(--vscode-foreground);
+  font-size: 0.9em;
+  line-height: 1.4;
+  user-select: text;
+}
+.send-wait-held .send-wait-text {
+  margin: 0 0 8px;
+}
 .chip-from {
   flex: none;
   max-width: 40%;
@@ -6364,6 +6396,16 @@ body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) .
   padding-bottom: 4px;
   margin-bottom: 2px;
   border-bottom: 1px solid var(--rule);
+}
+/* An OpenCode page's Recent models, between the two actions and the list, set apart from the list as the actions are,
+   its rows laid out as the list's. */
+.model-recent {
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--rule);
+}
+.menu-item.model-recent-row .menu-desc {
+  text-align: right;
 }
 /* The list scrolls on its own, so the filter and the two actions above it and the efforts under it stay in view; 4px
    over its first row and 5px under its last, as the panel pads its list. */
@@ -10061,6 +10103,13 @@ body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidde
    rule wins over a row's own rule for its room. */
 body:not([data-agent="Codex"]) #log > [data-log-end]:not(#status) {
   margin-bottom: 16px;
+}
+/* On a Codex page a reply that ends its turn keeps the room of the working line it follows while the turn runs, a row
+   20px high 4px under it (#status), since the turn's figures then go on the reply's own time line rather than in a row
+   of their own in the line's place (chat.js placeFigures): the log scrolled to its end stays where it was as the line
+   goes. Any other last row keeps the bar's room alone, a turn's figures row taking the line's room itself. */
+body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark) {
+  margin-bottom: 24px;
 }
 /* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's,
    claude-call-heads.css) wraps its parts: where the run does not fit beside the row's state, counts and buttons, they

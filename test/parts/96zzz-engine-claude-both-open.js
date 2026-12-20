@@ -16,9 +16,11 @@
  * A turn that runs here while the other process sends a message (conversation.js noteKnown(), sentElsewhere): when the
  * other process writes after that turn has ended, the program here goes stale and exits, the next message waits while
  * that process has the conversation open, and its turn, the message among it, is given once it lets the conversation
- * go. When the other process wrote its whole turn before the turn here ended, the program here goes on with its own
- * branch, the one kept, and nothing of the other is given. The programs are stand-ins in this process; ids and words
- * are made up.
+ * go. The turn here, shown before, is then on the branch left: once the other process's turn has been given, the whole
+ * replay follows in a historyReplaced event, without that turn, for the page to draw in place of what it shows. When the
+ * other process wrote its whole turn before the turn here ended, the program here goes on with its own branch, the one
+ * kept, nothing of the other is given and nothing is drawn again. The programs are stand-ins in this process; ids and
+ * words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -229,6 +231,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const given = t.events.findIndex((e) => e.type === 'userMessage' && String(e.text).includes('From the panel'));
     const sent = t.events.findIndex((e) => e.type === 'userMessage' && !e.held && String(e.text).includes('Third here'));
     eq([!!k2, given >= 0, given < sent], [true, true, true], 'theirs: once the panel lets the conversation go, its turn is given, then the message goes to a new program');
+    const redraws = t.events.filter((e) => e.type === 'historyReplaced');
+    const redraw = t.events.indexOf(redraws[0]);
+    const users = redraws[0] ? redraws[0].events.filter((e) => e.type === 'userMessage') : [];
+    eq([redraws.length, redraw > given, redraw < sent, users.filter((e) => !e.held).map((e) => e.text), users.filter((e) => e.held).map((e) => e.text)],
+      [1, true, true, ['First here', 'From the panel'], ['Third here']],
+      'theirs: the turn shown here is on the branch left, so the whole replay follows the panel\'s turn, without it, the message that waits held at its end, before the message goes');
     if (k2) { await t.turn(k2, theirReply.uuid, 'Third reply'); await next; }
   }
 
@@ -257,8 +265,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(!!await until(() => t.wrote(k, 'Third here'), 2000), true, 'mine: the next message goes to the program here, which knows the branch it goes on with');
     await t.turn(k, second.uuid, 'Third reply');
     await next;
-    eq([t.prog.kids.length, t.events.some((e) => e.type === 'userMessage' && String(e.text).includes('From the panel'))], [1, false],
-      'mine: no other program starts, and nothing of the panel\'s branch is given');
+    eq([t.prog.kids.length, t.events.some((e) => e.type === 'userMessage' && String(e.text).includes('From the panel')), t.events.some((e) => e.type === 'historyReplaced')], [1, false, false],
+      'mine: no other program starts, nothing of the panel\'s branch is given, and nothing is drawn again');
     eq((await t.conv.history()).filter((e) => e.type === 'userMessage').map((e) => e.text), ['First here', 'Second here', 'Third here'],
       'mine: the conversation\'s history is the branch kept');
   }

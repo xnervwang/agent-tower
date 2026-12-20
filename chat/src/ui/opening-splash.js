@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a chat page shows while it opens: the agent's official logo, the same drawing as its tab's icon
+ * What a chat page shows while it opens: the agent's official logo, the drawing beside its conversations
  * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
  * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
  * slowly, its opacity going up and down, and stays still where motion is reduced.

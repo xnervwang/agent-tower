@@ -88,7 +88,8 @@
  * conversation open at once, such as Claude Code's panel and Agent Tower, can each write a turn after the same place,
  * which branches the transcript the same way, their records mixed in the file. The program goes on from the record
  * that the last last-prompt record names (lastLeafOf), so the replay keeps that record's branch and leaves out the
- * other, with everything that process wrote on it; with no such record, the later message's, as after a rewind.
+ * other, with everything that process wrote on it; with no such record, it keeps the later message's branch, as after a
+ * rewind.
  *
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
@@ -606,8 +607,8 @@ function parentIn(line) {
   const from = i + PARENT_KEY.length, to = line.indexOf(0x22, from);
   return to > from ? line.toString('latin1', from, to) : '';
 }
-/* Notes the parent of the record on `line` in `parents` (a Map of uuid to parent uuid), for a line no record is parsed
-   from, such as an attachment between a message and its reply (activeBranch). */
+/* Notes the parent of the record on `line` in `parents`, for a line no record is parsed from, such as an attachment
+   between a message and its reply (activeBranch). */
 function noteParent(parents, line) {
   if (line.indexOf(PARENT_KEY) < 0) return;
   const id = uuidIn(line);
@@ -615,15 +616,15 @@ function noteParent(parents, line) {
 }
 const LEAF_MARK = Buffer.from('"type":"last-prompt"');
 const LEAF_TAIL = 256 << 10;
-/* The record the program goes on from when it resumes the conversation: the leafUuid of the last last-prompt record,
-   which the program writes as a turn starts or ends and as it exits; null for a line that is not such a record. */
+/* The record a resumed program goes on from: the leafUuid of the last last-prompt record, which the program writes
+   as a turn starts or ends and as it exits; null for a line that is not such a record. */
 function leafOn(line) {
   if (line.indexOf(LEAF_MARK) < 0) return null;
   const r = parse(line.toString('utf8'));
   return r && r.type === 'last-prompt' ? (typeof r.leafUuid === 'string' ? r.leafUuid : '') : null;
 }
-/* That record for the transcript in `fh`, of `size` bytes, from its last LEAF_TAIL bytes; '' when they have none. A
-   replay read from the transcript's end finds it as it reads (historyOf()). */
+/* That record for the transcript open in `fh` (`size` bytes long), looked for only in its last LEAF_TAIL bytes; '' when
+   those hold none. historyOf(), when it reads from the transcript's end, finds it on the way instead. */
 async function lastLeafOf(fh, size) {
   try {
     const n = Math.min(size, LEAF_TAIL);
@@ -647,19 +648,18 @@ async function lastLeafOf(fh, size) {
 }
 
 /*
- * `records` (in file order) without the branches the program does not go on with. Two typed messages that each begin a
- * turn after the same place are two branches: a message sent after a rewind to before an earlier one, or the messages of
- * two processes that had the conversation open at once, each writing its own. The place a message follows is the last
- * record of the turn before it: its parent, or, past the records that come between turns (attachments, the notes and
- * output of a local command such as a model switch, records the replay does not parse), the record those follow. The
- * branch kept is the one with `leaf`, the record the program goes on from (lastLeafOf()); when neither has it, the later
- * message's, as a rewind leaves it, and the records from the earlier message to it are dropped. A branch left loses
- * every record that follows one of its own, also those written after the other branch began, as a process that ran at
- * the same time writes them, and the records between its message and the place it follows. `parents` gives the parent
- * of each record read that is not in `records`, by uuid.
+ * `records` (in file order) without the abandoned branches. Two typed messages that each begin a turn after the same
+ * place are two branches. The place a message follows is the last record of the turn before it. That is its parent,
+ * unless records that come between turns (attachments, the notes and output of a local command such as a model switch,
+ * records the replay does not parse) sit in between; then it is the record those follow. The branch kept is the one
+ * with `leaf` (lastLeafOf()). When neither branch has it, the later message's branch is kept, and the records from the
+ * earlier message to it are dropped. A branch that is left loses every record that descends from one of its records,
+ * including those written after the other branch began, and the records between its message and the place it follows.
+ * `parents` gives the parent of each record read that is not in `records`, by uuid; `dropped`, a Set, gets the uuids of
+ * the records left out.
  */
 const WALK_MAX = 256;
-function activeBranch(records, { leaf = '', parents = null } = {}) {
+function activeBranch(records, { leaf = '', parents = null, dropped = null } = {}) {
   const byId = new Map();
   for (const x of records) if (x.r && typeof x.r.uuid === 'string' && x.r.uuid) byId.set(x.r.uuid, x.r);
   const known = (u) => byId.has(u) || (!!parents && parents.has(u));
@@ -677,7 +677,7 @@ function activeBranch(records, { leaf = '', parents = null } = {}) {
     const o = originOf(r);
     return o === 'result' || o === 'compact' || o === 'interrupted' || SYNTHETIC.has(o) || (o === 'typed' && startsTurn(r));
   };
-  /* The place parent `p` of a message is after, and the records between them. */
+  /* For a message whose parent is `p`: the place it follows, and the records passed on the way there. */
   const placeOf = (p) => {
     const between = [];
     let u = p;
@@ -701,7 +701,8 @@ function activeBranch(records, { leaf = '', parents = null } = {}) {
   const out = [];
   const typedAt = new Map();
   const left = new Set();
-  /* Whether a record follows one of a branch left; a record found not to is noted until another branch is left. */
+  /* Whether record `u` follows a record of a branch that was left. The records walked go into `left` when it does and
+     into `fine` when it does not; `fine` is emptied each time another branch is left. */
   const fine = new Set();
   const followsLeft = (u) => {
     const path = [];
@@ -725,7 +726,7 @@ function activeBranch(records, { leaf = '', parents = null } = {}) {
       if (typedAt.has(place)) {
         const was = typedAt.get(place);
         /* The earlier message's branch is the program's: this message is left, with the records between it and the
-           place that are its own (those it shares with the other branch are on the program's). */
+           place that are its own. */
         if (onLeaf.has(was.uuid) && !onLeaf.has(u)) {
           if (u) left.add(u);
           for (const w of between) if (!onLeaf.has(w)) left.add(w);
@@ -746,6 +747,7 @@ function activeBranch(records, { leaf = '', parents = null } = {}) {
     }
     out.push(x);
   }
+  if (dropped) for (const u of left) dropped.add(u);
   return left.size ? out.filter((x) => !(x.r && typeof x.r.uuid === 'string' && left.has(x.r.uuid))) : out;
 }
 
@@ -789,8 +791,10 @@ function upToRecord(records, upTo, through = '') {
  *             rather than guessed; `model` names the model of its last call, whose window may be known elsewhere.
  *   peerOf    the session id of a `claude --bg` session by the pid and start time of its process, for the messages it
  *             sent once its record is gone (mapper.js peerSession())
+ *   dropped   a Set that gets the uuids of the records read that are on a branch the program does not go on with
+ *             (activeBranch), whose turns the replay leaves out
  */
-async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null, peerOf = null } = {}) {
+async function historyOf(file, { turns, before, windows = null, upTo = '', through = '', figures = null, onNewest = null, peerOf = null, dropped = null } = {}) {
   let fh;
   try { fh = await fs.promises.open(file, 'r'); } catch (_) { return []; }
   try {
@@ -818,8 +822,8 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
     const mark = upTo || through;
     let marked = !mark;
     const seen = new Set(), parents = new Set();
-    /* The parents of the records read that are not parsed, and the record the program goes on from, as read from the
-       transcript's end, for the branch kept (activeBranch). */
+    /* For activeBranch: `unparsed`, the parent of each record read but not parsed, and `leaf`, the leaf named by the
+       last last-prompt record read from the transcript's end. */
     const unparsed = new Map();
     let leaf = null;
     await eachLineBack(fh, end, (line, offset, cut, length) => {
@@ -875,9 +879,10 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       const tail = custom ? { custom, ai } : await tailTitles(fh, size);
       named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
     }
-    /* A page of older turns is read from before the end, which names it in a record of its own. */
+    /* A page of older turns stops before the transcript's end, so its leaf comes from the last-prompt record near the
+       end of the file. */
     if (leaf === null) leaf = end === size ? '' : await lastLeafOf(fh, size);
-    const records = upToRecord(withoutRetracted(activeBranch(back.reverse(), { leaf, parents: unparsed })), upTo, through);
+    const records = upToRecord(withoutRetracted(activeBranch(back.reverse(), { leaf, parents: unparsed, dropped })), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {
@@ -989,9 +994,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     endsOf.set(toolId, ev);
     const tokens = Number(tagOf(text, 'subagent_tokens'));
     if (tokens > 0) dataOf(toolId).tokens = tokens;
-    /* How long the program says it ran, the <duration_ms> of its notice, as the running conversation's end carries it
-       (subagent-data.js `progress.durationMs`) and as the Claude Code panel takes it for the row of a conversation it
-       read from its transcript. */
+    /* How long the program says it ran: the <duration_ms> of its notice. A running conversation's end carries the same
+       value (subagent-data.js `progress.durationMs`), and the Claude Code panel uses it for the row of a conversation
+       it read from its transcript. */
     const ran = Number(tagOf(text, 'duration_ms'));
     if (Number.isFinite(ran) && ran > 0) ev.progress = { durationMs: Math.round(ran) };
     return ev;
@@ -1065,7 +1070,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
   /* Whether each refused call ran, and the calls of each reply (call-end.js createCallRuns()); and the results of the
-     refused calls it tracks, whose ends are settled from it once every record is read. */
+     refused calls it tracks (`refusedResults`), whose outcomes are set after the last record. */
   const runs = createCallRuns({ most: Infinity });
   const refusedResults = [];
   /* The input of each WebSearch call by its id, for web-search-hits.js webSearchOf() to read with the call's result. */
@@ -1358,7 +1363,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const entry = single ? transcriptResultMeta(r) : null;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry });
         if (how) Object.assign(ev, how);
-        /* For a refused call, whether it ran (createCallRuns()); how it ends is settled once every record is read. */
+        /* For a refused call, whether it ran (createCallRuns()). */
         if (ev.isError) {
           runs.result(id, { text: ev.content, entry });
           if (runs.tracked(id)) refusedResults.push({ ev, tool: tools.get(id) || '', entry });
@@ -1447,8 +1452,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
             const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';
             if (report) done.summary = report;
-            /* No line of its end, as a live one has none (mapper.js): the transcript tells the model of it in the call's
-               result alone. */
+            /* No end line, as in a live conversation (mapper.js): the transcript reports the subagent's end to the
+               model only in the call's result. */
             out.push(done);
             endsOf.set(id, done);
           }
@@ -1460,8 +1465,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   lineUp(lastAt);
   end();
   release();
-  /* Once every record is read, each refused call ends as mapper.js ranOutcome() makes of whether it and the other calls
-     of its reply ran, as the panel draws a conversation it read from its transcript. */
+  /* Once every record is read, each refused call gets the outcome mapper.js ranOutcome() gives from whether it and the
+     other calls of its reply ran, as the panel draws a conversation it read from its transcript. */
   for (const { ev, tool, entry } of refusedResults) {
     const ran = ranOutcome(runs, ev.id, tool, entry);
     if (!ran) continue;
@@ -1469,9 +1474,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     Object.assign(ev, ran);
   }
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
-  /* A command or a monitor that went on in the background and whose end the transcript does not tell (the app stopped
+  /* A command or a monitor that went on in the background and whose end the transcript does not record (the app stopped
      it, or the session ended while it ran: the program then writes no record of its notice) has its result marked
-     endUnknown, as the Claude Code panel draws such a task as ended in a way it does not know. No `background` event
+     endUnknown: the Claude Code panel draws such a task as ended without saying how. No `background` event
      says it ended: its program may still be running it. */
   for (const c of taskCalls.values()) if (c.taskId && !c.ended && c.result) c.result.endUnknown = true;
   decorate(out, (id) => fieldsOf(subData.get(id)));
@@ -1573,11 +1578,11 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 }
 
 /*
- * For a subagent's transcript record `r` that holds a single result, the program's entry for it, as Claude Code's host
- * gives it for a subagent's transcript (its getSubagentTranscript with the declined calls asked for): what the record
- * says of the call (transcriptResultMeta()), with the refusing decision only where the settings refused a call the user
- * turned down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
- * says it (subagentLastRefused()). null for none.
+ * The program's entry for subagent transcript record `r` that holds a single result, as Claude Code's host gives it
+ * when its getSubagentTranscript is asked to include declined calls: what the record says of the call
+ * (transcriptResultMeta()). permission_decision is kept only for a user-rejected call that the settings refused
+ * (permission_decision { decision 'reject', source 'config' }), and before_run only for the call `lastRefused` names
+ * (subagentLastRefused()). null for none.
  */
 function subagentResultMeta(r, lastRefused = '') {
   const entry = transcriptResultMeta(r);
@@ -1687,7 +1692,7 @@ async function userMessagesOf(file, { upTo = '', through = '', figures = null } 
   /* `through` may name a record that is not a typed message: the messages after its line are left out. */
   const last = through ? `"uuid":"${through}"` : '';
   let past = false;
-  /* The parents of the other records, and the record the program goes on from, for the branch kept (activeBranch). */
+  /* For activeBranch: the parents of the other records, and the leaf the last last-prompt record names. */
   const parents = new Map();
   let leaf = '';
   try {

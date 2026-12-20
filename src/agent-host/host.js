@@ -32,6 +32,16 @@
  * engine that cannot suspend stop with the host; a host that hands over to a newer build notes the messages they had
  * taken that no turn answered in carried.json (carried.js).
  *
+ * A window that asks for it (yield `each`) has the host hand its conversations over one at a time instead (retire()):
+ * the host opens an entry of its own (dirs.js instanceDirs socket, named in retiring.json), lets go of the fixed
+ * entry and of the lock, and tells its windows to go; they start or reach the host of the newer build, which connects
+ * to that entry as its successor and relays each conversation the earlier host still has (relay.js). The earlier host
+ * lets go of each conversation once its turn is over and nothing of it runs or waits (movesNow()): its program stops as
+ * the idle close stops it, and the successor opens it again from the engine's records, its windows reading it whole.
+ * New conversations start in the successor. When what is left has work going on and no turn (leavesNow()), the earlier
+ * host hands it over at once as above, the successor taking the programs and journals on once it has gone; when nothing
+ * is left, it exits. The successor takes no hand-over request of its own while the earlier host runs.
+ *
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
  * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
@@ -129,7 +139,8 @@
  *   windowResult { id, result }           a window's answer to the windowAction `id`
  *   module { name, args }                 what a host module answers for `name` (module-api.js handle())
  *
- * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch },
+ * Notifications: event { key, epoch, seq, ev, snap? }, snap { key, epoch, snap }, reset { key, epoch } (after a
+ * reload, and to every window when a Claude Code conversation's history is drawn again, its historyReplaced event),
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
@@ -152,11 +163,12 @@ const { createRing } = require('./ring');
 const { createJournal } = require('./journal');
 const { createLeases } = require('./leases');
 const { createState } = require('./state');
-const { privateDir, writeSecret, readJson, proof, sameProof, processAlive, removeAside } = require('./files');
+const { privateDir, writeSecret, readJson, writeAtomic, proof, sameProof, processAlive, removeAside } = require('./files');
 const { PROTOCOLS, instanceDirs } = require('./dirs');
 const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
 const carried = require('./carried');
+const relays = require('./relay');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
 const uninstalled = require('./uninstalled');
@@ -225,10 +237,15 @@ const QUEUE_READ_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
-  'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths',
+  'userMessages', 'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths',
   'credentials', 'sessionStore']);
 /* The requests answered before the runners an earlier host left have stopped: none of them starts a program. */
-const UNGATED = new Set(['configure', 'conversations', 'stop', 'yield', 'detach']);
+const UNGATED = new Set(['configure', 'conversations', 'stop', 'yield', 'detach', 'successor', 'successorState']);
+/* How long a host that hands its conversations over one at a time (retire()) waits for the newer host to connect to it
+   before it hands over all it has at once. */
+const SUCCESSOR_WAIT_MS = 60000;
+/* Why a host closes a conversation it lets go of for the newer host (retire()). */
+const MOVED = 'it moved to the conversation host of a newer build';
 /* The kinds a pending item may have (src/engines/contract.js). */
 const PENDING_KINDS = Object.freeze(['timer', 'loop', 'monitor', 'wakeUp', 'goal', 'command', 'subagent']);
 
@@ -244,9 +261,11 @@ const keyOf = (engine, id) => `${engine}:${id}`;
 /* JSON.stringify(ev), or '' for an event it cannot write. */
 const jsonOf = (ev) => { try { return JSON.stringify(ev) || ''; } catch (_) { return ''; } };
 
-/* The well-formed items of a `pending` event. */
+/* The well-formed items of a `pending` event, but for a prompt a Claude Code conversation's session scheduled that waits
+   for its next program (durable false, armed false: src/engines/claude/background.js ended()): nothing goes on for it
+   until a program runs the conversation again, so it keeps the conversation no busier than nothing would. */
 function pendingItems(ev) {
-  return (Array.isArray(ev && ev.items) ? ev.items : []).filter((x) => x && PENDING_KINDS.includes(x.kind)).map((x) => {
+  return (Array.isArray(ev && ev.items) ? ev.items : []).filter((x) => x && PENDING_KINDS.includes(x.kind) && !(x.durable === false && x.armed === false)).map((x) => {
     const o = { kind: x.kind, label: String(x.label || '') };
     if (Number(x.until) > 0) o.until = Number(x.until);
     return o;
@@ -272,7 +291,9 @@ function pendingItems(ev) {
  *   version, log, now
  *   build                  the build this host runs (handoff.js), '' when not run from a copy
  *   installed              when VS Code installed that build, 0 when it did not (build-order.js)
- *   capabilities           what the hello answer names (test seam; by default ['yield', 'queuedHandover'])
+ *   capabilities           what the hello answer names (test seam; by default ['yield', 'queuedHandover', 'received',
+ *                          'handsOverEach'])
+ *   successorWaitMs        SUCCESSOR_WAIT_MS (test seam)
  *   turnDueMs              TURN_DUE_MS (test seam)
  *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS)
  *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
@@ -299,10 +320,15 @@ function createHost(deps) {
   const inst = instanceDirs(d, instanceId);
   const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
     installed: Number(deps.installed) || 0 };
-  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'queuedHandover', 'received'];
+  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'queuedHandover', 'received', 'handsOverEach'];
+  const successorWaitMs = deps.successorWaitMs > 0 ? deps.successorWaitMs : SUCCESSOR_WAIT_MS;
   const turnDueMs = deps.turnDueMs > 0 ? deps.turnDueMs : TURN_DUE_MS;
   const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
-  const leases = createLeases({ dir: d.leases, self, now });
+  /* Whether lease holder `h` is an earlier host that hands its conversations over one at a time and still runs
+     (retire()): its leases stand until it lets go of each conversation. */
+  const retiringHolder = (h) => !!h && typeof h.instanceId === 'string' && /^[a-f0-9]{8,64}$/.test(h.instanceId) && h.instanceId !== instanceId
+    && processAlive(Number(h.pid)) && fs.existsSync(instanceDirs(d, h.instanceId).retiring);
+  const leases = createLeases({ dir: d.leases, self, now, live: retiringHolder });
   const journal = createJournal({ dir: d.conversations, log, maxBytes: deps.journalBytes > 0 ? deps.journalBytes : undefined });
   /* The runners an earlier host left that an engine may take on, until the first configure offers them. */
   let kept = [];
@@ -346,6 +372,22 @@ function createHost(deps) {
   const owing = new Set();
   /* When the newest window of this host's build loaded. */
   let buildAt = 0;
+  /* While this host hands its conversations over one at a time (retire()): { to, at, successor, timer, opencode }, the
+     newer host's connection once it has said `successor`, and whether that host runs an OpenCode program of its own.
+     ownsEntry is false from the moment it let go of the fixed entry and the lock; ownServer is its own entry then. */
+  let retiring = null;
+  let ownsEntry = true;
+  let ownServer = null;
+  /* The earlier host this one relays conversations from while it runs (relay.js), and a hand-over asked of this one
+     meanwhile, taken up once it has gone. */
+  let relay = null;
+  let wantedLater = null;
+  /* The conversations the earlier host let go of while this host was still opening them through it, with the operation
+     ids of the windows' messages they took there. */
+  const movedEarly = new Map();
+  /* Resolves once the first configure has made the backend. */
+  let onConfigured = () => {};
+  const configured = new Promise((r) => { onConfigured = r; });
   /* Each message handed to a conversation (hand()), { at, rec }, until the conversation gives it back (a userMessage
      of its, which an engine gives as it writes the message to its program), says what became of it, or the host lets go
      of it: the listings wait for such a message for at most LISTING_HOLD_MS. */
@@ -372,7 +414,7 @@ function createHost(deps) {
   const handoff = createHandoff({
     log,
     now,
-    quiet: () => !closing && !inflight && !opening.size && ![...records.values()].some((r) => r.receipts.size || holdsHandover(r)),
+    quiet: () => !closing && !retiring && !relay && !inflight && !opening.size && ![...records.values()].some((r) => r.receipts.size || holdsHandover(r)),
     /* The restart command's hand-over (`now`), which the user asked for, carries nothing to the next host. */
     leave: (w) => { setImmediate(() => { close({ handoff: true, restart: !!(w && w.now === true) }); }); },
   });
@@ -618,9 +660,87 @@ function createHost(deps) {
       closeRecord(rec, { why: LEFT_UNSPOKEN });
     });
   }
+  /* Whether `rec` goes to the newer host now (retire()): it runs no turn and waits for no answer, has taken every
+     message handed to it and holds none back, runs no work in the background, had none end in the last
+     letGoSettleMs (settling(): its program may begin a turn for it), and nothing is being asked of it. Its program
+     then stops as the idle close stops it, cutting nothing off, and the newer host opens it from the engine's records. */
+  function movesNow(rec) {
+    if (!retiring || !retiring.successor || closing || records.get(rec.key) !== rec) return false;
+    if (!turnOver(rec.conv) || rec.conv.status === 'waiting' || busy(rec)) return false;
+    if (rec.receipts.size || rec.held.size || rec.queuedItems || rec.takingUp.size || rec.dueUntil > now()) return false;
+    return !(rec.asking > 0) && !rec.sideAsking && !opening.has(rec.id) && !(settling(rec) > 0) && !(sinceTurn(rec) > 0);
+  }
+  /* How long after its latest turn ended `rec` is still kept from going (letGoSettleMs), or 0: its program may begin
+     the next turn by itself a moment after one ends, for a message it took during that turn or for work that ended,
+     before any event says so. */
+  const sinceTurn = (rec) => Math.max(0, (rec.turnEndedAt || 0) + letGoSettleMs - now());
+  /* Whether handing `rec` over with its program running (close({ handoff: true })) cuts off no turn: no turn runs, every
+     message handed to it is taken and none waits to start one, none ended in the last letGoSettleMs, and its engine
+     leaves all it has to the next host (keepsAll()). An engine that runs one program for all its conversations
+     (sharedProgram, OpenCode's) has it taken on only by a host that runs none of its own, so such a conversation waits
+     while the newer host runs that engine's program. */
+  function leavesNow(rec) {
+    if (!turnOver(rec.conv) || rec.receipts.size || rec.takingUp.size || waitsToStart(rec) || rec.dueUntil > now() || rec.asking > 0) return false;
+    if (settling(rec) > 0 || sinceTurn(rec) > 0) return false;
+    if (!keepsAll(rec)) return false;
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    return !(e && e.sharedProgram === true && retiring && retiring.opencode);
+  }
+  /* A conversation of a host that hands its conversations over one at a time goes to the newer host once it can
+     (movesNow()), and the host looks again whether anything is left to keep it (reviewRetire()). */
+  function reviewMove(rec) {
+    if (!retiring || rec.moveSoon) return;
+    rec.moveSoon = true;
+    setImmediate(() => {
+      rec.moveSoon = false;
+      if (!retiring || records.get(rec.key) !== rec) return;
+      if (!movesNow(rec)) {
+        /* Kept for a turn its program may begin: looked at again once that time is over. */
+        const left = retiring.successor && turnOver(rec.conv) ? Math.max(settling(rec), sinceTurn(rec)) : 0;
+        if (left > 0 && !rec.moveTimer) {
+          rec.moveTimer = setTimeout(() => { rec.moveTimer = null; if (records.get(rec.key) === rec) reviewMove(rec); }, left + 1);
+          if (typeof rec.moveTimer.unref === 'function') rec.moveTimer.unref();
+        }
+        reviewRetire();
+        return;
+      }
+      moveOut(rec);
+      reviewRetire();
+    });
+  }
+  /* The newer host hears which windows' messages the conversation took here (`ops`): one sent to it again after it went
+     is not sent a second time. */
+  function moveOut(rec) {
+    log(`${rec.key} moves to the newer host: its turn is over and nothing of it runs or waits`);
+    const out = { key: rec.key, id: rec.id, engine: rec.engine, ops: rec.journal.ops() };
+    closeRecord(rec, { why: MOVED, moved: true });
+    if (retiring && retiring.successor) send(retiring.successor, { method: 'moved', params: out });
+  }
+  /* A host that hands its conversations over one at a time exits once none is left, and hands over what is left at once
+     when each of those has work going on and no turn (leavesNow()). */
+  function reviewRetire() {
+    if (!retiring || closing || retiring.soon) return;
+    retiring.soon = true;
+    setImmediate(() => {
+      if (!retiring) return;
+      retiring.soon = false;
+      if (closing) return;
+      if (!records.size && !opening.size && !inflight) {
+        log('every conversation has gone to the newer host; this host exits');
+        close({ retired: true });
+        return;
+      }
+      if (!retiring.successor || opening.size || inflight) return;
+      const left = [...records.values()];
+      if (left.some(movesNow) || !left.every(leavesNow)) return;
+      log(`${left.length} conversation(s) left, each with work going on and no turn: their programs go to the newer host as they run`);
+      close({ handoff: true });
+    });
+  }
   function review(rec) {
     reviewLetGo(rec);
     reviewLeft(rec);
+    if (retiring) reviewMove(rec);
     const may = records.get(rec.key) === rec && mayClose(rec);
     if (may && !rec.idleTimer) {
       rec.idleTimer = setTimeout(() => {
@@ -735,8 +855,27 @@ function createHost(deps) {
     for (const [old] of ended.slice(0, Math.max(0, ended.length - MAX_ENDED_WORK))) rec.work.delete(old);
   }
 
+  /* `rec`'s events start again from `events`, its whole history read anew, under an epoch of their own; the windows
+     attached to it but `except` read it again whole (`reset`). */
+  function startAgain(rec, events, except = null) {
+    rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
+    rec.epoch = `${instanceId}.${++gen}`;
+    rec.journal.close();
+    const base = Array.isArray(events) ? events : [];
+    rec.journal = rec.relay ? journal.memory({ engine: rec.engine, epoch: rec.epoch, base }) : journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base });
+    for (const o of rec.clients) if (o !== except) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
+  }
+
   function onEvent(rec, ev) {
     if (!ev || typeof ev !== 'object' || records.get(rec.key) !== rec) return;
+    /* A Claude Code conversation's history drawn again in place of what it showed (src/engines/contract.js
+       historyReplaced): its events start again from it, as after a reload. */
+    if (ev.type === 'historyReplaced' && rec.engine === 'claude' && Array.isArray(ev.events)) {
+      startAgain(rec, ev.events);
+      log(`${rec.key}: its history is drawn again from its transcript; ${rec.clients.size} window(s) read it again`);
+      noteState(rec);
+      return;
+    }
     /* Serialized once, for the ring's count and the journal's line. */
     const json = jsonOf(ev);
     const seq = rec.ring.push(ev, json ? json.length : undefined);
@@ -758,6 +897,7 @@ function createHost(deps) {
       log(`stopping the turn ${String(ev.turnId || '')} that ${rec.key} began with no window showing it: it is a temporary conversation whose tab closed, waiting to be deleted`);
       setImmediate(() => { if (records.get(rec.key) === rec) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } } });
     }
+    if (ev.type === 'turnEnd') rec.turnEndedAt = now();
     if (ev.type === 'turnEnd' && ev.reason !== 'aborted') {
       if (rec.quiet.quiet()) rec.quietAt = Math.max(Number(ev.at) || 0, now());
       else { rec.quietAt = 0; rec.shownAt = Math.max(Number(rec.conv.lastReplyAt) || 0, Number(ev.at) || now()); }
@@ -782,8 +922,11 @@ function createHost(deps) {
     for (const fn of [...eventListeners]) { try { fn({ key: rec.key, id: rec.id, engine: rec.engine, seq, ev }); } catch (e) { log(`a host module's listener failed: ${(e && e.message) || e}`); } }
   }
 
-  /* A record of `conv`; with `saved` (journal.js load), the one an earlier host had, under its epoch and numbers. */
-  async function makeRecord(engine, conv, { saved = null } = {}) {
+  /* A record of `conv`; with `saved` (journal.js load), the one an earlier host had, under its epoch and numbers. With
+     `relayed`, the stand-in of relay.js wrap(), whose conversation the earlier host still has: no lease, and a journal in
+     memory only. With `read`, the history already read (history-from.js), and `from`, the record this one takes the
+     place of (swapRecord()), whose windows, message receipts and answers it takes over. */
+  async function makeRecord(engine, conv, { saved = null, relayed = null, read = null, from = null } = {}) {
     const id = String(conv.id);
     const key = keyOf(engine, id);
     let base = [];
@@ -801,10 +944,12 @@ function createHost(deps) {
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {
-      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
+      if (read) { base = read.events; took = read.took; } else {
+        try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
+      }
       epoch = `${instanceId}.${++gen}`;
       ring = createRing({ maxBytes: ringBytes, base });
-      writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
+      writer = relayed ? journal.memory({ engine, epoch, base }) : journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
@@ -838,6 +983,8 @@ function createHost(deps) {
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);
     for (const ev of base) if (ev && typeof ev === 'object') noteHeld(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && typeof x.ev === 'object') noteHeld(rec, x.ev);
+    if (relayed) rec.relay = relayed;
+    if (from) takeOver(rec, from);
     records.set(key, rec);
     /* Taken, listened to and played in one go, so that no event comes in between. */
     const gap = took();
@@ -845,21 +992,60 @@ function createHost(deps) {
     rec.unsub = typeof off === 'function' ? off : () => { if (off && typeof off.dispose === 'function') off.dispose(); };
     for (const ev of gap) onEvent(rec, ev);
     freshSnap(rec);
+    /* The windows of the record this one takes the place of read it again whole. */
+    if (from) for (const c of rec.clients) send(c, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
     noteState(rec);
     reviewHost();
-    log(`opened ${key}`);
+    log(relayed ? `opened ${key} through the earlier host, which still has it` : from ? `opened ${key} here in place of the earlier host's` : `opened ${key}`);
     return rec;
+  }
+  /* What record `rec` takes over from `old`, the one whose place it takes: the windows attached to it, the receipts of
+     the messages handed to it and the answers to the windows' sends, so that a message is answered once whichever
+     record ends its turn. */
+  function takeOver(rec, old) {
+    for (const c of old.clients) { rec.clients.add(c); c.records.delete(old); c.records.add(rec); }
+    old.clients.clear();
+    rec.shown = old.shown;
+    if (old.env) rec.env = old.env;
+    rec.receipts = old.receipts;
+    rec.answering = old.answering;
+    rec.ops = old.ops;
+    rec.handed = old.handed;
+    rec.handedSeq = old.handedSeq;
+    rec.abortAt = old.abortAt;
+    rec.carriedOps = old.carriedOps;
+    rec.endWaiters = old.endWaiters;
+    rec.letGo = old.letGo;
+    rec.lastActiveAt = Math.max(rec.lastActiveAt, old.lastActiveAt || 0);
+  }
+  /* Puts a record of `local`, the conversation opened or taken on here, in the place of `old`, the record that relayed
+     it from the earlier host: its windows read it again whole. The stand-in old keeps (relay.js wrap()) goes on with
+     `local`, and the calls it held go on once the new record hears it, so that their events reach that record alone.
+     `saved`: the earlier host's journal of it, when this host took its program on (adoptLeft()). */
+  async function swapRecord(old, local, { saved = null } = {}) {
+    const w = old.relay;
+    try { old.unsub(); } catch (_) { /* gone */ }
+    if (w) w.swapTo(local, { hold: true });
+    let read = null;
+    if (!saved) { try { read = await historyFrom(local); } catch (e) { log(`history of ${old.key}: ${(e && e.message) || e}`); read = { events: [], took: () => [] }; } }
+    if (records.get(old.key) === old) records.delete(old.key);
+    for (const t of ['idleTimer', 'dueTimer', 'settleTimer', 'moveTimer']) if (old[t]) { clearTimeout(old[t]); old[t] = null; }
+    old.journal.close();
+    old.relay = null;
+    try { return await makeRecord(old.engine, w ? w.conv : local, { saved, read, from: old }); } finally { if (w) w.release(); }
   }
 
   /* Hands `text` to the conversation of `rec` as its user's next message (conv.send), with a receipt
      (src/delivery-receipt.js) that says whether the conversation took it; the record keeps the receipt until that is
      known, and is not closed for being idle meanwhile. */
-  function hand(rec, text, extra) {
+  function hand(rec, text, extra, op = '', again = false) {
     /* Noted before the send, which may give the message back at once. */
     const handing = {};
     const at = now();
     handedAt.set(handing, { at, rec });
-    const got = receive(rec.conv, () => (extra ? rec.conv.send(text, extra) : rec.conv.send(text)), { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
+    /* One relayed from an earlier host goes there with the window's operation id, which that host answers once. */
+    const sendIt = () => (rec.relay ? rec.conv.send(text, extra, op ? { op, ...(again ? { again: true } : {}) } : undefined) : extra ? rec.conv.send(text, extra) : rec.conv.send(text));
+    const got = receive(rec.conv, sendIt, { engine: rec.engine, text, log: (l) => log(`${rec.key}: ${l}`) });
     rec.receipts.add(got);
     /* Taken and not yet answered: what a hand-over carries (carriedOf()). */
     const entry = { text, ...(extra ? { extra } : {}), at };
@@ -887,7 +1073,7 @@ function createHost(deps) {
      its journal stays. A message handed to it that it has not taken counts as not taken: the host is stopping, or lets
      go of the conversation (`why`). Its object's dispose() is told why too, for the engine's log (src/engines/contract.js
      dispose). */
-  function closeRecord(rec, { abort = false, keep = false, why = '' } = {}) {
+  function closeRecord(rec, { abort = false, keep = false, why = '', moved = false } = {}) {
     if (records.get(rec.key) !== rec) return;
     records.delete(rec.key);
     for (const r of [...rec.receipts]) r.cancel(why || 'the conversation host let go of the conversation before it started on it', { stopping: why === STOPPING, now: keep });
@@ -896,6 +1082,7 @@ function createHost(deps) {
        the window's second try at once as over rather than with the end of the turn its program runs. */
     if (keep) for (const r of rec.receipts) { const x = r.decided; if (r.op && x && (x.taken || x.unsure)) rec.journal.noteOp(r.op); }
     if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = null; }
+    if (rec.moveTimer) { clearTimeout(rec.moveTimer); rec.moveTimer = null; }
     endDue(rec);
     if (rec.sideAsking) { rec.sideAsking.abort(); rec.sideAsking = null; }
     if (abort && !keep && busy(rec)) { try { rec.conv.abort(); } catch (_) { /* stopped already */ } }
@@ -909,12 +1096,13 @@ function createHost(deps) {
     for (const fn of rec.endWaiters.splice(0)) fn(null);
     leases.release(rec.engine, rec.id);
     state.drop(rec.key);
-    /* One kept goes on in the next host, where its windows catch up. */
-    if (!keep) notify(rec, 'closed', { key: rec.key, epoch: rec.epoch });
+    /* One kept goes on in the next host, where its windows catch up; one `moved` the newer host opens (retire()). */
+    if (!keep) notify(rec, 'closed', { key: rec.key, epoch: rec.epoch, ...(moved ? { moved: true } : {}) });
     for (const c of rec.clients) c.records.delete(rec);
     rec.clients.clear();
     reviewHost();
     handoff.review();
+    if (retiring) reviewRetire();
   }
 
   const recordOut = (rec) => ({ key: rec.key, id: rec.id, engine: rec.engine, epoch: rec.epoch, seq: rec.ring.seq, snap: snapOf(rec) });
@@ -950,9 +1138,14 @@ function createHost(deps) {
       return rec;
     }
     if (opening.has(sid)) return opening.get(sid);
+    /* A host that hands its conversations over one at a time opens none it does not have: the newer host does. */
+    if (retiring) throw new HostError('moved', 'The conversation is in the conversation host of a newer build.');
     const p = (async () => {
       const b = backendOrThrow();
       const engine = String(typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : (b.engineOf(sid) || 'opencode'));
+      /* One the earlier host still has (retire()) is relayed from it. */
+      const holder = relay && relay.alive ? leases.holder(engine, sid) : null;
+      if (holder && holder.instanceId === relay.info.instanceId && retiringHolder(holder)) return relayedRecord(sid, engine, cwd);
       await lease(engine, sid);
       let conv;
       try {
@@ -967,7 +1160,83 @@ function createHost(deps) {
     return p;
   }
 
+  /* ---------- the conversations an earlier host still has (relay.js) ---------- */
+
+  /* A record of conversation `sid` that the earlier host still has, relayed from it; opened here instead when that host
+     has let go of it meanwhile. */
+  async function relayedRecord(sid, engine, cwd) {
+    const key = keyOf(engine, sid);
+    let inner = null;
+    try { inner = await relay.open(sid, cwd); } catch (e) {
+      if (!(e && (e.code === 'moved' || e.code === 'notOpen' || e.code === 'notRunning'))) throw e;
+      log(`${key}: the earlier host let go of it as this host asked for it; opening it here`);
+      const ops = movedEarly.get(key) || [];
+      movedEarly.delete(key);
+      const rec = await makeRecord(engine, await openLocal(sid, engine, cwd));
+      for (const op of ops) rec.journal.noteOp(op);
+      return rec;
+    }
+    const rl = relay;
+    const w = relays.wrap(inner, { log: (l) => log(`${key}: ${l}`), leaving: () => !rl.alive || rl.leaving });
+    const rec = await makeRecord(String(inner.engine || engine), w.conv, { relayed: w });
+    if (movedEarly.has(rec.key)) { const ops = movedEarly.get(rec.key); movedEarly.delete(rec.key); homeRecord(rec.key, ops); }
+    return rec;
+  }
+  /* What the earlier host listed as it took this host on as its successor: each conversation it keeps is relayed. */
+  function relayAll(list) {
+    for (const c of Array.isArray(list) ? list : []) {
+      const sid = String((c && c.id) || '');
+      const engine = String((c && c.engine) || '');
+      if (!sid || !engine || records.has(keyOf(engine, sid)) || opening.has(sid)) continue;
+      const p = relayedRecord(sid, engine, String(c.cwd || '')).finally(() => opening.delete(sid));
+      p.catch((e) => log(`relaying ${keyOf(engine, sid)} from the earlier host: ${(e && e.message) || e}`));
+      opening.set(sid, p);
+    }
+  }
+  /* Opens conversation `sid` of `engine` here, under this host's lease. */
+  async function openLocal(sid, engine, cwd) {
+    await configured;
+    const b = backendOrThrow();
+    await lease(engine, sid);
+    try { return await b.session(sid, cwd ? { cwd } : {}); } catch (e) { leases.release(engine, sid); throw e; }
+  }
+  /* The earlier host let go of conversation `key` for this host: its record goes on with the conversation opened here.
+     Calls on it meanwhile wait (relay.js wrap() moving()); one that cannot be opened here is closed, and its windows open
+     it again. */
+  function homeRecord(key, ops = []) {
+    const rec = records.get(key);
+    if (!rec || !rec.relay) {
+      const sid = key.slice(key.indexOf(':') + 1);
+      if (!rec && opening.has(sid)) movedEarly.set(key, ops);
+      return null;
+    }
+    if (rec.homing) return rec.homing;
+    const w = rec.relay;
+    w.moving(ops);
+    rec.homing = (async () => {
+      const local = await openLocal(rec.id, rec.engine, String(rec.conv.cwd || ''));
+      const now2 = await swapRecord(rec, local);
+      /* A window's message the earlier host took, sent again from now on, is answered as taken (handlers.send). */
+      for (const op of Array.isArray(ops) ? ops : []) now2.journal.noteOp(op);
+      log(`${key}: the earlier host let go of it; it goes on here`);
+      return now2;
+    })().catch((e) => {
+      log(`${key}: opening it here after the earlier host let go of it: ${(e && e.message) || e}`);
+      if (records.get(key) === rec) closeRecord(rec, { why: 'it could not be opened after the earlier host let go of it' });
+      return null;
+    });
+    return rec.homing;
+  }
+  /* The record of conversation `id` while the earlier host still has it, else null. */
+  const relayedOf = (id) => {
+    if (!relay) return null;
+    const sid = String(id || '');
+    for (const r of records.values()) if (r.relay && r.id === sid) return r;
+    return null;
+  };
+
   async function createRecord(cwd, opts) {
+    if (retiring) throw new HostError('moved', 'New conversations start in the conversation host of a newer build.');
     const b = backendOrThrow();
     const conv = await b.createSession(cwd, opts || {});
     const engine = String(conv.engine || b.engineOf(conv.id) || 'opencode');
@@ -997,6 +1266,7 @@ function createHost(deps) {
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});
+    onConfigured();
     if (adopted && !adopted.started) {
       adopted.started = true;
       adopted.inventory.then(() => adoptLeft()).catch((e) => log(`taking on what an earlier host left: ${(e && e.stack) || e}`)).then(() => {
@@ -1038,14 +1308,17 @@ function createHost(deps) {
   async function adoptLeft() {
     const began = now();
     const folders = new Map();
-    for (const f of journal.list()) { const m = readJson(path.join(d.conversations, f, 'meta.json')); if (m && m.key) folders.set(m.key, f); }
+    /* The journals of the conversations this host has open already (after an earlier host that handed them over one at a
+       time has gone, predecessorGone()) are its own. */
+    const own = new Set([...records.values()].filter((r) => !r.relay).map((r) => path.basename(journal.folderOf(r.key))));
+    for (const f of journal.list()) { if (own.has(f)) continue; const m = readJson(path.join(d.conversations, f, 'meta.json')); if (m && m.key) folders.set(m.key, f); }
     const taken = new Set();
     const byEngine = new Map();
     for (const k of kept.splice(0)) { if (!byEngine.has(k.engine)) byEngine.set(k.engine, []); byEngine.get(k.engine).push(k.child); }
     const ids = typeof backend.engines === 'function' ? backend.engines().map((x) => x.id) : [];
     await Promise.all(ids.map((eid) => adoptBy(eid, byEngine, folders, taken)));
     for (const children of byEngine.values()) for (const c of children) c.stop(3000);
-    for (const f of journal.list()) if (!taken.has(f)) journal.remove(f);
+    for (const f of journal.list()) if (!taken.has(f) && !own.has(f)) journal.remove(f);
     await goOnCarried();
     log(`took on what an earlier host left in ${now() - began} ms`);
   }
@@ -1130,7 +1403,10 @@ function createHost(deps) {
       /* Without its journal, an idle one reads its history from the engine's record. */
       if (!saved && turnOver(conv) && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
       try { await lease(eid, String(conv.id)); } catch (err) { log(`the lease of ${key}: ${err.message}`); }
-      const rec = await makeRecord(eid, conv, { saved });
+      /* One this host relayed from an earlier host that has gone goes on in that record's place. */
+      const prev = records.get(key);
+      let rec;
+      if (prev && prev.relay) rec = await swapRecord(prev, conv, { saved }); else rec = await makeRecord(eid, conv, { saved });
       /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
       const open = saved && !x.replaysTurn && turnOver(conv) ? openTurnOf(saved.events) : '';
       if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
@@ -1174,7 +1450,22 @@ function createHost(deps) {
     if (j === metaJson) return;
     metaJson = j;
     broadcast('meta', m);
+    tellEarlier();
   }
+  /* Tells the earlier host whether this one runs an OpenCode program of its own (retire() leavesNow()). */
+  let toldOpenCode = null;
+  function tellEarlier() {
+    if (!relay || !relay.alive) return;
+    const runs = runsOpenCode();
+    if (runs === toldOpenCode) return;
+    toldOpenCode = runs;
+    relay.request('successorState', { opencode: runs }).catch(() => { toldOpenCode = null; });
+  }
+  const runsOpenCode = () => {
+    let info = null;
+    try { info = backend && typeof backend.info === 'function' ? backend.info() : null; } catch (_) { info = null; }
+    return !!(info && info.pid);
+  };
 
   /* ---------- requests ---------- */
 
@@ -1187,6 +1478,8 @@ function createHost(deps) {
       if (!e || !Array.isArray(e.remoteCalls) || !e.remoteCalls.includes(name) || typeof e[name] !== 'function') {
         throw new HostError('unsupported', `The ${String((p && p.engine) || '')} engine has no ${name}() for windows.`);
       }
+      /* One on a conversation the earlier host still has is that host's to make. */
+      if (relayedOf((Array.isArray(p.args) ? p.args : [])[0])) return relay.request('engineCall', p);
       /* A temporary conversation no window shows any more is let go of before it is deleted (unshown.js). */
       if (name === 'deleteTemporary') await letGoToDelete(String(p.engine || ''), (Array.isArray(p.args) ? p.args : [])[0]);
       const r = await e[name](...(Array.isArray(p.args) ? p.args : []));
@@ -1248,7 +1541,7 @@ function createHost(deps) {
       }
       /* One an earlier host said the conversation took (`taken`), whose conversation this host opened anew (its engine
          cannot suspend, so the turn stopped with that host): over and taken, not sent again. */
-      if (op && p.again === true) { log(`${rec.key}: message ${op} came again from a window, which an earlier host said it took; not sent again`); return { end: null, taken: true }; }
+      if (op && p.again === true && !rec.relay) { log(`${rec.key}: message ${op} came again from a window, which an earlier host said it took; not sent again`); return { end: null, taken: true }; }
       /* The message's length and parts only, never its words. */
       const parts = p.extra && typeof p.extra === 'object' ? Object.keys(p.extra).filter((k) => Array.isArray(p.extra[k]) ? p.extra[k].length : !!p.extra[k]) : [];
       log(`${rec.key}: message ${op || '(no id)'} from a window, ${String(p.text || '').length} characters${parts.length ? ` with ${parts.join(', ')}` : ''}`);
@@ -1258,7 +1551,7 @@ function createHost(deps) {
          that a window sends it again to the next host when this one stopped before the conversation took it; such a
          message is answered as `stopping`. The window hears `taken` then, before the turn's end, so that it marks the
          message `again` if it has to send it to a next host, which does not send it to the agent a second time. */
-      const got = hand(rec, String(p.text || ''), extra);
+      const got = hand(rec, String(p.text || ''), extra, op, p.again === true);
       /* For closeRecord(), which notes it in a journal kept for the next host before that journal closes. */
       got.op = op;
       got.done.then((x) => {
@@ -1373,11 +1666,7 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       if (typeof rec.conv.reload !== 'function') throw new HostError('unsupported', "This agent doesn't support reloading a conversation.");
       const events = await rec.conv.reload();
-      rec.ring = createRing({ maxBytes: ringBytes, base: Array.isArray(events) ? events : [] });
-      rec.epoch = `${instanceId}.${++gen}`;
-      rec.journal.close();
-      rec.journal = journal.start(rec.key, { engine: rec.engine, id: rec.id, cwd: rec.conv.cwd, epoch: rec.epoch, base: Array.isArray(events) ? events : [] });
-      for (const o of rec.clients) if (o !== c) send(o, { method: 'reset', params: { key: rec.key, epoch: rec.epoch } });
+      startAgain(rec, events, c);
       return { epoch: rec.epoch, seq: rec.ring.seq, events: rec.ring.all() };
     },
     async history(p) {
@@ -1391,6 +1680,13 @@ function createHost(deps) {
       if (!CALLS.includes(name)) throw new HostError('unsupported', `The conversation host has no ${name}().`);
       const b = backendOrThrow();
       const args = Array.isArray(p.args) ? p.args : [];
+      /* One on a conversation the earlier host still has is that host's to make. */
+      const relayed = name !== 'sessionStore' ? relayedOf(args[0]) : null;
+      if (relayed) {
+        const r = await relay.request('call', p);
+        if (name === 'deleteSession' && records.get(relayed.key) === relayed) closeRecord(relayed, { why: 'the conversation was deleted' });
+        return r;
+      }
       if (name === 'deleteSession') {
         const id = String(args[0] || '');
         for (const rec of [...records.values()]) if (rec.id === id) closeRecord(rec, { abort: true, why: 'the conversation was deleted' });
@@ -1445,7 +1741,7 @@ function createHost(deps) {
     },
     conversations() {
       return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
-        const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
+        const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), cwd: String(rec.conv.cwd || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: keepsAll(rec) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
@@ -1453,6 +1749,8 @@ function createHost(deps) {
     },
     stop() {
       const n = records.size;
+      /* The earlier host whose conversations this one relays stops too. */
+      if (relay) relay.request('stop').catch((e) => log(`stopping the earlier host: ${(e && e.message) || e}`));
       setImmediate(() => { stopTurns().then(() => close({ byUser: true })); });
       return { stopped: n };
     },
@@ -1484,8 +1782,41 @@ function createHost(deps) {
       /* A window from before builds were compared sends no install stamp or version; its hello had the version. */
       const theirs = { build: o.build, at: o.loadedAt, installed: o.installed, version: typeof o.version === 'string' ? o.version : (c && c.version) || '' };
       if (!newer(theirs, { build: self.build, at: buildAt, installed: self.installed, version: self.version })) return { yielding: false, refused: 'notNewer' };
+      const each = o.each === true && capabilities.includes('handsOverEach');
+      if (retiring) return { yielding: true, each: true };
+      /* While an earlier host still hands its conversations over to this one, the request waits for it to have gone. */
+      if (relay) {
+        if (!wantedLater) log(`a window of build ${String(o.build || 'unknown')} asks the host to hand over; that waits until the earlier host has handed over all it has`);
+        wantedLater = { build: o.build, loadedAt: o.loadedAt, each };
+        if (!each) handoff.want({ build: o.build, loadedAt: o.loadedAt });
+        return { yielding: false };
+      }
+      if (each) {
+        log(`a window of build ${String(o.build || 'unknown')} asks the host to hand its conversations over one at a time`);
+        retire({ build: o.build, loadedAt: o.loadedAt });
+        return { yielding: true, each: true };
+      }
       if (!handoff.wanted) log(`a window of build ${String(o.build || 'unknown')} asks the host to hand over`);
       return { yielding: handoff.want({ build: o.build, loadedAt: o.loadedAt }) };
+    },
+    /* The newer host connects as the one this host hands its conversations over to (retire()): the conversations that
+       can go at once go before the answer (`moved`), which lists the others, each relayed until it goes. `opencode`:
+       whether that host runs an OpenCode program of its own (leavesNow()). */
+    successor(p, c) {
+      if (!retiring) throw new HostError('unsupported', 'This conversation host does not hand its conversations over.');
+      if (retiring.successor && retiring.successor !== c && !retiring.successor.sock.destroyed) throw new HostError('busy', 'Another conversation host takes these conversations over.');
+      c.successor = true;
+      retiring.successor = c;
+      retiring.opencode = !!(p && p.opencode);
+      if (retiring.timer) { clearTimeout(retiring.timer); retiring.timer = null; }
+      log(`the host of build ${String((p && p.build) || 'unknown')} takes the conversations over; ${records.size} conversation(s) here`);
+      for (const rec of [...records.values()]) { if (movesNow(rec)) moveOut(rec); else reviewMove(rec); }
+      reviewRetire();
+      return { conversations: handlers.conversations() };
+    },
+    successorState(p, c) {
+      if (retiring && retiring.successor === c) { retiring.opencode = !!(p && p.opencode); reviewRetire(); }
+      return true;
     },
     windowActions(p, c) { c.actions = (Array.isArray(p && p.names) ? p.names : []).filter((x) => typeof x === 'string').slice(0, 50); return true; },
     windowResult(p, c) { return actions.answer(c, p || {}); },
@@ -1510,14 +1841,19 @@ function createHost(deps) {
     }
     const counted = method !== 'send' && method !== 'yield';
     if (counted) inflight += 1;
+    /* What is being asked of a conversation keeps a host that hands its conversations over from letting go of it. */
+    const asked = params && typeof params.key === 'string' ? records.get(params.key) : null;
+    if (asked) asked.asking = (asked.asking || 0) + 1;
+    const unask = () => { if (asked) { asked.asking -= 1; if (retiring) reviewMove(asked); } };
     let r;
     /* What a request does for a conversation runs with that conversation's environment, anything else with the
        asking window's. */
     const rec0 = CONVERSATION_OPS.has(method) ? records.get(String((params && params.key) || '')) : null;
     const env = (rec0 && rec0.env) || c.env || null;
-    try { r = withEnv(env, () => handlers[method](params || {}, c)); } catch (e) { if (counted) inflight -= 1; send(c, { id, error: errorOut(e) }); handoff.review(); return; }
+    try { r = withEnv(env, () => handlers[method](params || {}, c)); } catch (e) { if (counted) inflight -= 1; unask(); send(c, { id, error: errorOut(e) }); handoff.review(); if (retiring) reviewRetire(); return; }
     const after = () => {
-      if (counted) { inflight -= 1; setImmediate(() => handoff.review()); }
+      unask();
+      if (counted) { inflight -= 1; setImmediate(() => { handoff.review(); if (retiring) reviewRetire(); }); }
       if (CONVERSATION_OPS.has(method)) { const rec = records.get(String((params && params.key) || '')); if (rec) pushSnap(rec); } else pushMeta();
     };
     if (r && typeof r.then === 'function') {
@@ -1569,6 +1905,8 @@ function createHost(deps) {
        that comes before then is refused as it would be then, so that its window sends it to the next host rather than
        to a turn the closing cuts off. */
     if (closing || (method === 'send' && handoff.left)) { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is stopping', code: 'stopping' } }); return; }
+    /* A host that hands its conversations over one at a time answers the newer host alone; a window goes there. */
+    if (retiring && !c.successor && method !== 'successor') { if (id !== undefined) send(c, { id, error: { message: 'the conversation host is handing over to a newer build', code: 'stopping' } }); return; }
     if (typeof method !== 'string' || !Object.prototype.hasOwnProperty.call(handlers, method)) {
       if (id !== undefined) send(c, { id, error: { message: `no such request: ${String(method).slice(0, 60)}`, code: 'unsupported' } });
       return;
@@ -1588,6 +1926,11 @@ function createHost(deps) {
       clearTimeout(c.helloTimer);
       conns.delete(c);
       actions.dropped(c);
+      /* The newer host went before taking every conversation: another is waited for, as at first. */
+      if (retiring && retiring.successor === c) {
+        retiring.successor = null;
+        if (!closing) { log('the newer host that took the conversations over is gone; waiting for another'); waitForSuccessor(); }
+      }
       for (const rec of c.records) { rec.clients.delete(c); noteState(rec); }
       c.records.clear();
       reviewHost();
@@ -1688,11 +2031,14 @@ function createHost(deps) {
   /* Resolves { listening: true } once the host listens, or { listening: false } when another host answers. */
   async function listen() {
     if (!(await takeLock())) return { listening: false };
+    /* An earlier host that hands its conversations over to this one one at a time (retire()) still runs them: what it
+       leaves is taken on once it has gone (predecessorGone()), not now. */
+    const earlier = relays.findRetiring(d, instanceId);
     try {
       privateDir(d.instances);
       secret = writeSecret(inst.secret, { log });
       if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* none left over */ } }
-      if (runners || journal.list().length || carried.exists(d)) leftDone = false;
+      if (!earlier && (runners || journal.list().length || carried.exists(d))) leftDone = false;
       server = net.createServer(onConnection);
       await new Promise((resolve, reject) => {
         server.once('error', reject);
@@ -1713,6 +2059,7 @@ function createHost(deps) {
     if (claimed && self.build && claimed.build === self.build) buildAt = Math.max(buildAt, claimed.at);
     log(`listening on ${d.socket} (instance ${instanceId}, protocols ${PROTOCOLS.min}-${PROTOCOLS.max}, version ${self.version}, process ${self.pid})`);
     cleanupInstances();
+    if (earlier) startRelay(earlier);
     if (!leftDone) {
       /* The runners an earlier host left whose program an engine checkpointed wait for the first configure; the others
          are stopped now. */
@@ -1832,9 +2179,118 @@ function createHost(deps) {
       messages: messages.filter((m) => !(rec.abortAt >= m.at)) })).filter((c) => c.messages.length);
   }
 
+  /* ---------- handing the conversations over one at a time (retire(), relay.js) ---------- */
+
+  /*
+   * This host hands its conversations over to the host of a newer build one at a time (yield `each`, from a window of
+   * that build): its own entry for the newer host, named in retiring.json; the modules handed back, for the newer host
+   * to take up when a window asks; the fixed entry and the lock let go of; and its windows told to go, once the requests
+   * they made have their answers (HANDOVER_WAIT_MS at most). A message a window had sent that is still on its way goes
+   * again to the newer host, which relays it here under the same operation id, answered once. Then each conversation
+   * goes once it can (movesNow()), and the host exits once none is left. When it cannot open its entry, or no newer host
+   * comes for successorWaitMs, it hands over all it has at once.
+   */
+  async function retire(w) {
+    if (retiring || closing) return;
+    retiring = { to: String((w && w.build) || ''), at: now(), successor: null, timer: null, opencode: false, soon: false };
+    log(`handing the conversations over to build ${retiring.to || 'unknown'} one at a time, each once its turn is over and nothing of it runs`);
+    try {
+      if (process.platform !== 'win32') { try { fs.unlinkSync(inst.socket); } catch (_) { /* none left over */ } }
+      const s = net.createServer(onConnection);
+      await new Promise((resolve, reject) => { s.once('error', reject); s.listen(inst.socket, () => { s.removeListener('error', reject); resolve(); }); });
+      s.on('error', (e) => log(`the entry for the newer host: ${e.message}`));
+      ownServer = s;
+      if (process.platform !== 'win32') { try { fs.chmodSync(inst.socket, 0o600); } catch (_) { /* the folder is 0700 anyway */ } }
+      writeAtomic(inst.retiring, `${JSON.stringify({ instanceId, pid: process.pid, socket: inst.socket, build: self.build, to: retiring.to, at: now() })}\n`);
+    } catch (e) {
+      log(`no entry could be opened for the newer host (${(e && e.message) || e}); handing over all at once`);
+      retiring = null;
+      if (ownServer) { try { ownServer.close(); } catch (_) { /* closed */ } ownServer = null; }
+      close({ handoff: true });
+      return;
+    }
+    for (const sub of moduleSubs.splice(0)) { try { sub.dispose(); } catch (_) { /* gone */ } }
+    listings.stop(new HostError('stopping', 'the conversation host is handing over to a newer build'));
+    ownsEntry = false;
+    if (server) { const s = server; server = null; try { s.close(); } catch (_) { /* closed */ } }
+    if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+    if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+    releaseLock();
+    broadcast('stopping', { byUser: false, handoff: true });
+    const until = now() + HANDOVER_WAIT_MS;
+    while (inflight > 0 && now() < until) await new Promise((r) => setTimeout(r, 50));
+    for (const c of [...conns]) if (!c.successor) { try { c.sock.end(); } catch (_) { /* gone */ } }
+    if (!records.size && !opening.size) { reviewRetire(); return; }
+    waitForSuccessor();
+  }
+  /* Hands over all at once when no newer host has taken the conversations over within successorWaitMs. */
+  function waitForSuccessor() {
+    if (!retiring || retiring.successor || retiring.timer || closing) return;
+    retiring.timer = setTimeout(() => {
+      if (!retiring) return;
+      retiring.timer = null;
+      if (retiring.successor || closing) return;
+      log(`no newer host took the conversations over within ${Math.round(successorWaitMs / 1000)} s; handing over all at once`);
+      close({ handoff: true });
+    }, successorWaitMs);
+    if (typeof retiring.timer.unref === 'function') retiring.timer.unref();
+  }
+
+  /* This host is the successor of an earlier one that hands its conversations over one at a time: it connects to that
+     host's entry and relays each conversation it lists until it lets go of it (relay.js). */
+  function startRelay(info) {
+    log(`an earlier host (instance ${info.instanceId}, process ${info.pid}, build ${info.build || 'unknown'}) hands its conversations over to this one; relaying them until it lets go of each`);
+    relay = relays.createRelay({ d, info, version: self.version, build: self.build, installed: self.installed, log,
+      onList: (list) => { relayAll(list); tellEarlier(); },
+      onMoved: (key, ops) => { homeRecord(key, ops); },
+      onClosed: (key) => {
+        const rec = records.get(key);
+        if (!rec || !rec.relay) return;
+        log(`${key}: the earlier host closed it`);
+        closeRecord(rec, { why: 'the earlier host closed it' });
+      },
+      onGone: () => predecessorGone(),
+    });
+    relay.start().catch(() => {});
+  }
+  /*
+   * The earlier host has gone, by exiting once it had nothing left or by handing over what it had left at once (its
+   * programs left running, with its journals and carried.json): what it left is taken on as a host that starts takes it
+   * on (adoptLeft()), the requests that may start a program waiting meanwhile, and each conversation still relayed from
+   * it goes on in its record's place. One its engine took no program of is opened here. A hand-over asked of this host
+   * meanwhile goes ahead then.
+   */
+  function predecessorGone() {
+    const r = relay;
+    if (!r) return Promise.resolve();
+    for (const rec of records.values()) if (rec.relay) rec.relay.moving();
+    leftDone = false;
+    const work = (async () => {
+      await configured;
+      try {
+        const list = runners && typeof runners.inventory === 'function' ? await runners.inventory() : [];
+        kept = Array.isArray(list) ? list : [];
+      } catch (e) { log(`looking at the runners the earlier host left: ${e.message}`); kept = []; }
+      relay = null;
+      try { await adoptLeft(); } catch (e) { log(`taking on what the earlier host left: ${(e && e.stack) || e}`); }
+      for (const rec of [...records.values()]) if (rec.relay) await homeRecord(rec.key);
+    })();
+    leftStopped = work.then(() => {
+      leftDone = true;
+      r.dispose();
+      reviewHost();
+      handoff.review();
+      const later = wantedLater;
+      wantedLater = null;
+      if (later && later.each && !closing) retire(later);
+    });
+    return leftStopped;
+  }
+
   /* Closes every conversation (stopping what runs), the runners, the entry and this instance's files, then onExit.
-     `restart`: the restart command's hand-over, which carries nothing. */
-  function close({ byUser = false, handoff: handingOver = false, restart = false } = {}) {
+     `restart`: the restart command's hand-over, which carries nothing. `retired`: a host that handed its conversations
+     over one at a time and has none left (retire()). */
+  function close({ byUser = false, handoff: handingOver = false, restart = false, retired = false } = {}) {
     if (closing) return closing;
     const carry = handingOver && !restart ? carryNow() : [];
     closing = (async () => {
@@ -1886,11 +2342,16 @@ function createHost(deps) {
       }
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }
       if (server) await new Promise((r) => { const t = setTimeout(r, 2000); server.close(() => { clearTimeout(t); r(); }); });
+      if (ownServer) await new Promise((r) => { const t = setTimeout(r, 2000); ownServer.close(() => { clearTimeout(t); r(); }); });
       if (checkTimer) clearInterval(checkTimer);
-      if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+      if (retiring && retiring.timer) { clearTimeout(retiring.timer); retiring.timer = null; }
+      if (relay) { const rl = relay; relay = null; await rl.dispose(); }
+      /* The fixed entry is the newer host's once this one let go of it (retire()). */
+      if (process.platform !== 'win32' && ownsEntry) { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+      if (process.platform !== 'win32' && ownServer) { try { fs.unlinkSync(inst.socket); } catch (_) { /* removed with the server */ } }
       try { fs.rmSync(inst.dir, { recursive: true, force: true }); } catch (_) { /* left for the next host */ }
       releaseLock();
-      log('stopped');
+      log(retired ? 'stopped: every conversation went to the newer host' : 'stopped');
       if (deps.onExit) deps.onExit();
     })();
     return closing;

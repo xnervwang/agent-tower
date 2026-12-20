@@ -4,14 +4,13 @@
 
 'use strict';
 /*
- * Tests for how a Claude Code page draws the ends of work that ran in the background, and of a subagent's calls that
- * ended without failing, as the Claude Code panel's new look draws them from what Claude Code 2.1.351 sends and writes:
+ * Tests for two kinds of ending on a Claude Code page, drawn from what Claude Code 2.1.351 sends and writes:
  *
- *   - a subagent's call the user stopped, declined or interrupted has the ring the panel draws for such a call for its
- *     dot, not the red dot of a failed one (media/claude-agent-steps.js step-halted, claude-agent-steps.css);
- *   - a command run in the background that failed says Failed at its row's right in a failed call's pill, and one whose
- *     end the transcript read back does not tell has a grey dot (media/chat.js bgFailed, backgroundEnd bg-unknown,
- *     claude-call-says.css), on a Claude Code page only.
+ *   - a subagent's call that the user stopped, declined or interrupted gets the panel's ring as its dot instead of the
+ *     red dot of a failed call (media/claude-agent-steps.js step-halted, claude-agent-steps.css);
+ *   - a background command that failed says Failed at the right of its row, and one whose outcome the read-back
+ *     transcript does not record has a grey dot (media/chat.js bgFailed, backgroundEnd bg-unknown,
+ *     claude-call-says.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,39 +73,39 @@ function rows(steps, exit = () => null) {
 }
 const step = (id, end, result = '') => ({ kind: 'tool', id, name: 'Bash', state: 'error', end, result, head: { command: 'npm run build:index', description: 'Rebuild the index' } });
 
-test('a subagent\'s call the user stopped, declined or interrupted is marked as one that ended without failing, and one that failed is not', () => {
+test('subagent calls the user stopped, declined or interrupted are marked step-halted, and a failed call is not', () => {
   const drawn = rows([step('toolu_fake_s', 'Stopped'), step('toolu_fake_d', 'Declined'), step('toolu_fake_i', 'Interrupted'), step('toolu_fake_f', 'Failed'),
     { ...step('toolu_fake_ok', ''), state: 'done', result: 'ok' }]);
   assert.deepEqual(drawn.map((r) => r.classes.has('step-halted')), [true, true, true, false, false]);
   assert.ok(drawn.every((r, i) => r.classes.has(i < 4 ? 'state-error' : 'state-done')), 'each keeps the state it had');
 });
 
-test('a command whose exit code says it was stopped is marked so too, and one whose code is a failure\'s is not', () => {
+test('a command killed by a stop (exit code 137) gets the same mark; exit code 1 does not', () => {
   const killed = rows([step('toolu_fake_k', 'Failed', 'Exit code 137')], () => ({ word: 'Stopped', failed: false, out: '' }));
   const failed = rows([step('toolu_fake_x', 'Failed', 'Exit code 1')], () => ({ word: 'Exit code 1', failed: true, out: '' }));
   assert.deepEqual([killed[0].classes.has('step-halted'), failed[0].classes.has('step-halted')], [true, false]);
 });
 
-test('the dot of such a step is a ring in the quiet ink with nothing inside, as the main conversation\'s row of such a call, not red', () => {
+test('a step-halted dot is an empty ring in the quiet ink, like the main conversation\'s row for such a call, and not red', () => {
   const rule = /body\[data-agent="Claude Code"\] #log \.agent-steps > \.step-call\.state-error\.step-halted::before \{([^}]*)\}/.exec(STEPS_CSS);
-  assert.ok(rule, 'a rule for the dot of a step marked step-halted');
+  assert.ok(rule, 'the sheet has a dot rule for step-halted');
   assert.match(rule[1], /border: 1\.5px solid var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(rule[1], /background: transparent;/);
   assert.doesNotMatch(rule[1], /error|fail/, 'no error colour');
   const rowLook = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8');
   assert.match(rowLook, /\.tool\.tl\.state-aborted::before \{\s*box-sizing: border-box;\s*border: 1\.5px solid var\(--cc-quiet, var\(--at-ink-quiet\)\);\s*background: transparent;/,
-    'the same ring as the main conversation\'s rows of a call that ended so');
+    'the same ring as the main conversation\'s rows of an aborted call');
 });
 
 test('on a Claude Code page a command that failed in the background says Failed at its row\'s right, in a failed call\'s pill', () => {
   assert.match(PAGE, /const bgFailed = AGENT === 'Claude Code' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
     'a Claude Code page only, in the pill of a failed call (claude-edit-failure.css ef-word)');
   const fill = PAGE.slice(PAGE.indexOf("else if (bgStopped) entry.state.textContent = 'Stopped';"));
-  assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'its word is Failed, after a stopped one\'s Stopped');
+  assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'it says Failed, checked after the case that says Stopped');
 });
 
-test('on a Claude Code page a command whose end the transcript does not tell has a filled dot in the quiet ink', () => {
-  assert.match(PAGE, /\|\| \(item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'\)\) \? ` bg-\$\{item\.backgroundOutcome\}` : ''\);/, 'the row is marked bg-unknown on a Claude Code page alone');
+test('on a Claude Code page a background command with an unknown outcome has a filled dot in the quiet ink', () => {
+  assert.match(PAGE, /\|\| \(item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'\)\) \? ` bg-\$\{item\.backgroundOutcome\}` : ''\);/, 'the row gets bg-unknown only on a Claude Code page');
   const m = /\n {2}const backgroundEnd = (\(item\) => [^\n]+);\n/.exec(PAGE);
   const end = m ? require('vm').runInNewContext(m[1], { AGENT: 'Claude Code' }) : null;
   const other = m ? require('vm').runInNewContext(m[1], { AGENT: 'OpenCode' }) : null;

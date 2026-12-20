@@ -281,8 +281,8 @@ function acpLaunch({ bin, version, env = {}, permissions = true, config = null, 
 }
 
 /* Subcommands that start no server and refuse `--standalone` (2.4.1: "Unrecognized flag: --standalone in command
-   opencode debug paths"). */
-const LOCAL_SUBCOMMANDS = Object.freeze(['debug paths']);
+   opencode debug paths"; `mcp add` writes the configuration file itself). */
+const LOCAL_SUBCOMMANDS = Object.freeze(['debug paths', 'mcp add']);
 
 /* `args` of an OpenCode subcommand other than `acp`, with `--standalone` added on 2.x unless the subcommand is one of
    LOCAL_SUBCOMMANDS (see the top of this file). */

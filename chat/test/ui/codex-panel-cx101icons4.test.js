@@ -197,7 +197,7 @@ test("chat.js leads a page command's slash row with its icon before codex-chrome
   assert.match(PAGE, /const lead = it\.page \? it\.icon \|\| 'symbol-event' : CH \? CH\.slashIcon\(it\) : '';\n\s*if \(grouped \|\| it\.page \|\| CH\) row\.append\(it\.page && it\.name === 'sketch' && SK \? window\.ChatSketch\.mark\(\) : lead \? icon\(lead\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
 });
 
-test("on a Codex page every slash row starts with an icon or an empty space of the same width, like Codex's own command list", () => {
+test("on a Codex page every slash row starts with an icon or an icon-wide blank, as in Codex's command list", () => {
   assert.equal(CH.slashIcon({ name: 'compact' }), 'circle-large-outline', 'Compact: a ring');
   assert.equal(CH.slashIcon({ name: 'init' }), 'file', 'Init: a file');
   assert.equal(CH.slashIcon({ name: 'compact', page: true }), '', 'a page command keeps the host\'s icon');
@@ -207,7 +207,7 @@ test("on a Codex page every slash row starts with an icon or an empty space of t
   assert.ok(shared && /width: 16px;/.test(shared[1]));
 });
 
-test("codex-composer.css: a Codex page's slash menu takes the message box's full width, like Codex's own", () => {
+test("codex-composer.css: the slash menu on a Codex page is as wide as the message box, as in Codex", () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
   assert.equal(value(rule(css, 'body[data-agent="Codex"] #menu[data-kind="slash"]'), 'max-width'), '100%');
 });

@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The rows of a Claude Code page's command menu for reporting a problem and for Thinking, as Claude Code's panel lists
- * them: Report a problem under Support and /feedback under Slash commands, both opening the same box; /bug, which opens
- * it too, only once words are typed after the slash, the window and the page keeping the host's `filterOnly` for it
- * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Either row picked with Enter or a click opens
- * the box at once, as the panel runs them (media/page-extras.js runsWhenPicked). Thinking is a
- * switch of the Model section whenever the conversation offers it (src/engines/claude/conversation.js options()); the
- * page's model menu has no such switch, as the panel's has none. An OpenCode page keeps one row.
+ * How a Claude Code page's command menu lists the rows for reporting a problem and the Thinking switch, matching
+ * Claude Code's panel. Report a problem sits under Support and /feedback under Slash commands, and both open the same
+ * box. /bug opens it too but is listed only once words are typed after the slash; the window and the page pass the
+ * host's `filterOnly` flag on for it (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Picking any
+ * of these rows with Enter or a click opens the box at once (media/page-extras.js runsWhenPicked). Thinking is a switch
+ * in the Model section whenever the conversation offers it (src/engines/claude/conversation.js options()), and the
+ * page's model menu has none, like the panel's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

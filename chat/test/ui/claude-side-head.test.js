@@ -4,13 +4,15 @@
 
 'use strict';
 /*
- * The header of a Claude Code or OpenCode conversation in the sidebar, as the Claude Code panel's new look has it there
- * (src/ui/claude-page-head.js with sideBar, media/claude-side-head.css): the title button that renames the conversation
- * and Bookmarks, as in a tab (the view's title bar has the folder's other conversations and a new one); no hairline
- * under it, at least 28px high, its buttons 24px squares at the default size; not drawn while the conversation has no
- * title and is not being renamed. A Codex page has no header there. claude-page-head.test.js tests the header in a tab.
+ * The header of a Claude Code or OpenCode conversation in the sidebar, drawn as in the Claude Code panel's new look
+ * (src/ui/claude-page-head.js with sideBar, media/claude-side-head.css). It holds the title button that renames the
+ * conversation and Bookmarks, as in a tab; the view's title bar has the folder's other conversations and a new one.
+ * The header has no hairline under it and is at least 28px high, and its buttons are 24px squares at the default
+ * size. While the conversation has no title and is not being renamed, the header is hidden but keeps its room. A
+ * Codex page has no header there. claude-page-head.test.js tests the header in a tab.
  *
- * The title button is made on the stand-in DOM of home-dom.js; chat.js is read for how the page wires the header.
+ * The tests build the title button on the stand-in DOM of home-dom.js and read chat.js for how the page wires the
+ * header.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,8 +74,19 @@ test('in the sidebar the header has no hairline, is at least 28px high with noth
   assert.doesNotMatch(h, /padding-(left|right)|padding:/, 'its sides as in a tab, the title\'s words at the column\'s left edge');
 });
 
-test('in the sidebar the header is not drawn before the conversation has a title, unless its title is being renamed', () => {
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}display: none;\n\}/);
+test('in the sidebar the header is hidden but keeps its room until the conversation has a title or is being renamed', () => {
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}visibility: hidden;\n\}/,
+    'visibility: hidden, so the page below does not shift when the first message gives the conversation its title');
+  assert.doesNotMatch(CSS, /#pageHead[^{]*\{[^}]*display: none/, 'no rule takes it out of the layout');
+});
+
+test("a Codex page's own sidebar header is also hidden before the first message and keeps its room", () => {
+  const CX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  const CX = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
+  assert.match(CX_CSS, /\n\.cx-head\[data-fresh\] \{\n {2}visibility: hidden;\n\}/);
+  const paint = CX.slice(CX.indexOf('function paintTitle() {'), CX.indexOf('function paintTitle() {') + 1200);
+  assert.match(paint, /const fresh = [^\n]+\n\s*if \(bar\.hasAttribute\('data-fresh'\) !== fresh\)/, 'a new conversation marks it fresh');
+  assert.doesNotMatch(paint, /bar\.hidden = fresh/, 'and is not given the hidden attribute, which would drop it from the layout');
 });
 
 test('the open title box ends 8px before the buttons where it does not reach its 480px: the panel\'s 4px spacer and a second 2px gap', () => {

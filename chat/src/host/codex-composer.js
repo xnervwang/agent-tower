@@ -51,9 +51,9 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP
- * server whose sign-in expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup
- * src/host/codex-winsandbox.js's.
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. src/host/codex-mcp-reauth.js
+ * handles the prompt to reconnect an MCP server whose sign-in expired, and src/host/codex-winsandbox.js the banner of
+ * Codex's Windows sandbox setup.
  */
 const fs = require('fs');
 const path = require('path');
@@ -313,11 +313,12 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
  * while it has not started); `undo` the Undo of a turn's change card (src/host/codex-undo.js), which hears the page's
  * messages first; `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
  * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation; `onModel(model)`
- * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill.
+ * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill; `prompts()`
+ * gives the messages typed in Codex conversations for Up on the page (src/host/codex-chrome.js).
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
 function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null,
-  onModel = () => {} } = {}) {
+  onModel = () => {}, prompts = null } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -326,7 +327,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let disposed = false;
   /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
      submenu (src/host/codex-chrome.js). */
-  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, tiers: () => speedsForPage(speeds) });
+  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, prompts, tiers: () => speedsForPage(speeds) });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   /* The banner over the message box while Codex's Windows sandbox is not set up (src/host/codex-winsandbox.js). */
@@ -543,8 +544,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
         /* A suggestion of Approve for me can still come after Keep manual approvals was chosen in a page of another
-           window. It is dismissed at once, so it holds no turn back and the conversation stops counting approvals,
-           and the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
+           window. It is dismissed right away, so it does not hold a turn back, the conversation stops counting
+           approvals, and the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
         if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && ev.withdrawn !== true && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);

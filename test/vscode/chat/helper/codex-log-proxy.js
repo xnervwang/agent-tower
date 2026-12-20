@@ -11,7 +11,8 @@
  * CODEX_PROXY_LOG:
  *
  *   { dir: 'in', id, method, threadId }        each request Agent Tower sent (with `params` for thread/list)
- *   { dir: 'out', id, method, threads }        the answer to a thread/list, with the ids of the threads in it
+ *   { dir: 'out', id, method, threads, times } the answer to a thread/list: the ids of the threads it lists and, in
+ *                                              the same order, the updatedAt Codex gave each
  *   { dir: 'out', id, method, error? }         the answer to any other request
  *   { dir: 'held', id, threadId }              a thread/turns/list kept back (below)
  *   { dir: 'released', count }                 the ones kept back, sent once the gate (below) is open
@@ -93,7 +94,10 @@ child.stdout.on('data', (d) => {
     if (!m || m.id === undefined || m.method || !methods.has(String(m.id))) continue;
     const method = methods.get(String(m.id));
     methods.delete(String(m.id));
-    if (method === 'thread/list' && m.result) note({ dir: 'out', id: m.id, method, threads: ((m.result && m.result.data) || []).map((t) => t && t.id) });
+    if (method === 'thread/list' && m.result) {
+      const data = (m.result && m.result.data) || [];
+      note({ dir: 'out', id: m.id, method, threads: data.map((t) => t && t.id), times: data.map((t) => (t && t.updatedAt !== undefined ? t.updatedAt : null)) });
+    }
     else note({ dir: 'out', id: m.id, method, ...(m.error ? { error: String(m.error.message || '').slice(0, 200) } : {}) });
   }
 });

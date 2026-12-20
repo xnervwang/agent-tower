@@ -37,8 +37,8 @@ whether it was done; check with `supervise_list` or `supervise_peek` before you 
 Only a Claude Code supervisor can open a new conversation, resume a conversation that is not running, close a
 conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
 conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so; the sections below say what the user can do instead. While the background process runs a
-conversation whose tab the user closed, your message still reaches it, and a VS Code window whose first folder is its
-folder shows it again.
+conversation whose tab the user closed, your message still reaches it there, and no tab opens for it: the user sees the
+message, marked as yours, when they open the conversation.
 
 The list of what you manage arrives at the start of every turn, one line per conversation with its session id. That
 list is the whole of your charge. Do not act on a conversation that is not on the list unless the user names that

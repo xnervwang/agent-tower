@@ -17,10 +17,10 @@
     <why, on one or more lines>
     EOF
     python3 steward-relay.py --close [--confirmed] <session id or key> [<plugin data directory>]
-    python3 steward-relay.py --open <folder> [--temp] [<plugin data directory>] <<'EOF'
+    python3 steward-relay.py --open <folder> [--temp] [--tab | --show] [<plugin data directory>] <<'EOF'
     <the new conversation's first message>
     EOF
-    python3 steward-relay.py --resume <session id or key> [<plugin data directory>] [<<'EOF'
+    python3 steward-relay.py --resume <session id or key> [--tab | --show] [<plugin data directory>] [<<'EOF'
     <a message for it, sent once it is open>
     EOF]
     python3 steward-relay.py --windows [<plugin data directory>]
@@ -90,10 +90,20 @@ made temporary from here.
 --windows prints the open windows and their folders.
 
 --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
-sends it the message, if one is given. It is not done while a window shows the conversation; it says so. Only its lead
+sends it the message, if one is given. One that is not running at all starts again that way, with no tab: in Agent
+Tower's background process while the conversations run there, its program started once, and a tab the user opens
+later takes up that same conversation. It is not done while a window shows the conversation; it says so. Only its lead
 resumes a conversation; one with no lead any steward may resume, and then leads it. A
 conversation opened with --open or --resume is ticked for this steward in the Supervisor panel; the printed answer
 mentions the tick.
+
+--open and --resume open no tab: the conversation runs in Agent Tower's background process, or with no page in the VS
+Code window that opened it, takes the message as the user's, and is peeked and reported on as any conversation is; the
+user sees it once they open it. With --tab it also gets a tab, opened in the background: behind the tab in front of its
+editor group, the keyboard focus and the window in front left as they are, and Agent Tower tells the user in a
+notification, in the window they are in, which conversation opened in which window, with a Show button that switches to
+it. With --show the tab opens in front and its window comes to the front; give --show only when the user said they want
+to look at that conversation now. The printed answer says which it was.
 
 --handoff is run from a conversation a steward manages, not from the steward: it gives its lead something the
 conversation thinks belongs elsewhere, and the lead gets it as a notice, not as the user's words. It is refused when no
@@ -237,7 +247,7 @@ LIST = ("--take", "--drop", "--all", "--new")
 SWITCHES = ("--all", "--new")
 # Each takes the next argument.
 VALUED = SWITCHES
-MODIFIERS = ("--confirmed", "--windows", "--ask", "--temp")
+MODIFIERS = ("--confirmed", "--windows", "--ask", "--temp", "--tab", "--show")
 # Flags this script no longer takes, without their "--", each with the reason printed when one is passed.
 GONE = {
     "anyway": "only a conversation's lead sends it messages",
@@ -252,6 +262,13 @@ NOT_MANAGED = "not one this supervisor manages"
 BARE_HINT = " %s was read as a Claude Code session id; name a Codex conversation codex:<thread id> and an OpenCode one opencode:<session id>."
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
+# How the tab of a conversation --open or --resume opened came up (the answer's "shown").
+SHOWN = {
+    "none": " No tab was opened for it: it runs in the background, and the user sees it when they open it.",
+    "background": " Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user"
+                  " where it opened, with a Show button.",
+    "front": " Its tab opened in front, and its window was brought to the front.",
+}
 LEADS = " You are its lead supervisor."
 # For a conversation the window opened without ticking it.
 NOT_TICKED = (" It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in "
@@ -350,11 +367,12 @@ def resume_said(r, text):
     """What a resume's answer says, and whether it was all done. It names no window or tab, because Agent Tower and the
     conversation's source choose them."""
     outcome, reason = r.get("outcome", ""), r.get("reason") or r.get("outcome", "")
-    place = "in a VS Code window"
+    place = "with no tab" if r.get("shown") == "none" else "in a VS Code window"
     ticked = ticked_said(r)
+    shown = SHOWN.get(r.get("shown"), "") if r.get("shown") != "none" else " It runs in the background, and the user sees it when they open it."
     if outcome == "submitted":
-        return ("Opened: the conversation was opened %s%s%s" % (place, (
-            ", and the message was sent as the user's message." if text else "."), ticked)), True
+        return ("Opened: the conversation was opened %s%s%s%s" % (place, (
+            ", and the message was sent as the user's message." if text else "."), shown, ticked)), True
     if r.get("opened") is True:
         if outcome == "uncertain":
             return "Opened %s, but it is unclear whether the message was sent: %s.%s" % (place, reason, ticked), False
@@ -373,7 +391,7 @@ def read_input():
         return raw.decode("utf-8", "replace").strip()
 
 
-USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--temp] | --resume]"
+USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]]"
          " <session id, key or folder> [<plugin data directory>] < text\n"
          "       steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n"
          "       steward-relay.py --suggest-title <session id or key> [<plugin data directory>] < title and reason\n"
@@ -770,6 +788,8 @@ def main(argv):
     listing = "--windows" in args
     asking = "--ask" in args
     temporary = "--temp" in args
+    tabbing = "--tab" in args
+    showing = "--show" in args
     valued, rest, i, bad = {}, [], 0, False
     while i < len(args):
         a = args[i]
@@ -805,6 +825,7 @@ def main(argv):
     if bad or (opening and not os.path.isabs(target)) \
             or (not opening and not handing and not switching and not naming and not steward_table.managed_id(target)) \
             or (confirmed and action != "--close") or (asking and not taking) or (temporary and not opening) \
+            or ((tabbing or showing) and action not in ("--open", "--resume")) or (tabbing and showing) \
             or len([a for a in args if a in FLAGS]) > 1 \
             or len(rest) > 2 or (switching and valued.get(action) not in ("on", "off")) or (drafting and not ROW.match(row)):
         print(USAGE)
@@ -867,8 +888,11 @@ def main(argv):
         request["confirmed"] = True
     if temporary:
         request["temp"] = True
-    stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": {"folder": target, "temp": temporary},
-                                  "--resume": {"to": target}, "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
+    # The call names --tab and --show only when given, as the command's own words have them.
+    shown = dict({"tab": True} if tabbing else {}, **({"show": True} if showing else {}))
+    request.update(shown)
+    stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": dict({"folder": target, "temp": temporary}, **shown),
+                                  "--resume": dict({"to": target}, **shown), "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
     directory = os.path.join(sup, RELAY_DIR)
     request_file, result = write_request(directory, request)
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
@@ -908,7 +932,7 @@ def main(argv):
             if outcome == "submitted":
                 made = "" if not temporary else TEMPORARY if r.get("temporary") is True \
                     else NOT_TEMPORARY % (r.get("temporaryReason") or "the window did not say why")
-                print(DONE.get(action, SAID["submitted"])
+                print(DONE.get(action, SAID["submitted"]) + (SHOWN.get(r.get("shown"), "") if opening else "")
                       + (ticked_said(r) if opening else TICKED if r.get("ticked") is True else "") + made)
                 dropped = [d for d in r.get("dropped") or [] if isinstance(d, str)]
                 if dropped:

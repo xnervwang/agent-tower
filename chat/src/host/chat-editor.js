@@ -76,8 +76,10 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
 /* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
-   tab, or null when it does not say within STATE_MS. The stub page carries the opening block for `look`
-   (src/ui/opening-splash.js markup()), so that the tab keeps showing it meanwhile. */
+   tab, or null when it does not say within STATE_MS. The stub page shows nothing but the background `look` names
+   (src/ui/opening-splash.js's): the tab it is in gives way to one under its conversation's title, which shows the
+   opening block, so that the block shows once, in the tab that gets the chat page, and not before an empty editor and
+   then again. */
 const STATE_MS = 1000;
 function savedStateOf(panel, look = null) {
   return new Promise((resolve) => {
@@ -98,7 +100,8 @@ function savedStateOf(panel, look = null) {
       const place = look && look.place === 'sidebar' ? 'sidebar' : 'tab';
       panel.webview.html = `<!DOCTYPE html><html lang="en" data-place="${place}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
-<style nonce="${nonce}">${openingSplash.style()}</style></head><body>${openingSplash.markup(look || {})}
+<style nonce="${nonce}">html, body { margin: 0; height: 100%; background: var(--vscode-editor-background); }
+:root[data-place="sidebar"], :root[data-place="sidebar"] body { background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }</style></head><body>
 <script nonce="${nonce}">const api = acquireVsCodeApi(); api.postMessage({ type: 'restoredState', state: api.getState() || null });</script></body></html>`;
     } catch (_) { finish(null); }
   });
@@ -322,8 +325,9 @@ class ChatEditorProvider {
     });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
     /* The tab shows the opening block from now until its chat page is made, except where there is a page to take over
-       as it is (the sidebar's, src/ui/chat-panel.js adoptsPage). */
-    if (!panel.adoptsPage) this.splash(id, tab);
+       as it is (the sidebar's, src/ui/chat-panel.js adoptsPage), and where it gives way to a tab under its title
+       (renameRestored below), which shows the block in its place. */
+    const splashNow = () => { if (!panel.adoptsPage) this.splash(id, tab); };
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
        (another window has it, or opening failed). */
     const keep = async () => {
@@ -338,9 +342,10 @@ class ChatEditorProvider {
     let renamed = false;
     try {
       renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,
-        () => { keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab))));
+        () => { splashNow(); keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab))));
     } catch (_) { renamed = false; }
     if (renamed) return;
+    splashNow();
     await keep();
   }
 

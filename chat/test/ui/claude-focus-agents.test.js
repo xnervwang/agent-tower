@@ -34,7 +34,7 @@ test('each running subagent goes under the run that holds its call, in the order
   const g = CFA.group(lines, subs, (id) => byCall[id] || null);
   assert.deepEqual([...g.byRun.keys()], ['r1', 'r2']);
   assert.deepEqual(g.byRun.get('r1').map((s) => s.id), ['s1', 's2'], 'the order of the calls in the run');
-  assert.deepEqual(g.byRun.get('r2').map((s) => s.id), ['s3', 's6', 's4'], 'one whose call is in no run goes under the last run, after its own, the oldest first');
+  assert.deepEqual(g.byRun.get('r2').map((s) => s.id), ['s3', 's6', 's4'], 'a subagent whose call is in no run goes under the last run, after that run\'s own subagents, oldest first');
   assert.deepEqual(g.tail, []);
   assert.ok(!g.byRun.get('r2').some((s) => s.id === 's5'), 'one that ended has no row');
   const none = CFA.group(new Map(), subs, () => null);
@@ -42,16 +42,16 @@ test('each running subagent goes under the run that holds its call, in the order
   assert.equal(CFA.group(lines, [sub('s5', { ended: true })], () => null).byRun.size, 0);
 });
 
-test("a row's words: the title, and after a colon its summary, else its latest step in short, unless that is the title", () => {
+test("a row shows the title, then after a colon the summary or else the latest step shortened, and nothing after the colon that repeats the title", () => {
   assert.equal(CFA.label(sub('a', { title: 'Look over the docs' }), short), 'Look over the docs', 'before any progress');
   assert.equal(CFA.label(sub('a', { title: 'Look over the docs', progress: { step: 'Reading docs/guide.md', tool: 'Read', toolUses: 1 } }), short),
     'Look over the docs: Reading docs/guide.md');
-  assert.equal(CFA.label(sub('a', { title: 'Run it', progress: { step: 'Running npm test', tool: 'Bash' } }), short), 'Run it: npm test', 'a command in short, without "Running"');
+  assert.equal(CFA.label(sub('a', { title: 'Run it', progress: { step: 'Running npm test', tool: 'Bash' } }), short), 'Run it: npm test', 'a command shortened, without "Running"');
   assert.equal(CFA.label(sub('a', { title: 'Check', progress: { step: 'Running x', tool: 'Bash', summary: 'Comparing the tags' } }), short), 'Check: Comparing the tags', 'its summary first');
-  assert.equal(CFA.label(sub('a', { title: 'Same', progress: { summary: 'Same' } }), short), 'Same', 'nothing after a colon that says the title again');
+  assert.equal(CFA.label(sub('a', { title: 'Same', progress: { summary: 'Same' } }), short), 'Same', 'a summary equal to the title is not repeated');
 });
 
-test("a row's numbers: tokens and calls once its tokens are counted, then how long it has run, as the panel writes them", () => {
+test("a row shows its tokens and tool calls once tokens are counted, then its running time, in the panel's format", () => {
   assert.deepEqual(CFA.numbers(sub('a'), 10000), { tokens: '', tools: '', time: '9s' });
   assert.deepEqual(CFA.numbers(sub('a', { tokens: 1234, progress: { toolUses: 1 } }), 10000), { tokens: '1.2k tokens', tools: '1 tool', time: '9s' });
   assert.deepEqual(CFA.numbers(sub('a', { tokens: 900 }), 10000), { tokens: '900 tokens', tools: '0 tools', time: '9s' });
@@ -84,7 +84,7 @@ function page(subs, lines, waits = () => false) {
 const shown = (e) => !e.hidden;
 const said = (row) => row.children.map((c) => (c.className === 'focus-sub-numbers' ? c.children.filter(shown).map((x) => x.children.length ? x.children.filter(shown).map((y) => y.textContent).join('') : x.textContent).join('') : c.textContent));
 
-test('the rows on the page: words and numbers, Needs input while a request waits, the time counting on, gone once ended', () => {
+test('on the page each row shows its words and numbers, adds Needs input while a request waits, keeps counting the time, and goes away once the subagent ends', () => {
   const subs = [sub('s1', { title: 'Look over the docs', tokens: 1234, progress: { step: 'Reading docs/guide.md', tool: 'Read', toolUses: 1 } }), sub('s2', { title: 'Read the tests' })];
   const lines = new Map([['r1', { ids: ['a', 'b'] }]]);
   const p = page(subs, lines, (s) => s.id === 's2');
@@ -99,7 +99,7 @@ test('the rows on the page: words and numbers, Needs input while a request waits
     assert.ok(rows[1].classList.contains('waiting'));
     assert.equal(rows[0].getAttribute('role'), null, 'no button: the row cannot be clicked');
     p.tick(75000);
-    assert.equal(said(rows[0])[1], '1.2k tokens · 1 tool · 1m 14s', 'the time counts on');
+    assert.equal(said(rows[0])[1], '1.2k tokens · 1 tool · 1m 14s', 'the time keeps going up');
     subs[1].ended = true;
     p.paint({ a: subs[0], b: subs[1] });
     assert.deepEqual(p.R.under('r1'), [rows[0]], 'the same row kept for the one still running');
@@ -154,18 +154,18 @@ test("Focus view puts a page's own rows between a run's row and its Run in backg
   let moved = 0;
   for (const node of mine) { const was = node.remove.bind(node); node.remove = () => { moved += 1; was(); }; }
   s.lines.place(s.map());
-  assert.equal(moved, 0, 'placed again where they are, they are not taken out');
+  assert.equal(moved, 0, 'rows that are already in place are left there');
   s.open.add('t1');
   s.lines.place(s.map());
   assert.deepEqual(s.order(), ['row-u', 'focus-line', 'sub-1', 'sub-2', 'focus-bg', 'row-a', 'focus-end', 'row-r'], 'open, they stay under the row');
   named = [mine[1]];
   s.lines.place(s.map());
-  assert.deepEqual(s.order(), ['row-u', 'focus-line', 'sub-2', 'focus-bg', 'row-a', 'focus-end', 'row-r'], 'one no longer named is taken out');
+  assert.deepEqual(s.order(), ['row-u', 'focus-line', 'sub-2', 'focus-bg', 'row-a', 'focus-end', 'row-r'], 'a row Focus view stops listing is removed');
   s.lines.place(new Map());
   assert.deepEqual(s.order(), ['row-u', 'row-a', 'row-r'], 'with the run gone, its rows go with it');
   const plain = stand(null);
   plain.lines.place(plain.map());
-  assert.deepEqual(plain.order(), ['row-u', 'focus-line', 'focus-bg', 'row-a', 'row-r'], 'a page that names none of its own, as Codex and OpenCode pages, is as before');
+  assert.deepEqual(plain.order(), ['row-u', 'focus-line', 'focus-bg', 'row-a', 'row-r'], 'a page with no rows of its own, such as a Codex or OpenCode page, keeps its usual order');
 });
 
 test('the page draws them on a Claude Code page only, from the agent map, before the runs\' rows are placed', () => {
@@ -175,7 +175,7 @@ test('the page draws them on a Claude Code page only, from the agent map, before
   assert.match(PAGE, /if \(!on\) \{ focusAgents\.clear\(\); return; \}/, 'none once Focus view is off');
   assert.match(PAGE, /return it && it\.kind === 'tool' \? byId\.get\(String\(\(it\.child && it\.child\.childId\) \|\| it\.toolId \|\| ''\)\) \|\| null : null;/, 'a call finds its subagent as its row does');
   assert.match(PAGE, /if \(focusAgents && view\.focus\) scheduleSide\(\);/, 'drawn again as the map changes');
-  assert.match(PAGE, /waits: \(s\) => childWaits\(String\(s\.id \|\| ''\)\)/, 'Needs input while one of its requests waits');
+  assert.match(PAGE, /waits: \(s\) => childWaits\(String\(s\.id \|\| ''\)\)/, 'a subagent waits while a request of its own is open');
   assert.ok(FILES.indexOf("['media', 'claude-focus-agents.js']") > 0 && FILES.indexOf("['media', 'claude-focus-agents.js']") < FILES.indexOf("['media', 'kit.js']"), 'loaded before kit.js and chat.js');
   assert.ok(FILES.indexOf("['media', 'claude-focus-agents.css']") > FILES.indexOf("['media', 'chat.css']"), 'its styles after chat.css');
 });
@@ -196,12 +196,12 @@ test('the styles: on a Claude Code page, set in from the run\'s row, the words c
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers'), /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
   assert.match(rule('body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers'), /line-height: 1\.4;/, 'its own line height, so that the row is 24px high as the panel\'s');
   assert.match(rule('body[data-agent="Claude Code"]:not(.focus-view) #log .focus-sub'), /display: none;/, 'not drawn with Focus view off');
-  assert.match(rule('body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before'), /border: 1\.5px solid/, 'a ring for the run\'s dot while a subagent of its runs on');
+  assert.match(rule('body[data-agent="Claude Code"] #log .focus-line.tl.state-done.has-subs::before'), /border: 1\.5px solid/, 'the run\'s dot is a ring while one of its subagents is still running');
 });
 
 test('the line down the steps passes these rows and Run in background\'s by, on a Claude Code page, drawn beside them only where it goes on', () => {
   assert.match(PAGE, /const passes = AGENT === 'Claude Code' \? \(n\) => n\.classList\.contains\('focus-sub'\) \|\| n\.classList\.contains\('focus-bg'\) : \(\) => false;/);
-  assert.match(PAGE, /if \(passed\.length\) pass\(steps\.length > 1 && steps\[steps\.length - 1\] === n\);/, 'through once a step after them goes on with the steps before them');
+  assert.match(PAGE, /if \(passed\.length\) pass\(steps\.length > 1 && steps\[steps\.length - 1\] === n\);/, 'the line runs through them when a later step continues it');
   assert.match(PAGE, /\n\s*pass\(false\);\n\s*if \(before\) next\(before, ''\);/, 'none after the last step');
 });
 

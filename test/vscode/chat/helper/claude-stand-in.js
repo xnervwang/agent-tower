@@ -24,7 +24,10 @@
  * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
- * (rename_session) a custom-title record, as Claude Code's rename writes one.
+ * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record is parented to the one this
+ * process wrote before it. With CLAUDE_STAND_IN_CHAIN=1 the first one is parented to the transcript's last record with
+ * a uuid, whatever key its JSON starts with (chainEnd()), since a resumed program continues from that record, and a
+ * message read from stdin is recorded under the uuid it came with.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -56,17 +59,26 @@
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
  * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
+ * CLAUDE_STAND_IN_CHAIN=1 also gives each transcript record that has no uuid of its own a random one (keptUuid()), as
+ * the program does, instead of one numbered from the start of the process, which the next process would reuse for its
+ * own records.
+ * CLAUDE_STAND_IN_CRON_LIST, when set, names a JSON file. While the file exists, the answer to initialize reports its
+ * contents as work_in_flight.session_cron_list, regardless of the transcript (cronListField()). Claude Code 2.1.351
+ * and later list there the session's scheduled prompts that the program picked up at startup
+ * ([{ id, schedule, recurring, prompt, next_fire_at }]). If the variable is unset or the file is missing, the answer
+ * has no work_in_flight.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
  *
  * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
  * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
- * subagent's calls so far. The message names the task a turn's task_started gave, or else a task named after the Agent
- * call.
+ * subagent's calls so far. The message gives the task from the turn's task_started, or failing that a task named after
+ * the Agent call.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -105,9 +117,9 @@ function declinedAlone(message) {
 }
 /* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
    the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
-   the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
-   that as toolDenialKind, with the user's reject decision (permissionDecision), from which Claude Code's panel reads in
-   the transcript that the call never ran. */
+   the turn gives entries of its own. With `transcript` set, it is the record the transcript keeps instead, where the
+   program writes that entry as toolDenialKind together with the user's reject decision (permissionDecision); Claude
+   Code's panel reads these to know that the call never ran. */
 function withDenialKind(m, transcript = false) {
   if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
   const id = declinedAlone(m.message);
@@ -124,10 +136,10 @@ function shortReply(text) {
   return word ? word[1] : null;
 }
 
-/* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading",
-   "Writing" or "Editing" and the file, relative to the folder it runs in when the file is inside that folder; "Running"
-   and a command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for
-   any other call, whose message then names the subagent's task instead. */
+/* The text the program's task_progress message shows for a subagent's call when it begins (2.1.352): "Reading",
+   "Writing" or "Editing" and the file (as a relative path when it lies inside the working folder); "Running" and a
+   command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any
+   other call, whose message then names the subagent's task instead. */
 function activityWords(name, input, cwd) {
   const i = input && typeof input === 'object' ? input : {};
   const at = (p) => {
@@ -146,6 +158,35 @@ function activityWords(name, input, cwd) {
 function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+}
+/* The uuid of the record in transcript `text` that a resumed program continues from: the last record with a uuid,
+   whatever key its JSON starts with. Claude Code 2.1.352 continues this way from a copy written by the engine
+   (src/engines/claude/fork.js), whose last records (a session_cron_carry attachment, a plan-mode one) start with
+   "type". Records without a uuid (a title, a summary) are skipped. Null if no record has one. */
+function chainEnd(text) {
+  const lines = String(text).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].trim()) continue;
+    let r = null;
+    try { r = JSON.parse(lines[i]); } catch (_) { continue; }
+    if (r && typeof r.uuid === 'string' && r.uuid) return r.uuid;
+  }
+  return null;
+}
+/* The uuid for the `n`th record (counted from the start of the process) that this process writes without a uuid of
+   its own. With CLAUDE_STAND_IN_CHAIN=1 it is random, as the program's are, so processes that take turns on one
+   transcript never reuse a uuid; otherwise it is built from `n`. */
+function keptUuid(n, env = process.env) {
+  return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+}
+/* The work_in_flight field for the answer to initialize when CLAUDE_STAND_IN_CRON_LIST names an existing file: the
+   file's contents as session_cron_list, next to the counts the program reports. {} otherwise. */
+function cronListField(env = process.env) {
+  const file = env.CLAUDE_STAND_IN_CRON_LIST || '';
+  if (!file) return {};
+  let list;
+  try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return {}; }
+  return { work_in_flight: { background_tasks: 0, session_crons: Array.isArray(list) ? list.length : 0, session_cron_list: list, busy: false } };
 }
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
@@ -199,9 +240,9 @@ function main() {
     process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
   };
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
-  /* Sends the program's task_progress message for call `b` of the subagent that call `parent` started, before the call
-     itself: its words (activityWords, else the task's description), its tool and the calls so far; no tokens are
-     counted. */
+  /* Sends the program's task_progress message for call `b`, made by the subagent that call `parent` started, just
+     before `b` runs: its words (activityWords, else the task's description), its tool and the calls so far; no tokens
+     are counted. */
   const progress = (parent, b) => {
     let t = tasks.get(parent);
     if (!t) { t = { taskId: `task_${parent}`, description: agentCalls.get(parent) || '', uses: 0 }; tasks.set(parent, t); }
@@ -218,10 +259,13 @@ function main() {
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
+  if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
+    try { parentUuid = chainEnd(fs.readFileSync(transcript, 'utf8')); } catch (_) { /* a new transcript */ }
+  }
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : keptUuid(++seq);
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
@@ -375,7 +419,7 @@ function main() {
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
-      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt });
+      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt, ...(process.env.CLAUDE_STAND_IN_CHAIN === '1' && m.uuid ? { uuid: m.uuid } : {}) });
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
       said(m, 'completed');
@@ -388,7 +432,7 @@ function main() {
   const defaults = (req) => {
     if (req.subtype === 'initialize') {
       return { commands: [], models: [{ value: 'default', resolvedModel: MODEL, displayName: 'Default', description: 'The stand-in model', supportsEffort: false }],
-        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid };
+        current_permission_mode: permissionMode, claude_code_version: VERSION, pid: process.pid, ...cronListField() };
     }
     if (req.subtype === 'get_settings') return { effective: {}, sources: [], applied: { model: MODEL } };
     if (req.subtype === 'set_permission_mode') { permissionMode = req.mode || permissionMode; return {}; }

@@ -8,13 +8,13 @@
  * program says of the call, where media/chat.js would otherwise write others:
  *
  * - A call declined where the program did not say why it did not run (`unrecorded`: src/engines/claude/mapper.js
- *   resultOutcome, as in a transcript an older program wrote), or whose result is just another of
- *   the program's sentences for a call that did not end on its own (its stop line among them): the panel reads its
- *   result as an error it has no word for (declinedWord). An Edit, Write or NotebookEdit row says Not
- *   applied, or Stopped where the result is the stop line or the program's correction that the change was stopped while
- *   it ran (STOP_LEADS), in the pill of a declined call, before the arrow that folds its change; an MCP call's says
- *   Failed; a question's and a plan's rows keep their own words; any other call's row says nothing,
- *   its dot that of a call that failed. A call whose decline the program recorded keeps Declined, as in the panel.
+ *   resultOutcome, as in a transcript an older program wrote), or whose result is just another of the program's
+ *   sentences for a call that did not end on its own (its stop line among them): the panel reads its result as an
+ *   unnamed error (declinedWord). An Edit, Write or NotebookEdit row says Not applied, or Stopped where the result is
+ *   the stop line or the program's correction that the change was stopped while it ran (STOP_LEADS), in the pill of a
+ *   declined call, before the arrow that folds its change; an MCP call's row says Failed; the rows of a question and of
+ *   a plan keep their own words; any other call's row shows no word, and its dot is that of a failed call. A call whose
+ *   decline the program recorded keeps Declined, as in the panel.
  * - A failed call with no answer from the user (no `outcome`) says the word the engine gives it (heldWord, the
  *   engine's `endWord`: mapper.js rowEndOf): Blocked, drawn as a call auto mode refused; Not run, Withheld, or Stopped
  *   for one cancelled with a call made beside it, in the pill of a declined call.
@@ -26,8 +26,8 @@
  *   139, Terminated · exit 143 or 144; one whose result opens on code 137 and the program's line for a stop says Stopped.
  * - A Bash command that did not fail (doneWord) says Failed, or Tests failed, where the program's account says it
  *   failed anyway (the engine's `runFailure`). A silent one shows the program's reading of its exit code (No matches
- *   found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) instead of No output, unless
- *   its command runs more than one (QuietWords).
+ *   found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) instead of No output, unless its
+ *   command line runs more than one command (QuietWords).
  *
  * The page loads it as window.ClaudeEndWords before chat.js; the tests require it.
  */

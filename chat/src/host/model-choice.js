@@ -223,6 +223,7 @@ function withModelChoice(inner, deps) {
     'memoryInfo',
     'modelSelection',
     'onGoal',
+    'openHereAnyway',
     'outputStyles',
     'parent',
     'pauseGoal',

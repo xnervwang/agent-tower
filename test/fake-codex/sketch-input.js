@@ -3,10 +3,10 @@
 // All rights reserved.
 
 'use strict';
-/* For the stand-in app-server (test/fake-codex-app-server.js FAKE_CODEX_EXTRA), for the window step lib/sketch-pages.js:
-   each turn/start's image inputs, as Codex receives a picture the page attaches ({ type: 'image', url }), written to
-   the file SKETCH_CODEX_INPUT names, one JSON line a turn ({ images: [url, …] }). It answers nothing itself, so the turn
-   goes on as the stand-in plays it. */
+/* Loaded into the stand-in app-server through FAKE_CODEX_EXTRA (test/fake-codex-app-server.js) for the window step
+   lib/sketch-pages.js. For each turn/start it appends one JSON line ({ images: [url, …] }) to the file
+   SKETCH_CODEX_INPUT names, with the url of each { type: 'image', url } input, which is how a picture the page
+   attaches reaches Codex. */
 const fs = require('fs');
 
 function handle(method, params) {

@@ -19,7 +19,7 @@
  *                        `supervises` whether its source gives it the supervisor's tools
  *   actsFor(key)         whether this place acts for supervisor `key`: takes its requests, sends its notices and keeps
  *                        its switches; in a window, whether the window shows it
- *   deliver(key, text, opts), rename(key, title, by), close(key, confirmed), resume(key, text), open(asker, folder, text, opts),
+ *   deliver(key, text), rename(key, title, by), close(key, confirmed), resume(key, text, opts), open(asker, folder, text, opts),
  *   setModel(key, args), draft(key, row, text, from), archive(asker, keys), confirm(sourceId, sessionId, kind, text, details)
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation that is working,
  *                        waiting for the user or running background work
@@ -305,8 +305,8 @@ function create(deps) {
     typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
     knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
     room: (s) => roomOf(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
-    deliver: (k, text, o) => deps.deliver(k, text, o), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
-    resume: (k, text) => deps.resume(k, text), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
+    deliver: (k, text) => deps.deliver(k, text), rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
+    resume: (k, text, o) => deps.resume(k, text, o), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
     draft: (k, row, text, from) => deps.draft(k, row, text, from), archive: archiveIdle, list, tickOpened, notice,
     sent: (s, k, at) => { if (k) lastSent.set(k, { s, at }); },
   });

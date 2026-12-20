@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * A message the window sends to a Codex conversation starts a turn, the first moment the work plan hooks would run
- * (codex-work-plan.js beforeTurn), and this file has it wait first for what that turn needs. A Codex conversation
- * opens and starts without waiting for anything of the work plan, and nothing asks about its hooks then. Before the
- * message, the window's first pass may still be under way, which after an update installs the new plugin and lists
- * its hooks (codex-work-plan.js checking()): the message waits for it, so that its turn runs the plugin installed,
- * and then the window's Codex pages ask over their message boxes to trust the hooks that need it (codex-trust-ask.js)
- * while the message goes on, Codex running a turn without the hooks it does not trust. A trust changes which hooks a
+ * A message the window sends to a Codex conversation starts a turn, which is the first point where the work plan
+ * hooks would run (codex-work-plan.js beforeTurn). This file holds the message until that turn has what it needs.
+ * Opening and starting a Codex conversation do not wait for the work plan, and nothing asks about its hooks then.
+ * When the message comes, the window's first pass may still be running; after an update that pass installs the new
+ * plugin and lists its hooks (codex-work-plan.js checking()). The message waits for the pass, so that its turn runs
+ * the installed plugin. The window's Codex pages then ask, over their message boxes, to trust the hooks that need it
+ * (codex-trust-ask.js), and the message is sent without waiting for the answer; Codex runs that turn without the
+ * hooks it does not trust. A trust changes which hooks a
  * turn runs, and a trust given once a conversation is open takes effect from its next turn, after Codex has read
  * config.toml again (codex-config-reload.js): the next message waits for that reading, for at most RELOAD_MS.
  *

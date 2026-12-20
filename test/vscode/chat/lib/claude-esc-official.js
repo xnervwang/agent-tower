@@ -179,10 +179,10 @@ async function run(t) {
     const findAll = async () => { const o = {}; for (const [k, find] of Object.entries(pages)) o[k] = await find(); return o; };
     let frames = await findAll();
     if (!check(!!frames[from], `${name}: ${from}'s page is open`, Object.keys(frames).filter((k) => !!frames[k]))) return;
-    /* The keyboard put in `from`'s box, and the key pressed only once it is there: a page opened just before (Claude
-       Code's side bar starting its session, a conversation starting in Agent Tower's) can still be built again or take
-       the keyboard back after the click, and the click then leaves it where it was. The page is found again and clicked
-       again while it is not there, three times at most. */
+    /* Click into `from`'s box and press the key only once the keyboard is there. A page that opened just before
+       (Claude Code's side bar starting its session, or a conversation starting in Agent Tower) can be rebuilt, or take
+       the keyboard back, after the click, which then has no effect. If so, find the page again and click again, up
+       to three times. */
     const missed = [];
     for (let i = 0; i < 3; i++) {
       if (frames[from]) await intoBox(t, frames[from]);

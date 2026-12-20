@@ -249,11 +249,11 @@ async function run(t) {
     check(await pressOut(wideCmd, 'Show less'), 'Show less is there to press under it', null);
     const wideBack = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && b.lines[0].cut && b.foot.join('|') === 'Show more|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
     check(!!wideBack && near(wideBack.lines[0].h, 2 * wideBack.lh) && wideBack.foot.join('|') === 'Show more|Open in editor', 'Show less: two rows again, Show more and Open in editor under them', wideBack);
-    /* 110 characters a row: the first row holds 110, those after it 108, set in by two, so 300 take three rows. The
-       focus off the button, as the panel spares a row only then. The page's sides are not the same at every width: a
-       page 400 pixels wide or less keeps no column for the jump buttons beside the log (claude-row-look.css), a wider
-       one does, so the width reckoned from this page's is set, the box read again, and the width put right by the
-       characters the row is still short of or over, up to twice. */
+    /* The first row holds 110 characters and the later rows, indented by two, hold 108, so 300 characters take three
+       rows. Take the focus off the button first, since the panel saves a row only then. The page's margins differ
+       with its width: a page 400 pixels wide or less has no column for the jump buttons beside the log
+       (claude-row-look.css). So set the width worked out from this page, read the box again, and correct the width
+       by the characters the row is still short or over, up to twice. */
     await c.f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     let widthFor = wideBack ? Math.round(110 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
     let got = await sizeTo(widthFor);

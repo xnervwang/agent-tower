@@ -379,6 +379,8 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
+  /* An OpenCode page's Review changes in that header, after claude-page-head.css, whose button it draws. */
+  ['media', 'opencode-changes.css'],
   /* The time line of a Claude Code reply's row and of a call's, after chat.css, whose rules for those lines it
      replaces there. */
   ['media', 'claude-time-line.css'],
@@ -536,6 +538,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
   ['media', 'claude-export.js'],
+  /* An OpenCode page's Export session, after claude-signs.js, whose marks its dialog draws (window.SessionExport). */
+  ['media', 'session-export.js'],
   ['media', 'claude-review-offer.js'],
   ['media', 'signin-page.js'],
   ['media', 'claude-signin.js'],
@@ -554,6 +558,8 @@ const SCRIPTS = Object.freeze([
   /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
      window.RecentAges. */
   ['media', 'recent-ages.js'],
+  /* Which rows an OpenCode page's Recent models shows, which chat.js reads as window.RecentModels. */
+  ['media', 'recent-models.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
@@ -568,6 +574,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
+  /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
+     window.PromptRecall. */
+  ['media', 'prompt-recall.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
@@ -728,12 +737,20 @@ const SCRIPTS = Object.freeze([
      other page script, so it stands before kit.js, which chat.js and the files from it to chat.js follow without a
      break. */
   ['media', 'sketch.js', 'sketch'],
+  /* What an OpenCode page asks Implement this plan? about, which chat.js reads as window.OpenCodePlan; it uses no other
+     page script, so it stands before kit.js too. */
+  ['media', 'opencode-plan.js'],
   ['media', 'enter-keys.js'],
+  /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as
+     window.KeyTimes; it uses no other page script. */
+  ['media', 'key-times.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
   ['media', 'context-usage.js'],
   ['media', 'plan-bar.js'],
+  /* An OpenCode page's Review changes, before chat.js, which makes it as window.OpenCodeChanges. */
+  ['media', 'opencode-changes.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],

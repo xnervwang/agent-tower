@@ -620,10 +620,30 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-wi
   color: var(--cc-quiet);
   pointer-events: none;
 }
-@container middle (width > 35em) {
-  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
-    --cc-send: "Enter to send";
-    --cc-send-room: 6.5em;
+/* "A page wider than 35em" is read from the box's own width, so that no size container around the log is measured
+   (chat.css #middle): an open request is as wide as the message box, 32px narrower than the page (chat.css and
+   claude-row-look.css --ask-w), and inside it are the card's 1px edges and its sides, 8px, or 12px on a page 400px wide
+   or more (above), then the box's 1px edges and its 8px and 7px sides. So the box's text is 67px or 75px narrower than
+   the page, up to a page of 1312px, where the request stops growing. The box is at the page's size. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+  container: cc-deny / inline-size;
+}
+@media (width < 400px) {
+  @container cc-deny (width > calc(35em - 67px)) {
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny,
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row::after {
+      --cc-send: "Enter to send";
+      --cc-send-room: 6.5em;
+    }
+  }
+}
+@media (min-width: 400px) {
+  @container cc-deny (width > calc(35em - 75px)) {
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny,
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row::after {
+      --cc-send: "Enter to send";
+      --cc-send-room: 6.5em;
+    }
   }
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
@@ -1312,11 +1332,11 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-models-title {
   color: var(--at-ink-read);
   font-weight: 600;
 }
-/* A plan's bar as the panel's new look writes it: when it resets and, after a dot a screen reader skips, how long until
-   then, on one line while they fit and the second part on a line of its own when not. A bar near its limit (its
+/* A plan's bar as the panel's new look writes it: when it resets, then a dot (skipped by screen readers) and how long
+   until then, on one line while they fit and the second part on a line of its own when not. A bar near its limit (its
    data-level, src/engines/claude/account.js limitsOf) is in the warning colour with its share in bold in the warning
-   ink: the bar a deeper amber and the ink the caution's in a light theme, and the ink the caution's in a dark high
-   contrast one. A bar at its limit is in the error colour, its share in bold in the error ink. */
+   ink. In a light theme the bar is a deeper amber and the text takes the caution colour, as it does in a dark high
+   contrast theme. A bar at its limit is in the error colour, its share in bold in the error ink. */
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-reset {
   display: flex;
   flex-wrap: wrap;
@@ -1357,8 +1377,8 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-bar[data-level="full"] {
   --cc-meter-bar: var(--cc-error-mark);
   --cc-meter-ink: var(--cc-error-text);
 }
-/* The usage credits row's words that say no more can be spent, as the panel's new look writes them: after a warning
-   sign in the caution's colour, in the strong ink and a step heavier, kept on one line beside the sign. */
+/* The usage credits note saying no more can be spent, as in the panel's new look: after a warning sign in the caution's
+   colour, in the strong ink and a step heavier, kept on one line beside the sign. */
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop {
   flex-wrap: nowrap;
   column-gap: 6px;
@@ -1380,9 +1400,9 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before {
     background: CanvasText;
   }
 }
-/* Loading usage data… while Claude Code's answer is awaited, as the panel's new look writes it in its dialogs: after a
-   ring open at its top, two pixels smaller than the panel's small icon, in Claude's orange (the deeper clay in a light
-   theme), turning once a second, and still where motion is reduced. */
+/* Loading usage data… while Claude Code's answer is awaited, as in the panel's dialogs: after a ring open at its top,
+   two pixels smaller than the panel's small icon, in Claude's orange (the deeper clay in a light theme), turning once a
+   second, and still where motion is reduced. */
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading {
   --cl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
   --cl-usage-ring-ink: #d97757;
@@ -1415,10 +1435,10 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
     border-top-color: Canvas !important;
   }
 }
-/* What a dialog of a Claude Code page marks as working (data-working: the words it shows while what it waits for is on
-   its way, such as Loading status… or Loading context usage…), after the same ring, as the panel's new look draws one
-   before whatever its dialogs mark so ([role=dialog] [data-working]::before). On a Claude Code page alone: the Context
-   usage dialog of an OpenCode page marks its words too and writes them as before. */
+/* What a dialog of a Claude Code page marks as working (data-working: its loading text, such as Loading status… or
+   Loading context usage…), after the same ring that the panel's new look draws before every working mark in its dialogs
+   ([role=dialog] [data-working]::before). On a Claude Code page alone: the Context usage dialog of an OpenCode page
+   also marks its loading text, but shows it as it did before. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working] {
   --cl-working-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
   --cl-working-ink: #d97757;
@@ -1469,10 +1489,10 @@ body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"]) [r
   background: transparent;
   color: var(--cc-quiet);
 }
-/* While a dialog of a Claude Code page works on a change, as the panel's new look draws it there: the button that
-   works, off until it is done, is no fainter for being off, its words in the text colour after the ring (a red button's
-   in its error label, the agent map's Stop in a quiet button's words), a dialog's button on the fill of one that cannot
-   be pressed (dashed with no fill in a high contrast theme); Context usage's Compacting… is not faded either. */
+/* While a dialog of a Claude Code page works on a change: the button doing the work is disabled until it is done but
+   not faded and keeps its words in the text colour after the ring (a red button's in its error label, the agent map's
+   Stop in the text colour of a quiet button), a dialog's button keeps the fill of a disabled button (dashed with no
+   fill in a high contrast theme); Context usage's Compacting… is not faded either. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button[data-working]:disabled {
   opacity: 1;
   color: var(--cc-primary);
@@ -1497,10 +1517,10 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cu-com
   opacity: 1;
   color: var(--cc-primary);
 }
-/* Permission rules' Add rule and Remove rule keep the width of their words at rest (data-at-rest) while they say
-   Adding… or Removing… after the ring: those words are there unseen and unread, and the words while it works, centred
-   on them, take no room of their own. While one works the row's buttons cannot be pressed and are drawn so, dashed,
-   the one that works in the text colour (Removing… in the error label). */
+/* Permission rules' Add rule and Remove rule keep the width of their resting labels (data-at-rest) while they say
+   Adding… or Removing… after the ring: the resting label stays in place, hidden from sight and from screen readers, and
+   the working label is centred over it without taking room of its own. While one works, the row's buttons are disabled
+   and drawn dashed, the working one in the text colour (Removing… in the error label). */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-buttons [data-at-rest] {
   display: grid;
   justify-items: center;
@@ -1534,9 +1554,9 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rul
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel:has(> .cl-rule-confirm) > .cl-rule-buttons[data-busy] > button:first-child {
   color: var(--ef-error-label);
 }
-/* A switch's label while the switch is saved has the ring at the end of its row, by the switch; an option being picked
-   has it in the middle of the place of its check mark, and is not faded with the options it waits on; Exclude keeps
-   4px at its sides while it works, 5px after the ring. */
+/* While a switch is saved, its label has the ring at the end of the row, next to the switch; an option being picked has
+   it centred where its check mark goes, and is not faded with the options it waits on; Exclude keeps 4px at its sides
+   while it works, 5px after the ring. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] :is(.cl-switch-label, .cl-memory-label)[data-working] {
   display: flex;
   align-items: center;
@@ -1564,11 +1584,11 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-add
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-add-row > button[data-working]::before {
   margin-inline-end: 5px;
 }
-/* A dialog that loads, as the panel's new look has it: kept at least the height it last had with nothing loading in it
-   (--cl-settled-height, kept by claude-extras.js settleDialogs), within the view, so that it does not shrink to its
-   loading words; one not settled yet (data-settled) that shows loading words is seen 0.2s after it opens, so that one
-   whose data comes sooner never shows them; a dialog's loading foot (data-foot, Loading skills…) comes in 0.2s late
-   and does not hold the dialog back. */
+/* While a dialog loads, as in the panel's new look, it is kept at least the height it last had with nothing loading in
+   it (--cl-settled-height, kept by claude-extras.js settleDialogs), within the view, so that it does not shrink to fit
+   its loading text; a dialog not settled yet (data-settled) that shows loading words appears 0.2s after it opens, so
+   that one whose data comes sooner never shows them; a loading line at a dialog's foot (data-foot, Loading skills…)
+   comes in 0.2s late and does not hold the dialog back. */
 @property --cl-while-opening {
   syntax: "<number>";
   inherits: false;

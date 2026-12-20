@@ -119,7 +119,7 @@ async function run(t) {
       if (check(!!x, `(${name}) the model button opens the popup with Ultracode's switch, on`, x || await f.evaluate(readOn, ['model', formulas(name)]))) {
         const s = x.switches;
         check(!s.Thinking, `(${name}) the model popup has no Thinking switch, like the Claude Code panel's model menu`, Object.keys(s));
-        check(!!x.want.fill && same(x.effort, x.want.fill), `(${name}) the effort slider has the panel's fill for an on switch in this theme`,
+        check(!!x.want.fill && same(x.effort, x.want.fill), `(${name}) the effort slider is filled like the panel's on switch in this theme`,
           { effort: x.effort, want: x.want.fill, button: x.want.button });
         check(s.Ultracode.ultracode && same(s.Ultracode.bg, x.want.ultracode), `(${name}) Ultracode's switch, on, is in Ultracode's colour, the theme's purple`, { got: s.Ultracode.bg, want: x.want.ultracode });
         if (name === 'dark') {

@@ -6,10 +6,13 @@
 /*
  * What the conversation host does with a Claude Code supervisor's requests (src/agent-host/host-supervisors.js), with a
  * stand-in for the host's moduleApi and its own call always confirmed:
- *   - resume: a conversation the host has open whose tab the user closed (no window attached) is opened in a window and
- *     given the message; one a window shows is refused, naming that window;
- *   - send: a message to a conversation no window shows has a window show it first; one shown goes straight in; the end
- *     of the turn it starts is told to the supervisor, counted from when the message reached the conversation;
+ *   - resume: a conversation the host has open whose tab the user closed (no window attached) is given the message with
+ *     no tab opened; with --tab a window opens its tab behind and the message goes without waiting for a page; with
+ *     --show the window opens it in front and the message goes once the page attached; one a window shows is refused,
+ *     naming that window;
+ *   - send: a message to a conversation no window shows goes to it in the host, and no window is asked to show it; one
+ *     shown goes straight in too; the end of the turn it starts is told to the supervisor, counted from when the
+ *     message reached the conversation;
  *   - open: refused while no window has the folder as its first folder, with nothing started; carried out once one has;
  *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
  *     others go to a window;
@@ -23,6 +26,8 @@ const path = require('path');
 const SUP = '5a000000-0000-4000-8000-0000000000a1';
 const M = '5a000000-0000-4000-8000-0000000000b2';
 const IDLE = '5a000000-0000-4000-8000-0000000000c3';
+/* One the host does not have open: not running, in no tab. */
+const NR = '5a000000-0000-4000-8000-0000000000d4';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
   const { createHostSupervisors } = require(path.join(root, 'src', 'agent-host', 'host-supervisors.js'));
@@ -38,7 +43,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const log = { delivered: [], actions: [], opened: [], created: [], attachedAt: [] };
   /* Host records by host key: attached is how many windows have a chat page of it open. */
   const recs = new Map([[`claude:${SUP}`, { attached: 1 }], [`claude:${M}`, { attached: 0 }], [`claude:${IDLE}`, { attached: 1 }]]);
-  const rows = new Map([SUP, M, IDLE].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
+  const rows = new Map([SUP, M, IDLE, NR].map((id) => [id, { key: id, sourceId: 'claude-code', sessionId: id, engine: 'claude', title: id === SUP ? 'Lead' : id.slice(-3),
     cwd: project, activity: 'stopped', running: true, lastUserAt: 0, lastActiveAt: 0, plan: '', open: true, shown: true, supervises: true }]));
   const api = {
     onEvent(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
@@ -63,7 +68,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {} });
   await sup.start();
   const svc = sup.service();
-  table.setManaged(SUP, [M, IDLE], { [M]: 'b2', [IDLE]: 'c3' }, { dir, title: 'Lead', now: Date.now() });
+  table.setManaged(SUP, [M, IDLE, NR], { [M]: 'b2', [IDLE]: 'c3', [NR]: 'd4' }, { dir, title: 'Lead', now: Date.now() });
   await svc.pass();
 
   /* A window's entry beside the table, as src/supervisors/window.js writes it; another live process stands for the window. */
@@ -79,18 +84,33 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try { return JSON.parse(fs.readFileSync(path.join(dir, 'relay', `${id}.result.json`), 'utf8')); } catch (_) { return null; }
   };
   const SCRIPT = 'steward-relay.py';
-  const resume = (to, text) => ask({ action: 'resume', to, text, call: { tool: SCRIPT, text, to } });
+  const resume = (to, text, how = {}) => ask(Object.assign({ action: 'resume', to, text, call: Object.assign({ tool: SCRIPT, text, to }, how) }, how));
   const send = (to, text) => ask({ action: 'send', to, text, call: { tool: 'supervise_relay', text, to, action: 'send', asked: false } });
 
   try {
     /* ── resume ── */
     windowEntry([project], [SUP, IDLE]);
     const r1 = await resume(M, 'Pick it up again.');
-    eq([r1 && r1.outcome, r1 && r1.opened, log.opened, log.delivered.map(([k]) => k), log.actions.map(([n, a]) => [n, a.sessionId])],
-      ['submitted', true, [], [`claude:${M}`], [['openHere', M]]],
-      'a conversation the host has open with no window attached, its tab closed, is resumed: a window is asked to show it and it gets the message');
-    eq(log.attachedAt, [1], 'it gets the message once the chat page the window opened has attached, so that the page can keep it while its folder is not trusted');
+    eq([r1 && r1.outcome, r1 && r1.opened, r1 && r1.shown, log.opened, log.delivered.map(([k]) => k), log.actions.map(([n, a]) => [n, a.sessionId]), log.attachedAt],
+      ['submitted', true, 'none', [], [`claude:${M}`], [], [0]],
+      'a conversation the host has open with no window attached, its tab closed, is resumed with no tab: no window is asked to open it, and it gets the message in the host');
     log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
+    const rt = await resume(M, 'And look at the logs.', { tab: true });
+    eq([rt && rt.outcome, rt && rt.shown, log.actions.map(([n, a]) => [n, a.sessionId, a.open, a.by]), log.attachedAt],
+      ['submitted', 'background', [['openHere', M, 'tab', 'Lead']], [0]],
+      'with --tab a window is asked to open its tab behind the one in front, naming the supervisor, and the message goes without waiting for a page, which a tab behind has not');
+    recs.get(`claude:${M}`).attached = 0;
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
+    const rs = await resume(M, 'Show me the logs.', { show: true });
+    eq([rs && rs.outcome, rs && rs.shown, log.actions.map(([n, a]) => [n, a.sessionId, a.open]), log.attachedAt],
+      ['submitted', 'front', [['openHere', M, 'show']], [1]],
+      'with --show the window opens it in front, and the message goes once its chat page attached, so that the page can keep it while its folder is not trusted');
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0;
+    const rn = await resume(NR, 'Clean up your scratch folder.');
+    eq([rn && rn.outcome, rn && rn.opened, rn && rn.shown, log.opened, log.actions.length, log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
+      ['submitted', true, 'none', [NR], 0, [[`claude:${NR}`, 'Clean up your scratch folder.']]],
+      'one that is not running and in no tab is started in the host and given the message there, with no window asked to open it');
+    log.delivered.length = 0; log.actions.length = 0; log.attachedAt.length = 0; log.opened.length = 0;
     const r2 = await resume(IDLE, 'Again.');
     eq([r2 && r2.outcome, r2 && r2.reason, log.delivered.length, log.actions.length],
       ['refused', 'it is already open in the VS Code window "budget - project"; a plain send reaches it there while this supervisor leads it', 0, 0],
@@ -100,9 +120,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     recs.get(`claude:${M}`).attached = 0;
     log.delivered.length = 0; log.actions.length = 0;
     const s1 = await send(M, 'Check the totals.');
-    eq([s1 && s1.outcome, log.actions.map(([n, a]) => [n, a.sessionId, a.folder]), log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
-      ['submitted', [['openHere', M, project]], [[`claude:${M}`, 'Check the totals.']]],
-      'a message to a conversation no window shows has a window whose first folder is its folder show it, then reaches it');
+    eq([s1 && s1.outcome, log.actions.map(([n, a]) => [n, a.sessionId]), log.delivered.map(([k, t]) => [k, t.split('\n').pop()]), log.attachedAt.slice(-1)],
+      ['submitted', [], [[`claude:${M}`, 'Check the totals.']], [0]],
+      'a message to a conversation no window shows reaches it in the host as it is, and no window is asked to open its tab');
     recs.get(`claude:${M}`).attached = 1;
     log.delivered.length = 0; log.actions.length = 0;
     const s2 = await send(M, 'And this.');
@@ -128,8 +148,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['refused', true, []], 'a new conversation is not started in a folder no window has as its first folder');
     windowEntry([other], [SUP]);
     const o2 = await open(other, 'Start the report.');
-    eq([o2 && o2.outcome, log.created], ['submitted', [other]], 'it is started once a window has that folder first');
-    eq(log.attachedAt.slice(-1), [1], 'and its first message is delivered after a window has shown it and its chat page has attached');
+    eq([o2 && o2.outcome, o2 && o2.shown, log.created, log.actions.filter(([n]) => n === 'openHere').length, log.attachedAt.slice(-1)], ['submitted', 'none', [other], 0, [0]],
+      'it is started once a window has that folder first, with no tab, and its first message goes to it in the host');
+    log.actions.length = 0;
+    const o3 = await ask({ action: 'open', to: other, text: 'Start the notes.', temp: false, show: true, call: { tool: SCRIPT, text: 'Start the notes.', folder: other, temp: false, show: true } });
+    eq([o3 && o3.outcome, o3 && o3.shown, log.actions.filter(([n]) => n === 'openHere').map(([, a]) => a.open), log.attachedAt.slice(-1)], ['submitted', 'front', ['show'], [1]],
+      'with --show its tab opens in front first, and its first message is delivered once its chat page has attached');
 
     /* ── archive ── */
     rows.get(M).activity = 'working';

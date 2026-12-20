@@ -38,6 +38,10 @@ function createEngine(ctx) {
     /* The messages a conversation holds back while a turn runs are kept here, not in OpenCode, so suspend() does not
        leave them to the next host (src/agent-host/host.js holdsHandover). */
     suspendDropsHeld: true,
+    /* One OpenCode program runs every conversation of a host, and a host that runs one of its own cannot take another
+       on (adopt()), so a host handing its conversations over one at a time does not hand an OpenCode one over with its
+       program while the newer host runs OpenCode (src/agent-host/host.js leavesNow()). */
+    sharedProgram: true,
     loginArgs: ['auth', 'login'],
     program: async () => {
       try { const found = await oc.detect(); return (found && found.path) || ''; } catch (_) { return ''; }

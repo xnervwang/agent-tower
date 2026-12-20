@@ -19,6 +19,10 @@
  * Seq numbers run on from 1 within an epoch. When the log passes maxBytes (32 MB) the oldest whole turns (up to a
  * turnEnd) move into the history file, so that the newest turn always stays in the log. A host that finds a folder
  * reads it with load(); a folder whose files do not agree (a seq missing, an epoch with no history) is not taken.
+ *
+ * A conversation a host relays from an earlier host that still runs it (relay.js) keeps no folder: that host writes
+ * the conversation's own, and memory() gives a writer of the same calls that keeps the open requests and the
+ * operation ids in memory only.
  */
 const fs = require('fs');
 const path = require('path');
@@ -181,6 +185,8 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
         try { writeAtomic(path.join(folder, 'ops.json'), JSON.stringify({ ops: kept })); } catch (e) { log(`writing the messages of ${key}: ${e.message}`); }
       },
       hasOp: (op) => kept.includes(String(op)),
+      /* The operation ids noted, oldest first. */
+      ops: () => kept.slice(),
       /* The open requests and running background commands, as events. */
       pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
       close() { closed = true; if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closed */ } fd = null; } },
@@ -256,6 +262,25 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       let bytes = 0;
       try { bytes = fs.statSync(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`)).size; } catch (_) { bytes = 0; }
       return { meta: m, base, start, events: kept, ops, writer: () => writer(m.key, m, { bytes, pending, ops }) };
+    },
+
+    /* A writer that writes nothing to disk, for a conversation relayed from an earlier host (relay.js). */
+    memory({ engine, epoch, base = [] }) {
+      const state = { open: new Map(), background: new Map() };
+      for (const ev of base) foldPending(state, ev, engine);
+      const kept = [];
+      let closed = false;
+      return {
+        get epoch() { return epoch; },
+        get bytes() { return 0; },
+        append(seq, ev) { if (!closed) foldPending(state, ev, engine); },
+        noteOp(op) { if (closed || !op) return; kept.push(String(op)); while (kept.length > OPS_KEPT) kept.shift(); },
+        hasOp: (op) => kept.includes(String(op)),
+        ops: () => kept.slice(),
+        pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
+        close() { closed = true; },
+        remove() { closed = true; },
+      };
     },
 
     /* The folders kept, by name. */

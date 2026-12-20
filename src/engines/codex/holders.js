@@ -296,9 +296,9 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
  *   ''                  anything else, such as Codex's terminal interface
  * Without `hosts` (no engine folder) an app-server of another live extension host is 'agentTower'.
  *
- * An app-server a conversation host left running for the next one (src/engines/codex/index.js suspend()) keeps
- * HOST_ENV of the host that started it, which is gone: it is the app-server of the host whose record names it among its
- * `servers`, the one that took it on, while that host runs.
+ * An app-server that a conversation host left running for the next one (src/engines/codex/index.js suspend()) still
+ * carries the HOST_ENV of the host that started it, which has exited. It counts as the app-server of the host that took
+ * it over (takerOf) while that host runs.
  */
 function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', threadId = '', now = Date.now() } = {}) {
   const own = argvOf(pid, { proc, readFile });
@@ -323,8 +323,8 @@ function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid =
   return underHost(pid, { proc, readFile }) ? 'panel' : '';
 }
 
-/* The record of the running host that took app-server `pid` on from the host that started it: one whose `servers`
-   name it, its extension host running since it wrote the record; null for none. */
+/* The host record whose `servers` list app-server `pid`, from a host whose extension host has run since it wrote the
+   record; null for none. */
 function takerOf(pid, { proc = '/proc', readFile = fs.readFileSync, hosts = '' } = {}) {
   if (!hosts) return null;
   for (const rec of readHostRecords(hosts)) {

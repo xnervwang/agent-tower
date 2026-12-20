@@ -26,6 +26,13 @@
  * It names the process id of that window in `to` when the asker picked one; a window that shows the conversation takes
  * it too. One left for a window that is still starting (leaveShow) carries `until`, the time it may be taken by, and
  * nobody waits for it.
+ *
+ * A request of kind 'tell' (tellElsewhere) is for the window the user is in: only a window that has the system's focus
+ * takes it, and tells the user what the request says (a tab opened in the background for a supervisor, src/views.js
+ * afterOpen). It is withdrawn after tellMs, and the asker tells the user itself.
+ *
+ * The fields of an 'answer' request carry `open` and `by` for a supervisor's resume (src/views.js resumeConversation),
+ * which the window that takes it passes to prepare().
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -35,7 +42,7 @@ const { writeAtomic, sharedHome } = require('./files');
 const OPEN_DIR = 'open';
 const FORMAT = 1;
 const KINDED = 2;
-const KINDS = ['answer', 'close', 'model', 'show'];
+const KINDS = ['answer', 'close', 'model', 'show', 'tell'];
 /* How long an asking window waits for another to take its request. */
 const WAIT_MS = 5000;
 const READY_MS = 120000;
@@ -52,6 +59,8 @@ const SHOW_MS = 15000;
 /* How long a window that is still starting has to take a show request left for it: time for VS Code to open a new
    window, start the extensions in it and build its session list. */
 const LATER_MS = 180000;
+/* How long a tell request waits for the window with the focus: the windows look at the folder every second. */
+const TELL_MS = 2500;
 /* Files older than this are deleted. */
 const KEEP_MS = 600000;
 const NAME = /^[0-9a-z]+-[0-9a-f]{8}$/;
@@ -78,7 +87,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
   canShow = () => false, show = async () => false, showMs = SHOW_MS, laterMs = LATER_MS,
   prepare = async () => ({ ready: false, reason: 'this window cannot open conversations for answers' }), readyMs = READY_MS,
   canClose = () => false, close = async () => ({ outcome: 'failed', reason: 'this window cannot close conversations' }), closeMs = CLOSE_MS,
-  canModel = () => false, model = async () => ({ outcome: 'failed', reason: 'this window cannot change models' }), modelMs = MODEL_MS }) {
+  canModel = () => false, model = async () => ({ outcome: 'failed', reason: 'this window cannot change models' }), modelMs = MODEL_MS,
+  focused = () => false, tell = () => {}, tellMs = TELL_MS }) {
   let closed = false;
   const fresh = () => `${now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
 
@@ -144,7 +154,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
    * they read as `ready` and false.
    */
   function prepareElsewhere(target) {
-    return ask('answer', { sourceId: target.sourceId, sessionId: target.sessionId, title: String(target.title || ''), cwd: String(target.cwd || '') },
+    const how = ['none', 'tab', 'show'].includes(target.open) ? { open: target.open, by: String(target.by || '').slice(0, 200) } : {};
+    return ask('answer', Object.assign({ sourceId: target.sourceId, sessionId: target.sessionId, title: String(target.title || ''), cwd: String(target.cwd || '') }, how),
       readyMs + READY_SLACK_MS,
       (d) => ({ taken: true, ready: d.ready === true, reason: reasonIn(d), opened: typeof d.opened === 'boolean' ? d.opened : d.ready === true, shown: d.shown === true }),
       (gone) => ({ taken: true, ready: false, opened: false, shown: false, reason: gone ? 'this window closed before the window that took the request answered'
@@ -168,6 +179,25 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
         effort: text(d.effort), label: text(d.label), from: d.from && typeof d.from === 'object' ? { model: text(d.from.model), effort: text(d.from.effort) } : { model: '', effort: '' } }),
       (gone) => ({ taken: true, outcome: 'failed', reason: gone ? 'this window closed before the window that took the request answered'
         : `the window that took it did not answer within ${Math.round(modelMs / 1000)} seconds; the model may have changed` }));
+  }
+
+  /* Asks the window with the focus to tell the user `target` ({ sourceId, sessionId, title, by, where, pid }). Resolves
+     { taken: true } once a window took it, or { taken: false } after tellMs with the request withdrawn. */
+  async function tellElsewhere(target) {
+    const id = fresh();
+    const file = (ext) => path.join(dir, id + ext);
+    const text = (v) => String(v || '').slice(0, 200);
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeAtomic(file('.json'), JSON.stringify({ format: KINDED, kind: 'tell', at: now(), from: windowId, sourceId: target.sourceId, sessionId: target.sessionId,
+        title: text(target.title), by: text(target.by), where: text(target.where), pid: Number.isInteger(target.pid) ? target.pid : pid }) + '\n', 0o600);
+    } catch (e) { log('open: writing the request: ' + ((e && e.message) || e)); return { taken: false }; }
+    const end = now() + tellMs;
+    while (!closed && now() < end) {
+      if (!fs.existsSync(file('.json'))) return { taken: true };
+      await sleep(every);
+    }
+    try { fs.renameSync(file('.json'), file('.gone')); return { taken: false }; } catch (_) { return { taken: true }; }
   }
 
   const showFields = (target, extra) => Object.assign({ sourceId: target.sourceId, sessionId: target.sessionId,
@@ -203,7 +233,8 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     Promise.resolve().then(run).then(done, (e) => done(failed(String((e && e.message) || e).slice(0, 200))));
   }
   const prepareTaken = (id, r) => carry(id, async () => {
-    const p = await prepare(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') });
+    const how = ['none', 'tab', 'show'].includes(r.open) ? { open: r.open, by: String(r.by || '') } : undefined;
+    const p = await prepare(r.sourceId, r.sessionId, { title: String(r.title || ''), cwd: String(r.cwd || '') }, how);
     const ready = !!p && p.ready === true;
     return { ready, reason: p && typeof p.reason === 'string' ? p.reason : '', opened: p && typeof p.opened === 'boolean' ? p.opened : ready, shown: !!p && p.shown === true };
   }, (reason) => ({ ready: false, reason, opened: false, shown: false }));
@@ -251,18 +282,25 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
       if (!r || (r.format !== FORMAT && !kind) || r.from === windowId || typeof r.sourceId !== 'string' || typeof r.sessionId !== 'string') continue;
       /* A show request left for a window that is still starting can be taken until its `until`, and no later than
          laterMs after it was left. */
-      const until = kind === 'show' && Number.isFinite(r.until) ? Math.min(r.until, r.at + laterMs) : r.at + waitMs;
+      const until = kind === 'show' && Number.isFinite(r.until) ? Math.min(r.until, r.at + laterMs) : kind === 'tell' ? r.at + tellMs : r.at + waitMs;
       if (now() > until) continue;
       let mine = false;
       try {
         mine = (kind === 'answer' ? canPrepare(r.sourceId, r.sessionId) : kind === 'close' ? canClose(r.sourceId, r.sessionId)
           : kind === 'model' ? canModel(r.sourceId, r.sessionId)
+            : kind === 'tell' ? focused()
             : kind === 'show' ? here(r.sourceId, r.sessionId) === true || ((!Number.isInteger(r.to) || r.to === pid) && canShow(r.sourceId, r.sessionId) === true)
               : here(r.sourceId, r.sessionId)) === true;
       } catch (_) { mine = false; }
       if (!mine) continue;
       try { fs.renameSync(full, path.join(dir, id + '.taken')); } catch (_) { continue; }
       if (kind === 'show') { showTaken(id, r); taken++; continue; }
+      if (kind === 'tell') {
+        try { tell({ sourceId: r.sourceId, sessionId: r.sessionId, title: String(r.title || ''), by: String(r.by || ''), where: String(r.where || ''), pid: Number(r.pid) || 0 }); }
+        catch (e) { log('open: telling the user: ' + ((e && e.message) || e)); }
+        taken++;
+        continue;
+      }
       if (kind === 'answer') { prepareTaken(id, r); taken++; continue; }
       if (kind === 'close') { closeTaken(id, r); taken++; continue; }
       if (kind === 'model') { modelTaken(id, r); taken++; continue; }
@@ -275,7 +313,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     return taken;
   }
 
-  return { open, prepareElsewhere, closeElsewhere, modelElsewhere, showElsewhere, leaveShow, take, dispose() { closed = true; } };
+  return { open, prepareElsewhere, closeElsewhere, modelElsewhere, showElsewhere, leaveShow, tellElsewhere, take, dispose() { closed = true; } };
 }
 
 /*
@@ -323,4 +361,4 @@ function bringToFront(vscode, log = () => {}, platform = process.platform, stora
   return true;
 }
 
-module.exports = { createWindowOpen, bringToFront, userDataDirOf, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, MODEL_MS, SHOW_MS, LATER_MS, FORMAT, KINDED };
+module.exports = { createWindowOpen, bringToFront, userDataDirOf, OPEN_DIR, WAIT_MS, KEEP_MS, READY_MS, CLOSE_MS, MODEL_MS, SHOW_MS, LATER_MS, TELL_MS, FORMAT, KINDED };

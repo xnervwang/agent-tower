@@ -9,21 +9,22 @@
  * Codex lets one process hold a conversation's writer lock (src/engines/codex/holders.js), so at any moment one side
  * drives the conversation and the other only shows it. A model stand-in on this machine answers at once, after SLOW_MS
  * for a message marked [slow], with an update_plan call for one marked [checklist] and with a proposed plan for one
- * marked [proposed]; it notes every request with the part of the step it came in.
+ * marked [proposed]; it records each request with the part of the step during which it arrived.
  *
- *   Codex's page holds it   a VS Code of its own with only that extension starts the conversation (A1). This window
- *                           opens it in a tab, which shows its history with the banner in place of the message box,
- *                           sends nothing, and refuses Set Goal saying where it is open. Codex's page then runs a slow
- *                           turn (A2), during which the tab's Stop and Esc stop nothing there, and a turn that updates
- *                           its plan (A3); the tab shows each once it ends.
+ *   Codex's page holds it   a separate VS Code with only that extension installed starts the conversation (A1). This
+ *                           window opens it in a tab, which shows its history with the banner in place of the message
+ *                           box, sends nothing, and refuses Set Goal with a message saying where it is open. Codex's
+ *                           page then runs a slow turn (A2), during which pressing Stop or Esc in the tab does not
+ *                           stop it, and a turn that updates its plan (A3); the tab shows each once it ends.
  *   Codex's page lets go    its tab closes (its window too, when Codex keeps the lock with no tab): the tab here opens
- *                           the conversation by itself, with A1 to A3, and sends T1 with all of them before it.
- *   Agent Tower holds it    Codex's page opens it and tries to send; nothing of it reaches the model. A slow turn here
- *                           (T2) runs to its end while Codex's page presses Stop; Stop here ends the next one (T3), and
- *                           T4 goes after it. Set, Pause, Resume and Clear Goal each change the goal here; plan mode
- *                           gives a proposed plan (T5); a paused goal is left.
- *   Agent Tower lets go     its tab closes; Codex's page takes the conversation and sends O2 with all before it; Resume
- *                           and Clear Goal here are refused saying where it is open.
+ *                           the conversation by itself, with A1 to A3, and sends T1, which carries all three.
+ *   Agent Tower holds it    Codex's page opens it and tries to send a message, which never reaches the model. A slow
+ *                           turn here (T2) runs to its end while Codex's page presses Stop; Stop here ends the next one
+ *                           (T3), and T4 goes after it. Set, Pause, Resume and Clear Goal each change the goal here;
+ *                           plan mode gives a proposed plan (T5); a goal is then set and left paused.
+ *   Agent Tower lets go     its tab closes; Codex's page takes the conversation and sends O2, which carries every
+ *                           earlier message; Resume and Clear Goal here are refused with a message saying where it
+ *                           is open.
  *   read back               every line of the rollout is JSON, `codex exec resume` sends the model every message in
  *                           order, and the conversation opened again here shows them all.
  *
@@ -42,9 +43,9 @@ const H = require(path.join(ROOT, 'src', 'engines', 'codex', 'holders.js'));
 const SLOW_MS = 20000;
 /* How long a goal's turn takes, so that a pause comes before the next one starts. */
 const GOAL_MS = 6000;
-/* How long after a turn ends elsewhere a tab showing the conversation may take to show it. */
+/* How long a tab showing the conversation may take to show a turn that ended elsewhere. */
 const SHOWN_MS = 30000;
-/* How long Codex keeps a conversation's lock after it lets the conversation go, and some more. */
+/* How long Codex keeps a conversation's lock after it lets the conversation go, plus a margin. */
 const LET_GO_MS = 100000;
 const CHANNEL = 'Codex dual check';
 const M = Object.freeze({
@@ -65,7 +66,8 @@ const M = Object.freeze({
 const GOAL = 'Dual check goal: keep the notes tidy';
 const PLAN_STEPS = ['Read the notes', 'Write the summary'];
 const PROPOSED = 'Dual check plan';
-/* Codex's own page's notice for a conversation another program has open (chat/src/host/chat-editor.js CODEX_HELD). */
+/* The notice Codex's own page shows for a conversation another program has open (chat/src/host/chat-editor.js
+   CODEX_HELD). */
 const HELD_TEXT = /This is open in another app/;
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 
@@ -74,7 +76,7 @@ const textsOf = (m) => (Array.isArray(m && m.content) ? m.content : []).filter((
 
 /* The model stand-in. Each request is noted with its last user message, the part of the step it came in (`part()`),
    its prompt_cache_key (the conversation's id), whether a tool's output follows that message (the request after a
-   call), the step's own messages it carries in order, and the names of the tools it offers. */
+   call), the step's messages it carries, in order, and the names of the tools it offers. */
 function startModel(part) {
   const seen = [];
   const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
@@ -200,7 +202,7 @@ function rolloutOf(home, id) {
   return walk(path.join(home, 'sessions'), 0);
 }
 
-/* Every line of rollout `file` parsed, and the step's own messages of the user's it records, in order. */
+/* Every line of rollout `file`, parsed, and the user messages of this step that it records, in order. */
 function readRollout(file) {
   const out = { file, lines: 0, bad: [], users: [] };
   let text = '';
@@ -245,7 +247,8 @@ async function run(t) {
   const model = await startModel(() => part);
   fs.writeFileSync(path.join(home, 'config.toml'), configOf(model.url));
   const lockList = fs.existsSync('/proc/locks');
-  /* The requests that start a turn with `text` (not the one after a tool's output), in part `p` when given, after `after`. */
+  /* The requests that start a turn with `text` (not the follow-up after a tool's output), sent at or after `after`,
+     and in part `p` if one is given. */
   const asked = (text, p = '', after = 0) => model.seen.filter((x) => x.user === text && !x.fnOut && (!p || x.part === p) && x.at >= after);
   const result = { lockList, platform: process.platform, phases: {}, locks: [] };
   const save = () => fs.writeFileSync(path.join(dir, 'summary.json'), JSON.stringify({ ...result, requests: model.seen }, null, 2));
@@ -344,9 +347,9 @@ async function run(t) {
     }
     if (!check(!!id && asked(M.A1).length === 1, 'cx-dual-open-official: Codex\'s own page sends its first message once, and the model names the conversation', result.phases.started)) return;
 
-    // 2. This window opens it in a tab: its history, and the banner in place of the message box.
+    // 2. This window opens it in a tab, which shows its history and the banner in place of the message box.
     const program0 = codexIn(path.join(root, 'exts-cx-dual-open-official'));
-    if (!check(!!program0, 'cx-dual-open-official: the codex of Codex\'s extension is there for Agent Tower\'s channel', program0)) return;
+    if (!check(!!program0, 'cx-dual-open-official: the codex program from Codex\'s extension is available to Agent Tower\'s channel', program0)) return;
     const program = t.codexGuard ? t.codexGuard.program(program0, { codexHome: home, cwd: t.folder }) : program0;
     const guardEnv = t.codexGuard ? t.codexGuard.env() : {};
     const background = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("runInBackground");');
@@ -363,8 +366,8 @@ async function run(t) {
       result.phases.held);
     if (held) {
       await shot('cx-dual-open-official-01-held', { features: ['cx-dual-open-official'],
-        expect: 'Agent Tower\'s Codex page in a chat tab for a conversation Codex\'s own page has open: the first message and its reply, and in place of the message box a notice with a lock that says it is open in another app and to close it there, with Retry.' });
-      /* Typing into the tab: its box is out of use, and nothing goes to the model. */
+        expect: 'Agent Tower\'s Codex page in a chat tab for a conversation Codex\'s own page has open: the first message and its reply, and in place of the message box a notice with a lock icon and a Retry button, saying it is open in another app and to close it there.' });
+      /* Typing into the tab: its message box takes no input, and nothing goes to the model. */
       await held.f.click('#input', { timeout: 3000 }).catch(() => {});
       await held.f.type('#input', M.HELD, { timeout: 3000 }).catch(() => {});
       await held.f.press('#input', 'Enter', { timeout: 3000 }).catch(() => {});
@@ -374,7 +377,7 @@ async function run(t) {
       check(asked(M.HELD).length === 0 && !!after && !has(after.users, M.HELD) && !has(after.queued, M.HELD),
         'cx-dual-open-official: words typed into that tab neither reach the model nor show as sent', result.phases.heldTyped);
     }
-    /* Set Goal here is refused, saying where the conversation is open. */
+    /* Set Goal here is refused with a message that says where the conversation is open. */
     const toldBefore = (await told()).length;
     const set1 = await goalCmd('setGoal', GOAL);
     await sleep(1500);
@@ -384,7 +387,8 @@ async function run(t) {
       `cx-dual-open-official: Set Goal on the conversation Codex's page has is refused, in words that say ${lockList ? 'it is open in Codex\'s panel in another window' : 'another Codex process has it'} and to change it there`,
       result.phases.heldGoal);
 
-    // 3. A slow turn on Codex's page: the tab's Stop and Esc stop nothing there, and the tab shows the turn once it ends.
+    // 3. A slow turn on Codex's page: pressing Stop or Esc in the tab does not stop it, and the tab shows the turn once
+    // it ends.
     part = 'official';
     const a2Typed = await offType(M.A2).catch(() => false);
     const a2 = a2Typed && await until(() => asked(M.A2, 'official')[0] || null, 30000);
@@ -401,7 +405,7 @@ async function run(t) {
     result.phases.officialSlow = { typed: a2Typed, asked: !!a2, during, ended: !!a2Done, shownAfter: shown2 ? Math.round((Date.now() - a2End) / 100) / 10 : null,
       page: shown2 ? shown2.r : await towerNow(), lock: lockNow('Codex\'s page ran A2') };
     await offKeep('02-official-a2');
-    check(!!a2 && !!a2Done && asked(M.A2).length === 1, 'cx-dual-open-official: a slow turn on Codex\'s page runs to its end while the tab here presses Esc and Stop', result.phases.officialSlow);
+    check(!!a2 && !!a2Done && asked(M.A2).length === 1, 'cx-dual-open-official: a slow turn on Codex\'s page runs to its end while Esc and Stop are pressed in the tab here', result.phases.officialSlow);
     check(!!shown2, `cx-dual-open-official: within ${SHOWN_MS / 1000} s of that turn's end the tab here shows its message and reply, and no longer shows a turn running`, result.phases.officialSlow);
 
     // 4. A turn on Codex's page that updates its plan.
@@ -411,7 +415,7 @@ async function run(t) {
     const shown3 = a3 && await frameOf((r) => has(r.users, M.A3) && PLAN_STEPS.every((s) => r.log.includes(s)) && r.status !== 'working', SHOWN_MS);
     result.phases.officialPlan = { typed: a3Typed, called: !!a3, shownAfter: shown3 ? Math.round((Date.now() - a3End) / 100) / 10 : null, page: shown3 ? shown3.r : await towerNow() };
     await offKeep('03-official-a3');
-    check(!!a3 && !!shown3, `cx-dual-open-official: a plan Codex's page's turn updates shows in the tab here within ${SHOWN_MS / 1000} s of that turn`, result.phases.officialPlan);
+    check(!!a3 && !!shown3, `cx-dual-open-official: when a turn on Codex's page updates its plan, the plan shows in the tab here within ${SHOWN_MS / 1000} s of that turn`, result.phases.officialPlan);
 
     // 5. Codex's page lets go: the tab here opens the conversation by itself.
     const heldBy = lockNow('Codex\'s page has it, before it closes its tab');
@@ -444,7 +448,7 @@ async function run(t) {
       if (!await frameOf((r) => !r.held && !r.inert, 60000)) { check(false, 'cx-dual-open-official: Retry opens the conversation here once Codex\'s page let go'); return; }
     }
 
-    // 6. This window holds it: T1 carries what Codex's page sent.
+    // 6. This window holds the conversation, and T1 carries the messages Codex's page sent.
     let f = (await frameOf((r) => !r.held, 10000)).f;
     const order = (r) => [M.A1, M.A2, M.A3].every((x) => has(r.users, x));
     const before = await towerNow();
@@ -457,7 +461,8 @@ async function run(t) {
     check(!!t1 && asked(M.T1).length === 1 && [M.A1, M.A2, M.A3, M.T1].every((x, i, a) => t1.users.indexOf(x) >= 0 && (i === 0 || t1.users.indexOf(x) > t1.users.indexOf(a[i - 1]))) && !!t1Shown,
       'cx-dual-open-official: the first message sent here goes once, with every message Codex\'s page sent before it in order, and its reply shows', result.phases.takeOver);
 
-    // 7. Codex's page opens the conversation this window has and tries to send: nothing of it reaches the model.
+    // 7. Codex's page opens the conversation this window holds and tries to send a message, which never reaches the
+    // model.
     part = 'official-refused';
     if (!v) await offOpen('cx-dual-open-official-2');
     await offRoute(`/local/${id}`);
@@ -495,16 +500,17 @@ async function run(t) {
     await f.evaluate(() => { const b = document.getElementById('stop'); if (b) b.click(); }).catch(() => {});
     const stopped = t3 && await frameOf((r) => r.status !== 'working' && !r.stopShown, 15000);
     result.phases.towerStop = { asked: !!t3, stoppedAfter: stopped ? Math.round((Date.now() - stopAt) / 100) / 10 : null, page: stopped ? stopped.r : await towerNow() };
-    check(!!t3 && !!stopped, 'cx-dual-open-official: Stop here ends a turn that runs here within 15 s, and the page shows no turn running', result.phases.towerStop);
+    check(!!t3 && !!stopped, 'cx-dual-open-official: Stop here ends the turn running here within 15 s, and the page no longer shows a turn running', result.phases.towerStop);
     await sleep(2000);
     f = (await frameOf(() => true, 10000)).f;
     await sendHere(f, M.T4);
     const t4 = await until(() => asked(M.T4, 'tower')[0] || null, 30000);
     const t4Shown = t4 && await frameOf((r) => has(r.replies, `Done: ${M.T4}`) && r.status !== 'working', 30000);
     result.phases.afterStop = { asked: asked(M.T4).length, page: t4Shown ? t4Shown.r : await towerNow() };
-    check(asked(M.T4).length === 1 && !!t4Shown, 'cx-dual-open-official: the message sent after the stop goes once, and its reply shows', result.phases.afterStop);
+    check(asked(M.T4).length === 1 && !!t4Shown, 'cx-dual-open-official: the message sent after the stop reaches the model once, and its reply shows', result.phases.afterStop);
 
-    // 9. Goals here: Set, Pause, Resume and Clear each change it; then plan mode's proposed plan; a paused goal is left.
+    // 9. Set, Pause, Resume and Clear Goal each change the goal here; then plan mode proposes a plan, and a goal is set
+    // and left paused.
     const goalSteps = [];
     const goalStep = async (cmd, extra, want) => {
       const k = (await told()).length;
@@ -532,7 +538,7 @@ async function run(t) {
     const t5 = await until(() => asked(M.T5, 'tower')[0] || null, 30000);
     const t5Shown = t5 && await frameOf((r) => r.log.includes(PROPOSED) && r.status !== 'working', 30000);
     result.phases.proposed = { asked: asked(M.T5).length, page: t5Shown ? t5Shown.r : await towerNow() };
-    check(asked(M.T5).length === 1 && !!t5Shown, 'cx-dual-open-official: in plan mode the plan the model proposes shows here', result.phases.proposed);
+    check(asked(M.T5).length === 1 && !!t5Shown, 'cx-dual-open-official: in plan mode, the plan the model proposes is shown here', result.phases.proposed);
     if (t5Shown) await shot('cx-dual-open-official-02-tower', { features: ['cx-dual-open-official'],
       expect: 'Agent Tower\'s Codex page in a chat tab, holding the conversation Codex\'s own page also has open: the messages sent there and here, a plan update with two steps, a turn stopped, and a plan proposed in plan mode.' });
     await f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'collaborationMode', value: 'default' })).catch(() => {});
@@ -590,7 +596,7 @@ async function run(t) {
     await openTab();
     const again = await frameOf((r) => !r.held && inOrder(r.users), 60000);
     result.phases.reopened = { page: again ? again.r : await towerNow() };
-    check(!!again, 'cx-dual-open-official: the conversation opened again here shows every message of both sides in order', result.phases.reopened);
+    check(!!again, 'cx-dual-open-official: the conversation, opened here again, shows every message from both sides in order', result.phases.reopened);
   } catch (e) {
     check(false, 'cx-dual-open-official: the step runs without an error', (e && e.stack) || String(e));
   } finally {
