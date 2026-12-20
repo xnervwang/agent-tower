@@ -13,8 +13,8 @@
  *   - a message that waits while Claude Code's panel has the conversation open is named by the queue, which the whole
  *     history ends with too; taken back, it is not written once the panel lets the conversation go;
  *   - a program that starts on a transcript whose session scheduled prompts with CronCreate has those still due on its
- *     pending list, to be delivered: a one-shot one due later and a recurring one, not one CronDelete cancelled nor a
- *     one-shot one whose time has passed;
+ *     pending list, to be delivered: a one-shot prompt due later and a recurring prompt, not one CronDelete cancelled
+ *     nor a one-shot one whose time has passed;
  *   - a stale program stopped for the next one keeps its CronCreate prompts pending, not its wake-up, which the program
  *     that resumes the session does not deliver.
  * The programs are stand-ins in this process; ids and words are made up.
@@ -230,7 +230,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (k) { t.answer(k, 'Answered.'); await settled(sent); }
   }
 
-  // 4. A stale program stopped for the next one: its CronCreate prompt stays pending, its wake-up does not.
+  // 4. A stale program stopped for the next one.
   {
     const t = setup('wake');
     const k = await schedule(t);

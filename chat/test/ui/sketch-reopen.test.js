@@ -64,7 +64,7 @@ test('Undo and Redo restore both the colour and the width of the picked object, 
   e.setTool('pen');
   e.setWidth(40);
   e.undo();
-  assert.equal(e.getSnapshot().drawingWidthPx, 40, 'with another tool than select the style is left as it is');
+  assert.equal(e.getSnapshot().drawingWidthPx, 40, 'with any tool but select, the style stays as it is');
 });
 
 test('Undo while a line is being drawn cancels that line and undoes nothing else; Redo cancels it and then redoes, as in Codex', () => {

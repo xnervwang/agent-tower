@@ -38,7 +38,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const base = tmp(name);
     const d = dirs(base);
     const fake = createFakeEngine();
-    /* The conversations whose abort() the host called: an engine without suspend() is aborted as the host closes. */
+    /* The conversations whose abort() the host called. */
     const aborts = [];
     const watch = (conv) => {
       const ab = conv.abort;

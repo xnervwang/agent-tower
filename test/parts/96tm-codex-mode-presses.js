@@ -7,7 +7,7 @@
  * Approval modes picked for a Codex conversation faster than Codex answers, as quick Shift+Tab presses on its page pick
  * them, against the stand-in app-server with test/fake-codex/modes.js: every pick goes to Codex, even one back to the
  * mode the conversation still has; the conversation ends in the last mode picked; and the options it reports meanwhile
- * name that mode, so the answer to an earlier pick does not bring an earlier mode back on the page.
+ * name that mode, so an answer to an earlier pick does not show an earlier mode on the page again.
  */
 const fs = require('fs');
 const path = require('path');

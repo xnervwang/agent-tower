@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A conversation host killed in the middle of a turn, as a crash ends it, in the two cases the window cannot count on
- * the next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module on
- * test/fake-opencode.js through runners, and one window through remote.js, each case with its own set of folders:
+ * A conversation host killed in the middle of a turn, as a crash would end it, in the two cases the window cannot count
+ * on the next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module
+ * on test/fake-opencode.js through runners, and one window through remote.js, each case with its own set of folders:
  *
  *   - no host starts for a while (the window's start() starts none): when the window sends a message whose turn
  *     waits on a permission request, the send settles as sent, since its conversation took it, and does not wait for a
@@ -14,7 +14,7 @@
  *     window starts the next one by itself when it connects again; the window, reading the conversation as a page does
  *     when it is looked at again, has the request open with its id; allowing it ends the turn, and OpenCode had the
  *     prompt once and the answer once, from the same program;
- *   - its program dies with it (killed too): the next host, started by the window, gives it the conversation with
+ *   - its program dies with it: the next host, started by the window, gives it the conversation with
  *     nothing left waiting on the request that died with the program, and the conversation answers its next message;
  *     the prompt of the turn that was cut off is not given to the next program.
  *
@@ -75,7 +75,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     s.end = async () => {
       s.starting = false;
       await s.w.dispose();
-      /* A host that was still starting when asked to stop is asked again once it answers. */
+      /* A host asked to stop while still starting is asked again once it answers. */
       await until(async () => { await remote.askHost('stop', { d: rd }).catch(() => null); return s.started.every((pid) => !alive(pid)); }, 20000, 500);
       const mine = s.agents();
       for (const pid of mine) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }

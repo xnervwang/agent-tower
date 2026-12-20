@@ -123,7 +123,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       conv.endHeld();
       await until(() => k.counts.queuedStarted === 1, 3000);
       await wait(150);
-      eq([s.h1.exited || false, k.counts.suspended], [false, 0], 'the program takes the message for the next turn but has not yet said so: the host still waits');
+      eq([s.h1.exited || false, k.counts.suspended], [false, 0], 'the program has taken the message for the next turn but not yet reported it: the host still waits');
       conv.giveTaken();
       await until(() => s.h1.exited, 3000);
       eq([s.h1.exited === true, k.counts.suspended], [true, 1], 'once the program took it, the host hands over and suspends its engine');
@@ -154,8 +154,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* ── An older host in the gap before a queued message's turn ── */
   const asks = (k) => k.logs.filter((l) => /asks the host to hand over/.test(l)).length;
-  /* A turn held in older host h1 of build b1, a window w2 of a newer build watching it with `looks`, and message
-     `words` queued behind the turn from w2's page (`own`) or from w1's. */
+  /* A turn held in older host h1 of build b1, a window w2 of a newer build that watches it with the timings in `looks`,
+     and message `words` queued behind the turn from w2's page (`own`) or from w1's. */
   async function olderHostQueue(k, words, own, looks) {
     const h1 = k.makeHost('b1', OLD);
     await h1.listen();

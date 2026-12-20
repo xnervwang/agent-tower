@@ -25,7 +25,7 @@ const ROWS = [
 ];
 const ask = (rows, how = {}) => P.implementTarget([YOURS, ...rows], { idle: true, mode: 'plan', ...how });
 
-test('the turn after your last message, run in plan mode and ended as it should, is asked about by its last words\' message', () => {
+test('Implement is asked about for the turn after your last message, if it ran in plan mode and ended normally, by the message of its last words', () => {
   assert.equal(ask(ROWS), 'msg_a');
   assert.equal(ask(ROWS, { idle: false }), '', 'not while a turn runs');
   assert.equal(ask(ROWS, { mode: 'build' }), '', 'not once the conversation has left plan mode');

@@ -42,7 +42,7 @@ async function run(t) {
   /* The titles of the links the editor shows now. */
   const titles = () => page.locator(LENS).allTextContents().then((l) => l.map((s) => s.trim()).filter(Boolean), () => []);
   const sidebarNow = () => ext('return api.test.sidebar();').catch(() => null);
-  /* The page of conversation `id`, as soon as it shows the message that names `words`. */
+  /* The page of conversation `id`, once it shows a message that contains `words`. */
   const pageOf = (id, words) => until(async () => {
     for (const fr of page.frames()) {
       try {

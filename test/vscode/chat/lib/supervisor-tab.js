@@ -31,10 +31,10 @@
  *          of the supervisor's messages and its reply once.
  *
  * Where both windows say they have the focus (vscode.window.state.focused), as on the Linux test machines, whose X
- * server runs no window manager, which window has it cannot be told: the step notes it and leaves out the checks of
- * the focus, and takes the notification from whichever window shows it, and for "to the front" checks instead that B's
- * Agent Tower ran the command line that brings a window to the front (src/window-open.js bringToFront), as its log says.
- * Windows and macOS runs check the focus.
+ * server runs no window manager, the step cannot tell which window has the focus: it notes this and leaves out the
+ * focus checks, and takes the notification from whichever window shows it, and for "to the front" checks instead that
+ * B's Agent Tower ran the command line that brings a window to the front (src/window-open.js bringToFront), as its log
+ * says. Windows and macOS runs check the focus.
  */
 const fs = require('fs');
 const path = require('path');
