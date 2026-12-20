@@ -29,8 +29,9 @@ const OWN = Object.freeze([
   `${ROOT}/hooks/tell-supervisor.py`,
 ]);
 /* No retitle skill: Antigravity cannot rename a conversation over ACP, and the chat pages take no rename request from one
-   (chat/src/host/retitle.js). */
-const SKILLS = Object.freeze(['maintain', 'messages', 'skill-search', 'supervisor']);
+   (chat/src/host/retitle.js). No skill-search skill either: agy loads skills by their descriptions itself, and the
+   extension writes no skill list for an Antigravity conversation, so a search there could find nothing. */
+const SKILLS = Object.freeze(['maintain', 'messages', 'supervisor']);
 /* The keys of plugin.json that Antigravity's schema allows (https://antigravity.google/schemas/v1/plugin.json). */
 const MANIFEST_KEYS = ['$schema', 'name', 'displayName', 'description', 'version', 'disabled', 'logo', 'suggestedPrompts', 'skills', 'author',
   'homepage', 'repository', 'license', 'keywords', 'extensions'];
@@ -51,6 +52,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([manifest.skills.includes('retitle'), fs.existsSync(path.join(root, 'shared', 'plugin', 'antigravity', 'retitle-skill.txt')),
       fs.existsSync(path.join(root, ROOT, 'skills', 'retitle')), listed.some((c) => c.path.includes('/skills/retitle/'))], [false, false, false, false],
     'it has no retitle skill: none in shared/copies.json, no fill for one, and no copy of one in the plugin');
+    eq([manifest.skills.includes('skill-search'), fs.existsSync(path.join(root, 'shared', 'plugin', 'antigravity', 'skill-search-skill.txt')),
+      fs.existsSync(path.join(root, ROOT, 'skills', 'skill-search')), listed.some((c) => c.path.includes('/skills/skill-search/'))], [false, false, false, false],
+    'nor a skill-search skill: none in shared/copies.json, no fill for one, and no copy of one in the plugin');
+    const plugins = JSON.parse(fs.readFileSync(path.join(root, 'shared', 'copies.json'), 'utf8')).plugins;
+    eq(['claude', 'codex', 'opencode'].filter((a) => !plugins[a].skills.includes('skill-search')), [],
+      'the Claude Code, Codex and OpenCode plugins still carry the skill-search skill');
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
   eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
@@ -151,6 +158,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([first.status, strange('PreInvocation', first.out), /work plan \(1 todo\)/.test(said), said.includes(plan), /agent-work-plan_work_plan/.test(said), again.out],
       [0, [], true, true, true, {}],
       'the first PreInvocation of a turn injects the plan, naming its file and the row tools of the agent-work-plan_work_plan server, and the next one of the turn adds nothing');
+  }
+
+  /* Skill search: no note on it, even with config.json's skillSearch on, at a session start or on a turn's first model
+     call, and run-event.py runs no tell-skill-search.py for any event. */
+  {
+    const conv = 'c0ffee00-0000-4000-8000-0000000000e5';
+    const at = (more) => event(more.hookEventName, { conversationId: conv, rootConversationId: conv, ...more });
+    writeConfig({ skillSearch: 'on' });
+    const said = [hook(at({ hookEventName: 'SessionStart' }), { AGENT_TOWER_ANTIGRAVITY_PANEL: '1' }), hook(at({ hookEventName: 'PreInvocation', invocationNum: 0 }))]
+      .map((r) => JSON.stringify(r.out));
+    const table = fs.readFileSync(path.join(root, ROOT, 'hooks', 'run-event.py'), 'utf8');
+    eq([said.filter((t) => /To find a skill|skill-search\.py/.test(t)), /tell-skill-search\.py/.test(table.slice(table.indexOf('TABLE = {'), table.indexOf('TIMEOUTS =')))], [[], false],
+      'an Antigravity conversation is never told to run skill-search.py, even with skillSearch on, and run-event.py runs no tell-skill-search.py');
+    writeConfig({ remindMinCalls: 1, offerMinToolCalls: 1, offerMinTurns: 1 });
   }
 
   /* PostToolUse: the reminder that no row is `doing` goes after the tool's output, only when the event carries it. */

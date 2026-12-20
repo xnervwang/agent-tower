@@ -21,7 +21,8 @@
  *
  *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } and the plan offer's numbers, from
  *                 the token mode as for Claude Code (claude-work-plan.js values()); in Custom, agentTower.chat.workPlan,
- *                 agentTower.chat.conversationBrief and agentTower.chat.tellAntigravityYourTimeZone decide
+ *                 agentTower.chat.conversationBrief and agentTower.chat.tellAntigravityYourTimeZone decide. skillSearch
+ *                 is always off
  *   planOn(full)  whether the work plan runs in Antigravity here (chat/index.js gives it the engine sources): the values
  *                 keep it on; with `full`, also outside Restricted Mode, with this build's plugin installed and loaded,
  *                 as the conversation host judges it (src/antigravity-plan-on.js). onDidChange fires after each pass.
@@ -74,7 +75,10 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
   }
   const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
-    skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
+    /* Off whatever agentTower.skillSearch says: agy loads skills by their descriptions itself, and no skill list is
+       written for an Antigravity conversation. A copy of the plugin an earlier build installed, which still runs the
+       note, reads this file too. */
+    skillSearch: 'off', unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
     ...planOffer.offerValues(vscode) });
 
   function writeSettings() {
