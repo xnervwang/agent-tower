@@ -26,7 +26,7 @@
  *     .claude.json, plugins/installed_plugins.json and plugins/known_marketplaces.json;
  *   - no copy of the work plan plugin is replaced or written (Codex's plugin cache, the Codex and Claude Code
  *     marketplaces under .agent-tower, the chat pages' opencode-plugin), and neither window logs that it installed or
- *     copied the plugin;
+ *     copied the plugin, but for the released build's marks of this machine's Python record (OLD_MARK below);
  *   - the host's log has no "the program its channel starts changed", at most one "handing the host over", and does
  *     not remove the copy of the build a window claimed;
  *   - any other file is written no more often than HEARTBEATS allows it, and a file HEARTBEATS does not name at most
@@ -71,6 +71,15 @@ const HEARTBEATS = [
   { what: 'Python byte code', re: /(^|\/)__pycache__\//, everyMs: 0 },
   { what: 'locks', re: /(^|\/)locks\//, everyMs: 0 },
 ];
+/*
+ * A machine's Python record in the Claude Code plugin's copy (chat/src/claude-workplan/pythons.js), which the released
+ * build marks as rewritten, its time changed and nothing else, on each of its passes, every OLD_PASS_MS
+ * (chat/src/host/claude-work-plan.js EVERY_MS); the build under test marks it once it is an hour old. Such marks, as
+ * many as the released build's passes in the watch, are its own and are not counted against the copies.
+ */
+const OLD_MARK = /(^|\/)marketplace\/claude\/agent-work-plan\/hooks\/pythons\/[^/]+$/;
+const OLD_PASS_MS = 10 * 60000;
+const oldMarks = (rel, c, ms) => OLD_MARK.test(rel) && !c.made && !c.removed && !c.replaced && c.written <= Math.ceil(ms / OLD_PASS_MS);
 const allowed = (rel, ms) => {
   const h = HEARTBEATS.find((x) => x.re.test(rel));
   if (!h) return 2;
@@ -267,7 +276,10 @@ async function run(t) {
     report.watched = Object.fromEntries(Object.entries(got).map(([p, c]) => [rel(p), c]));
     const userWrites = users.map((f) => [f, times(got[f])]).filter(([, n]) => n > 0);
     check(userWrites.length === 0, 'version-side-by-side: in 12 minutes of both windows running, the user\'s own configuration files are not written', userWrites);
-    const copyWrites = Object.entries(got).filter(([p, c]) => copies.some((dir) => under(p, dir)) && times(c) > 0).map(([p, c]) => [rel(p), c]);
+    const copyAll = Object.entries(got).filter(([p, c]) => copies.some((dir) => under(p, dir)) && times(c) > 0).map(([p, c]) => [rel(p), c]);
+    const marks = copyAll.filter(([r, c]) => oldMarks(r, c, WATCH_MS));
+    const copyWrites = copyAll.filter((x) => !marks.includes(x));
+    if (marks.length) console.log(`  note  version-side-by-side: the released build marked this machine's Python record as rewritten: ${JSON.stringify(marks)}`);
     check(copyWrites.length === 0, 'version-side-by-side: and no copy of the work plan plugin is replaced or written', copyWrites.slice(0, 40));
     const said = Object.fromEntries(Object.entries(chatLogs(user)).map(([f, l]) => [f, l.slice(logsAt[f] || 0)]));
     const installs = Object.entries(said).map(([f, l]) => [f, l.filter((x) => /installed the plugin|work plan plugin copied/.test(x))]).filter(([, l]) => l.length);
@@ -321,4 +333,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, watcher, allowed, chatLogs, HEARTBEATS };
+module.exports = { run, watcher, allowed, oldMarks, chatLogs, HEARTBEATS };
