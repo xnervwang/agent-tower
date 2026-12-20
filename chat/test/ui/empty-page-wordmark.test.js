@@ -52,7 +52,7 @@ test("every agent's empty page has its wordmark (the official one on Claude Code
     }
     const marks = /<template id="agentMarks">([\s\S]*?)<\/template>/.exec(w);
     assert.ok(marks, `${engine}: the marks for the rows`);
-    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Antigravity', 'Claude Code', 'Codex', 'OpenCode']);
   }
 });
 

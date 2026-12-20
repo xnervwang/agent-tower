@@ -151,7 +151,9 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
     fails((l) => { l[1].page = 'nope'; }, 'nor a page that is no engine\'s own', /engine codex is drawn on the page of "nope"/);
     fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
-    fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    fails((l) => { Object.assign(l[2], { page: 'opencode', look: 'codex' }); }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    eq(registry.PAGE_ENGINES, ['opencode', 'claude', 'codex', 'antigravity'], 'each of the four engines has a chat page of its own');
+    eq(registry.ids((d) => d.acp), ['antigravity', 'opencode'], 'the engines whose programs speak ACP through the shared client are Antigravity and OpenCode');
     fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
       /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
