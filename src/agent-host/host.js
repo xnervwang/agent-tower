@@ -354,6 +354,10 @@ function createHost(deps) {
   let lockTaken = false;
   let checkTimer = null;
   const conns = new Set();
+  /* Each connection's number, which names its window to the host's modules (windowOf()). */
+  let connSeq = 0;
+  /* The build of each extension folder a window runs from, read once (buildOfCopy()). */
+  const copyBuilds = new Map();
   const records = new Map();
   const opening = new Map();
   const eventListeners = new Set();
@@ -1924,6 +1928,8 @@ function createHost(deps) {
     c.protocol = protocol;
     c.pid = Number(p.client && p.client.pid) || 0;
     c.build = String((p.client && p.client.build) || '');
+    c.installed = Number(p.client && p.client.installed) || 0;
+    c.extensionDir = typeof (p.client && p.client.extensionDir) === 'string' ? p.client.extensionDir : '';
     /* A connection that names no extension folder (askHost's, a window of an older build) leaves this alone. */
     {
       const ex = p.client && p.client.extensionDir;
@@ -1958,7 +1964,7 @@ function createHost(deps) {
   }
 
   function onConnection(sock) {
-    const c = { sock, authed: false, records: new Set(), pid: 0, protocol: 0, helloTimer: null, nonce: crypto.randomBytes(16).toString('hex') };
+    const c = { id: ++connSeq, sock, authed: false, records: new Set(), pid: 0, protocol: 0, helloTimer: null, nonce: crypto.randomBytes(16).toString('hex') };
     conns.add(c);
     c.helloTimer = setTimeout(() => { if (!c.authed) sock.destroy(); }, HELLO_MS);
     sock.setEncoding('utf8');
@@ -2016,9 +2022,31 @@ function createHost(deps) {
     } else if (!idle && hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
   }
 
+  /* The build of the extension folder `dir` a window runs from, as handoff.js compares two ({ build, installed,
+     version }): its content hash (install.js buildOf) and VS Code's install stamp; `build` '' when the folder holds no
+     package.json that can be read, as one VS Code has removed. */
+  function buildOfCopy(dir) {
+    if (copyBuilds.has(dir)) return copyBuilds.get(dir);
+    let b = { build: '', installed: 0, version: '' };
+    try {
+      const order = require('../build-order').buildOrder(dir);
+      if (order.version) b = { build: require('./install').buildOf(dir), installed: order.installed, version: order.version };
+    } catch (_) { /* not known */ }
+    copyBuilds.set(dir, b);
+    return b;
+  }
+  /* What the host's modules are told of the window that asks them (module-api.js handle()): its process, and `window`,
+     the connection's number, its build and whether it is still connected. The build is the one its hello names, else
+     that of the extension folder it names, which windows of every released build send. */
+  function windowOf(c) {
+    if (!c) return { pid: 0 };
+    const build = c.build ? { build: c.build, installed: c.installed || 0, version: c.version || '' } : c.extensionDir ? buildOfCopy(c.extensionDir) : { build: '', installed: 0, version: c.version || '' };
+    return { pid: c.pid || 0, window: { id: c.id, build, live: () => conns.has(c) } };
+  }
+
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, unspoken, userAtOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, unspoken, userAtOf, recordOut, whoOf: windowOf,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts), laneOf(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });

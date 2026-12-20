@@ -15,10 +15,19 @@
  * which the windows read before each pass; handing back, it stops taking requests, waits for those it carries out, and
  * removes the record. The host keeps the last answer once the windows close, and hands back when it closes.
  *
+ * Windows of two builds, or two windows of one build, may judge this differently, and each asks again every step it
+ * disagrees with the host. The host keeps each connected window's latest ask, with its build (host.js windowOf), and
+ * listens only to the windows of the newest build that has asked (handoff.js newer(); a window whose build is not
+ * known counts as older than any that is): an older build's ask is refused while one of those is connected, whichever
+ * way it asks, as released builds keep asking. Among the windows it listens to, one that asks it to hand back wins: such
+ * a window knows of a conversation the host cannot reach, while one that asks it to take over only knows of none. So
+ * two windows that disagree leave it handed back, and it takes over again once the last of them asks so or is gone.
+ *
  * The checks of whether a conversation made a request (checks.js) follow the conversations from the start, so a call
  * made before a window asked is still seen; so does the latest reply file beside each plan (host-replies.js).
  *
- * Requests: 'modules.run' { on } -> { running, reason? }; 'modules.state' -> { running, engines }.
+ * Requests: 'modules.run' { on } -> { running, reason? }, `reason` saying why it is not as asked; 'modules.state' ->
+ * { running, engines }.
  *
  * No editor API here.
  */
@@ -28,7 +37,12 @@ const { createChecks } = require('./checks');
 const { createHostSupervisors } = require('./host-supervisors');
 const { createHostMessages } = require('./host-messages');
 const { createHostReplies } = require('./host-replies');
+const { newer } = require('./handoff');
 const { sharedHome } = require('../files');
+
+/* Whether build `a` ({ build, installed, version }) ranks above build `b` for the switch: newer by handoff.js, or known
+   where `b` is not. */
+const above = (a, b) => (a && a.build ? !(b && b.build) || newer(a, b) : false);
 
 /*
  * opts: engines (the engines that run in the host), shared (the shared folder, by default src/files.js sharedHome()),
@@ -72,8 +86,28 @@ function create(opts = {}) {
       return { running: false };
     });
 
+    /* Each connected window's latest ask, by its connection: { on, build, live }. */
+    const asks = new Map();
+    const steer = (args, who) => {
+      const on = !!(args && args.on === true);
+      const w = who && who.window;
+      if (!w) return on ? run() : handBack();
+      asks.set(w.id, { on, build: w.build, live: w.live });
+      for (const [k, a] of asks) { let up = false; try { up = a.live() === true; } catch (_) { up = false; } if (!up) asks.delete(k); }
+      const all = [...asks.values()];
+      const heard = all.filter((a) => !all.some((b) => above(b.build, a.build)));
+      const mine = asks.get(w.id);
+      if (!heard.includes(mine)) {
+        return queue(() => ({ running, ...(on !== running ? { reason: 'a window of a newer build of Agent Tower decides this' } : {}) }));
+      }
+      if (on && heard.some((a) => !a.on)) {
+        return handBack().then((r) => ({ ...r, reason: 'another window asks the conversation host to hand back' }));
+      }
+      return on ? run() : handBack();
+    };
+
     const subs = [
-      api.handle('modules.run', (args) => (args && args.on === true ? run() : handBack())),
+      api.handle('modules.run', steer),
       api.handle('modules.state', () => ({ running, engines })),
     ];
 

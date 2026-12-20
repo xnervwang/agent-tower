@@ -143,10 +143,10 @@ const copyOfMain = (main) => path.resolve(path.dirname(main), '..', '..');
 
 /*
  * What the host of build `build` takes on from a host that hands over to it ({ programs, carried }, as TAKES), read
- * from the manifest of its copy under d.host: the claimed build's copy (build.json `main`), else the folder named after
- * the build. A manifest from before TAKES says it by the files the copy has (PROGRAMS_BY_FILE, CARRIED_FILE). Null
- * when no copy of the build is there, or its manifest cannot be read or is another build's: what it takes on is not
- * known.
+ * from the manifest of its copy: the claimed build's copy (build.json `main`), else the folder named after the build
+ * under d.host, or under d.legacyHost, where builds before this layout made theirs (dirs.js). A manifest from before
+ * TAKES says it by the files the copy has (PROGRAMS_BY_FILE, CARRIED_FILE). Null when no copy of the build is there,
+ * or its manifest cannot be read or is another build's: what it takes on is not known.
  */
 function takesOf(d, build) {
   if (!build) return null;
@@ -154,7 +154,9 @@ function takesOf(d, build) {
   const c = readClaim(d);
   if (c && c.build === build && c.main) dir = copyOfMain(c.main);
   else {
-    try { const n = fs.readdirSync(d.host).find((x) => x.endsWith(`-${build}`)); if (n) dir = path.join(d.host, n); } catch (_) { dir = ''; }
+    for (const under of [d.host, d.legacyHost].filter(Boolean)) {
+      try { const n = fs.readdirSync(under).find((x) => x.endsWith(`-${build}`)); if (n) { dir = path.join(under, n); break; } } catch (_) { /* none there */ }
+    }
   }
   const m = dir ? readJson(path.join(dir, 'MANIFEST.json')) : null;
   if (!m || m.hash !== build || !Array.isArray(m.files)) return null;

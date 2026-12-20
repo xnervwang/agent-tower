@@ -41,12 +41,17 @@ const CARRY_MS = 5000;
    programs started meanwhile wait for it rather than each starting one. */
 const CARRY_GUESS = require('./runner').CARRY_MAX;
 
-/* Copies runner.js to d.runner unless the same file is there; returns its path. */
+/* Copies runner.js to d.runner/<hash of its bytes>/runner.js unless the same file is there; returns its path. Each
+   build's runner script has a file of its own, which no other build writes: two builds whose runner scripts differ,
+   with one protocol, start their runners from their own, and neither rewrites the other's (the hosts of two machines
+   on one home folder, or an earlier host that hands over one conversation at a time beside the next). */
 function installRunner(d, source = path.join(__dirname, 'runner.js')) {
   const text = fs.readFileSync(source);
-  const to = path.join(d.runner, 'runner.js');
+  const dir = path.join(d.runner, crypto.createHash('sha256').update(text).digest('hex').slice(0, 16));
+  const to = path.join(dir, 'runner.js');
   try { if (Buffer.compare(fs.readFileSync(to), text) === 0) return to; } catch (_) { /* not there yet */ }
   privateDir(d.runner);
+  privateDir(dir);
   writeAtomic(to, text, 0o600);
   return to;
 }

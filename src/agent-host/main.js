@@ -15,8 +15,13 @@
  * host goes on, as VS Code's extension host does: it may be running other conversations.
  *
  * Once it listens, the host removes the copies of the extension (install.js) and of Node (node.js) that it does not
- * run from: being the only host, nothing else runs from them. It keeps the copy of the claimed build (handoff.js
- * build.json) all the same, which the windows start next when it is newer than this one's.
+ * run from. Those are this machine's (dirs.js run/<machine>/host, run/<machine>/runtime), so only a host of this machine
+ * may run from one: while another does, as an earlier host that hands its conversations over one at a time goes on
+ * beside this one, nothing is removed, and the host looks again every TIDY_RETRY_MS until it is gone. It keeps the
+ * copy of the claimed build (handoff.js build.json) all the same, which the windows start next when it is newer than
+ * this one's. The folders that builds before this layout shared between machines (dirs.js legacyHost, legacyRuntime)
+ * it empties the same way, but only while no other machine has a folder under run/: a host of another machine may run
+ * from them, and that cannot be told from here.
  *
  * Beside the engines it runs the host's modules (modules.js): the supervisors and the messages between conversations,
  * carried out here while a window asks it to.
@@ -26,6 +31,10 @@ const path = require('path');
 
 const LOG_MAX = 5 * 1024 * 1024;
 const LOGS_KEPT = 3;
+/* How often a host that found another host of this machine running looks again before it removes the copies. */
+const TIDY_RETRY_MS = 60000;
+const COPY_NAME = /^[0-9A-Za-z._]+-[0-9a-f]{12}$/;
+const NODE_NAME = /^[0-9a-f]{16}$/;
 
 function argOf(argv, name) {
   const i = argv.indexOf(name);
@@ -69,11 +78,50 @@ function prune(dir, keep, pattern, log) {
   }
 }
 
-/* Removes the copies under d.host (install.js) but `own`, the one this host runs from, and the claimed build's. */
+/* Whether a host of this machine other than this process runs: an instance folder (dirs.js run/<machine>/instances)
+   whose state.json names a live process. Which copy and which Node it runs from is not known here. */
+function otherHostRuns(d, alive = require('./files').processAlive) {
+  let names = [];
+  try { names = fs.readdirSync(d.instances); } catch (_) { return false; }
+  for (const n of names) {
+    let st = null;
+    try { st = JSON.parse(fs.readFileSync(path.join(d.instances, n, 'state.json'), 'utf8')); } catch (_) { st = null; }
+    const pid = st ? Number(st.pid) : 0;
+    if (pid > 0 && pid !== process.pid && alive(pid)) return true;
+  }
+  return false;
+}
+
+/* Whether a machine other than this one has a folder under run/ of the home folder (dirs.js), which says it shares the
+   home folder and may run a host from the folders that builds before this layout shared. */
+function otherMachines(d) {
+  let names = [];
+  try { names = fs.readdirSync(path.dirname(d.run)); } catch (_) { return false; }
+  return names.some((n) => n !== path.basename(d.run));
+}
+
+/* Removes the folders under `dir` and, while no other machine shares the home folder, under `legacy` whose names match
+   `pattern`, but those of `keep`; nothing while another host of this machine runs. Returns whether it looked. */
+function pruneBoth(d, dir, legacy, keep, pattern, log) {
+  if (otherHostRuns(d)) return false;
+  prune(dir, keep, pattern, log);
+  if (legacy && !otherMachines(d)) prune(legacy, keep, pattern, log);
+  return true;
+}
+
+/* Removes the copies under d.host (install.js), and those builds before this layout left under d.legacyHost, but
+   `own`, the one this host runs from, and the claimed build's. Returns false, removing nothing, while another host of
+   this machine runs. */
 function pruneHosts(d, own, log) {
   const c = require('./handoff').readClaim(d);
   const claimed = c && c.main ? path.basename(path.resolve(path.dirname(c.main), '..', '..')) : '';
-  prune(d.host, [own, claimed].filter(Boolean), /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
+  return pruneBoth(d, d.host, d.legacyHost, [own, claimed].filter(Boolean), COPY_NAME, log);
+}
+
+/* Removes the copies of Node under d.runtime (node.js), and those under d.legacyRuntime, but the folders named in
+   `own`, the one this host runs on. Returns false, removing nothing, while another host of this machine runs. */
+function pruneRuntimes(d, own, log) {
+  return pruneBoth(d, d.runtime, d.legacyRuntime, (own || []).filter(Boolean), NODE_NAME, log);
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -92,8 +140,10 @@ function main(argv = process.argv.slice(2)) {
   const { createContexts } = require('./context');
   const { createHost } = require('./host');
   const { createRunners } = require('./runners');
-  /* The build this host runs (handoff.js): the hash its copy's folder is named after. */
-  const own = folderUnder(d.host, path.resolve(__dirname, '..', '..'));
+  /* The build this host runs (handoff.js): the hash its copy's folder is named after. A window of a build from before
+     the copies moved under run/<machine>/ starts the copy it made in the folder those builds shared (dirs.js legacyHost). */
+  const ownDir = path.resolve(__dirname, '..', '..');
+  const own = folderUnder(d.host, ownDir) || folderUnder(d.legacyHost, ownDir);
   const copy = own ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
   /* When VS Code installed that build: the copy's manifest is the extension's, install stamp and all (install.js). */
   const installed = require('../build-order').buildOrder(path.resolve(__dirname, '..', '..')).installed;
@@ -131,8 +181,15 @@ function main(argv = process.argv.slice(2)) {
       log('another conversation host answers already; this one exits');
       process.exit(0);
     }
-    if (copy) pruneHosts(d, own, log);
-    prune(d.runtime, [folderUnder(d.runtime, process.execPath)], /^[0-9a-f]{16}$/, log);
+    const node = [folderUnder(d.runtime, process.execPath), folderUnder(d.legacyRuntime, process.execPath)];
+    const tidy = () => {
+      const hosts = !copy || pruneHosts(d, own, log);
+      const runtimes = pruneRuntimes(d, node, log);
+      if (hosts && runtimes) return;
+      const t = setTimeout(tidy, TIDY_RETRY_MS);
+      if (typeof t.unref === 'function') t.unref();
+    };
+    tidy();
   }, (e) => {
     log(`could not listen on ${d.socket}: ${(e && e.stack) || e}`);
     process.exit(1);
@@ -142,4 +199,4 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { main, logTo, folderUnder, pruneHosts };
+module.exports = { main, logTo, folderUnder, pruneHosts, pruneRuntimes, otherHostRuns, TIDY_RETRY_MS };
