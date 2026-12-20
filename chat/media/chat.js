@@ -1207,7 +1207,8 @@
     if (!prev || !item || SIDE_KINDS.has(item.kind)) return true;
     /* Questions an agent left in its reply leave Focus view once answered. */
     if (item.kind === 'other' && prev.answered !== item.answered) return true;
-    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true);
+    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true)
+      || (prev.besideWords === true) !== (item.besideWords === true);
   }
 
   /* The message boxes pinIndex() and pinPlace() are given, as { length, at(i), end(i) }. */
@@ -12844,12 +12845,12 @@
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
   });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
-     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words, which
-     no page hides (FF.folded). */
+     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words and a
+     thought with words that came with the model's words, which no page hides (FF.folded). */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
     const hides = (e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id)))
-      && !(e.item.narration === true && P.thoughtSaid(e.item));
+      && !((e.item.narration === true || e.item.besideWords === true) && P.thoughtSaid(e.item));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }

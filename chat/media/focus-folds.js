@@ -11,7 +11,7 @@
  * calls alone, a thought with words in a row of its own.
  *
  *   folded(items, hidden)  the ids Focus view hides (chat.js focusHidden's set) and every thought besides, but for a
- *                          narration
+ *                          narration and a thought that came with the model's words
  *   lines(items, hidden, opts)
  *                          the folds, by the id of each one's first row, in the shape of chat.js focusLines' runs and
  *                          with a fold's own counts (lines below)
@@ -53,11 +53,13 @@
 
   /* `hidden` with every thought of `items` in it: a fold takes each thought into the steps between two kept rows, the
      words of one too, but for a narration (Claude Code's `narration`, the model's words to the user between its steps),
-     which the panel keeps out of its folds: a row kept, it ends the fold before it. */
+     which the panel keeps out of its folds, and a thought that came in one message with the model's words (Claude
+     Code's `besideWords`), as the panel keeps a message that holds words whole, its thinking with them: a row kept, it
+     ends the fold before it. Focus view hides such a thought where it hides one with no words (chat.js focusHidden). */
   function folded(items, hidden) {
     if (!hidden) return hidden;
     const out = new Set(hidden);
-    for (const it of items || []) if (it && it.kind === 'reasoning' && it.narration !== true) out.add(it.id);
+    for (const it of items || []) if (it && it.kind === 'reasoning' && it.narration !== true && it.besideWords !== true) out.add(it.id);
     return out;
   }
 

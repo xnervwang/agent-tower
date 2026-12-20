@@ -1328,6 +1328,16 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
 }
 /* The model's reply an event names (src/engines/contract.js replyId), '' for none. */
 const replyIdOf = (ev) => (typeof ev.replyId === 'string' && ev.replyId ? ev.replyId.slice(0, 200) : '');
+/* The thought with words that `ev`, a reasoning event without words that the whole block of a thought whose words
+   streamed brings, tells about: the latest of the turn in progress of the reply `ev` names, which the words the same
+   message streamed after it may follow by then; without a reply, the last row when it is a thought of the turn. */
+function streamedThought(s, ev) {
+  if (!s.turn) return null;
+  const reply = replyIdOf(ev);
+  const last = s.items[s.items.length - 1];
+  if (!reply) return last && last.kind === 'reasoning' && last.turn === s.turn.id && last.text ? last : null;
+  return lastItem(s, (it) => it.kind === 'reasoning' && it.turn === s.turn.id && it.replyId === reply && !!it.text) || null;
+}
 /* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
    what it says next is another reply, and the hook's words are not drawn. */
 function hookWentOn(s, at) {
@@ -2857,6 +2867,12 @@ function reduce(s, ev, now) {
         /* A narration whose words streamed is told so with the message of its whole block: the row of those words is
            marked (Claude Code's engine, mapper.js thoughtMarkOf). */
         if (ev.narration === true && s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.narration !== true) s = replace(s, lastRow.id, { narration: true });
+        /* So is one that came in one message with the model's words (besideWords), the row of the thought of that
+           reply, whose words may be drawn after it by then. */
+        if (ev.besideWords === true) {
+          const row = streamedThought(s, ev);
+          if (row && row.besideWords !== true) s = replace(s, row.id, { besideWords: true });
+        }
         if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
@@ -2873,6 +2889,9 @@ function reduce(s, ev, now) {
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
       /* A thought the model wrote as narration (Claude Code's `narration`), which Focus view keeps out of its folds. */
       if (ev.narration === true && last && last.kind === 'reasoning' && last.narration !== true) s = replace(s, last.id, { narration: true });
+      /* A thought that came in one message with the model's words (Claude Code's `besideWords`), which Focus view
+         keeps in view with them, as Claude Code's panel keeps that message's row whole (media/focus-folds.js folded). */
+      if (ev.besideWords === true && last && last.kind === 'reasoning' && last.besideWords !== true) s = replace(s, last.id, { besideWords: true });
       /* The model that thought, which the page writes after the row's time; on a Claude Code page with the context
          share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {
