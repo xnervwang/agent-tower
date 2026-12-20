@@ -1230,6 +1230,10 @@
   /* The dialogs whose loading text the panel's new look puts after its turning ring (data-working,
      media/claude-look.css); its tags dialog shows Loading tags… without one. */
   const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
+  /* The dialogs whose loading words the panel's new look centres in the dialog, 16px above and under them (cl-loading),
+     and the one that writes them in the quiet ink (cl-loading-quiet). */
+  const CENTRED_LOADING = new Set(['sandbox', 'memory']);
+  const QUIET_LOADING = new Set(['status']);
   /* The loading text a dialog shows: what it marks as working other than a button or a mark (a switch's label, the
      place of a check mark), and Account and usage's Loading usage data…. */
   const LOADING_LINE = ':not(button, span)[data-working], .cl-usage-loading';
@@ -1790,9 +1794,11 @@
       return b;
     };
     if (typeof window !== 'undefined') settleDialogs(document, window);
-    /* The loading text of dialog `kind`, or of its MCP servers page when `mcp` is set. */
+    /* The loading text of dialog `kind`, or of its MCP servers page when `mcp` is set, drawn as the panel's new
+       look draws that dialog's (media/claude-look.css). */
     const loadingLine = (kind, mcp) => {
-      const p = el('p', 'cl-dialog-message', mcp ? MCP_LOADING : LOADING[kind]);
+      const look = mcp ? '' : CENTRED_LOADING.has(kind) ? ' cl-loading' : QUIET_LOADING.has(kind) ? ' cl-loading-quiet' : '';
+      const p = el('p', `cl-dialog-message${look}`, mcp ? MCP_LOADING : LOADING[kind]);
       return mcp || RINGED.has(kind) ? working(p) : p;
     };
 
@@ -2424,8 +2430,7 @@
       if (dialog.plugins && dialog.plugins.pendingTimer) clearInterval(dialog.plugins.pendingTimer);
       if (dialog.mcpv) mcpStopTimers(dialog.mcpv);
       if (dialog.readerWatch) dialog.readerWatch.disconnect();
-      /* Report a problem keeps what was typed and not sent, for the next time it opens. */
-      if (dialog.feedback) feedbackDraft = dialog.feedback.text;
+      if (dialog.feedback) feedbackClosed(dialog.feedback);
       dialog.cover.remove();
       dialog = null;
       document.removeEventListener('keydown', onKey, true);
@@ -2472,7 +2477,9 @@
         const info = m.feedback && typeof m.feedback === 'object' ? m.feedback : {};
         if (info.title) { titleEl.textContent = String(info.title); box.setAttribute('aria-label', String(info.title)); }
         const typed = typeof m.report === 'string' ? m.report.trim() : typeof m.text === 'string' ? m.text.trim() : '';
-        dialog.feedback = { info, text: typed || feedbackDraft, busy: false, error: '' };
+        /* `loaded`: the kept words the box opened with, null when it opened with words typed after /feedback; `how`:
+           'cancel' or 'sent' once one of those closes it (feedbackClosed). */
+        dialog.feedback = { info, text: typed || feedbackDraft, loaded: typed ? null : feedbackDraft, how: '' };
         drawFeedback();
         return;
       }
@@ -2590,10 +2597,12 @@
 
     /* ---------- Report a problem ---------- */
 
-    /* What was typed in the box and not sent, kept while the page is open. */
+    /* What was typed in the box and not sent, kept while the page is open: the words of a box closed with Esc, × or a
+       click outside it, and those of a report that did not go. */
     let feedbackDraft = '';
     /* The box as Claude Code's panel draws it: what to report, what happens to it, Cancel and Send (or Save report when it
-       stays on this computer). Ctrl+Enter or Cmd+Enter sends; Esc closes and keeps the words. */
+       stays on this computer). Ctrl+Enter or Cmd+Enter sends. Send hands the words to the host and closes the box at
+       once, as the panel's does; the host says how the report went in a notification (chat/src/host/claude-extras.js). */
     function drawFeedback() {
       const f = dialog.feedback;
       const info = f.info;
@@ -2602,7 +2611,6 @@
       area.rows = 6;
       area.placeholder = String(info.placeholder || 'Describe a problem or an idea (optional)');
       area.setAttribute('aria-label', String(info.title || 'Feedback'));
-      area.disabled = f.busy;
       area.addEventListener('input', () => { f.text = area.value; });
       area.addEventListener('keydown', (e) => {
         if (altEnterIn(e, area)) return;
@@ -2614,34 +2622,31 @@
         if (typeof info.learnMoreUrl === 'string' && /^https:\/\//.test(info.learnMoreUrl)) { hint.append(' '); hint.append(webLink(el('a', 'cl-link', 'Learn more'), info.learnMoreUrl)); }
         out.push(hint);
       }
-      if (f.error) out.push(statusLine(f.error, 'cl-done warn'));
       const acts = el('div', 'cl-feedback-actions');
-      const cancel = button('cl-action', 'Cancel', closeDialog);
-      cancel.disabled = f.busy;
-      const send = button('cl-action primary', f.busy ? (info.savesLocally ? 'Saving\u2026' : 'Sending\u2026') : String(info.button || 'Send feedback'), sendFeedback);
-      send.disabled = f.busy;
+      const cancel = button('cl-action', 'Cancel', () => { f.how = 'cancel'; closeDialog(); });
+      const send = button('cl-action primary', String(info.button || 'Send feedback'), sendFeedback);
       acts.append(cancel, send);
       out.push(acts);
       dialog.content.replaceChildren(...out);
-      if (!f.busy) area.focus();
+      area.focus();
+    }
+    /* What closing the box `f` does to the kept words, as the panel's box does: Cancel and Send forget the ones it opened with;
+       Esc, × or a click outside keeps what is in it, or forgets them as Cancel does when it is empty. A box opened with
+       words typed after /feedback changes nothing kept, and no box does once a report that did not go has kept its
+       words since it opened. */
+    function feedbackClosed(f) {
+      if (f.loaded === null || feedbackDraft !== f.loaded) return;
+      feedbackDraft = !f.how && f.text.trim() ? f.text : '';
     }
     function sendFeedback() {
       const f = dialog && dialog.feedback;
-      if (!f || f.busy) return;
-      f.busy = true;
-      f.error = '';
-      drawFeedback();
-      change('feedbackSubmit', { text: f.text }).then((r) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        if (r && r.error) { f.error = String(r.error); drawFeedback(); return; }
-        f.text = '';
-        closeDialog();
-      }, (err) => {
-        if (!dialog || dialog.feedback !== f) return;
-        f.busy = false;
-        f.error = String((err && err.message) || 'failed').split('\n')[0];
-        drawFeedback();
+      if (!f) return;
+      const words = f.text.trim();
+      f.how = 'sent';
+      closeDialog();
+      /* A report that did not go keeps its words for the next time the box opens. */
+      change('feedbackSubmit', { text: words }).then((r) => !(r && r.error), () => false).then((went) => {
+        if (!went && words && feedbackDraft !== words) feedbackDraft = words;
       });
     }
 
@@ -4137,8 +4142,33 @@
 
     /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
        over the dialog, the notice to restart, and the line a row leaves. */
-    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null,
+    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, rowNote: null,
       live: null, gen: 0, pendingN: 0, pendingTimer: null, reading: false });
+    /* Why the Plugins dialog says "Restart Claude to apply plugin changes", kept for the conversation rather than for
+       the dialog, as Claude Code's panel keeps pluginReloadFailed and pluginOptionsNeedRestart on its session: the
+       last time the session's plugins were loaded again it failed or did not answer (`reload`), or a plugin's options
+       were saved that the program reads only as it starts (`options`). A reload that goes takes the first away; a
+       restart, or any new program the conversation runs ('claudeProgram'), takes both away, as the panel clears them
+       as it ends a program and starts one. Like the panel's session, a page loaded again starts without them. */
+    const restartNeeds = { reload: false, options: false };
+    const restartNeeded = () => restartNeeds.reload || restartNeeds.options;
+    const forgetRestartNeeds = () => {
+      if (!restartNeeded()) return;
+      restartNeeds.reload = false;
+      restartNeeds.options = false;
+      if (dialog && dialog.kind === 'plugins') paintDialog();
+    };
+    /* What a reload of the session's plugins said ({ told, failed }), or null when it failed: the line follows it, and
+       the Reload plugins box opens over the dialog when it did not go, as the panel's reloadPlugins() and the box after
+       it. A change the plugins were not loaded again after (no `reload`) leaves the line as it is. */
+    function reloaded(r) {
+      if (r === undefined) return;
+      restartNeeds.reload = !r || Number(r.failed) > 0;
+      if (restartNeeds.reload && dialog && dialog.kind === 'plugins') reloadBox();
+    }
+    function reloadAgain() {
+      return change('pluginReload').then((r) => reloaded(r || { failed: 0 }), () => reloaded(null)).then(() => { if (dialog && dialog.kind === 'plugins') paintDialog(); });
+    }
     function listed(data) {
       if (!dialog || !data || typeof data !== 'object') return;
       const p = plug();
@@ -4253,7 +4283,7 @@
       if (!dialog || dialog.kind !== 'plugins') return;
       listed(data);
       const r = data && data.reload;
-      if (r && Number(r.failed) > 0) { plug().restart = true; reloadBox(); }
+      if (r && typeof r === 'object') reloaded(r);
       paintDialog();
     }
     function refreshList() {
@@ -4261,16 +4291,18 @@
     }
     function reloadBox() {
       plug().box = { title: 'Reload plugins', message: "This session couldn't reload its plugins.", detail: [], closeLabel: 'Cancel',
-        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); change('pluginReload').then((r) => { if (r && Number(r.failed) > 0) reloadBox(); else plug().restart = false; paintDialog(); }, () => { reloadBox(); paintDialog(); }); } },
+        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); reloadAgain(); } },
           { label: 'Restart Claude', run: () => restartClaude() }] };
     }
+    /* Restart, as the panel's: Claude Code is asked to restart and the Plugins dialog closes at once. A restart that does
+       not happen is said under the message box, worded as the panel words one asked for from a memory file's notification. */
     function restartClaude() {
-      const p = plug();
-      p.box = null;
-      p.restarting = true;
-      paintDialog();
-      change('restart').then(() => { p.restarting = false; p.restart = false; paintDialog(); refreshList(); },
-        (err) => { p.restarting = false; p.box = { title: "Claude Code couldn't be restarted.", message: String(err.message || '').split('\n')[0], detail: [], actions: [], closeLabel: 'Close' }; paintDialog(); });
+      if (dialog && dialog.kind === 'plugins') closeDialog();
+      change('restart').then(() => forgetRestartNeeds(), (err) => {
+        /* One the engine refused ran nothing; one that ended the program and could not start another still ended it. */
+        if (!(err && err.code === 'busy')) forgetRestartNeeds();
+        if (typeof deps.notice === 'function') deps.notice(`Couldn’t restart Claude: ${String((err && err.message) || 'failed').split('\n')[0]}`);
+      });
     }
     /* A step of a failure box's button. */
     function step(s, action, error) {
@@ -4376,8 +4408,10 @@
         paintDialog();
       });
     }
-    /* Update, as the panel's row menu has it: a plugin that changed asks to restart Claude; one that did not says why
-       under its row. */
+    /* Update, as the panel's row menu has it: a plugin that changed is loaded again, the engine telling the programs
+       after the update as the panel reloads the session's plugins then, and asks to restart Claude only when that did
+       not go; one that did not change says why under its row. What the program said of the update is the answer's
+       `update`. */
     function updatePlugin(row) {
       const p = plug();
       if (p.busy.size) return;
@@ -4385,8 +4419,11 @@
       p.rowNote = null;
       paintDialog();
       change('pluginUpdate', { id: row.id, ...(row.scope ? { scope: row.scope } : {}) }).then((r) => {
-        if (r && r.needsRestart) p.restart = true;
-        else p.rowNote = { id: row.id, text: updateNote(row.name, r) };
+        const u = r && r.update && typeof r.update === 'object' ? r.update : r || {};
+        if (u.needsRestart) {
+          if (r && r.reload && typeof r.reload === 'object') reloaded(r.reload);
+          else reloadAgain();
+        } else p.rowNote = { id: row.id, text: updateNote(row.name, u) };
         refreshList();
       }, (err) => {
         p.box = { title: `${row.name} wasn't updated.`, message: 'Try again, or copy the error to see what happened.', detail: [pluginName(row.id)], closeLabel: 'Cancel',
@@ -4419,7 +4456,9 @@
       paintDialog();
       change('pluginOptionsSave', { id: o.id, values }).then((r) => {
         if (p.options === o) p.options = null;
-        if (r && r.needsRestart) p.restart = true;
+        /* As the panel's savePluginOptions(): the options wait for a new program, and the session's plugins are loaded
+           again. */
+        if (r && r.needsRestart) { restartNeeds.options = true; reloadAgain(); }
         refreshList();
       }, (err) => {
         const refused = err && err.refused && typeof err.refused === 'object' ? err.refused : null;
@@ -4530,9 +4569,9 @@
       watchPending(t.pending);
       const tab = dialog ? dialog.tab : 'plugins';
       const out = [];
-      if (p.restart) {
+      if (restartNeeded()) {
         const n = el('div', 'cl-restart');
-        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', p.restarting ? 'Restarting…' : 'Restart', () => restartClaude()));
+        n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', 'Restart', () => restartClaude()));
         out.push(n);
       }
       const bar = el('div', 'cl-tabs');
@@ -4576,21 +4615,24 @@
         out.push(bar, form);
         if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
       } else out.push(bar, searchBox(search));
-      const busyAny = p.busy.size > 0 || !!p.restarting;
+      const busyAny = p.busy.size > 0;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
         li.dataset.installedId = r.id;
         const top = el('div', 'cl-plugin-top');
         const busy = p.busy.get(r.id);
         const name = el('span', `cl-plugin-name${r.enabled ? '' : ' off'}`, r.name);
-        if (r.dot) {
+        /* While the plugin is worked on, its status dot after the name is the turning ring (data-busy), named for what is
+           done (Working…, Uninstalling…, Updating…), as the panel's new look draws it, with no words beside it. */
+        if (r.dot || busy) {
           const dot = el('span', `cl-plugin-dot ${r.state}`);
+          const said = busy || r.statusText;
           dot.setAttribute('role', 'img');
-          dot.setAttribute('aria-label', r.statusText);
-          dot.title = r.statusText;
+          dot.setAttribute('aria-label', said);
+          dot.title = said;
+          if (busy) dot.setAttribute('data-busy', '');
           name.append(dot);
         }
-        if (busy) { const w = el('span', 'cl-plugin-busy', busy); w.setAttribute('role', 'status'); name.append(w); }
         const acts = el('span', 'cl-plugin-actions');
         acts.append(switchOf({ on: r.enabled, label: `Enable ${r.name}`, locked: r.lockText, busy: busyAny,
           onToggle: (want) => (!want && r.projectEnabled ? teamOff(r) : toggle(r, want)) }));
@@ -5358,7 +5400,7 @@
        /skills opens the Slash commands dialog with the skills first (claude-slash-dialog.js), as the panel opens it. */
     const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext', skills: 'openSkills' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
-      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState']);
+      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState', 'claudeProgram']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -5385,6 +5427,8 @@
           if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else if (kind === 'outputStyle') openStyleMenu(); else openDialog(kind, page, m);
         }
         else if (m.type === 'claudeSignIn' || m.type === 'claudeSignInState') { if (signInPage) signInPage.onMessage(m); }
+        /* The conversation runs a new program: what the one before needed to take plugin changes up is gone with it. */
+        else if (m.type === 'claudeProgram') forgetRestartNeeds();
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {

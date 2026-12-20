@@ -3480,6 +3480,12 @@ function createConversation(opts) {
      and has shown nothing of yet, messages it was sent, a prompt or question for the user, a side question, work in the
      background. */
   conv.hasWork = () => !!proc && proc !== ending && !quietNow();
+  /* Of what hasWork() counts, two that a restart of the program would lose (extras.js restartProgram()): work its
+     program runs in the background (its latest `pending` list: commands, monitors, subagents, `claude --bg` sessions,
+     timers, loops and wake-ups), and messages sent to the conversation that it has not taken up yet, written to the
+     program or not; the message the turn in progress was begun for is not one of them. */
+  conv.workInBackground = () => !!proc && proc !== ending && pendingList.length > 0;
+  conv.messagesUntaken = () => [...inbox.values(), ...unwritten].some((e) => !e.taken && !e.withdrawn && !(current && e.turn === current));
   conv.stopIfQuiet = (reason) => { if (!quietNow()) return false; quietStop(String(reason || 'asked to stop')); return true; };
   /*
    * The page's Switch now, on its line over the messages that wait for a stale program: the turn the program runs is
