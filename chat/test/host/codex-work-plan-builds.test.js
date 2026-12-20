@@ -257,3 +257,53 @@ test('windows of two editors, one in Interface features: twenty passes each in t
   all.plan.dispose();
   none.plan.dispose();
 });
+
+/* The hashes config.toml holds as trusted, by hook key. */
+const trustedIn = (r) => {
+  let text = '';
+  try { text = fs.readFileSync(path.join(r.codexHome, 'config.toml'), 'utf8'); } catch (_) { text = ''; }
+  const out = {};
+  for (const m of text.matchAll(/\[hooks\.state\."([^"]+)"\][^[]*?trusted_hash = "([^"]+)"/g)) out[m[1]] = m[2];
+  return out;
+};
+
+test('while a newer window leaves an older build\'s copy in place, twenty times over, it offers no trust for that copy\'s hooks, and the trust given to its own copy stays', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW, backOffMs: [60e3], olderBuilds: () => ['1.1.0'] });
+  await newer.plan.sync();
+  await newer.plan.beforeTurn();
+  assert.ok(newer.plan.trustAsk(), 'its own copy\'s hooks are asked about');
+  assert.equal(await newer.plan.answerTrustAsk('trust'), true);
+  const own = trustedIn(r);
+  const asked = [];
+  for (let i = 0; i < ROUNDS; i++) {
+    await olderPutsBack(r);
+    await newer.plan.sync();
+    await newer.plan.beforeTurn();
+    if (newer.plan.trustAsk()) { asked.push(i); await newer.plan.answerTrustAsk('trust'); }
+  }
+  const notice = newer.plan.planNotice();
+  assert.deepEqual([asked, JSON.stringify(trustedIn(r)) === JSON.stringify(own), Object.keys(own).length > 0], [[], true, true]);
+  assert.ok(!notice || notice.command !== COMMANDS.trust || !/click to trust/.test(notice.description || ''), `the row above the plan does not offer the trust: ${JSON.stringify(notice)}`);
+  newer.plan.dispose();
+});
+
+test('an older build\'s window facing a newer build\'s copy offers no trust for its hooks; the Trust command says why and writes nothing', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW });
+  await newer.plan.sync();
+  const older = windowOf(r, { tree: r.oldTree, build: OLD });
+  await older.plan.sync();
+  await older.plan.beforeTurn();
+  const before = JSON.stringify(trustedIn(r));
+  const answer = await older.control.state.handlers[COMMANDS.trust]();
+  assert.deepEqual([older.plan.trustAsk(), answer, JSON.stringify(trustedIn(r)) === before], [null, false, true]);
+  assert.equal(older.control.state.said.filter((x) => x.options && x.options.modal).length, 0, 'no trust dialog opens');
+  const saidBefore = older.control.state.said.length;
+  await older.control.state.handlers[COMMANDS.install]();
+  assert.deepEqual(older.control.state.said.slice(saidBefore).map((x) => x.kind), ['info'], 'the Install command, leaving the newer copy, says why the hooks are not offered, with no error');
+  await newer.plan.beforeTurn();
+  assert.ok(newer.plan.trustAsk(), 'the newer build\'s window, whose copy Codex holds, asks');
+  older.plan.dispose();
+  newer.plan.dispose();
+});

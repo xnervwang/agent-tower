@@ -18,6 +18,8 @@
  *              skill Codex has off from them stays in the record, so that each can be turned on again
  *   token mode two editors whose token modes differ, one Interface features, share one Codex home: the latest choice
  *              decides whether Codex loads the plugin, and their windows' passes and reloads change nothing after it
+ *   trust      a build that writes no note puts its copy back again and again: this build trusts the hooks only while
+ *              Codex holds its own copy, so the trust Codex keeps for each hook does not swap between the two copies
  */
 const fs = require('fs');
 const path = require('path');
@@ -203,6 +205,47 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const byNewer = r.count('config/batchWrite');
       const held = [await inA({ unload: false, python: S, mode: 'all', picked: true, now: t++ }), await inA({ picked: true, now: t++ })];
       eq([held, r.count('config/batchWrite') - byNewer], [['held', 'held'], 0], 'once a newer build has written the choice, this build\'s choices change nothing in Codex');
+    } finally { await r.engine.dispose(); }
+  });
+
+  /* ── trust ── */
+  await section('trust', async () => {
+    const r = room('vm-trust');
+    const ours = treeOf('vm-trust-ours', '# this build');
+    const older = treeOf('vm-trust-older', '# an older build');
+    /* What a build that writes no note does when it finds a copy that is not its own: it stages its tree and has Codex
+       install it. */
+    const putBack = async () => {
+      const manifest = plugin.stageMarketplace(r.stage, { source: older, python: S });
+      await plugin.withAppServer({ program: process.execPath, args: [fakeServer], env: { ...process.env, FAKE_CODEX_EXTRA: extra }, home: r.home },
+        (sv) => sv.request('plugin/install', { marketplacePath: manifest, pluginName: names.PLUGIN }));
+    };
+    const trusted = () => {
+      const out = {};
+      for (const m of r.config().matchAll(/\[hooks\.state\."([^"]+)"\][^[]*?trusted_hash = "([^"]+)"/g)) out[m[1]] = m[2];
+      return out;
+    };
+    try {
+      await r.engine.installPlugin({ source: ours, python: S });
+      const own = await r.engine.pluginHooks({ source: ours });
+      const first = await r.engine.trustPluginHooks({ shown: own.review, source: ours });
+      const ownHashes = trusted();
+      const wrote = [];
+      const offered = [];
+      for (let i = 0; i < ROUNDS; i++) {
+        await putBack();
+        const listed = await r.engine.pluginHooks({ source: ours });
+        offered.push(listed.ours !== false);
+        const before = JSON.stringify(trusted());
+        await r.engine.trustPluginHooks({ shown: listed.review, source: ours });
+        if (JSON.stringify(trusted()) !== before) wrote.push(i);
+      }
+      eq([first.trusted > 0, Object.keys(ownHashes).length, wrote, offered.filter(Boolean).length, JSON.stringify(trusted()) === JSON.stringify(ownHashes)],
+        [true, own.review.length, [], 0, true],
+        'an older build putting its copy back twenty times: the hooks of that copy are listed as not this build\'s to trust, and the trust given to this build\'s copy stays as it was');
+      await r.engine.installPlugin({ source: ours, python: S });
+      const back = await r.engine.pluginHooks({ source: ours });
+      eq([back.ours, back.review.length], [true, 0], 'with this build\'s copy back in place, its hooks are this build\'s to trust, and already trusted');
     } finally { await r.engine.dispose(); }
   });
 };

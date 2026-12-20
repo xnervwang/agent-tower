@@ -492,6 +492,10 @@ If the builds have the same version and their install times can't be compared, a
 
 Agent Tower 1.4.0 and earlier do not record which build installed the plugin. A window running one of those builds puts its copy back within seconds of another window replacing it. The first time this happens in a newer window, you see a warning that names the older versions installed on your machine. It asks you to reload or close the window running the older build. Either action stops that window from putting its copy back. The newer window leaves the older copy in place for 1 minute before installing its own again. If the older window puts its copy back soon after each retry, the newer window waits 2 minutes before the next retry, then 4, 8, 16 and 30 minutes. It waits 30 minutes between retries after that. Once its own copy stays in place for 30 minutes, the wait resets to 1 minute.
 
+Your Agent Tower windows share one copy of the work plan plugin in Codex, but different builds carry different copies. Codex runs the hooks only after you trust them. It keeps one trusted hash per hook, so it asks again when another build's copy replaces the one you trusted. Only a window running the build whose copy is in Codex asks you to trust the hooks: the card appears above the message box when you next send a message to a Codex conversation there, and you can also use the row above the plan or run **Trust the Work Plan Hooks in Codex** in that window.
+
+While a newer window leaves an older build's copy in place, it waits until it installs its own copy again before asking you to trust its hooks. In a window running a different build from the one whose copy is in Codex, the row says the hooks are waiting for trust. Clicking the row or running **Trust the Work Plan Hooks in Codex** there only tells you which window will ask. You can also trust the hooks in Codex Settings > Hooks.
+
 ### Trust the work plan hooks
 
 Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.

@@ -38,7 +38,10 @@
  * when such a build replaces a copy staged by this window's build or a newer one, the window holds back (BACK_OFF_MS):
  * it leaves that copy in place, says why once in its log and, the first time in the window, in a notification that
  * names the older builds of Agent Tower installed on this machine (olderInstalled), keeps nothing a pass found
- * meanwhile, and installs its own again when the wait is over.
+ * meanwhile, and installs its own again when the wait is over. Codex keeps one trust for each hook, so the window offers
+ * to trust the hooks only while Codex holds its own build's copy (the engine's pluginHooks `ours`): while it leaves an
+ * older build's copy in place it says nothing about their trust, and facing another build's copy it says in the row
+ * above the plan that the window of that build asks (NOT_OURS).
  *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies). config.toml's entry for a copy that no installed extension keeps is removed first
@@ -168,6 +171,13 @@ const NOT_TRUSTED = Object.freeze({ title: 'Codex does not run the work plan hoo
   detail: 'Codex runs a plugin\'s hooks only after you trust them, and the work plan plugin\'s are not trusted. Until they are, the open '
     + 'rows of a plan are not put in front of the model each turn and nothing reminds it at the end of one.',
   command: COMMANDS.trust, arguments: Object.freeze([]) });
+/* The row, and what the Trust command says, while Codex holds another build's copy of the plugin, whose hooks wait for
+   trust. */
+const NOT_OURS = Object.freeze({ title: 'Work plan hooks are waiting for trust', description: 'click to see where',
+  detail: 'Codex has another Agent Tower build\'s copy of the work plan plugin. Send a message to a Codex conversation in a window running '
+    + 'that build to see the trust card. You can also trust the hooks in Codex Settings > Hooks.', command: COMMANDS.trust, arguments: Object.freeze([]) });
+const NOT_OURS_SAY = `${brand.displayName}: A window running the build whose plugin copy is in Codex will ask you to trust the hooks when you next `
+  + 'send a message to a Codex conversation there. You can also trust them in Codex Settings > Hooks.';
 const msgOf = (e) => String((e && e.message) || e || 'no reason was given');
 /* What a failure said, or '' when it said nothing. */
 const reasonOf = (e) => String((e && e.message) || (typeof e === 'string' ? e : '') || '');
@@ -360,8 +370,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
      was off the last time the trust dialog looked (listIn). */
   let listedTotal = null;
   let pluginsOff = false;
-  /* Whether a pass has listed the hooks waiting for trust in this window. */
+  /* Whether a pass has listed the hooks waiting for trust in this window, and whether Codex held this build's copy
+     then, so that this window may trust them. */
   let listed = false;
+  let trustable = true;
   /* Those hooks as the window last listed them, by key, hash and status (onDidChangeHooks). */
   let shownHooks = '';
   const hooksListed = new vscode.EventEmitter();
@@ -519,14 +531,18 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { return !!(await e.writePluginTimeZone({ zone: z })); } catch (err) { fault(`writing the time zone failed: ${msgOf(err)}`); return false; }
   }
 
+  /* The row for the hooks waiting for trust: while the window leaves an older build's copy in place it says nothing,
+     since it installs its own again later and asks about that copy's hooks then. */
+  const trustRow = () => (!review.length ? null : trustable ? NOT_TRUSTED : backOff && Date.now() < backOff.until ? null : NOT_OURS);
   async function listHooks(e) {
     try {
       const st = await e.pluginHooks({ cwds: cwds() });
       review = st && Array.isArray(st.review) ? st.review : [];
       listedTotal = st && Number.isInteger(st.total) ? st.total : null;
-    } catch (err) { fault(`listing the hooks failed: ${msgOf(err)}`); review = []; listedTotal = null; }
+      trustable = !st || st.ours !== false;
+    } catch (err) { fault(`listing the hooks failed: ${msgOf(err)}`); review = []; listedTotal = null; trustable = true; }
     listed = true;
-    problems.trust = review.length ? NOT_TRUSTED : null;
+    problems.trust = trustRow();
   }
   /* The hooks listed after the window itself installed or loaded the plugin: with none waiting for trust, the status
      bar says so. */
@@ -663,7 +679,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         platform: process.platform, extensions } }) };
     } catch (err) { say(`what a look at Codex goes by could not be read: ${msgOf(err)}`); return null; }
   }
-  const found = () => ({ codexHome, others: others.slice(), loaded: oursLoaded, heldOff, listed, review: review.slice() });
+  const found = () => ({ codexHome, others: others.slice(), loaded: oursLoaded, heldOff, listed, review: review.slice(), trustable });
   const isHook = (h) => !!h && typeof h === 'object' && typeof h.key === 'string' && typeof h.currentHash === 'string';
   /* The state a pass with findings `f` (found(), above) leaves, as keep() leaves it; false for findings not in that form. */
   function takeUp(f) {
@@ -675,9 +691,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     problems.install = null;
     heldOff = !!f.heldOff;
     review = heldOff ? [] : f.review.slice();
+    trustable = f.trustable !== false;
     if (f.listed) listed = true;
     problems.python = heldOff || python ? null : noPython();
-    problems.trust = review.length ? NOT_TRUSTED : null;
+    problems.trust = trustRow();
     shownHooks = hooksKey();
     return true;
   }
@@ -761,13 +778,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
      Restricted Mode. Not while Trust them is being saved: that write reports its own result. */
   function followAsk() {
     if (askList && !askBusy) {
-      if (!review.length || !writable()) askList = null;
+      if (!review.length || !writable() || !trustable) askList = null;
       else if (askSig(review) !== askSig(askList)) askList = declined.has(askSig(review)) ? null : review.slice();
     }
     paintAsk();
   }
   function raiseAsk() {
-    if (disposed || !writable() || !review.length || askList || declined.has(askSig(review))) return;
+    if (disposed || !writable() || !review.length || !trustable || askList || declined.has(askSig(review))) return;
     askList = review.slice();
     say(`asking on the Codex pages to trust ${askList.length} hook(s)`);
     paintAsk();
@@ -820,6 +837,15 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     askBusy = false;
     if (failed) {
       ask('error', `Could not trust the work plan hooks: ${msgOf(failed)}`);
+      note();
+      return false;
+    }
+    if (r && r.notOurs) {
+      say('Codex holds another build\'s copy of the plugin, so its hooks were not trusted');
+      trustable = false;
+      review = Array.isArray(r.review) ? r.review : [];
+      problems.trust = trustRow();
+      askList = null;
       note();
       return false;
     }
@@ -884,6 +910,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         trustedNow();
         return true;
       }
+      if (!trustable) { tell(NOT_OURS_SAY); return false; }
       const n = hooks.length;
       const detail = `${needWords(hooks)} Codex runs trusted hooks outside its sandbox. Choose "${SHOW}" to review `
         + `${n === 1 ? 'the hook\'s command' : 'the hooks\' commands'}.`;
@@ -907,6 +934,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         ask('error', `Could not trust the work plan hooks: ${msgOf(err)}`);
         return false;
       }
+      if (r && r.notOurs) { trustable = false; review = r.review || []; problems.trust = trustRow(); note(); tell(NOT_OURS_SAY); return false; }
       if (r && r.moved) { say('the Codex home changed while the trust dialog was open; listing the hooks again'); codexHome = r.moved; hooks = null; continue; }
       if (r && r.changed) { say('the hooks waiting for trust changed while the dialog was open; asking again'); hooks = r.review || []; review = hooks; continue; }
       say(`trusted ${(r && r.trusted) || 0} hooks`);
@@ -933,7 +961,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { await run(changing((e) => keep(e, { load: true }))); } catch (err) { problems.install = failedAt(INSTALL_STEP, err); }
     note();
     const problem = planNotice();
-    if (problem && problem !== NOT_TRUSTED && problem !== problems.others) {
+    if (problem && problem !== NOT_TRUSTED && problem !== NOT_OURS && problem !== problems.others) {
       ask('error', `The work plan plugin is not ready in Codex. ${problem.detail || ''}`.trim());
       return false;
     }

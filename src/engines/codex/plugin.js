@@ -60,7 +60,9 @@
  *
  * Codex runs a plugin's hooks only once the user has trusted them, by hash. hookStatus() says which need it, and
  * trustHooks() writes what Codex's own Trust button writes; it is for a caller holding the user's yes to a dialog that
- * named those hooks.
+ * named those hooks. Codex keeps one hash for each hook, so a trust given to another build's copy is lost each time a
+ * window puts its own copy back, and the windows of two builds would trust in turn: a build trusts the hooks only
+ * while Codex holds its own copy (hookStatus's `ours`).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -701,10 +703,21 @@ async function listOurHooks(server, cwds) {
 
 const NEEDS_REVIEW = new Set(['untrusted', 'modified']);
 
-/** { total, review: [{ key, eventName, command, trustStatus, currentHash, ... }] }: the hooks waiting for the user. */
-async function hookStatus({ server, cwds } = {}) {
+/* Whether Codex's cache in CODEX_HOME `home` holds the plugin with the files of `source` (installState, whatever Python it
+   was fitted to); true when it cannot be told, as without `home`. */
+function holdsOwn(home, source) {
+  if (!home) return true;
+  try { return installState(home, { source }).current; } catch (_) { return true; }
+}
+
+/**
+ * { total, review: [{ key, eventName, command, trustStatus, currentHash, ... }], ours }: the hooks waiting for the user,
+ * and, given CODEX_HOME `home`, whether the copy Codex holds is this build's (`source`), so that this build may trust
+ * them.
+ */
+async function hookStatus({ server, cwds, home, source = SOURCE } = {}) {
   const hooks = await listOurHooks(server, cwds);
-  return { total: hooks.length, review: hooks.filter((h) => NEEDS_REVIEW.has(h.trustStatus)) };
+  return { total: hooks.length, review: hooks.filter((h) => NEEDS_REVIEW.has(h.trustStatus)), ours: holdsOwn(home, source) };
 }
 
 /* Whether two lists of hooks name the same keys with the same hashes, in any order. */
@@ -717,11 +730,13 @@ function sameHooks(a, b) {
  * Trusts the hooks that need review as Codex's Settings > Hooks page does on Trust: each one's current hash written to
  * hooks.state."<key>".trusted_hash. Only for a caller with the user's yes, and only for what the user was shown: `shown`
  * is that list of { key, currentHash }. When the hooks needing review are no longer exactly those (the plugin was
- * updated, another window trusted some) nothing is written and the new list comes back to be shown again. Resolves to
- * { trusted, changed, review }.
+ * updated, another window trusted some) nothing is written and the new list comes back to be shown again. Nor is it
+ * while Codex holds another build's copy (hookStatus's `ours`, given CODEX_HOME `home`): then it resolves to
+ * { trusted: 0, changed: false, review, notOurs: true }. Resolves to { trusted, changed, review }.
  */
-async function trustHooks({ server, cwds, shown } = {}) {
+async function trustHooks({ server, cwds, shown, home, source = SOURCE } = {}) {
   const review = (await listOurHooks(server, cwds)).filter((h) => NEEDS_REVIEW.has(h.trustStatus));
+  if (!holdsOwn(home, source)) return { trusted: 0, changed: false, review, notOurs: true };
   if (!sameHooks(review, shown)) return { trusted: 0, changed: true, review };
   if (!review.length) return { trusted: 0, changed: false, review };
   await writeConfig(server, review.map((h) => ({ keyPath: `hooks.state.${JSON.stringify(h.key)}.trusted_hash`, value: h.currentHash,
@@ -891,8 +906,8 @@ function create(api) {
       }),
       installPlugin: (o = {}) => on(o, async (server, home) => install({ server, home, agentTowerHome: aph(), source: src(o), python: await pythonOf(o),
         load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, build: o.build || undefined, ...here(o) })),
-      pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
-      trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
+      pluginHooks: (o = {}) => on(o, (server, home) => hookStatus({ server, cwds: o.cwds, home, source: src(o) })),
+      trustPluginHooks: (o = {}) => on(o, (server, home) => trustHooks({ server, cwds: o.cwds, shown: o.shown, home, source: src(o) })),
       setPluginLoaded: (o = {}) => on(o, (server, home) => setLoaded({ server, enabled: o.enabled, home })),
       pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
         source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), build: o.build || undefined, client: o.client || '', mode: o.mode || '',
