@@ -4,7 +4,7 @@ A Claude Code, Codex or OpenCode conversation in Agent Tower can register files,
 
 ## How a conversation registers what it made
 
-Agent Tower's instructions tell the agent to register paths created solely for the conversation's work as soon as it creates them. Examples include a copy of a repository, test data or build output in the temporary folder, and a git worktree the agent adds. The instructions exclude your project files, anything you ask the agent to make for you, and the conversation's scratch folder. Agent Tower already offers to remove the scratch folder when you delete the conversation.
+Agent Tower's instructions tell the agent to register paths created solely for the conversation's work as soon as it creates them. Examples include test data or build output in the temporary folder and a git worktree the agent adds. The instructions exclude your project files, anything you ask the agent to make for you, and the conversation's scratch folder. Agent Tower already offers to remove the scratch folder when you delete the conversation.
 
 | Agent | How it registers a path |
 | --- | --- |
@@ -82,7 +82,7 @@ No list appears when a [temporary conversation](temporary-conversations.md#what-
 
 ## The Resources view
 
-**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation in front has registered, and the **Work plan** view follows the same conversation. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view appears only while a conversation on this machine has something registered.
+**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation in front has registered, and the **Work plan** view follows the same conversation. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view is hidden while no conversation has a registration file.
 
 ### Read an item
 
