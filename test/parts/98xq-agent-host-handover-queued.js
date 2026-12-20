@@ -175,7 +175,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   }
   for (const own of [true, false]) {
     const label = own ? 'the window\'s own queued message' : 'another window\'s queued message';
-    /* The program starts the queued turn 600 ms after the turn before it ends; the window looks every 40 ms. With its
+    /* The queued turn starts 600 ms after the previous turn ends; the window looks every 40 ms. With its
        own message it waits for that message's turn even when the wait for the conversation to stay idle is shorter. */
     const k = setUp(own ? 'older-gap-own' : 'older-gap-other', { capabilities: ['yield'], startMs: 600 });
     try {

@@ -9,11 +9,11 @@
  * (with the window's whole picture and the page's text beside each), the page's controls and its focused element as
  * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
  * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
- * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows it took out and
- * put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pictures of each
- * moment are joined side by side, as in cc-compare, and show what a click, a key or a turn does on each page. The
- * probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's `items` names
- * its entries).
+ * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows the page took
+ * out and put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pictures
+ * of each moment are joined side by side, as in cc-compare, and show what a click, a key or a turn does on each page.
+ * The probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's `items`
+ * names its entries).
  *
  * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
  * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
@@ -122,12 +122,12 @@
  *                 then once the turn has ended with the background one still running; and once that one
  *                 has ended too and the program has taken up its notice, folded and not, with its row in
  *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
- *                 (foldRows()), each Agent call's row (agentCards()) and the working line (workingLine())
- *                 measured; with three ended, what each Agent call's row shows below its head (agentOpen()),
- *                 then again after the finished one and the stopped one are opened by their titles; then three
- *                 commands run in the background (the turn bgcmds), as they run and once one has completed, one
- *                 failed and one was stopped, each command's row (bgRows()) and the lines that say a task
- *                 ended (taskLines()) noted
+ *                 (foldRows()), each Agent call's row (agentCards()) and the working line under the log
+ *                 (workingLine()) measured; with three ended, what each Agent call's row shows below its head
+ *                 (agentOpen()), then again after the finished one and the stopped one are opened by their
+ *                 titles; then three commands run in the background (the turn bgcmds), as they run and once one
+ *                 has completed, one failed and one was stopped, each command's row (bgRows()) and the lines that
+ *                 say a task ended (taskLines()) noted
  *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
  *                 (writeBgReopen()): each command's row, the subagent's row, the lines that say a task ended,
  *                 and the log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real
@@ -253,9 +253,9 @@ function markMapRow(desc) {
   return null;
 }
 
-/* One line per call row the page shows, in order: on Agent Tower's page a row's name, words, lines and folder, and a
-   subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text of the element
-   that holds each row's tool name. */
+/* One line per call row the page shows, in order: on Agent Tower's page a row's tool name, summary, line range and
+   folder, and a subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text
+   of the element that holds each row's tool name. */
 function rowHeads() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const parts = (e) => [...e.children].filter((c) => !c.hidden && c.getClientRects().length).map((c) => tidy(c.textContent)).filter(Boolean).join(' ');
@@ -372,7 +372,8 @@ function foldRows() {
 }
 
 /* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
-   whether it shows the transcript icon, the line under it about what a background subagent is doing, and its dot. { desc, found: false } for one not shown. */
+   whether it shows the transcript icon, the line under the row about what a background subagent is doing, and the
+   row's dot. { desc, found: false } for one not shown. */
 function agentCards(descs) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -892,12 +893,12 @@ const menuState = (P) => P.frame.evaluate(() => {
 /* Gives each page the second list for probe ownrow. It first creates the file (OWN_ROW.SECOND_MARK) that makes the
    stand-ins started after it report the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
    claudeCode.environmentVariables to the folder already in use, so that nothing else changes but the panel's host reads
-   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before
-   Agent Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is
-   given one in an update_state of its own: the last host message seen (run() keeps them), with the second list in the
-   last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another conversation,
-   whose program reports the second list; every page of the agent then shows that list, and the probe closes the
-   conversation. */
+   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before Agent
+   Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is given
+   one in an update_state of its own: the last host message seen (the probe's run() keeps them), with the second list in
+   the last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another
+   conversation, whose program reports the second list; every page of the agent then shows that list, and the probe
+   closes the conversation. */
 const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
 let ownRowEnvWas;
 async function secondList(P) {
@@ -1094,12 +1095,13 @@ function roomBeside(mark) {
 
 /*
  * The probe bgreopen's conversation, its records as Claude Code 2.1.351 writes them: one message typed; an answer that
- * runs three commands and starts a subagent, all in the background; then, each in a turn the program
- * began on its own and answered, the notice of the first command's end (completed), of the second's (failed with exit
- * code 1) and of the subagent's (its report and what it used). The third command, which the app stopped, leaves only
- * a queued notice, no record of it. The subagent's transcript and metadata are written beside it. The times are set so
- * that the three ways of timing the subagent give three different numbers: its notice's <duration_ms> 3 s, its own
- * transcript 8 s, its call to its notice 25 s. Written for both pages before the probe runs.
+ * runs three commands and starts a subagent, all in the background; then, each in a turn the program began on its own
+ * and answered, the notice of the first command's end (completed), of the second's (failed with exit code 1) and of the
+ * subagent's (its report and what it used). The third command, which the app stopped, leaves only a queued notice and
+ * no record of its end. The subagent's transcript and metadata are written beside the conversation's. The times are set
+ * so that the three ways of timing the subagent give three different numbers: its notice's <duration_ms> 3 s, from its
+ * prompt to its report in its own transcript 8 s, its call to its notice 25 s. Written for both pages before the probe
+ * runs.
  */
 const REOPEN_ID = '7d2f1b3c-4e5a-4b6c-9d7e-8f90a1b2c3e4';
 const REOPEN = Object.freeze({
@@ -1193,8 +1195,8 @@ function writeBgReopen(prep) {
   prep.sources.bgreopen = REOPEN_ID;
   prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
   /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
-     absolute), with the folder of its subagents beside it: copied in as a conversation of this folder, with the folder
-     its records name changed to this one. */
+     absolute), with the folder of its subagents beside it: copied in as a conversation of the probe's folder, with the
+     folder its records name changed to that one. */
   const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
   if (real && fs.existsSync(real)) {
     const rid = path.basename(real, '.jsonl');

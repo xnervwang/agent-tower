@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const renamed = await ask({ action: 'rename', to: M, text: 'Docs pass', tab: true, call: { tool: 'supervise_relay', action: 'rename', to: M, text: 'Docs pass', asked: false } });
     eq([unnamed && unnamed.outcome, renamed && renamed.outcome, /only --open and --resume take --tab and --show/.test((renamed && renamed.reason) || ''), asked.length],
       ['refused', 'refused', true, 0],
-      'a request with --tab whose call does not name it is refused, and no action but --open and --resume takes it');
+      'a request with --tab is refused when its call does not name --tab, and on any action but --open and --resume');
     asked.length = 0;
     const signed = (text) => `${table.fromLine(SUP, 'Lead')}\n${text}`;
     const cxResumes = [];

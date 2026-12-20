@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A sketch opened again from its card, and the editor's history and eraser, which work as in Codex's Sketch: Undo
- * and Redo give back the whole style picked with the object, Undo calls off a gesture being drawn, the eraser takes
+ * and Redo give back the whole style picked with the object, Undo cancels a gesture being drawn, the eraser takes
  * away words whose letters it goes over (media/sketch-editor.js, media/sketch-text.js erasedBy); the page keeps the
  * editor with the picture attached, a sketch's card opens the editor again and its new picture takes the old one's
  * place (media/chat.js addImageFile and the cards' click and keys, media/sketch.js reopen, media/sketch-ui.js open).
@@ -260,7 +260,7 @@ test('a sketch\'s card opens its editor again on a click, Enter or Space; anothe
   assert.equal(reopened.length, 3);
   kept.offered = false;
   fire(p.attachEl, 'click', { target: thumb(sketch) });
-  assert.equal(p.opened.length, 2, 'a sketch where the page takes none now opens in the viewer, as Codex\'s does');
+  assert.equal(p.opened.length, 2, 'on a page that no longer offers sketches, a sketch opens in the viewer, as on Codex\'s page');
   const x = sketch.children.find((c) => /att-remove/.test(c.className));
   fire(p.attachEl, 'click', { target: x });
   assert.equal(p.images.length, 1, 'its × removes the sketch and the editor state kept with it');
