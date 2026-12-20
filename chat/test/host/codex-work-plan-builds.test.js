@@ -307,3 +307,23 @@ test('an older build\'s window facing a newer build\'s copy offers no trust for 
   older.plan.dispose();
   newer.plan.dispose();
 });
+
+test('stagedBy reads a note with no build id as the version and install time alone', () => {
+  const stage = tmp();
+  fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.3.0', installed: 2000, digest: 'd', pid: 1, start: 's', domain: 'x' })}\n`);
+  assert.deepEqual(plugin.stagedBy(stage), { version: '1.3.0', installed: 2000 });
+  fs.writeFileSync(path.join(stage, plugin.STAGED_BY), '{"version":"1.3.0"}\n');
+  assert.deepEqual(plugin.stagedBy(stage), { version: '1.3.0', installed: 0 }, 'a note with no install time');
+});
+
+test('the log names a newer build whose note has no build id by its version and install time', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW });
+  await newer.plan.sync();
+  const older = windowOf(r, { tree: r.oldTree, build: OLD });
+  await older.plan.sync();
+  assert.ok(older.lines.includes('Codex work plan: the copy a newer build of Agent Tower installed (1.3.0, installed 1970-01-01T00:00:02.000Z) is left in place'),
+    older.lines.join('\n'));
+  older.plan.dispose();
+  newer.plan.dispose();
+});

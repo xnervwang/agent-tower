@@ -445,3 +445,22 @@ test('what this window has Claude Code do itself, as the Install command does, n
   assert.equal(w.control.state.said.filter((s) => s.message.includes('work plan plugin was turned back')).length, 0);
   w.plan.dispose();
 });
+
+/* A copy of the plugin this extension ships with one hook script changed, so that its digest differs from this build's. */
+function otherBuildsPlugin() {
+  const dir = path.join(tmp(), 'claude-plugin');
+  fs.cpSync(cw.sourceDir(), dir, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
+  fs.appendFileSync(path.join(dir, cw.PLUGIN, 'hooks', 'inject-work-plan.py'), '\n# another build\n');
+  return dir;
+}
+const PY_FOUND = { launcher: ['python3'], executable: '/usr/bin/python3' };
+
+test('a copy a newer build staged is left in place, and the log names that build as a note with no build id gives it', async () => {
+  const logs = [];
+  const t = make({ logs });
+  cw.stage({ from: otherBuildsPlugin(), home: t.home, python: PY_FOUND, build: { version: '99.0.0', installed: 1797225800604, build: 'abcdef123456' } });
+  await t.plan.start();
+  assert.ok(logs.includes('Claude Code work plan: the copy a newer build of Agent Tower staged (99.0.0, installed 2026-12-14T05:23:20.604Z, build abcdef123456) is left in place'),
+    logs.join('\n'));
+  t.plan.dispose();
+});
