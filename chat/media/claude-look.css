@@ -1405,11 +1405,11 @@ body[data-look="panel"] .cl-usage-box .cl-usage-stop::before {
    second, and still where motion is reduced. */
 body[data-look="panel"] .cl-usage-box .cl-usage-loading {
   --cl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
-  --cl-usage-ring-ink: #d97757;
+  --cl-usage-ring-ink: var(--palette-claude-code-orange);
 }
 body.vscode-light[data-look="panel"] .cl-usage-box .cl-usage-loading,
 body.vscode-high-contrast-light[data-look="panel"] .cl-usage-box .cl-usage-loading {
-  --cl-usage-ring-ink: #c6613f;
+  --cl-usage-ring-ink: var(--palette-claude-code-clay);
 }
 body[data-look="panel"] .cl-usage-box .cl-usage-loading::before {
   content: "";
@@ -1441,11 +1441,11 @@ body[data-look="panel"] .cl-usage-box .cl-usage-loading::before {
    also marks its loading text, but shows it as it did before. */
 body[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working] {
   --cl-working-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
-  --cl-working-ink: #d97757;
+  --cl-working-ink: var(--palette-claude-code-orange);
 }
 body.vscode-light[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working],
 body.vscode-high-contrast-light[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working] {
-  --cl-working-ink: #c6613f;
+  --cl-working-ink: var(--palette-claude-code-clay);
 }
 body[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working]::before {
   content: "";
@@ -1661,7 +1661,7 @@ body[data-agent="Claude Code"][data-look="panel"] .cl-plugin-name > .cl-plugin-d
   height: var(--cl-busy-ring);
   margin-left: 6px;
   vertical-align: calc(.5cap - var(--cl-busy-ring) / 2);
-  border: 1.5px solid #d97757;
+  border: 1.5px solid var(--palette-claude-code-orange);
   border-top-color: transparent;
   border-radius: 50%;
   background: none;
@@ -1670,7 +1670,7 @@ body[data-agent="Claude Code"][data-look="panel"] .cl-plugin-name > .cl-plugin-d
 }
 body.vscode-light[data-agent="Claude Code"][data-look="panel"] .cl-plugin-name > .cl-plugin-dot[data-busy],
 body.vscode-high-contrast-light[data-agent="Claude Code"][data-look="panel"] .cl-plugin-name > .cl-plugin-dot[data-busy] {
-  border-color: #c6613f;
+  border-color: var(--palette-claude-code-clay);
   border-top-color: transparent;
 }
 @media (prefers-reduced-motion: reduce) {

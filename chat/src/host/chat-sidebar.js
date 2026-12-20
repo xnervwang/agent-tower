@@ -126,14 +126,15 @@ const embeddedScripts = () => {
   return embedded;
 };
 /* The style sheets of a conversation's page the home page draws its parts with, each embedded whole, in this order (the
-   page loads no file of its own): media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
+   page loads no file of its own): media/palette.css, each agent's colours, which the others and the history list's
+   rows take theirs from; media/codex-feedback-dialog.css, the Share feedback dialog, which the home page
    builds as a conversation's page does (codex-composer.js feedbackDialog); media/codex-model-popup.css, the model
    popup (codex-chrome.js pickerShell); and media/codex-accent.css, the tokens of a Codex page's green, without the rule
    of chat.css that points the theme's colours at them. The tokens take effect while the page is Codex's home page (its
    body's data-look, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
    (codex-signin.css), as do the home page's own buttons (emptyPage). A conversation's page loads each in its place
    among its sheets (src/ui/page-files.js STYLES). */
-const HOME_STYLES = Object.freeze(['codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);
+const HOME_STYLES = Object.freeze(['palette.css', 'codex-feedback-dialog.css', 'codex-model-popup.css', 'codex-accent.css']);
 /* Each sheet the home page could not read, with why, for the sidebar to log (createChatSidebar homePage()): the page is
    drawn without it. */
 const unread = [];
@@ -473,8 +474,8 @@ body.vscode-high-contrast #homeNote { background: transparent; }
 .home-status-label { color: var(--vscode-descriptionForeground); }
 .home-status-value.warn { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
 .home-status-section { font-weight: 600; }
-/* The Share feedback dialog, the model popup and a Codex page's green: the same sheets a conversation's page has
-   (HOME_STYLES), then Codex's sign-in page's and Sketch's. */
+/* Each agent's colours, the Share feedback dialog, the model popup and a Codex page's green: the same sheets a
+   conversation's page has (HOME_STYLES), then Codex's sign-in page's and Sketch's. */
 ${embeddedStyle()}
 /* A note at the top of the page, as Codex's home page gives one. */
 .home-toast { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent); border-radius: 12px; background: var(--vscode-editorWidget-background, var(--vscode-input-background)); color: var(--vscode-foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.3); }

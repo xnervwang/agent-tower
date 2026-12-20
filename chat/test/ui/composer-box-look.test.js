@@ -12,6 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
@@ -98,10 +99,10 @@ test("while the focus is in it the edge is the mode's colour: by default the pag
   assert.equal(value(focus, 'box-shadow'), null, 'no ring and no shadow');
   const cc = only('body[data-agent="Claude Code"]:not(.vscode-high-contrast)');
   assert.equal(value(cc, '--cc-edge'), 'var(--cc-mark)');
-  assert.equal(value(cc, '--cc-mark'), '#ff8a5b', 'the orange of the extension\'s icon');
-  assert.equal(value(cc, '--cc-orange'), '#d97757');
+  assert.equal(resolve(value(cc, '--cc-mark')), colour('claude-code', 'icon'), 'the orange of the extension\'s icon');
+  assert.equal(resolve(value(cc, '--cc-orange')), colour('claude-code', 'orange'));
   assert.equal(value(only('body.vscode-light[data-agent="Claude Code"]'), '--cc-edge'), 'var(--cc-clay)', 'its clay in a light theme');
-  assert.equal(value(cc, '--cc-clay'), '#c35422');
+  assert.equal(resolve(value(cc, '--cc-clay')), colour('claude-code', 'deep'));
   assert.equal(value(declsOf(':root'), '--at-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))',
     'the theme\'s accent: its focus colour at a lightness between .64 and .8, with nothing let through');
 });

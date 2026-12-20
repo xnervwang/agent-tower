@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const { page, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -41,8 +42,9 @@ test("a Claude Code or OpenCode page's ring is a circle 6/16 of a mark across in
 test('in high contrast the track is the contrast border 0.75px wide, and the share the page\'s mark, the orange of Agent Tower\'s icon, its deeper orange in a light theme, or the accent', () => {
   assert.deepEqual(of(`${HC} #ring .track`), { stroke: 'var(--vscode-contrastBorder)', 'stroke-width': '0.75' });
   assert.deepEqual(of(`${HC} #ring`), { '--ring-mark': 'var(--at-accent)' });
-  assert.deepEqual(of('body.vscode-high-contrast[data-agent="Claude Code"] #ring'), { '--ring-mark': '#ff8a5b' });
-  assert.deepEqual(of('body.vscode-high-contrast-light[data-agent="Claude Code"] #ring'), { '--ring-mark': '#c35422' });
+  assert.deepEqual(Object.keys(of('body.vscode-high-contrast[data-agent="Claude Code"] #ring')), ['--ring-mark']);
+  assert.equal(resolve(of('body.vscode-high-contrast[data-agent="Claude Code"] #ring')['--ring-mark']), page('Claude Code', 'hc').mark);
+  assert.equal(resolve(of('body.vscode-high-contrast-light[data-agent="Claude Code"] #ring')['--ring-mark']), page('Claude Code', 'hc-light').mark);
   /* Over chat.css's high contrast ring, which a Codex page keeps. */
   for (const [mine, theirs] of [[`${HC} #ring .track`, 'body.vscode-high-contrast .ring .track'], [`${P} #ring .fill`, 'body.vscode-high-contrast .ring .fill']]) {
     assert.ok(css.compare(css.specificity(mine), css.specificity(theirs)) > 0, `${mine} wins over ${theirs}`);

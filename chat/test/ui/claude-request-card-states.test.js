@@ -11,6 +11,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -25,7 +26,7 @@ const rule = (selector) => {
 
 test('in a high contrast theme the stop button of a Claude Code page is clay with an ivory mark', () => {
   const r = rule('body.vscode-high-contrast[data-agent="Claude Code"] #stop');
-  assert.match(r, /--cc-clay: #c35422;/);
+  assert.equal(resolve((/--cc-clay: ([^;]+);/.exec(r) || [])[1]), colour('claude-code', 'deep'));
   assert.match(r, /background: var\(--cc-clay\);/);
   assert.match(r, /border-color: var\(--cc-clay\);/);
   assert.match(r, /color: #faf9f5;/);

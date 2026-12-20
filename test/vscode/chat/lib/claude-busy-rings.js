@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-settings-box';
@@ -100,7 +101,7 @@ async function run(t) {
     if (check(!!busy, 'pressing Remove rule shows Removing… while the program handles the request, and the button row is busy', busySeen)) {
       const b = busy.buttons[0], r = b.ring;
       check(b.rest === 'Remove rule' && !!r && r.content === '""' && r.width >= 8 && r.width === r.height && r.top === 0 && r.animation === 'cl-working-turn' && r.state === 'running'
-        && (!busy.dark || r.ink === '217,119,87'),
+        && (!busy.dark || r.ink === palette.rgb(palette.colour('claude-code', 'orange')).join()),
       'Removing… follows the panel\'s spinning ring, open at the top, in Claude\'s orange', b);
       check(near(b.width, rest), 'Remove rule stays as wide as it was at rest while it says Removing…', { rest, working: b.width });
       check(busy.buttons.every((x) => x.border === 'dashed' && x.pointer === 'none'), 'both buttons are drawn disabled, with dashed edges, and ignore clicks', busy.buttons);

@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, rgb } = require('./palette');
 const css = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
 
@@ -68,11 +69,11 @@ test('the plus, the slash in its box, the arrow, the info sign and the x are dra
 
 test('the empty send arrow is the mode colour 70% over the raised ground: (213,135,100) in Light 2026', () => {
   assert.equal(css.of(RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty')['--send-mark'], 'color-mix(in srgb, var(--cc-edge) 70%, var(--box-raised))');
-  /* In a light theme the mode colour is the page's clay, 70% over the white box. */
+  /* In a light theme the mode colour is the page's clay, which is Claude's deep orange in palette.css, 70% over the
+     white box. */
   assert.equal(css.of(PAGE_RULES, 'body.vscode-light[data-agent="Claude Code"]')['--cc-edge'], 'var(--cc-clay)');
-  const clay = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(css.of(PAGE_RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']);
-  assert.ok(clay, 'the page\'s clay is a colour of six hex digits');
-  assert.deepEqual(clay.slice(1).map((h) => Math.round(0.7 * parseInt(h, 16) + 0.3 * 255)), [213, 135, 100]);
+  assert.equal(css.of(PAGE_RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay'], 'var(--palette-claude-code-deep)');
+  assert.deepEqual(rgb(colour('claude-code', 'deep')).map((c) => Math.round(0.7 * c + 0.3 * 255)), [213, 135, 100]);
 });
 
 test('in a light theme the message box is white 40% into the editor background, or the side bar on a side bar ground', () => {

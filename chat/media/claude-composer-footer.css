@@ -21,16 +21,16 @@ body.vscode-high-contrast[data-look="panel"] #ring {
   --ring-mark: var(--at-accent);
 }
 body.vscode-high-contrast[data-agent="Claude Code"] #ring {
-  --ring-mark: #ff8a5b;
+  --ring-mark: var(--palette-claude-code-icon);
 }
 body.vscode-high-contrast-light[data-agent="Claude Code"] #ring {
-  --ring-mark: #c35422;
+  --ring-mark: var(--palette-claude-code-deep);
 }
 body.vscode-high-contrast[data-agent="OpenCode"] #ring {
-  --ring-mark: #5aa9ff;
+  --ring-mark: var(--palette-opencode-icon);
 }
 body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
-  --ring-mark: #3f94ed;
+  --ring-mark: var(--palette-opencode-mid);
 }
 body[data-look="panel"] #ring svg {
   overflow: visible;

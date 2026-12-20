@@ -31,6 +31,7 @@ const { kit, sentIn, STAND_IN } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-running-rows');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-running-rows] Sleep and count.';
@@ -177,7 +178,7 @@ async function run(t) {
       // RR2. The command's ring in the mark of work.
       /* The page's orange (its deeper orange in a light theme), which stays Claude's own orange in high contrast
          (claude-running-rows.css). */
-      const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(255, 138, 91)' }[tag];
+      const want = palette.rgbText(palette.page('Claude Code', tag).mark);
       check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || (b.ring.width >= Math.min(1, PX) - 0.02 && b.ring.width <= 3)),
         `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', thin' : ''}`, { ring: b.ring, mark: b.mark });
       // RR3. Its box says "Started in the background", the id in the words' hover.

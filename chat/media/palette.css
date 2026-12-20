@@ -1,0 +1,90 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* ---------- each agent's colours ---------- */
+
+/* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.svg): its
+   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page. This sheet is the one place
+   they are written; every other sheet, and the page's scripts, take them from its variables. A page loads it before
+   chat.css (src/ui/page-files.js STYLES), and so do the session list, the sidebar's home page and the plan preview.
+
+   Each agent's colours are one block below:
+   - on the root, each colour by its name, --palette-<agent>-<name>, for a part drawn in an agent's colour wherever it
+     is, such as the plan bar's label of a supervisor of that kind or Claude's orange in the session list:
+       icon   the colour of the agent's part of the icon
+       deep   a deeper one, which reads on a pale page
+   - on the body of the agent's page, its own colours:
+     --at-page-mark  an edge or a mark: the icon's colour in a dark theme, a deeper one that reads on a pale page in a
+                     light theme (#c35422, #147f4e, #2a78cc, each at least 4.5 to 1 on white), in a high contrast theme too
+     --at-page-logo  the icon's own colour, which tints your message's fill
+     --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
+                     button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
+                     4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, codex-accent.css)
+   An agent's page selects on its body's data-agent; a Codex page's colours go with its look, data-look="codex", which
+   Codex's own pages besides a conversation's also have. */
+
+/* Claude Code: the orange of the icon's top part, and Claude's own orange, which the Claude Code panel draws its
+   figures, its working rings and its unread dot in (orange), with its clay in a light theme (clay). */
+:root {
+  --palette-claude-code-icon: #ff8a5b;
+  --palette-claude-code-deep: #c35422;
+  --palette-claude-code-orange: #d97757;
+  --palette-claude-code-clay: #c6613f;
+}
+body[data-agent="Claude Code"] {
+  --at-page-mark: var(--palette-claude-code-icon);
+  --at-page-logo: var(--palette-claude-code-icon);
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
+  --at-page-mark: var(--palette-claude-code-deep);
+}
+body[data-agent="Claude Code"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: var(--palette-claude-code-deep);
+  --at-main-button-fill: var(--palette-claude-code-deep);
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, var(--palette-claude-code-deep) 88%, black);
+}
+
+/* Codex: the green of the icon's lower left part. */
+:root {
+  --palette-codex-icon: #3dd68c;
+  --palette-codex-deep: #147f4e;
+}
+body[data-look="codex"] {
+  --at-page-mark: var(--palette-codex-icon);
+  --at-page-logo: var(--palette-codex-icon);
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-look="codex"] {
+  --at-page-mark: var(--palette-codex-deep);
+}
+body[data-look="codex"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: var(--palette-codex-icon);
+}
+body[data-look="codex"].vscode-light {
+  --at-page-fill: var(--palette-codex-deep);
+}
+
+/* OpenCode: the blue of the icon's lower right part, and between it and the deep blue the one a dark page fills its
+   parts with (mid). */
+:root {
+  --palette-opencode-icon: #5aa9ff;
+  --palette-opencode-mid: #3f94ed;
+  --palette-opencode-deep: #2a78cc;
+}
+body[data-agent="OpenCode"] {
+  --at-page-mark: var(--palette-opencode-icon);
+  --at-page-logo: var(--palette-opencode-icon);
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="OpenCode"] {
+  --at-page-mark: var(--palette-opencode-deep);
+}
+body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: var(--palette-opencode-mid);
+  --at-main-button-fill: var(--palette-opencode-deep);
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, var(--palette-opencode-deep) 88%, black);
+}
+body[data-agent="OpenCode"].vscode-light {
+  --at-page-fill: var(--palette-opencode-deep);
+}

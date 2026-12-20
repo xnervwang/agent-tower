@@ -15,6 +15,7 @@ const path = require('path');
 const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { colour, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -254,7 +255,7 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
-  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #ff8a5b;/, "in the icon's orange");
+  assert.equal(resolve((/\nbody #status\.working \{[^}]*--st-dots: ([^;]+);/.exec(CSS) || [])[1]), colour('claude-code', 'icon'), "in the icon's orange");
 });
 
 test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {

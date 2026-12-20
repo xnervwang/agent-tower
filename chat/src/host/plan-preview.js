@@ -228,7 +228,8 @@ class PlanPreview {
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('chat.css')}">
+${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('palette.css')}">
+<link rel="stylesheet" href="${media('chat.css')}">
 <link rel="stylesheet" href="${media('plan-preview.css')}">
 ${look.fonts}</head>
 <body class="plan-preview" data-look="panel"${look.body}>

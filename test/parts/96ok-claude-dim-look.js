@@ -18,7 +18,9 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, root }) => {
-  const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
+  const palette = require(path.join(root, 'chat', 'test', 'ui', 'palette.js'));
+  /* claude-look.css with each palette.css colour it takes written out. */
+  const look = palette.resolve(fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8'));
   const extras = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-extras.js'), 'utf8');
   const P = 'body[data-agent="Claude Code"][data-look="panel"]';
   const HC = 'body.vscode-high-contrast[data-agent="Claude Code"][data-look="panel"]';
@@ -60,7 +62,7 @@ module.exports = async ({ eq, root }) => {
   /* ── plugin ── */
   {
     const ring = `${P} .cl-plugin-name > .cl-plugin-dot[data-busy]`;
-    eq(has(ring, 'width: var(--cl-busy-ring);', 'margin-left: 6px;', 'border: 1.5px solid #d97757;', 'border-top-color: transparent;', 'border-radius: 50%;', 'background: none;', 'animation: cl-working-turn 1s linear infinite;'), all(7),
+    eq(has(ring, 'width: var(--cl-busy-ring);', 'margin-left: 6px;', `border: 1.5px solid ${palette.colour('claude-code', 'orange')};`, 'border-top-color: transparent;', 'border-radius: 50%;', 'background: none;', 'animation: cl-working-turn 1s linear infinite;'), all(7),
       'plugin: the status dot after the name is the turning ring');
     eq(/if \(r\.dot \|\| busy\) \{/.test(extras) && /if \(busy\) dot\.setAttribute\('data-busy', ''\);/.test(extras) && !/cl-plugin-busy/.test(extras), true,
       'plugin: the row marks its dot busy and writes no words beside it');

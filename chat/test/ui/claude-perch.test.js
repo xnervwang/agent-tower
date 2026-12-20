@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 const P = require('../../media/claude-perch.js');
 const C = require('../../media/claude-command-cap.js');
 const { at } = require('./page-order');
@@ -91,7 +92,7 @@ test('the stage is 12 cells by 9, 20px in from the card\'s right edge with its f
   assert.equal(stage.right, 'calc(var(--cc-perch-end, 0px) + 20px)');
   assert.equal(stage.bottom, '0');
   assert.equal(stage.overflow, 'hidden');
-  assert.equal(rule(`${B} .cc-perch-stage > svg`).fill, 'var(--cc-orange, #d97757)');
+  assert.equal(resolve(rule(`${B} .cc-perch-stage > svg`).fill), `var(--cc-orange, ${colour('claude-code', 'orange')})`);
   assert.equal(rule(`${B} .cc-perch-eyes`).fill, 'var(--cc-clawd-eye)');
   assert.equal(rule(B)['--cc-clawd-eye'], '#20110a');
   const strip = rule(`${B} .cc-perch::before`);
