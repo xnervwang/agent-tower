@@ -4644,8 +4644,9 @@
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
   /* What the page clears at the message box once a reset sends it its whole view again: the cards docked over the box,
-     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js). */
-  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
+     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js): this
+     page's, or on a Codex page its timeline's (codex-timeline.js rail). */
+  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO || (CT && CT.rail) || null, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
