@@ -114,12 +114,12 @@
  * `allowDirectories`, `allowMode`, which the page names on that button) comes through as the engine sent it.
  *
  * A message that a supervisor conversation sent for the user starts with a line naming the supervisor by its key
- * (supervisorOf, by src/shared/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
+ * (supervisorOf, by ../src/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
  * or OpenCode supervisor. The model reads that line. A user item for such a message carries
  * `supervisor: { sourceId, sessionId, title }`, with the words after the line as its `text`; its entry in the queue
  * carries the same.
  *
- * A message another conversation sent through Agent Tower starts with the whole line that src/shared/message-line.js
+ * A message another conversation sent through Agent Tower starts with the whole line that ../src/message-line.js
  * parses; it is not the user's. Its user item and its entry in the queue carry `sender: { sourceId, sessionId,
  * title }`, with the words after the line as `text`. A message another Claude Code session sent with Claude Code's own
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
@@ -177,8 +177,8 @@
  * `backgroundOutcome`, live and in a replay alike, until an event says the command runs again; an end that does not
  * say keeps what an earlier end said.
  */
-const messageLine = require('../shared/message-line');
-const supervisorLine = require('../shared/supervisor-line');
+const messageLine = require('../../../src/message-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
 const claudeToolNames = require('../../media/claude-tool-names');
 
@@ -2840,6 +2840,9 @@ function reduce(s, ev, now) {
          the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
       if (!ev.delta) {
         const lastRow = s.items[s.items.length - 1];
+        /* A narration whose words streamed is told so with the message of its whole block: the row of those words is
+           marked (Claude Code's engine, mapper.js thoughtMarkOf). */
+        if (ev.narration === true && s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.narration !== true) s = replace(s, lastRow.id, { narration: true });
         if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
@@ -2854,6 +2857,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* A thought the model wrote as narration (Claude Code's `narration`), which Focus view keeps out of its folds. */
+      if (ev.narration === true && last && last.kind === 'reasoning' && last.narration !== true) s = replace(s, last.id, { narration: true });
       /* The model that thought, which the page writes after the row's time; on a Claude Code page with the context
          share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {

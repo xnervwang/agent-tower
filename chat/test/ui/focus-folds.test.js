@@ -97,6 +97,41 @@ test('a fold of thinking alone is named by how long it thought and has no dot; w
   assert.deepEqual([m.text, m.dot], ['2 hidden steps', true]);
 });
 
+test('steps with neither a call nor a thought get a row when one of them is something to open, and none for notices alone', () => {
+  const at = (n) => n * 1000;
+  const turn = (t, rows, n0) => [{ id: `u-${t}`, kind: 'user', turn: t, text: 'Go on.', at: at(n0) }, ...rows, { id: `x-${t}`, kind: 'text', turn: t, text: 'Done.', at: at(n0 + 9) }];
+  const ended = { id: 'n-end', kind: 'notice', turn: 't6', level: 'info', system: true, unsolicited: true, text: 'Background command "npm test" completed', at: at(12) };
+  const items = [
+    ...turn('t5', [{ id: 'p1', kind: 'other', turn: 't5', otherKind: 'ideDiagnostics', title: 'Found 2 new problems', text: 'retry.js:3 unused', state: 'done', at: at(2) }], 1),
+    ...turn('t6', [ended,
+      { id: 'n-own', kind: 'notice', turn: 't6', level: 'info', text: 'Claude Code started this turn on its own.', at: at(13) },
+      { id: 'm-peer', kind: 'user', turn: 't6', text: 'The build is green.', sender: { kind: 'session', title: 'Docs pass' }, origin: 'peer', at: at(14) },
+      { id: 'm-rep', kind: 'user', turn: 't6', text: 'Report: three files read.', sender: { kind: 'subagent', title: 'Explore' }, origin: 'subagent-report', at: at(15) },
+      { id: 'h-hook', kind: 'aside', turn: 't6', label: 'Hook feedback', text: 'Carry on.', at: at(16) }], 11),
+    ...turn('t7', [{ id: 'n-w', kind: 'notice', turn: 't7', level: 'warning', text: 'Rate limit: retrying.', at: at(22) },
+      { id: 'd1', kind: 'dialog', turn: 't7', dialogKind: 'mcpForm', title: 'MCP server "notes" asks for a folder', state: 'done', at: at(23) }], 21),
+  ];
+  const lines = FF.lines(items, hiddenOf(items));
+  assert.deepEqual([...lines.keys()], ['p1', 'n-w'], 'a row for the problems an edit brought, and for a notice with an answered form; none for notices alone');
+  assert.deepEqual([FF.words([], lines.get('p1'), {}).text, FF.words([], lines.get('p1'), {}).dot], ['1 hidden step', true]);
+  assert.equal(FF.words([], lines.get('n-w'), {}).text, '2 hidden steps', 'every step of it counted');
+  for (const id of ['n-end', 'n-own', 'm-peer', 'm-rep', 'h-hook']) assert.ok(hiddenOf(items).has(id), `${id} folds away with no row`);
+});
+
+test('a background command that ends between two turns leaves no row over your next message', () => {
+  const items = [
+    { id: 'u1', kind: 'user', turn: 't1', text: 'Start the watcher.', at: 1000 },
+    bash('c1', 2000),
+    { id: 'x1', kind: 'text', turn: 't1', text: 'Started it.', at: 5000 },
+    { id: 'n1', kind: 'notice', turn: 't1', level: 'info', system: true, unsolicited: true, text: 'Background command "watch" completed', at: 8000 },
+    { id: 'u2', kind: 'user', turn: 't2', text: 'Anything new?', at: 9000 },
+    { id: 'x2', kind: 'text', turn: 't2', text: 'No.', at: 10000 },
+  ];
+  const lines = FF.lines(items, hiddenOf(items));
+  assert.deepEqual([...lines.keys()], ['c1'], 'the notice before your message gets no row of its own');
+  assert.ok(!lines.get('c1').rows.includes('n1'), 'nor joins the row before the reply');
+});
+
 test('while the turn runs its row says the step it is at; once it settles, what was done, the failures after a dot', () => {
   const live = TURN.slice(0, 13).map((it) => (it.id === 'c4' ? { ...it, state: 'running', doneAt: null } : it));
   const lines = FF.lines(live, hiddenOf(live), { busy: true });
@@ -141,6 +176,21 @@ test('the fold has one time line: from its first step, a span once it has ended,
   const running = FF.stampOf({ rows: ['k4', 'c4'] }, (id) => (id === 'c4' ? { ...byId.get('c4'), state: 'running' } : byId.get(id)), false);
   assert.equal(running.end, null, 'nor while a step still runs');
   assert.equal(FF.stampOf({ rows: ['q'] }, () => ({ id: 'q', kind: 'tool' }), false), null, 'no time, no line');
+});
+
+test("the time line's end takes how long a thought took as the fold's name does, from opts.thoughtMs", () => {
+  const items = [
+    { id: 'u5', kind: 'user', turn: 't5', text: 'Check the cap.', at: 1000 },
+    bash('c5', 2000, { turn: 't5' }),
+    { id: 'k8', kind: 'reasoning', turn: 't5', text: 'The notes say three.', at: 5000 },
+    { id: 'x6', kind: 'text', turn: 't5', text: 'The cap is three.', at: 13000 },
+  ];
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const thoughtMs = (it) => (it.id === 'k8' ? 7000 : null);
+  const fold = FF.lines(items, hiddenOf(items), { thoughtMs }).get('c5');
+  assert.equal(fold.thinkingMillis, 7000);
+  assert.equal(FF.stampOf(fold, (id) => byId.get(id), false, { thoughtMs }).end, 12000, 'the thought ends 7s after it started');
+  assert.equal(FF.stampOf(fold, (id) => byId.get(id), false).end, 5000, 'without it, the durationMs the row has, none here');
 });
 
 test('a click on the row records the panel\'s focus_fold_toggled fields', () => {
@@ -219,6 +269,8 @@ test("chat.js takes the folds in on the pages FOLD_PAGES names, and on the other
     'the time and the delay while it runs, a span once it has ended, the figures written again only once they change');
   assert.match(PAGE, /if \(FF\) foldToggled\(key\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'focusFoldToggled', \.\.\.FF\.toggled\(line, focusOpen\.has\(key\), focusSubOf\(key\) \|\| \[\]\) \}\)/, 'a click records the fold\'s counts');
+  assert.match(PAGE, /FF\.stampOf\(line, \(id\) => \{ const e = nodes\.get\(id\); return e && e\.item; \}, line\.progress === 'live', \{ thoughtMs: foldThoughtMs \}\)/,
+    'the time line measures a thought as the fold\'s name does');
   assert.match(HOST, /case 'focusFoldToggled': \{[\s\S]*?this\.logLine\(`focus_fold_toggled\$\{id \? ` of \$\{id\}` : ''\}: expanded=\$\{msg\.expanded === true\} tool_call_count=\$\{n\(msg\.tool_call_count\)\} hidden_step_count=\$\{n\(msg\.hidden_step_count\)\} error_count=\$\{n\(msg\.error_count\)\}`\);/,
     'the host writes it to its log');
 });

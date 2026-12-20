@@ -28,7 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const paths = require('../paths');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const FILE = 'claude-mode-line.json';
 const KINDS = Object.freeze(['fromDefault', 'on']);

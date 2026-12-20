@@ -37,7 +37,7 @@
  *                          known. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
- *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
+ *                          (src/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`); with no window
  *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
  *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
@@ -283,7 +283,7 @@ function createModuleApi(inner) {
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
     const body = String(text || '');
     let message = false;
-    try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    try { message = require('../message-line').isMessage(body); } catch (_) { message = false; }
     /* For another conversation's message, Claude Code's crossSessionInbound decides first, as in a window: 'refuse'
        takes none, even while the conversation waits for the user. */
     const inbound = message ? inboundOf(rec) : '';

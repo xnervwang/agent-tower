@@ -6,7 +6,7 @@
 /*
  * A Codex conversation's tab shows its letter icon, a white X on a square in the colour of the bottom left block of
  * Agent Tower's icon (Codex's), as for every started conversation, with the state dot on its top right corner, the
- * square the same size and the X moved out of the dot's way: green
+ * square and the X as they are with no dot: green
  * while a turn or only its background work runs, red while it waits for the user (which, once the turn is over,
  * includes a question in its plan after the user's last message), and none once it has stopped. The icons come from src/host/logo.js tabIcons and the state from
  * src/host/plan-asks.js dotOf; index.js iconFor picks the set by the conversation's engine, and tower-tab-icons.test.js

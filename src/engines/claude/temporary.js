@@ -27,7 +27,8 @@
  * Code folder it was in.
  *
  * api: { open (the engine's conversations by id), elsewhereNow(id), located(id) ({ file, home: { dir } } or null),
- * deleteSession(id), log(line) }.
+ * deleteSession(id, { keepScratch }), log(line) }. deleteTemporary(id, { keepScratch }) passes keepScratch on, which leaves
+ * the conversation's scratch folders for Agent Tower to remove (docs/protocol.md, Temporary conversations).
  */
 const path = require('path');
 const sessions = require('./sessions');
@@ -48,7 +49,7 @@ function create(api) {
     return out;
   }
 
-  async function deleteTemporary(id) {
+  async function deleteTemporary(id, { keepScratch = false } = {}) {
     if (!sessions.SESSION_ID.test(id)) return result(id, 'refused', 'Not deleted: it is not a Claude Code conversation.');
     const c = api.open.get(id);
     if (c && !c.letGo && c.status !== 'idle') return result(id, 'refused', 'Not deleted: it is running a turn. Stop it first.');
@@ -62,7 +63,7 @@ function create(api) {
     if (where) return result(id, 'refused', `Not deleted: it is open in ${where}. Close it there first.`);
     const l = api.located(id);
     const removed = removedOf(l, id);
-    try { await api.deleteSession(id); } catch (e) {
+    try { await api.deleteSession(id, keepScratch ? { keepScratch: true } : undefined); } catch (e) {
       if (e && e.code === 'elsewhere') return result(id, 'refused', `Not deleted: ${String(e.message || '').slice(0, 300)}`);
       return result(id, 'failed', `Not deleted: ${String((e && e.message) || e).slice(0, 300)}`);
     }
@@ -73,7 +74,7 @@ function create(api) {
   return {
     engine: {
       canTemporary: () => true,
-      deleteTemporary: (id) => Promise.resolve().then(() => deleteTemporary(String(id || '')))
+      deleteTemporary: (id, opts) => Promise.resolve().then(() => deleteTemporary(String(id || ''), opts && typeof opts === 'object' ? opts : {}))
         .catch((e) => result(String(id || ''), 'failed', `Not deleted: ${String((e && e.message) || e).slice(0, 300)}`)),
     },
   };

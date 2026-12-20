@@ -26,7 +26,7 @@
  * No editor API here.
  */
 const { engineOfModel } = require('../../../src/engines/index');
-const { withoutMarks } = require('../shared/title-marks');
+const { withoutMarks } = require('../../../src/title-marks');
 const brand = require('../brand');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;

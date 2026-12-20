@@ -156,9 +156,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { isMessage } = require('../shared/message-line');
+const { isMessage } = require('../../../src/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
-const supervisorLine = require('../shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice } = require('../notices');
 const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');
@@ -926,7 +926,7 @@ function createEngineSource(agent, deps) {
     try { return (agent.engine === 'codex' || agent.engine === 'claude') && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; }
   };
   const canTemp = () => { const t = temps(); try { return !!t && t.supported() === true; } catch (_) { return false; } };
-  async function removeTemporary(id) {
+  async function removeTemporary(id, args) {
     const t = temps();
     if (!canTemp()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
     if (!t.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
@@ -934,7 +934,7 @@ function createEngineSource(agent, deps) {
     let e = null;
     try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
     if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${agent.label} has not started in this window yet.` };
-    const r = (await e.deleteTemporary(id)) || {};
+    const r = (await (args && args.keepScratch === true ? e.deleteTemporary(id, { keepScratch: true }) : e.deleteTemporary(id))) || {};
     const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
     if (outcome === 'done') {
       saidDeleted(id);
@@ -994,12 +994,13 @@ function createEngineSource(agent, deps) {
         return { sessionId: id, outcome: 'done', reason: '' };
       }
       if (action === 'delete') {
-        if (args && args.temporary === true) return removeTemporary(id);
+        if (args && args.temporary === true) return removeTemporary(id, args);
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
         let r = null;
-        try { r = await deps.backend.deleteSession(id); } catch (e) {
+        /* keepScratch: the scratch folders stay, for Agent Tower to remove those the user leaves ticked. */
+        try { r = await (args && args.keepScratch === true ? deps.backend.deleteSession(id, { keepScratch: true }) : deps.backend.deleteSession(id)); } catch (e) {
           /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;

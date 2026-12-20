@@ -58,7 +58,9 @@ function readPage() {
     open: r.classList.contains('open'), shownText: (r.innerText || '').replace(/\s+/g, ' ').trim(),
     steps: [...r.querySelectorAll(':scope > .agent-steps > .agent-step')].filter((s) => s.getClientRects().length > 0).map((s) => ({
       cls: s.className, text: (s.innerText || '').replace(/\s+/g, ' ').trim(), name: text(s.querySelector('.step-name')), left: Math.round(s.getBoundingClientRect().left),
-      dot: (() => { const d = getComputedStyle(s, '::before'); return { width: d.width, radius: d.borderRadius }; })() })),
+      dot: (() => { const d = getComputedStyle(s, '::before'); return { width: d.width, radius: d.borderRadius, mid: s.getBoundingClientRect().left + parseFloat(d.left) + parseFloat(d.width) / 2,
+        start: s.getBoundingClientRect().left + parseFloat(d.left) - r.getBoundingClientRect().left }; })() })),
+    dotMid: (() => { const d = getComputedStyle(r, '::before'); return r.getBoundingClientRect().left + parseFloat(d.left) + parseFloat(d.width) / 2; })(),
     nameLeft: Math.round((r.querySelector('.tool-head .tool-name') || r).getBoundingClientRect().left) }));
   return { agent: document.body.dataset.agent || '', status: document.body.dataset.status || '', rows,
     broken: [...document.querySelectorAll('.part-broken')].map(text), log: text(document.getElementById('log')), errors: (window.__claudeBashErrors || []).slice() };
@@ -134,6 +136,9 @@ async function run(t) {
       `under the Agent row, without opening it, the subagent's words "${TURN.agent.reply}" on a row of their own`, sub);
     check(!!step && Math.abs(step.left - sub.nameLeft) <= 2 && SP.near(parseFloat(step.dot.width), 7, px, 0) && step.dot.radius === '50%',
       'that row lines up with the call\'s name, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft, px });
+    /* The row clips what it holds to its own box once the log skips it, so the dot starts inside the row. */
+    check(!!step && Math.abs(step.dot.mid - sub.dotMid) <= Math.max(1, px) && step.dot.start >= 0,
+      'that dot is under the Agent row\'s dot, inside the row', sub && { dot: step && step.dot, rowDot: sub.dotMid, px });
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
       expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
 

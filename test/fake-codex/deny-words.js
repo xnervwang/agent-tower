@@ -25,14 +25,11 @@
  *   turn/interrupt                   of a turn above that waits: ends it as interrupted
  *   turn/start with other text, in a thread where one of those turns ran: the text as a userMessage item, the reply
  *                                    "Got: <text>" and the turn's end
- * A turn/steer or turn/interrupt of a turn above is taken after the answer to the turn's request, as Codex takes a line
- * after the lines before it: one read before the turn has gone on from that answer is held until it has. The stand-in
- * reads its input in chunks, and a turn goes on from an answer only once every line read with the answer has been
- * handled, so on a busy machine the denial and the words sent right after it come in one chunk.
+ * The stand-in takes a line read with an answer only once the turn that asked has gone on from it, so a turn/steer or
+ * turn/interrupt sent right after the denial finds the turn waiting.
  * With FAKE_CODEX_WIRE set, the stand-in appends each line it reads to that file as soon as it reads it:
  * { method } for a request or notification, { answer: <id> } for the answer to one of its own requests, with its
- * `result`. (FAKE_CODEX_LOG has the requests only, and logs them as they are handled, which for a line read in the same
- * chunk as an answer is before the answer's turn goes on.)
+ * `result`. (FAKE_CODEX_LOG has the requests only, and logs them as they are handled.)
  */
 const fs = require('fs');
 const { StringDecoder } = require('string_decoder');
@@ -59,15 +56,11 @@ if (wire) {
   });
 }
 
-/* The turns above, by id, from their turn/start to their end: { threadId, kind, late, waits, held, finish }. `waits`
-   once the denial has let the turn go on; until then a turn/steer or turn/interrupt of it waits in `held`, and is
-   handled once the turn waits or has ended, in the order they were read. finish(status, said) ends the turn, after the
-   reply `said` when there is one. */
+/* The turns above, by id, from their turn/start to their end: { threadId, kind, late, waits, finish }. `waits` once the
+   denial has let the turn go on. finish(status, said) ends the turn, after the reply `said` when there is one. */
 const turns = new Map();
 /* The threads one of these turns ran in. */
 const ours = new Set();
-
-const release = (t) => { for (const go of t.held.splice(0)) go(); };
 
 function denial(kind, r) {
   if (kind === 'command' || kind === 'file') {
@@ -93,7 +86,6 @@ async function run(threadId, turnId, kind, how, fake) {
     turns.delete(turnId);
     if (said) reply(said);
     end(status);
-    release(t);
   };
   n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
   const base = { threadId, turnId, startedAtMs: Date.now() };
@@ -123,7 +115,6 @@ async function run(threadId, turnId, kind, how, fake) {
   if (d.stops) { t.finish('interrupted'); return; }
   if (how === 'quick') { t.finish('completed', `The ${kind} was denied.`); return; }
   t.waits = true;
-  release(t);
 }
 
 function handle(method, params, fake) {
@@ -135,7 +126,7 @@ function handle(method, params, fake) {
     fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     if (m) {
       ours.add(params.threadId);
-      turns.set(turnId, { threadId: params.threadId, kind: m[1], late: m[2] === 'late', waits: false, held: [], finish: null });
+      turns.set(turnId, { threadId: params.threadId, kind: m[1], late: m[2] === 'late', waits: false, finish: null });
       setImmediate(() => run(params.threadId, turnId, m[1], m[2] || '', fake));
     } else {
       setImmediate(() => {
@@ -150,31 +141,26 @@ function handle(method, params, fake) {
   }
   if (method === 'turn/steer') {
     const t = turns.get(params.expectedTurnId);
-    if (!t) {
+    if (!t || !t.waits) {
       if (!ours.has(params.threadId)) return false;
       fake.fail('no active turn to steer');
       return true;
     }
-    const go = () => {
-      if (turns.get(params.expectedTurnId) !== t) { fake.fail('no active turn to steer'); return; }
-      if (t.late) {
-        t.finish('completed', `The ${t.kind} was denied.`);
-        fake.fail('no active turn to steer');
-        return;
-      }
-      const words = textOf(params);
-      fake.reply({ turnId: params.expectedTurnId });
-      fake.send({ method: 'item/completed', params: { threadId: t.threadId, turnId: params.expectedTurnId,
-        item: { type: 'userMessage', id: `u-${params.expectedTurnId}`, clientId: params.clientUserMessageId || null, content: [{ type: 'text', text: words, text_elements: [] }] }, completedAtMs: Date.now() } });
-      setImmediate(() => t.finish('completed', `Instead: ${words}`));
-    };
-    if (t.waits) go(); else t.held.push(go);
+    if (t.late) {
+      t.finish('completed', `The ${t.kind} was denied.`);
+      fake.fail('no active turn to steer');
+      return true;
+    }
+    const words = textOf(params);
+    fake.reply({ turnId: params.expectedTurnId });
+    fake.send({ method: 'item/completed', params: { threadId: t.threadId, turnId: params.expectedTurnId,
+      item: { type: 'userMessage', id: `u-${params.expectedTurnId}`, clientId: params.clientUserMessageId || null, content: [{ type: 'text', text: words, text_elements: [] }] }, completedAtMs: Date.now() } });
+    setImmediate(() => t.finish('completed', `Instead: ${words}`));
     return true;
   }
-  if (method === 'turn/interrupt' && turns.has(params.turnId)) {
-    const t = turns.get(params.turnId);
+  if (method === 'turn/interrupt' && turns.has(params.turnId) && turns.get(params.turnId).waits) {
     fake.reply({});
-    if (t.waits) t.finish('interrupted'); else t.held.push(() => t.finish('interrupted'));
+    turns.get(params.turnId).finish('interrupted');
     return true;
   }
   return false;

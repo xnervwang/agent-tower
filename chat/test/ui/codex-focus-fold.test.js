@@ -195,7 +195,9 @@ test('the page folds a Codex turn so and words its lines so', () => {
   assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
   assert.match(PAGE, /const CX_WORDS = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
   assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[\]\);/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
+  const pages = PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/);
+  assert.ok(pages, 'chat.js names the pages that take the folds in');
+  assert.doesNotMatch(pages[0], /Codex/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
 test('a thought with no call by it folds away with no line, as Codex\'s panel draws no thought', () => {

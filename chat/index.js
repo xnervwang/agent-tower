@@ -97,8 +97,8 @@ const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets } = require('./src/host/logo');
-const marks = require('./src/shared/title-marks');
-const envelope = require('./src/shared/envelope');
+const marks = require('../src/title-marks');
+const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
 const officialTabs = require('./src/host/official-tabs');
 /* How long after the start the offer to move Claude Code's and Codex's open tabs waits, so that the window's tabs and
@@ -149,11 +149,11 @@ const rewinding = require('./src/host/rewind');
 const { loadImage } = require('./src/host/reply-images');
 const { createConversationLinks } = require('./src/host/conversation-links');
 const hookSettings = require('./src/shared/hook-settings');
-const tokenMode = require('./src/shared/token-mode');
+const tokenMode = require('../src/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
 const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
-const noticeTime = require('./src/shared/notice-time');
+const noticeTime = require('../src/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
@@ -185,8 +185,8 @@ const { recentRows } = require('./src/host/recent-rows');
 const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
 const windowSessions = require('./src/host/window-sessions');
-const { ownDomain } = require('./src/claude-workplan/pythons');
-const { writeAtomic } = require('./src/shared/files');
+const { ownDomain, machineName } = require('./src/claude-workplan/pythons');
+const { writeAtomic } = require('../src/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
@@ -456,7 +456,7 @@ function start(context, log, gate, channel, core) {
         const one = list.length === 1, it = one ? 'it' : 'they', them = one ? 'it' : 'them';
         const named = list.slice(0, 3).map((k) => `"${String((k && k.title) || 'New conversation').slice(0, 60)}"`);
         const names = list.length > 3 ? `${named.join(', ')} and ${list.length - 3} more` : named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
-        tell(`Agent Tower: ${names} ${one ? 'keeps' : 'keep'} the context window Codex loaded ${them} with; the new one applies once ${it} ${one ? 'is' : 'are'} opened again${inHost ? ` after the background conversation host has closed ${them}` : ''}.`);
+        tell(`${names} ${one ? 'keeps' : 'keep'} the context window Codex loaded ${them} with; the new one applies once ${it} ${one ? 'is' : 'are'} opened again${inHost ? ` after the background conversation host has closed ${them}` : ''}.`);
       }, (err) => log(`the Codex conversations that keep their context window: ${(err && err.message) || err}`));
     }, 1200);
   }));
@@ -807,8 +807,8 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' || e === 'codex' ? engineAgents.readDirOf(plansFrom(e), planDirOf(id), id) : planDirOf(id);
   } });
 
-  /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
-     client-time-zone.json in the plans folder. */
+  /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from this
+     machine's file in the plans folder (shared/host/hook-settings.js zoneFile). */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
   /* The order other conversations' senders first spoke in each conversation, for the colours of their marks, every
      window's (src/host/peer-order.js). */
@@ -820,7 +820,6 @@ function start(context, log, gate, channel, core) {
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
-  noticeTime.setReaderZone(() => timeZone);
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
@@ -883,7 +882,7 @@ function start(context, log, gate, channel, core) {
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dir = workplan.planDir();
-    try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
+    try { if (hookSettings.writeClientZone(dir, zone, { machine: machineName() })) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     claudePlan.writeZone(zone);
     codexPlan.writeZone(zone);
   };
@@ -1026,7 +1025,7 @@ function start(context, log, gate, channel, core) {
     else if (e.affectsConfiguration(`${brand.prefix}.codex.contextMeter`)) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
-      noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);
+      noticeTime.warning(vscode, `"${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);
     }
   }));
 
@@ -3390,7 +3389,8 @@ function start(context, log, gate, channel, core) {
 
   /* Deleting a session also removes its plan files and scratch folder, since Agent Tower only reads the plans folder and
      nothing else clears them. */
-  const removeConversation = (id) => backend.deleteSession(id).then(() => {
+  /* With keepScratch the scratch folder stays, for Agent Tower to remove (docs/protocol.md, Actions). */
+  const removeConversation = (id, { keepScratch = false } = {}) => backend.deleteSession(id).then(() => {
     const gone = workplan.removePlan(id);
     if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
     unwatched.forget(id);
@@ -3399,7 +3399,7 @@ function start(context, log, gate, channel, core) {
     viewRecord.drop(id);
     bookmarkStore.drop(id);
     try {
-      if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
+      if (!keepScratch && workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
@@ -4156,7 +4156,8 @@ function start(context, log, gate, channel, core) {
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
-    remove: (id) => removeConversation(id),
+    remove: (id, opts) => removeConversation(id, opts),
+    scratchOf: (id) => workplan.scratchDir(id),
     temporary: temps,
     removeTemporary: temporary.remover({
       deleteSession: (id) => backend.deleteSession(id),
@@ -4545,7 +4546,7 @@ function start(context, log, gate, channel, core) {
       unwatched: { check: (at) => unwatched.check(at), file: (id) => unwatched.recordFile(id), timing: () => unwatched.timing() },
       temporary: (id) => { const t = temporaries.forId(id); return { supported: t.supported(), marked: temporaries.is(id), registered: t.registered(id) }; },
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
-      zoneFile: () => path.join(workplan.planDir(), 'client-time-zone.json'), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
+      zoneFile: () => hookSettings.zoneFile(workplan.planDir(), machineName()), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
       backendInfo: () => backend.info(), usesHost: () => backend.usesHost, hostStarts: () => backend.hostStarts(), downloadOffered: () => fetcher.offered,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */

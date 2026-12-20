@@ -48,7 +48,7 @@ const cp = require('child_process');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { launchOf } = require('../../../src/engines/channels');
 /* The engine's reading of what a channel's program signs in with, loaded when a log out first needs it. */
 const engineAccount = () => require('../../../src/engines/claude/account');

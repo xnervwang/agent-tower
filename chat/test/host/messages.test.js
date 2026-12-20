@@ -19,7 +19,7 @@ const ap = require('../../src/host/agenttower-source');
 const { createMessageChecks, CALL_BEFORE_MS } = require('../../src/host/messages');
 const { createSessionManager } = require('../../src/host/session-manager');
 const server = require('../../src/opencode/server');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 const { createStewards } = require('../../src/host/steward');
 
 const OC = 'ses_0000000000AAAAAAAAAAAAAA';

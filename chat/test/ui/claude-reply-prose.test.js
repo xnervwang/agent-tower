@@ -155,6 +155,20 @@ test('lists sit 1.8em in, their items .25em apart', () => {
   assert.equal(decl(`${C} .md li > :is(ul, ol)`)['margin-top'], '.25em');
 });
 
+test('a row of markdown lets a long list\'s numbers and wrapped code\'s fill show beside it, in the log\'s room', () => {
+  const rows = `${C} #log > :is(.msg.reply.tl, .reasoning.tl, .compaction, .tool.tl:has(> .agent-steps))`;
+  assert.equal(decl(rows)['overflow-clip-margin'], 'var(--page-side, 16px)');
+  /* Each row the page draws markdown in: a reply, a thought, a compaction's summary (chat.js), a subagent's words. */
+  for (const made of [`el('div', 'msg reply tl')`, `el('details', 'reasoning tl')`, `el('details', 'reasoning other-raw tl')`, `el('div', 'compaction')`]) {
+    assert.ok(PAGE.includes(made), made);
+  }
+  assert.match(read('claude-agent-steps.js'), /make\('div', 'md'\)/, 'a subagent\'s words are markdown under its Agent row');
+  const MAIN = read('chat.css');
+  const side = Number(/\n\s*--page-side: (\d+)px;/.exec(MAIN)[1]);
+  /* A thousandth item's "1000. " is about 2.8em at 13px; the list's 1.8em leaves about 1em of it outside the row. */
+  assert.ok(side >= EM, `the log's ${side}px at the row's side holds a four-digit number's overhang`);
+});
+
 test('code in a line is drawn as the panel draws it', () => {
   const c = decl(`${C} .md :not(pre) > code`);
   assert.equal(c.color, 'color-mix(in srgb, currentColor 55%, var(--cc-ink-strong, currentColor))');

@@ -81,7 +81,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
       engineOf: (id) => engines[id] || '',
       engine: (id) => (id === 'codex' ? engine : null),
       renameSession: async () => {},
-      deleteSession: async (id) => { asked.push(['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
+      deleteSession: async (id, o) => { asked.push(o ? ['deleteSession', id, o] : ['deleteSession', id]); if (deleteError) throw deleteError; return deleteResult; },
     }),
   };
   const backend = createBackend({ load: () => module_ });
@@ -294,6 +294,10 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     sides.filter((s) => !fs.existsSync(path.join(planDir, `${ACTIVE}${s}`)))], [[], [], []],
     'once Codex has deleted it, its plan, wake-up and the files beside them are deleted from the plan folder, its sub-agent\'s too, and another conversation\'s are left');
   eq((await claude.runSessionAction('delete', [CC], {})).results[0].outcome, 'done', 'a Claude Code conversation is deleted as before');
+  asked.length = 0;
+  await claude.runSessionAction('delete', [CC], { keepScratch: true });
+  eq(asked.filter((a) => a[0] === 'deleteSession'), [['deleteSession', CC, { keepScratch: true }]],
+    'keepScratch from Agent Tower goes on to the engine\'s deleteSession, which leaves the scratch folders to it');
 
   /* ── the engine's change notices ── */
   let fired = 0;
@@ -368,7 +372,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const answered = [], created = [], deleted = [], forgot = [];
     const records = { supported: () => supported, registered: (id) => id === TEMP, answered: (id) => answered.push(id) };
     const stub = { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => 'codex', engines: () => [],
-      engine: () => ({ deleteTemporary: async (id) => { deleted.push(id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
+      engine: () => ({ deleteTemporary: async (id, o) => { deleted.push(o ? [id, o] : id); return { sessionId: id, outcome: 'done', reason: '', children: [CHILD] }; } }) };
     const regs = [];
     registerAll({ vscode, core: { registerSource: (x) => { regs.push(x); return { accepted: true, registration: { dispose() {} } }; } }, backend: stub, manager,
       temporary: (engine) => (engine === 'codex' ? records : null), forget: (id) => forgot.push(id),
@@ -385,6 +389,9 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const left = (id) => ['.json', '.reply.json', '.tz'].filter((x) => fs.existsSync(path.join(tempPlans, `${id}${x}`)));
     eq([refusedPlain.outcome, gone, deleted, left(TEMP), left(CHILD), left(PLAIN), forgot], ['refused', { sessionId: TEMP, outcome: 'done', reason: '', children: [CHILD] }, [TEMP], [], [], ['.json', '.reply.json', '.tz'], [TEMP]],
       'deleting a temporary one is refused for one that is not, and otherwise left to Codex, then its plans and its subagents\' go, the answer names them, and this window forgets it');
+    deleted.length = 0;
+    await cx.runSessionAction('delete', [TEMP], { temporary: true, keepScratch: true });
+    eq(deleted, [[TEMP, { keepScratch: true }]], 'and with keepScratch the engine is asked to leave the scratch folders');
     supported = false;
     eq([cx.features.includes('temporary'), (await cx.runSessionAction('create', [], { where: 'tab', temporary: true })).results[0].outcome], [false, 'refused'],
       'while this window keeps no temporary conversations, the source offers none');

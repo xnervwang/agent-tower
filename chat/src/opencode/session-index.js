@@ -42,7 +42,7 @@ const crypto = require('crypto');
 const fsDefault = require('fs');
 const path = require('path');
 const httpDefault = require('http');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const PAGE = 1000;
 const MOST = 20000;

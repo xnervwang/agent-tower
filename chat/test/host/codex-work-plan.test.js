@@ -18,6 +18,8 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
+const hookSettings = require('../../src/shared/hook-settings');
+const pythons = require('../../src/claude-workplan/pythons');
 const runtime = require('../../src/shared/python-runtime');
 const { STORE_FILE } = require('../../src/host/codex-plan-store');
 const { fakeEngine, PY, OTHER_ID, HOOK } = require('./fake-codex-engine');
@@ -518,7 +520,7 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
   const config = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
   const planDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower');
   assert.deepEqual([config.includes('[plugins."agent-work-plan@agent-tower"]'), fs.existsSync(path.join(planDir, 'config.json')),
-    fs.existsSync(path.join(planDir, 'client-time-zone.json')), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
+    fs.existsSync(hookSettings.zoneFile(planDir, pythons.machineName())), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
   [true, true, true, false, COMMANDS.trust], 'registered, its settings and the time zone in its own plan folder, no record written, and its hooks offered for trust');
   control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   assert.equal(await control.state.handlers[COMMANDS.trust](), true);
@@ -736,7 +738,7 @@ test('in Restricted Mode each work plan command says that nothing is installed o
   const t = make();
   t.vscode.workspace.isTrusted = false;
   for (const id of [COMMANDS.install, COMMANDS.stop, COMMANDS.trust, COMMANDS.download]) assert.equal(await t.control.state.handlers[id](), false, id);
-  assert.equal(said(t, 'Agent Tower: in Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
+  assert.equal(said(t, 'In Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
   assert.equal(t.f.opens, 0);
   t.plan.dispose();
 });
@@ -792,7 +794,7 @@ test('Stop Loading says the plugin stays installed with its hooks still trusted'
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
-  assert.deepEqual(said(t, 'will not load the work plan plugin').map((s) => s.message), ['Agent Tower: Codex will not load the work plan plugin. It stays installed, '
+  assert.deepEqual(said(t, 'will not load the work plan plugin').map((s) => s.message), ['Codex will not load the work plan plugin. It stays installed, '
     + 'with its hooks still trusted; run "Agent Tower: Install the Work Plan Plugin into Codex" to load it again.']);
   t.plan.dispose();
 });

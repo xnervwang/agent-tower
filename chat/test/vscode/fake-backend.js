@@ -47,7 +47,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { createFakeConversation, demoTurns, streamText } = require(path.join(__dirname, '..', 'ui', 'fake-conversation.js'));
-const messageLine = require(path.join(__dirname, '..', '..', 'src', 'shared', 'message-line.js'));
+const messageLine = require(path.join(__dirname, '..', '..', '..', 'src', 'message-line.js'));
 const mapper = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'mapper.js'));
 /* A retry event for `attempt` in `waitMs` after OpenCode 2's `error` ({ type, message, status }), as the real backend
    maps it, without `at`: playing it gives it its time. */

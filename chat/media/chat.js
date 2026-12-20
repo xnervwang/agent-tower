@@ -828,7 +828,7 @@
     if (!prev || !item || SIDE_KINDS.has(item.kind)) return true;
     /* Questions an agent left in its reply leave Focus view once answered. */
     if (item.kind === 'other' && prev.answered !== item.answered) return true;
-    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true);
+    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true);
   }
 
   /* The message boxes pinIndex() and pinPlace() are given, as { length, at(i), end(i) }. */
@@ -12037,16 +12037,17 @@
     goOn: () => focusGoOn(),
     refused: () => bgRefused(),
     under: focusAgents ? (key) => focusAgents.under(key) : null,
-    /* On a Claude Code page a run's line counts the calls of the subagents its calls started too, as they are now
-       (P.focusSubCalls), as the panel counts them on its folded row. */
-    subCalls: AGENT === 'Claude Code' ? (key) => focusSubOf(key) : null,
+    /* On a Claude Code page a run's line counts the calls of the subagents its calls started too (focusSubOf). */
+    subCalls: (key) => focusSubOf(key),
     /* Where folds take the thinking in (FF), a fold's row has the fold's words and its one time line. */
     wordsOf: FF ? (key, calls, o) => { const line = focusLinesNow.get(key); return line ? FF.words(calls, line, o) : null; } : CX_WORDS,
     stamp: FF ? (key, box) => paintFoldStamp(box, focusLinesNow.get(key)) : null,
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
-  /* The calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls), or null. */
+  /* On a Claude Code page, the calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls),
+     which its line counts with its own, as the panel counts them on its folded row, and a click on its fold's row logs
+     (foldToggled); null on the other pages, whose line counts the run's own calls alone, and for a key with no run. */
   function focusSubOf(key) {
-    const line = focusLinesNow.get(key);
+    const line = AGENT === 'Claude Code' ? focusLinesNow.get(key) : null;
     return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
   }
   /* How long thought `it` thought, as its row writes it (paintThought): the time the agent gives, else, for a row this
@@ -12058,10 +12059,10 @@
   }
   /* A fold's one time line, in `box`, the .meta its row starts with (FF.stampOf): the time its first step started and,
      while it runs, the delay after your message, as a step still running has them, else the span to the end of its last
-     step; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
+     step, a thought's as long as it thought by foldThoughtMs, as the fold's name has it; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
      writes them. Written again only where it changed. */
   function paintFoldStamp(box, line) {
-    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live') : null;
+    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live', { thoughtMs: foldThoughtMs }) : null;
     if (box.hidden !== !s) box.hidden = !s;
     if (!s) return;
     let time = box.querySelector(':scope > .time');
@@ -12109,10 +12110,12 @@
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
   });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
-     thought, which Focus view always hides, has it from its first drawing on. */
+     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words, which
+     no page hides (FF.folded). */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id));
+    const hides = (e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id)))
+      && !(e.item.narration === true && P.thoughtSaid(e.item));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }

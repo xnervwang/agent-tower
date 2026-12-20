@@ -1,0 +1,15 @@
+# Source: agent-tower shared/plugin/codex/resources-skill.txt; sync-shared.js copies it, so edit it there.
+# What Codex puts in each {{name}} line of shared/plugin/skills/resources/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== how
+Call the work plan server's `resources` tool. Set `plan` to this thread's plan file path from the injected block,
+whether or not the plan file exists yet, and `action` to `add`, `drop`, `list` or `share`. A shell command would
+need the user's permission to write outside the workspace.
+
+- `add`: `path` is the absolute path. `kind` is guessed as `file` or `dir` when you leave it out; a worktree needs
+  `kind` set to `worktree`. `note` takes a few words on what it is.
+- `drop`: `path` stops being registered and stays on disk.
+- `list`: the paths this conversation has registered.
+- `share`: `to` is the other conversation's key; `path` is one registered path, or leave it out for all of them. Set
+  `move` to `true` to hand them over.

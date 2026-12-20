@@ -11,8 +11,8 @@
  * agent's block in Agent Tower's icon (chat/src/host/logo.js), filled as a tab's conversation is started: the very same
  * icon files in the one window as in the other. Each icon a tab is given is drawn in the window and read pixel by
  * pixel: the square fills the icon whatever the state; once stopped it has no dot; while a turn or only background work
- * runs a green dot in a black ring sits on its top right corner, the letter moved down and left out of its way, and
- * while it waits for the user a red one. In
+ * runs a green dot in a black ring sits on its top right corner, the letter where it is with no dot, and while it
+ * waits for the user a red one. In
  * each window, one conversation of each agent is open in a tab of one row: Claude Code's working, Codex's with a
  * question in its plan for the user, OpenCode's stopped. In a light and a dark theme, the row then shows a green dot, a
  * red dot and none: every agent's tabs carry the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
@@ -29,7 +29,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
-const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
+const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
@@ -51,14 +51,14 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 /* A turn that leaves a command running in the background for long enough to take two pictures, then ends it with a turn
    of its own (chat/test/vscode/fake-backend.js). */
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
-/* The envelope after a title with an unread reply, by theme (chat/src/shared/envelope.js). */
+/* The envelope after a title with an unread reply, by theme (src/envelope.js). */
 const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
   stopped: 'filling the icon, with no dot',
-  working: 'filling the icon, with a filled green dot in a black ring on its top right corner, clear of the letter',
+  working: 'filling the icon, with a filled green dot in a black ring on its top right corner, the C where it is with no dot',
   background: 'filling the icon, with the same filled green dot in a black ring on its top right corner as while a turn runs',
-  waiting: 'filling the icon, with a filled red dot in a black ring on its top right corner, clear of the letter',
+  waiting: 'filling the icon, with a filled red dot in a black ring on its top right corner, the C where it is with no dot',
 };
 /* Each agent's colour on its tabs: that of its block in Agent Tower's icon (images/icon.svg). */
 const BLOCKS = towerBlocks(path.join(ROOT, 'chat'));
@@ -69,10 +69,10 @@ const FIGURE = (agent) => `a rounded square filled ${{ claude: 'orange', codex: 
 const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
-   that tell what it shows, each [r, g, b, a]: with the letter where it is and where a dot moves it, a point inside the
-   square off the letter, the left of the letter, where C and O have a stroke and X has none, and the letter's middle,
-   where X's strokes cross and C and O are hollow; the square's right side, under no dot; the middle of the dot; and a
-   point on its black ring that the square leaves clear. */
+   that tell what it shows, each [r, g, b, a]: a point inside the square off the letter, the left of the letter, where
+   C and O have a stroke and X has none, and the letter's middle, where X's strokes cross and C and O are hollow, all
+   off the dot; the square's right side, under no dot; the middle of the dot; and a point on its black ring, which the
+   square covers when there is no dot. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -85,8 +85,7 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { inside: at(5, 12.5), side: at(8.4, 12.5), middle: at(12, 12.5), insideMoved: at(4.3, 13.7), sideMoved: at(7.1, 13.7), middleMoved: at(10.75, 13.7),
-    right: at(21.5, 12), dot: at(19.3, 4.7), rim: at(23.3, 4.7) };
+  return { inside: at(5, 12.5), side: at(8.4, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.5, 5.5), rim: at(22.4, 5.5) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -100,7 +99,7 @@ function wrongIn(px, agent, state, theme) {
   const colour = COLOURS[agent];
   const WHITE = '#FFFFFF';
   const dot = look.dot ? DOTS[look.dot] : '';
-  const [inside, side, middle] = dot ? [px.insideMoved, px.sideMoved, px.middleMoved] : [px.inside, px.side, px.middle];
+  const { inside, side, middle } = px;
   if (!look.solid) out.push(`${state} is not a tab's state`);
   if (!isColour(inside, colour)) out.push(`square not filled with ${colour}`);
   const crossed = LETTER[agent] === 'X';
@@ -109,7 +108,7 @@ function wrongIn(px, agent, state, theme) {
   if (!isColour(px.right, colour)) out.push('the square does not fill the icon');
   if (!dot) {
     if (!isColour(px.dot, colour)) out.push('a mark on the square\'s top right corner');
-    if (!isClear(px.rim)) out.push('a mark where the dot\'s ring goes');
+    if (!isColour(px.rim, colour)) out.push('a mark where the dot\'s ring goes');
   } else {
     if (!isColour(px.rim, '#000000')) out.push('no black ring round the dot');
     if (!isColour(px.dot, dot)) out.push(`dot not ${dot}`);

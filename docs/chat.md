@@ -59,7 +59,7 @@ A chat tab's icon is a white letter on a rounded square: **C** for Claude Code, 
 
 The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring and the letter moves a little to make room for it, so the dot never covers the letter.
+For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring over the square's corner, and the square and the letter stay where they are.
 
 - Green dot: A turn is running, or only background work started by the conversation is running. The tooltip of the conversation's row in the **Conversations** sidebar says which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
@@ -379,7 +379,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. On a Claude Code page the line also takes in the thinking between the calls. Click a line to show that run's rows.
+In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as in the Claude Code panel. The steps before and after the narration fold into separate lines. While the turn runs, you see the panel's wording for the current step (`Running a command…` or `Thinking…`) followed by the call count: `Thinking… 2 tool calls`. The count (`9 tool calls`) gives way to a summary when you get a reply: `Read 2 files, ran a command · 1 failed`. A line with only thinking in it reads `Thought for 12s`. Above the folded line's text, you see one line with the time, delay, context share and model for those steps. On a Codex page, each run of hidden tool calls folds into one line. Every reply stays visible, so words between calls separate the runs. Click a line to see its steps, including thinking. To fold the steps, click the line again or select **Collapse** under the steps.
 
 On a Codex page, **Focus view** keeps each message Codex writes between tool calls visible and folds the steps on either side into separate lines, as in the Codex panel. Thinking rows among tool calls fold into the line. A thinking row with no tool call nearby stays hidden.
 

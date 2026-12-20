@@ -1,0 +1,114 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Resources view (src/resources-view.js): it follows the conversation in front, names each item by its path's last
+ * part with its kind and size, or `missing`, and says when nothing is registered. Remove Now asks first, naming the other
+ * conversations that hold the item, removes it and takes it out of each registration; it is not offered for an item
+ * another machine made. Unregister changes only this conversation's registration. In Restricted Mode neither does
+ * anything. The manifest puts it third in the Conversations panel, named Resources, 资源 in Chinese.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const A = '5e000000-0000-0000-0000-0000000000e1';
+const B = '5e000000-0000-0000-0000-0000000000e2';
+
+module.exports = async ({ eq, tmp, root }) => {
+  const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+  const R = require(path.join(root, 'src', 'resources.js'));
+  const V = require(path.join(root, 'src', 'resources-view.js'));
+  const base = fs.realpathSync(tmp('res-view'));
+  const home = path.join(base, 'home'), temp = path.join(base, 'temp');
+  for (const d of [home, temp]) fs.mkdirSync(d, { recursive: true });
+  const ME = 'this-machine';
+  const reg = (sourceId, sessionId, list) => {
+    const f = path.join(home, 'resources', sourceId, `${sessionId}.json`);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, JSON.stringify({ format: 1, resources: list.map(([p, kind, more]) => {
+      const s = fs.lstatSync(p);
+      return Object.assign({ path: p, kind, added: '2026-12-20T02:10:00+00:00', machine: ME, stat: { dev: s.dev, ino: s.ino } }, more || {});
+    }) }));
+    return f;
+  };
+  const big = path.join(temp, 'big');
+  fs.mkdirSync(big);
+  for (let i = 0; i < 40; i++) fs.writeFileSync(path.join(big, `f${i}`), 'x'.repeat(100));
+  const note = path.join(temp, 'note.txt');
+  fs.writeFileSync(note, 'n');
+  const shared = path.join(temp, 'shared');
+  fs.mkdirSync(shared);
+  const far = path.join(temp, 'far');
+  fs.mkdirSync(far);
+  const gone = path.join(temp, 'gone');
+  fs.mkdirSync(gone);
+  const fa = reg('claude-code', A, [[big, 'dir', { note: 'test data' }], [note, 'file'], [shared, 'dir'], [far, 'dir', { machine: 'another-machine' }], [gone, 'dir']]);
+  fs.rmdirSync(gone);
+  const fb = reg('codex', B, [[shared, 'dir', { from: A }]]);
+
+  const { vscode, control } = fake.create({ trusted: true });
+  let trusted = true;
+  const resources = R.createResources({ home: () => home, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' });
+  const titles = { [A]: '“Conv A”', [B]: '“Conv B”' };
+  const v = V.createResourcesView({ vscode, resources, trusted: () => trusted, hostname: () => ME, titleOf: (s, id) => titles[id] || `“${id}”` });
+  const view = control.state.views[V.VIEW_ID];
+  eq([!!view, view.message], [true, V.NONE], 'the view is a tree, and with no conversation in front it says so');
+  const p = v.provider;
+  p.setFront('claude-code', A);
+  await p.refresh();
+  const drawn = () => p.getChildren().map((it) => { const t = p.getTreeItem(it); return [t.label, t.description, t.contextValue]; });
+  eq(drawn(), [['big', 'dir · 3.9 KB', V.MINE], ['note.txt', 'file · 1 B', V.MINE], ['shared', 'dir · 0 B', V.MINE], ['far', 'dir · 0 B', V.THEIRS], ['gone', 'missing', V.THEIRS]],
+    'each item is named by its last part and described by its kind and size, or missing; one another machine made has no Remove Now');
+  const tip = p.getTreeItem(p.getChildren()[2]).tooltip;
+  eq([p.getTreeItem(p.getChildren()[0]).tooltip, tip], [`${big}\nRegistered 2026-12-20T02:10:00+00:00\ntest data`, `${shared}\nRegistered 2026-12-20T02:10:00+00:00\nAlso held by “Conv B”`],
+    'the hover gives the whole path, when it was registered, its note, and who else holds it');
+  const capped = new V.ResourcesProvider(vscode, { resources: { plan: resources.plan, sizeOf: (x) => resources.sizeOf(x, { maxEntries: 5 }) }, hostname: () => ME });
+  capped.setFront('claude-code', A);
+  await capped.refresh();
+  eq(capped.getTreeItem(capped.getChildren()[0]).description.startsWith('dir · ≥ '), true, 'a size counted only up to the limit is written with ≥');
+
+  /* ── following the conversation in front ── */
+  p.setFront('codex', B);
+  await p.refresh();
+  eq(drawn().map((d) => d[0]), ['shared'], 'it follows the conversation in front');
+  p.setFront('codex', '5e000000-0000-0000-0000-0000000000ef');
+  await p.refresh();
+  eq([p.getChildren().length, view.message], [0, V.EMPTY], 'one with nothing registered says No resources registered by the conversation in front.');
+
+  /* ── Remove Now and Unregister ── */
+  p.setFront('claude-code', A);
+  await p.refresh();
+  const item = (name) => p.getChildren().find((it) => path.basename(it.path) === name);
+  const questions = [];
+  const warning = vscode.window.showWarningMessage;
+  vscode.window.showWarningMessage = (m, ...rest) => { questions.push([m, rest.find((x) => x && typeof x === 'object') || {}]); return warning(m, ...rest); };
+  control.answer(`Remove ${shared} now?`, 'Remove');
+  eq(await v.removeNow(item('shared')), 'removed', 'Remove Now removes an item once confirmed');
+  const asked = (questions.find((q) => q[0] === `Remove ${shared} now?`) || [])[1] || {};
+  eq([asked.modal, /“Conv B” also holds it, and will no longer\./.test(asked.detail || ''), fs.existsSync(shared), fs.existsSync(fb),
+    JSON.parse(fs.readFileSync(fa, 'utf8')).resources.some((x) => x.path === shared)], [true, true, false, false, false],
+  'its question is modal and names the other conversation that holds it, whose registration loses it too, as this one\'s does');
+  control.answer(`Remove ${big} now?`, undefined);
+  eq([await v.removeNow(item('big')), fs.existsSync(big)], ['cancelled', true], 'cancelled, nothing is removed');
+  eq([await v.removeNow(item('far')), fs.existsSync(far)], ['elsewhere', true], 'one another machine made is not removed from here');
+  eq([await v.unregister(item('note.txt')), fs.existsSync(note), JSON.parse(fs.readFileSync(fa, 'utf8')).resources.some((x) => x.path === note)], ['unregistered', true, false],
+    'Unregister takes it out of this conversation\'s registration and leaves it on disk');
+  eq([await v.removeNow(item('gone')), JSON.parse(fs.readFileSync(fa, 'utf8')).resources.some((x) => x.path === gone)], ['missing', false],
+    'Remove Now on one no longer there only takes it out of the registration');
+  trusted = false;
+  eq([await v.removeNow(item('big')), await v.unregister(item('big')), fs.existsSync(big)], ['restricted', 'restricted', true], 'in Restricted Mode neither does anything');
+  v.dispose();
+
+  /* ── the manifest ── */
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const nls = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.json'), 'utf8'));
+  const zh = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.zh-cn.json'), 'utf8'));
+  const panel = pkg.contributes.views.agentTowerPanel.map((x) => x.id);
+  const inline = pkg.contributes.menus['view/item/context'].filter((m) => /view == agentTower\.resources/.test(m.when)).map((m) => [m.command, m.group]);
+  eq([panel, nls['agentTower.resources.name'], zh['agentTower.resources.name'], inline],
+    [['agentTower.conversations', 'agentTower.answer', 'agentTower.resources'], 'Resources', '资源',
+      [[V.REMOVE_NOW, 'inline@1'], [V.UNREGISTER, 'inline@2']]],
+    'the manifest puts it third in the Conversations panel, Resources or 资源, with the two buttons on each item');
+};
