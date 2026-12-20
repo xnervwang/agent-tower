@@ -124,6 +124,9 @@ QUESTION_WORD = "question"
 AWAITS_WORD = "awaits"
 AWAITS_TITLE_WORD = "awaits_title"
 NOTE_WORD = "note"
+# The waiting_on value that takes who a row waits on off it. Gemini refuses a function declaration whose enum has an
+# empty value, which is how the other agents say it, so the row tools and the row command take this word instead.
+WAITING_ON_NONE = "none"
 SESSION_HINT = "If a subagent you started is working on it, set the row to doing."
 READ_HINT = "Read it with a tool (read_file is enough)"
 
