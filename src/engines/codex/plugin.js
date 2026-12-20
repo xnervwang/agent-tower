@@ -905,8 +905,8 @@ async function statusWithConfig({ server, home, source = SOURCE, python, platfor
  * ctx.platform, for tests, stands for this system. In tests, o.build replaces this build in install().
  *
  * pluginStatus with `python` on Linux and macOS also keeps this machine's Python file while Codex's copy is current
- * (keepRecord): it is marked as rewritten, or written when it is missing or names another Python, and `installed.record`
- * then says 'written'. While Codex's copy is current and Codex loads no other copy, it also brings in the plans no
+ * (keepRecord): it is marked as rewritten once it is an hour old (pythons.js MARK_EVERY_MS), or written when it is
+ * missing or names another Python, and `installed.record` then says 'written'. While Codex's copy is current and Codex loads no other copy, it also brings in the plans no
  * registration points to (takeLeftPlans, with o.installed(id) for whether extension `id` is installed), and the status
  * then carries takeLeftPlans's keys when it took any.
  */

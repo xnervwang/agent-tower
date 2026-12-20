@@ -12,7 +12,8 @@
  * reading serves for two seconds, and the turns here end sooner than that after one another). The Agent map lists
  * both under Detached commands. Both are killed: once the
  * window looks again (every 30 seconds while the conversation has such commands), the conversation gets one notice in a
- * turn of its own, drawn folded as Agent Tower's, naming the script its call started and not the other, and it answers.
+ * turn of its own, drawn folded as Agent Tower's card (named Agent Tower notice, its text without the opening line the
+ * model reads, chat/media/chat.js CARD_HEAD), naming the script its call started and not the other, and it answers.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -20,7 +21,8 @@ const os = require('os');
 const path = require('path');
 const oc = require('./opencode-turns');
 
-const HEAD = 'Agent Tower notice, not a message from the user:';
+/* The name Agent Tower's card of a notice has, in English. */
+const CARD_NAME = 'Agent Tower notice';
 
 /* In the page: the map's Detached commands, Agent Tower's notices and the log's words. */
 function read() {
@@ -30,7 +32,7 @@ function read() {
   const cards = dlg ? [...dlg.querySelectorAll('.map-item[data-key^="detached:"] .map-card')].map(text) : [];
   const pill = document.querySelector('#background > summary');
   const notices = [...document.querySelectorAll('#log details.aside')].filter((d) => d.offsetParent !== null).map((d) => ({
-    words: text(d), raw: (d.querySelector('.aside-text') || {}).textContent || '' }));
+    words: text(d), tower: d.matches('.tower-notice'), name: text(d.querySelector('.tn-name')), raw: (d.querySelector('.aside-text') || {}).textContent || '' }));
   return { status: document.body.dataset.status || '', open: !!dlg, detached: cards.join('\n'), pill: pill ? text(pill) : '', notices, log: text(document.getElementById('log')) };
 }
 
@@ -76,7 +78,7 @@ async function run(t) {
     await until(() => (kids.every((p) => !alive(p)) ? true : null), 10000, 200);
     const told = await when((r) => r.notices.length >= 1 && r.status === 'idle' && r.log.includes('Noted.'), 120000);
     const n = told && told.notices[0];
-    check(!!n && n.raw.startsWith(HEAD) && n.raw.includes(path.basename(own)) && !n.raw.includes(path.basename(other)),
+    check(!!n && n.tower && n.name === CARD_NAME && n.raw.includes(path.basename(own)) && !n.raw.includes(path.basename(other)),
       "once the window looks again, the conversation gets one notice of Agent Tower's naming the command its call started, and not the helper no call named",
       told || await now());
     await shot('opencode-detached-ends-00-told', { features: ['opencode-detached-ends'], part: oc.EDITOR,

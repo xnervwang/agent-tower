@@ -55,6 +55,22 @@ test('a machine with no Python strips the copy only while no other machine has o
   assert.ok(fs.existsSync(path.join(cw.marketDir(home), cw.PLUGIN, 'skills', 'maintain', 'SKILL.md')));
 });
 
+test('staging again leaves this machine\'s file as it is while it was marked within the hour, and marks it once it is older', () => {
+  const home = tmp();
+  stageAs(A, home, PY3);
+  const file = path.join(hooksDir(home), pythons.DIR, pythons.nameOf(A));
+  const recent = new Date(Date.now() - pythons.MARK_EVERY_MS + 60000);
+  fs.utimesSync(file, recent, recent);
+  const before = fs.statSync(file).mtimeMs;
+  assert.equal(stageAs(A, home, PY3).changed, false);
+  assert.equal(fs.statSync(file).mtimeMs, before, 'a pass within the hour of the last mark writes nothing into the copy');
+  const old = new Date(Date.now() - pythons.MARK_EVERY_MS - 60000);
+  fs.utimesSync(file, old, old);
+  assert.equal(stageAs(A, home, PY3).changed, false);
+  assert.ok(Date.now() - fs.statSync(file).mtimeMs < 60000, 'a pass once it is an hour old marks it as rewritten');
+  assert.equal(recordOf(home, A), 'python3\npython3\n');
+});
+
 test('a new copy keeps the other machines\' Python files, and one no machine rewrote for a month goes', () => {
   const home = tmp();
   stageAs(A, home, PY3);
