@@ -3,6 +3,7 @@
   "agentTower.resources.name": "资源",
   "agentTower.resources.removeNow.title": "Agent Tower：现在就清",
   "agentTower.resources.unregister.title": "Agent Tower：取消登记",
+  "agentTower.scheduledTasks.name": "定时任务",
   "agentTower.chat.chooseReplyStreaming.title": "选择回复出字方式",
   "agentTower.chat.replyStreaming.description": "对话页上正在写的回复怎么显示。改了以后，正在写的回复从下一段起照新的显示。",
   "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一样：第一段边写边显示，之后每段等它后面的空行出现才显示，列表几项几项地出。回复一停下就把剩下的全部显示出来。",

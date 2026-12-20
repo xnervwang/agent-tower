@@ -99,10 +99,13 @@ THREAD = {"type": "string", "description": "This conversation's thread id: the v
 PLAN = {"type": "string", "description": "The plan file's absolute path, as the work plan block gives it at the start "
         "of the turn. Before the conversation has a plan, it is "
         "$CODEX_HOME/plugins/data/%s/$CODEX_THREAD_ID.json (CODEX_HOME defaults to ~/.codex)." % PLUGIN_DIR_NAME}
+# The waiting_on value that takes who a row waits on off it. An enum with an empty value is refused by a Gemini model,
+# for every request that declares the tool, so the row tools offer this word and hand on the empty value it stands for.
+WAITING_ON_NONE = "none"
 COMMON = {
     "note": {"type": "string", "description": "Replace the row's note; an empty string removes it."},
-    "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [""],
-                   "description": "Who a waiting row waits on; an empty string removes it."},
+    "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [WAITING_ON_NONE],
+                   "description": "Who a waiting row waits on; %s removes it." % WAITING_ON_NONE},
     "question": {"type": "string", "description": "With waiting_on user: the one question the user has to answer."},
     "awaits": {"type": "string", "description": "On a waiting row, the conversation or row it waits for. For a "
                "conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id> or "
@@ -635,8 +638,9 @@ def call(name, args):
             return ROW.run(ns)
         except ROW.Refused as e:
             raise Refused(str(e))
+    who = args.get("waiting_on")
     ns = types.SimpleNamespace(plan=plan_path(args.get("plan")), note=args.get("note"),
-                               waiting_on=args.get("waiting_on"), question=args.get("question"),
+                               waiting_on="" if who == WAITING_ON_NONE else who, question=args.get("question"),
                                awaits=args.get("awaits"), awaits_title=args.get("awaits_title"))
     if name == "set_row":
         ns.action, ns.row, ns.state, ns.detail = "set", str(args.get("row") or ""), args.get("state"), args.get("detail")

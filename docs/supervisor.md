@@ -54,7 +54,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an envelope in the **Conversations** sidebar.
+Click a title to open the conversation. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 

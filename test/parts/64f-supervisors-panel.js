@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const agFront = view.body(view.model({ ...svc({ [`antigravity:${AG_LEAD}`]: sup(['codex:A1']) }), sessions: () => [
     { key: `antigravity:${AG_LEAD}`, sourceId: 'antigravity', sessionId: AG_LEAD, label: 'Antigravity', title: 'Antigravity lead', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },
     list[0]] }, { sourceId: 'antigravity', sessionId: AG_LEAD }, { windows: [] }));
-  eq([agFront.includes(`<span class="t">Antigravity lead</span>${STEWARD('antigravity')}</b>`), /#E25FCF/.test(gold('antigravity')), /M8\.3 17 L12 8 L15\.7 17/.test(gold('antigravity')), /#808080/i.test(agFront)],
+  eq([agFront.includes(`<span class="t">Antigravity lead</span>${STEWARD('antigravity')}</b>`), /#E25FCF/.test(gold('antigravity')), /M7\.2 17 L12 8 L16\.8 17/.test(gold('antigravity')), /#808080/i.test(agFront)],
     [true, true, true, false], "an Antigravity supervisor has its gold A on its magenta square, and no grey anywhere");
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],
@@ -104,10 +104,10 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
     h1.includes(`>Other supervisor${STEWARD('codex')}</a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor</span>`)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
-  /* The envelope is drawn, not the emoji: a machine without a colour emoji font draws it as a box. No crown is drawn. */
-  const MARK_EMOJI = /[\u{1F451}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
+  /* The bell is drawn, not the emoji: a machine without a colour emoji font draws it as a box. No crown is drawn. */
+  const MARK_EMOJI = /[\u{1F451}\u{1F514}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
   eq([h0, h1, view.body(view.model(svc(tbl1), front, { windows, unreadOf: (rows) => new Set(rows.map((c) => c.key)) }))].map((h) => MARK_EMOJI.test(h)), [false, false, false],
-    'the panel draws no crown, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
+    'the panel draws no crown, bell, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
   eq([h0, h1].map((h) => /class="crown"|M3 12\.5h10/.test(h)).concat(/crown/i.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))), [false, false, false],
     'nor any drawing of a crown');
 

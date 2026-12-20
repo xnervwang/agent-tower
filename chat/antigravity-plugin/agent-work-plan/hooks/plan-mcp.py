@@ -27,7 +27,7 @@ import types
 sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from plan_path import BRIEF_WIDTH, PLAN_NAME, STATES, STATUS_PARTS, WAITING_ON  # noqa: E402
+from plan_path import BRIEF_WIDTH, PLAN_NAME, STATES, STATUS_PARTS, WAITING_ON, WAITING_ON_NONE  # noqa: E402
 import plan_agent  # noqa: E402
 
 
@@ -46,8 +46,9 @@ PLAN = {"type": "string", "description": "The plan file's absolute path, as the 
         "of the turn. Before the conversation has a plan, it is %s/$ANTIGRAVITY_CONVERSATION_ID.json." % PLAN_DIR}
 COMMON = {
     "note": {"type": "string", "description": "Replace the row's note; an empty string removes it."},
-    "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [""],
-                   "description": "Who a waiting row waits on; an empty string removes it."},
+    # No empty value in the enum: Gemini refuses the whole request for one.
+    "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [WAITING_ON_NONE],
+                   "description": "Who a waiting row waits on; %s removes it, and its question with it." % WAITING_ON_NONE},
     "question": {"type": "string", "description": "With waiting_on user: the one question the user has to answer."},
     "awaits": {"type": "string", "description": "On a waiting row, the conversation or row it waits for. For a "
                "conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id>, "
@@ -124,8 +125,9 @@ def call(name, args):
             raise Refused(str(e))
     if name not in ("set_row", "add_row"):
         raise Refused("There is no tool named %r." % name)
+    who = args.get("waiting_on")
     ns = types.SimpleNamespace(plan=plan_path(args.get("plan")), note=args.get("note"),
-                               waiting_on=args.get("waiting_on"), question=args.get("question"),
+                               waiting_on="" if who == WAITING_ON_NONE else who, question=args.get("question"),
                                awaits=args.get("awaits"), awaits_title=args.get("awaits_title"))
     if name == "set_row":
         ns.action, ns.row, ns.state, ns.detail = "set", str(args.get("row") or ""), args.get("state"), args.get("detail")

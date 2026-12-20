@@ -172,7 +172,9 @@ async function run(t) {
       'a click shows a tick in its place, the button keeping its names', now);
     await shot('t3-copy-copied', { features: ['claude-reply-copy'], part: common.EDITOR, settle: 50,
       expect: `The same chat tab after a second message: the long reply with its tables and diagram, the message "[turn:t3-replies-markdown] short", and the reply "${SHORT}". Under that last reply two small grey buttons, the first a tick (it was just clicked to copy) and the second a bookmark. Under the earlier, long reply no such buttons show. No red error card.` });
-    const said = await c.f.evaluate(() => { const s = document.querySelector('.live-say'); return s ? s.textContent : ''; });
+    /* The page clears its live region and puts the words in 50ms later (sayToReader in chat/media/chat.js). */
+    const sayNow = () => c.f.evaluate(() => { const s = document.querySelector('.live-say'); return s ? s.textContent : ''; });
+    const said = await until(async () => ((await sayNow()) === 'Copied to clipboard' ? 'Copied to clipboard' : null), 5000, 25) || await sayNow();
     check(said === 'Copied to clipboard', 'a screen reader hears Copied to clipboard', said);
     const clip = await until(async () => { const x = await call('return vscode.env.clipboard.readText();'); return x === SHORT ? x : null; }, 5000);
     check(clip === SHORT, "the clipboard holds the reply's words", await call('return vscode.env.clipboard.readText();').catch((e) => String(e)));

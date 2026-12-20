@@ -440,7 +440,11 @@ function start(context, log, gate, channel, core) {
      own settings objects (src/engines/registry.js ownSettings) with the event of their change. */
   const OWN_CONTEXT = {
     opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) }),
-    claude: () => ({ claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) }),
+    /* `watchFolder`, for the engine that runs in this window: VS Code's file watcher on macOS and Windows, which keeps a
+       recursive watch as one stream (src/engines/claude/transcript-watch.js). On Linux the engine's own watch of each
+       project folder stays, as VS Code's would watch every folder below them and does not say when it cannot. */
+    claude: () => ({ claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn),
+      ...(process.platform === 'linux' ? {} : { watchFolder: (dir, on) => require('../src/engines/claude/transcript-watch').vscodeWatch(vscode, dir, on) }) }),
     codex: () => ({ codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) }),
   };
   backend = createBackend({

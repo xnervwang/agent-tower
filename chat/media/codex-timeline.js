@@ -13,7 +13,8 @@
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexTimeline before
  * chat.js, which creates the page part (create) for a Codex page only and calls it as it draws: paintTool after each
- * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second.
+ * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second; and it
+ * measures the part's rail (rail, a RailOver) once it has drawn a whole view.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -2810,7 +2811,9 @@
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
        page stays over its message box with the approval in the box's place, and is hidden when there is no room for it,
        the request keeping its width; that part is the same on every agent's page (rail-over.js,
-       claude-row-look.css). */
+       claude-row-look.css). It is also the page's rail (`rail`, below), which chat.js measures once it has drawn a
+       whole view (reset-dock.js after): the first view, the one a reset sends after another conversation is shown, a
+       reload's; so that with no request yet the rail is kept off the message box in a window too short for it. */
     const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
       if (railOver) railOver.request(entry);
@@ -3593,7 +3596,8 @@
       for (const e of entries) if (e && e.cxAsk && e.item && e.item.kind === 'question' && !e.item.decision && e.item.blocking === false && e.el) paintQuestion(e, e.item);
     }
 
-    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement, implementComing };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth, focusImplement, implementComing,
+      rail: railOver };
   }
 
   /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of

@@ -1,6 +1,6 @@
 {
   "id": "scheduled-tasks-setting",
-  "what": "agentTower.chat.scheduledTasks, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks; the view, its form, its buttons, what it says while the tasks cannot run, the approval of a model's task, the question about the system's entry and the notification of what ran while no window was open are the scheduled-tasks feature of test/vscode/ui-features.json, whose steps these are",
+  "what": "agentTower.chat.scheduledTasks, on by default, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks; the view, its form, its buttons, what it says while the tasks cannot run, the approval of a model's task, the question about the system's entry and the notification of what ran while no window was open are the scheduled-tasks feature of test/vscode/ui-features.json, whose steps these are",
   "steps": [
     "scheduled-view",
     "scheduled-form",

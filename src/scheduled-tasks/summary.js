@@ -33,6 +33,7 @@ const PROBLEMS = Object.freeze({
   'no-build': 'found no build of Agent Tower to start',
   'no-copy': 'found the build it was to start gone',
   'no-node': 'found no Node to start it with',
+  'nothing-to-start': 'found neither a build of Agent Tower nor a Node to start it with',
   'remove-failed': 'could not remove its crontab lines',
   'start-failed': 'could not start it',
 });

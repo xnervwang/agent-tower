@@ -12,12 +12,13 @@ From left to right, you'll see a list icon and `Plan`, a bubble for each state t
 | --- | --- | --- | --- |
 | The list icon and `Plan` | | The current row (see below the table), then `N rows not done` and up to 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it; rows that wait for your answer are counted in `to decide` instead | The state and count (such as `3 doing`), up to 30 rows in that state from anywhere in the plan, and `and N more` at the end | Shows the plan in the Work plan view |
+| A bubble with an arrow out of a box | How many waiting rows wait for another conversation; the clock bubble counts the other waiting rows | `N rows handed to other conversations` (`交给别的对话 N 行` in Chinese), then up to 30 of those rows, each with the conversation it waits for | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor's own conversation what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor's conversation; with no lead, shows the plan in the Work plan view. In a supervisor's own conversation, opens the [Supervisor panel](supervisor.md) |
 | The arrow | | | Shows the plan in the Work plan view |
 
-The state bubbles appear in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The state counts and `to decide` add up to the number of open rows that aren't parked.
+The state bubbles appear in this order: doing, rows handed to another conversation, waiting, discussing, to do. Parked rows have no bubble. The state counts and `to decide` add up to the number of open rows that aren't parked.
 
 Closed rows moved to the plan's `closed` folder don't appear in any count or list. You'll see `All rows done` when no row is open, even if all rows were dropped or moved out.
 
@@ -31,7 +32,7 @@ The `Plan` hover list starts with your conversation's current row. Of the doing 
 
 Each row shows its number before its title, as in `2.1 Rewrite the parser`. The lists follow the order of the plan file; the **Work plan** view puts the newest rows first. The `Plan` list indents rows by level, while the state lists show them without indentation.
 
-In the `Plan` list, a question mark replaces the state icon on a row that needs your answer. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
+In the `Plan` list, a question mark replaces the state icon on a row that needs your answer, and the arrow out of a box replaces the clock on a row that waits for another conversation. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
 Each part of the bar opens its list after you hover over it for 350 ms. To see the list of open rows, hover over the list icon or, if the bar is wide enough, `Plan`. The gaps between the parts and the arrow don't open a list, so you can move the pointer across the bar to the message box. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 

@@ -20,10 +20,16 @@
  *                         Run while VS Code is closed box: the host cannot continue the agent's conversations with no
  *                         window (src/engines/registry.js resumesWithoutWindow), or, for kind 'new', start a new one
  *                         (startsWithoutWindow); '' for an agent whose it can
+ *   protectedText(folder, { platform, home })
+ *                         what the form says under Run while VS Code is closed for a task whose folder is one macOS
+ *                         asks the user about before a program may use it (src/schedules/protected-folder.js): that
+ *                         macOS can ask then, naming the program the background host runs with, and that the run needs
+ *                         Allow; '' for any other folder, and on other systems
  *
  * No editor API here.
  */
 const registry = require('../engines/registry');
+const { placeOf } = require('../schedules/protected-folder');
 
 /* What the scheduler's fixed words for a reason mean (SPEC: the run record's `reason`, the state's `pausedReason`). */
 const REASONS = Object.freeze({
@@ -54,6 +60,7 @@ const REASONS = Object.freeze({
   'env-incomplete': 'with no VS Code window, the agent lacks part of its settings',
   'engines-not-loaded': 'the background host had no agents loaded',
   'no-window': 'no VS Code window was open, and its agent cannot continue a conversation without one',
+  'protected-folder': 'macOS may be waiting for you to allow access to its folder, or access to it was not allowed',
   'target-busy-elsewhere': 'the conversation is open in another program',
   'waiting-approval': 'the conversation was waiting for you to approve or answer something',
   drafted: 'the message waits in the conversation\'s message box in VS Code',
@@ -143,6 +150,13 @@ function closedText(engine, kind = 'conversation') {
   return `${(d && d.label) || 'Its agent'} cannot ${starts ? 'start' : 'continue'} a conversation while no VS Code window is open, so this task runs only while VS Code is open.`;
 }
 
+function protectedText(folder, opts = {}) {
+  const p = placeOf(folder, opts);
+  if (!p) return '';
+  return `When this task runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access files in ${p.where}. `
+    + 'Choose Allow then, or that run fails.';
+}
+
 function timeText(ms, tz, now = Date.now()) {
   if (!(Number(ms) > 0)) return '';
   const yearOf = (t) => { const f = formatOf(tz, true); return f ? (f.formatToParts(new Date(t)).find((p) => p.type === 'year') || {}).value : ''; };
@@ -150,4 +164,4 @@ function timeText(ms, tz, now = Date.now()) {
   return f.format(new Date(ms));
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, REASONS };
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, protectedText, REASONS };

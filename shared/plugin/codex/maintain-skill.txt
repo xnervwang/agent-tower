@@ -62,7 +62,7 @@ above for the first row), and read the clock themselves.
 - `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`, `awaits`, `awaits_title`. It
   creates a missing plan file; `set_row` does not.
 
-An empty `note` removes the note, an empty `detail` the description, an empty `waiting_on` who the row waits on and its
+An empty `note` removes the note, an empty `detail` the description, `waiting_on` `none` who the row waits on and its
 question with it, an empty `question` the question. A description past 12 lines or 900 characters is refused without
 changing the file. Leaving out `state` keeps the row's state; naming its current state does not reset `since`. Each
 call reads the plan file immediately before writing, so hand edits are kept, holds the plan's lock, writes the whole

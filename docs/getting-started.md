@@ -25,6 +25,7 @@ When Agent Tower starts for the first time, [choose a token mode](token-costs.md
 | Activity bar | **Agent Tower** | [Work plan](work-plan.md) |
 | Bottom panel | **Conversations** | [Conversations panel](conversations-panel.md) |
 | Bottom panel | **Supervisor** | [Supervisor panel](supervisor.md) |
+| Bottom panel | **Scheduled tasks** | [Scheduled tasks](scheduled-tasks.md) |
 | Status bar | The conversation count and the token mode | [Notifications and the status bar](notifications.md), [Token costs](token-costs.md) |
 | Secondary side bar | **Agent Tower Chat** | [Open a conversation in the sidebar](chat.md#open-a-conversation-in-the-sidebar) |
 
@@ -32,7 +33,7 @@ When Agent Tower starts for the first time, [choose a token mode](token-costs.md
 
 Open the **Conversations** sidebar from the activity bar; the icon in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it.
 
-When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the two tabs in the bottom panel.
+When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the three tabs in the bottom panel.
 
 To open **Get started with Agent Tower**, run **Agent Tower: Open Walkthrough** or select the walkthrough from **Walkthroughs** on VS Code's **Welcome** page.
 

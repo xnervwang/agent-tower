@@ -181,13 +181,15 @@ async function run(t) {
   await shot('r04-trust-editor', { features: ['Manage Workspace Trust'],
     expect: 'The Workspace Trust editor is open in a tab: it says the window is in Restricted Mode and offers a "Trust" button (with "Trust Parent" or similar beside it). No dialog covers it.',
     part: '#workbench\\.parts\\.editor' });
-  const clicked = await page.evaluate(() => {
+  /* The editor draws its buttons once it has its input, after its frame is there: the click waits for Trust. */
+  const trustButton = () => page.evaluate(() => {
     const all = [...document.querySelectorAll('.workspace-trust-editor .workspace-trust-buttons .monaco-button')];
     const b = all.find((x) => /^Trust/.test(x.textContent.trim()) && !/Parent/.test(x.textContent));
     if (!b) return all.map((x) => x.textContent.trim());
     b.click();
     return true;
   });
+  const clicked = await until(async () => ((await trustButton()) === true) || null, 10000) || await trustButton();
   const nowTrusted = await until(() => call('return vscode.workspace.isTrusted;'), 20000);
   check(clicked === true && nowTrusted === true, 'Trust in the Workspace Trust editor trusts the folder', { clicked, nowTrusted });
 

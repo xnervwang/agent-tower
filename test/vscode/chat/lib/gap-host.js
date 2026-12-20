@@ -24,6 +24,7 @@ const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 const { modelChoices, pickModel } = require('./window');
+const { pickMenuItem } = require('./menu-pick');
 
 const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
@@ -402,7 +403,7 @@ async function run(ctx) {
   check(menuShown && !editorItems.some((t) => /Add to Codex Chat/.test(t)), 'the editor\'s context menu has no Add to Codex Chat for a conversation not Codex\'s', { menuShown, editorItems });
   const item = page.locator('.monaco-menu .action-label', { hasText: 'Add to Conversation' }).first();
   const inMenu = menuShown && await item.isVisible().catch(() => false);
-  if (inMenu) await item.click(); else await page.keyboard.press('Escape');
+  if (inMenu) await pickMenuItem(page, item, { what: 'Add to Conversation' }); else await page.keyboard.press('Escape');
   f = await chatPage();
   const fromEditor = inMenu && f ? await until(() => f.evaluate(() => (/@notes\.txt\b/.test(document.getElementById('input').value) ? document.getElementById('input').value : null)), 15000) : null;
   check(!!fromEditor, 'the editor\'s Add to Conversation puts @notes.txt in the box of the chat tab in front', { inMenu, editorItems, box: f && await inputOf(f) });
@@ -415,7 +416,7 @@ async function run(ctx) {
   const inMenu2 = rowShown && await item2.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
   if (inMenu2) await shot('host-07-explorer-menu', { features: ['add to conversation'], settle: 200,
     expect: 'The Explorer is open on the left with codeword.txt right-clicked; its context menu lists "Add to Conversation".' });
-  if (inMenu2) await item2.click(); else await page.keyboard.press('Escape');
+  if (inMenu2) await pickMenuItem(page, item2, { what: 'Add to Conversation' }); else await page.keyboard.press('Escape');
   f = await chatPage();
   const fromExplorer = inMenu2 && f ? await until(() => f.evaluate(() => (/@codeword\.txt\b/.test(document.getElementById('input').value) ? true : null)), 15000) : null;
   check(!!fromExplorer, 'the Explorer\'s Add to Conversation puts @codeword.txt in the box', { rowShown, inMenu2, box: f && await inputOf(f) });

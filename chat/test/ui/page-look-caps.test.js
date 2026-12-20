@@ -100,3 +100,30 @@ test('each caps message writes the words of the abilities it turns on into data-
   assert.equal(ctx.has('images'), false, 'one that went off goes');
   assert.match(statement("    } else if (m.type === 'caps') {", '      paintTurnControls();\n'), /\n {6}noteCaps\(\);\n/, 'the caps message notes them');
 });
+
+/* The page's abilities after the caps message's handler (media/chat.js) takes message `m` on a page whose body's
+   data-caps is `words`: CAPS, and the words noteCaps writes on the body again. */
+function capsAfter(m, words) {
+  const take = statement('      caps = { images: m.images === true', ' };\n');
+  const fn = statement('  function noteCaps() {', '\n  }\n');
+  const body = { dataset: { caps: words } };
+  const ctx = { document: { body }, m, caps: {} };
+  vmod.runInNewContext(`${CAPS_LINE()}${fn}${take} noteCaps(); this.has = (w) => CAPS.has(w);`, ctx);
+  return { has: ctx.has, words: body.dataset.caps.split(' ') };
+}
+
+test("a caps message keeps the abilities of an ACP program's requests and commands that the host's caps message carries", () => {
+  const host = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
+  const acp = /function acpCapsOf\(engine\) \{[\s\S]*?return \{([^}]*)\};/.exec(host);
+  assert.ok(acp, 'chat-panel.js has acpCapsOf');
+  const keys = [...acp[1].matchAll(/(\w+):/g)].map((x) => x[1]);
+  assert.deepEqual(keys, ['acpRequests', 'acpCommands']);
+  const on = capsAfter({ type: 'caps', images: true, acpRequests: true, acpCommands: true }, 'images acpRequests acpCommands');
+  for (const k of keys) {
+    assert.equal(on.has(k), true, `${k} stays on after a caps message with it on`);
+    assert.ok(on.words.includes(k), `${k} stays in data-caps`);
+  }
+  const off = capsAfter({ type: 'caps', images: true }, 'images acpRequests acpCommands');
+  for (const k of keys) assert.equal(off.has(k), false, `${k} goes after a caps message without it`);
+  assert.deepEqual(off.words, ['images']);
+});

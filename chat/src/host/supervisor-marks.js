@@ -10,8 +10,9 @@
  * docs/protocol.md, "Conversation keys and the supervisors' table"). A conversation is a supervisor when the table has
  * an entry under its key that looks after a conversation or has "All, including new ones" or "New conversations" on,
  * as steward_table.is_steward decides in the work plan plugin. An OpenCode conversation's key is opencode:<session id>,
- * or opencode-plus:<session id> in a table written before the move (src/host/source-id.js); a Codex one's is
- * codex:<thread id>, and a Claude Code one's its bare session id. Tables older than version 5 are not read: they
+ * or opencode-plus:<session id> in a table written before the move (src/host/source-id.js); a Claude Code one's is its
+ * bare session id, and any other agent's <its source id>:<session id> (src/engines/registry.js sourceIds), such as
+ * codex:<thread id> and antigravity:<session id>. Tables older than version 5 are not read: they
  * come from builds that wrote no keys of other agents.
  *
  * Nothing here watches the file: check() finds it each time (src/host/claude-data.js supervisors()), and reads the
@@ -24,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const claudeData = require('./claude-data');
 const ownId = require('./source-id');
+const engineRegistry = require('../../../src/engines/registry');
 
 const FILE = 'stewards.json';
 const FIRST_VERSION = 5;
@@ -35,17 +37,19 @@ function tablePath(env = process.env) {
 }
 
 /* The session id a key of the table names, for the conversations these pages run: OpenCode's under its id in use or
-   the one before the move, a Codex thread as codex:<id>, a Claude Code session as its bare lowercase id. '' for
-   another agent's key. */
+   the one before the move, a Claude Code session as its bare lowercase id, and the conversation of any other engine
+   whose key is not bare as <one of its source ids>:<id>, a Codex thread as codex:<id> and an Antigravity session as
+   antigravity:<id>. '' for a key of no engine. */
 const CLAUDE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const CODEX_KEY = /^codex:([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
+const KEYED_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 function sessionOfAnyKey(key) {
   if (typeof key !== 'string') return '';
   const own = ownId.sessionOfKey(key);
   if (own) return own;
   if (CLAUDE_ID.test(key)) return key;
-  const m = CODEX_KEY.exec(key);
-  return m ? m[1] : '';
+  const i = key.indexOf(':');
+  const engine = i > 0 ? engineRegistry.bySource(key.slice(0, i)) : null;
+  return engine && !engine.bareKey && KEYED_ID.test(key.slice(i + 1)) ? key.slice(i + 1) : '';
 }
 
 /** The session ids of the supervisors among the conversations these pages run, in a parsed table. */
