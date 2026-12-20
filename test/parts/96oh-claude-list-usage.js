@@ -168,7 +168,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(!!a.accountInfo(ID).conversation, true, 'account: and the bars come with the conversation\'s figures');
 
     a.accountChanged();
-    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a sign-in or sign-out in any window empties the meter');
+    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a sign-in or sign-out in any VS Code window empties the meter');
     u.emit(ev({ five_hour: { utilization: 0.5, resetsAt: sec(2) } }));
     const bedrock = fakeConv({ id: ID2, channel: 'Work' });
     bedrock.info = { account: { apiProvider: 'bedrock' }, pid: 0, models: [] };

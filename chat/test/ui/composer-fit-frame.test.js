@@ -232,8 +232,8 @@ test('the … button\'s open menu stays open as the row is fitted again while it
 
 test('a width of the box that differs by less than a pixel, its clientWidth the same, is fitted on the next frame', () => {
   /* Where a CSS pixel is not a whole number of the screen's, as in a window zoomed out, the box can widen by a fraction
-     of a pixel after the row was fitted, and that fraction may be all the mode picker's words were short of when it
-     was fitted. */
+     of a pixel after the row was fitted, and that fraction may be all the mode picker's words were short of when the
+     row was fitted. */
   for (const agent of ['Claude Code', 'OpenCode']) {
     const p = page(agent);
     const fine = p.resizes.find((r) => r !== p.resizes[0] && r.targets.length === 1 && r.targets[0] === p.composer);

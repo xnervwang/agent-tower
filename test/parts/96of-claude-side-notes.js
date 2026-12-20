@@ -9,8 +9,8 @@
  * program has to answer initialize not counted while the command runs), rate_limit_event (the usage warning, and
  * Account & usage kept up to date with the event's windows), system notifications with the three keys the panel acts on
  * (model-pick-undone, fast-mode-overage-rejected, hybrid-connection-changed), and model_refusal_fallback (the messages
- * it retracted leave the page and the replay, a warning line, the band that names the fallback model, the model the
- * conversation runs on).
+ * the event retracts leave the page and the replay, a warning line, the band that names the fallback model, the model
+ * the conversation runs on).
  * The engine part runs on the stand-in claude program of the window tests with its turns of
  * stand-in-turns/claude-side-notes.js; the messages are shaped like those of Claude Code 2.1.352, with made-up ids.
  */
@@ -122,7 +122,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       retracted_message_uuids: [base(27).uuid, base(28).uuid, base(29).uuid, 'unknown'], content: 'Opus 5.5 refused; Sonnet 5.5 answers.', ...base(30) });
     eq(evs.map((e) => [e.type, e.type === 'retracted' ? [e.replyIds, e.toolIds] : e.type === 'other' ? [e.kind, e.level, e.text] : e.type === 'refusalFallback' ? [e.fallbackModel, e.scope] : null]),
       [['retracted', [['msg_r'], ['toolu_r']]], ['other', ['localCommand', 'warning', 'Opus 5.5 refused; Sonnet 5.5 answers.']], ['refusalFallback', ['claude-sonnet-5-5', 'session']]],
-      'mapper: a refusal fallback takes back the main thread\'s reply and the calls the fallback names, keeps the program\'s words as a warning line, and gives the band\'s event');
+      'mapper: a refusal fallback takes back the main thread\'s reply and the tool calls it made, keeps the program\'s words as a warning line, and gives the band\'s event');
   }
 
   /* ── the page removes what the program takes back ── */
@@ -171,7 +171,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.x.onEvent({ type: 'refusalFallback', id: 'f1', words: { headline: 'Switched to Sonnet 5.5', why: 'Because.' } });
     eq(h.posted.filter((m) => /^claude(Auth|Limit|Refusal)$/.test(m.type)), [{ type: 'claudeAuth', status: { state: 'running', output: ['a'], error: '' } },
       { type: 'claudeLimit', info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, windows: null, signIn: 'claudeAi', plan: 'max' },
-      { type: 'claudeRefusal', id: 'f1', headline: 'Switched to Sonnet 5.5', why: 'Because.' }], 'host: the box, the usage warning with the sign-in method and plan, and the band go to the page');
+      { type: 'claudeRefusal', id: 'f1', headline: 'Switched to Sonnet 5.5', why: 'Because.' }], 'host: the sign-in box, the usage warning with the sign-in method and plan, and the band go to the page');
     const cloud = make('bedrock');
     cloud.x.onEvent({ type: 'rateLimit', info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, windows: null });
     eq(cloud.posted.filter((m) => m.type === 'claudeLimit'), [], 'host: no usage warning where the program signs in through a cloud provider');
@@ -217,7 +217,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const files = require(path.join(root, 'chat', 'src', 'ui', 'page-files.js'));
     const scripts = (files.SCRIPTS || []).map((x) => x[1]);
     eq([scripts.indexOf('claude-banners.js') > scripts.indexOf('claude-extras.js'), (files.STYLES || []).some((x) => x[1] === 'claude-banners.css')], [true, true],
-      'page: the page loads claude-banners.js and its style after claude-extras.js, whose reset wording it uses');
+      'page: the page loads claude-banners.js and its style after claude-extras.js, whose reset wording claude-banners.js uses');
   }
 
   /* ── a conversation on the stand-in program ── */
@@ -280,7 +280,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const evs = since(n);
       const band = evs.find((e) => e.type === 'refusalFallback');
       eq([evs.filter((e) => e.type === 'retracted').map((e) => e.replyIds.length), band && band.words.headline, c.getModel()], [[1], 'Switched to Sonnet 5.5', 'claude/claude-sonnet-5-5'],
-        'conversation: a refusal fallback takes the first answer back, names the fallback model by its display name, and runs on that model from then on');
+        'conversation: a refusal fallback takes the first answer back, names the fallback model by its display name, and the conversation runs on that model from then on');
 
       n = events.length;
       await c.send(`${TAG} limit 50`);
