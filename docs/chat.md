@@ -377,7 +377,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
+In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. On a Claude Code page the line also takes in the thinking between the calls. Click a line to show that run's rows.
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 

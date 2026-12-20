@@ -591,6 +591,7 @@ const NEEDS = {
   'claude-bypass-refused': [],
   'claude-durable-reload': [],
   'claude-focus-text': [],
+  'claude-focus-steps': [],
   'claude-midturn-messages': [],
   'claude-wake-line': [],
   'claude-own-outline': [],

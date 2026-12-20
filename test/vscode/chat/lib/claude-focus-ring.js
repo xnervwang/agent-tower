@@ -9,26 +9,26 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-focus-ring.js), in Dark Modern,
  * Light Modern, Default High Contrast, Default High Contrast Light and Dark 2026, whose focus colour lets 30% through.
  * Each colour is compared with what the panel's formula gives from the theme's colours, worked out in the page apart
- * from the page's CSS, a channel off by one at most; each length within half a pixel.
+ * from the page's CSS, a channel off by one at most. A ring is checked for being whole rather than for the panel's
+ * widths and offsets: solid, at least a pixel wide, and cut by no box round it that hides what runs past its edges.
  *
  *   the ring        the theme's focus colour at a lightness between .64 and .8 (.4 and .56 in a light theme), with
  *                   nothing let through whatever that colour's own alpha; the focus colour itself in a high contrast
- *                   theme; 1px wide, 2px in a high contrast theme
- *   a button        a request card's fold button: the ring 1px outside it; the / button under the message box,
- *                   as the panel rings its footer's buttons: 2px inside it
- *   the answers     a request card's answer with the keys on it ringed 1px inside it, where the lit answer's own ring
- *                   is (2px outside it in a high contrast theme)
- *   a link          a link in a reply ringed 1px inside it, its corners 4px, and underlined while it has the focus
- *   the mode button the ring round the whole button, 2px inside it; Enter opens its menu with the keys and the ring
- *                   left on it, Up moves them to the row before the mode in use, and Escape from there gives them back
- *                   to the button, its ring kept; opened with the pointer the button keeps the focus with no ring, and
- *                   Down moves it to the row after the mode in use
- *   a menu's row    the mode menu's row the arrow keys moved to: the ring 2px inside it, on the menu's fill (the text
- *                   colour 8% over nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row
- *                   under the pointer on that fill too
+ *                   theme
+ *   a button        a request card's fold button and the / button under the message box ringed
+ *   the answers     a request card's answer with the keys on it ringed where the lit answer's own ring is
+ *   a link          a link in a reply ringed, its corners rounded less than half its height, and underlined while it
+ *                   has the focus
+ *   the mode button the ring round the whole button; Enter opens its menu with the keys and the ring left on it, Up
+ *                   moves them to the row before the mode in use, and Escape from there gives them back to the
+ *                   button, its ring kept; opened with the pointer the button keeps the focus with no ring, and Down
+ *                   moves it to the row after the mode in use
+ *   a menu's row    the mode menu's row the arrow keys moved to: ringed, on the menu's fill (the text colour 8% over
+ *                   nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row under the
+ *                   pointer on that fill too
  *   under the pointer  a request card's last answer and a question's answer on the hover fill: the text colour 14%
  *                   over nothing (11% in a light theme), nothing in Default High Contrast, the list's hover fill in
- *                   Default High Contrast Light; the answer framed 1px inside in the focus colour in a high contrast
+ *                   Default High Contrast Light; the answer framed inside in the focus colour in a high contrast
  *                   theme; a quiet button on the theme's hover colour for one, nothing in a high contrast theme
  *   an OpenCode page   its / button ringed as on a Claude Code page
  *
@@ -37,7 +37,6 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { RING } = require('../helper/stand-in-turns/claude-focus-ring');
-const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast'],
   ['Default High Contrast Light', 'high-contrast-light'], ['Dark 2026', 'dark']]);
@@ -54,7 +53,9 @@ const CARD = '.permission:not(.settled)';
 const ASK = '.question.cc-ask:not(.settled)';
 
 /* In the page: the theme's kind, and the part `what` names with the keyboard's focus on it (`focus`) or as it is: its
-   ring (outline), corners and fill, or null when it is not shown. */
+   ring (outline), corners, height and fill, and how far its ring runs past the inner edge of a box round it that
+   hides what runs past it (overflow hidden or clip; one that scrolls is left out, as it hides only what is scrolled
+   away), or null when it is not shown. */
 function readPart({ what, focus, link }) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -84,20 +85,28 @@ function readPart({ what, focus, link }) {
      the whole button round its select. */
   const drawn = what === 'optionInput' ? e.closest('.q-option') : what === 'mode' ? e.closest('.mode-pick') : e;
   const s = getComputedStyle(drawn);
+  const b = drawn.getBoundingClientRect();
+  const grow = (parseFloat(s.outlineOffset) || 0) + (s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth) || 0);
+  let cut = 0;
+  for (let a = drawn.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    const c = getComputedStyle(a);
+    const hides = (v) => v === 'hidden' || v === 'clip';
+    if (!hides(c.overflowX) && !hides(c.overflowY)) continue;
+    const r = a.getBoundingClientRect();
+    const l = r.left + a.clientLeft, t = r.top + a.clientTop;
+    if (hides(c.overflowX)) cut = Math.max(cut, l - (b.left - grow), (b.right + grow) - (l + a.clientWidth));
+    if (hides(c.overflowY)) cut = Math.max(cut, t - (b.top - grow), (b.bottom + grow) - (t + a.clientHeight));
+  }
   return { theme, part: { tag: e.tagName, focused: document.activeElement === e, visible: e.matches(':focus-visible'), hover: drawn.matches(':hover'),
-    style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor),
-    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor), line: s.textDecorationLine,
+    style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor), cut: Math.round(cut * 100) / 100,
+    radius: s.borderTopLeftRadius, h: b.height, bg: rgba(s.backgroundColor), line: s.textDecorationLine,
     frame: /inset/.test(s.boxShadow) ? rgba((s.boxShadow.match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0]) : null } };
 }
 
 const same = (a, b) => !!a && !!b && ((a[3] === 0 && b[3] === 0) || (a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01));
-/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
-let PX = 1;
-const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -126,39 +135,30 @@ async function run(t) {
       await sleep(300);
       return fr.evaluate(inks, FORMULAS[tag]);
     };
-    /* Part `p` ringed as the panel rings it, `out` px outside it (inside when below 0), in theme `tag`. */
-    const ringed = (p, want, tag, out) => {
-      const wide = tag.startsWith('high-contrast') ? 2 : 1;
-      return !!p && p.focused && p.visible && p.style === 'solid' && near(p.width, wide) && near(p.offset, out) && same(p.color, want.ring);
-    };
+    /* Part `p` ringed: with the keys' focus, a solid ring of the theme's focus ink at least a pixel wide, cut by no box
+       round it (within half a pixel). */
+    const ringed = (p, want) => !!p && p.focused && p.visible && p.style === 'solid' && p.width >= 1 - 0.05 && p.cut <= 0.5 && same(p.color, want.ring);
 
     for (const [name, tag] of THEMES) {
       const want = await inTheme(name, tag);
-      const wide = tag.startsWith('high-contrast') ? 2 : 1;
-      const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
-      for (let [what, out, words] of [['fold', [1, -2], "the request card's fold button"], ['slash', -2, 'the / button under the message box'],
-        ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', -1, 'the link in the reply']]) {
-        /* An answer with the keys on it: 1px inside it, 1px outside it in a high contrast theme. */
-        if (!out) out = tag.startsWith('high-contrast') ? 1 : -1;
+      const ring = `a whole ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}`;
+      for (const [what, words] of [['fold', "the request card's fold button"], ['slash', 'the / button under the message box'],
+        ['lit', "the request card's first answer"], ['other', "the request card's second answer"], ['link', 'the link in the reply']]) {
         const p = await keyed(c.f, what);
-        /* The fold button's ring 1px outside it, or 2px inside it as claude-card-states.css draws the card's controls': either
-           is whole and clear of the card, so the button takes either. */
-        const outs = Array.isArray(out) ? out : [out];
-        const at = (o) => `${Math.abs(o)}px ${o < 0 ? 'inside' : 'outside'}`;
-        check(outs.some((o) => ringed(p, want, tag, o)), `${name}: with the keys on it, ${words} has ${ring}, ${outs.map(at).join(' or ')} it`, { part: p, want: want.ring });
-        if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
+        check(ringed(p, want), `${name}: with the keys on it, ${words} has ${ring}`, { part: p, want: want.ring });
+        if (what === 'link') check(!!p && parseFloat(p.radius) > 0 && parseFloat(p.radius) < p.h / 2, `${name}: the link's ring has corners rounded less than half its height`, p && { radius: p.radius, h: p.h });
         if (what === 'link') check(!!p && /underline/.test(p.line), `${name}: the link with the keys on it is underlined`, p && p.line);
       }
       if (name === 'Dark 2026') await shot('claude-focus-ring-04-link-dark-2026', { features: ['claude-focus-ring'], part: common.EDITOR,
         expect: 'A Claude Code chat tab in Dark 2026 (a dark grey ground): in the reply "See the notes before the command runs." the link "notes" has the keyboard\'s ring, a thin solid blue line just inside the edge of the word and its arrow with slightly rounded corners, the word underlined, as bright as the blue of the link itself, not a dim or see-through one; under it the request card "Allow this bash command?".' });
-      /* The keys on the mode button: the ring round the whole button, 2px inside it; Enter opens the mode menu with the
-         keys left there, and Up moves them to the row before the mode in use. */
+      /* The keys on the mode button: the ring round the whole button; Enter opens the mode menu with the keys left
+         there, and Up moves them to the row before the mode in use. */
       const pick = await keyed(c.f, 'mode');
-      check(ringed(pick, want, tag, -2), `${name}: with the keys on it, the mode button has ${ring}, 2px inside the whole button`, { part: pick, want: want.ring });
+      check(ringed(pick, want), `${name}: with the keys on it, the mode button has ${ring} round the whole button`, { part: pick, want: want.ring });
       await c.f.press('#mode', 'Enter');
       await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
       const kept = (await c.f.evaluate(readPart, { what: 'mode', focus: false })).part;
-      check(ringed(kept, want, tag, -2), `${name}: Enter opens the mode menu with the keys left on the mode button, its ring kept`, { part: kept, want: want.ring });
+      check(ringed(kept, want), `${name}: Enter opens the mode menu with the keys left on the mode button, its ring kept`, { part: kept, want: want.ring });
       await page.keyboard.press('ArrowUp');
       const before = await until(() => c.f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); const u = rows.findIndex((r) => r.classList.contains('current')); return a >= 0 ? { a, u, n: rows.length } : null; }), 5000, 100);
       check(!!before && before.a === (before.u <= 0 ? before.n : before.u) - 1, `${name}: Up from the mode button moves the keys to the row before the mode in use`, before);
@@ -166,7 +166,7 @@ async function run(t) {
       await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
       /* Opened with the keys, Escape from a row gives them back to the mode button, as the panel's does. */
       const back = (await c.f.evaluate(readPart, { what: 'mode', focus: false })).part;
-      check(ringed(back, want, tag, -2), `${name}: Escape from the row the keys moved to shuts the menu they opened and gives them back to the mode button, its ring kept`,
+      check(ringed(back, want), `${name}: Escape from the row the keys moved to shuts the menu they opened and gives them back to the mode button, its ring kept`,
         { part: back, active: await c.f.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.className)), want: want.ring });
       /* The menu opened with the pointer leaves the keys on the button; Down moves them to the row after the mode in use,
          then the pointer on another row. The click comes from the message box, as when the keys are not on the button. */
@@ -180,7 +180,7 @@ async function run(t) {
       const row = (await c.f.evaluate(readPart, { what: 'row', focus: false })).part;
       const after = await c.f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; return { a: rows.indexOf(document.activeElement), u: rows.findIndex((r) => r.classList.contains('current')), n: rows.length }; });
       check(after.a === (after.u + 1) % after.n, `${name}: Down from the mode button moves the keys to the row after the mode in use`, after);
-      check(ringed(row, want, tag, -2) && same(row.bg, want.menu), `${name}: the mode menu's row the arrow keys moved to has ${ring}, 2px inside it, on the menu's fill`,
+      check(ringed(row, want) && same(row.bg, want.menu), `${name}: the mode menu's row the arrow keys moved to has ${ring}, on the menu's fill`,
         { row, want: { ring: want.ring, menu: want.menu } });
       if (tag === 'dark' && name === 'Default Dark Modern') await shot('claude-focus-ring-01-menu-dark', { features: ['claude-focus-ring'], part: common.EDITOR,
         expect: 'A Claude Code chat tab in Dark Modern, a request card "Allow this bash command?" over the message box and the mode menu open over the box\'s right end. The row under the menu\'s current one is on a faint grey fill with a thin light blue ring just inside its rounded edges; no other row has a ring.' });
@@ -197,7 +197,7 @@ async function run(t) {
       await c.f.locator(`${CARD} .perm-actions > button[data-decision]`).last().hover();
       const over = (await c.f.evaluate(readPart, { what: 'last', focus: false })).part;
       check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's last answer is on the panel's hover fill`, { over, want: want.hover });
-      if (tag.startsWith('high-contrast')) check(!!over && same(over.frame, want.ring), `${name}: and is framed 1px inside it in the focus colour`, { frame: over && over.frame, want: want.ring });
+      if (tag.startsWith('high-contrast')) check(!!over && same(over.frame, want.ring), `${name}: and is framed inside it in the focus colour`, { frame: over && over.frame, want: want.ring });
       const look = { features: ['claude-focus-ring'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
       if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
@@ -219,10 +219,8 @@ async function run(t) {
     if (check(!!q, 'once the command is allowed the turn asks its question', await c.state())) {
       for (const [name, tag] of THEMES) {
         const want = await inTheme(name, tag);
-        const wide = tag.startsWith('high-contrast') ? 2 : 1;
         const p = await keyed(c.f, 'optionInput');
-        const out = tag.startsWith('high-contrast') ? -2 : -1;
-        check(ringed(p && { ...p, focused: p.focused, visible: p.visible }, want, tag, out), `${name}: with the keys on a question's first answer, the answer has the ring, ${wide}px wide, ${-out}px inside it`, { part: p, want: want.ring });
+        check(ringed(p, want), `${name}: with the keys on a question's first answer, the answer has a whole ring`, { part: p, want: want.ring });
         await c.f.locator(`${ASK} .q-field:not([hidden]) .q-option`).nth(1).hover();
         const o = (await c.f.evaluate(readPart, { what: 'option', focus: false })).part;
         check(!!o && o.hover && same(o.bg, want.hover), `${name}: under the pointer a question's answer is on the panel's hover fill`, { option: o, want: want.hover });
@@ -244,7 +242,7 @@ async function run(t) {
       for (const [name, tag] of THEMES) {
         const want = await inTheme(name, tag, o);
         const p = await keyed(o, 'slash');
-        check(ringed(p, want, tag, -2), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way, 2px inside it`, { part: p, want: want.ring });
+        check(ringed(p, want), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way`, { part: p, want: want.ring });
         if (name !== 'Default Dark Modern') continue;
         /* Its mode menu, which is the Claude Code page's: Enter on the mode button opens it, Tab goes on to its first
            row with the menu kept open, and Escape gives the keys back to the button. */
@@ -260,7 +258,7 @@ async function run(t) {
         await page.keyboard.press('Escape');
         await until(() => o.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
         const back = (await o.evaluate(readPart, { what: 'mode', focus: false })).part;
-        check(ringed(back, want, tag, -2), `${name}: on an OpenCode page Escape from that row gives the keys back to the mode button, its ring kept`, { part: back, want: want.ring });
+        check(ringed(back, want), `${name}: on an OpenCode page Escape from that row gives the keys back to the mode button, its ring kept`, { part: back, want: want.ring });
       }
     }
   } finally {

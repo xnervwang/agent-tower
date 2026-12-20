@@ -6174,6 +6174,10 @@ async function main() {
        message, while the turn runs, once it has ended, with a background command's notice before the message and after
        a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
     if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Focus view's one fold for a turn of thirteen steps, thoughts among the calls: one row while the model thinks, while
+       the last command runs and once the turn has ended, its one time line, its steps on a click and the click in the
+       extension's log, on the stand-in claude program (lib/claude-focus-steps.js). */
+    if (!real && step('claude-focus-steps')) await require('./lib/claude-focus-steps').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, logs: path.join(p.user, 'logs'), id: ID });
     /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
