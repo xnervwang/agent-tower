@@ -96,10 +96,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         'The script exits 0 only if all were moved'])], [true, false, []],
       'steward-relay.py says --transfer asks Agent Tower to move the conversations, not that Agent Tower refuses it');
     }
-    /* The Claude Code plugin the chat pages install is made from these files (build/claude-plugin.js): every made file,
-       this skill and steward-relay.py among them, is what the build would write. */
-    eq(require(path.join(root, 'build', 'claude-plugin.js')).check(root), [],
-      'every file of the Claude Code plugin is what node build/claude-plugin.js makes from the shared files');
+    /* The Claude Code plugin the chat pages install is made from these files (shared/copies.json, build/copies.js):
+       every made file, this skill and steward-relay.py among them, is what the build would write. */
+    eq(require(path.join(root, 'build', 'copies.js')).check(root).filter((p) => p.startsWith('chat/claude-plugin/')), [],
+      'every file of the Claude Code plugin that shared/copies.json lists is what node build/copies.js makes from the shared files');
     /* What each says has to be open for a request to be carried out, and the extensions it must not name. */
     const OPEN = { codex: 'at least one VS Code window with it open', opencode: 'this conversation open in Agent Tower in a VS Code window' };
     const UNNAMED = ['Claude Code Plus', 'Codex Plus', 'claude-code-plus'];

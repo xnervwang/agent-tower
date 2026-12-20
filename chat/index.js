@@ -97,8 +97,8 @@ const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets } = require('./src/host/logo');
-const marks = require('./src/shared/title-marks');
-const envelope = require('./src/shared/envelope');
+const marks = require('../src/title-marks');
+const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
 const officialTabs = require('./src/host/official-tabs');
 /* How long after the start the offer to move Claude Code's and Codex's open tabs waits, so that the window's tabs and
@@ -149,11 +149,11 @@ const rewinding = require('./src/host/rewind');
 const { loadImage } = require('./src/host/reply-images');
 const { createConversationLinks } = require('./src/host/conversation-links');
 const hookSettings = require('./src/shared/hook-settings');
-const tokenMode = require('./src/shared/token-mode');
+const tokenMode = require('../src/token-mode');
 const { createTrustGate } = require('./src/host/trust-gate');
 const { createOpenCodeDownload, BUTTON: DOWNLOAD_BUTTON } = require('./src/host/opencode-download');
 const { createProviderLogin, loginOutcome } = require('./src/host/provider-login');
-const noticeTime = require('./src/shared/notice-time');
+const noticeTime = require('../src/notice-time');
 /* src/opencode/ is loaded only once OpenCode is needed (Restricted Mode loads none of it). */
 const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
@@ -186,7 +186,7 @@ const { createRestoredNames } = require('./src/host/restored-names');
 const windowEntries = require('./src/shared/window-entries');
 const windowSessions = require('./src/host/window-sessions');
 const { ownDomain } = require('./src/claude-workplan/pythons');
-const { writeAtomic } = require('./src/shared/files');
+const { writeAtomic } = require('../src/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
@@ -816,7 +816,6 @@ function start(context, log, gate, channel, core) {
   let timeZone = memo ? String(memo.get(ZONE_KEY, '') || '') : '';
   /* When a chat page in this window last sent anything. */
   let pageHeardAt = 0;
-  noticeTime.setReaderZone(() => timeZone);
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
   /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO

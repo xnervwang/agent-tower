@@ -7,7 +7,7 @@
  * The copies of shared files that the extension ships, as shared/copies.json lists them and build/copies.js writes
  * them. Every file under chat/ or src/ that is byte for byte a file of shared/ is listed there, and each listed copy is
  * what build/copies.js makes from its source (or from its template and fill). chat/ holds no second copy of a module
- * of src/ and loads none: one extension has one copy of each module, so a module's state is kept once. Each plugin's
+ * of src/: one extension has one copy of each module, so a module's state is kept once. Each plugin's
  * plan_agent.py and skills come from shared/plugin/<agent>/, which is what 83-shared-plugin.js tests.
  */
 const cp = require('child_process');
@@ -53,15 +53,21 @@ module.exports = async ({ eq, root }) => {
     const srcHashes = new Map(filesUnder(root, 'src').map((f) => [hashOf(root, f), f]));
     const chatFiles = filesUnder(root, 'chat');
     const twins = chatFiles.filter((f) => srcHashes.has(hashOf(root, f))).map((f) => `${f} = ${srcHashes.get(hashOf(root, f))}`);
-    /* A require from chat/ of chat/src/shared/<name> where src/<name>.js is a module of its own. */
+    /* A module of chat/src/shared/ named as one of src/ is that module itself: what it exports is src/'s. */
+    const shared = filesUnder(root, 'chat/src/shared').filter((f) => f.endsWith('.js') && fs.existsSync(path.join(root, 'src', path.posix.basename(f))));
+    const apart = shared.filter((f) => {
+      try { return require(path.join(root, f)) !== require(path.join(root, 'src', path.posix.basename(f))); } catch (_) { return true; }
+    }).map((f) => `${f} is a module apart from src/${path.posix.basename(f)}`);
+    /* Outside chat/src/shared/, chat/ loads such a module from src/ itself. */
     const loads = [];
-    for (const f of chatFiles.filter((x) => x.endsWith('.js'))) {
+    for (const f of chatFiles.filter((x) => x.endsWith('.js') && !x.startsWith('chat/src/shared/'))) {
       for (const r of requiredBy(root, f)) {
         const m = /^chat\/src\/shared\/([^/]+)$/.exec(r);
         if (m && fs.existsSync(path.join(root, 'src', `${m[1]}.js`))) loads.push(`${f} -> ${r}`);
       }
     }
-    eq([twins, loads], [[], []], 'no file under chat/ is byte for byte a module of src/, and nothing under chat/ loads such a second copy');
+    eq([twins, apart, loads], [[], [], []], 'no file under chat/ is byte for byte a module of src/, a module of chat/src/shared/ named as one '
+      + 'of src/ exports that one, and the rest of chat/ loads it from src/');
   }
 
   /* ── Every shipped copy of a shared file is listed ── */

@@ -23,7 +23,7 @@
  * do; addChrome(extras, opts) puts this part beside `extras` (src/host/claude-extras.js) in that same object, which a
  * chat panel takes as its claudeExtras: its page commands, messages and events then go to both.
  */
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const DOCS = 'https://code.claude.com/docs/en/chrome';
 const INSTALL = 'https://claude.ai/chrome';

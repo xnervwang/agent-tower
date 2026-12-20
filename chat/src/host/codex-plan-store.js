@@ -47,7 +47,7 @@ const path = require('path');
 const names = require('../../../src/engines/codex/plugin-names');
 const pythons = require('../claude-workplan/pythons');
 const copies = require('../shared/installed-copies');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const STORE_FILE = 'codex-work-plan-pass.json';
 const FORMAT = 1;

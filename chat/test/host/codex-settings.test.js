@@ -12,7 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fake = require('./fake-vscode');
 const { codexSettings, onDidChangeSettings, KEYS } = require('../../src/host/codex-settings');
-const tokenMode = require('../../src/shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 
 const make = (config = {}, trusted = true) => {
   const { vscode, control } = fake.create();

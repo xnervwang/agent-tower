@@ -67,6 +67,8 @@ const WRITING_MS = 2000;
 const LIST_WAIT_MS = 3000;
 const SLOW_MS = 20000;
 const ZONE_KEY = 'agentTower.timeZone';
+/* Where the chat pages keep the zone their pages reported (chat/index.js). */
+const CHAT_ZONE_KEY = `${require('../chat/src/brand').prefix}.timeZone`;
 /* Context key for the pen on the Work plan view's rows (package.json): true while the source of the conversation
    shown can put text in its message box. */
 const PREFILL_KEY = 'agentTower.workPlanCanPrefill';
@@ -225,12 +227,15 @@ function create(host, opts = {}) {
     const open = (n.todo || 0) + (n.discussing || 0);
     view.badge = open ? { value: open, tooltip: `${open} still open in this conversation` } : undefined;
   };
-  /* The reader's zone: what the Answer view's page reported, else what a source knows. */
+  /* The reader's zone: what the Answer view's page reported, else what a source knows (the chat pages' sources say what
+     their pages reported), else what a chat page reported in an earlier session, for the time before the chat pages
+     register. This is the one place that gives notifications their zone (src/notice-time.js), for the chat pages'
+     notifications as for the views'. */
   const readerZone = () => {
     const own = context.globalState && context.globalState.get(ZONE_KEY, '');
     if (own) return own;
     for (const s of registry.all()) { const z = sources.timeZoneOf(s); if (z) return z; }
-    return '';
+    return (context.globalState && context.globalState.get(CHAT_ZONE_KEY, '')) || '';
   };
   noticeTime.setReaderZone(readerZone);
 

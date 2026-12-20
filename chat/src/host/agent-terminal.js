@@ -39,7 +39,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { pick, launchOf } = require('../../../src/engines/channels');
 
 /* VS Code's TerminalLocation.Panel, where the API object has no TerminalLocation. */

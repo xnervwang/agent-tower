@@ -15,7 +15,7 @@ const os = require('os');
 const path = require('path');
 const { crossSessionInbound, inboundSetting, settingsFiles } = require('../../src/host/peer-inbound');
 const { registerAll, busyReason } = require('../../src/host/engine-source');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 const CC = 'c1a0d000-1111-4222-8333-444455556666';
 const CX = '01a20000-0000-7000-8000-00000000c0d1';

@@ -26,7 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const cw = require('./index');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 
 /* The plugin's features as config.json names them, in the order the Codex engine's line gives them. */
 const FEATURES = Object.freeze([['workPlan', 'enabled'], ['timeZone', 'tellTimeZone'], ['conversationBrief', 'brief']]);

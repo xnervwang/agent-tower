@@ -220,7 +220,7 @@ const MAX_NOTE_WORDS = 2000;
 const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
 const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";

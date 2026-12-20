@@ -32,8 +32,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const CROWN = '\u{1F451}';
 /* The envelope after the title of a conversation with an unread reply, as the window's dark theme draws it. */
-const ENVELOPE = require('../../../../chat/src/shared/envelope').COLOUR;
-const { writeAtomic } = require('../../../../chat/src/shared/files');
+const ENVELOPE = require('../../../../src/envelope').COLOUR;
+const { writeAtomic } = require('../../../../src/files');
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 /* Agent Tower keeps allConversations() current only while something listens. */
 const LISTEN = `${CORE} const g = globalThis.__agentTowerChatSupervisorsTest = globalThis.__agentTowerChatSupervisorsTest || {};

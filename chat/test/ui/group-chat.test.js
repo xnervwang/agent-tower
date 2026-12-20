@@ -14,8 +14,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
-const messageLine = require('../../src/shared/message-line');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const messageLine = require('../../../src/message-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const claudeNotices = require('../../../src/engines/claude/notices');
 const { splitEnd } = require('../../src/notices');
 

@@ -153,9 +153,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { isMessage } = require('../shared/message-line');
+const { isMessage } = require('../../../src/message-line');
 const { crossSessionInbound } = require('./peer-inbound');
-const supervisorLine = require('../shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice } = require('../notices');
 const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');

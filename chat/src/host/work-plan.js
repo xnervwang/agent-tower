@@ -8,7 +8,7 @@
  * (src/workplan).
  *
  *   config.json   { enabled, brief, tellTimeZone, wakeUps, replyImages, skillSearch, unloaded } from Agent Tower's token mode
- *                 (src/shared/token-mode.js): Interface turns them off and sets unloaded, which the plugin treats as
+ *                 (../src/token-mode.js): Interface turns them off and sets unloaded, which the plugin treats as
  *                 being unloaded (opencode-plugin/agent-work-plan/index.js). skillSearch is Agent Tower's
  *                 agentTower.skillSearch, off in Interface (skillSearchValue).
  *                 Essential keeps the plan and the time-zone note without the brief, All keeps all three, and in Custom
@@ -32,12 +32,12 @@ const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const workplan = require('../workplan');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const runtime = require('../shared/python-runtime');
 const pythonOffer = require('../shared/python-offer');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,

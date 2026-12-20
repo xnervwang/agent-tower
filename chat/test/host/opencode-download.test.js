@@ -13,7 +13,7 @@ const { createBackend } = require('../../src/host/backend');
 const notFound = () => Object.assign(new Error('OpenCode was not found.'), { name: 'OpenCodeError', code: 'notFound' });
 const settle = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 
-/* Drops the time src/shared/notice-time.js puts before a notification. */
+/* Drops the time Agent Tower's src/notice-time.js puts before a notification. */
 const unstamp = (m) => (typeof m === 'string' ? m.replace(/^\[[^\]]+\] /, '') : m);
 
 /* A fake vscode.window that records what is shown. `pick` is the button the offer resolves with; `cancel()` presses

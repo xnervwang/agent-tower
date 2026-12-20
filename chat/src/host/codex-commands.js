@@ -26,7 +26,7 @@
 const brand = require('../brand');
 const { createCodexSettings } = require('./codex-settings-panel');
 const page = require('../../media/codex-settings');
-const notices = require('../shared/notice-time');
+const notices = require('../../../src/notice-time');
 
 const COMMANDS = Object.freeze({
   openSettings: `${brand.prefix}.openCodexSettings`,

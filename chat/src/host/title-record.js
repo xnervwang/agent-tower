@@ -36,9 +36,9 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 const { width } = require('../shared/text-width');
-const marks = require('../shared/title-marks');
+const marks = require('../../../src/title-marks');
 
 const FORMAT = 1;
 const TITLE_SUFFIX = '.title.json';
