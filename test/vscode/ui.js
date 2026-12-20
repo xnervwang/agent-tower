@@ -3071,8 +3071,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     slPlans(slAt);
     await conversations(slConvs(slAt));
     await src('return src.addOther(arg);', slClaude(slAt));
-    /* Opened before the conversations in a terminal and in another window show up. With the newest time of the three,
-       it is then first among the open rows whatever 15-minute slots their times fall in. */
+    /* Open in this window, it comes before the conversations in a terminal and in another window, whatever 15-minute
+       slots their times fall in. */
     await openConv('sl-run');
     await src('return src.addThird(arg[0], arg[1]);', [slOpenCode(slAt),
       { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
@@ -3526,8 +3526,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const isOpen = (r) => r.stripe === 'here' || r.stripe === 'elsewhere';
     const ungrouped = async () => (await slRows()).filter((r) => r.section === 'ungrouped');
     const order = async () => (await ungrouped()).map((r) => r.title);
-    /* Titles of the open Codex rows, whose times the test sets; OpenCode in a terminal belongs to another agent. */
-    const mine = async () => (await ungrouped()).filter((r) => isOpen(r) && r.title !== SLT.ocTerm).map((r) => r.title);
+    /* Titles of the Codex rows open in another window, whose times the test sets, in the layer under the row open here;
+       OpenCode in a terminal is in that layer too, but belongs to another agent. */
+    const mine = async () => (await ungrouped()).filter((r) => r.stripe === 'elsewhere' && r.title !== SLT.ocTerm).map((r) => r.title);
     const closedOnes = async () => (await ungrouped()).filter((r) => !isOpen(r)).map((r) => r.title);
     const timeOf = (title) => sl.evaluate((t) => { const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
       return r ? r.querySelector('.sl-time').textContent : null; }, title);
@@ -3543,39 +3544,51 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     check(sameList(first.map((r) => r.title), [SLT.run, SLT.ocTerm, SLT.other, ...CLOSED]) && first.slice(0, 3).every(isOpen) && !first.slice(3).some(isOpen),
       'the step starts from the order sessions-rows found', first.map((r) => [r.title, r.stripe, r.dot]));
 
-    /* Two of the list's 15-minute slots on this machine's clock, the newer one starting at least half an hour before now. */
+    /* Two of the list's 15-minute slots on this machine's clock, the newer one starting at least half an hour before now.
+       The slots are tried on two rows open in another window, Quiet for a month as well as Open in another window, so
+       that both are in the same layer, under Fix the sessions page filter, which is open here. */
     const slotOf = (ms) => { const d = new Date(ms); return ms - ((d.getMinutes() % 15) * 60e3 + d.getSeconds() * 1e3 + d.getMilliseconds()); };
     const newer = slotOf(Date.now()) - 30 * 60e3, older = newer - 15 * 60e3;
-    otherWindow(['sl-other']);
-    const moved = await setTime('sl-other', SLT.other, older + 120e3) && await setTime('sl-run', SLT.run, older + 180e3);
-    check(moved && sameList(await mine(), [SLT.other, SLT.run]), 'set up: both Codex rows open, in one slot, Open in another window first', await order());
-    await setTime('sl-run', SLT.run, older + 360e3);
-    check(sameList(await mine(), [SLT.other, SLT.run]), 'a newer message in the same slot moves no row', await order());
-    await setTime('sl-run', SLT.run, newer + 300e3);
-    otherWindow(['sl-other']);
-    await setTime('sl-other', SLT.other, newer + 120e3);
-    check(sameList(await mine(), [SLT.other, SLT.run]),
-      'a row whose new message falls in a newer slot goes first in that slot', await order());
-    /* As when Open in another window is closed in the other window. */
-    otherWindow([]);
-    await setTime('sl-other', SLT.other, newer + 540e3);
-    const down = await until(async () => { const c = await closedOnes(); return c.includes(SLT.other) && c; }, 10000, 300);
-    const below = await closedOnes();
-    check(!!down && sameList(await mine(), [SLT.run]) && below.indexOf(SLT.other) === below.indexOf(SLT.quiet) + 1 && below.indexOf(SLT.ccStop) === below.indexOf(SLT.other) + 1,
-      'closed in the other window, Open in another window moves down among the closed rows to the place of its last message, under Nothing going on and above Claude Code, stopped', await order());
-    otherWindow(['sl-other']);
-    await patch('sl-other', {});
-    const back = await until(async () => { const m = await mine(); return m.includes(SLT.other) && m; }, 10000, 300);
+    const away = ['sl-other', 'sl-month'];
+    otherWindow(away);
+    await patch('sl-month', {});
+    const opened = await until(async () => { const m = await mine(); return m.includes(SLT.month) && m; }, 10000, 300);
     await sleep(500);
-    check(!!back && sameList(await mine(), [SLT.run, SLT.other]),
-      'opened again, Open in another window goes last in its slot, under Fix the sessions page filter, though its message is the newer one', await order());
+    otherWindow(away);
+    const moved = !!opened && await setTime('sl-other', SLT.other, older + 120e3) && await setTime('sl-month', SLT.month, older + 180e3);
+    check(moved && sameList(await mine(), [SLT.month, SLT.other]) && (await order())[0] === SLT.run,
+      'set up: both rows open in another window, in one slot, Quiet for a month first as it moved up into it from an older one; the row open here stays above them', await order());
+    otherWindow(away);
+    await setTime('sl-other', SLT.other, older + 360e3);
+    check(sameList(await mine(), [SLT.month, SLT.other]), 'a newer message in the same slot moves no row', await order());
+    otherWindow(away);
+    await setTime('sl-other', SLT.other, newer + 300e3);
+    otherWindow(away);
+    await setTime('sl-month', SLT.month, newer + 120e3);
+    check(sameList(await mine(), [SLT.month, SLT.other]),
+      'a row whose new message falls in a newer slot goes first in that slot', await order());
+    /* As when Quiet for a month is closed in the other window. */
+    otherWindow(['sl-other']);
+    await setTime('sl-month', SLT.month, newer + 540e3);
+    const down = await until(async () => { const c = await closedOnes(); return c.includes(SLT.month) && c; }, 10000, 300);
+    const below = await closedOnes();
+    check(!!down && sameList(await mine(), [SLT.other]) && below.indexOf(SLT.month) === below.indexOf(SLT.quiet) + 1 && below.indexOf(SLT.ccStop) === below.indexOf(SLT.month) + 1,
+      'closed in the other window, Quiet for a month moves down among the closed rows to the place of its last message, under Nothing going on and above Claude Code, stopped', await order());
+    otherWindow(away);
+    await patch('sl-month', {});
+    const back = await until(async () => { const m = await mine(); return m.includes(SLT.month) && m; }, 10000, 300);
+    await sleep(500);
+    check(!!back && sameList(await mine(), [SLT.other, SLT.month]),
+      'opened again, Quiet for a month goes last in its slot, under Open in another window, though its message is the newer one', await order());
     await slAway();
-    await look('sessions-order-slots', { expect: 'The first three rows of UNGROUPED have a stripe at their start, in this order: OpenCode in a terminal, Fix the sessions page filter, Open in another window. The last two say between about 20 and 45 minutes, Open in another window a few minutes less than Fix the sessions page filter (such as 26m and 30m). Fix the sessions page filter has a solid blue stripe and a blue tint; the other two have an outlined stripe and are dimmed. The rows without a stripe follow, from A Claude Code conversation down.' },
+    await look('sessions-order-slots', { expect: 'The first four rows of UNGROUPED have a stripe at their start, in this order: Fix the sessions page filter, OpenCode in a terminal, Open in another window, Quiet for a month. Fix the sessions page filter has a solid blue stripe and a blue tint; the other three have an outlined stripe and are dimmed. The last two say between about 20 and 45 minutes, Quiet for a month a few minutes less than Open in another window (such as 26m and 30m). The rows without a stripe follow, from A Claude Code conversation down.' },
       sidebarBox());
     otherWindow(['sl-other']);
+    await setTime('sl-month', SLT.month, slAt - 30 * DAY);
     await setTime('sl-other', SLT.other, slAt - 420e3);
-    await setTime('sl-run', SLT.run, slAt - 60e3);
-    check(sameList(await closedOnes(), CLOSED) && (await mine())[0] === SLT.run, 'with the times put back, the closed rows are as they were and Fix the sessions page filter is first again', await order());
+    const firstThree = (await order()).slice(0, 3);
+    check(sameList(await closedOnes(), CLOSED) && firstThree[0] === SLT.run && sameList(firstThree.slice(1).sort(), [SLT.ocTerm, SLT.other].sort()),
+      'with the times put back, the closed rows are as they were, and Fix the sessions page filter is first, then the two rows open elsewhere', await order());
 
     const held = await order();
     await slRowLoc(SLT.quiet).hover();
@@ -3595,9 +3608,10 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await sleep(300);
     await look('sessions-order-held', { pointer: true, expect: 'The list, scrolled to show Nothing going on, the row under the pointer: it is highlighted, with its buttons in place of its time (a hover box may show beside it). Near the end of UNGROUPED, Quiet for three weeks shows the time now at its right, yet it is still in its old place under Claude Code, stopped, rather than at the top of the rows without a stripe. The first rows of UNGROUPED may be scrolled out of view.' },
       sidebarBox());
-    /* A conversation that opens or closes while the rows are held moves at once to the open rows or the closed ones:
-       held, its stripe would change where it stands. The other rows stay where they are held, Quiet for three weeks
-       among them, whose new message would put it at the top of the rows without a stripe. */
+    /* A conversation that opens in another window, or closes there, while the rows are held moves at once to the rows
+       open elsewhere or to the rest: held, it would stand among rows of another layer. The other rows stay where they
+       are held, Quiet for three weeks among them, whose new message would put it at the top of the rows without a
+       stripe. */
     const others = (u) => u.map((r) => r.title).filter((t) => t !== SLT.perm);
     const heldOthers = (withNew || []).filter((t) => t !== SLT.perm);
     await slRowLoc(SLT.quiet).hover();
@@ -3605,7 +3619,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await patch('sl-perm', {});
     const openedHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
       return i >= 0 && isOpen(u[i]) && u.slice(0, i).every(isOpen) ? u : null; }, 10000, 300);
-    check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the open rows at once',
+    check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the rows open somewhere at once',
       (openedHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
     check(!!openedHeld && sameList(others(openedHeld), heldOthers), 'and the other rows stay in their held places',
       { held: heldOthers, now: others(openedHeld || await ungrouped()) });

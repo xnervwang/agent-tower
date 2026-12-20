@@ -66,6 +66,14 @@ function unread(row) {
    (`live`) counts as open too. */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
 
+/* Where a row goes in a group or Ungrouped: 0 when open here; 1 when open only somewhere else, or run by its agent
+   with no tab (`live`) and not counted closed; 2 for the rest. The page reads the same from a row's stripe
+   (layerOfRow in src/page/session-list-page.js). */
+function layerOf(row) {
+  const s = stripeOf(row);
+  return s === 'here' ? 0 : s === 'elsewhere' || s === 'live' ? 1 : 2;
+}
+
 /* The start of the 15-minute slot that `ms` falls in, on this machine's clock, whatever the time zone's offset. */
 function slotOf(ms) {
   const t = +ms || 0;
@@ -78,19 +86,20 @@ const byTitle = (a, b) => String(a.title || '').localeCompare(String(b.title || 
 const byActivity = (a, b) => (+b.lastActiveAt || 0) - (+a.lastActiveAt || 0) || byTitle(a, b);
 /* With no earlier showing to keep, a group or Ungrouped comes out in this order. Neither pinning nor running moves
    a row. */
-const compare = (a, b) => (isOpen(b) - isOpen(a)) || byActivity(a, b);
+const compare = (a, b) => (layerOf(a) - layerOf(b)) || byActivity(a, b);
 const byArchive = (a, b) => (+b.archivedAt || 0) - (+a.archivedAt || 0) || byTitle(a, b);
 
 /*
- * The open rows of a group or Ungrouped, newest slot of last activity first. Within a slot, the rows that were in it
- * at the last showing keep the order they had. Rows new to the slot go by last activity, before those rows if they
- * moved up from an older slot since then or their conversation started within the slot, and after them otherwise, as
- * a conversation just opened does. `before` is what placesOf() kept of the last showing for this section; with none,
- * every row counts as new and the slot goes by last activity alone.
+ * The rows of one of the first two layers (layerOf) of a group or Ungrouped, newest slot of last activity first.
+ * Within a slot, the rows that were in it in this layer at the last showing keep the order they had. Rows new to the
+ * slot go by last activity, before those rows if they moved up from an older slot since then or their conversation
+ * started within the slot, and after them otherwise, as a conversation just opened does; a row that was in the other
+ * layer then is new. `before` is what placesOf() kept of the last showing for this section; with none, every row
+ * counts as new and the slot goes by last activity alone.
  */
-function openOrder(rows, before) {
+function openOrder(rows, before, layer) {
   const slot = new Map(rows.map((r) => [r, slotOf(r.lastActiveAt)]));
-  const was = (r) => (before && before.get(r.key)) || null;
+  const was = (r) => { const b = before && before.get(r.key); return b && b.layer === layer ? b : null; };
   const tier = (r) => {
     const b = was(r);
     if (!b) return before && +r.createdAt >= slot.get(r) ? 0 : 2;
@@ -99,7 +108,8 @@ function openOrder(rows, before) {
   return rows.slice().sort((a, b) => (slot.get(b) - slot.get(a)) || (tier(a) - tier(b))
     || (tier(a) === 1 ? was(a).at - was(b).at : byActivity(a, b)));
 }
-const ordered = (list, before) => openOrder(list.filter(isOpen), before).concat(list.filter((r) => !isOpen(r)).sort(byActivity));
+const ordered = (list, before) => openOrder(list.filter((r) => layerOf(r) === 0), before, 0)
+  .concat(openOrder(list.filter((r) => layerOf(r) === 1), before, 1), list.filter((r) => layerOf(r) === 2).sort(byActivity));
 
 /*
  * The sections: Recently closed, then each group in `groups` order, Ungrouped, Archived. A conversation is in its
@@ -125,13 +135,13 @@ function sections(rows, { groups = [], recent = 10, before = null } = {}) {
 }
 
 /* What sections() needs at the next showing to keep this one's order: for each group and Ungrouped, a Map from the
-   key of each open row to { slot, at }, `at` being its place among the open rows. */
+   key of each row in the first two layers to { layer, slot, at }, `at` being its place among those rows. */
 function placesOf(parts) {
   const out = new Map();
   for (const p of parts || []) {
     if (p.key !== 'ungrouped' && !String(p.key).startsWith('group:')) continue;
     const m = new Map();
-    for (const r of p.rows) if (isOpen(r)) m.set(r.key, { slot: slotOf(r.lastActiveAt), at: m.size });
+    for (const r of p.rows) { const layer = layerOf(r); if (layer < 2) m.set(r.key, { layer, slot: slotOf(r.lastActiveAt), at: m.size }); }
     out.set(p.key, m);
   }
   return out;
@@ -241,5 +251,5 @@ function matchesIds(query) {
   return q.length >= 4 && !/\s/.test(q);
 }
 
-module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
   writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

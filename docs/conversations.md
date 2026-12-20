@@ -130,23 +130,26 @@ Hover over a row or highlight it with the arrow keys to show its buttons. They r
 
 ## How rows are ordered
 
-In each group and in **Ungrouped**, conversations that are open anywhere come first. A conversation its agent runs in the background without a tab also counts as open.
+In each group and in **Ungrouped**, conversations you have open in this window come first, whether they're in a tab or in the sidebar. Next come conversations you don't have open in this window but have open somewhere else: in another VS Code window, a terminal or another program. If no tab or window shows a conversation but its agent still runs it in the background, it counts as open somewhere else. Conversations that aren't open anywhere come last, starting with the one with the most recent message.
 
-Open rows are ordered by the 15-minute slot of their last message, newest slot first. Slots start at :00, :15, :30 and :45 on your machine's clock. Conversations that aren't open anywhere come next, starting with the one with the most recent message.
+Among conversations you have open in this window, rows are ordered by the 15-minute slot of their last message, newest slot first. Conversations open somewhere else follow the same order among themselves. Slots start at :00, :15, :30 and :45 on your machine's clock.
 
-A row's position within its slot depends on when you open the conversation and when a message arrives.
+Within its slot, a row's position depends on when the conversation joins the rows open here or the rows open somewhere else, and on when a message arrives.
 
 | What happens | Where the row goes |
 | --- | --- |
 | A new message in the same 15-minute slot | It stays where it is |
 | A new message in a newer slot | First in that slot |
 | A conversation starts | First in the current slot |
-| You open or reopen a conversation | After the rows already in its slot |
-| A conversation closes | Among the rows not open anywhere, by its last message |
-| You pin it, or it starts or stops running, with no new message | It stays where it is |
+| You open or reopen a conversation in this window | Among the rows open here, after the rows already in its slot |
+| You close its tab here while it's still open somewhere else, or while its agent still runs it in the background | Among the rows open somewhere else, after the rows already in its slot |
+| While it isn't open here, it opens in another window, a terminal or another program, or its agent starts running it in the background | Among the rows open somewhere else, after the rows already in its slot |
+| Another window or program closes it while it's still open here or somewhere else | It stays where it is |
+| It closes everywhere, or its agent leaves it idle after its tab closed | Among the rows not open anywhere, by its last message |
+| You pin it, or a turn starts or stops while a tab, window or terminal shows it, with no new message | It stays where it is |
 | You reload the window, or open a new one | Each slot is sorted by last message |
 
-Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear. When a conversation opens, its row moves at once to the open rows. When it closes, its row moves at once to the closed rows. The other rows stay in place.
+Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear. If a conversation changes between open here, open somewhere else and closed, its row moves at once to its new place. This can happen when you open it here or close its tab here, when it opens or closes somewhere else, or when its agent starts or stops running it in the background. The other rows stay in place.
 
 In **Archived sessions**, the most recently archived conversation comes first. When you show background runs and sub-agents, each appears indented directly below the conversation that started it.
 
