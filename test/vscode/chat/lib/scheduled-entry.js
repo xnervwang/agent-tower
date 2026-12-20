@@ -26,7 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
-const { windowFor, storeOf, kit, PANE, NOTICES, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL, NOTICES, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-entry';
 const TASK = 'Closed check';
@@ -108,8 +108,8 @@ async function run(t) {
     await k.away();
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the line over the list is cut off, overlaps or reaches past its edge`, rough);
-    await shot('scheduled-entry-01-allowed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: `The Scheduled Tasks view in the bottom panel: New Task and Pause All, then a plain box "${starts.text}" with a button "${starts.label}", then the task "${TASK}" under "ws". `
+    await shot('scheduled-entry-01-allowed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: `The bottom panel on its Scheduled tasks tab, the view across it: New Task and Pause All, then a plain box "${starts.text}" with a button "${starts.label}", then the task "${TASK}" under "ws". `
         + 'The box\'s words wrap inside it; nothing is cut off or overlaps.' });
 
     // E3b. Only While Open takes the answer back, and Run While Closed gives it again.

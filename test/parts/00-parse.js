@@ -45,8 +45,8 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq([pkg.icon, fs.existsSync(path.join(root, 'images', 'icon.png')), fs.existsSync(path.join(root, 'images', 'icon.svg'))], ['images/icon.png', true, true], 'the marketplace icon is images/icon.png, with its source beside it');
   const containers = [].concat(pkg.contributes.viewsContainers.activitybar, pkg.contributes.viewsContainers.panel);
   eq([containers.map((c) => c.icon), ['sidebar.svg', 'sessions.svg', 'supervisor.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],
-    [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg'], true],
-    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg and the Supervisor panel\'s images/supervisor.svg, all in the repository');
+    [['images/sessions.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/sidebar.svg', 'images/supervisor.svg', '$(calendar)'], true],
+    'the containers use images/sidebar.svg, the session list\'s images/sessions.svg and the Supervisor panel\'s images/supervisor.svg, all in the repository, and the Scheduled tasks tab VS Code\'s own calendar icon');
   /* VS Code puts an extension's activity bar containers in the order package.json lists them. */
   eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
@@ -55,16 +55,19 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentTowerSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
     ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations'],
     'the session list\'s container and its one view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
-  /* The Scheduled tasks view is the last of the panel's Conversations container, after Resources, shown while its
-     setting is on, as it is unless the user turns it off. Where the user drags it, VS Code keeps. */
+  /* The Scheduled tasks view has a tab of its own in the bottom panel, after the Supervisor's, titled as the view is:
+     the Conversations tab keeps its three views. A container's one view takes the container's title in the tab, and a
+     container whose views are all hidden has no tab, so with the setting off there is no Scheduled tasks tab. */
   const nls = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
-  const panelViews = pkg.contributes.views.agentTowerPanel;
+  const panels = pkg.contributes.viewsContainers.panel;
   const scheduled = pkg.contributes.configuration.properties['agentTower.chat.scheduledTasks'] || {};
-  eq([panelViews.slice(-2).map((v) => v.id), panelViews.slice(-1).map((v) => [v.type, v.name, v.when]),
+  eq([panels.map((c) => c.id), panels.slice(-1).map((c) => c.title), pkg.contributes.views.agentTowerScheduledTasks.map((v) => [v.type, v.id, v.name, v.when]),
+    pkg.contributes.views.agentTowerPanel.map((v) => v.id), Object.keys(pkg.contributes.views).filter((c) => pkg.contributes.views[c].some((v) => v.id === 'agentTower.scheduledTasks')),
     nls('package.nls.json')['agentTower.scheduledTasks.name'], nls('package.nls.zh-cn.json')['agentTower.scheduledTasks.name'], [scheduled.type, scheduled.default, scheduled.scope]],
-  [['agentTower.resources', 'agentTower.scheduledTasks'], [['webview', '%agentTower.scheduledTasks.name%', '!agentTower.alone && config.agentTower.chat.scheduledTasks']],
-    'Scheduled tasks', '定时任务', ['boolean', true, 'application']],
-  'the Conversations panel ends with Scheduled tasks, or 定时任务, after Resources, shown while agentTower.chat.scheduledTasks is on, which it is by default');
+  [['agentTowerPanel', 'agentTowerSupervisor', 'agentTowerScheduledTasks'], ['%agentTower.scheduledTasks.name%'],
+    [['webview', 'agentTower.scheduledTasks', '%agentTower.scheduledTasks.name%', '!agentTower.alone && config.agentTower.chat.scheduledTasks']],
+    ['agentTower.conversations', 'agentTower.answer', 'agentTower.resources'], ['agentTowerScheduledTasks'], 'Scheduled tasks', '定时任务', ['boolean', true, 'application']],
+  'the bottom panel has a Scheduled tasks tab, or 定时任务, holding the Scheduled tasks view alone, shown while agentTower.chat.scheduledTasks is on, which it is by default');
   /* The package carries extension.js, src/, chat/ and images/, and .vscodeignore leaves shared/ and chat/test/ out: a
      module of the extension that required a file elsewhere would load in the tests and fail once installed. */
   const walkJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []));

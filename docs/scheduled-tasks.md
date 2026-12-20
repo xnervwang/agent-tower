@@ -2,15 +2,15 @@
 
 Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
-Choose **New Task** in the **Scheduled tasks** view, in the **Conversations** tab of VS Code's bottom panel (see [Where scheduled tasks appear](#where-scheduled-tasks-appear)). Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
+Choose **New Task** in the **Scheduled tasks** tab of VS Code's bottom panel (see [Where scheduled tasks appear](#where-scheduled-tasks-appear)). Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
 
 Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed)). If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](#missed-times)).
 
 ## Where scheduled tasks appear
 
-Scheduled tasks are on by default. The **Scheduled tasks** view is in the **Conversations** tab of VS Code's bottom panel, after **Resources**. If your VS Code display language is Simplified Chinese, the view is named **定时任务**. You can drag the view elsewhere, and VS Code keeps it where you put it. The Command Palette has three commands for scheduled tasks: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**.
+Scheduled tasks are on by default. They have a tab of their own in VS Code's bottom panel, **Scheduled tasks**, named **定时任务** if your VS Code display language is Simplified Chinese. Its icon, a calendar, shows in place of the name when you set `workbench.panel.showLabels` to `false` or drag the tab to the activity bar. You can drag the view elsewhere, and VS Code keeps it where you put it. The Command Palette has three commands for scheduled tasks: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**.
 
-To turn scheduled tasks off, turn off the user setting `agentTower.chat.scheduledTasks` (default: `true`). This hides the view and all three commands, and no task runs until you turn the setting on again.
+To turn scheduled tasks off, turn off the user setting `agentTower.chat.scheduledTasks` (default: `true`). This hides the tab and all three commands, and no task runs until you turn the setting on again.
 
 Only Agent Tower's background host runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If something prevents tasks from running or keeps you from changing them, check the message at the top of the **Scheduled tasks** view.
 

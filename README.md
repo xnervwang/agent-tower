@@ -32,8 +32,8 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
-- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): in the **Conversations** tab after **Resources**, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
+- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): a tab of its own, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
 
 ### Status bar
 

@@ -28,8 +28,10 @@
  *
  * kit(w, t, prof) gives, with `w`'s call() and page:
  *   setting(key, value), exec(command, ...args)   as lib/window.js helpers()
- *   panes()            the titles of the views the Conversations container shows in the bottom panel, in order, where
- *                      the Scheduled tasks view is (package.json views.agentTowerPanel); hasPane() whether it is one
+ *   panelTabs()        the labels of the bottom panel's tabs, with the Conversations tab in front; hasTab() whether
+ *                      the Scheduled tasks tab, the container the view is alone in (CONTAINER, package.json
+ *                      views.agentTowerScheduledTasks), is one: VS Code draws no header for a container's only view
+ *   panes()            the titles of the views the Conversations container shows in the bottom panel, in order
  *   sidePanes()        the same for the Agent Tower - Conversations container in the side bar, the session list's
  *   toastsAway()       hides VS Code's notification toasts, kept in its list of notifications, for a picture of the
  *                      view: they show over the bottom right of the window, where the view is in the bottom panel
@@ -60,8 +62,8 @@ const COMMANDS = Object.freeze(['agentTower.newScheduledTask', 'agentTower.showS
 const TITLES = Object.freeze(['Agent Tower: New Scheduled Task', 'Agent Tower: Show Scheduled Tasks', 'Agent Tower: Pause All Scheduled Tasks']);
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const PANEL = '#workbench\\.parts\\.panel';
-/* The Scheduled tasks view's pane in the bottom panel, its header with it, for a picture of the view alone. */
-const PANE = `${PANEL} .pane:has(> .pane-header[aria-label^="Scheduled tasks"])`;
+/* The container of the bottom panel's Scheduled tasks tab, which holds the view alone. */
+const CONTAINER = 'agentTowerScheduledTasks';
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOTICES = '.notifications-toasts';
 /* The view's page and the form's, told apart from the chat pages and the session list by what only they have. */
@@ -238,7 +240,14 @@ function kit(w, t, prof) {
   };
   k.panes = () => headers('agentTowerPanel', PANEL);
   k.sidePanes = () => headers('agentTowerSessions', SIDEBAR);
-  k.hasPane = async () => (await k.panes()).some((x) => /^scheduled tasks$/i.test(x));
+  /* As test/vscode/ui.js reads them: a tab's label, or its aria-label, which can add a key or a badge after it. */
+  k.panelTabs = async () => {
+    await exec('workbench.view.extension.agentTowerPanel');
+    await sleep(400);
+    return page.evaluate(() => [...document.querySelectorAll('.part.panel .composite-bar .action-label')]
+      .map((a) => (a.getAttribute('aria-label') || a.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean)).catch(() => []);
+  };
+  k.hasTab = async () => (await k.panelTabs()).some((x) => /^scheduled tasks\b/i.test(x));
   k.toastsAway = async () => { await exec('notifications.hideToasts').catch(() => {}); await sleep(300); };
 
   /* The command palette's rows for `words`, then closed. */
@@ -422,4 +431,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, PANE, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, CONTAINER, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };

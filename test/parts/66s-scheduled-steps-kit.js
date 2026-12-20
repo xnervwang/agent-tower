@@ -11,10 +11,10 @@
  * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
  *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
  *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's page src/page/
- *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out; and
+ *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette, panes and the panel's tabs) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
- * - the steps look for the view in the bottom panel's container package.json puts it in, and take its pictures there,
- *   none of the side bar, each with VS Code's notification toasts hidden first (toastsAway());
+ * - the steps look for the view in the bottom panel's tab package.json puts it in alone, by the tab's title, and take its
+ *   pictures there, none of the side bar, each with VS Code's notification toasts hidden first (toastsAway());
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise, or leaves it out of the settings when the step
  *   gives it as undefined, as scheduled-view does to read the default before it first turns the setting off;
@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const selectors = new Set([...sources.flatMap((s) => [...s.matchAll(CALL)].map((m) => m[2])), K.VIEW_PAGE,
       ...Object.values(K.VIEW_LOOK).flat(), ...Object.values(K.FORM_LOOK).flat()]);
     /* VS Code's own parts, which neither view.js nor form.js draws. */
-    const WORKBENCH = /monaco|notification|quick-input|pane-header|workbench|dialog|label-name|^\.title$|\$\{s\}/;
+    const WORKBENCH = /monaco|notification|quick-input|pane-header|composite-bar|workbench|dialog|label-name|^\.title$|\$\{s\}/;
     const missing = [];
     for (const sel of selectors) {
       if (WORKBENCH.test(sel)) continue;
@@ -133,25 +133,34 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── Where the steps find the view ── */
   {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const kitText = fs.readFileSync(path.join(LIB, 'scheduled-kit.js'), 'utf8');
+    const nls = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.json'), 'utf8'));
     const container = Object.keys(pkg.contributes.views).find((c) => pkg.contributes.views[c].some((v) => v.id === K.VIEW));
-    eq([container, (pkg.contributes.viewsContainers.panel || []).some((c) => c.id === container),
-      new RegExp(`k\\.panes = \\(\\) => headers\\('${container}', PANEL\\)`).test(kitText), K.PANEL, K.PANE.startsWith(`${K.PANEL} `)],
-    ['agentTowerPanel', true, true, '#workbench\\.parts\\.panel', true],
-    'the steps look for the Scheduled tasks view in the container package.json puts it in, which is in the bottom panel, and take pictures of it there');
+    const box = (pkg.contributes.viewsContainers.panel || []).find((c) => c.id === container) || {};
+    const title = /^%(.+)%$/.test(box.title || '') ? nls[box.title.slice(1, -1)] : box.title;
+    eq([container, K.CONTAINER, pkg.contributes.views[container].map((v) => v.id), title, K.PANEL],
+      ['agentTowerScheduledTasks', 'agentTowerScheduledTasks', [K.VIEW], 'Scheduled tasks', '#workbench\\.parts\\.panel'],
+    'the steps look for the Scheduled tasks view in the bottom panel\'s container package.json puts it in alone, and take pictures of it there');
+    /* hasTab() goes by the tab's label, the container's title, as the panel's tabs show it; a tab's aria-label can add a
+       key or a badge after it. */
+    const tabsOf = (labels) => { const said = []; return { said, w: { call: async (body) => { said.push(body); return true; }, page: { evaluate: async () => labels } } }; };
+    const ctx = { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true };
+    const withIt = tabsOf(['Problems', 'Conversations', 'Supervisor', `${title} (1)`]);
+    const without = tabsOf(['Problems', 'Conversations', 'Supervisor']);
+    eq([await K.kit(withIt.w, ctx, {}).hasTab(), await K.kit(without.w, ctx, {}).hasTab(), /executeCommand\("workbench\.view\.extension\.agentTowerPanel"/.test(withIt.said[0] || '')],
+      [true, false, true], 'hasTab() finds the Scheduled tasks tab by its title among the bottom panel\'s tabs, which it shows first');
     const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js');
     const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
-    eq([parts.length >= 10, parts.filter(([, p]) => !['PANE', 'PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
-      'and every picture a step takes is of the bottom panel, the view in it, the editor area or the notifications, none of the side bar');
-    /* VS Code's notification toasts show over the bottom right of the window, where the view is in the bottom panel:
-       every picture of the view or the panel hides them first, as toastsAway() does, which keeps them in the list. */
+    eq([parts.length >= 10, parts.filter(([, p]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
+      'and every picture a step takes is of the bottom panel, the editor area or the notifications, none of the side bar');
+    /* VS Code's notification toasts show over the bottom right of the window, over the bottom panel: every picture of
+       the panel hides them first, as toastsAway() does, which keeps them in the list. */
     const unshaded = steps.flatMap((n) => {
       const text = fs.readFileSync(path.join(LIB, n), 'utf8');
-      return [...text.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (PANE|PANEL)\b/g)]
+      return [...text.matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (PANEL)\b/g)]
         .filter((m) => !/await k\.toastsAway\(\);/.test(text.slice(Math.max(0, text.lastIndexOf('\n', text.lastIndexOf('await shot(', m.index) - 1) - 400), m.index)))
         .map((m) => m[1]);
     });
-    eq(unshaded, [], 'and each picture of the view or the panel is taken with the notification toasts hidden first');
+    eq(unshaded, [], 'and each picture of the panel is taken with the notification toasts hidden first');
     const said = [];
     const kt = K.kit({ page: {}, call: async (body) => { said.push(body); return true; } }, { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true }, {});
     await kt.toastsAway();

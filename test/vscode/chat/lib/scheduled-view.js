@@ -5,16 +5,17 @@
 'use strict';
 /*
  * Step scheduled-view of test/vscode/chat/run.js: agentTower.chat.scheduledTasks, on by default, shows and hides the
- * Scheduled tasks view, in the Conversations container of the bottom panel after Resources, and its three commands, in a
- * window of its own (lib/scheduled-kit.js) whose user settings never set it.
+ * bottom panel's Scheduled tasks tab, where the Scheduled tasks view is alone, and its three commands, in a window of its
+ * own (lib/scheduled-kit.js) whose user settings never set it.
  *
- * - Not set: the Conversations container in the bottom panel ends with the Scheduled tasks view, after Resources; the
- *   Agent Tower - Conversations container in the side bar has the session list alone; the command palette lists New
+ * - Not set: the bottom panel has a Scheduled tasks tab, after the Conversations tab, which keeps its three views
+ *   (Conversations, Answer, Resources); the Agent Tower - Conversations container in the side bar has the session list
+ *   alone; the command palette lists New
  *   Scheduled Task, Show Scheduled Tasks and Pause All Scheduled Tasks; and the window writes schedules/enabled.json with
  *   enabled and runInBackground true.
- * - Off: the view goes, the palette lists none of the three, enabled.json says enabled false, and Show Scheduled Tasks
+ * - Off: the tab goes, the palette lists none of the three, enabled.json says enabled false, and Show Scheduled Tasks
  *   run through the API says the tasks are off.
- * - On: the view and the three commands come back, and enabled.json says enabled true.
+ * - On: the tab and the three commands come back, and enabled.json says enabled true.
  * - No host: the window starts with a file where the folder of the host's copies goes (scheduled-kit.js blockHost), so
  *   that each start of a host fails and none runs; the user did not stop the background conversations. This stands for
  *   a host that went away without that stop (one that crashed, or was ended from outside), which a window with a
@@ -24,9 +25,9 @@
  *   running, with Try Again, and Pause All greyed out.
  * - The file goes. Once a conversation has started the host, Try Again reads the list, and the view says it has no task
  *   yet, New Task to make one and Pause All greyed out. Nothing in it is cut off or overlaps.
- * - Off again: the view and the commands go, and enabled.json says enabled false.
+ * - Off again: the tab and the commands go, and enabled.json says enabled false.
  *
- * Its two pictures take the whole bottom panel, to show where the view is.
+ * Its two pictures take the whole bottom panel, its tabs over the view, to show where the view is.
  */
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +38,7 @@ const SETTING = 'agentTower.chat.scheduledTasks';
 const OFF_WORDS = 'Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.';
 const GONE_WORDS = 'The background host is not running, so no task runs and the list cannot be read.';
 const scheduled = (x) => /^scheduled tasks$/i.test(x);
+const tabbed = (x) => /^scheduled tasks\b/i.test(x);
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
 async function run(t) {
@@ -57,10 +59,13 @@ async function run(t) {
     let own = null;
     try { own = JSON.parse(fs.readFileSync(path.join(prof.user, 'User', 'settings.json'), 'utf8')); } catch (_) { /* not written */ }
     check(!!own && !(SETTING in own), `${NAME}: the window's user settings do not set ${SETTING}`, own && Object.keys(own));
-    const panes = (await until(async () => { const p = await k.panes(); return p.some(scheduled) ? p : null; }, 15000)) || await k.panes();
-    const at = panes.findIndex(scheduled);
-    check(at > 0 && at === panes.length - 1 && /^resources$/i.test(panes[at - 1]),
-      `${NAME}: with ${SETTING} not set, the Conversations container in the bottom panel ends with the Scheduled tasks view, after Resources`, panes);
+    const tabs = (await until(async () => { const p = await k.panelTabs(); return p.some(tabbed) ? p : null; }, 15000)) || await k.panelTabs();
+    const talks = tabs.findIndex((x) => /^conversations\b/i.test(x));
+    check(talks >= 0 && tabs.findIndex(tabbed) > talks,
+      `${NAME}: with ${SETTING} not set, the bottom panel has a Scheduled tasks tab of its own, after the Conversations tab`, tabs);
+    const panes = await k.panes();
+    check(panes.map((x) => x.toLowerCase()).join() === 'conversations,answer,resources',
+      `${NAME}: and the Conversations tab keeps its three views, Conversations, Answer and Resources`, panes);
     const side = await k.sidePanes();
     check(!side.some(scheduled), `${NAME}: and the Agent Tower - Conversations container in the side bar has no Scheduled tasks view`, side);
     const setRows = await k.palette('Scheduled Task');
@@ -71,8 +76,8 @@ async function run(t) {
 
     // V1. Off.
     await k.setting(SETTING, false);
-    const hidden = await until(async () => (!(await k.hasPane()) ? true : null), 15000);
-    check(!!hidden, `${NAME}: turned off, the Scheduled tasks view goes from the bottom panel`, await k.panes());
+    const hidden = await until(async () => (!(await k.hasTab()) ? true : null), 15000);
+    check(!!hidden, `${NAME}: turned off, the Scheduled tasks tab goes from the bottom panel`, await k.panelTabs());
     const offRows = await k.palette('Scheduled Task');
     check(!!offRows && k.listed(offRows).length === 0, `${NAME}: and the command palette lists none of its three commands`, offRows);
     const offFile = await until(() => { const e = store.enabled(); return e && e.enabled === false ? e : null; }, 10000);
@@ -87,8 +92,8 @@ async function run(t) {
 
     // V2. On.
     await k.setting(SETTING, true);
-    const shown = await until(async () => ((await k.hasPane()) ? true : null), 15000);
-    check(!!shown, `${NAME}: turned on, the Conversations container shows the Scheduled tasks view again`, await k.panes());
+    const shown = await until(async () => ((await k.hasTab()) ? true : null), 15000);
+    check(!!shown, `${NAME}: turned on, the bottom panel has the Scheduled tasks tab again`, await k.panelTabs());
     const onRows = await k.palette('Scheduled Task');
     check(!!onRows && k.listed(onRows).length === 3, `${NAME}: and the command palette lists the three commands again`, onRows);
     const written = await until(() => { const e = store.enabled(); return e && e.enabled === true ? e : null; }, 10000);
@@ -108,7 +113,7 @@ async function run(t) {
     await k.away();
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Conversations tab: the Conversations, Answer and Resources views, and last a Scheduled Tasks view with New Task '
+      expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
         + '(filled) and a greyed Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
@@ -133,15 +138,15 @@ async function run(t) {
     const rough = await k.look(g);
     check(rough.length === 0, `${NAME}: nothing of the empty view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Conversations tab: the Conversations, Answer and Resources views, and last a Scheduled Tasks view with New Task '
+      expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
         + '(filled), a greyed Pause All and "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
         + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
     await c.close();
 
     // V5. Off again.
     await k.setting(SETTING, false);
-    const off = await until(async () => (!(await k.hasPane()) ? true : null), 15000);
-    check(!!off, `${NAME}: turned off again, the Scheduled tasks view goes`, await k.panes());
+    const off = await until(async () => (!(await k.hasTab()) ? true : null), 15000);
+    check(!!off, `${NAME}: turned off again, the Scheduled tasks tab goes`, await k.panelTabs());
     const againRows = await k.palette('Scheduled Task');
     check(!!againRows && k.listed(againRows).length === 0, `${NAME}: and the command palette lists none of its commands`, againRows);
     const offAgain = await until(() => { const e = store.enabled(); return e && e.enabled === false ? e : null; }, 10000);

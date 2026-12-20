@@ -19,7 +19,7 @@
  * - Pause All Scheduled Tasks pauses every active task and says how many.
  * - Delete asks first, in a modal dialog, and then takes the task out of the list and the host's files.
  */
-const { windowFor, storeOf, kit, PANE } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL } = require('./scheduled-kit');
 
 const NAME = 'scheduled-run';
 const TASK = 'Run check';
@@ -76,8 +76,8 @@ async function run(t) {
     await k.away();
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the row and its runs is cut off, overlaps or reaches past its edge`, rough);
-    await shot('scheduled-run-00-done', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: 'The Scheduled Tasks view in the bottom panel: under "ws" (this window) the task "Run check" with its arrow open, its conversation and next run, "Done" in green '
+    await shot('scheduled-run-00-done', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the task "Run check" with its arrow open, its conversation and next run, "Done" in green '
         + 'and "just now"; under it, behind a thin line on the left, one run: its time, "Done" in green and "The build is green." on the line below. Nothing cut off or overlapping.' });
     const page = await c.again(15000);
     const lines = await until(async () => {

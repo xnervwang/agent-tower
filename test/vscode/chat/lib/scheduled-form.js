@@ -20,7 +20,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { windowFor, storeOf, kit, PANE, EDITOR, FORM_LOOK, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-form';
 const ZONE = 'Asia/Tokyo';
@@ -118,8 +118,8 @@ async function run(t) {
     await k.away();
     const viewRough = await k.look(v);
     check(viewRough.length === 0, `${NAME}: nothing of the list is cut off, overlaps or reaches past its edge`, viewRough);
-    await shot('scheduled-form-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
-      expect: 'The Scheduled Tasks view in the bottom panel: New Task and Pause All on top, then the group "ws" marked "this window" with the count 1 and the task "Weekday check" '
+    await shot('scheduled-form-01-list', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task and Pause All on top, then the group "ws" marked "this window" with the count 1 and the task "Weekday check" '
         + '(bold), under it its conversation as a link · the next run "<weekday>, <month> <day>, 09:03 GMT+9", under that "Not run yet"; then the group "aaa-other" with '
         + '"Other check", "Elsewhere" and "Paused" in yellow. Each row\'s lines indented under its name; nothing cut off or overlapping.' });
     await c.close();

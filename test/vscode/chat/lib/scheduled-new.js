@@ -19,7 +19,7 @@
  * - Delete says that the conversations the task started are archived; confirmed, the task goes, and the conversation
  *   it started moves to Archived in the session list.
  */
-const { windowFor, storeOf, kit, PANE, EDITOR, FORM_LOOK } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANEL, EDITOR, FORM_LOOK } = require('./scheduled-kit');
 const sessionList = require('./session-list');
 
 const NAME = 'scheduled-new';
@@ -103,8 +103,8 @@ async function run(t) {
     check(!!link, `${NAME}: under the task's arrow the run has Open Conversation`, await k.read(v));
     await k.toastsAway();
     await k.away();
-    await shot('scheduled-new-01-run', { on: w.page, features: ['scheduled-tasks', 'scheduled-new-conversations'], part: PANE,
-      expect: 'The Scheduled Tasks view in the bottom panel: under "ws" (this window) the task "Fresh triage", its target "New conversation in ws — OpenCode", "Done" in green; its arrow '
+    await shot('scheduled-new-01-run', { on: w.page, features: ['scheduled-tasks', 'scheduled-new-conversations'], part: PANEL,
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the task "Fresh triage", its target "New conversation in ws — OpenCode", "Done" in green; its arrow '
         + 'open, one run with its time, "Done", an "Open Conversation" link and "A fresh look: all green." below. Nothing cut off or overlapping.' });
     if (link) await v.click(`a.open-run[data-run="${ran.runId}"]`).catch(() => v.evaluate((runId) => { const a = document.querySelector(`a.open-run[data-run="${runId}"]`); if (a) a.click(); }, ran.runId));
     const opened = await until(async () => { const now = await k.tabs(); return now.length === tabsAfter.length + 1 ? now : null; }, 20000);
