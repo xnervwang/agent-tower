@@ -10,8 +10,8 @@
  *
  * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
  *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
- *   chat page's folded line are chat/media/line-msg.js's; VS Code's own (its notifications, dialogs, palette and panes)
- *   are left out;
+ *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's notes src/page/
+ *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out;
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise;
  * - what storeOf().put() writes is what the conversation host's store (src/schedules/store.js) reads, with the host's
@@ -21,6 +21,9 @@
  * - quit() ends a window's VS Code through its Quit command and then closes the DevTools connection alone, never the
  *   window's close(), which on Windows ends VS Code's whole process tree and the conversation host with it; and
  *   scheduled-summary, whose host is to run a task with no window open, leaves its first window that way;
+ * - blockHost() makes the copy that a window's start of a host makes first fail, until release(), which leaves alone a
+ *   folder that is there by then; and scheduled-view uses it before its window starts, reads the view with no host,
+ *   and takes it away before a conversation starts one, never only noting that it could not see that state;
  * - run.js gives the steps ownWindow(), which keeps each such window's conversation host to its own home.
  */
 const fs = require('fs');
@@ -70,6 +73,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
+    /* The session list's page, whose notes scheduled-view reads: its classes are written as el('div', 'sl-a sl-b'). */
+    const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
 
     const sources = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n)).map((n) => fs.readFileSync(path.join(LIB, n), 'utf8'));
     const CALL = /\b(?:querySelector(?:All)?|locator|\$|fill|click|selectOption|setChecked|waitForSelector)\(\s*(['`])((?:(?!\1)[^\n])+)\1/g;
@@ -83,14 +89,14 @@ module.exports = async ({ eq, tmp, root }) => {
       const bare = sel.replace(/\$\{[^}]*\}/g, '');
       for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
         const c = m[1];
-        if (c.startsWith('line-') ? !lineMsg.includes(`'${c}`) && !lineMsg.includes(` ${c}`) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+        if (c.startsWith('line-') ? !drawn(lineMsg, c) : c.startsWith('sl-') ? !drawn(slPage, c) : !classes.has(c)) missing.push(`${sel}: .${c}`);
       }
       for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
       for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
         if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s and the folded line is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the folded line and the session list\'s notes is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
   }
 
@@ -188,6 +194,32 @@ module.exports = async ({ eq, tmp, root }) => {
     const first = summary.slice(summary.indexOf('// S1.'), summary.indexOf('// S2.'));
     eq([first.length > 0, /\bquit\(w, until\)/.test(first), /\bw\.close\(\)/.test(first)], [true, true, false],
       'scheduled-summary leaves its first window with quit(), so that the host goes on with no window open on Windows too');
+  }
+
+  /* ── blockHost ── */
+  {
+    const base = path.join(tmp('kit-block'), '.agent-tower');
+    const { dirs } = require(path.join(root, 'src', 'agent-host', 'dirs.js'));
+    const { install } = require(path.join(root, 'src', 'agent-host', 'install.js'));
+    const hostDir = dirs(base).host;
+    const b = K.blockHost(base);
+    let refused = '';
+    try { install({ hostDir, version: '0.0.0' }); } catch (e) { refused = String((e && e.code) || e); }
+    eq([b.ok, b.at, fs.statSync(hostDir).isFile(), refused !== ''], [true, hostDir, true, true],
+      'blockHost() puts a file where the folder of the host\'s copies goes, and the copy that a window\'s start of a host makes first fails there');
+    eq([b.release(), fs.existsSync(hostDir)], [true, false], 'release() takes the file away');
+    const copy = install({ hostDir, version: '0.0.0' });
+    eq(fs.existsSync(copy.main), true, 'after which the copy is made, and a host can start from it');
+    eq([b.release(), fs.statSync(hostDir).isDirectory()], [false, true], 'and a later release() leaves the folder there alone');
+    const again = K.blockHost(base);
+    eq([again.ok, again.why !== '', again.release(), fs.statSync(hostDir).isDirectory()], [false, true, false, true],
+      'blockHost() where the folder is already says so, and its release() leaves the folder');
+    const view = fs.readFileSync(path.join(LIB, 'scheduled-view.js'), 'utf8');
+    const at = (s) => view.indexOf(s);
+    eq([at('blockHost(prof.base)') > 0 && at('blockHost(prof.base)') < at('prof.start()'),
+      at('prof.start()') < at("shot('scheduled-view-00-no-host'") && at("shot('scheduled-view-00-no-host'") < at('blocked.release()'),
+      at('blocked.release()') < at('k.conversation()'), /not checked|console\.log\(/.test(view)], [true, true, true, false],
+    'scheduled-view keeps any host from starting before its window starts, reads the view with no host, takes the file away before a conversation starts one, and never only notes that it could not see the view with no host');
   }
 
   /* ── ownWindow in run.js ── */
