@@ -247,4 +247,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: ownTabsClosed(run), handle, judge, judgeSlowCall, SCRIPT };
+module.exports = { run: ownTabsClosed(run), handle, judge, judgeSlowCall, SCRIPT, startReading, stopReading };

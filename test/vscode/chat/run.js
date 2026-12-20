@@ -5431,6 +5431,10 @@ async function main() {
        second, and what was held shows whole as the turn ends; as it arrives each piece shows as it comes
        (lib/reply-streaming.js). */
     if (!real && step('reply-streaming')) await require('./lib/reply-streaming').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The item at the right of the status bar for agentTower.chat.replyStreaming: it says how replies are drawn, a click
+       lists the three ways with the one in effect marked, the one clicked goes to the user settings, and a reply
+       streaming on an OpenCode page is drawn that way from its next piece on (lib/status-streaming.js). */
+    if (!real && step('status-streaming')) await require('./lib/status-streaming').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
        held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */

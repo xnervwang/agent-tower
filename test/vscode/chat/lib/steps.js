@@ -390,6 +390,7 @@ const NEEDS = {
   'claude-reply-room': [],
   'reply-row-marks': [],
   'reply-streaming': [],
+  'status-streaming': [],
   'claude-card-folder-names': [],
   'claude-shell-box': [],
   'claude-cut-colors': [],
