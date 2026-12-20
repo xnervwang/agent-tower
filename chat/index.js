@@ -128,7 +128,8 @@ const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
 const editorAttachments = require('./src/host/editor-attachments');
 const chatFonts = require('./src/ui/chat-fonts');
-const { INSTRUCTIONS, DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
+const { DOCS_URL, instructionsFile, openInstructions: openInstructionsFile } = require('./src/host/page-entries');
+const agentWords = require('./src/host/agent-words');
 const { copyPick, copiedLine, exportPath } = require('./src/host/transcript');
 /* The chat page's pure part, for /export's Markdown (P.conversationMarkdown). */
 const PAGE = require('./media/chat.js');
@@ -197,8 +198,6 @@ const { writeAtomic } = require('../src/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
-/* Agent names by engine id (src/engines/registry.js). */
-const AGENTS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.label])));
 /* What an OpenCode or Codex page's Open in Terminal row says as the pointer rests on it: what it opens, and that it is
    not this conversation. A Codex page calls its conversation a chat, as Codex's does. */
 const TERMINAL_HOVER = Object.freeze({
@@ -1167,7 +1166,7 @@ function start(context, log, gate, channel, core) {
        replaced only once that is confirmed. */
     const exportConversation = async (file) => {
       const title = String(chat.state.title || '').trim() || 'Conversation';
-      const md = `# ${title}\n\n${PAGE.conversationMarkdown(chat.state.items, engineRegistry.labelOf(conv.engine) || 'Agent')}\n`;
+      const md = `# ${title}\n\n${PAGE.conversationMarkdown(chat.state.items, agentWords.exportAgent(conv.engine))}\n`;
       let target = exportPath(file, instructionsFolder());
       if (target && fs.existsSync(target)) {
         const ok = await vscode.window.showWarningMessage(`${path.basename(target)} already exists. Replace it?`, { modal: true }, 'Replace');
@@ -1291,7 +1290,7 @@ function start(context, log, gate, channel, core) {
            words (the sidebar's one that waits for its first message names the conversation that message starts,
            nameStandby), save on a sub-agent's page, whose header has no Rename either (media/codex-chrome.js). */
         const child = codex && typeof conv.parent === 'function' && !!conv.parent();
-        const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] ? `${AGENTS[engine]} ` : ''}conversation`, icon: 'add' },
+        const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : agentWords.newConversation(engine), icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (!child && canRenameHere(entry.id)) list.push({ name: 'rename', description: codex ? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' });
         /* As the Claude Code panel words its /fork; the words typed after it wait in the copy's box. Not on a Codex page that
@@ -1316,7 +1315,7 @@ function start(context, log, gate, channel, core) {
         /* As Claude Code's panel opens its instructions, its settings and its help (src/host/page-entries.js); a Claude
            Code conversation's /instructions, /hooks, /permissions and /memory open its dialogs (src/host/claude-extras.js). */
         if (instructionsFile(engine, instructionsFolder()) && !(clExtras && clExtras.runs('instructions')) && !(ocStore && ocStore.runs('instructions'))) {
-          list.push({ name: 'instructions', description: `Open this folder's ${INSTRUCTIONS[engine] || 'instructions file'}, made empty if there is none`, icon: 'book' });
+          list.push({ name: 'instructions', description: `Open this folder's ${agentWords.instructionsName(engine)}, made empty if there is none`, icon: 'book' });
         }
         if (clExtras) list.push(...clExtras.pageCommands());
         if (ocStore) list.push(...ocStore.pageCommands());
@@ -2136,9 +2135,9 @@ function start(context, log, gate, channel, core) {
   }
 
   /* The name of a conversation's agent, for the words the page and the commands show; 'This agent' for one whose
-     engine the router does not know. */
+     engine the router does not know (src/host/agent-words.js). */
   function engineLabel(id) {
-    return engineRegistry.labelOf(backend.engineOf(id)) || 'This agent';
+    return agentWords.agentOrThis(backend.engineOf(id));
   }
 
   /* The information box's rows (src/host/info-rows.js): its five, and for OpenCode the version running. */
@@ -2671,7 +2670,7 @@ function start(context, log, gate, channel, core) {
     /* `where` 'none' opens it nowhere, for the caller to show: the sidebar's empty view (sidebarStandby), which says
        nothing in the status bar. */
     if (where !== 'none' && typeof vscode.window.withProgress === 'function' && vscode.ProgressLocation) {
-      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Starting a new ${AGENTS[engine] ? `${AGENTS[engine]} ` : ''}conversation` },
+      Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: agentWords.startingConversation(engine) },
         () => making.catch(() => null))).catch(() => {});
     }
     try { s = await making; } catch (e) {
@@ -2719,7 +2718,7 @@ function start(context, log, gate, channel, core) {
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
-      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: engineRegistry.labelOf(r.engine), at: r.lastActiveAt || 0,
+      .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: agentWords.agentName(r.engine), at: r.lastActiveAt || 0,
         ...(marks.withoutMarks(r.title || '') ? {} : { untitled: true, engine: r.engine }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
         ...(r.status === 'waiting' ? { waiting: true } : {}) }));
   }
