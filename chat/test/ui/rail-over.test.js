@@ -12,7 +12,9 @@
  * the rail is given a whole screen pixel at or above the request. A Codex page's timeline (media/codex-timeline.js) and
  * a Claude Code or OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. A
  * Codex page's Approve for me suggestion, shown in place of the message box, counts as a request there: where the rail
- * reaches past the bottom bar's fading strip, the bar and the rail get the rail-by class and the rail is hidden. The
+ * reaches past the bottom bar's fading strip, the bar and the rail get the rail-by class and the rail is hidden. With no
+ * request at all, a rail that reaches that far, in a window too short for it, would stand over the message box and its
+ * buttons: it gets the rail-by class too, measured as the page draws a view and as the sizes change. The
  * window step rail-clear reads the rail beside the requests of a Claude Code and an OpenCode page; cx-railcard a Codex
  * page's; cx-wakeup-suggestion the rail beside the suggestion.
  */
@@ -46,7 +48,9 @@ const rect = (top, height) => ({ top, height, bottom: top + height });
 function stage(top, height, figure, { mid = 60, railH = RAIL_H, scale, hidden = false } = {}) {
   const at = { top, height, hidden };
   const scrolls = [];
-  const ids = { log: { id: 'log', addEventListener: (type, f) => { if (type === 'scroll') scrolls.push(f); } }, dock: { id: 'dock' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
+  /* The bar at the window's foot, far under the rail. */
+  const ids = { log: { id: 'log', addEventListener: (type, f) => { if (type === 'scroll') scrolls.push(f); } }, dock: { id: 'dock' },
+    bottom: { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(800, 60) }, status: { id: 'status' } };
   ids.middle = { id: 'middle', getBoundingClientRect: () => rect(mid, 800) };
   ids.rail = { id: 'rail', hidden: false, offsetHeight: Math.round(railH), style: styleOf(), classList: classes(), getBoundingClientRect: () => rect(300, railH) };
   const stageEl = { classList: classes(['cc-perch-stage']), getClientRects: () => (figure ? [1] : []), getBoundingClientRect: () => rect(at.top - figure, figure) };
@@ -295,7 +299,7 @@ test("a Codex page's Approve for me suggestion, shown in place of the message bo
     card.parentElement = null;
     ro.request(entry);
     assert.equal(ids.bottom.classList.contains('rail-by'), false, 'once the card goes');
-    assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail comes back');
+    assert.equal(ids.rail.classList.contains('rail-by'), true, 'the rail stays hidden: with no request it still reaches past the bar, over the message box');
     assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '');
     card.isConnected = true;
     card.parentElement = dock;
@@ -303,7 +307,46 @@ test("a Codex page's Approve for me suggestion, shown in place of the message bo
     ro.request(entry);
     assert.equal(ids.bottom.classList.contains('rail-by'), false, 'with room for the rail over the bar');
     assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail shows over the card');
+    card.isConnected = false;
+    card.parentElement = null;
+    ro.request(entry);
+    assert.equal(ids.rail.classList.contains('rail-by'), false, 'and with the card gone, the rail has room over the bar');
   } finally {
     done();
+  }
+});
+
+test('with no open request a rail that would reach the message box, in a window too short for it, is hidden, measured as the page draws a view and as sizes change', () => {
+  for (const [what, railZ, fade] of [['the rail over the bar, as on a Claude Code or OpenCode page', '21', 24], ['the bar over the rail, as on a Codex page', '6', 0]]) {
+    const ids = { log: { id: 'log', children: [], addEventListener() {} }, dock: { id: 'dock', children: [] }, status: { id: 'status' } };
+    let barTop = 200;
+    ids.bottom = { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(barTop, 860 - barTop) };
+    ids.middle = { id: 'middle', getBoundingClientRect: () => rect(60, 800) };
+    /* The rail as the page places it with no room under the log's top: from 64 down to 230. */
+    ids.rail = { id: 'rail', hidden: false, offsetHeight: RAIL_H, style: styleOf(), classList: classes(), getBoundingClientRect: () => rect(64, RAIL_H) };
+    global.document = { getElementById: (id) => ids[id] || null, querySelectorAll: () => [] };
+    global.getComputedStyle = (e) => ({ paddingTop: '24px', zIndex: e === ids.rail ? railZ : '20' });
+    const sizes = [];
+    global.ResizeObserver = class { constructor(cb) { sizes.push(cb); } observe() {} unobserve() {} };
+    delete global.requestAnimationFrame;
+    try {
+      const ro = RailOver.create();
+      ro.measure();
+      assert.equal(ids.rail.classList.contains('rail-by'), true, `${what}: the rail ends at 230, past the bar's top at 200 and ${fade}px of its strip less 4px`);
+      assert.equal(ids.bottom.classList.contains('rail-by'), false, `${what}: the bar, which holds no request, is not marked`);
+      assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '', `${what}: no request to stand over`);
+      assert.ok(sizes.length > 0, `${what}: the sizes are watched with no request`);
+      barTop = 400;
+      for (const cb of sizes) cb([]);
+      assert.equal(ids.rail.classList.contains('rail-by'), false, `${what}: the window grown, the rail shows again`);
+      barTop = 230 - fade + 4;
+      for (const cb of sizes) cb([]);
+      assert.equal(ids.rail.classList.contains('rail-by'), false, `${what}: still shown where it ends 4px short of the ${fade ? "strip's foot" : "bar's top"}`);
+      barTop -= 1;
+      for (const cb of sizes) cb([]);
+      assert.equal(ids.rail.classList.contains('rail-by'), true, `${what}: hidden a pixel past that`);
+    } finally {
+      done();
+    }
   }
 });
