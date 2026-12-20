@@ -58,6 +58,14 @@ function logosNow(had, logos) {
   return had && had.sig === sig ? had : { sig, version: (had ? had.version : 0) + 1 };
 }
 
+/* What the New bar's agent button and its menu draw for a source with row icons `set` (rowIcons): { icon, missing }, the
+   grey icon of an agent whose program is not installed while the source gives it (`missing`, docs/protocol.md), else
+   the framed icon of a conversation not started (`closed`), with no dot; null when it gives neither. */
+function newBarIcon(set) {
+  if (set && set.missing) return { icon: set.missing, missing: true };
+  return set && set.closed ? { icon: set.closed, missing: false } : null;
+}
+
 /*
  * The filter menu, as Claude Code's Sessions view has it: Active, then Status, then Tabs, any of them chosen at once,
  * and this list's Pinned after them. A conversation has one status: Needs input while it waits on the user (a red dot
@@ -200,7 +208,7 @@ function dimShare(fg, bg, least) {
      each state (rowIcons): the icon its conversation's tab has in that state if it is started, and the framed one of a
      conversation not started otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
      that state, when the source gives those, and then the answer is 'steward'. False when there is none, and the row
-     draws the logo and its own dot. The New bar's agent button and its menu draw the framed one with no dot. */
+     draws the logo and its own dot. The New bar's agent button and its menu draw newLogo()'s. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
   const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
   const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
@@ -217,6 +225,17 @@ function dimShare(fg, bg, least) {
     return own ? 'steward' : true;
   };
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
+  /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
+  const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
+  /* The New bar's agent button's and its menu's icon of a source (newBarIcon), or its logo when its source gives no
+     row icons. */
+  const newLogo = (img, sourceId) => {
+    const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]);
+    const src = n ? (light() ? n.icon.light : n.icon.dark) || '' : '';
+    if (!src) { setLogo(img, sourceId); return; }
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.alt = n.missing ? `${labelOf(sourceId)} (not installed)` : labelOf(sourceId);
+  };
 
   /* ── the parts above the sections ── */
   const top = el('div', 'sl-top');
@@ -224,8 +243,8 @@ function dimShare(fg, bg, least) {
   const newRow = el('div', 'sl-new-row');
   const newBar = el('div', 'sl-new');
   const newAgent = button('sl-new-agent', 'Choose the agent of a new conversation');
-  const newLogo = el('img', 'sl-logo-img');
-  newAgent.append(newLogo, icon('caret'));
+  const newAgentLogo = el('img', 'sl-logo-img');
+  newAgent.append(newAgentLogo, icon('caret'));
   newAgent.dataset.tool = 'agent';
   const newTab = button('sl-new-half', 'Start a conversation in a new editor tab', icon('plus'), el('span', '', 'New in tab'), icon('tab', 'sl-icon sl-place'));
   newTab.dataset.where = 'tab';
@@ -524,8 +543,9 @@ function dimShare(fg, bg, least) {
     const cur = srcs.find((s) => s.id === model.newSource) || srcs[0];
     newRow.classList.toggle('sl-hidden', !cur || !!model.restricted);
     if (cur) {
-      if (!rowLogo(newLogo, cur.id, '')) setLogo(newLogo, cur.id);
-      nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
+      newLogo(newAgentLogo, cur.id);
+      nameButton(newAgent, notInstalled(cur.id) ? `New conversations start in ${cur.label}, which is not installed. Click to choose another agent`
+        : `New conversations start in ${cur.label}. Click to choose another agent`);
       takeTemp(model);
       newTemp.disabled = !cur.temporary;
       if (newTemp.disabled) setTempOn(false);
@@ -799,7 +819,7 @@ function dimShare(fg, bg, least) {
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
-    if (it.logo) { const img = el('img', 'sl-logo-img'); if (!(it.tabIcon && rowLogo(img, it.logo, ''))) setLogo(img, it.logo); label.append(img); }
+    if (it.logo) { const img = el('img', 'sl-logo-img'); if (it.newIcon) newLogo(img, it.logo); else setLogo(img, it.logo); label.append(img); }
     label.append(it.label);
     b.append(label);
     if (it.filter) b.dataset.filter = it.filter;
@@ -1052,7 +1072,7 @@ function dimShare(fg, bg, least) {
   /* The New bar's agent menu. */
   function openAgentMenu() {
     const srcs = (model.sources || []).filter((s) => (s.create || []).length);
-    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, tabIcon: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
+    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, newIcon: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
     openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
   }

@@ -25,7 +25,11 @@
  * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
  * icon: the window puts an envelope after the tab's title (../src/title-marks.js).
  * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter outlined
- * in gold and a gold frame round the square, which its tab, its rows and the Supervisor panel draw. File names
+ * in gold and a gold frame round the square, which its tab, its rows and the Supervisor panel draw.
+ * An agent whose program this machine does not have has one more (MISSING, missingIconSets): the square filled with the
+ * grey of the session list's letter for a source with no icon (src/page/session-row.js letterLogo) and the letter white,
+ * the same for every agent, which the New bar's agent button and its menu draw for that agent while its program is not
+ * found (chat/index.js). The grey is that state's alone: no agent's own colour is a grey. File names
  * carry a hash of the drawing: VS Code keeps an image it has loaded
  * for as long as its URL stays the same, so a new drawing, such as one from a changed icon.svg, is a new file.
  */
@@ -101,6 +105,9 @@ const TAB_DOT = Object.freeze({ cx: 18.4, cy: 5.6, r: 5, edge: 1.2, edgeColour: 
    square's own centres, drawn over the square's outer 1.8 units; the letter keeps its size. The dot lies over the
    frame's corner as it does over the square's. */
 const TAB_STEWARD = Object.freeze({ gold: '#FFC83D', edge: 1.2, ring: Object.freeze({ x: 0.9, size: 22.2, r: 3.1, width: 1.8 }) });
+/* The icon of an agent whose program is not found, named `state` among the session list's row icons (src/sources.js
+   rowIconsOf): the filled square in `fill`, the letter white, no dot, in both themes. */
+const MISSING = Object.freeze({ state: 'missing', fill: '#808080' });
 
 /* The transform that draws a LETTERS path TAB_LETTER.scale times its size round TAB_LETTER's centre, and the stroke
    width that a path drawn so must have to be `width` wide as drawn. */
@@ -225,11 +232,19 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   return out;
 }
 
-/* The tab icons' { light, dark } file paths for each of ICON_STATES and STEWARD_STATES; null when Agent Tower's icon
-   cannot be read or the icons cannot be written. */
-function tabIcons(extensionPath, storageDir, engine = 'opencode') {
-  const drawn = tabDrawings(extensionPath, engine);
-  if (!drawn) return null;
+/* What `engine`'s icon draws while its program is not found (MISSING): { light, dark } of SVG text, or null for an engine
+   with no entry in TAB_BLOCKS. It needs no block of Agent Tower's icon, only the agent's letter. */
+function missingDrawing(engine = 'opencode') {
+  const kind = TAB_BLOCKS[engine];
+  if (!kind) return null;
+  const body = tabDrawing(MISSING.fill, kind.letter, true);
+  return Object.fromEntries(THEMES.map((theme) => [theme, body]));
+}
+
+/* Writes each of `drawn`'s { [state]: { light, dark } } of SVG text to a file of `engine`'s under storageDir, named
+   after its state, its theme and a hash of it: { [state]: { light, dark } } of the files, or null when they cannot be
+   written. */
+function written(drawn, storageDir, engine) {
   const out = {};
   try {
     fs.mkdirSync(storageDir, { recursive: true });
@@ -247,6 +262,20 @@ function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   return out;
 }
 
+/* The tab icons' { light, dark } file paths for each of ICON_STATES and STEWARD_STATES; null when Agent Tower's icon
+   cannot be read or the icons cannot be written. */
+function tabIcons(extensionPath, storageDir, engine = 'opencode') {
+  const drawn = tabDrawings(extensionPath, engine);
+  return drawn ? written(drawn, storageDir, engine) : null;
+}
+
+/* The { light, dark } file paths of `engine`'s icon while its program is not found (missingDrawing), or null. */
+function missingIcon(storageDir, engine = 'opencode') {
+  const drawn = missingDrawing(engine);
+  const files = drawn ? written({ [MISSING.state]: drawn }, storageDir, engine) : null;
+  return files ? files[MISSING.state] : null;
+}
+
 /*
  * The tab icons by agent, as { [state]: { light, dark } } of uri(file), or null. An agent's set is made the first time it
  * is asked for and the same objects come back after that, so a tab that is given the icon it has does not draw it again.
@@ -262,5 +291,19 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
   };
 }
 
-module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES,
-  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, letterTransform };
+/* The icon by agent of an agent whose program is not found, as { light, dark } of uri(file), or null; made once for each
+   agent, as tabIconSets() makes its sets. */
+function missingIconSets({ storageDir, uri }) {
+  const kept = new Map();
+  return (engine = 'opencode') => {
+    if (!kept.has(engine)) {
+      const files = missingIcon(storageDir, engine);
+      kept.set(engine, files ? { light: uri(files.light), dark: uri(files.dark) } : null);
+    }
+    return kept.get(engine);
+  };
+}
+
+module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, missingDrawing, missingIcon, missingIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS,
+  TAB_STATES, CLOSED_STATES, ICON_STATES, STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, MISSING,
+  letterTransform };
