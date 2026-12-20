@@ -148,6 +148,10 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l[0].isDefault = true; }, 'nor one with two', /exactly one engine is the default; claude and opencode are/);
     fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
     fails((l) => { l[3].page = 'nope'; }, 'nor a page that is no engine\'s own', /drawn on the page of "nope"/);
+    fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
+    fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
+      'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
       ['opencode', 'opencode', 'codex', '', '', ''], 'one default engine, the engine of the records that name none, and nothing for what is no engine');
   }

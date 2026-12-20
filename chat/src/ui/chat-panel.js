@@ -272,12 +272,10 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* The names of the agents with a chat page of their own, by engine id (src/engines/registry.js page). */
-const AGENT_NAMES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
-/* The look a chat page is drawn in, by the engine whose page it is (src/engines/registry.js page), which the page's
-   body carries as data-look for media/chat.css and media/chat.js (LOOK): 'codex' on Codex's page, drawn as Codex's own
-   panel; 'panel' on the others, drawn as the Claude Code panel. */
-const lookOf = (page) => (page === 'codex' ? 'codex' : 'panel');
+/* Each chat page by the engine whose page it is (src/engines/registry.js page): its agent's name, and the look the page
+   is drawn in (registry look), which the page's body carries as data-look for media/chat.css and media/chat.js (LOOK). */
+const ENGINE_PAGES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, Object.freeze({ name: engineRegistry.labelOf(id), look: engineRegistry.byId(id).look })])));
+const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
    instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
    next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
@@ -1332,7 +1330,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-look="${lookOf(engine)}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
