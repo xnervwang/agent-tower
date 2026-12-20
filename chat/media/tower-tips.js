@@ -49,7 +49,7 @@
     words: Object.freeze(Object.fromEntries(LANGS.map((l) => [l, Object.freeze(words[l])]))) });
   const TIPS = Object.freeze([
     tip('supervisor', 'supervisor.md#make-a-conversation-a-supervisor', ['workPlan'], {
-      en: ['One conversation can lead others: tick them in the Supervisor panel.'],
+      en: ['Let one conversation lead others from the Supervisor panel.'],
       zh: ['一个对话可以当主管带其他对话：在 Supervisor 面板里勾选它们。'],
       'zh-tw': ['一個對話可以當主管帶領其他對話：在 Supervisor 面板勾選它們。'] }),
     tip('find', 'chat.md#finding-your-way-in-a-conversation', [], {
@@ -97,7 +97,7 @@
       zh: ['点输入框上方计划栏里的 to decide，回答计划里的问题。'],
       'zh-tw': ['點輸入框上方計畫列的 to decide，回答計畫裡的問題。'] }),
     tip('reopen', 'conversations.md#reopen-a-closed-conversation', ['reopenShortcut'], {
-      en: ['Press ', keys(CMD, 'Shift', 'T'), ' to reopen the conversation tab you closed last.'],
+      en: ['Press ', keys(CMD, 'Shift', 'T'), ' to reopen the chat tab you just closed.'],
       zh: ['按 ', keys(CMD, 'Shift', 'T'), ' 重新打开刚关掉的对话标签页。'],
       'zh-tw': ['按 ', keys(CMD, 'Shift', 'T'), ' 重新開啟剛關閉的對話分頁。'] }),
     tip('background', 'background.md#close-the-tab-or-the-window', ['runInBackground'], {
@@ -129,11 +129,11 @@
       zh: ['对话之间能互发消息：让一个对话去告诉另一个。'],
       'zh-tw': ['對話之間能互傳訊息：讓一個對話去告訴另一個。'] }),
     tip('navigate', 'chat.md#moving-between-messages-and-conversations', ['conversationNavigation'], {
-      en: ['Outside the message box, press ', keys(','), ' or ', keys('.'), ' to step through your messages.'],
+      en: ['Outside the message box, ', keys(','), ' and ', keys('.'), ' go through your messages.'],
       zh: ['焦点不在输入框时，按 ', keys(','), ' 或 ', keys('.'), ' 在你发的消息之间跳。'],
       'zh-tw': ['焦點不在輸入框時，按 ', keys(','), ' 或 ', keys('.'), ' 在你傳的訊息之間跳。'] }),
     tip('filter', 'conversations.md#narrow-the-list', [], {
-      en: ['Use the funnel under New to list only conversations that need you.'],
+      en: ['Use the funnel under New to see what needs you.'],
       zh: ['点 New 下方的漏斗，只列出需要你处理的对话。'],
       'zh-tw': ['點 New 下方的漏斗，只列出需要你處理的對話。'] }),
     tip('images', 'chat.md#images-in-replies', ['replyImages'], {
@@ -141,7 +141,7 @@
       zh: ['让 agent 画张图：回复里用绝对路径给出的图片会直接显示。'],
       'zh-tw': ['請 agent 畫張圖：回覆裡用絕對路徑給出的圖片會直接顯示。'] }),
     tip('account', 'conversations.md#account--usage', [], {
-      en: ['Account & usage in the Conversations sidebar shows your usage limits.'],
+      en: ['The Conversations sidebar\'s Account & usage shows your limits.'],
       zh: ['Conversations 侧栏的 Account & usage 列出各家的用量和额度。'],
       'zh-tw': ['Conversations 側欄的 Account & usage 列出各家的用量與額度。'] }),
   ]);

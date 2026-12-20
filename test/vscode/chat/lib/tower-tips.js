@@ -224,8 +224,8 @@ async function run(t) {
       }, 20000);
       if (check(!!home, 'tower tips TT5: the sidebar shows its home page', await ext('return api.test.sidebar();').catch(() => null))) {
         const h = await lineOf(home, '#homeTip', { ms: 20000 });
-        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
-          'tower tips TT5: right over the home page\'s message box the same tip of the day, with its link', h);
+        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.lines <= 2 && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
+          'tower tips TT5: right over the home page\'s message box the same tip of the day, with its link, on two lines at most', h);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });
       }

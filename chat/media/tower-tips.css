@@ -11,6 +11,11 @@
 #welcome .welcome-words.has-recent > p.tower-tip {
   display: block;
 }
+/* Up to 28 times the text size wide on any page, and the page's width but 8px at each side where it is narrower, as
+   in a side bar, so that a tip and its link take two lines at most where the line under the wordmark would take three. */
+body[data-look] #welcome .welcome-words > p.tower-tip {
+  max-width: min(28em, calc(100% - 16px));
+}
 #welcome .welcome-words.has-recent > p.tower-tip + #recent {
   margin-top: 16px;
 }

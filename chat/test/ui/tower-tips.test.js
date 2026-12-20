@@ -221,6 +221,7 @@ test('the tip stays over Recent sessions, 16px over the list, and its keys and l
   const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
   assert.match(rule('#welcome .welcome-words.has-recent > p.tower-tip'), /display: block;/);
   assert.match(rule('#welcome .welcome-words.has-recent > p.tower-tip + #recent'), /margin-top: 16px;/);
+  assert.match(rule('body[data-look] #welcome .welcome-words > p.tower-tip'), /max-width: min\(28em, calc\(100% - 16px\)\);/, 'two lines at most in a side bar');
   const cap = rule('.tower-tip .tower-tip-key');
   assert.match(cap, /min-width: 16px;/);
   assert.match(cap, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) - 2px\);/);

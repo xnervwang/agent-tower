@@ -263,7 +263,7 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 #recent { flex: 0 0 auto; }
 #recent[hidden] { display: none; }
 .home-space:has(> #homeTip:not([hidden])) { display: flex; flex-direction: column; }
-#homeTip { margin: auto 0 0; padding: 12px 4px 10px; text-align: center; text-wrap: balance; line-height: 1.6; color: var(--vscode-descriptionForeground); }
+#homeTip { margin: auto 0 0; padding: 12px 0 10px; text-align: center; text-wrap: balance; line-height: 1.6; color: var(--vscode-descriptionForeground); }
 #homeTip[hidden] { display: none; }
 .home-head { color: var(--vscode-descriptionForeground); padding: 4px 0 6px; }
 .home-row { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
