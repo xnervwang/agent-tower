@@ -60,6 +60,7 @@ const MACHINE = Object.freeze([
   'agentTower.chat.claude.allowDangerouslySkipPermissions',
   'agentTower.chat.claude.processWrapper',
   'agentTower.chat.codex.channels',
+  'agentTower.chat.antigravity.channels',
 ]);
 const WINDOW = Object.freeze([
   /* As Codex's own chatgpt.followUpQueueMode and chatgpt.reviewDelivery, which a workspace can set. */
