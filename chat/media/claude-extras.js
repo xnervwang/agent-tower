@@ -35,11 +35,11 @@
   if (node) module.exports = api;
   else root.ClaudeExtras = api;
 }(typeof self !== 'undefined' ? self : this, (Signs) => {
-  /* The keys that start a new line (enter-keys.js), looked up as a key comes, whichever of the two files the page loads
+  /* The keys that start a new line (enter-keys.js), looked up on each key, whichever of the two files the page loads
      first. */
   const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
-  /* Starts a new line in the box of several lines `area` on Alt+Enter (Option+Enter on a Mac) and has it do nothing
-     else with the key, as every such box of Claude Code's panel does (EnterKeys.altEnterIn); whether it did. */
+  /* On Alt+Enter (Option+Enter on a Mac), starts a new line in textarea `area` and stops the key there, as every such
+     box of Claude Code's panel does (EnterKeys.altEnterIn). Returns whether it did. */
   const altEnterIn = (e, area) => { const keys = enterKeys(); return !!keys && keys.altEnterIn(e, area, area.ownerDocument); };
 
   /* ---------- the prompt cache, as Claude Code's panel reads its record ---------- */
@@ -146,8 +146,8 @@
       before.slice(kind ? kind[0].length : 0).replace(NO_REASON, 'No reason provided'), at >= 0 ? r.slice(at + rule.length) : ''];
     return parts.map((p) => p.trim()).filter(Boolean).join('\n') || 'No reason provided';
   }
-  /* The classifier's reason in a refused call's result, or null when the result is not such a refusal; `tool` goes
-     to reasonWords. */
+  /* Finds the classifier's reason in a refused call's result; null when the result is not an auto mode refusal. `tool`
+     is passed to reasonWords. */
   function blockedReason(text, tool = '') {
     const t = String(text || '');
     if (!t.startsWith(BLOCKED_HEAD)) return null;
@@ -1227,6 +1227,41 @@
     hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…', usage: 'Loading usage data\u2026',
     tags: 'Loading tags…',
     outputStyle: 'Loading output styles…' });
+  /* The dialogs whose loading text the panel's new look puts after its turning ring (data-working,
+     media/claude-look.css); its tags dialog shows Loading tags… without one. */
+  const RINGED = new Set(['status', 'sandbox', 'plugins', 'hooks', 'permissions', 'memory']);
+  /* The loading text a dialog shows: what it marks as working other than a button or a mark (a switch's label, the
+     place of a check mark), and Account and usage's Loading usage data…. */
+  const LOADING_LINE = ':not(button, span)[data-working], .cl-usage-loading';
+  /*
+   * Each dialog the page puts over itself (a .cl-cover's [aria-modal] box) watched as the panel's new look watches its
+   * dialogs: each time its size changes with no loading words in it (LOADING_LINE), the height it has is kept as its
+   * --cl-settled-height and it is marked settled (data-settled). While it loads again it is kept at least that high,
+   * and a dialog not settled yet shows its loading text 0.2s late, so a dialog whose data arrives sooner never shows it
+   * (media/claude-look.css). Null where `win` cannot watch sizes.
+   */
+  function settleDialogs(doc, win) {
+    const RO = win && win.ResizeObserver, MO = win && win.MutationObserver;
+    if (!doc || !doc.body || typeof RO !== 'function' || typeof MO !== 'function' || typeof win.getComputedStyle !== 'function') return null;
+    const sizes = new RO((entries) => {
+      for (const { target } of entries) {
+        if (target.isConnected === false || target.querySelector(LOADING_LINE)) continue;
+        target.style.setProperty('--cl-settled-height', win.getComputedStyle(target).height);
+        target.setAttribute('data-settled', '');
+      }
+    });
+    const boxes = (n) => (n && n.nodeType === 1 && typeof n.matches === 'function' && n.matches('.cl-cover')
+      ? [...n.children].filter((c) => typeof c.getAttribute === 'function' && c.getAttribute('aria-modal') === 'true') : []);
+    const covers = new MO((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes) for (const b of boxes(n)) sizes.observe(b);
+        for (const n of r.removedNodes) for (const b of boxes(n)) sizes.unobserve(b);
+      }
+    });
+    covers.observe(doc.body, { childList: true });
+    for (const n of doc.body.children) for (const b of boxes(n)) sizes.observe(b);
+    return { stop() { covers.disconnect(); sizes.disconnect(); } };
+  }
   const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
     hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '', usage: 'Couldn’t load usage data:',
     tags: TAG_WORDS.loadFailed,
@@ -1615,9 +1650,9 @@
     const day = new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
     return `${day} at ${time}`;
   }
-  /* How long until a usage window resets, as the panel's new look writes it after when: the two largest of days, hours
-     and minutes counted between the minutes of `now` and of `at`, those at 0 left out ("2h 10m", "3d", "1d 4h"); '' with
-     less than a minute left or no reset time. */
+  /* How long until a usage window resets, written after the reset time as in the panel's new look: the two largest of
+     days, hours and minutes counted between the minutes of `now` and of `at`, those at 0 left out ("2h 10m", "3d", "1d
+     4h"); '' with less than a minute left or no reset time. */
   function timeLeft(at, now) {
     const t = Number(at);
     if (!(t - now >= 60000 && t <= 8.64e15)) return '';
@@ -1626,16 +1661,16 @@
     const first = parts.findIndex(([v]) => v > 0);
     return parts.slice(first, first + 2).filter(([v]) => v > 0).map(([v, u]) => `${v}${u}`).join(' ');
   }
-  /* The levels a bar of the plan's limits is drawn at (src/engines/claude/account.js limitsOf): near the warning share,
-     and at the limit. */
+  /* The two levels at which a bar of the plan's limits is marked (src/engines/claude/account.js limitsOf): near the
+     warning share, and at the limit. */
   const USAGE_LEVELS = Object.freeze(['high', 'full']);
   const USAGE_NONE = 'Plan limits aren’t available for this sign-in method.';
   const USAGE_NOT_YET = 'Claude Code reports this session’s usage after its first turn.';
   const USAGE_LOADING = 'Loading usage data\u2026';
   const MANAGE_USAGE = 'https://claude.ai/settings/usage';
   /* The usage credits row of the engine's `details` (account.js creditsOf) as the dialog draws it: { label, percent,
-     value, notes: [{ text, stop }], level }, `percent` null where the row has no bar and `level` as a bar's; null for
-     none. */
+     value, notes: [{ text, stop }], level }, `percent` is null where the row has no bar, and `level` is as for a bar;
+     null for none. */
   function creditsView(c) {
     if (!c || typeof c !== 'object' || typeof c.label !== 'string' || !c.label) return null;
     const p = c.percent === undefined || c.percent === null ? NaN : Number(c.percent);
@@ -1646,11 +1681,11 @@
   /*
    * What the Account and usage dialog shows of the engine's `details` (src/engines/claude/account.js detailsOf), as the
    * panel lays it out: { account: [[label, value]], usage, manage }. `usage` is { kind: 'limits', bars: [{ label,
-   * percent, reset, left, level }], credits } with a plan's limits or its usage credits (creditsView, null without),
-   * { kind: 'session', rows, models: [{ label, cost, tokens }] } for a sign-in that pays by use, or { kind: 'none' |
+   * percent, reset, left, level }], credits } with a plan's limits or its usage credits (creditsView, null without), {
+   * kind: 'session', rows, models: [{ label, cost, tokens }] } for a sign-in that pays by use, or { kind: 'none' |
    * 'notYet', text }. `manage` says to link Manage usage on claude.ai. A bar's `reset` says when it resets (resetText,
    * with the day for any window but the 5-hour one) and `left` how long until then (timeLeft), as the panel's new look
-   * writes them; `level` is 'high' or 'full' for a bar the engine grades so, '' otherwise.
+   * writes them; `level` is 'high' or 'full' when the engine gives the bar that level, '' otherwise.
    */
   function usageView(d, now) {
     const sign = d && d.signIn && typeof d.signIn === 'object' ? d.signIn : {};
@@ -1696,10 +1731,9 @@
   /*
    * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
    * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
-   * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with
-   * { kind: 'loading', text }, when it holds none. With `windows` false, as the chat page's dialog asks for it, no
-   * windows: the panel gives its chat dialog none, so that it shows the account and Loading usage data… alone, and
-   * before the account is known (`d` null) Loading usage data… alone.
+   * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with { kind:
+   * 'loading', text }, when it holds none. With `windows` false, which the chat page's dialog passes because the
+   * panel's chat dialog shows no windows, it is the account with Loading usage data… under it.
    */
   function waitingUsageView(d, now, { windows = true } = {}) {
     if (!d || typeof d !== 'object') return { account: [], usage: { kind: 'loading', text: USAGE_LOADING }, manage: false };
@@ -1742,6 +1776,25 @@
     const { el, icon, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+    /* Marks `n` as working: loading text in a dialog, which the page writes after a turning ring
+       (media/claude-look.css). */
+    const working = (n) => { n.setAttribute('data-working', ''); return n; };
+    /* Button `b` reads `rest`, or `busy` after the ring while it works, and keeps the width of its `rest` label
+       (data-at-rest, media/claude-look.css), like the Permission rules buttons on the panel's new look. */
+    const atRest = (b, rest, busy) => {
+      if (!busy) { b.textContent = rest; return b; }
+      const room = el('span', null);
+      room.setAttribute('data-at-rest', rest);
+      room.append(working(el('span', null, busy)));
+      b.append(room);
+      return b;
+    };
+    if (typeof window !== 'undefined') settleDialogs(document, window);
+    /* The loading text of dialog `kind`, or of its MCP servers page when `mcp` is set. */
+    const loadingLine = (kind, mcp) => {
+      const p = el('p', 'cl-dialog-message', mcp ? MCP_LOADING : LOADING[kind]);
+      return mcp || RINGED.has(kind) ? working(p) : p;
+    };
 
     /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
        title; on a page with no header, it goes among the message box's right-hand buttons, after the subagent filter's
@@ -2404,7 +2457,7 @@
       const slot = el('span', 'cl-dialog-head-slot');
       head.append(step, titleEl, slot, x);
       const content = el('div', 'cl-dialog-content');
-      content.append(el('p', 'cl-dialog-message', kind === 'status' && page === 'mcp' ? MCP_LOADING : LOADING[kind]));
+      content.append(loadingLine(kind, kind === 'status' && page === 'mcp'));
       box.append(head, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
@@ -2423,7 +2476,8 @@
         drawFeedback();
         return;
       }
-      /* Account and usage waits for Claude Code's answer in the place its figures take (drawUsage). */
+      /* While Account and usage waits for Claude Code's answer, the waiting view takes the place of its figures
+         (drawUsage). */
       if (kind === 'usage') { box.classList.add('cl-usage-box'); dialog.waiting = true; content.replaceChildren(...drawUsage(null, true)); }
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
@@ -2440,10 +2494,10 @@
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
-       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long until
-       then follows when (cl-usage-left). Under the bars, the usage credits row (creditsRow). While Claude Code's
-       answer is awaited (`waiting`), the account the host gave before it, if any, and Loading usage data… after a
-       turning ring (cl-usage-loading) in place of the figures, as the panel's chat dialog draws them then. */
+       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, the time left
+       follows the reset time (cl-usage-left). While Claude Code's answer is awaited (`waiting`), the account the host
+       gave before it, if any, and Loading usage data… after a turning ring (cl-usage-loading) in place of the
+       figures. */
     function drawUsage(d, waiting = false) {
       const v = waiting ? waitingUsageView(d, at(), { windows: false }) : usageView(d, at());
       const acct = section('Account');
@@ -2511,8 +2565,9 @@
       return waiting && !v.account.length ? [use] : [acct, use];
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
-       over a bar graded as theirs are, or its name and what it says in place of one ("Unlimited", "$12.34 spent"); then
-       its notes, the words that say no more can be spent after a warning sign (cl-usage-stop). */
+       over a bar graded the same way as the plan's bars, or its name and, in place of a bar, its text ("Unlimited",
+       "$12.34 spent"); then its notes, with a warning sign before the one saying no more can be spent
+       (cl-usage-stop). */
     function creditsRow(c) {
       const row = el('div', 'cl-usage-bar cl-usage-credits');
       if (c.level) row.dataset.level = c.level;
@@ -2893,7 +2948,7 @@
       if (v.server && !open && servers.length) Object.assign(v, { server: null, signingIn: null, pasteBox: false, confirm: false });
       mcpSchedule(d, v);
       const out = [];
-      if (v.retrying) out.push(el('p', 'cl-dialog-message', 'Trying again…'));
+      if (v.retrying) out.push(working(el('p', 'cl-dialog-message', 'Trying again…')));
       else if (v.loadError) out.push(mcpLoadFailed(v.loadError));
       if (open) out.push(...drawMcpServer(d, v, open));
       else {
@@ -3034,6 +3089,7 @@
       for (const a of mcpServerActions(s, { can, signingIn: v.signingIn === s.name })) {
         const mine = v.busy && v.busy.server === s.name && v.busy.action === a.action;
         const b = button(`cl-action${a.primary ? ' primary' : ''}${a.removes ? ' removes' : ''}`, mine ? a.busyLabel : a.label, () => mcpDo(v, s, a.action));
+        if (mine) working(b);
         b.dataset.action = a.action;
         b.disabled = !!v.busy || a.disabled === true;
         acts.append(b);
@@ -3120,6 +3176,7 @@
       ask.dataset.confirm = '';
       const removing = v.busy && v.busy.server === s.name && v.busy.action === 'remove';
       const yes = button('cl-action removes', removing ? 'Removing…' : 'Remove server', () => mcpDo(v, s, 'remove'));
+      if (removing) working(yes);
       const no = button('cl-action', 'Cancel', () => { if (!v.busy) { v.confirm = false; paintDialog(); } });
       yes.disabled = !!v.busy;
       no.disabled = !!v.busy;
@@ -3215,6 +3272,7 @@
       if (f.error && !f.problem) { const e = el('div', 'cl-dialog-message warn', bidiSafe(f.error)); e.setAttribute('role', 'alert'); out.push(e); }
       const acts = el('div', 'cl-memory-actions cl-hook-actions');
       const go = button('cl-action primary', f.busy ? 'Adding…' : 'Add server', () => mcpSubmit(f));
+      if (f.busy) working(go);
       go.disabled = f.busy;
       acts.append(go);
       out.push(acts, mcpFoot());
@@ -3297,14 +3355,17 @@
         o.append(words);
         const mark = el('span', 'cl-option-mark');
         if (m.current) mark.append(icon('check'));
-        else if (saving === `mode:${m.value}`) mark.append(icon('loading'));
+        /* The mode being picked shows the ring in place of its check mark. */
+        else if (saving === `mode:${m.value}`) working(mark);
         o.append(mark);
         group.append(o);
       }
       mode.append(group);
       const over = section('Overrides');
       const row = el('div', 'cl-switch-row');
-      row.append(el('span', `cl-switch-label${v.fallback.locked ? ' inert' : ''}`, 'Allow unsandboxed fallback'),
+      const fallback = el('span', `cl-switch-label${v.fallback.locked ? ' inert' : ''}`, 'Allow unsandboxed fallback');
+      if (saving === 'fallback') working(fallback);
+      row.append(fallback,
         switchOf({ on: v.fallback.on, label: 'Allow unsandboxed fallback', locked: v.fallback.locked, busy: !!saving,
           onToggle: (want) => sandboxEdit({ allowUnsandboxedCommands: want }, 'fallback') }));
       over.append(row, el('p', 'cl-help', v.fallback.text));
@@ -3325,7 +3386,7 @@
       const add = button('cl-action', 'Exclude');
       add.type = 'submit';
       add.disabled = !!v.excludeLocked || !!saving || !input.value.trim();
-      if (saving === 'exclude') add.setAttribute('aria-busy', 'true');
+      if (saving === 'exclude') { add.setAttribute('aria-busy', 'true'); working(add); }
       input.addEventListener('input', () => { if (dialog) dialog.exclude = input.value; add.disabled = !!v.excludeLocked || !!saving || !input.value.trim(); });
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -3432,7 +3493,8 @@
         panel.append(confirm, el('p', 'cl-rule-note', 'The rule is deleted from its settings file and stops applying to this session once Claude Code has re-read its settings.'));
         if (r.error) panel.append(statusLine(`Couldn’t remove the rule: ${bidiSafe(r.error)}`, 'cl-done warn'));
         const acts = el('div', 'cl-rule-buttons');
-        acts.append(button('cl-action primary', r.busy ? 'Removing…' : 'Remove rule', () => removeRule()), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; paintDialog(); } }));
+        acts.append(atRest(button('cl-action primary', null, () => removeRule()), 'Remove rule', r.busy && 'Removing…'), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; paintDialog(); } }));
+        if (r.busy) acts.setAttribute('data-busy', '');
         panel.append(acts);
         out.push(panel);
         return out;
@@ -3471,7 +3533,8 @@
         panel.append(row);
         if (r.error) panel.append(statusLine(`Couldn’t add the rule: ${bidiSafe(r.error)}`, 'cl-done warn'));
         const acts = el('div', 'cl-rule-buttons');
-        acts.append(button('cl-action primary', r.busy ? 'Adding…' : 'Add rule', () => addRule()), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; r.problem = ''; paintDialog(); } }));
+        acts.append(atRest(button('cl-action primary', null, () => addRule()), 'Add rule', r.busy && 'Adding…'), button('cl-action', 'Cancel', () => { if (!r.busy) { r.view = 'list'; r.error = ''; r.problem = ''; paintDialog(); } }));
+        if (r.busy) acts.setAttribute('data-busy', '');
         panel.append(acts);
         out.push(panel, el('p', 'cl-rule-scope', 'Rules you add or remove here are written to the settings file you choose.'));
         if (!r.busy && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-rule-input'); if (i && document.activeElement !== i) i.focus(); });
@@ -3683,7 +3746,7 @@
         e.append(button('cl-text-btn', editing ? 'Reload and keep my edits' : 'Reload', () => { const keep = m.editing; m.error = ''; readMemory(m, m.row); m.editing = keep; paintDialog(); }));
         out.push(e);
       }
-      if (m.file === null && !m.error) out.push(el('p', 'cl-help', 'Loading…'));
+      if (m.file === null && !m.error) out.push(working(el('p', 'cl-help', 'Loading…')));
       if (editing) {
         const area = el('textarea', 'cl-input cl-memory-text');
         area.value = m.editing;
@@ -3706,6 +3769,7 @@
         const acts = el('div', 'cl-memory-actions');
         if (editing) {
           const save = button('cl-action primary cl-memory-save', m.busy === 'saving' ? 'Saving…' : 'Save', () => saveMemory(m));
+          if (m.busy === 'saving') working(save);
           save.disabled = !!m.busy || m.editing === m.file.content.replace(/\r\n/g, '\n');
           const cancel = button('cl-action', 'Cancel', () => { memoryBack(m); paintDialog(); });
           cancel.disabled = !!m.busy;
@@ -3728,6 +3792,7 @@
               const text = `Delete ${bidiSafe(m.row.name)}? This cannot be undone.`;
               ask.setAttribute('aria-label', text);
               const yes = button('cl-action removes', m.busy === 'deleting' ? 'Deleting…' : 'Delete memory', () => deleteMemory(m));
+              if (m.busy === 'deleting') working(yes);
               const no = button('cl-action', 'Cancel', () => { m.confirm = false; paintDialog(); });
               yes.disabled = !!m.busy;
               no.disabled = !!m.busy;
@@ -3775,7 +3840,8 @@
           else b.setAttribute('aria-disabled', 'true');
           const words = el('span', 'cl-memory-words');
           const label = el('span', 'cl-memory-label', item.label);
-          if (m.setting === item.setting) label.append(el('span', 'cl-plugin-busy', 'Saving…'));
+          /* While its switch is saved, its label has the ring at the end of its row. */
+          if (m.setting === item.setting) working(label);
           words.append(label);
           if (item.toggleable) {
             if (item.detail) words.append(el('span', 'cl-memory-desc', item.detail));
@@ -3952,7 +4018,11 @@
         out.push(field);
       }
       const acts = el('div', 'cl-memory-actions cl-hook-actions');
-      acts.append(button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h)));
+      const save = button('cl-action primary', h.busy && !h.confirm ? 'Saving…' : editing ? 'Save hook' : 'Add hook', () => hookSubmit(h));
+      /* Disabled while the change is saved, as on the panel. */
+      save.disabled = h.busy;
+      if (h.busy && !h.confirm) working(save);
+      acts.append(save);
       if (editing) {
         if (!h.confirm) acts.append(button('cl-action', 'Remove', () => { if (!h.busy) { h.confirm = true; paintDialog(); } }));
         else {
@@ -3961,6 +4031,7 @@
           ask.setAttribute('role', 'group');
           ask.setAttribute('aria-label', text);
           const yes = button('cl-action removes', h.busy ? 'Removing…' : 'Remove hook', () => { if (!h.busy) hookEdit(h, { op: 'remove', source: editing.source, event: editing.event, target: { event: editing.event, matcher: editing.editable.matcher, hook: editing.editable.config } }); });
+          if (h.busy) working(yes);
           const no = button('cl-action', 'Cancel', () => { if (!h.busy) { h.confirm = false; paintDialog(); } });
           yes.disabled = h.busy;
           no.disabled = h.busy;
@@ -4369,6 +4440,7 @@
       const out = [stepHead(`Configure ${o.name}`, () => { if (!o.saving) { p.options = null; paintDialog(); } }, o.saving)];
       const missing = () => o.fields.some((f) => f.required && !String(o.values[f.key] || '').trim());
       const save = button('cl-action primary', o.saving ? 'Saving…' : 'Save configuration', () => { if (!missing()) saveOptions(o); });
+      if (o.saving) working(save);
       const set = (f, v) => { o.values[f.key] = v; o.touched.add(f.key); if (o.refused && o.refused.key === f.key) o.refused = null; save.disabled = o.saving || missing(); };
       o.fields.forEach((f, i) => {
         const field = el('div', 'cl-option-field');
@@ -4496,6 +4568,7 @@
         input.setAttribute('aria-label', 'GitHub repo, URL, or path');
         input.value = p.marketText || '';
         const add = button('cl-action', p.adding ? 'Adding…' : 'Add', () => addMarket());
+        if (p.adding) working(add);
         add.disabled = !String(p.marketText || '').trim() || !!p.adding;
         input.addEventListener('input', () => { p.marketText = input.value; add.disabled = !input.value.trim() || !!p.adding; });
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addMarket(); } });
@@ -4602,10 +4675,12 @@
         const top = el('div', 'cl-plugin-top');
         top.append(el('span', 'cl-plugin-name', a.name));
         const side = el('span', 'cl-plugin-side');
-        if (a.installs) side.append(el('span', 'cl-plugin-installs', a.installs));
         const installing = p.busy.get(`install ${a.id}`);
+        /* The install count is hidden while the plugin installs, as on the panel's new look. */
+        if (a.installs && !installing) side.append(el('span', 'cl-plugin-installs', a.installs));
         if (p.scopeFor !== a.id) {
           const b = button('cl-action', installing || 'Install', () => { p.scopeFor = a.id; paintDialog(); });
+          if (installing) working(b);
           b.setAttribute('aria-label', installing ? `Installing ${a.name}` : `Install ${a.name} ${a.from}`);
           b.disabled = busyAny;
           side.append(b);
@@ -4666,7 +4741,7 @@
         out.push(inst);
         if (t.counts.builtin && !(dialog && dialog.query)) out.push(button('cl-text-btn', `All ${t.counts.builtin} built-in ${t.counts.builtin === 1 ? 'plugin' : 'plugins'} ›`, () => { if (dialog) { dialog.tab = 'builtin'; paintDialog(); } }));
         const avail = section('Available');
-        if (dialog && dialog.loadingMore) avail.append(el('p', 'cl-help', 'Loading available plugins…'));
+        if (dialog && dialog.loadingMore) avail.append(working(el('p', 'cl-help', 'Loading available plugins…')));
         else if (d && d.availableError) avail.append(el('p', 'cl-help warn', `Couldn’t list the available plugins: ${d.availableError}`));
         else if (t.available.length) avail.append(list(t.available, availableRow));
         else avail.append(el('p', 'cl-help', 'No other plugins in your marketplaces'));
@@ -5183,6 +5258,7 @@
       else {
         const last = st.step === W.steps.length - 1;
         const go = button('cl-action primary', !last ? 'Next' : st.state === 'exists' ? 'Replace' : saving ? 'Saving…' : 'Save', next);
+        if (saving) working(go);
         go.disabled = saving;
         acts.append(go);
         if (st.step > 0) { const b = button('cl-action', 'Back', back); b.disabled = saving; acts.append(b); }
@@ -5217,7 +5293,7 @@
       } else if (error && dialog.mcp) parts = drawMcpUnread(error);
       else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
       else if (kind === 'usage' && dialog.waiting) parts = drawUsage(data, true);
-      else if (!data) parts = dialog.mcp ? [el('p', 'cl-dialog-message', MCP_LOADING), mcpFoot()] : [el('p', 'cl-dialog-message', LOADING[kind])];
+      else if (!data) parts = dialog.mcp ? [loadingLine(kind, true), mcpFoot()] : [loadingLine(kind, false)];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'permissions') parts = drawPermissions(data);
@@ -5260,7 +5336,7 @@
         dialog.loadingMore = false;
         if (dialog.data && m.data && typeof m.data === 'object') dialog.data = { ...dialog.data, available: m.data.available || [], ...(m.data.error ? { availableError: m.data.error } : {}) };
       } else if (m.state === 'loading') {
-        /* What the host kept before Claude Code's answer, shown while that is awaited; not once it came. */
+        /* What the host kept from before Claude Code's answer is shown only while that answer is awaited. */
         if (!dialog.waiting) return;
         dialog.error = '';
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
@@ -5351,7 +5427,8 @@
       openRewind: () => openDialog('rewind'),
       /* The MCP servers dialog /mcp and Customize's MCP servers open. */
       openMcp: () => openDialog('status', 'mcp'),
-      /* The Account and usage dialog the usage warning's View usage opens (media/claude-banners.js). */
+      /* Opens the Account and usage dialog; the usage warning's View usage button calls it
+         (media/claude-banners.js). */
       openUsage: () => openDialog('usage'),
     };
   }
@@ -5364,5 +5441,5 @@
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
     durationText, costText, countText, tokensLine, usageModelName, planName, resetText, timeLeft, usageView, waitingUsageView, USAGE_NONE, USAGE_NOT_YET, USAGE_LOADING,
-    MANAGE_USAGE, create };
+    MANAGE_USAGE, LOADING_LINE, settleDialogs, create };
 }));

@@ -194,7 +194,7 @@ function cases({ cwd, now }) {
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { wait: 'Reconnecting' }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
-  /* Each picture is taken only once the words at the end of the turn show, since a page can draw them a moment after
+  /* Each picture is taken only once the turn's last words are shown, since a page can draw them a moment after
      the request. */
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
     [{ wait: 'You\'ve hit your usage limit.' }]);
@@ -245,8 +245,8 @@ function cases({ cwd, now }) {
 }
 
 /*
- * What Agent Tower's page has to show of each case (lib/cx-compare.js checksAt). In each check, `what` says what it
- * holds, `at` names the picture it is checked at ('start' by default), `has` and `hasNot` list words the log must and
+ * What Agent Tower's page must show in each case (lib/cx-compare.js checksAt). In each check, `what` says what it
+ * holds, `at` is the picture to check ('start' by default), `has` and `hasNot` list words the log must and
  * must not show, `count` how many elements of each selector the log shows, and `title` words the header must not show.
  * The comparison's table names each row by what it shows and says which check covers it.
  */

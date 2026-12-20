@@ -142,7 +142,7 @@ test('every row that can end the log gets the same room under it, clear of the b
   }
   const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
   assert.deepEqual(lines, [`${sel} {`, 'body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark) {'],
-    "chat.css has the pages' data-log-end rule, and a Codex page's for a reply alone");
+    "chat.css has the shared data-log-end rule and one more for a lone reply on a Codex page");
   assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule looks at the rows after a row');
 });
 

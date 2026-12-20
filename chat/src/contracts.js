@@ -148,8 +148,8 @@
  *                    `from` its name; both with `agentId`, the call that started it, where the agent can tell it),
  *                    'scheduled' (a
  *                    scheduled prompt, `wakeup` naming what set it: 'schedule_wakeup', 'loop_wakeup' or 'cron'; when
- *                    Claude Code learns such a prompt's words later, it gives the prompt again under the same
- *                    `messageId`, and that one takes the first one's place) or
+ *                    Claude Code receives such a prompt's text later, it sends the prompt again under the
+ *                    same `messageId`, which replaces the first) or
  *                    'event' (an event from outside the conversation: a channel's message, a timer, a check-in);
  *                    without one, a plugin added it for the model: a work-plan line, a turn-end note. `attachments`
  *                    names what was sent with the text. A replayed one carries `messageId`, the agent's id of that
@@ -206,7 +206,7 @@
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
  * @typedef {(
- *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, unsolicited?: true, origin?: Origin } |
+ *   { type: 'turnStart', turnId: string, at: number, modelId?: string, effort?: string, mode?: string, unsolicited?: true, origin?: Origin } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string, held?: true, ownId?: true } |
  *   { type: 'userMessageTaken', messageId: string } |

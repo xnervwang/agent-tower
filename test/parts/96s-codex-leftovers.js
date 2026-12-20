@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * What a Codex conversation tells the page beyond its turns, against the stand-in app-server with
- * test/fake-codex/leftovers.js: the approval policy and sandbox it runs with, a model or effort picked here kept in the
- * conversation's own settings and one changed elsewhere followed, the four answers of a file change, how a question
- * waits (one Codex answers by itself, an MCP tool's call to approve), a sub-agent's request shown in the conversation
- * that started it, a conversation unarchived elsewhere, a rename Codex cannot keep, a replay read a page of turns at a
- * time, and a listed row's goal on its first listing.
+ * What a Codex conversation tells the page besides its turns, tested against the stand-in app-server with
+ * test/fake-codex/leftovers.js: the approval policy and sandbox it runs with; a model or effort picked here, which is
+ * kept in the conversation's own settings, and one changed elsewhere, which the page follows; the four answers to a
+ * file change; how a question waits (one Codex answers by itself, an MCP tool's call waiting for approval); a
+ * sub-agent's request, shown in the conversation that started it; a conversation unarchived elsewhere; a rename Codex
+ * cannot keep; a replay that reads a page of turns at a time; and a listed row's goal, read once the row is on the
+ * screen.
  */
 const fs = require('fs');
 const path = require('path');
@@ -395,15 +396,20 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await e.dispose(); }
   });
 
-  await section('a listed row\'s goal, the first time it is listed', async () => {
+  await section('a listed row\'s goal, once its row is on the screen', async () => {
     const goalsFile = path.join(tmp('codex-leftovers-goals'), 'goals.json');
     const listedId = '01a2ffff-0000-7000-8000-000000000001';
     fs.writeFileSync(goalsFile, JSON.stringify({ [listedId]: { threadId: listedId, objective: 'Keep the build green', status: 'paused', tokenBudget: null, tokensUsed: 10,
       timeUsedSeconds: 1, createdAt: 1797000000, updatedAt: 1797000050 } }));
-    const withGoals = createEngine({ channels: () => [channel({ FAKE_CODEX_EXTRA: [extra, goalsExtra].join(path.delimiter), FAKE_CODEX_GOALS: goalsFile })], env: process.env });
+    const withGoals = createEngine({ channels: () => [channel({ FAKE_CODEX_EXTRA: [extra, goalsExtra].join(path.delimiter), FAKE_CODEX_GOALS: goalsFile })], env: process.env,
+      listReuseMs: 0, quietListMs: 0 });
     try {
+      const first = (await withGoals.listSessions()).find((r) => r.id === listedId);
+      await withGoals.goalsOnScreen([listedId], 'window');
+      await withGoals._goalReads();
       const row = (await withGoals.listSessions()).find((r) => r.id === listedId);
-      eq(row && row.goal && [row.goal.status, row.goal.objective], ['paused', 'Keep the build green'], 'a row never listed before carries its goal on its first listing');
+      eq([!!first && 'goal' in first, row && row.goal && [row.goal.status, row.goal.objective]], [false, ['paused', 'Keep the build green']],
+        'a row listed before it is on the screen has no goal; once the row is on the screen its goal is read, and the next listing includes it');
     } finally { await withGoals.dispose(); }
   });
 };

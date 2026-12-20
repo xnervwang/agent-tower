@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Through extension.js with the window tests' fake backend and New Conversation set to start Claude Code: the chat
- * sidebar's + (agentTower.chat.sidebarNewSession) on the empty sidebar's own page for a new conversation keeps that
- * page, as the Claude Code panel's + leaves its page where it is: no other conversation is made, no tab opens and the
- * page is not drawn again; the page is told to empty its box and give it the keyboard. Once that conversation has had
- * its first message, the + starts another conversation in the sidebar; and New Conversation in the Sidebar from the
- * Command Palette and Ctrl+N in the sidebar keep the sidebar's own page as the + does.
+ * These tests run extension.js with the window tests' fake backend and New Conversation set to start Claude Code. On
+ * the empty sidebar's own page for a new conversation, the chat sidebar's + (agentTower.chat.sidebarNewSession) keeps
+ * that page, as the Claude Code panel's + does: no other conversation is made, no tab opens and the page is not drawn
+ * again; the page is told to clear its message box and focus it. Once that conversation has had its first message, the
+ * + starts another conversation in the sidebar. New Conversation in the Sidebar from the Command Palette and Ctrl+N in
+ * the sidebar behave the same way.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,7 +36,7 @@ const until = async (fn, ms = 10000) => {
 };
 const memento = (m = new Map()) => ({ m, get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { if (v === undefined) m.delete(k); else m.set(k, v); } });
 
-test("the sidebar's + on its own page for a new Claude Code conversation keeps the page and empties its box; after a message another conversation starts; the Command Palette's and Ctrl+N keep it too", async () => {
+test("the sidebar's + on its own page for a new Claude Code conversation keeps the page and empties its box; after a message the + starts another conversation; New Conversation in the Sidebar and Ctrl+N keep the page too", async () => {
   const extension = require('../../index');
   const context = {
     subscriptions: [],
@@ -70,10 +70,10 @@ test("the sidebar's + on its own page for a new Claude Code conversation keeps t
     assert.deepStrictEqual([api.test.sidebar().current, api.test.sidebar().standby], [id, id], 'the same conversation, still the empty sidebar\'s own');
     assert.deepStrictEqual(api.test.chatPages(), pages, 'no other conversation is made');
     assert.deepStrictEqual([view.webview.html === html, api.test.pagesMade(id), opened], [true, made, []], 'the page is not drawn again, and no tab opens');
-    assert.ok(await until(() => view.webview.posted.slice(from).some((m) => m && m.type === 'clearBox')), 'the page is told to empty its box and give it the keyboard');
-    assert.strictEqual(view.webview.posted.slice(from).some((m) => m && m.type === 'focus'), false, 'which is all it is told of the box');
+    assert.ok(await until(() => view.webview.posted.slice(from).some((m) => m && m.type === 'clearBox')), 'the page is told to clear its box and focus it');
+    assert.strictEqual(view.webview.posted.slice(from).some((m) => m && m.type === 'focus'), false, 'and it is told nothing else about the box');
 
-    /* Its first message makes it the conversation shown: the + then starts another. */
+    /* After its first message it is the conversation shown, and the + starts another. */
     view.fromPage({ type: 'send', text: 'hello' });
     assert.deepStrictEqual([api.test.sidebar().current, api.test.sidebar().standby], [id, '']);
     assert.strictEqual(await control.state.handlers['agentTower.chat.sidebarNewSession'](), true);
@@ -81,7 +81,7 @@ test("the sidebar's + on its own page for a new Claude Code conversation keeps t
     assert.ok(next, 'after a message the + starts another conversation in the sidebar');
     assert.strictEqual(control.state.context[sidebarMod.SHOWS], true, 'shown with Close, as a conversation the + starts');
 
-    /* The empty sidebar's own page again: New Conversation in the Sidebar and Ctrl+N there keep it as the + does. */
+    /* The empty sidebar's own page again: New Conversation in the Sidebar and Ctrl+N there keep it, as the + does. */
     assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), true);
     const own = await until(() => { const s = api.test.sidebar(); return s.standby && s.standby !== id ? s.standby : ''; });
     assert.ok(own, 'closed, the sidebar shows a new conversation of its own again');
@@ -92,7 +92,7 @@ test("the sidebar's + on its own page for a new Claude Code conversation keeps t
       const at = view.webview.posted.length;
       assert.strictEqual(await control.state.handlers[name](arg), true, `${name} answers that the sidebar has a new conversation`);
       assert.deepStrictEqual([api.test.sidebar().current, api.test.sidebar().standby, api.test.chatPages()], [own, own, before], `${name} keeps the sidebar's own page, making no other`);
-      assert.ok(await until(() => view.webview.posted.slice(at).some((m) => m && m.type === 'clearBox')), `${name} has the page empty its box`);
+      assert.ok(await until(() => view.webview.posted.slice(at).some((m) => m && m.type === 'clearBox')), `${name} has the page clear its box`);
     }
   } finally {
     delete control.state.config['agentTower.chat.engine'];

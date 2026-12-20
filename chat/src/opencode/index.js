@@ -22,7 +22,9 @@
  * answers it and no usage_update follows. Such a turn is reported as a turnStart with `unsolicited: true` and ends
  * once nothing more has come for a while (see OWN_QUIET_MS).
  *
- * The mode and effort that OpenCode lists for a session are read with options() and set with setOption().
+ * The mode and effort that OpenCode lists for a session are read with options() and set with setOption(). Each
+ * turnStart names the mode the turn runs in (`mode`, OpenCode's agent: build, plan), and implementPlan() takes a
+ * conversation out of plan mode and asks OpenCode to carry out the plan it proposed.
  *
  * The rest is used when OpenCode announces it, whatever its version. Slash commands come in available_commands_update
  * (commands()), and images and embedded files are sent as promptCapabilities allow (attachments()); a PDF or a text file
@@ -50,6 +52,7 @@
  * OpenCode, for the host that comes next.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const childProcess = require('child_process');
@@ -62,9 +65,13 @@ const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { createUserTimes } = require('./user-times');
 const { notTyped } = require('../notices');
+const { isTowerTurn } = require('./tower-turns');
 const { stopSession } = require('../host/agent-stop');
 const turnPages = require('../host/turn-pages');
 const compactionPoints = require('./compaction-point');
+const privateServer = require('./private-server');
+const savedData = require('./saved-data');
+const sessionChanges = require('./session-changes');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -85,6 +92,8 @@ const CHILD_UPDATES = 'opencode/child-session-updates';
 const CHILD_UPDATE = 'opencode/session/child_update';
 /* The config options shown next to the model, in this order. */
 const SHOWN_OPTIONS = Object.freeze(['mode', 'effort']);
+/* What implementPlan() sends once the conversation is out of plan mode, in Codex's words for its own. */
+const IMPLEMENT_PLAN = 'Please implement the plan.';
 /*
  * How long a turn OpenCode started itself may stay silent before it counts as over: shorter after reply text, which
  * ends a turn, than after anything else. A running tool, an unanswered permission request or question, or a scheduled
@@ -119,6 +128,16 @@ const CHILD_STATUS = Object.freeze({ created: 'running', running: 'running', com
 const CHILD_EVENTS = new Set(['text', 'reasoning', 'toolCall', 'toolResult']);
 const SUBAGENT_TOOLS = new Set(['subagent', 'task']);
 const providerList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(x)) : []);
+
+/* The policy that keeps the private servers of savedData() from starting MCP servers (noMcpEnv), and the file in this
+   module's folder that holds it. */
+const NO_MCP = Object.freeze({ experimental: { policies: [{ action: 'integration.use', resource: 'mcp:*', effect: 'deny' }] } });
+const NO_MCP_FILE = 'opencode-no-mcp.json';
+/* The first OpenCode the private servers of savedData() were seen to work with: its own and acp's saved permission
+   rules, its skills once its plugins started, and no MCP server started with NO_MCP (measured on 2.0.29, 2.0.32,
+   2.1.0, 2.1.4, 2.2.0, 2.2.3, 2.3.0, 2.3.1, 2.4.1 and 2.6.4). 2.0.0 starts them in spite of the policy and exits at once
+   from some of its private servers; the versions between were not tried. */
+const STORE_FROM = Object.freeze({ major: 2, minor: 0, patch: 29, text: '2.0.29' });
 
 const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
@@ -290,6 +309,8 @@ function bedrockHelp(major) {
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
  *   openDatabase(file)  opens OpenCode's database read only, in place of node:sqlite (user-times.js)
  *   findOpenCode, startAcp, execFile, isAlive(pid)   test seams
+ *   spawnServer    what starts a private server for savedData() (private-server.js), in place of child_process.spawn
+ *   storeFrom      overrides STORE_FROM ({ major, minor, patch, text })
  */
 function createOpenCode(opts = {}) {
   const now = opts.now || Date.now;
@@ -659,6 +680,18 @@ function createOpenCode(opts = {}) {
     if (h && !(proc && h.before(proc.conn.lineStart))) h.onUpdate(u);
   }
 
+  /* The inline configuration OpenCode of version line `line` starts with, beside the permission rules (acpLaunch). */
+  function inlineConfig(line) {
+    let config = null;
+    try {
+      config = typeof settings.config === 'function' ? settings.config(line) : settings.config;
+    } catch (e) {
+      log(`building the extra OpenCode config failed: ${e.message}`);
+    }
+    if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
+    return config;
+  }
+
   /* `restarted`: started by restartSoon(), not for something asked of it. */
   function ensure({ restarted = false } = {}) {
     if (disposed) return Promise.reject(new server.OpenCodeError('disposed', 'OpenCode integration was disposed'));
@@ -674,13 +707,7 @@ function createOpenCode(opts = {}) {
     const g = ++gen;
     try { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); } catch (_) { /* cwd falls back below */ }
     const line = (found.version && found.version.major) || 1;
-    let config = null;
-    try {
-      config = typeof settings.config === 'function' ? settings.config(line) : settings.config;
-    } catch (e) {
-      log(`building the extra OpenCode config failed: ${e.message}`);
-    }
-    if (settings.disabledProviders.length) config = { ...(config && typeof config === 'object' ? config : {}), disabled_providers: settings.disabledProviders };
+    const config = inlineConfig(line);
     const started = start({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config, cwd: fs.existsSync(root) ? root : undefined,
       baseEnv: base, spawn: opts.spawn });
     let exited;
@@ -759,6 +786,44 @@ function createOpenCode(opts = {}) {
 
   /* The OpenCode in use, or the one that would start; throws like findOpenCode. */
   const foundNow = () => (proc && proc.found ? proc.found : find({ configured: settings.binaryPath, env: { ...baseEnv(), ...settings.env } }));
+
+  /* The environment `acp` starts with (acpLaunch, inline configuration included), without its server password, as a
+     subcommand's (subcommandEnv): a private server in it reads what the conversations read. */
+  function storeEnv(found) {
+    const line = (found.version && found.version.major) || 1;
+    const launch = server.acpLaunch({ bin: found.path, version: found.version, env: settings.env, permissions: settings.permissions, config: inlineConfig(line),
+      baseEnv: envGiven || baseEnv() });
+    const e = { ...launch.env };
+    delete e.OPENCODE_SERVER_PASSWORD;
+    return server.subcommandEnv({}, e);
+  }
+  const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+
+  /*
+   * storeEnv() for a private server that reads saved data, which then starts no MCP server: one that lives through its
+   * folder's start connects every server configured there (2.4.1, measured), as `acp` does for a conversation. A policy
+   * denying them goes in the inline configuration, and in NO_MCP_FILE, which OPENCODE_CONFIG names unless it is set
+   * already: a policy of the inline configuration ranks below the project's, whose allow would start a server again, and
+   * that file's does not (measured). experimental.policies' integration.use of "mcp:*" is the form OpenCode 2 takes
+   * before 2.2.3 and after, which reads it as mcp.use.
+   */
+  function noMcpEnv(found) {
+    const env = storeEnv(found);
+    let inline = {};
+    try { const v = JSON.parse(env.OPENCODE_CONFIG_CONTENT || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) inline = v; } catch (_) { inline = {}; }
+    env.OPENCODE_CONFIG_CONTENT = JSON.stringify(server.deepMerge(inline, NO_MCP));
+    if (!env.OPENCODE_CONFIG) {
+      const file = path.join(root, NO_MCP_FILE);
+      const text = `${JSON.stringify(NO_MCP, null, 2)}\n`;
+      try {
+        let was = '';
+        try { was = fs.readFileSync(file, 'utf8'); } catch (_) { was = ''; }
+        if (was !== text) { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); fs.writeFileSync(file, text); }
+        env.OPENCODE_CONFIG = file;
+      } catch (e) { log(`writing ${file} failed: ${e.message}; a project that allows an MCP server may have it start for this reading`); }
+    }
+    return env;
+  }
 
   /* Runs `opencode <args>` (subcommandArgs adds --standalone on 2.x); resolves { stdout, stderr }, or rejects with an
      OpenCodeError of `code` carrying OpenCode's error message. */
@@ -1092,10 +1157,19 @@ function createOpenCode(opts = {}) {
       const v = h.pendingOptions.has('effort') ? h.pendingOptions.get('effort') : (o && typeof o.currentValue === 'string' ? o.currentValue : '');
       return v && v !== 'default' ? v : '';
     }
+    /* The mode (OpenCode's agent: build, plan) a turn runs in, counted as effortNow counts the effort; '' while OpenCode
+       offers none. */
+    function modeNow() {
+      const o = h.config.find((x) => x.id === 'mode');
+      const v = h.pendingOptions.has('mode') ? h.pendingOptions.get('mode') : (o && typeof o.currentValue === 'string' ? o.currentValue : '');
+      return v || '';
+    }
     /* A value stays pending until OpenCode has answered, so a config_option_update of an earlier change arriving
        meanwhile (seen on 2.4.1) does not show the old value again. One loop at a time sends them, in the order chosen,
        and takes in values chosen while it runs. */
     let applying = null;
+    /* implementPlan()'s promise while it switches the mode and sends. */
+    let implementing = null;
     function applyOptions(p) {
       if (applying) return applying;
       applying = (async () => {
@@ -1122,9 +1196,9 @@ function createOpenCode(opts = {}) {
       h.turnFrom = proc ? proc.conn.turnFrom : 0;
       h.turnAsks = new Map();
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
-      h.own = { turnId, at: now(), model: h.model || undefined, effort: effortNow() || undefined, timer: null, afterText: false, tools: new Set(), retrying: false };
+      h.own = { turnId, at: now(), model: h.model || undefined, effort: effortNow() || undefined, mode: modeNow() || undefined, timer: null, afterText: false, tools: new Set(), retrying: false };
       setStatus('working');
-      emit(m.beginOwn(turnId, h.own.at, h.own.model, h.own.effort));
+      emit(m.beginOwn(turnId, h.own.at, h.own.model, h.own.effort, h.own.mode));
       checkBackground();
       save();
     }
@@ -1349,10 +1423,11 @@ function createOpenCode(opts = {}) {
       h.running = item;
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
       const sentAt = now();
-      Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined });
-      if (!notTyped(item.text)) h.lastUserAt = sentAt;
+      Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined, mode: modeNow() || undefined });
+      /* A wake-up's message and a notice of Agent Tower's are not the user's either (tower-turns.js). */
+      if (!notTyped(item.text) && !isTowerTurn(item.text)) h.lastUserAt = sentAt;
       setStatus('working');
-      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments);
+      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments, item.mode);
       /* A message held behind the turn before this one is taken up: it takes its held row's place. Either way the
          message has an id of the engine's own, which withdraws it if no OpenCode takes it (finish). */
       item.shownId = item.heldId || `sent:${id}:${turnId}`;
@@ -1624,6 +1699,25 @@ function createOpenCode(opts = {}) {
         const p = proc;
         if (p && !p.conn.closed && h.loadedGen === p.gen && !h.running && !h.own) await applyOptions(p);
       },
+      /* Implement this plan?, asked on the page once a turn in plan mode has ended as it should: leaves plan mode for
+         build (the first other mode OpenCode lists where it lists no build) and then asks OpenCode to carry out the plan
+         it proposed, as Codex's page does. The message goes only once OpenCode has taken the mode: setOption waits for
+         its answer while nothing runs, and a turn sends what is still to be set before its prompt (runOne). A second
+         ask while one goes gets the first's promise, so the message goes once. Resolves as send(). */
+      implementPlan() {
+        if (implementing) return implementing;
+        const o = h.config.find((x) => x.id === 'mode');
+        const values = o ? o.options.filter((x) => x && typeof x.value === 'string' && x.value) : [];
+        const build = values.find((x) => x.value === 'build') || values.find((x) => x.value !== 'plan');
+        if (!build) return Promise.reject(new server.OpenCodeError('unsupported', 'OpenCode offers no mode to carry out a plan in for this conversation.'));
+        if (h.running || h.own || queue.length) return Promise.reject(new server.OpenCodeError('busy', 'Wait for the turn to end before implementing the plan.'));
+        implementing = (async () => {
+          if (modeNow() !== build.value) await h.setOption('mode', build.value);
+          if (modeNow() !== build.value) throw new server.OpenCodeError('badRequest', `OpenCode did not switch this conversation to ${build.name || build.value}.`);
+          return h.send(IMPLEMENT_PLAN);
+        })().finally(() => { implementing = null; });
+        return implementing;
+      },
       respondPermission(requestId, decision) {
         const a = asks.get(requestId);
         if (!a) return false;
@@ -1705,8 +1799,47 @@ function createOpenCode(opts = {}) {
         for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
         return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
       },
-      remoteCalls: ['stopSubagent'],
-      remoteFields: ['stopsSubagents', 'programVersion'],
+      /* Whether this OpenCode can give the conversation's changes (sessionChanges()): OpenCode 2 from
+         session-changes.js FIRST on; false when none is found. */
+      showsChanges() {
+        try { return sessionChanges.gives(foundNow().version); } catch (_) { return false; }
+      },
+      /*
+       * What the conversation changed in its folder from its first turn to its last, as OpenCode's snapshots of the
+       * folder have it (session-changes.js): `opencode api session.diff` in a private server, from its first user
+       * message to its last, which come from OpenCode's database (or its export, where that cannot be read). Resolves
+       * { files: [{ file, status, additions, deletions, patch }], root, repository, snapshots }: `file` relative to
+       * `root`, the Git repository the folder is in (the folder itself when it is in none, `repository` false);
+       * `snapshots` whether any reply has a snapshot, null when not known. A turn that runs counts up to its last
+       * finished step.
+       */
+      async sessionChanges() {
+        const found = foundNow();
+        if (!sessionChanges.gives(found.version)) throw new server.OpenCodeError('unsupported', `Showing a conversation's changes needs OpenCode ${sessionChanges.FIRST.text} or later.`);
+        const where = sessionChanges.repositoryOf(h.cwd);
+        const out = { files: [], root: where.root, repository: where.repository, snapshots: null };
+        let turns = null;
+        try { turns = sessionChanges.turnsOf(await databaseFile(), id, { open: opts.openDatabase }); } catch (e) { log(`reading the turns of ${id} from OpenCode's database failed: ${(e && e.message) || e}`); }
+        let first = turns ? turns.first : '';
+        let last = turns ? turns.last : '';
+        if (turns) out.snapshots = turns.snapshots;
+        else {
+          const look = times.lookupOf(await exportOf(found, id));
+          const users = look && Array.isArray(look.users) ? look.users.filter((u) => u && typeof u.id === 'string' && u.id) : [];
+          first = users.length ? users[0].id : '';
+          last = users.length ? users[users.length - 1].id : '';
+        }
+        if (!first) return out;
+        const r = await runSub(found, ['api', 'session.diff', '--param', `sessionID=${id}`, '--param', `from=${first}`, '--param', `to=${last || first}`], 'changesFailed',
+          { timeout: 60000, maxBuffer: EXPORT_BUFFER });
+        let v;
+        try { v = JSON.parse(r.stdout); } catch (_) { throw new server.OpenCodeError('changesFailed', 'OpenCode\'s list of the conversation\'s changes could not be read.'); }
+        if (!v || !Array.isArray(v.data)) throw new server.OpenCodeError('changesFailed', (v && typeof v.message === 'string' && v.message) || 'OpenCode did not list the conversation\'s changes.');
+        out.files = sessionChanges.filesOf(v);
+        return out;
+      },
+      remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan'],
+      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {
@@ -1793,8 +1926,8 @@ function createOpenCode(opts = {}) {
         const out = { id, cwd: h.cwd, model: h.model, effortChoice: h.effortChoice, chosen: [...h.chosen], pendingOptions: [...h.pendingOptions], choiceKept: h.choiceKept,
           base: h.base, turnFrom: h.turnFrom, turn: null, asks: [...h.turnAsks.values()] };
         const r = h.running;
-        if (r && r.promptId) out.turn = { kind: 'user', turnId: r.turnId, promptId: r.promptId, text: r.text, sentAt: r.sentAt, attachments: r.attachments || [], model: r.model, effort: r.effort, aborted: r.aborted === true };
-        else if (h.own) out.turn = { kind: 'own', turnId: h.own.turnId, at: h.own.at, model: h.own.model, effort: h.own.effort };
+        if (r && r.promptId) out.turn = { kind: 'user', turnId: r.turnId, promptId: r.promptId, text: r.text, sentAt: r.sentAt, attachments: r.attachments || [], model: r.model, effort: r.effort, mode: r.mode, aborted: r.aborted === true };
+        else if (h.own) out.turn = { kind: 'own', turnId: h.own.turnId, at: h.own.at, model: h.own.model, effort: h.own.effort, mode: h.own.mode };
         return out;
       },
       /* Takes the conversation on from the checkpoint `s` of an earlier host, in the program `p` now reads. */
@@ -1824,17 +1957,17 @@ function createOpenCode(opts = {}) {
           const givenUp = new Promise((_, reject) => { giveUp = reject; });
           givenUp.catch(() => {});
           const item = { text: String(t.text || ''), extra: {}, prompt: [], attachments: Array.isArray(t.attachments) ? t.attachments : [], done: () => {}, aborted: t.aborted === true,
-            sent: true, givenUp, giveUp, promptId: t.promptId, turnId: t.turnId, sentAt: Number(t.sentAt) || now(), model: t.model, effort: t.effort };
+            sent: true, givenUp, giveUp, promptId: t.promptId, turnId: t.turnId, sentAt: Number(t.sentAt) || now(), model: t.model, effort: t.effort, mode: t.mode };
           h.running = item;
           setStatus('working');
-          emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments));
+          emit(m.begin(item.turnId, item.text, item.sentAt, item.model, item.effort, item.attachments, item.mode));
           Promise.race([p.conn.expect(t.promptId, 'session/prompt'), givenUp]).then((result) => finish(item, p, result, undefined), (e) => finish(item, p, undefined, e))
             .then(() => drain());
           if (item.aborted) watchStop(item);
         } else {
-          h.own = { turnId: t.turnId, at: Number(t.at) || now(), model: t.model, effort: t.effort, timer: null, afterText: false, tools: new Set(), retrying: false };
+          h.own = { turnId: t.turnId, at: Number(t.at) || now(), model: t.model, effort: t.effort, mode: t.mode, timer: null, afterText: false, tools: new Set(), retrying: false };
           setStatus('working');
-          emit(m.beginOwn(h.own.turnId, h.own.at, h.own.model, h.own.effort));
+          emit(m.beginOwn(h.own.turnId, h.own.at, h.own.model, h.own.effort, h.own.mode));
           ownArm();
         }
       },
@@ -2056,7 +2189,7 @@ function createOpenCode(opts = {}) {
       /* Only the export has the times of the last message and reply, which the conversation lists show. */
       if (look) {
         for (const e of h.events) {
-          if (e.type === 'userMessage' && e.synthetic !== true && !notTyped(e.text) && e.at > h.lastUserAt) h.lastUserAt = e.at;
+          if (e.type === 'userMessage' && e.synthetic !== true && !notTyped(e.text) && !isTowerTurn(e.text) && e.at > h.lastUserAt) h.lastUserAt = e.at;
           if (e.type === 'turnEnd' && e.reason !== 'aborted' && e.at > h.lastReplyAt) h.lastReplyAt = e.at;
         }
       }
@@ -2353,6 +2486,92 @@ function createOpenCode(opts = {}) {
         log(`listing OpenCode's credentials failed: ${(e && e.message) || e}`);
         return null;
       }
+    },
+
+    /*
+     * What OpenCode 2 keeps on disk for folder `args.cwd`, read or changed in a private server of its own
+     * (private-server.js, saved-data.js), in the environment and inline configuration `acp` starts with (storeEnv) and
+     * with every MCP server denied (noMcpEnv):
+     *   'permissions'      { project: { id, directory }, rules: [{ id, action, resource, created }] }, the rules Allow
+     *                      always saved for the folder's project
+     *   'removePermission' { id }: removes that rule
+     *   'mcpServers'       { servers: [{ name, type, command | url, disabled, file }], project, global }: the configured
+     *                      MCP servers, and the files `opencode mcp add` writes for the folder and for every folder
+     *   'addMcpServer'     { name, global, command | url, environment, headers }: `opencode mcp add`; resolves { file }
+     *   'skills'           { started, skills: saved-data.js skillRows() }, `started` false when the folder's plugins
+     *                      had not started within the wait and the list may lack some
+     *   'instructions'     saved-data.js instructionFiles(), from the folders alone
+     * Throws an OpenCodeError 'unsupported' on OpenCode 1, which has no private server, and 'tooOld' before STORE_FROM.
+     */
+    async savedData(op, args = {}) {
+      const found = foundNow();
+      const a = args && typeof args === 'object' ? args : {};
+      const cwd = typeof a.cwd === 'string' && path.isAbsolute(a.cwd) ? a.cwd : '';
+      const env = storeEnv(found);
+      const home = env.HOME || os.homedir();
+      /* Where OpenCode keeps its configuration: as `opencode debug paths` names it, else where it looks by default. */
+      const configDirOf = async () => {
+        try { const c = (await api.dataPaths()).config; if (c) return c; } catch (e) { log(`reading OpenCode's folders failed: ${e.message}`); }
+        return path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'opencode');
+      };
+      if (op === 'instructions') {
+        const configDir = await configDirOf();
+        return savedData.instructionFiles({ cwd: cwd ? realPath(cwd) : '', configDir, home, env, version: found.version || 1 });
+      }
+      if (!found.version || found.version.major < 2) throw new server.OpenCodeError('unsupported', 'This needs OpenCode 2.');
+      const from = opts.storeFrom || STORE_FROM;
+      if (!savedData.atLeast(found.version, from)) {
+        throw new server.OpenCodeError('tooOld', `This needs OpenCode ${from.text} or later, and this is OpenCode ${found.version.text || [found.version.major, found.version.minor, found.version.patch].join('.')}. Update it with npm install -g @opencode/cli@latest.`);
+      }
+      if (op === 'addMcpServer') {
+        if (!cwd && !a.global) throw new server.OpenCodeError('badRequest', 'There is no folder to add the server to.');
+        let args2;
+        try { args2 = savedData.mcpAddArgs(a); } catch (e) { throw new server.OpenCodeError('badRequest', e.message); }
+        const r = await new Promise((resolve, reject) => {
+          execFile(found.path, server.subcommandArgs(found.version, args2), { cwd: cwd || os.homedir(), timeout: 60000, env, windowsHide: true }, (err, stdout, stderr) => {
+            if (err) { reject(new server.OpenCodeError('mcpAddFailed', String(stderr || stdout || err.message).replace(ANSI, '').trim().slice(0, 300))); return; }
+            resolve(String(stdout || ''));
+          });
+        });
+        const m = /added to (.+?)\s*$/m.exec(r.replace(ANSI, ''));
+        return { file: m ? m[1].trim() : '' };
+      }
+      const dir = cwd ? realPath(cwd) : '';
+      const readEnv = noMcpEnv(found);
+      const open = (fn) => privateServer.withServer({ bin: found.path, env: readEnv, cwd: dir && fs.existsSync(dir) ? dir : (fs.existsSync(root) ? root : os.homedir()), spawn: opts.spawnServer }, fn)
+        .catch((e) => { throw e instanceof server.OpenCodeError ? e : new server.OpenCodeError('readFailed', String(e && e.message || e).slice(0, 300)); });
+      const here = privateServer.location(dir);
+      if (op === 'permissions') {
+        return open(async (s) => {
+          const where = dir ? await s.get(`/api/location?${here}`) : null;
+          const project = where && where.project && typeof where.project.id === 'string' ? { id: where.project.id, directory: String(where.project.directory || dir) } : null;
+          const listed = await s.get(`/api/permission/saved${project ? `?projectID=${encodeURIComponent(project.id)}` : ''}`);
+          const rules = (listed && Array.isArray(listed.data) ? listed.data : []).filter((r) => r && typeof r.id === 'string' && (!project || r.projectID === project.id))
+            .map((r) => ({ id: r.id, action: String(r.action || ''), resource: String(r.resource || ''), created: Date.parse((r.time && r.time.created) || '') || Number((r.time && r.time.created) || 0) || 0 }));
+          return { project, rules };
+        });
+      }
+      if (op === 'removePermission') {
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(a.id || ''))) throw new server.OpenCodeError('badRequest', 'Not a saved rule.');
+        await open((s) => s.del(`/api/permission/saved/${encodeURIComponent(a.id)}`));
+        return true;
+      }
+      if (op === 'mcpServers') {
+        const entries = await open((s) => s.get(`/api/config?${here}`));
+        const configDir = await configDirOf();
+        return { servers: savedData.mcpServers(entries), project: dir ? savedData.configFileIn(dir) : '', global: savedData.configFileIn(configDir) };
+      }
+      if (op === 'skills') {
+        const configDir = await configDirOf();
+        return open(async (s) => {
+          const started = dir ? await s.started(dir) : true;
+          const where = dir ? await s.get(`/api/location?${here}`) : null;
+          const listed = await s.get(`/api/skill${dir ? `?${here}` : ''}`);
+          const projectDir = where && where.project && typeof where.project.directory === 'string' && where.project.id !== 'global' ? where.project.directory : dir;
+          return { started, skills: savedData.skillRows(listed && listed.data, { projectDir, configDir, home }) };
+        });
+      }
+      throw new server.OpenCodeError('badRequest', `Not a reading of OpenCode's saved data: ${String(op).slice(0, 40)}`);
     },
 
     async mcpList() {

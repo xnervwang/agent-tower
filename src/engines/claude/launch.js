@@ -46,9 +46,8 @@ const THINKING_BUDGET = 31999;
    needs approval, comes first. */
 const MODES = Object.freeze(['dontAsk', 'default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions']);
 /* The permission mode a new conversation starts in, from the window's Claude Code settings `s` (the chat host's
-   claudeSettings(): initialPermissionMode is the mode its setting names, else the one picked last), as Claude Code's
-   own claudeCode.initialPermissionMode names it: 'manual' is the default mode, and Bypass permissions is the default
-   mode too unless allowDangerouslySkipPermissions is on; '' when none is named, which leaves it to Claude Code. */
+   claudeSettings()). initialPermissionMode is the mode the setting names, or else the mode picked last, in the
+   values of claudeCode.initialPermissionMode. '' when no mode is named: Claude Code then chooses. */
 function startingMode(s) {
   const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
   const m = asked === 'manual' ? 'default' : asked;

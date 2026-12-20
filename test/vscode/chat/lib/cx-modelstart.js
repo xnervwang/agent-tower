@@ -366,7 +366,7 @@ async function run(t) {
       const where = await ext('return api.test.sidebar();').catch(() => null);
       if (check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'cx-modelstart: home: the chat view is in the secondary side bar', where)) {
         const c = await useCase('home', { config: { model: LONG, model_provider: 'bedrock' }, account: 'apikey' }, ['config/read']);
-        /* The side bar's frame that has `selector`, found by where its webview sits: over the side bar. */
+        /* The frame that has `selector`, picked by its webview's position: the one over the side bar. */
         const inSide = (selector, ms) => until(async () => {
           const area = await page.locator(AUX).first().boundingBox().catch(() => null);
           if (!area) return null;
@@ -445,7 +445,7 @@ async function run(t) {
             check(!!homeLook && !!pageLook && homeLook.agent === 'Codex' && homeLook.fill === pageLook.fill && homeLook.ink === pageLook.ink && homeLook.fill !== homeLook.themeFill,
               'cx-modelstart: home: the send button on Codex\'s home page has the same fill and arrow colour as a Codex conversation\'s', { home: homeLook, page: pageLook });
             check(!!homeLook && !!pageLook && homeLook.edge !== '' && homeLook.edge === pageLook.edge && homeLook.edge !== homeLook.themeFocus,
-              'cx-modelstart: home: with the focus in it, the message box on Codex\'s home page has the same edge as a Codex conversation\'s', { home: homeLook, page: pageLook });
+              'cx-modelstart: home: the focused message box has the same edge on Codex\'s home page as on a conversation page', { home: homeLook, page: pageLook });
           } finally {
             if (widthWas) await widthTo(widthWas);
           }
@@ -459,5 +459,5 @@ async function run(t) {
   }
 }
 
-/* However the step ends, each tab it opens is closed by the id it is named by, and checked closed (lib/own-tabs.js). */
+/* However the step ends, each tab it opened is closed by its id, and the step checks that it closed (lib/own-tabs.js). */
 module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readStart, readHome };

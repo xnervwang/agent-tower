@@ -91,8 +91,8 @@ function configFile(env = process.env) {
 
 /*
  * The file system the folders are read on: the real path (native), the path with its links resolved and the rest as
- * given (started), a file's status and text. A check passes another system's in their place, and `P`, that system's
- * path module.
+ * given (started), and a file's status and text. Checks substitute another system's functions, together with `P`,
+ * that system's path module.
  */
 const HOST_FS = Object.freeze({
   native: (p) => fs.realpathSync.native(p),
@@ -139,9 +139,10 @@ function gitFolderUp(dir, fsx, P) {
   return '';
 }
 
-/* For folder `d` whose .git is a linked work tree's file, its entry in the repository's git folder: { dotGit, entry,
-   back, common }, the .git file, the folder its gitdir: line names, and the paths the entry's gitdir and commondir
-   files name; null otherwise. */
+/* For a folder `d` whose .git is the file of a linked work tree, returns the work tree's entry in the repository's git
+   folder as { dotGit, entry, back, common }. `dotGit` is the .git file and `entry` is the folder its gitdir: line
+   names; `back` and `common` are the paths in the entry's gitdir and commondir files. Returns null for any other
+   folder. */
 function workTreeEntry(d, fsx, P) {
   const dotGit = P.join(d, '.git');
   let first = '';
@@ -168,10 +169,11 @@ function linkedRoot(d, fsx = HOST_FS, P = path) {
 
 /*
  * The key the Windows program reads trust under when it is started in folder `cwd` as given (2.1.353, as its
- * workspace-trust reports and finds it): `cwd` with its links and junctions resolved and nothing else changed, then
- * the root up from there as repositoryRoot() finds it. A linked work tree's root is the repository its git records
- * name, with the drive letter cased as in the started path; a work tree whose records spell its .git differently from
- * the started path, other than in the drive letter's case and the separators, counts as a repository of its own.
+ * workspace-trust reports and finds it). It is the root that repositoryRoot() finds going up from `cwd`, after
+ * resolving the links and junctions in `cwd` and changing nothing else. A linked work tree's root is the repository
+ * its git records name, with the drive letter cased as in the started path. A work tree whose records spell its .git
+ * differently from the started path, other than in the drive letter's case and the separators, counts as a
+ * repository of its own.
  */
 function startedKey(cwd, fsx = HOST_FS, P = path.win32) {
   let dir;
@@ -185,7 +187,7 @@ function startedKey(cwd, fsx = HOST_FS, P = path.win32) {
   return keyOf(root || dir, 'win32');
 }
 
-/* The keys under which folder `cwd` is read and written on `platform` (see above). */
+/* Returns the keys under which folder `cwd` is read and written on `platform` (see above). */
 function keysOf(cwd, key, platform, fsx = HOST_FS, P = pathOf(platform)) {
   if (platform !== 'win32') return [key];
   const started = startedKey(String(cwd || '.'), fsx, P);
@@ -262,9 +264,9 @@ function trustFolder(cwd, { env = process.env, platform = process.platform, fsx 
  * The engine's calls, for the folder a conversation works in on channel `channel` (the default one when not given),
  * which each conversation has too (callNames), and startOf(conv): how conversation `conv` starts its program now,
  * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
- * home folder a page trusted. `log(line)` gets a line for each program stopped once its folder is trusted, and for
- * the keys recorded before a program starts. `platform` and `fsx` let a check stand in for the system and its files, as
- * for folderTrust().
+ * home folder a page trusted. `log(line)` receives a line for each program stopped once its folder is trusted, and a
+ * line for the keys recorded before a program starts. A check can use `platform` and `fsx` to stand in for the system
+ * and its files, as it can for folderTrust().
  */
 const SETTLE_MS = 5000;
 
@@ -279,8 +281,8 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   const accepted = new Set();
   const treated = (t) => (!t.trusted && accepted.has(t.key) ? { ...t, trusted: true, accepted: true } : { ...t, accepted: false });
   const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel), platform, fsx }));
-  /* Before conversation `c`'s program starts, a folder trusted under some of its keys gets the rest recorded too, since
-     that program reads one of them (Windows; elsewhere a folder has one key). */
+  /* Before conversation `c`'s program starts, a folder trusted under some of its keys has the remaining keys recorded
+     too, because the program may read any one of them (on Windows; elsewhere a folder has only one key). */
   const complete = (c, t) => {
     if (!t || !t.trusted || t.home || !Array.isArray(t.missing) || !t.missing.length) return;
     try {

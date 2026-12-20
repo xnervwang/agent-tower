@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A Codex conversation's goal (src/engines/codex/goals.js): the shape the engine gives it, the listed rows that carry
- * it, Pause, Resume and Clear, an open conversation hearing its goal change, and the refusals, against the stand-in
- * app-server with test/fake-codex/goals.js.
+ * it and which of them are read (only those the session list has on the screen), Pause, Resume and Clear, an open
+ * conversation hearing its goal change, and the refusals, against the stand-in app-server with test/fake-codex/goals.js,
+ * and the reads for the rows on the screen counted against a stand-in for the app-server's goal requests alone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -72,23 +73,29 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
 
   const engine = createEngine({ channels: () => [channel({})], env: process.env });
   try {
-    /* ── listed rows ── */
-    const heard = nextChange(engine, listedId);
+    /* ── listed rows: a listing reads none, the rows on the screen are read ── */
     /* The stand-in's thread/read says a conversation whose folder is gone went on in /w, and the engine lists only rows
        in the window's folders. */
-    await engine.listSessions({ folders: ['/old-project', '/w'] });
-    eq(await heard, { sessionId: listedId }, 'listing reads the goals of the listed conversations, and when one has a goal the list is told to read again');
+    const both = { folders: ['/old-project', '/w'] };
+    await engine.listSessions(both);
+    await engine._goalReads();
+    eq([gets(listedId), gets(oldId), 'goal' in (await rowOf(engine, listedId))], [0, 0, false],
+      'a listing reads no goal, and a row whose goal has not been read carries none');
+    const heard = nextChange(engine, listedId);
+    eq(await engine.goalsOnScreen([listedId, oldId], 'window'), 2, 'the rows the session list has on the screen have their goals read');
+    eq(await heard, { sessionId: listedId }, 'and when one has a goal the list is told to read again');
     await engine._goalReads();
     const row = await rowOf(engine, listedId);
     eq(row.goal, { status: 'paused', objective: `${long.replace(/\s+/g, ' ').trim().slice(0, goals.OBJECTIVE_LISTED - 1)}…`, tokensUsed: 1200, tokenBudget: 50000, timeUsedSeconds: 60,
       createdAt: 1797000000000, updatedAt: 1797000050000, actions: ['resume', 'clear'] },
     'then its row carries the goal: status, the objective cut short, tokens used of the budget, time, and the actions it takes');
-    eq('goal' in (await rowOf(engine, oldId, { folders: ['/old-project', '/w'] })), false, 'a row whose conversation has no goal has no goal field');
+    eq(['goal' in (await rowOf(engine, oldId, both)), gets(oldId)], [false, 1], 'a row whose conversation has no goal has no goal field once read');
     await engine._goalReads();
     const before = gets(listedId);
     await engine.listSessions();
     await engine._goalReads();
-    eq(gets(listedId), before, 'a goal read a moment ago is not read again for the next listing');
+    eq([gets(listedId), await engine.goalsOnScreen([listedId, oldId], 'window'), gets(listedId)], [before, 0, before],
+      'a goal read a moment ago is not read again for the next listing, nor when the list says again that its row is on the screen');
     eq(await engine.goalOf(listedId), { ...row.goal, objective: long }, 'goalOf() reads a conversation\'s goal with its whole objective');
 
     /* ── Pause, Resume and Clear on a listed conversation ── */
@@ -136,13 +143,14 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const eager = createEngine({ channels: () => [channel({})], env: process.env, goalFreshMs: 0, listReuseMs: 0, quietListMs: 0 });
     try {
       await eager.listSessions();
+      await eager.goalsOnScreen([listedId, oldId], 'window');
       await eager._goalReads();
       const all = JSON.parse(fs.readFileSync(goalsFile, 'utf8'));
       all[listedId] = { ...all[listedId], status: 'budgetLimited', tokensUsed: 1000 };
       fs.writeFileSync(goalsFile, JSON.stringify(all));
       const told = nextChange(eager, listedId);
       await eager.listSessions();
-      eq([await told, (await rowOf(eager, listedId)).goal.status], [{ sessionId: listedId }, 'budgetLimited'], 'a goal another process changed shows on a listing after the fresh time');
+      eq([await told, (await rowOf(eager, listedId)).goal.status], [{ sessionId: listedId }, 'budgetLimited'], 'a goal another process changed shows on a listing after the fresh time, its row on the screen');
       /* The folder /old-project lists oldId, which has no goal. */
       const folders = { folders: ['/old-project', '/w'] };
       await eager.listSessions(folders);
@@ -151,7 +159,12 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       await eager.listSessions(folders);
       await eager._goalReads();
       eq(['goal' in (await rowOf(eager, oldId, folders)), gets(oldId), gets(listedId) > readsBefore[1]], [false, readsBefore[0], true],
-        'and a listing after the fresh time reads again the goal of a row that has one, but not of a row that had none, as Codex\'s panel reads none while the window is idle');
+        'and a listing after the fresh time reads again the goal of a row on the screen that has one, but not of a row that had none, as Codex\'s panel reads none while the window is idle');
+      await eager.goalsOnScreen([], 'window');
+      const offBefore = gets(listedId);
+      await eager.listSessions(folders);
+      await eager._goalReads();
+      eq(gets(listedId), offBefore, 'a row that has left the screen is not read again at a listing, however long ago its goal was read');
     } finally { await eager.dispose(); }
   } catch (e) {
     bad(`the goal checks failed: ${(e && e.stack) || e}`);
@@ -198,11 +211,62 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(await codeOf(none.goalOf(listedId)), ['EngineError', 'unsupported', 'This Codex has no conversation goals; a newer Codex has them'], 'a Codex without goals says so');
     const asked = requests().filter((r) => r.method === 'thread/goal/get').length;
     await none.listSessions();
+    await none.goalsOnScreen([listedId], 'window');
     await none._goalReads();
     eq([requests().filter((r) => r.method === 'thread/goal/get').length, 'goal' in (await rowOf(none, listedId))], [asked, false],
-      'and its listings read no goals and carry none');
+      'and the rows it lists read no goals, on the screen too, and carry none');
     eq(await codeOf(none.pauseGoal(listedId)), ['EngineError', 'unsupported', 'This Codex has no conversation goals; a newer Codex has them'], 'nor does it pause one');
   } finally { await none.dispose(); }
+  /* ── the reads for the rows on the screen, counted ── */
+  {
+    /* The goals part alone, its app-server a stand-in that answers thread/goal/get from `goalsNow` and counts each. */
+    const ids = Array.from({ length: 368 }, (_, i) => `01a2eeee-0000-7000-8000-${String(i).padStart(12, '0')}`);
+    const goalsNow = { [ids[3]]: seeded(ids[3], { objective: 'Keep the docs current', status: 'paused' }), [ids[30]]: seeded(ids[30], { objective: 'Ship it', status: 'active' }) };
+    const asked = [];
+    const s = { pid: 1, request: async (method, p) => { asked.push(p.threadId); return { goal: goalsNow[p.threadId] || null }; } };
+    const fired = [];
+    const part = goals.create({ ctx: {}, log: () => {}, server: async () => s, open: new Map(), fireSessions: (ev) => fired.push(ev), holderOf: () => '', ownServers: () => [] });
+    const reads = () => { const n = asked.length; asked.length = 0; return n; };
+    const list = (at = () => 1797000100) => ids.map((id, i) => part.sessionInfo({ id }, { updatedAt: at(i) }));
+    const settle = () => part.engine._goalReads();
+    try {
+      const first = list();
+      await settle();
+      eq([reads(), first.every((x) => x && typeof x.then !== 'function' && !('goal' in x))], [0, true],
+        'a first listing of 368 conversations reads no goal and answers at once, every row with no goal field');
+      const screen = ids.slice(0, 25);
+      eq(await part.engine.goalsOnScreen(screen, 'window'), 25, 'a screen of 25 rows asks for 25 reads');
+      await settle();
+      const shown = list();
+      eq([asked.length, [...new Set(asked)].length, asked.every((x) => screen.includes(x))], [25, 25, true], 'each row on the screen is read once, and no other');
+      reads();
+      eq([shown[3].goal && shown[3].goal.status, 'goal' in shown[5], 'goal' in shown[30], fired.length > 0], ['paused', false, false, true],
+        'the next listing carries the goal read for a row on the screen, none for one read as having none or one not read yet, and the list was told');
+      await settle();
+      eq(reads(), 0, 'that listing reads nothing more');
+      const next = ids.slice(25, 50);
+      eq(await part.engine.goalsOnScreen(next, 'window'), 25, 'scrolled a screen down, the 25 rows that came on the screen are asked for');
+      await settle();
+      eq([asked.length, asked.every((x) => next.includes(x))], [25, true], 'and only they are read, once each');
+      reads();
+      eq([await part.engine.goalsOnScreen(screen, 'window'), reads()], [0, 0], 'scrolled back up, rows read before are not read again while nothing changed');
+      list((i) => (i === 10 || i === 40 ? 1797000200 : 1797000100));
+      await settle();
+      eq(asked, [ids[10]], 'a listing that finds two conversations changed reads again only the one whose row is on the screen');
+      reads();
+      eq(await part.engine.goalsOnScreen([ids[40]], 'window'), 1, 'the other is read once its row comes on the screen');
+      await settle();
+      eq(reads(), 1, 'once');
+      await part.engine.goalsOnScreen([ids[60]], 'other window');
+      await settle();
+      reads();
+      list((i) => ([10, 40, 60].includes(i) ? 1797000300 : 1797000100));
+      await settle();
+      eq(asked.sort(), [ids[40], ids[60]].sort(), 'each window\'s rows on the screen are kept apart: a change is read again for a row on either window\'s screen, and not for one that left both');
+      reads();
+    } catch (e) { bad(`the reads for the rows on the screen failed: ${(e && e.stack) || e}`); }
+    finally { part.dispose(); }
+  }
   ok('the goal checks ran to the end');
   void wait;
 };

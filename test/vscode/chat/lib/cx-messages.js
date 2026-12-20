@@ -108,7 +108,7 @@ async function onCodexPage(t, what, body, preview = '') {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   const undo = t.folder ? makeRepo(t.folder) : () => {};
-  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
+  /* The window's chat tabs before the step; at its end, only tabs the step opened are closed. */
   const had = await chatTabs(call);
   /* The stand-in program lists a conversation of its own waiting for an approval; with no notice of it, nothing covers
      the message box in the pictures. */
@@ -201,7 +201,7 @@ const MD_TITLE = 'Tests #1 fix';
 /* Codex's own page's Copy as Markdown of MD_TURN under MD_TITLE: the title's # escaped, your message quoted, the work
    before the answer quoted in a fold of its messages with the command in a fold of its own, without its shell. */
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
-/* A reply with a numbered list whose second item holds a list of its own; the step waits for the third item's words
+/* A reply with a numbered list whose second item contains a nested list; the step waits for the third item's text
    (LIST_LAST). */
 const LIST_LAST = 'Write the file.';
 const LIST_REPLY = `Steps:\n\n1. Read the rows.\n2. Join each row with commas.\n   - Quote fields that hold a comma.\n   - Leave numbers as they are.\n3. ${LIST_LAST}`;

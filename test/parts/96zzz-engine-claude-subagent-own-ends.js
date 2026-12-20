@@ -5,15 +5,15 @@
 'use strict';
 /*
  * The lines a Claude Code conversation draws for the ends of its subagents and of their own work
- * (src/engines/claude/mapper.js, history.js), as Claude Code's panel draws them: a subagent's own background command or
+ * (src/engines/claude/mapper.js, history.js), as Claude Code's panel draws them. A subagent's own background command or
  * monitor ends with no line in the conversation (the program tells the subagent of it, with owned_by_subagent and
- * parent_task_id, or, from a program that does not say so, the call came in the subagent's message); a subagent the
- * turn waited for ends with no line, finished or failed, live and in a replay of its transcript, as the panel draws the
- * line of a task's end only for a notice the program gives the model, and of a subagent the turn waited for it tells
- * the model in the call's result alone; a background subagent that handed back while a command of its own still runs
- * has a notice that it waits on that work, and one later that it finished, neither drawn while the conversation runs,
- * as the panel draws no line of a subagent's end then (the program gives its output no message for the notice). The messages are shaped like those of Claude Code
- * 2.1.347, with made-up ids.
+ * parent_task_id, or, from a program that does not say so, the call came in the subagent's message). A subagent the
+ * turn waited for ends with no line, whether it finished or failed, live and in a replay of its transcript: the panel
+ * draws the line of a task's end only for a notice the program gives the model, and the program tells the model of a
+ * subagent the turn waited for only in the call's result. A background subagent that handed back while a command of its
+ * own still runs has a notice that it waits on that work, and a later one that it finished; neither is drawn while the
+ * conversation runs, since the panel draws no line of a subagent's end then (the program gives its output no message
+ * for the notice). The messages are shaped like those of Claude Code 2.1.347, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -77,7 +77,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     m.startTurn('t1');
     const evs = feedAll(m, waited(owned));
     eq(lines(evs), [],
-      `a subagent's own background command and monitor end with no line in the conversation (${owned ? 'the program names them the subagent\'s' : 'their calls came in the subagent\'s messages'}), nor does the subagent the turn waited for`);
+      `a subagent's own background command and monitor end with no line in the conversation (${owned ? 'the program names them the subagent\'s' : 'their calls came in the subagent\'s messages'}), and neither does the subagent the turn waited for`);
   }
   {
     const m = mapper();
@@ -127,7 +127,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(evs.filter((e) => e.type === 'userMessage' && e.origin === 'task-notification').map((e) => [e.noLine === true, /is waiting on its own background work/.test(e.text)]),
       [[true, true], [true, false]],
       'a background subagent that hands back while a command of its own runs has a notice that it waits on that work, then one that it finished, both marked as drawn with no line');
-    eq(lines(evs), [], 'neither notice draws a line while the conversation runs, as Claude Code\'s panel draws none, and the command ends with no line');
+    eq(lines(evs), [], 'neither notice draws a line while the conversation runs, matching Claude Code\'s panel, and the command ends with no line');
   }
 
   /* ---------- replayed from a transcript ---------- */

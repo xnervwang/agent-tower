@@ -40,7 +40,7 @@ function rect(e, x0, y0, x1, y1, id = 1) {
 const drag = (e, id, from, to, more = {}) => { e.down(at(id, from.x, from.y, more), BOX); e.move(at(id, to.x, to.y, more)); return e.up(id); };
 const objects = (e) => e.getSnapshot().document.objects;
 
-test('a press picks a line by its middle, a shape by its outline, an arrow by its head and an ink inside it, within the tolerance', () => {
+test('a press picks a line by its middle, a shape by its outline, an arrow by its head and an ink by a press inside it, within the tolerance', () => {
   const stroke = D.finishStroke({ points: [{ x: 10, y: 10 }, { x: 110, y: 10 }], style });
   assert.equal(D.hits(stroke, { x: 60, y: 14 }, 0), false);
   assert.equal(D.hits(stroke, { x: 60, y: 14 }, 3), true);
@@ -75,7 +75,7 @@ test('the select tool moves the object pressed, one step, kept on the canvas; a 
   const o = rect(e, 50, 50, 150, 100);
   assert.equal(e.getSnapshot().activeTool, 'select');
   drag(e, 2, { x: 100, y: 52 }, { x: 101, y: 52.5 });
-  assert.deepEqual(objects(e)[0].bounds, o.bounds, 'a press that hardly moves moves nothing');
+  assert.deepEqual(objects(e)[0].bounds, o.bounds, 'a press that moves under 2 pixels leaves the object where it was');
   drag(e, 3, { x: 100, y: 52 }, { x: 140, y: 82 });
   assert.deepEqual(objects(e)[0].bounds, { ...o.bounds, x: 90, y: 80 });
   drag(e, 4, { x: 140, y: 82 }, { x: 900, y: 900 });
@@ -87,13 +87,13 @@ test('the select tool moves the object pressed, one step, kept on the canvas; a 
   assert.equal(e.getSnapshot().selectionId, o.id, 'Undo keeps the object picked');
 });
 
-test('a press picks the picked object anywhere in its box, else the topmost one under it, else lets it go', () => {
+test('a press anywhere in the picked object\'s box keeps it; elsewhere a press picks the topmost object under it, or none', () => {
   const e = editor();
   const a = rect(e, 50, 50, 150, 150);
   const b = rect(e, 200, 50, 300, 150, 2);
   e.down(at(3, 100, 100), BOX);
   e.up(3);
-  assert.equal(e.getSnapshot().selectionId, null, 'inside a shape that is not picked is nothing');
+  assert.equal(e.getSnapshot().selectionId, null, 'a press inside an unfilled shape that is not picked picks nothing');
   e.down(at(4, 50, 100), BOX);
   e.up(4);
   assert.equal(e.getSnapshot().selectionId, a.id);
@@ -180,7 +180,20 @@ test('the arrow keys move the object picked, a run of them one step; Delete take
   assert.equal(e.getSnapshot().selectionId, o.id);
 });
 
-test('Paste adds a copy 12 screen pixels off, picked, back the other way where that would leave the canvas', () => {
+test('an arrow key moves the object picked a screen pixel, and Shift ten, on a canvas drawn at any size', () => {
+  const e = editor();
+  rect(e, 50, 50, 150, 100);
+  e.setSurface(BOX, 2);
+  e.nudge({ x: 1, y: 0 }, { group: 'run-1' });
+  e.nudge({ x: 0, y: 10 }, { group: 'run-2' });
+  assert.deepEqual([objects(e)[0].bounds.x, objects(e)[0].bounds.y], [50.5, 55], 'at two pixels a unit');
+  e.setSurface(BOX, 0.5);
+  e.nudge({ x: 1, y: 0 }, { group: 'run-3' });
+  e.nudge({ x: 0, y: 10 }, { group: 'run-4' });
+  assert.deepEqual([objects(e)[0].bounds.x, objects(e)[0].bounds.y], [52.5, 75], 'at half a pixel a unit');
+});
+
+test('Paste adds a picked copy 12 screen pixels off, offset the other way where that would leave the canvas', () => {
   const e = editor();
   const o = rect(e, 50, 50, 150, 100);
   e.setSurface(BOX, 2);
@@ -197,7 +210,7 @@ test('Paste adds a copy 12 screen pixels off, picked, back the other way where t
   assert.equal(objects(e).length, 3);
 });
 
-test('the object picked takes the colour picked, a go of the colour picker one step; picking an object makes its colour the colour', () => {
+test('a colour picked recolours the picked object, a whole drag of the colour picker undone in one step; picking an object makes its colour the current one', () => {
   const e = editor();
   const o = rect(e, 50, 50, 150, 100);
   e.setColor('#dc2626');
@@ -214,7 +227,7 @@ test('the object picked takes the colour picked, a go of the colour picker one s
   assert.deepEqual([e.getSnapshot().selectionId, e.getSnapshot().style.color], [o.id, '#dc2626']);
 });
 
-test('the width set while an object is picked is its width, a drag one step; what the eraser left has none; words take a size', () => {
+test('the width set while an object is picked becomes its width, a drag of the slider undone in one step; an ink the eraser left has no width to set; words take a size', () => {
   const e = editor();
   e.setSurface(BOX, 1);
   rect(e, 50, 50, 150, 100);

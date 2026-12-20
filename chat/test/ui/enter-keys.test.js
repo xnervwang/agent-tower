@@ -8,13 +8,14 @@
  * media/composer.js enterAction, media/chat.js, src/host/chat-sidebar.js), as Claude Code's panel and Codex's composer
  * have them:
  *   Alt+Enter     a new line (Option+Enter on a Mac); the key also goes on to VS Code. On a Codex page with the list
- *                 under the box open, it is left to the list, as before
- *   Ctrl+J        a new line on a Claude Code or an OpenCode page while agentTower.chat.ctrlJInsertsNewline is on;
+ *                 under the box open, it is left to the list
+ *   Ctrl+J        a new line on Claude Code and OpenCode pages while agentTower.chat.ctrlJInsertsNewline is on;
  *                 VS Code gets the key only on a Mac or as the second key of one of its chords. A Codex page does
  *                 not take it
- *   a list open   Ctrl or Cmd with Enter takes the list's row on a Claude Code or an OpenCode page, as Enter does
- *   the home page its box sends by agentTower.chat.useCtrlEnterToSend, or Codex's Enter setting on Codex's home page,
- *                 and has the new lines of a conversation's page; it does Select All, Undo and Redo itself
+ *   a list open   Ctrl or Cmd with Enter picks the list's row on Claude Code and OpenCode pages, as Enter does
+ *   the home page its box sends as agentTower.chat.useCtrlEnterToSend says, or as Codex's Enter setting says on
+ *                 Codex's home page; new lines work as on a conversation's page, and the box handles Select All,
+ *                 Undo and Redo itself
  * The window step box-enter-keys presses them on each page.
  */
 const test = require('node:test');
@@ -47,7 +48,7 @@ function box(value = 'one') {
     setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; }, dispatchEvent() { this.inputs += 1; return true; }, focus() {}, select() { this.selected = true; } };
   return b;
 }
-/* A document whose execCommand edits `b` as a browser's does; execCommand fails for the commands in `refuse`. */
+/* A document whose execCommand edits `b` the way a browser's does, and fails for the commands in `refuse`. */
 function doc(b, refuse = []) {
   return {
     cmds: [],
@@ -119,7 +120,7 @@ test('a Ctrl+J taken as a new line goes on to VS Code only on a Mac or as the se
   assert.equal(EK.ctrlJGoesOn(false, true), true);
 });
 
-test('a new line goes in at the caret through the browser\'s editing, and the box scrolls down by the height it gained', () => {
+test('a new line is inserted at the caret with the browser\'s editing commands, and the box scrolls down by the height it gained', () => {
   const b = box('ab');
   b.setSelectionRange(1, 2);
   const d = doc(b);
@@ -147,9 +148,9 @@ test('with a list open, Ctrl or Cmd with Enter takes its row when the page passe
   assert.equal(C.enterAction({ key: 'Enter', ctrlKey: true, modsPick: true }), 'send', 'no list: it sends');
 });
 
-/* The chat page's handling of Alt+Enter and Ctrl+J in its box: the part of the box's keydown handler from the Alt+Enter
-   check up to the Esc check, run on `e` with the page's state; `left` is true when it left the key to the rest of the
-   handler. */
+/* Runs the part of the chat page's message box keydown handler that handles Alt+Enter and Ctrl+J (from the Alt+Enter
+   check up to the Esc check) on `e`, with the page's state set from the options. `left` is true when that part passed
+   the key on to the rest of the handler. */
 function pageKeys(e, { agent = 'Claude Code', menu = null, ctrlJOn = true, mac = false, second = false, value = 'one' } = {}) {
   const at = PAGE.indexOf('    if (EK.altEnterKey(e)');
   const end = PAGE.indexOf('    /* Only Esc counts toward the two', at);
@@ -261,7 +262,7 @@ test('the home page\'s box sends with Enter, or with Ctrl or Cmd+Enter when useC
   assert.equal(h.sent(), 3);
 });
 
-test('the home page\'s box takes Alt+Enter and Ctrl+J as a conversation\'s page does, except Ctrl+J on Codex\'s home page', () => {
+test('the home page\'s box handles Alt+Enter and Ctrl+J as a conversation\'s page does, except Ctrl+J on Codex\'s home page', () => {
   const h = home();
   const e = h.press(altEnter());
   assert.deepEqual([h.sent(), h.b.value, e.prevented, e.stopped], [0, 'one\n', true, false]);
@@ -321,7 +322,7 @@ test('the home page embeds the scripts its box keys use ahead of its own script,
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);
   assert.ok(pos('root.EnterKeys = api') < pos('const putIn = '), 'before the page\'s own script');
   assert.match(html, /window\.CodexHome\.create\(\{ api: vscode, box, put: putIn, icons: .*, kit: \(\) => window\.agentTowerKit,\n/);
-  /* putIn applies the difference between the old and new words through the browser's editing. */
+  /* putIn makes the change from the old words to the new ones with the browser's editing commands. */
   const at = html.indexOf('const putIn = ');
   const end = html.indexOf('\n/* Codex\'s part of the page', at);
   const b = box('@READ');

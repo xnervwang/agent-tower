@@ -13,7 +13,9 @@
  *                  (src/host/chat-sidebar.js), rename, delete and Fork Conversation. The fields the Codex engine adds to its rows go on to
  *                  the Session: sub-agents and background runs with their parent, the branch and worktree, Codex's own
  *                  unread mark, the places it is open elsewhere (left out while it is open here), and its goal as a
- *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
+ *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal()). The Codex engine
+ *                  reads goals only for the rows the session list has on the screen (sessionsInView), so a row
+ *                  carries none until it has been in view
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
  *   deletion       what deleting a Codex or Claude Code conversation removes, for the confirmation (describeDeletion):
@@ -113,6 +115,10 @@
  *                           the conversation it shows, or '' when it shows none; otherwise null. Then that one is in
  *                           front, also while a chat tab is the active tab, as for the OpenCode source
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
+ *   sidebarStandby()        optional: the conversation the sidebar made for its empty view, while the view shows it and
+ *                           it has had no message, or ''. It is made ahead of a new conversation the user has not
+ *                           started, so neither list has it (open()); once its first message is sent it is the user's
+ *                           and is listed
  *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
@@ -433,8 +439,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   const lastReply = Math.max(quietAt && listed <= quietAt ? 0 : listed, (here && Number(here.lastReplyAt)) || 0, (!here && host && Number(host.lastReplyAt)) || 0);
   if (lastUser) out.lastUserAt = lastUser;
   if (lastReply) out.lastReplyAt = lastReply;
-  /* Open here with no message yet, as a new conversation's page before its first one, the sidebar's empty view among
-     them: the list's Next and Previous Conversation pass over it unless it is the one in front. */
+  /* Open here with no message yet, as a new conversation's page before its first one, in a tab or in the sidebar (not
+     the one the sidebar made for its empty view, which is not listed): the list's Next and Previous Conversation pass
+     over it unless it is the one in front. */
   if (here && !lastUser && !lastReply && !(Number(row.lastActiveAt) > 0)) out.blank = true;
   if (quietAt) out.quietAt = quietAt;
   if (here) {
@@ -605,7 +612,11 @@ function createEngineSource(agent, deps) {
       return !!c && typeof c.standsBy === 'function' && c.standsBy() === true;
     } catch (_) { return false; }
   };
-  const open = () => deps.manager.list().filter((s) => mine(s.sessionId) && !waits(s.sessionId));
+  /* The sidebar's conversation for its empty view before its first message (deps.sidebarStandby), or ''. */
+  const standby = () => { try { return typeof deps.sidebarStandby === 'function' ? String(deps.sidebarStandby() || '') : ''; } catch (_) { return ''; } };
+  /* The conversations open here that the lists have: not one that waits, nor the sidebar's for its empty view, which
+     the user has not started either. */
+  const open = () => { const spare = standby(); return deps.manager.list().filter((s) => mine(s.sessionId) && !waits(s.sessionId) && s.sessionId !== spare); };
   const briefOn = () => { try { return typeof deps.brief === 'function' && deps.brief(agent.engine) === true; } catch (_) { return false; } };
   const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
   /* The plan file a conversation's listing counts, while the work plan runs. */
@@ -837,6 +848,19 @@ function createEngineSource(agent, deps) {
     }
     return out;
   }
+  /* The Codex rows the session list last had on the screen (sessionsInView), for the Codex engine to read their goals
+     (goalsOnScreen, src/engines/codex/goals.js): this window's own, named by its extension host's pid, as the
+     conversation host's engine serves every window. Told again after each listing, as a conversation host that started
+     again since knows none of them. */
+  let inViewIds = [];
+  const tellInView = () => {
+    if (agent.engine !== 'codex') return;
+    let e = null;
+    try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+    if (!e || typeof e.goalsOnScreen !== 'function') return;
+    const ids = inViewIds;
+    Promise.resolve().then(() => e.goalsOnScreen(ids, String(process.pid))).catch((err) => log(`the goals of the rows on the screen: ${(err && err.message) || err}`));
+  };
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
@@ -847,6 +871,7 @@ function createEngineSource(agent, deps) {
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
+    if (inViewIds.length) tellInView();
     /* The conversations a tab of Codex's panel in this window holds (deps.officialThreads), which Codex's list names only
        as held by a Codex process. Claude Code's engine marks its panel's itself. */
     let heldHere = new Set();
@@ -858,9 +883,12 @@ function createEngineSource(agent, deps) {
     if (agent.engine === 'codex' && deps.records) { try { noteCodexTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     /* And who gave each Claude Code conversation its title, by where the engine's row says it came from (claude-titles.js). */
     if (agent.engine === 'claude' && deps.records) { try { noteClaudeTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
+    const spare = standby();
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */
       .filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine)
+      /* The sidebar's conversation for its empty view, as open() leaves it out. */
+      .filter((r) => !spare || String(r.id) !== spare)
       /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
       .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
       /* A conversation that has had no message, such as a copy whose tab closed while the conversation host keeps its
@@ -1077,7 +1105,9 @@ function createEngineSource(agent, deps) {
        plans have open rows (running: false). */
     async listConversations() {
       const here = open().map(conversationOf);
-      const seen = new Set(here.map((c) => c.sessionId));
+      /* The sidebar's conversation for its empty view counts as seen, so that the rows below do not list it either. */
+      const spare = standby();
+      const seen = new Set([...here.map((c) => c.sessionId), ...(spare ? [spare] : [])]);
       const stopped = (r) => ({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
         activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
         ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
@@ -1167,6 +1197,14 @@ function createEngineSource(agent, deps) {
         return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
       })
       .then((r) => r === true, () => false);
+  }
+  /* The rows the session list has on the screen, for the Codex engine to read their goals (tellInView). Returns nothing
+     at once. */
+  if (agent.engine === 'codex' && deps.backend && typeof deps.backend.engine === 'function') {
+    source.sessionsInView = (sessionIds) => {
+      inViewIds = [...new Set((Array.isArray(sessionIds) ? sessionIds : []).filter((id) => typeof id === 'string' && mine(id)))].slice(0, 200);
+      tellInView();
+    };
   }
   /* Account & usage: the engine's own figures, when it gives them. The engine is looked up when asked, since the
      backend makes the engines only once a conversation needs one; a change of the conversations here asks again. */

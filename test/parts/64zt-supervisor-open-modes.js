@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Where a conversation a supervisor opens or resumes is shown (src/supervisors/relay.js openOf): a request without --tab
- * or --show asks the window or the host for no tab ('none'), --tab for a tab behind the one in front ('tab'), --show for
- * one in front ('show'); each answer says which (`shown`). The call the request carries has to name --tab and --show as
- * the request does, and no other action takes them. The same for a Codex conversation it leads: a --resume of it asks
- * the same way, signed with the supervisor's line, and a message passed on to it asks for nothing but its delivery.
+ * Where a conversation is shown when a supervisor opens or resumes it (src/supervisors/relay.js openOf): a request
+ * without --tab or --show asks the window or the host for no tab ('none'), --tab for a tab behind the active one
+ * ('tab'), --show for one in front ('show'); each answer says which (`shown`). The call the request carries has to name
+ * --tab and --show as the request does, and no other action takes them. The same for a Codex conversation it leads: a
+ * --resume of it asks the same way, signed with the supervisor's line, and a message passed on to it is only delivered.
  * (--open starts a conversation of the supervisor's own agent, so it has no Codex case here.)
  */
 const crypto = require('crypto');
@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const renamed = await ask({ action: 'rename', to: M, text: 'Docs pass', tab: true, call: { tool: 'supervise_relay', action: 'rename', to: M, text: 'Docs pass', asked: false } });
     eq([unnamed && unnamed.outcome, renamed && renamed.outcome, /only --open and --resume take --tab and --show/.test((renamed && renamed.reason) || ''), asked.length],
       ['refused', 'refused', true, 0],
-      'a request with --tab whose call does not name it is refused, and no action but --open and --resume takes it');
+      'a request with --tab is refused when its call does not name --tab, and on any action but --open and --resume');
     asked.length = 0;
     const signed = (text) => `${table.fromLine(SUP, 'Lead')}\n${text}`;
     const cxResumes = [];
@@ -81,6 +81,6 @@ module.exports = async ({ eq, tmp, root }) => {
     delivered.length = 0;
     const relayed = await ask({ action: 'send', to: CX, text: 'A note.', call: { tool: 'supervise_relay', to: CX, text: 'A note.', asked: false } });
     eq([relayed && relayed.outcome, delivered, asked.length], ['submitted', [[CX, signed('A note.')]], 0],
-      'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, with nothing asked of where it shows');
+      'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, and no tab is asked for');
   } finally { svc.dispose(); }
 };

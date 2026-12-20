@@ -66,7 +66,7 @@ async function run(t) {
       if (!(await menu()).open) { await pointerAway(page, f, until); await f.click('#model'); }
       return until(async () => { const m = await menu(); return m.open && m.rows.length ? m : null; }, 15000, 200);
     };
-    /* Wait for the program's list, locked models included, to reach the page. */
+    /* Wait for the program's model list to reach the page. */
     const listed = await until(() => f.evaluate(() => !!document.querySelector('#modelMenu .model-row[data-model-id="claude/fable"]')).then((x) => x || null), 30000, 300);
     check(!!listed, 'the program has listed its models, including the ones the account cannot use', await menu());
 
@@ -112,7 +112,7 @@ async function run(t) {
     await page.keyboard.press('Enter');
     await sleep(800);
     const entered = await menu();
-    check(entered.open && entered.current === before, 'Enter on it does not pick it either; the menu stays open', { open: entered.open, current: entered.current });
+    check(entered.open && entered.current === before, 'Enter on the lit locked row does not pick it; the menu stays open', { open: entered.open, current: entered.current });
 
     // MM4. Picking a folded row, then opening the menu again.
     await f.click('#modelMenu .model-row[data-model-id="claude/claude-sonnet-4-6"]');

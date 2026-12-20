@@ -536,11 +536,12 @@ function subagentEventsOf(item) {
  */
 function createReports() {
   const known = new Map();
-  /* The report given for each sub-agent, by a digest of its words. */
+  /* For each sub-agent, a digest of the words of the report already given. */
   const given = new Map();
   const digest = (text) => crypto.createHash('sha1').update(String(text)).digest('hex');
   return {
-    /* What it knows, for a later conversation host to go on from (conversation.js durable()): no report's words. */
+    /* State for a later conversation host to resume from (conversation.js durable()); it holds digests, not the
+       reports' words. */
     snapshot: () => ({ known: [...known].map(([id, k]) => [id, { ...k }]), given: [...given] }),
     restore(s) {
       if (!s || typeof s !== 'object') return;
@@ -892,8 +893,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
      reports come from of(), so that each completion still gives one. */
   return {
     handle, get turnId() { return turnId; }, reports,
-    /* What carries from one turn to the next, for a later conversation host to tell a turn again from its start: the
-       number of the plan updates and what is known of the sub-agents. */
+    /* The state that carries over between turns, which a later conversation host needs to replay a turn from its start:
+       the plan update count and what is known of the sub-agents. */
     snapshot: () => ({ planSeq, reports: reports.snapshot() }),
     restore(s) {
       if (!s || typeof s !== 'object') return;
@@ -927,8 +928,8 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
  * rollout has them, as a question answered live ends then. The commands and file changes an older Codex recorded only
  * as the model's calls (older-calls.js) are drawn the same way as those thread/read gives, each at the point of the
- * turn where it ran: just before the next message and, where thread/read's reasoning between each two messages matches
- * the rollout's, after the reasoning that came before it. Such a file
+ * turn where it ran: just before the next message, and after the reasoning preceding it where thread/read's reasoning
+ * between each two messages matches the rollout's. Such a file
  * change gives its turn no turn/diff/updated row: that row's diff opens each file at the lines the change touched and
  * its Undo reverts the turn's changes that Codex keeps, and an older Codex's patch gives neither the line numbers nor
  * a change Codex keeps. Each of the model's messages is a reply of its own (`replyId`, its item's id), so that two in a

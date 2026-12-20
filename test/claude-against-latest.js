@@ -4,18 +4,19 @@
 
 'use strict';
 /*
- * Checks the newest Claude Code against what the Claude engine knows of its stream-json protocol
- * (src/engines/claude/protocol-known.js): every type of message the program writes, every subtype of its system
- * messages, and every subtype of a control request either side sends.
+ * Compares the stream-json protocol of the newest Claude Code with the names the Claude engine knows
+ * (src/engines/claude/protocol-known.js): the message types the program writes, the subtypes of its system messages,
+ * and the subtypes of the control requests either side sends.
  *
  *   node test/claude-against-latest.js                  the sdk.d.ts of npm's @anthropic-ai/claude-agent-sdk, in the
- *                                                       version whose claudeCodeVersion is the newest
+ *                                                       version for the newest Claude Code release
  *   CLAUDE_PROTOCOL_VERSION=2.1.353 node ...            the version for that Claude Code release instead
  *   node test/claude-against-latest.js --sdk <path>     an sdk.d.ts on this machine, or the folder of an installed
  *                                                       @anthropic-ai/claude-agent-sdk, whose package.json names its
  *                                                       Claude Code release
- *   ... --sample <file>                                 also writes the sample test/parts/96oe-claude-protocol.js reads
- *                                                       (test/claude-sdk-sample.d.ts) from the release just checked
+ *   ... --sample <file>                                 also writes to <file>, from the release just checked, the
+ *                                                       sample that test/parts/96oe-claude-protocol.js reads
+ *                                                       (test/claude-sdk-sample.d.ts)
  *   ... --no-settings                                   without the settings schema check below
  *
  * The names come from the Agent SDK because the program does not list them: sdk.d.ts declares what the program writes
@@ -24,8 +25,8 @@
  * archive, and only when the archive's sha512 is the one npm records; nothing is installed or written.
  *
  * The first line names the release: "Claude Code <version> from …", or "sdk.d.ts in <file>" for a file that names
- * none. Exits 1 when a name is in no list, the engine handles one the release no longer has, or sdk.d.ts could not be
- * read whole, and 2 when the check could not run.
+ * none. It exits 1 in three cases: a name that is in none of the lists, a name the engine handles that the
+ * release no longer has, or an sdk.d.ts that could not be read whole. It exits 2 when the check could not run.
  *
  * It then runs test/claude-settings-schema-against-latest.js, the copy of the settings schema against SchemaStore's
  * newest, and prints what that said under "hint": it does not change the exit status.
@@ -60,9 +61,9 @@ async function fetchRetrying(url) {
 }
 
 /*
- * The version of the package document `doc` (npm's packument) to check: the one for Claude Code `want`, else the one
- * whose claudeCodeVersion is the newest; of several, the one published last. Versions npm marks deprecated, and those
- * that name no Claude Code release as x.y.z, are left out. { version, claudeCode, dist }.
+ * Picks the version to check from npm's package document (packument) `doc`: the one for Claude Code `want`, else the
+ * one for the newest Claude Code release. When several match, the one published last wins. Versions npm marks
+ * deprecated, and those whose claudeCodeVersion is not an x.y.z version, are left out. { version, claudeCode, dist }.
  */
 function pickVersion(doc, want = '') {
   const time = (doc && doc.time) || {};
@@ -81,8 +82,9 @@ function integrityOk(buf, sri) {
 }
 
 /*
- * The bytes of the entry named `name` in the tar archive `tar` (a Buffer), or null when it has none, or ends inside it.
- * A pax header's path, as npm writes for a long one, and a GNU long name are the name of the entry after them.
+ * The bytes of entry `name` in tar archive `tar` (a Buffer). Null when the archive has no such entry or is cut off
+ * inside it. A long path comes before its entry, in a pax header (npm writes these) or a GNU long-name entry, and is
+ * taken as the name of the entry that follows.
  */
 function pickEntry(tar, name) {
   const field = (b, start, end) => {
@@ -127,7 +129,7 @@ async function fromNpm(want) {
   return { text: entry.toString('utf8'), claudeCode, sdk: version, from: `npm (${PACKAGE} ${version})` };
 }
 
-/* The sdk.d.ts at `given`: the file, or the one in a package folder, with the release its package.json names. */
+/* Reads the sdk.d.ts at `given`, a file or a package folder. */
 function fromDisk(given) {
   const p = path.resolve(given);
   const dir = fs.statSync(p).isDirectory() ? p : '';

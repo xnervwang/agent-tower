@@ -38,6 +38,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.opencode.wakeUps` | `true` | User | [OpenCode](opencode.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.opencode.detachedEndNotices` | `true` | User | [OpenCode](opencode.md#when-a-detached-command-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.todoList` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.profile` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
@@ -94,6 +96,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.lockEditorGroups` | `true` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.typingDelay` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.typingDelayLogAbove` | `50` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -101,7 +105,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.enableNewConversationShortcut` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.promptSuggestions` | `true` | User or Workspace | [Claude Code](claude.md#side-questions-and-suggestions) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.codex.commentCodeLens` | `true` | User or Workspace | [Codex](codex.md#start-a-codex-conversation) |
+| `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
@@ -158,7 +162,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
 | **Add File to Codex Chat** | yes, with an editor open and a Codex chat page used last, in a trusted workspace | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |
-| **Implement with Codex** | no | The link above a TODO comment in a file | [Codex](codex.md#start-a-codex-conversation) |
+| **Implement TODO Comment** | no | The link above a TODO comment in a file, named for the agent `agentTower.chat.commentCodeLens` picks (**Implement with Claude Code**, **Implement with Codex** or **Implement with OpenCode**) | [Chat pages](chat.md#start-a-conversation) |
 | **Session History** | yes, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Hide Session History** | yes, while the view's list is open, in a trusted workspace | The history button in the title bar of the Agent Tower Chat view, while the list is open | [Chat pages](chat.md#commands) |
 | **New Conversation in the Sidebar** | yes, in a trusted workspace | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
@@ -198,6 +202,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Look for Python Again for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
+| **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Host** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |
@@ -210,6 +215,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Log Out of Claude Code** | yes, in a trusted workspace | **Log out** in Claude Code's part of Account & usage, with a claude.ai account or a Console account | [Claude Code](claude.md#sign-in) |
 | **Claude Code Account and Usage** | yes, in a trusted workspace | **View details** in Claude Code's part of Account & usage; `/usage` in a Claude Code conversation | [Claude Code](claude.md#sign-in) |
 | **Open Claude Code in Terminal** | yes, in a trusted workspace | **Open Claude in Terminal** in a Claude Code conversation's command menu, and `/terminal` there | [Claude Code](claude.md#claude-codes-dialogs-cards-and-commands) |
+| **Open a New opencode Session in Terminal** | yes, in a trusted workspace | **Open new opencode session in Terminal** in an OpenCode conversation's command menu, and `/terminal` there | [OpenCode](opencode.md#commands) |
+| **Open a New Codex Session in Terminal** | yes, in a trusted workspace | **Open new Codex session in Terminal** in a Codex conversation's command menu, and `/terminal` there | [Codex](codex.md#commands) |
 | **Cycle Codex Speed** | yes, in a trusted workspace | The **Speed** rows of a Codex conversation's model list; `/fast` and the other speeds in a Codex conversation | [Codex](codex.md#speed) |
 | **Open Codex Command Menu** | yes, while a Codex program is found, in a trusted workspace | VS Code's **Show All Commands** (Ctrl+Shift+P, Cmd+Shift+P on macOS), which it opens, as Codex's command of that name does | [Codex](codex.md#commands) |
 | **Focus the Message Box** | yes, in a trusted workspace | Cmd+Esc on macOS, Ctrl+Esc on Linux, Alt+Y on Windows, in an editor (with its selected lines as an @-reference), the welcome page, an empty editor group, a list, a text box or the terminal | [Chat pages](chat.md#commands) |

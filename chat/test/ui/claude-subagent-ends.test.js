@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * Tests for how a Claude Code page draws the ends of a turn's subagents, as the Claude Code panel's new look draws them
- * from what the program sends:
+ * Tests for how a Claude Code page shows the way a turn's subagents ended. It follows the Claude Code panel's new look,
+ * given the same data from the program:
  *
  *   - a subagent's command that failed with an exit code ends its step's row with that code in the error pill of the
- *     main conversation's command rows, its output without the line of the code (media/claude-agent-steps.js bodyOf
+ *     main conversation's command rows, its output without the exit-code line (media/claude-agent-steps.js bodyOf
  *     `exit`, media/chat.js stepExit); a step that ended otherwise has the outcome pill, and its box leaves out the
  *     program's own sentence for a call the user stopped or declined (bodyOf `shown`);
  *   - the row of a subagent in the foreground has no subagent box when it is opened, unless the subagent filter shows
  *     that subagent alone (media/claude-running-rows.js agent-fore, paintAgent), and no OUT word before what came back
  *     (claude-sub-rows.css);
- *   - a background subagent that finished says at its row's right how long its program says it ran, not the time the
+ *   - a background subagent that finished shows at its row's right the run time its program reports, not the time the
  *     page measured (src/ui/view-model.js childView `tookMs`, media/claude-running-rows.js agentEnd), and the line
  *     under its row that a screen reader hears says Finished (bgLine);
  *   - the notice of a background subagent's end that the engine marks noLine draws no rows, and only hides the line of
@@ -101,13 +101,13 @@ const FAILED = { kind: 'tool', id: 'toolu_fake_lint', name: 'Bash', state: 'erro
 const EXIT = (e) => (e.state === 'error' && EW.leadCode(e.name, e.result) != null
   ? { word: `Exit code ${EW.leadCode(e.name, e.result)}`, failed: true, out: P.exitLess(e.name, e.result) } : null);
 
-test('a subagent\'s command that failed with an exit code says that code at its row\'s right, its box the output without it', () => {
+test('a subagent\'s command that failed with an exit code shows that code at its row\'s right, and its box shows the output without that line', () => {
   assert.deepEqual(AS.bodyOf(FAILED, { exit: EXIT }), { end: '', exit: { word: 'Exit code 1', failed: true },
     box: { command: { sign: '$', text: 'npm run lint:docs' }, fields: null, out: 'docs/guide.md: 3 warnings' } });
   const plain = AS.bodyOf(FAILED, {});
   assert.deepEqual([plain.exit, plain.box.out], [undefined, FAILED.result], 'without the page\'s exit() the row keeps the whole output');
   const silent = AS.bodyOf({ ...FAILED, result: 'Exit code 2' }, { exit: EXIT });
-  assert.deepEqual([silent.exit.word, silent.box.out], ['Exit code 2', ''], 'an output that was the line of the code alone leaves the command');
+  assert.deepEqual([silent.exit.word, silent.box.out], ['Exit code 2', ''], 'an output that is only the exit-code line leaves just the command');
   assert.equal(AS.bodyOf({ ...FAILED, state: 'done', result: 'ok' }, { exit: EXIT }).exit, undefined, 'one that ran is not touched');
 });
 
@@ -122,13 +122,13 @@ test('the row of that step ends with the exit code in the pill of the main conve
   assert.ok(pill && pill.classes.has('exit-code'), 'the exit code is in the error pill (chat.css .exit-code)');
   assert.equal(pill.textContent, 'Exit code 1');
   assert.equal(head.querySelector('.step-end'), null, 'and no Failed');
-  assert.equal(row.querySelector('.step-out').textContent, 'docs/guide.md: 3 warnings', 'the box holds the output without the line of the code');
+  assert.equal(row.querySelector('.step-out').textContent, 'docs/guide.md: 3 warnings', 'the box holds the output without the exit-code line');
   const killed = fakeDoc();
   const other = { el: killed.createElement('div') };
   AS.paintAll(other, [{ child: { entries: [{ ...FAILED, id: 'toolu_fake_k', result: 'Exit code 137' }], dropped: 0 } }],
     { ...d, doc: killed, exit: () => ({ word: 'Stopped', failed: false, out: '' }) });
   const said = other.el.lastElementChild.children[0].querySelector('.step-said');
-  assert.equal(said && said.textContent, 'Stopped', 'a word for how it ended by its code that is no failure is written in the quiet ink');
+  assert.equal(said && said.textContent, 'Stopped', 'an exit code that does not mean failure gets its word in the quiet ink');
 });
 
 test('a step that ended otherwise has the outcome pill, a failure\'s in the error ink, and its box leaves out the program\'s sentence for a stop', () => {
@@ -144,22 +144,22 @@ test('a step that ended otherwise has the outcome pill, a failure\'s in the erro
   assert.deepEqual([end(one).textContent, end(one).classes.has('failed')], ['Stopped', false], 'Stopped, in the pill\'s quiet ink');
   assert.deepEqual([end(two).textContent, end(two).classes.has('failed')], ['Failed', true], 'Failed, in the error ink');
   assert.equal(one.querySelector('.step-out'), null, 'the box of the stopped command holds the command alone, as the panel\'s');
-  assert.equal(two.querySelector('.step-out').textContent, 'The search failed.', 'what came back of a call that failed of itself shows');
+  assert.equal(two.querySelector('.step-out').textContent, 'The search failed.', 'a call that failed on its own shows what it returned');
   assert.equal(AS.bodyOf(stopped, {}).box.out, DECLINED, 'without the page\'s shown() the box keeps the result');
 });
 
-test('a Claude Code page gives the steps\' rows how a failed command ends by its exit code, as its own command rows end', () => {
+test('a Claude Code page gives the steps\' rows the same exit-code ending as its own command rows', () => {
   assert.match(PAGE, /exit: CEW \? stepExit : null,/);
   assert.match(PAGE, /shown: \(step\) => P\.resultShown\(AGENT, step, P\.outcomeOf\(AGENT, step\)\) \};/, 'and what a failed step\'s box shows of its result');
   const body = PAGE.slice(PAGE.indexOf('function stepExit(step) {'), PAGE.indexOf('function refillChildCalls('));
   assert.match(body, /CEW\.leadCode\(name, result\)/, 'the code its result\'s first line names');
-  assert.match(body, /CEW\.exitWord\(\{ name, result, state: 'error' \}, code,/, 'or the word for how it ended by it');
+  assert.match(body, /CEW\.exitWord\(\{ name, result, state: 'error' \}, code,/, 'or the word for how a command with that code ended');
   assert.match(body, /out: P\.exitLess\(name, result\)/, 'its output without that line');
   assert.equal(EW.leadCode('Bash', FAILED.result), 1);
   assert.equal(P.exitLess('Bash', FAILED.result), 'docs/guide.md: 3 warnings');
 });
 
-test('the row of a subagent in the foreground is marked so, and its subagent box does not show unless the filter shows that subagent alone', () => {
+test('a foreground subagent\'s row is marked, and its subagent box stays hidden unless the filter shows only that subagent', () => {
   const doc = fakeDoc();
   doc.body = doc.createElement('body');
   const r = agentRow(doc);
@@ -205,7 +205,7 @@ test('the line under a background subagent\'s row says how it is, heard and not 
     'the page does not draw it');
 });
 
-test('an opened subagent row writes no OUT before what came back, its label kept for a screen reader, as the panel writes no word there', () => {
+test('an opened subagent row shows no OUT label before what came back, as in the panel, and keeps the label for a screen reader', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-sub-rows.css'), 'utf8');
   const sel = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-out > .tool-row-label {';
   const at = css.indexOf(sel);
@@ -213,7 +213,7 @@ test('an opened subagent row writes no OUT before what came back, its label kept
   assert.match(css.slice(at, css.indexOf('}', at)), /position: absolute;\n {2}overflow: hidden;\n {2}clip-path: inset\(50%\);[\s\S]*width: 1px;[\s\S]*height: 1px;/);
 });
 
-test('a background subagent that finished says how long its program says it ran, else the time between its start and its end', () => {
+test('a finished background subagent shows the run time its program reports, else the time from its start to its end', () => {
   const done = { childId: 'toolu_fake_bg', title: 'Check the changelog', status: 'done', since: 1000, ended: 18000, entries: [], dropped: 0 };
   assert.equal(CR.agentEnd({ ...done, tookMs: 3400 }).words, '3s', 'the program\'s duration');
   assert.equal(CR.agentEnd(done).words, '17s', 'none given: the page\'s own');
@@ -224,7 +224,7 @@ test('a background subagent that finished says how long its program says it ran,
   assert.equal(r.head.querySelector('.agent-end').textContent, '3s', 'at its row\'s right');
 });
 
-test('the view model keeps how long the program says a subagent ran from its latest progress', () => {
+test('the view model takes a subagent\'s run time from its latest progress', () => {
   let s = vm.initialState();
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1000 }, 1000);
   s = vm.reduce(s, { type: 'toolCall', id: 'toolu_fake_bg', name: 'Agent', input: '{"description":"Check the changelog","run_in_background":true}', at: 1000 }, 1000);
@@ -233,11 +233,11 @@ test('the view model keeps how long the program says a subagent ran from its lat
   assert.equal(child().tookMs, 2000);
   s = vm.reduce(s, { type: 'subagent', childId: 'toolu_fake_bg', toolId: 'toolu_fake_bg', title: 'Check the changelog', status: 'running',
     event: { type: 'text', text: 'Checking.' }, at: 1600 }, 1600);
-  assert.equal(child().tookMs, 2000, 'a step of its own leaves it');
+  assert.equal(child().tookMs, 2000, 'a text event from the subagent keeps the run time');
   s = vm.reduce(s, { type: 'subagent', childId: 'toolu_fake_bg', toolId: 'toolu_fake_bg', title: 'Check the changelog', status: 'done', progress: { step: 'Bash', durationMs: 3400 }, at: 9000 }, 9000);
   assert.deepEqual([child().status, child().tookMs], ['done', 3400], 'its end gives the notice\'s');
   s = vm.reduce(s, { type: 'subagent', childId: 'toolu_fake_bg', toolId: 'toolu_fake_bg', title: 'Check the changelog', status: 'done', progress: { step: 'Bash' }, at: 9100 }, 9100);
-  assert.equal(child().tookMs, undefined, 'a progress that says no time leaves none, as the latest one given');
+  assert.equal(child().tookMs, undefined, 'a later progress with no time leaves none: only the latest counts');
 });
 
 test('the notice of a background subagent\'s end marked noLine draws no rows and only hides the line of the turn it began', () => {

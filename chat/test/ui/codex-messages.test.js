@@ -761,10 +761,9 @@ test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message,
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'));
 });
 
-test('a nested list that ends an item of a reply\'s list has no bottom margin, so the next item is no further away than the others', () => {
+test('a nested list that ends an item of a reply\'s list has no bottom margin', () => {
   assert.match(cssRule('body[data-agent="Codex"] .md li > :is(ul, ol):last-child'), /margin-bottom: 0;/);
-  /* chat.css's 8px bottom margin on every list still applies to the outer list, and to a nested list with more of its
-     item after it. */
+  /* chat.css's 8px bottom margin still applies to the outer list and to a nested list that is not last in its item. */
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(CHAT, /\n\.md ul, \.md ol \{\n  margin: 0 0 8px;/);
 });

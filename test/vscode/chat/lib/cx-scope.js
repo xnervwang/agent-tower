@@ -37,7 +37,9 @@
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in; Ask for
  *                approval picked in window A afterwards leaves that conversation in Approve for me: between those two
  *                modes, Codex's composer keeps each conversation's own
- *   up           Up in the empty box of a new conversation in window A brings back the message window B sent last
+ *   up           each window keeps what was typed in it and writes it to the global state at most once a minute and
+ *                as it closes; once window A and then window B have written theirs, Up in the empty box of a new
+ *                conversation in window A brings back the message window B sent last
  *   draft        a conversation whose tab window A closed with words left in its box has them there when window B
  *                opens it
  *   place        a conversation the sidebar of window A shows again opens at the row it was scrolled to, away from its
@@ -186,7 +188,7 @@ async function run(t) {
     const savedModel = writes.filter((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-other')
       && (w.edits || []).some((e) => e.keyPath === 'model_reasoning_effort'));
     check(savedModel.length > 0 && writes.every((w) => savedModel.includes(w)),
-      "cx-scope: a model picked in a conversation, with its effort, is saved to config.toml for later conversations, as on Codex's page", writes);
+      "cx-scope: a model and effort picked in a conversation are saved to config.toml for later conversations, as on Codex's page", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
     /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
@@ -305,7 +307,7 @@ async function run(t) {
     const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.codex.contextMeter', true);
     const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
-    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter has a value, and that one from then on',
+    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and then follows the latter',
       { sharedOn: !!sharedOn, sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
     await setting('agentTower.chat.codex.contextMeter', undefined);
     await setting('agentTower.chat.contextMeter', meterWas === null ? undefined : meterWas);
@@ -333,7 +335,17 @@ async function run(t) {
     const startZ = z ? asked('thread/start').pop() || {} : {};
     check(!!z && startZ.approvalsReviewer === 'auto_review', "cx-scope: Approve for me picked in window A is the mode window B's next new conversation starts in", startZ);
     // 3b. Up on a new conversation's page with no message of its own: the messages sent in any Codex conversation.
-    await sleep(1500);
+    /* Each window writes what was typed in it to the global state at most once a minute and as it closes
+       (src/host/prompt-recall.js). Here each window writes its list the way it does on closing: window A first,
+       then window B once it has window A's, so that window A's list ends with the message window B sent last. */
+    const listIn = (w) => w.call(`${CHAT} return await api.test.prompts("codex");`).catch(() => null);
+    const wroteA = await call(`${CHAT} return await api.test.flushPrompts();`).catch((e) => ({ error: e.message }));
+    const lastA = ((await listIn({ call })) || []).slice(-1)[0];
+    const hadA = await until(async () => { const l = await listIn(b); return Array.isArray(l) && l.includes(lastA) ? l : null; }, 20000, 200);
+    const wroteB = await b.call(`${CHAT} return await api.test.flushPrompts();`).catch((e) => ({ error: e.message }));
+    const inA = await until(async () => { const l = await listIn({ call }); return Array.isArray(l) && l[l.length - 1] === 'Second in window B' ? l : null; }, 20000, 200);
+    check(!!lastA && !!hadA && !!inA, "cx-scope: once each window has written what was typed in it, the other window has it too, and window B's last message is last in window A's list",
+      { wroteA, wroteB, lastA, b: hadA ? 'has it' : await listIn(b), a: inA || await listIn({ call }) });
     await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const blank = await pageIn(page, seen.a);
     let upped = null;

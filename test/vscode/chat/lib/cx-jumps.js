@@ -649,7 +649,7 @@ async function run(t) {
           return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
         };
         const was = await page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
-        /* Keep the page's watch from its first frames, or start one if there is none. */
+        /* Keep the watch the page started with its first frames, or start one if there is none. */
         await JW.begin(side, 'tower', 'side idle');
         await side.evaluate(JW.mark, 'side idle').catch(() => {});
         await framesMore(30, side);

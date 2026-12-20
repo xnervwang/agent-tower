@@ -16,6 +16,11 @@
  *                        answers are listed while their reading is held back: with no dot, already in the place they
  *                        take once read, and with the time Codex last wrote them (within a few minutes of the time they
  *                        get once read); once the reading goes on, the list reads again
+ *   goals on the screen  the first listing reads the goal (thread/goal/get) of the Codex rows inside the list's view
+ *                        only, each once; scrolled a screen down, the rows that came into view are read, and those read
+ *                        before are not; a goal set by another codex on a conversation whose row is out of view is not
+ *                        read until the row is scrolled into view, and again only once Codex lists the conversation
+ *                        with a new time; its badge then comes without the row moving or the list changing its order
  *   other folders        the machine's newest conversations from other folders, which Codex returns along with the
  *                        window's, are not read any further: every request about one conversation is about a row the
  *                        window lists, and none of them is listed
@@ -43,6 +48,50 @@ const PROXY = path.join(__dirname, '..', 'helper', 'codex-log-proxy.js');
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const PER_ROW = ['thread/items/list', 'thread/goal/get', 'thread/turns/list'];
 const LIST_MS = 180000;
+const GOAL_OBJECTIVE = 'Keep the corpus tidy';
+
+/* The codex program of the newest openai.chatgpt-* folder under `exts`, as helper/codex-log-proxy.js finds it. */
+function codexIn(exts) {
+  let dirs = [];
+  try { dirs = fs.readdirSync(exts).filter((n) => n.startsWith('openai.chatgpt-')).sort().reverse(); } catch (_) { dirs = []; }
+  for (const d of dirs) {
+    let subs = [];
+    try { subs = fs.readdirSync(path.join(exts, d, 'bin')); } catch (_) { subs = []; }
+    for (const x of subs) {
+      const f = path.join(exts, d, 'bin', x, process.platform === 'win32' ? 'codex.exe' : 'codex');
+      if (fs.existsSync(f)) return f;
+    }
+  }
+  return '';
+}
+
+/* The rows inside the list's scrolled view, as its page tells the host (session-list-page.js inView): the ids of the
+   Codex ones, and how many there are of every agent. */
+const inViewOf = (sl) => sl.evaluate(() => {
+  const root = document.querySelector('.sl-root');
+  if (!root) return { codex: [], all: 0 };
+  const box = root.getBoundingClientRect();
+  const keys = [...document.querySelectorAll('.sl-row')].filter((r) => {
+    if (r.closest('.sl-hidden, .sl-section:not(.sl-open)')) return false;
+    const b = r.getBoundingClientRect();
+    return b.height > 0 && b.bottom > box.top && b.top < box.bottom;
+  }).map((r) => { try { return JSON.parse(r.dataset.key || '[]'); } catch (_) { return []; } });
+  return { codex: keys.filter((k) => k[0] === 'codex').map((k) => k[1]), all: keys.length };
+});
+
+/* Conversation `id`'s row outside Recently closed: its top in the list's content, its height, the text of its badges, and
+   the keys of its section's rows in their order. With `scroll`, scrolled to the middle of the view first, in the same
+   moment, so that what is read is the row as it first comes into view. */
+const rowPlace = (sl, id, scroll = false) => sl.evaluate(([x, s]) => {
+  const r = [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].find((e) => { try { return JSON.parse(e.dataset.key || '[]')[1] === x; } catch (_) { return false; } });
+  const root = document.querySelector('.sl-root');
+  if (!r || !root) return null;
+  if (s) r.scrollIntoView({ block: 'center' });
+  const b = r.getBoundingClientRect();
+  const sec = r.closest('.sl-section');
+  return { top: Math.round(b.top - root.getBoundingClientRect().top + root.scrollTop), height: Math.round(b.height * 10) / 10,
+    badges: [...r.querySelectorAll('.sl-badge')].map((e) => e.textContent).join(' '), order: [...sec.querySelectorAll('.sl-row')].map((e) => e.dataset.key) };
+}, [id, scroll]);
 
 const has = (program) => { try { cp.execFileSync('sh', ['-c', `command -v ${program}`], { stdio: 'ignore' }); return true; } catch (_) { return false; } };
 
@@ -53,7 +102,7 @@ const rowsOf = (sl) => sl.evaluate(() => [...document.querySelectorAll('.sl-row'
   try { key = JSON.parse(r.dataset.key || '[]'); } catch (_) { /* none */ }
   const sec = r.closest('.sl-section');
   const procs = r.querySelector('.sl-procs');
-  return { id: key[1] || '', section: sec ? sec.dataset.key : '', dot: r.dataset.dot && r.dataset.dot !== 'none' ? r.dataset.dot : '', dim: r.classList.contains('sl-elsewhere'),
+  return { source: key[0] || '', id: key[1] || '', section: sec ? sec.dataset.key : '', dot: r.dataset.dot && r.dataset.dot !== 'none' ? r.dataset.dot : '', dim: r.classList.contains('sl-elsewhere'),
     procs: procs && !procs.classList.contains('sl-hidden') ? procs.textContent : '',
     marks: (r.querySelector('.sl-marks') || {}).textContent || '', indent: r.style.paddingLeft || '', title: (r.querySelector('.sl-title') || {}).textContent || '',
     time: (r.querySelector('.sl-time') || {}).textContent || '' };
@@ -86,6 +135,8 @@ async function run(t) {
   const log = path.join(t.out, 'corpus-cx-list-requests.jsonl');
   const gate = path.join(root, 'corpus-cx-list-gate');
   const requests = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+  /* The conversations whose goal Agent Tower asked Codex for, one entry for each request, in their order. */
+  const goalReads = () => requests().filter((r) => r.dir === 'in' && r.method === 'thread/goal/get').map((r) => r.threadId);
   const seen = {};
   const holders = [];
   const letGo = () => { for (const h of holders.splice(0)) { try { process.kill(h.pid, 'SIGKILL'); } catch (_) { /* gone */ } } };
@@ -100,7 +151,10 @@ async function run(t) {
     await a.close().catch(() => {});
     try { fs.rmSync(codexHome, { recursive: true, force: true }); } catch (_) { /* left */ }
   } };
-  const save = () => fs.writeFileSync(path.join(t.out, 'corpus-cx-list.json'), JSON.stringify({ made, seen }, null, 2));
+  const save = () => {
+    if (seen.goals) seen.goals.total = { reads: goalReads().length, distinct: new Set(goalReads()).size };
+    fs.writeFileSync(path.join(t.out, 'corpus-cx-list.json'), JSON.stringify({ made, seen }, null, 2));
+  };
   try {
     const list = sessionList.create({ page: a.page, call: a.call, until, sleep });
     if (!check(!!await list.show(), 'corpus-cx-list: the conversation list is drawn in the window')) return done;
@@ -113,6 +167,31 @@ async function run(t) {
     /* ── rows not read yet ── */
     const listed = await waitRows((r) => made.many.every((x) => byId(r).has(x)), LIST_MS);
     check(!!listed, 'corpus-cx-list: the window\'s Codex conversations are listed', { listed: listed ? listed.length : null });
+
+    /* ── goals on the screen ── */
+    /* Once the view holds still, the page reports that each Codex row inside it has had its goal asked for. */
+    let rowsInView = 0;
+    const allRead = async () => {
+      const v = await inViewOf(list.sl).catch(() => ({ codex: [], all: 0 }));
+      const r = new Set(goalReads());
+      rowsInView = v.all;
+      return v.codex.length && v.codex.every((x) => r.has(x)) ? v.codex : null;
+    };
+    const firstView = await until(allRead, 30000) || [];
+    const first = goalReads();
+    const listedCodex = (listed || []).filter((r) => r.source === 'codex' && r.section !== 'closed').length;
+    seen.goals = { listedCodex, first: { rowsInView, inView: firstView.length, reads: first.length, distinct: new Set(first).size } };
+    check(firstView.length > 0 && first.length === new Set(first).size && first.length <= 2 * firstView.length && first.length < listedCodex / 2,
+      'corpus-cx-list: the first listing reads the goals of the Codex rows inside the list\'s view, once each, and of no other listed row', seen.goals.first);
+    await list.sl.evaluate(() => { const r = document.querySelector('.sl-root'); r.scrollTop += r.clientHeight; });
+    const scrolledView = await until(async () => { const v = await allRead(); return v && v.some((x) => !firstView.includes(x)) ? v : null; }, 30000) || [];
+    const afterScroll = goalReads();
+    const added = afterScroll.slice(first.length);
+    seen.goals.scrolled = { rowsInView, inView: scrolledView.length, reads: afterScroll.length, distinct: new Set(afterScroll).size, added: added.length,
+      addedInView: added.filter((x) => scrolledView.includes(x)).length };
+    check(scrolledView.length > 0 && afterScroll.length === new Set(afterScroll).size && added.length > 0 && added.length <= 2 * scrolledView.length,
+      'corpus-cx-list: scrolled a screen down, the rows that came into view have their goals read, once each, and the rows read before are not read again', seen.goals.scrolled);
+    await list.sl.evaluate(() => { document.querySelector('.sl-root').scrollTop = 0; });
     const heldNow = [...new Set(requests().filter((r) => r.dir === 'held').map((r) => r.threadId))];
     const whileHeld = await rows();
     const shown = byId(whileHeld);
@@ -190,6 +269,64 @@ async function run(t) {
     await rowAt(made.orphan).scrollIntoViewIfNeeded().catch(() => {});
     await t.shot('corpus-cx-list-01-subagents', { on: a.page, part: SIDEBAR, features: ['corpus-cx-list'],
       expect: 'The conversation list in the side bar with background runs and sub-agents shown: "Kepler" indented right under "Split the parser into two passes.", and "Hubble" at the left edge like any other row. Not: a row cut off or two rows drawn over each other.' });
+
+    /* ── a goal read once its row comes into view ── */
+    {
+      const target = made.many[made.many.length - 1];
+      await list.away();
+      /* A Codex row more than a screen below the view, with its goal not read yet. */
+      const far = await list.sl.evaluate(([read, not]) => {
+        const root = document.querySelector('.sl-root');
+        const box = root.getBoundingClientRect();
+        for (const r of document.querySelectorAll('.sl-section.sl-open:not([data-key="closed"]):not([data-key="archived"]) .sl-row')) {
+          let k = [];
+          try { k = JSON.parse(r.dataset.key || '[]'); } catch (_) { k = []; }
+          if (k[0] !== 'codex' || read.includes(k[1]) || k[1] === not || r.closest('.sl-hidden')) continue;
+          if (r.getBoundingClientRect().top > box.bottom + box.height) return k[1];
+        }
+        return '';
+      }, [[...new Set(goalReads())], target]).catch(() => '');
+      seen.goals.badge = { far };
+      if (far) {
+        /* Another codex on the same CODEX_HOME sets the goal, as `codex exec` or a terminal would: this window hears of it
+           only from Codex's files (src/engines/codex/outside-changes.js), and reads the list again. */
+        const setAt = Date.now();
+        const { startAppServer } = require(path.join(ROOT, 'src', 'engines', 'codex', 'app-server.js'));
+        seen.goals.badge.set = await (async () => {
+          const h = await startAppServer({ program: codexIn(path.join(root, 'exts-cx-list')), args: ['app-server'], env: { ...process.env, CODEX_HOME: codexHome } },
+            { clientInfo: { name: 'corpus_cx_list', title: 'corpus-cx-list', version: '0' }, log: () => {} });
+          try { const r = await h.request('thread/goal/set', { threadId: far, objective: GOAL_OBJECTIVE, status: 'paused', origin: 'user' }); return r && r.goal ? r.goal.status : ''; }
+          finally { await Promise.resolve(h.stop()).catch(() => {}); }
+        })().catch((e) => `failed: ${e.message}`);
+        seen.goals.badge.relisted = !!await until(() => requests().some((r) => r.dir === 'in' && r.method === 'thread/list' && r.at > setAt) || null, 30000);
+        const out = await rowPlace(list.sl, far).catch(() => null);
+        seen.goals.badge.outOfView = { reads: goalReads().filter((x) => x === far).length, badges: out ? out.badges : null };
+        check(seen.goals.badge.set === 'paused' && seen.goals.badge.relisted && seen.goals.badge.outOfView.reads === 0 && out && !out.badges,
+          'corpus-cx-list: when another codex sets a goal on a conversation whose row is out of view, the list is read again but that goal is not, and the row has no badge', seen.goals.badge);
+        const before = await rowPlace(list.sl, far, true).catch(() => null);
+        const after = await until(async () => { const g = await rowPlace(list.sl, far).catch(() => null); return g && /goal paused/.test(g.badges) ? g : null; }, 30000);
+        /* Its goal is read again only once its conversation changed: Codex listed it with another time since the read
+           before (goals.js isDue). */
+        const farReads = requests().filter((r) => r.dir === 'in' && r.method === 'thread/goal/get' && r.threadId === far).map((r) => r.at);
+        const listedTimes = requests().filter((r) => r.dir === 'out' && Array.isArray(r.threads) && Array.isArray(r.times) && r.threads.includes(far))
+          .map((r) => ({ at: r.at, time: r.times[r.threads.indexOf(far)] }));
+        const changedBefore = farReads.slice(1).map((at, k) => {
+          const was = (listedTimes.filter((x) => x.at < farReads[k]).pop() || {}).time;
+          return listedTimes.some((x) => x.at > farReads[k] && x.at < at && x.time !== was);
+        });
+        seen.goals.badge.inView = { before: before && { top: before.top, height: before.height, badges: before.badges }, after: after && { top: after.top, height: after.height, badges: after.badges },
+          sameOrder: !!before && !!after && JSON.stringify(before.order) === JSON.stringify(after.order), reads: farReads.length, changedBefore,
+          times: [...new Set(listedTimes.map((x) => x.time))] };
+        check(!!before && !before.badges && !!after && farReads.length >= 1 && changedBefore.every(Boolean),
+          'corpus-cx-list: scrolled into view, that row has no badge at first, and gets "goal paused" once its goal is read; it is read again only after Codex lists its conversation with a new time', seen.goals.badge.inView);
+        check(!!before && !!after && before.top === after.top && before.height === after.height && seen.goals.badge.inView.sameOrder,
+          'corpus-cx-list: the badge comes without the row moving or growing, and the list keeps its order', seen.goals.badge.inView);
+      } else {
+        check(false, 'corpus-cx-list: there is a Codex row more than a screen below the view whose goal has not been read', seen.goals.badge);
+      }
+      await list.sl.evaluate(() => { document.querySelector('.sl-root').scrollTop = 0; }).catch(() => {});
+      await list.away();
+    }
 
     /* ── held elsewhere ── */
     const target = made.many[made.many.length - 1];

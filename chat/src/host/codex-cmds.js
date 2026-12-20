@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The commands, keys and settings Codex's own VS Code extension has around its panel, for the chat pages' Codex
- * conversations (the page's side is media/codex-cmds.js):
+ * conversations (the page's side is media/codex-cmds.js), and its link over TODO comments for the agent the user picks:
  *
  *   New Chat in ChatGPT Sidebar             a new Codex conversation's page in the chat sidebar, whatever agent New
  *                                           Conversation starts, which starts no thread before its first message
@@ -26,12 +26,17 @@
  *                                           context keys TAB_IN_FRONT, COMPOSER_FOCUS and SIDEBAR_CODEX say so to the
  *                                           key bindings
  *   Add File to Codex Chat                  a file tab's context menu: the whole file, as @-reference, in the chat in front
- *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length (agentTower.chat.
- *                                           codex.commentCodeLens, while Codex's program is found and the workspace
- *                                           trusted): a new Codex conversation in the sidebar, in the workspace folder
- *                                           of the comment's file as Codex's own command starts it, from implement_todo
- *                                           (its threadSource and its first turn's turnTrigger), is sent Codex's own
- *                                           request to implement the comment; none for a file in no workspace folder
+ *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length, for the agent
+ *                                           agentTower.chat.commentCodeLens picks (LENS_AGENTS; Codex unless it is set,
+ *                                           none with `off`), while that agent's program is found and the workspace
+ *                                           trusted, its title naming the agent (Implement with Claude Code, Codex or
+ *                                           OpenCode): a new conversation of that agent in the sidebar, in the workspace
+ *                                           folder of the comment's file as Codex's own command starts it, is sent
+ *                                           Codex's own request to implement the comment; none for a file in no
+ *                                           workspace folder. A Codex one is from implement_todo (its threadSource and
+ *                                           its first turn's turnTrigger). One provider serves the three agents: the
+ *                                           file is read once for each time VS Code asks for its lenses, and not at all
+ *                                           while no lens can show
  *   Open Codex Command Menu                 VS Code's command palette, as Codex's own command opens it
  *   openOnStartup                           agentTower.chat.openOnStartup shows the chat sidebar once the window started
  *   Enter                                   agentTower.chat.codex.composerEnterBehavior, Codex's three: Enter sends
@@ -63,7 +68,7 @@
  * 'codexEnter' { behavior, followUp } and 'codexPlace' { where: 'tab' | 'sidebar' }, where the page is, whose background it takes.
  * While Codex has no credentials and its provider takes an OpenAI sign-in, a page in a tab whose conversation waits for
  * its first message (`waiting()`) shows the same sign-in page as the home page (media/codex-signin.js), as Codex's own
- * tab does: it hears homeCodex { on, signIn } and the sign-in's states and sends homeSignIn, as the home page does,
+ * tab does. Like the home page, it listens for homeCodex { on, signIn } and the sign-in's states, and sends homeSignIn
  * until Codex is signed in.
  * followUp is 'queue' or 'steer', agentTower.chat.codex.followUpQueueMode as Codex's page reads it ('interrupt' is 'steer'),
  * by which the page names its send button while a turn runs; the page hears 'codexEnter' again when that setting changes.
@@ -108,7 +113,14 @@ const TAB_IN_FRONT = `${brand.prefix}.codexTabInFront`;
 const COMPOSER_FOCUS = `${brand.prefix}.codexComposerFocus`;
 /* The chat sidebar shows a Codex conversation. */
 const SIDEBAR_CODEX = `${brand.prefix}.sidebarCodex`;
-const LENS_TITLE = 'Implement with Codex';
+/* The engine ids agentTower.chat.commentCodeLens can name, each with the agent name the TODO link shows; the setting's
+   only other value is `off`. */
+const LENS_AGENTS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
+const LENS_SETTING = 'commentCodeLens';
+const LENS_DEFAULT = 'codex';
+const lensTitle = (engine) => `Implement with ${LENS_AGENTS[engine] || LENS_AGENTS[LENS_DEFAULT]}`;
+/* Maps a value of agentTower.chat.commentCodeLens to its engine id; '' for `off` or a value the setting does not take. */
+const lensAgentOf = (v) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(LENS_AGENTS, v) ? v : '');
 /* Where the conversations Implement with Codex starts come from, and what starts their first turn, as Codex names them. */
 const IMPLEMENT_TODO = 'implement_todo';
 const ENTER_BEHAVIORS = Object.freeze(['enter', 'cmdIfMultiline', 'cmdAlways']);
@@ -243,6 +255,11 @@ function enterBehavior(config) {
  *   refsOfFiles(paths)      { refs, note }: the @-references of files (src/host/mentions.js)
  *   isChatTab(tab), sessionOfUri(uri), engineOf(id)
  *   codexFound()            true once Codex's program was found, false once it was looked for and not, else null
+ *   lookProgram(engine)     optional: Promise of whether the program of `engine` ('claude' or 'opencode') is there, true
+ *                           or false, null when that cannot be told; asked the first time a lens of that agent is
+ *                           wanted, and again after lookAgain() or a change of the settings that name its program
+ *   lensReady               optional: a Promise the lens waits for before it shows, such as copying over the value of
+ *                           the setting it replaces (src/host/renamed-settings.js)
  *   codexHome()             optional: Codex's CODEX_HOME folder
  *   newEngine()             optional: the agent New Conversation starts ('codex', 'claude', 'opencode')
  *   codexEngine()           optional: Codex's engine, or null while it has not started
@@ -812,30 +829,59 @@ function createCodexCmds(deps) {
   noteSidebar();
   noteFocus();
 
-  /* ── Implement with Codex over TODO comments ── */
+  /* ── Implement with Claude Code, Codex or OpenCode over TODO comments ── */
   const lensChanged = new vscode.EventEmitter();
   subs.push(lensChanged);
-  const lensOn = () => {
-    if (vscode.workspace.isTrusted === false) return false;
-    let on = true;
-    try { on = config().get('codex.commentCodeLens', true) !== false; } catch (_) { on = true; }
-    let found = null;
-    try { found = typeof deps.codexFound === 'function' ? deps.codexFound() : null; } catch (_) { found = null; }
-    return on && found === true;
+  /* Until deps.lensReady settles the lens shows nowhere, so that a value carried over from the setting it replaces is
+     the one it first follows. */
+  let lensReady = !deps.lensReady;
+  if (!lensReady) {
+    Promise.resolve(deps.lensReady).catch(() => {}).then(() => { lensReady = true; lensChanged.fire(); });
+  }
+  /* For Claude Code and OpenCode, by engine id, whether the program was found: { found }, true or false, null while the
+     look is under way or when it cannot be told. */
+  const looks = new Map();
+  const programFound = (engine) => {
+    if (engine === 'codex') { try { return typeof deps.codexFound === 'function' ? deps.codexFound() : null; } catch (_) { return null; } }
+    const had = looks.get(engine);
+    if (had) return had.found;
+    const look = { found: null };
+    looks.set(engine, look);
+    Promise.resolve().then(() => (typeof deps.lookProgram === 'function' ? deps.lookProgram(engine) : null)).catch(() => null).then((v) => {
+      if (looks.get(engine) !== look) return;
+      look.found = typeof v === 'boolean' ? v : null;
+      if (look.found) lensChanged.fire();
+    });
+    return null;
+  };
+  const lookAgain = () => {
+    if (!looks.size) return;
+    looks.clear();
+    lensChanged.fire();
+  };
+  /* The engine whose lens shows now, or '' when none does. */
+  const lensAgent = () => {
+    if (!lensReady || vscode.workspace.isTrusted === false) return '';
+    let engine = LENS_DEFAULT;
+    try { engine = lensAgentOf(config().get(LENS_SETTING, LENS_DEFAULT)); } catch (_) { engine = LENS_DEFAULT; }
+    return engine && programFound(engine) === true ? engine : '';
   };
   const lenses = {
     onDidChangeCodeLenses: lensChanged.event,
     provideCodeLenses(doc, token) {
-      if (!lensOn() || !doc || !doc.uri || doc.uri.scheme !== 'file') return [];
+      if (!doc || !doc.uri || doc.uri.scheme !== 'file') return [];
+      const engine = lensAgent();
+      if (!engine) return [];
       const text = doc.getText();
       let folder = null;
       try { folder = typeof vscode.workspace.getWorkspaceFolder === 'function' ? vscode.workspace.getWorkspaceFolder(doc.uri) : null; } catch (_) { folder = null; }
+      const title = lensTitle(engine);
       const out = [];
       for (const { index, body } of todoComments(text)) {
         if (token && token.isCancellationRequested) break;
         const at = doc.positionAt(index);
-        out.push(new vscode.CodeLens(new vscode.Range(at, at), { title: LENS_TITLE, command: COMMANDS.implementTodo,
-          arguments: [{ fileName: doc.uri.fsPath, cwd: folder ? folder.uri.fsPath : null, line: at.line + 1, comment: body }] }));
+        out.push(new vscode.CodeLens(new vscode.Range(at, at), { title, command: COMMANDS.implementTodo,
+          arguments: [{ fileName: doc.uri.fsPath, cwd: folder ? folder.uri.fsPath : null, line: at.line + 1, comment: body, engine }] }));
       }
       return out;
     },
@@ -844,15 +890,17 @@ function createCodexCmds(deps) {
     subs.push(vscode.languages.registerCodeLensProvider({ scheme: 'file' }, lenses));
   }
   /* A comment's file outside every workspace folder has no project for the conversation to run in: as with Codex's own
-     command, none is started and the output channel says why. */
+     command, none is started and the output channel says why. The conversation runs on the lens's agent
+     (`engine`), or on Codex when the call gives none. */
   async function implementTodo(arg) {
     const a = arg && typeof arg === 'object' ? arg : {};
     const file = typeof a.fileName === 'string' ? a.fileName : '';
     const line = Number(a.line) || 0;
     if (!file || !line || typeof a.comment !== 'string') return false;
+    const engine = lensAgentOf(a.engine) || LENS_DEFAULT;
     const folder = folderOfFile(file);
-    if (!folder) { log(`Implement with Codex: no project root found for ${file}`); return false; }
-    return !!(await startInSidebar({ engine: 'codex', text: todoPrompt({ file, line, comment: a.comment }), folder, source: IMPLEMENT_TODO }));
+    if (!folder) { log(`${lensTitle(engine)}: no project root found for ${file}`); return false; }
+    return !!(await startInSidebar({ engine, text: todoPrompt({ file, line, comment: a.comment }), folder, ...(engine === 'codex' ? { source: IMPLEMENT_TODO } : {}) }));
   }
   /* The workspace folder `file` is in, as it is when the lens is clicked; '' for a file in none. */
   function folderOfFile(file) {
@@ -895,12 +943,17 @@ function createCodexCmds(deps) {
 
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e || typeof e.affectsConfiguration !== 'function') return;
-    if (e.affectsConfiguration(`${brand.prefix}.codex.commentCodeLens`)) lensChanged.fire();
+    if (e.affectsConfiguration(`${brand.prefix}.${LENS_SETTING}`)) { looks.clear(); lensChanged.fire(); }
+    /* Settings that point at the Claude Code or OpenCode program. */
+    if (['claude.channels', 'opencode.path', 'opencode.environment'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) lookAgain();
     if (e.affectsConfiguration(`${brand.prefix}.codex.composerEnterBehavior`) || e.affectsConfiguration(`${brand.prefix}.useCtrlEnterToSend`)
       || e.affectsConfiguration(`${brand.prefix}.codex.followUpQueueMode`)) for (const p of pages) tellEnter(p);
     if (['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) wantedChanged.fire();
   }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => lensChanged.fire()));
+  /* Claude Code's program ships in its extension's folder, so installing or removing an extension can change whether
+     that program is found. */
+  if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(() => lookAgain()));
 
   /* ── whether the session list says Codex was not found ── */
   let kept = null;
@@ -989,8 +1042,12 @@ function createCodexCmds(deps) {
     onDidChangeWanted: wantedChanged.event,
     /* Called when it is learnt whether Codex's program is there: the CodeLens follows. */
     foundChanged: () => lensChanged.fire(),
+    /* Called when another agent's program may have come or gone, such as after OpenCode was downloaded: the CodeLens
+       looks for it again. */
+    lookAgain,
     dispose() { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } },
   };
 }
 
-module.exports = { createCodexCmds, homeServers, todoComments, todoPrompt, enterBehavior, droppedNote, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX, LENS_TITLE, ENTER_BEHAVIORS, IMPLEMENT_TODO };
+module.exports = { createCodexCmds, homeServers, todoComments, todoPrompt, enterBehavior, droppedNote, lensTitle, lensAgentOf, COMMANDS, TAB_IN_FRONT, COMPOSER_FOCUS, SIDEBAR_CODEX,
+  LENS_AGENTS, LENS_SETTING, LENS_DEFAULT, ENTER_BEHAVIORS, IMPLEMENT_TODO };

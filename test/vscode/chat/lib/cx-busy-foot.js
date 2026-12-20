@@ -20,19 +20,19 @@
  *   and the conversation opened again on its page, sent with Enter; the row read with the box empty (steer-running) and
  *   with the words typed (steer-typed), and the button at its end clicked, the page read then (steer-after) and once
  *   the turn is over (steer-end). Both settings are put back afterwards.
- * The first reading is of the empty box with no turn running (idle). Each reading (readFoot) is the box's place, what
- * it holds and its placeholder, which element has the focus and whether it is the box or inside it, and every button in
- * the row under the box, left to right: its name (aria-label, else its title, else its words), whether it is disabled,
- * its place and colours; with the hover the button at the row's end shows once the pointer is on it (within one and a
- * half seconds). What each click did: whether the codex program dropped the request the model stand-in holds, as it
- * does when the turn is stopped (waited for three seconds), whether it sent the model another request, what the box
- * holds then and whether the words show elsewhere in the page (a queued message), how many times and where (findWords),
- * before the click and after; and once the model has answered, whether the words reached it. The readings go to the
- * page's JSON of cx-approval-typed under `foot`, with pictures of each page while no turn runs with the message typed,
- * while the turn runs with the box empty, with the words typed, with only the attachment, and in steer mode with the
- * words typed.
- * compare() holds Agent Tower's page to Codex's own: in each reading whether the row has a stop button and what the
- * button at its end is (stop, queue, steer, send), what each click did, and where the keyboard is, in the message box
+ * The first reading is of the empty box with no turn running (idle). Each reading (readFoot) records the box's place,
+ * what it holds and its placeholder, which element has the focus and whether it is the box or inside it, and every
+ * button in the row under the box, left to right: its name (aria-label, else its title, else its words), whether it is
+ * disabled, its place and colours; and the tooltip the button at the row's end shows once the pointer is on it (within
+ * one and a half seconds). What each click did: whether the codex program dropped the request the model stand-in holds,
+ * as it does when the turn is stopped (waited for three seconds), whether it sent the model another request, what the
+ * box holds then and whether the words show elsewhere in the page (a queued message), how many times and where
+ * (findWords), before the click and after; and once the model has answered, whether the words reached it. The readings
+ * go to the page's JSON of cx-approval-typed under `foot`, with pictures of each page while no turn runs with the
+ * message typed, while the turn runs with the box empty, with the words typed, with only the attachment, and in steer
+ * mode with the words typed.
+ * compare() checks Agent Tower's page against Codex's own: in each reading whether the row has a stop button and what
+ * the button at its end is (stop, queue, steer, send), what each click did, and where the focus is, in the message box
  * or out of it, after a click on Send, Queue or Steer at the row's end (FOCUS; after Stop it is only noted).
  */
 const fs = require('fs');
@@ -46,12 +46,12 @@ const TURNS = Object.freeze({
   queue: { key: 'foot-queue', message: 'Row check with Queue: answer once I have looked at the buttons', commands: [], done: 'Row queue check done.' },
   steer: { key: 'foot-steer', message: 'Row check with Steer: answer once I have looked at the buttons', commands: [], done: 'Row steer check done.' },
 });
-/* The first words of the long paste; each page shows them on the attachment the paste becomes. */
+/* The long paste's first words, which each page shows on the paste's attachment. */
 const PASTE_HEAD = 'Row check paste';
 /* Over the 5000 characters at which both pages turn a paste into an attachment. */
 const PASTE_CHARS = 6000;
 const FOLLOW_KEY = 'chatgpt.followUpQueueMode';
-/* The readings in the order they are taken, each with the words the checks use for it. */
+/* The readings in the order they are taken, each with its description for the checks' messages. */
 const STATES = Object.freeze([
   ['idle', 'no turn running, the box empty'],
   ['idleTyped', 'no turn running, the message typed in the box'],
@@ -72,9 +72,9 @@ function pasteWords() {
   return s;
 }
 
-/* In the page whose message box is `box`: the box's place, the words it holds and its placeholder, and each button
+/* In the page whose message box is `box`: the box's position, its text and its placeholder, and each button
    in the row under it, left to right (those whose middle is below the box's bottom, within 72 pixels of it), with its
-   name, words, disabled state, place and colours; the last of them is marked data-cx-foot-end, for a
+   name, text, disabled state, position and colours; the last of them is marked data-cx-foot-end, for a
    hover or a click. With `paste`, also whether that text shows in the page outside the box, and whether the page
    still says it is adding a paste (pastePending) or offers to show one in the box (pasteReady), as each page's
    attachment of a long paste does once it is added. */
@@ -125,9 +125,9 @@ function readFoot({ box, paste = '' }) {
   return out;
 }
 
-/* In the page: how many times `words` show in the page's text outside `box`, and where each copy is:
-   the element that holds them and up to three around it (tag, id and classes), its place and size, whether it takes
-   room on the page (a copy for screen readers only takes none, or one pixel), and the role it is under. */
+/* In the page: the number of times `words` appear in its text outside `box`, and for each copy: the element that holds
+   them and up to three around it (tag, id and classes), its place and size, whether it takes room on the page (a copy
+   for screen readers only takes none, or one pixel), and the role it is under. */
 function findWords({ words, box }) {
   const flat = (s) => String(s || '').replace(/\s+/g, ' ');
   const page = flat(document.body ? document.body.innerText : '');
@@ -193,7 +193,7 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
   const model = prepared.model;
   const res = {};
   const foot = (fr = f) => fr.evaluate(readFoot, { box, paste: PASTE_HEAD }).catch((e) => ({ error: String(e.message), row: [] }));
-  /* The row once it differs from `was` and passes `also`, waiting up to `ms`; else the row as it is then. */
+  /* Waits up to `ms` for the row to differ from `was` and pass `also`, and returns it; on timeout, the row as it is. */
   const changed = async (was, also = () => true, ms = 5000) => (await until(async () => { const x = await foot(); return sigOf(x) !== sigOf(was) && also(x) ? x : null; }, ms)) || foot();
   /* The tooltips that appear when the pointer is on the button at the row's end: those shown then that were not
      before. */
@@ -350,7 +350,7 @@ async function run(t, { f, side, box, typed, asked, reopen }) {
         await typeIn(typed);
         res.steerTyped = await changed(s.row, (x) => x.boxText === typed, 3000);
         res.steerTypedTips = await hover();
-        await shoot('steer', `${PAGE} with the short conversation in steer mode, where a message sent during a turn joins it, its turn running, the model holding its answer, "${typed}" typed in the box; the row of buttons under it.`);
+        await shoot('steer', `${PAGE} with the short conversation in steer mode (a message sent during a turn joins that turn), its turn running, the model holding its answer, "${typed}" typed in the box; the row of buttons under it.`);
         res.steerClick = await clickTyped(typed);
         res.steerAfter = await foot();
       }
@@ -389,7 +389,7 @@ async function followUp(t, mode) {
 
 const keyboard = (x) => (!x ? null : { focus: x.focus, inBox: x.inBox, name: x.focusName || '' });
 
-/* Compares Agent Tower's page with Codex's own (see the top of this file); `check` is the run's check function. */
+/* Compares Agent Tower's page with Codex's own (see the top of this file), reporting through the run's `check`. */
 function compareFoot(check, o, w) {
   if (!check(!!o && !!w, `${STEP}: foot: both pages were read`, { official: !!o, tower: !!w })) return;
   for (const [key, how] of STATES) {
@@ -411,9 +411,9 @@ function compareFoot(check, o, w) {
   const fate = (c) => (!c ? 'not clicked' : c.cut ? 'stops the turn' : 'leaves the turn going on');
   if (o.stopClick) check(fate(w.stopClick) === fate(o.stopClick), `${STEP}: foot: a click on the button at the row's end, the turn running and the box empty, ${fate(o.stopClick)}, as on Codex's own page`, { official: o.stopClick, tower: w.stopClick || null });
   if (o.sendClick) check(!!w.sendClick && w.sendClick.went === o.sendClick.went, `${STEP}: foot: a click on it with the message typed and no turn running ${o.sendClick.went ? 'sends the message' : 'does not send it'}, as on Codex's own page`, { official: o.sendClick, tower: w.sendClick || null });
-  const did = (c, went) => (!c ? 'not clicked' : `${c.cut ? 'stops the turn' : c.asked ? 'asks the model again at once' : 'leaves the request waiting'}, the box ${c.boxText === '' ? 'emptied' : 'still holding the words'}, the words ${c.shown > 0 ? 'shown in the page' : 'not shown'}, ${went ? 'reaching the model before the turn is over' : 'not reaching the model'}`);
-  if (o.queueClick) check(did(w.queueClick, w.queueWords) === did(o.queueClick, o.queueWords), `${STEP}: foot: with words typed and the turn running, a click on it ${did(o.queueClick, o.queueWords)}, as on Codex's own page`, { official: o.queueClick, tower: w.queueClick || null });
-  if (o.steerClick) check(did(w.steerClick, w.steerWords) === did(o.steerClick, o.steerWords), `${STEP}: foot: in steer mode, with words typed and the turn running, a click on it ${did(o.steerClick, o.steerWords)}, as on Codex's own page`, { official: o.steerClick, tower: w.steerClick || null });
+  const did = (c, went) => (!c ? 'not clicked' : `${c.cut ? 'stops the turn' : c.asked ? 'asks the model again at once' : 'leaves the request waiting'}, the box ${c.boxText === '' ? 'emptied' : 'with the words still in it'}, the words ${c.shown > 0 ? 'shown in the page' : 'not shown'}, ${went ? 'reaching the model before the turn is over' : 'not reaching the model'}`);
+  if (o.queueClick) check(did(w.queueClick, w.queueWords) === did(o.queueClick, o.queueWords), `${STEP}: foot: with words typed and the turn running, a click on the button at the row's end ${did(o.queueClick, o.queueWords)}, as on Codex's own page`, { official: o.queueClick, tower: w.queueClick || null });
+  if (o.steerClick) check(did(w.steerClick, w.steerWords) === did(o.steerClick, o.steerWords), `${STEP}: foot: in steer mode, with words typed and the turn running, a click on that button ${did(o.steerClick, o.steerWords)}, as on Codex's own page`, { official: o.steerClick, tower: w.steerClick || null });
 }
 
 function notes(side, res) {

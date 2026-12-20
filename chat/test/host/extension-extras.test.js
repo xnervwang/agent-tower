@@ -87,7 +87,7 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
 
   /* The MCP list goes to an output channel of its own. */
   const text = await control.state.handlers['agentTower.chat.showMcpServers']();
-  assert.match(text, /No MCP servers configured/);
+  assert.match(text, /No MCP servers are configured\./);
   assert.strictEqual(control.state.shownChannel, 'Agent Tower: MCP Servers');
   assert.ok(control.state.log.some((l) => /opencode mcp add/.test(String(l))));
 

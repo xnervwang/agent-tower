@@ -134,6 +134,9 @@
    * takes the one picked; `before()` runs as it opens (to close the page's other boxes), `after()` once it closed.
    */
   function create({ el, icon, post, commands, pick, before = () => {}, after = () => {} }) {
+    /* Marks `n` as working: Loading skills…, which a Claude Code page writes after a turning ring
+       (media/claude-look.css). */
+    const working = (n) => { n.setAttribute('data-working', ''); return n; };
     let seq = SEQ_FROM;
     let d = null;
     /* The state changes asked for and not answered yet, by their seq. */
@@ -243,9 +246,15 @@
           out.push(list);
         }
       }
-      if (d.loading) out.push(el('p', 'cl-help', LOADING));
+      /* Loading skills… is the dialog's foot (data-foot), which appears 0.2s after the dialog first shows, as in the
+         panel's new look; the line is kept while the list above it is redrawn, so it does not appear a second time. */
+      if (!d.loading) d.foot = null;
+      else if (!d.foot) { d.foot = working(el('p', 'cl-help', LOADING)); d.foot.setAttribute('data-foot', ''); }
       const top = d.content.scrollTop;
-      d.content.replaceChildren(...out);
+      if (d.foot && d.foot.parentNode === d.content) {
+        for (const n of [...d.content.childNodes]) if (n !== d.foot) n.remove();
+        for (const n of out) d.content.insertBefore(n, d.foot);
+      } else d.content.replaceChildren(...out, ...(d.foot ? [d.foot] : []));
       d.content.scrollTop = top;
       placeMenu();
     }
@@ -282,6 +291,7 @@
       const busy = d.saving === v.key;
       const b = button('cl-skill-state', null, () => { if (d && !d.saving) { d.menu = d.menu === v.key ? '' : v.key; paint(); } });
       b.append(document.createTextNode(busy ? 'Saving…' : v.label));
+      if (busy) working(b);
       if (!busy) b.append(icon('chevron-down'));
       b.title = v.title;
       b.setAttribute('aria-label', `${name}: ${v.label}`);

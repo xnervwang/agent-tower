@@ -140,7 +140,7 @@ If Agent Tower can't identify the working folder, you see `"<title>" is not open
 
 There's one exception when you select a supervisor's badge or label. If the supervisor belongs to your current project but no window shows it and its agent doesn't run in Agent Tower's background process, the supervisor won't open. You see `"<title>" is not open in any VS Code window on this machine.`
 
-In Restricted Mode, any conversation you open in one of the ways listed under [Open the conversation from a notification](#open-the-conversation-from-a-notification) opens in your current window if its agent supports opening conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
+In Restricted Mode, if you use any method in [Open the conversation from a notification](#open-the-conversation-from-a-notification), the conversation opens in your current window when its agent can open conversations there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 
@@ -163,7 +163,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 
 Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
-To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace. It passes the window's user data folder with `--user-data-dir`. If you started VS Code with your own `--user-data-dir`, Agent Tower uses that folder. In a Remote-SSH window, it runs the remote `code` command without that option. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
+To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace. It passes the window's user data folder with `--user-data-dir`, using the folder you gave at startup if you started VS Code with your own. Agent Tower runs the remote `code` command without that option in a Remote-SSH window. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 
 Notifications are always in English. When you set VS Code's display language to Simplified Chinese, the status bar entry and its hover, the hover for the panel's **Conversations** tab badge, and the pick list's placeholder are in Chinese.
 

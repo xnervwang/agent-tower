@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Codex conversation's slash menu and toolbar as Codex's own page has them (media/codex-chrome.js, media/codex-turn.js
- * and their host's side, src/host/codex-chrome.js, src/host/codex-composer.js, src/host/codex-recent-models.js):
+ * and their host's side, src/host/codex-chrome.js, src/host/codex-composer.js, src/host/recent-models.js):
  *   the slash menu   Codex's titles (New chat, Code review, Reasoning, Model) and words (Branch this chat, Show MCP
  *                    server status, Turn plan mode on/off), Compact's share as Codex counts it, MCP's list as the
  *                    home page's, Model's Recent models and Reasoning's efforts where Codex's composer lists them
@@ -275,10 +275,10 @@ test('Model is Codex\'s own row there: no description, and Recent models with it
 }));
 
 test('the host keeps the combinations turns start with, the latest first, and Recent models picks three as Codex\'s composer does', async () => {
-  const recent = require('../../src/host/codex-recent-models');
+  const recent = require('../../src/host/recent-models');
   let kept = [];
-  const memo = { get: (k, d) => (k === recent.RECENT_KEY ? kept : d), update: async (k, v) => { if (k === recent.RECENT_KEY) kept = v; } };
-  assert.equal(recent.RECENT_KEY, 'agentTower.chat.codexRecentModels');
+  const memo = { get: (k, d) => (k === recent.RECENT_KEYS.codex ? kept : d), update: async (k, v) => { if (k === recent.RECENT_KEYS.codex) kept = v; } };
+  assert.equal(recent.RECENT_KEYS.codex, 'agentTower.chat.codexRecentModels');
   let model = 'codex/gpt-5.5';
   let effort = 'medium';
   const listeners = new Set();
@@ -429,7 +429,7 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
   });
 });
 
-test('Work locally and the sidebar header show or hide from the page\'s first frame, by what its HTML says about git and whether the conversation has started', () => {
+test('Work locally and the sidebar header are shown or hidden from the page\'s first frame, according to what its HTML says about git and about whether the conversation has started', () => {
   /* host.whereOf gives both, as the host sees them. */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxwhere-'));
   fs.mkdirSync(path.join(dir, '.git'));
@@ -453,9 +453,9 @@ test('Work locally and the sidebar header show or hide from the page\'s first fr
   const said = (html) => { const m = /<body [^>]*data-cx-where="([^"]*)"/.exec(html); return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null; };
   assert.deepEqual([said(htmlOf('codex', plain, false)), said(htmlOf('codex', dir, true)), said(htmlOf('opencode', plain, false)), said(htmlOf('claude', plain, false))],
     [{ git: false, started: false }, { git: true, started: true }, null, null]);
-  /* From that, before any message of the host's and before the page's first state: a new conversation outside git has
-     no Work locally row, nor, in the sidebar, Codex's header shown (it keeps its room); an opened conversation keeps the row, and so does the
-     host's later word. */
+  /* From the HTML alone, before any message from the host and before the page's first state: a new conversation
+     outside git has no Work locally row, and in the sidebar Codex's header is hidden but keeps its space; an opened
+     conversation keeps the row, and so does a later message from the host. */
   withPage({ head: null, body: { cxWhere: JSON.stringify({ git: false, started: false }) } }, (p) => {
     assert.deepEqual([p.doc.body.querySelector('.cx-where').hidden, p.doc.getElementById('cxHead').hasAttribute('data-fresh')], [true, true], 'a new conversation outside git');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });

@@ -61,8 +61,8 @@ const STEP = 'cx-compare';
    turn run on the model stand-in. */
 const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
-   id@version, or a .vsix), and without it the package of this version beside the repository is taken
-   (lib/official-package.js pick()). */
+   id@version, or a .vsix); without it, lib/official-package.js pick() uses the package for this version that sits
+   beside the repository. */
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
 const EDITOR = '#workbench\\.parts\\.editor';
 const MODEL = 'gpt-5.5';
@@ -263,8 +263,8 @@ function startModel() {
 
 /*
  * CODEX_HOME's config.toml, with the model stand-in at `url` as its provider. A config.toml already there (from a
- * corpus) keeps its other settings; its model, provider and effort at the top, a table for this provider, an
- * analytics table and the two keys turned off below give way to these.
+ * corpus) keeps its other settings. Its model, provider and effort at the top, any table for this provider, any
+ * analytics table and the two keys this function turns off are replaced by the values written here.
  */
 function writeConfig(file, url) {
   let kept = '';
@@ -353,6 +353,27 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   return { cases, model, stop: () => model.close() };
 }
 
+/*
+ * In a page frame: the words of `which` ('log', Agent Tower's #log, else the page's body) as innerText gives them, with
+ * every row of Agent Tower's log laid out. That page skips laying out the rows of its log out of sight
+ * (chat/media/chat.css, content-visibility: auto on #log's children), and the browser leaves a skipped row's words out
+ * of innerText, so the words read as the page stands would be those of the rows near its view alone, while the user
+ * finds every row by scrolling. For this one read a sheet adopted by the page (document.adoptedStyleSheets, which the
+ * page's content security policy allows) lays the rows out, and it is gone again before the page next paints. A fold
+ * or a hidden part of a row stays out of the words, as innerText leaves it out. Codex's own page has no #log, and its
+ * words are read as the page stands.
+ */
+const PAGE_TEXT = (which) => {
+  const el = which === 'log' ? document.getElementById('log') : document.body;
+  if (!el) return '';
+  const rows = new CSSStyleSheet();
+  rows.replaceSync('#log > * { content-visibility: visible !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, rows];
+  try { return String(el.innerText || ''); } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== rows); }
+};
+/* A page frame's words, as PAGE_TEXT reads them. */
+const textOf = (frame, which = 'body') => frame.evaluate(PAGE_TEXT, which);
+
 /* The length of a page frame's text and the heights of its scrollers, so that a page still drawing can be told from
    one at rest. */
 const restOf = (frame) => frame.evaluate(() => {
@@ -418,7 +439,7 @@ async function towerFrame(page, id, ready, ms = OPEN_MS) {
         const outer = f.parentFrame();
         const el = outer ? await outer.frameElement() : null;
         if (el && !(await el.isVisible())) continue;
-        if (await f.evaluate((t) => (document.getElementById('log').innerText || '').includes(t), ready)) return f;
+        if ((await textOf(f, 'log')).includes(ready)) return f;
       } catch (_) { /* a frame going away */ }
     }
     return null;
@@ -636,7 +657,7 @@ async function movingIn(frame) {
   return found.map((b) => ({ x: dx + b.x - 2, y: dy + b.y - 2, width: b.width + 4, height: b.height + 4, what: b.what }));
 }
 const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
-/* Joins the boxes of `holes` that share a `what` into the smallest box round them all. */
+/* Joins the boxes in `holes` that have the same `what` into the smallest box around them all. */
 function joined(holes) {
   const by = new Map();
   for (const h of holes) {
@@ -682,7 +703,7 @@ async function picture(t, file, frame) {
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
-  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await textOf(frame).catch((e) => `not read: ${e.message}`)));
   /* And the page's elements, seven levels deep, by tag, id and classes, which says where a part of it went. */
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.dom.txt'), String(await frame.evaluate(() => {
     const out = [];
@@ -740,7 +761,7 @@ async function boxOf(frame, side) {
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
- *                          `lacksSelector`, and each text of `whole` is all of a shown box's value and fits its
+ *                          `lacksSelector`, and each text of `whole` is the full value of a shown box and fits its
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
@@ -769,14 +790,16 @@ async function live(t, frame, side, steps, dir, got) {
     /* No click into the box first: it would undo what the key before did (the first Esc that arms the stop). */
     if (s.press) await t.page.keyboard.press(s.press);
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
-    if (waitFor && !(await until(() => frame.evaluate(([x, allow]) => {
-      if (document.body.innerText.includes(x)) return true;
-      if (allow) {
-        const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
-        if (b) b.click();
+    if (waitFor && !(await until(async () => {
+      if ((await textOf(frame)).includes(waitFor)) return true;
+      if (allowing) {
+        await frame.evaluate(() => {
+          const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
+          if (b) b.click();
+        });
       }
       return false;
-    }, [waitFor, allowing]), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+    }, 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
     const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
     if (every) {
       await frame.evaluate((w) => {
@@ -827,10 +850,10 @@ async function live(t, frame, side, steps, dir, got) {
       if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
     }
     const gone = s.gone && (typeof s.gone === 'string' ? s.gone : s.gone[side]);
-    if (gone && !(await until(() => frame.evaluate((x) => !document.body.innerText.includes(x), gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
+    if (gone && !(await until(async () => !(await textOf(frame)).includes(gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.expect && (!s.expect.side || s.expect.side === side)) {
-      const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
+      const shown = String(await textOf(frame).catch(() => ''));
       const has = [].concat(s.expect.has || []);
       const lacks = [].concat(s.expect.lacks || []);
       const sel = (list) => frame.evaluate((qs) => qs.map((q) => !!document.querySelector(q)), list).catch(() => list.map(() => null));
@@ -861,13 +884,12 @@ async function live(t, frame, side, steps, dir, got) {
 /*
  * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at` is
  * taken (by default 'start', the first; else a live step's { picture }, not a mark's): `has` texts the log shows,
- * `hasNot` texts it does not show (its visible text, innerText, so a folded or hidden row's words do not count),
- * `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show. Each is a
- * check of the run, named after the case.
+ * `hasNot` texts it does not show (`text`, the log's words as PAGE_TEXT reads them, so a folded or hidden row's words do
+ * not count), `count` { <selector>: n } elements on screen in the log, `title` texts the page's header does not show.
+ * Each is a check of the run, named after the case.
  */
-const CHECK_PAGE = ({ has, hasNot, count, title }) => {
+const CHECK_PAGE = ({ has, hasNot, count, title, text }) => {
   const log = document.getElementById('log');
-  const text = log ? log.innerText : '';
   const shown = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
   const counts = {};
   for (const sel of Object.keys(count || {})) counts[sel] = log ? [...log.querySelectorAll(sel)].filter(shown).length : 0;
@@ -878,7 +900,7 @@ const CHECK_PAGE = ({ has, hasNot, count, title }) => {
 async function checksAt(t, frame, at) {
   for (const k of (t.current && t.current.checks) || []) {
     if ((k.at || 'start') !== at) continue;
-    const r = await frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title }).catch((e) => ({ error: e.message }));
+    const r = await textOf(frame, 'log').then((text) => frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title, text })).catch((e) => ({ error: e.message }));
     const ok = !r.error && !r.missing.length && !r.present.length && !r.wrong.length && !r.inTitle.length;
     t.check(ok, `cx-compare ${t.current.key}: ${k.what}`, r);
   }
@@ -993,4 +1015,4 @@ async function run(t, part = STEP) {
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, PAGE_TEXT, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };

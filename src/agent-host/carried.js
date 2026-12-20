@@ -8,14 +8,14 @@
  * build (handoff.js). A conversation whose engine cannot leave its programs to the next host (one without suspend())
  * loses its program with the hand-over, and with it a turn it had begun for a message the host took. The host waits for
  * such turns (host.js holdsHandover()), a message queued behind one too, but stops waiting for a turn that its program
- * has not started soon after the turn before it ended (host.js TURN_DUE_MS), and that message may be in the program as
- * it is stopped. So the host notes, as it hands over, each message it took that no turn has answered, of each such
+ * has not started within host.js TURN_DUE_MS of the previous turn's end, and that message may be in the program as it
+ * is stopped. So the host notes, as it hands over, each message it took that no turn has answered, of each such
  * conversation, unless an abort reached the conversation after the message was handed: the user's stop is never undone.
  * The restart command notes nothing: the user asked for that restart.
  *
  *   { format, at, from, to, conversations: [{ key, engine, id, cwd, messages: [{ text, extra?, at, op? }] }] }
  *
- * `at` is the time of the hand-over, `from` and `to` the builds it went from and to; a message's `at` is when it was
+ * `at` is the time of the hand-over, `from` and `to` the old and the new build; a message's `at` is when it was
  * handed to the conversation, `op` the window's operation id for it. The file is written before the host lets go of its
  * lock, so the next host reads it once it has the lock.
  *
@@ -91,9 +91,9 @@ function take(d, now = Date.now()) {
   return { at: Number(v.at), from: String(v.from || ''), to: String(v.to || ''), conversations, count };
 }
 
-/* What `events`, the conversation's history and what came since, say became of carried message `m` ({ text, at });
-   `queued` is the texts of the conversation's queue, or null where it keeps a queue that could not be read. Returns one
-   of the fates above. */
+/* What became of carried message `m` ({ text, at }), going by `events` (the conversation's history and what came
+   since); `queued` holds the texts queued in the conversation, or null when its queue could not be read. Returns one of
+   the fates above. */
 function fateOf(events, m, { queued = [] } = {}) {
   const evs = Array.isArray(events) ? events : [];
   const want = flat(m && m.text);

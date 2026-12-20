@@ -16,15 +16,15 @@ const { isQuietReply } = require('../../../chat/src/ui/view-model');
 /* The longest text, without the whitespace around it, a turn's end keeps to judge; a longer one is not quiet. */
 const QUIET_MAX = 64;
 
-/* The quiet reply in words, whose start a text that is still coming may be. */
+/* The quiet reply as written (mayBeQuiet()). */
 const QUIET_WORDS = '[[quiet]]';
 
 /*
  * What a turn says after its last tool call, told in order: text(t) for words of a reply, where pieces that follow one
  * another make one text, as the page joins them; thinking() for a thinking block, which ends a text; call() for a tool
  * call or its result, after which what came before is not the turn's last word; other() for anything else a reply
- * shows. quiet() says whether there is text and all of it is quiet, with nothing but thinking besides; mayBeQuiet()
- * whether it is, or would be once the text still coming ends as the start it has of [[quiet]].
+ * shows. quiet() says whether there is text and all of it is quiet, with nothing but thinking besides. mayBeQuiet()
+ * also says yes while the text still arriving could turn out to be [[quiet]].
  */
 function createReplyTail() {
   let texts = 0, loud = false, open = false, cur = '', long = false;

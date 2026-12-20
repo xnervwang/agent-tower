@@ -1152,8 +1152,8 @@ body.cx-tl #implementAsk:not([hidden]) {
   border-radius: 8px;
   background: var(--at-raised, var(--vscode-editorWidget-background));
 }
-/* The card takes the focus as it comes in, from Tab and from a press on it (codex-timeline.js), with no ring, as the
-   card of a question on Codex's page; so do a request's card and a question's (chat.js). */
+/* The card takes the focus when it comes in, from Tab and when pressed (codex-timeline.js), and shows no focus ring,
+   like a question's card on Codex's page. A request's card and a question's card do the same (chat.js). */
 .cx-impl:focus,
 body.cx-tl .permission:focus,
 body.cx-tl .question:focus {
@@ -1188,9 +1188,9 @@ body.cx-tl .question:focus {
   gap: 2px;
   margin-top: 12px;
 }
-/* Yes, implement this plan is an answer to pick, as on Codex's card: a row with no frame, its number in a small box;
-   while it is the answer picked (codex-timeline.js marks it .picked) the row is lit as the list's row under the pointer
-   and the box is filled in the page's green with its number on it. */
+/* Yes, implement this plan is drawn like an answer on Codex's card: a row with no frame and its number in a small
+   box. While it is picked (codex-timeline.js marks it .picked), the row has the list's hover background and the box
+   is filled with the page's green. */
 .cx-impl-yes {
   display: flex;
   align-items: center;
@@ -1227,9 +1227,9 @@ body[data-agent="Codex"] .cx-impl-yes.picked::before {
   color: var(--cx-on-accent, var(--vscode-button-foreground));
   background: var(--cx-accent-fill, var(--vscode-button-background));
 }
-/* Up and Down at the end of the answer picked, as on Codex's card: its 12px arrows 2px apart in the grey of the card's
-   descriptions, hidden on a row not picked (the pointer on it lights the row only); an arrow with no answer past it
-   that way is at half its strength (.cx-impl-end). */
+/* Codex's card ends the picked answer with Up and Down arrows, 12px each and 2px apart, in the grey of the card's
+   descriptions. They are hidden on a row that is not picked (hovering such a row only lights it). An arrow with no
+   answer beyond it in its direction is at half opacity (.cx-impl-end). */
 .cx-impl-arrows {
   display: inline-flex;
   flex: none;
@@ -1260,7 +1260,7 @@ body[data-agent="Codex"] .cx-impl-yes.picked::before {
 .cx-impl-no {
   min-width: 0;
 }
-/* The box's number in the same small box as Yes's, as Codex's card numbers its answers alike. */
+/* The box's number sits in the same small box as Yes's number, matching Codex's card. */
 .cx-impl-no > .perm-key {
   display: inline-flex;
   align-items: center;

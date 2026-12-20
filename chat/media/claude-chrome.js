@@ -128,6 +128,9 @@
     let banner = null;
     let dialog = null;
     let seq = 0;
+    /* Loading… while the dialog's state is on its way, after the turning ring that a Claude Code page's dialogs put
+       before such words (data-working, media/claude-look.css). */
+    const loading = () => { const p = el('p', 'cl-dialog-message', WORDS.loading); p.setAttribute('data-working', ''); return p; };
 
     const button = (cls, text, onClick) => {
       const b = el('button', cls, text);
@@ -203,7 +206,7 @@
       x.append(Signs.sign('close'));
       head.append(el('h2', 'cl-dialog-title', WORDS.title), x);
       const content = el('div', 'cl-dialog-content');
-      content.append(el('p', 'cl-dialog-message', WORDS.loading));
+      content.append(loading());
       box.append(head, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeDialog(); });
@@ -224,7 +227,7 @@
       const out = [];
       if (dialog.error) { const e = el('div', 'cl-dialog-message warn', dialog.error); e.setAttribute('role', 'alert'); out.push(e); }
       if (!v) {
-        if (!dialog.error) out.push(el('p', 'cl-dialog-message', WORDS.loading));
+        if (!dialog.error) out.push(loading());
         dialog.content.replaceChildren(...out);
         return;
       }
@@ -270,7 +273,10 @@
       const flip = () => { if (!inert) setting(!on); };
       toggle.addEventListener('click', flip);
       toggle.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-      sw.append(el('span', 'cl-switch-label', WORDS.enabledByDefault), toggle);
+      /* While the setting is saved, its label has the ring at the end of its row. */
+      const label = el('span', 'cl-switch-label', WORDS.enabledByDefault);
+      if (dialog.busy === 'setting') label.setAttribute('data-working', '');
+      sw.append(label, toggle);
       set.append(sw);
       if (dialog.settingError) { const e = el('div', 'cl-dialog-message warn', dialog.settingError); e.setAttribute('role', 'alert'); set.append(e); }
       if (dialog.notice) { const n = el('div', 'cl-help', dialog.notice); n.setAttribute('role', 'status'); set.append(n); }
@@ -297,7 +303,8 @@
             words.append(el('span', 'cl-option-label', b.name), el('span', 'cl-option-desc', `${b.osPlatform || 'unknown OS'}${dialog.selecting === b.deviceId ? ' · switching…' : ''}`));
             const mark = el('span', 'cl-option-mark');
             if (b.current) mark.append(icon('check'));
-            else if (dialog.selecting === b.deviceId) mark.append(icon('loading'));
+            /* The browser being picked has the ring where its check mark goes, as on the panel. */
+            else if (dialog.selecting === b.deviceId) mark.setAttribute('data-working', '');
             o.append(words, mark);
             group.append(o);
           }

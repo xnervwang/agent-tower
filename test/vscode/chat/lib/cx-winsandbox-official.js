@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Codex's own page and Agent Tower's Codex page with the Windows sandbox not set up, for
- * test/vscode/chat/run.js (step cx-winsandbox-official). Windows only: elsewhere Codex has no such sandbox and the step
+ * Step cx-winsandbox-official of test/vscode/chat/run.js: Codex's own page and Agent Tower's Codex page on a machine
+ * where Codex's Windows sandbox is not set up. Windows only: elsewhere Codex has no such sandbox and the step
  * notes that it is skipped. Both run the codex program that ships with Codex's own extension, openai.chatgpt
- * (official() below), against a model stand-in on 127.0.0.1 that answers at once. On Windows the guard of
- * test/vscode/lib/codex-net-guard.js checks its config.toml before it starts and gives it the guard's proxy. On a
+ * (official() below), against a model stand-in on 127.0.0.1 that answers at once. On Windows, before codex starts, the
+ * guard of test/vscode/lib/codex-net-guard.js checks codex's config.toml and points codex at the guard's proxy. On a
  * machine where the sandbox was never set up, such as a pooled test machine, codex reports it as notConfigured.
  *
  *   Codex's own page   a VS Code of its own with only that extension: a new chat, what its banner and its approval
@@ -16,8 +16,8 @@
  *   Agent Tower        the same in this window, on a channel that runs that codex
  *
  * The checks require Agent Tower's page to match Codex's own on each of these, with the message sent once and no
- * dialog, and its turn to run in Codex's Read only mode, which each codex records in the turn_context of its rollout
- * (active_permission_profile). What each page showed is written to <out>/cx-winsandbox-official/, with a picture of
+ * dialog, and its turn to run in Codex's Read only mode, as read from active_permission_profile in the turn_context of
+ * each codex's rollout. What each page showed is written to <out>/cx-winsandbox-official/, with a picture of
  * each page after its message was sent.
  */
 const fs = require('fs');
@@ -32,8 +32,8 @@ const CHANNEL = 'Codex sandbox check';
 const BANNER = 'Finish Windows setup to continue';
 const BANNER_DETAIL = 'Finish setup before creating files, editing code, or taking actions';
 const KEPT_BACK = 'Unable to send message';
-/* Words in the row under Codex's composer box that identify the composer, and the names its approval mode button can
-   show. */
+/* COMPOSER matches the row under Codex's message box, which is how the step finds the composer; MODE_NAMES are the
+   names its approval mode button can show. */
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 const MODE_NAMES = /^(Ask for approval|Approve for me|Full access|Read only|Custom.*)$/;
 

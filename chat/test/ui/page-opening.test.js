@@ -211,7 +211,7 @@ test('in the sidebar, a Claude Code or OpenCode page that opens on messages hold
   q.timers[0].f();
   assert.equal('opening' in q.body.dataset, false, 'if the rows never come, the page is held only a few seconds');
   const codex = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  assert.doesNotMatch(codex, /data-opening~="title"/, 'a Codex page is held by its own part, rows');
+  assert.doesNotMatch(codex, /data-opening~="title"/, 'a Codex page is held through its own rows part, not the title rule');
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

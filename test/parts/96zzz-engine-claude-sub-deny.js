@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code request the user turns down on the page (src/engines/claude/conversation.js respondPermission,
- * answerPlan, respondQuestion), answered the way Claude Code's own panel answers, for the main conversation and for a
+ * answerPlan, respondQuestion), given the reply Claude Code's own panel gives, for the main conversation and for a
  * subagent, whose request names it (agent_id):
  *  - Without words (No, Esc, a question closed or declined), the main conversation's request is denied in the words of
  *    a call the user turned down and the turn stops (`interrupt: true`); a subagent's is denied in the program's words
@@ -91,7 +91,7 @@ module.exports = async ({ eq, tmp, root }) => {
    * started, answered on the page with `answer(conversation, event)`. The program then gives the call's result in the
    * answer's words and goes on: the subagent, when there is one, says it tries something else and hands back its
    * report, and the turn ends normally. Returns what the program was told, how many interrupt requests it was sent, the
-   * end the subagent's refused call was given, and how the turn ended.
+   * end word given to the subagent's refused call, and how the turn ended.
    */
   const turn = async (tool, sub, answer) => {
     let response = null, interrupts = 0;

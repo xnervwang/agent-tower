@@ -187,7 +187,7 @@
    * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
    * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
    * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page typed
-   * words are matched the way the panel matches them: against each row as the panel registers it, in the section it is
+   * words are matched as in the panel: against each row as the panel registers it, in the section it is
    * registered in (`raw`, when that differs from the section it is listed in), by its registered name (`rawLabel`) and
    * its id (`searchId`, when that differs from the id the page uses). A `slashRow` is also listed as a slash command
    * once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
@@ -214,8 +214,7 @@
     thinking: { id: 'toggle-thinking', label: 'Thinking', description: 'Toggle extended thinking mode', section: 'Model', place: 4 },
     'switch-models': { id: 'switch-models-on-flag', label: 'Switch models when a message is flagged',
       description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
-    /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
-    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
+    mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0 },
     plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], rawLabel: 'Manage plugins', description: 'Install, enable, or disable plugins', section: 'Customize', place: 1,
       slashRow: { filterOnly: true, description: 'Install, enable, or disable plugins' } },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
@@ -225,7 +224,8 @@
     'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8, searchId: 'sandbox-settings' },
-    /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
+    /* Listed once the host offers the page a 'terminal' command, which opens the agent's program in a terminal: on
+       an OpenCode or a Codex page in that agent's words (AGENT_WORDS). */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
     'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], rawLabel: 'General config', description: 'Open extension settings', section: 'Settings', place: 0 },
@@ -249,20 +249,29 @@
       sortPriority: 0, unfiltered: true, slash: true },
   });
 
-  /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, and Codex's Status shows what Codex's
-     /status does. */
+  /* The words another agent's page uses for an action instead of the panel's, where the panel's name Claude Code's own
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
+     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
+     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
+  /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
+     conversation. */
   const AGENT_WORDS = Object.freeze({
-    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }) }),
+    [OPENCODE]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
+      export: Object.freeze({ description: 'Copy the session as Markdown or save it to a file', note: 'Copy or save as Markdown' }),
+      mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
+      permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
+      terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
-      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }) }),
+      status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
+      terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
   });
 
-  /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
+  /* The commands on a Codex conversation's page that match an action of Claude Code's panel, keyed by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
-     and the help, the folder's instructions file, this extension's settings and the conversation's status. Every other
-     command is Codex's own. */
-  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
+     and the help, the folder's instructions file, this extension's settings, the conversation's status and Codex
+     opened anew in a terminal. Every other command is Codex's own. */
+  const CODEX_SHARED = Object.freeze(['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs', 'terminal']);
   /* The section of a Codex conversation's menu with Codex's own commands, where the panel has its slash commands. */
   const CODEX_SECTION = 'Codex';
   /* The title Codex's composer gives its Goal row for the words typed after the slash (`query`): Goal with as many o's
@@ -361,7 +370,7 @@
     const namesOf = (x) => [...(x.a.aliases || []), ...(agentName === CLAUDE ? [] : [...(Array.isArray(x.c.aliases) ? x.c.aliases : []), x.c.name])];
     const agentWords = Object.prototype.hasOwnProperty.call(AGENT_WORDS, agentName) ? AGENT_WORDS[agentName] : {};
     const wordsOf = (x) => ({ ...x.a, ...(Object.prototype.hasOwnProperty.call(agentWords, x.c.name) ? agentWords[x.c.name] : {}) });
-    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label, id: x.a.id, description: wordsOf(x).description,
+    const entry = (x) => (x.a ? { label: (typeof x.c.toggle === 'boolean' && x.c.label) || wordsOf(x).label, id: x.a.id, description: wordsOf(x).description,
       ...(namesOf(x).length ? { aliases: namesOf(x) } : {}), ...(typeof x.a.sortPriority === 'number' ? { sortPriority: x.a.sortPriority } : {}), src: x }
       : { ...asClaude(x.c), src: x });
     const sections = [...bySection].map(([name, list]) => {
@@ -395,7 +404,7 @@
 
   /*
    * A Claude Code page's command menu for `words` typed (claudePanel's `bySection`, the rows of each section of the new
-   * look, and the agent's commands `theirs`), listed as the panel lists it once words are typed (slash-match.js
+   * look, and the agent's commands `theirs`), listed in the panel's order for typed words (slash-match.js
    * claudeMenuRegrouped). Each row is searched in the section it is registered in, an action by its registered name and
    * id only, then listed in its section of the new look under its name there, with the registered name as a second
    * name (Plugins, Manage plugins). A `slashRow` row sits in its `section` with no words beside it (/login in Account),
@@ -522,7 +531,7 @@
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
-     paste. A card stays while the box still holds those words and the card is still attached; none stays once
+     paste. A card stays as long as the box holds those words and the card is attached; none stays once
      something else was attached after them (`last`, the id of the newest attachment; `held`, the ids of the Pasted
      text cards still attached). Returns a new Map. */
   function pasteMarks(marks, { text = '', last = null, held = [] } = {}) {
@@ -807,10 +816,10 @@
     return [whole.slice(0, cut), whole.slice(cut)];
   }
 
-  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort" while the
-     pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full name of
-     a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`), the
-     pill's own name. */
+  /* On a Claude Code page, the model pill's tooltip, worded as in the panel's new look: "Switch model or effort" while
+     the pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full
+     name of a model the pill shows as a Bedrock profile's id, or else, while the pill has a line of its own (`ownRow`),
+     the pill's own name. */
   function modelPillTip(name, ownRow, { address = '', effort = true } = {}) {
     const words = effort ? 'Switch model or effort' : 'Switch model';
     const named = address || (ownRow ? name : '');
@@ -882,9 +891,9 @@
     return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
-     says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files of
-     any type).
+     says them, with its list of the file kinds that work cut down to those this agent takes (`takes`: { images, pdf,
+     text, anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files
+     of any type).
      The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
      sentences for images over its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
@@ -981,12 +990,13 @@
     return n > limit ? `That paste is ${Math.ceil((n - limit) / 1000)} KB over the limit of ${Math.floor(limit / 1000)} KB for this message · nothing was added, paste less or @-mention a file` : '';
   }
 
-  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
-     image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
-     one is, and
-     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
-     the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
-     (`sketch`, media/sketch.js addRow), where the page offers Sketch now, false elsewhere, as on the sidebar's home page. */
+  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer,
+     which attaches an image, a PDF or a text file as what it is (where the agent takes that kind) and leaves out any
+     other file as a dropped one is left out, and
+     Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser
+     in the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
+     (`sketch`, media/sketch.js addRow), where the page offers Sketch now; `sketch` is false elsewhere, such as on the
+     sidebar's home page. */
   function addMenu({ images = false, files = false, pdf = false, text = false, browser = false, sketch = false } = {}) {
     const out = [];
     if (images || files || pdf || text) out.push({ id: 'upload', name: 'Attach file', hint: 'From your computer', title: 'Attach files from your computer', icon: 'cloud-upload' });
@@ -1592,7 +1602,7 @@
    * variants of one model across geographies share a row, named without its geography.
    */
   /* `ordered`: the groups and the models in each keep the order the agent lists them in; otherwise both go by name.
-     `apart`: each model is a row of its own under its own name, including one for another geography. Claude Code's
+     `apart`: each model gets a separate row under its name, including one for another geography. Claude Code's
      model menu lists its models both ways. */
   function modelFamilies(models, groupOf, { ordered = false, apart = false } = {}) {
     const groups = new Map();

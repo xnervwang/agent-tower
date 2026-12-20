@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Two things a Codex conversation's page does as the panels it follows do:
- *   /status      Codex's /status card, in the dock over the message box where Codex shows its cards:
+ * Two behaviours a Codex conversation's page copies from the panels it follows:
+ *   /status      the card Codex shows for /status, in the dock over the message box where Codex shows its cards:
  *                Status with Close at its right, then label and value rows holding what Codex's /status shows
  *                (media/codex-composer.js), the context row giving the last call's whole count; Close and Esc close it
  *   "/" + Enter  Enter on a partly typed command picks the menu's highlighted row, as in Codex's composer
- *                (media/composer.js slashEnter), the rule of every page's menu
+ *                (media/composer.js slashEnter), which every page's menu follows
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -146,7 +146,7 @@ test('before a conversation has its first message, /status has no Session/Chat r
   assert.deepEqual(CX.statusRows({ ...empty, sessionId: 'thread-1' }).map((r) => r.label), ['Session/Chat:', 'Rate limit:'], 'the row back once there is a conversation');
 });
 
-test('the card without limits: Unavailable with its reason on hover, then an Alert after a gap; five subagents, then +N', () => {
+test('the card without limits shows Unavailable with its reason on hover and an Alert after a gap, and lists five subagents and then +N', () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null, limits: [],
     why: 'Codex reads rate limits only for a ChatGPT sign-in', alert: { remainingPercent: 7, window: 'Weekly limit' } } });

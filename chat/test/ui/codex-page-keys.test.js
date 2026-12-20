@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * On a Codex page the arrows and Enter are keys of the whole page while a question waits, as Codex's own page registers
- * its card's: from the log, the page or a control out of every text field they do what they do on the card
- * (media/chat.js pageCardKey, layerShown, cxPageArrow, cxPageEnter; Implement this plan? in media/codex-timeline.js),
- * and nothing while a menu, a list or a dialog is open. Up and Down on a question of several start from the answer
- * ticked last, as Codex's card takes the one last picked (cxCurrent, cxNoteTick). The model's questions
- * (media/codex-ask.js) keep their keys to their card, as Codex's page turns its page keys off for them.
+ * On a Codex page, while a question waits, the arrows and Enter work from the whole page, as Codex's own page registers
+ * its card's keys: pressed on the log, on the page or on a control that is not a text field, they act as they would on
+ * the card (media/chat.js pageCardKey, layerShown, cxPageArrow, cxPageEnter; Implement this plan? in
+ * media/codex-timeline.js), and do nothing while a menu, a list or a dialog is open. Up and Down on a question that
+ * takes several answers start from the answer ticked last, as Codex's card does (cxCurrent, cxNoteTick). The model's
+ * questions (media/codex-ask.js) take keys only on their own card, since Codex's page turns its page keys off for them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -80,7 +80,7 @@ test('pageCardKey: the arrows and Enter alone are the card\'s from the log, the 
     assert.equal(P.pageCardKey(key('ArrowDown', t), t), true, `Down on ${t.tagName} is the card's`);
     assert.equal(P.pageCardKey(key('Enter', t), t), false, `Enter on ${t.tagName} is its own`);
   }
-  assert.equal(P.pageCardKey(key('ArrowDown', opens), opens), false, 'Down on a button that opens a menu opens it');
+  assert.equal(P.pageCardKey(key('ArrowDown', opens), opens), false, 'Down on a button that opens a menu is left to that button');
   assert.equal(P.pageCardKey(key('ArrowUp', opens), opens), true);
   for (const more of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }, { isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }]) {
     assert.equal(P.pageCardKey(key('ArrowDown', log, more), log), false, JSON.stringify(more));
@@ -106,14 +106,14 @@ test('layerShown: a dialog, a menu or a list shown on the page, not one in the c
   assert.equal(P.layerShown(doc, card), true, 'a list open');
   const under = node('div', 'cover', { parent: doc.body, hidden: true });
   menu.parent = under;
-  assert.equal(P.layerShown(doc, card), false, 'under a part hidden');
+  assert.equal(P.layerShown(doc, card), false, 'not when the menu is inside a hidden element');
   node('div', 'cx-fb', { parent: doc.body, attrs: { role: 'dialog' } });
   assert.equal(P.layerShown(doc, card), true, 'a dialog open');
 });
 
-/* A Codex question card of `answers` answers of `kind` ('radio' or 'checkbox') on `questions` questions, with Other's
-   box, beside the log and the message box; cxCardKey, cxPageArrow and cxNoteTick of chat.js run on it, a pick noted
-   as its change event notes it. */
+/* A Codex question card of `questions` questions with `answers` answers each, of `kind` ('radio' or 'checkbox'), and
+   Other's text field, beside the log and the message box; cxCardKey, cxPageArrow and cxNoteTick of chat.js run on it, a
+   pick noted as its change event notes it. */
 function card({ questions = 1, answers = 3, kind = 'radio' } = {}) {
   const { doc, node } = page();
   const log = node('div', 'log', { parent: doc.body });
@@ -174,7 +174,7 @@ test('from the log, the page or a control in it, Up and Down pick on the waiting
   assert.equal(c.doc.activeElement, c.fields[0].own, 'Down from the last goes into the box for one\'s own answer, as Codex\'s card puts it there');
 });
 
-test('Left and Right turn the questions of a card of several from out of it, the focus going to the card; on a card of one they are not the card\'s', () => {
+test('Left and Right pressed outside a card of several questions switch between them, the focus going to the card; on a card of one question they are not the card\'s', () => {
   const c = card({ questions: 2 });
   c.log.focus();
   assert.deepEqual(c.press('ArrowRight'), { taken: true, prevented: true });
@@ -196,7 +196,7 @@ test('no key from a text field, with a key held or a modifier, on a folded card 
   assert.equal(c.press('ArrowDown', c.log).taken, false, 'folded to its head');
   assert.equal(c.checked(), '000');
   c.entry.askFolded = false;
-  /* A key in the card is the card's own listener's (cxCardKey), not the page's. */
+  /* A key pressed in the card is handled by the card's own listener (cxCardKey), not the page's. */
   assert.equal(c.press('ArrowDown', c.entry.el).taken, false);
   assert.equal(c.checked(), '000');
 });
@@ -212,7 +212,7 @@ test('Up and Down on a question of several start from the answer ticked last, by
   assert.equal(c.checked(), '1110', 'Down from the first, ticked last, ticks the second');
   c.press('ArrowDown');
   assert.equal(c.checked(), '1100', 'the second is now the one ticked last: Down unticks the third');
-  /* Unticking the one ticked last leaves the one ticked before it. */
+  /* Unticking the last ticked answer makes the one ticked before it the last. */
   const d = card({ kind: 'checkbox', answers: 4 });
   const [a, b, x] = d.fields[0].inputs;
   x.click();
@@ -223,7 +223,7 @@ test('Up and Down on a question of several start from the answer ticked last, by
   assert.equal(d.fns.cxCurrent(d.entry, d.fields[0].inputs), 0, 'with the second unticked, the first is the one ticked last');
   d.press('ArrowDown', d.log);
   assert.equal(d.checked(), '1110', 'so Down ticks the second, not the fourth after the third');
-  /* A ticked answer the page never saw ticked counts as ticked before any it saw. */
+  /* An answer that was ticked without the page seeing it counts as ticked earlier than any tick the page saw. */
   const e = card({ kind: 'checkbox', answers: 3 });
   e.fields[0].inputs[2].checked = true;
   assert.equal(e.fns.cxCurrent(e.entry, e.fields[0].inputs), 2);
@@ -231,7 +231,7 @@ test('Up and Down on a question of several start from the answer ticked last, by
   assert.equal(e.fns.cxCurrent(e.entry, e.fields[0].inputs), 0);
 });
 
-test('Enter from out of the card answers it from the log, the page or a part that is no control, as on Codex\'s page; not from a text field, a control, a folded card, or under a menu', () => {
+test('Enter pressed outside the card answers it from the log, the page or a part that is not a control, as on Codex\'s page; not from a text field, a control, a folded card, or under a menu', () => {
   const a = PAGE.indexOf('  function cxPageEnter(ask, e, at) {');
   const b = PAGE.indexOf('\n  }\n', a);
   assert.ok(a > 0 && b > a, 'chat.js has cxPageEnter');
@@ -265,7 +265,7 @@ test('chat.js wires the page\'s arrows and Enter to the waiting question on a Co
   assert.match(PAGE, /if \(bgEl\.open\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*if \(asked && cxPageArrow\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
     'under the agent map nothing; a request waiting goes first');
   assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
-    'the other pages\' rule is the one it was');
+    'other pages keep their own rule');
   assert.match(PAGE, /if \(AGENT === 'Codex' && entry\.form\) entry\.form\.addEventListener\('change', \(e\) => cxNoteTick\(entry, e\.target\)\);/);
   assert.match(PAGE, /const picked = cxCurrent\(entry, answers\);\n\s*const at = on >= 0 \? on : picked >= 0 \? picked : single && !ownChosen \? 0 : -1;/);
   assert.match(PAGE, /function cxCovered\(card\) \{\n\s*return !!menu \|\| !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden \|\| \(outlineOpen && !outlineEl\.hidden\) \|\| P\.layerShown\(document, card\);/);
@@ -274,7 +274,8 @@ test('chat.js wires the page\'s arrows and Enter to the waiting question on a Co
   assert.doesNotMatch(SRC, /(?:document|window)\.addEventListener\('keydown'/, 'the model\'s questions take no key of the page');
 });
 
-/* Implement this plan? on a stand-in document that keeps its keydown listeners, its page keys told by `pageKey`. */
+/* Implement this plan? on a stand-in document that keeps its keydown listeners, the page keys passed on through
+   `pageKey`. */
 function implement(pageKey) {
   const box = el('div', 'implement-ask');
   const yesOld = el('button', 'implement-yes');
@@ -304,7 +305,7 @@ function implement(pageKey) {
   return { box, wrap, words, input, counts, doc, press };
 }
 
-test('Implement this plan? takes the arrows and Enter from out of its card, as Codex\'s page has them for its card; not from a text field, a control or under a menu', () => {
+test('Implement this plan? takes the arrows and Enter from outside its card, as Codex\'s page has them for its card; not from a text field, a control or under a menu', () => {
   let covered = false;
   const m = implement((e) => P.pageCardKey(e, e.target) && !covered);
   const log = el('div', 'log');
@@ -330,13 +331,13 @@ test('Implement this plan? takes the arrows and Enter from out of its card, as C
   m.box.hidden = true;
   assert.equal(m.press('ArrowDown', log).prevented, false, 'not while it is hidden');
   assert.equal(m.counts.yes, 2);
-  /* Without the page's word, no key from out of the card. */
+  /* Unless the page passes it on, no key from outside the card. */
   const off = implement(undefined);
   assert.equal(off.press('Enter', off.doc.body).prevented, false);
   assert.equal(off.counts.yes, 0);
 });
 
-test('on Implement this plan?\'s card Down goes to the box and Up in it back to the card with Yes picked; words typed there are what Enter sends until Up picks Yes', () => {
+test('on Implement this plan?\'s card Down moves to the text field and Up from there back to the card with Yes picked; Enter sends the words typed in the field until Up picks Yes', () => {
   const m = implement((e) => P.pageCardKey(e, e.target));
   const log = el('div', 'log');
   m.doc.body.append(log);

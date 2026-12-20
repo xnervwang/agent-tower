@@ -44,7 +44,7 @@ test('in Focus view the working line leaves out the calls out of view: its right
   assert.match(PAGE, /const right = clocks && view\.focus && FV \? FV\.clockWords\(turnCalls\(\), head\.turnStartedAt, hostNow\(\), seconds, clock,/);
 });
 
-test('a Claude Code page writes neither, in Focus view or not, as the Claude Code panel\'s spinner row names no call and no time of day', () => {
+test('a Claude Code page writes neither, in Focus view or not, matching the Claude Code panel\'s spinner row, which names no call and no time of day', () => {
   assert.match(PAGE, /const clocks = AGENT !== 'Claude Code';/);
   assert.match(PAGE, /const out = view\.focus \|\| !clocks \? \[\] :/, 'no calls out of view to name');
   assert.match(PAGE, /const right = clocks && view\.focus && FV \?/, 'and no right end in Focus view');

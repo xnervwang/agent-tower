@@ -6,7 +6,8 @@
 /*
  * Codex's commands, keys and settings around its panel (src/host/codex-cmds.js), as Codex's own extension has them:
  * New Chat in ChatGPT Sidebar, Open Codex and Open Codex Sidebar by agentTower.chat.tabBarButton, Ctrl+N in a
- * Codex tab's message box, Add File to Codex Chat on a file tab, Implement with Codex over TODO comments, the three
+ * Codex tab's message box, Add File to Codex Chat on a file tab, Implement with Codex (or Claude Code, or OpenCode) over
+ * TODO comments, the three
  * Enter behaviors, openOnStartup, the chat tabs reopened after VS Code dropped them, Persistent mode's Sleeping and the
  * sidebar's home page; and the package.json entries that hold them.
  */
@@ -36,7 +37,7 @@ class Emitter {
 
 /* A VS Code with what the module uses; `config` holds the agentTower.chat settings by key, `own` those the user set. */
 function fakeVscode({ config = {}, own = null } = {}) {
-  const st = { commands: {}, context: {}, lenses: [], config, tabs: new Emitter(), conf: new Emitter(), trust: new Emitter(), activeTab: undefined, executed: [] };
+  const st = { commands: {}, context: {}, lenses: [], config, tabs: new Emitter(), conf: new Emitter(), trust: new Emitter(), exts: new Emitter(), activeTab: undefined, executed: [] };
   const vscode = {
     EventEmitter: Emitter,
     Uri: { file: (p) => ({ fsPath: p }) },
@@ -47,6 +48,7 @@ function fakeVscode({ config = {}, own = null } = {}) {
       executeCommand: async (id, ...a) => { st.executed.push([id, ...a]); if (id === 'setContext') st.context[a[0]] = a[1]; return st.commands[id] ? st.commands[id](...a) : undefined; },
     },
     languages: { registerCodeLensProvider: (sel, p) => { st.lenses.push({ sel, p }); return { dispose() {} }; } },
+    extensions: { onDidChange: st.exts.event },
     window: { tabGroups: { get activeTabGroup() { return { activeTab: st.activeTab }; }, onDidChangeTabs: st.tabs.event }, activeTextEditor: undefined },
     workspace: {
       isTrusted: true,
@@ -62,7 +64,7 @@ function fakeVscode({ config = {}, own = null } = {}) {
   return { vscode, st };
 }
 
-function make({ config, own, found = true, sidebarShows = '', engines = {}, newEngine = '', log = () => {} } = {}) {
+function make({ config, own, found = true, sidebarShows = '', engines = {}, newEngine = '', log = () => {}, lookProgram, lensReady } = {}) {
   const { vscode, st } = fakeVscode({ config, own });
   const made = [], delivered = [], composed = [], shown = [], inSidebar = [], closed = [];
   const open = new Set();
@@ -85,6 +87,8 @@ function make({ config, own, found = true, sidebarShows = '', engines = {}, newE
     sessionOfUri: (u) => u.id,
     engineOf: (id) => engines[id] || 'opencode',
     codexFound: () => found,
+    ...(lookProgram ? { lookProgram } : {}),
+    ...(lensReady ? { lensReady } : {}),
   });
   const openNow = (id) => { open.add(id); opened.fire(); };
   return { c, st, vscode, made, delivered, composed, shown, inSidebar, closed, sidebar, openNow, engines };
@@ -132,10 +136,10 @@ test('the CodeLens is over each TODO comment while Codex is found, the setting o
   assert.equal(got.length, 1);
   assert.equal(got[0].command.title, 'Implement with Codex');
   assert.equal(got[0].command.command, 'agentTower.chat.implementTodo');
-  assert.deepEqual(got[0].command.arguments, [{ fileName: '/w/a.js', cwd: '/w', line: 2, comment: 'make it two' }]);
-  st.config['codex.commentCodeLens'] = false;
+  assert.deepEqual(got[0].command.arguments, [{ fileName: '/w/a.js', cwd: '/w', line: 2, comment: 'make it two', engine: 'codex' }]);
+  st.config.commentCodeLens = 'off';
   assert.deepEqual(p.provideCodeLenses(doc), [], 'the setting turns it off');
-  st.config['codex.commentCodeLens'] = true;
+  st.config.commentCodeLens = 'codex';
   assert.equal(p.provideCodeLenses({ ...doc, uri: { scheme: 'untitled', fsPath: '/w/a.js' } }).length, 0, 'only files');
   c.dispose();
   const off = make({ found: null });
@@ -150,6 +154,130 @@ test('the CodeLens is over a TODO comment of a file of any length, as Codex\'s e
   const got = st.lenses[0].p.provideCodeLenses(doc, { isCancellationRequested: false });
   assert.deepEqual(got.map((l) => [l.command.command, l.command.arguments[0].line, l.command.arguments[0].comment]), [['agentTower.chat.implementTodo', 2, 'x']]);
   c.dispose();
+});
+
+/* A file with one TODO comment; `reads` counts how often the lens provider reads its text. */
+function todoDoc(text = 'a = 1\n  // TODO: make it two\n') {
+  const doc = { uri: { scheme: 'file', fsPath: '/w/a.js' }, reads: 0,
+    getText() { doc.reads++; return text; },
+    positionAt: (i) => ({ line: text.slice(0, i).split('\n').length - 1, character: 0 }) };
+  return doc;
+}
+
+test('agentTower.chat.commentCodeLens picks the agent of the link over TODO comments, Codex unless it is set, and the link names it', async () => {
+  const looked = [];
+  const { c, st } = make({ config: {}, lookProgram: async (engine) => { looked.push(engine); return true; } });
+  const p = st.lenses[0].p;
+  const doc = todoDoc();
+  const titles = () => p.provideCodeLenses(doc, { isCancellationRequested: false }).map((l) => l.command.title);
+  assert.deepEqual(titles(), ['Implement with Codex'], 'unset, the link is Codex\'s, as before the setting picked an agent');
+  for (const [value, title] of [['claude', 'Implement with Claude Code'], ['opencode', 'Implement with OpenCode'], ['codex', 'Implement with Codex']]) {
+    st.config.commentCodeLens = value;
+    st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.commentCodeLens' });
+    titles();
+    await settle();
+    const got = p.provideCodeLenses(doc, { isCancellationRequested: false });
+    assert.deepEqual(got.map((l) => l.command.title), [title], value);
+    assert.equal(got[0].command.arguments[0].engine, value, 'the click starts the agent the link names');
+  }
+  for (const value of ['off', 'Claude', true, '']) {
+    st.config.commentCodeLens = value;
+    assert.deepEqual(titles(), [], `${JSON.stringify(value)} shows none`);
+  }
+  assert.deepEqual(looked, ['claude', 'opencode'], 'the programs of Claude Code and OpenCode are looked for when their link is first needed; Codex\'s is already known to the window');
+  assert.deepEqual(cmds.LENS_AGENTS, { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
+  assert.equal(cmds.lensTitle('opencode'), 'Implement with OpenCode');
+  assert.equal(st.lenses.length, 1, 'one provider whatever the setting picks');
+  c.dispose();
+});
+
+test('the link over TODO comments shows only once the picked agent\'s program is found, and the file is not read until then', async () => {
+  const answers = { claude: false, opencode: null };
+  let asks = 0;
+  const { c, st } = make({ config: { commentCodeLens: 'claude' }, lookProgram: async (engine) => { asks++; return answers[engine]; } });
+  const p = st.lenses[0].p;
+  const doc = todoDoc();
+  let changes = 0;
+  p.onDidChangeCodeLenses(() => { changes++; });
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'none while it is looked for');
+  await settle();
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'none while Claude Code\'s program is not found');
+  for (let i = 0; i < 5; i++) p.provideCodeLenses(doc);
+  assert.equal(asks, 1, 'looked for once, not each time VS Code asks for the lenses');
+  assert.equal(doc.reads, 0, 'the file is not read while no lens can show');
+  assert.equal(changes, 0, 'a program not found changes nothing');
+  /* Claude Code has been installed since: a change to its channels or to the window's extensions makes the provider
+     look for it again. */
+  answers.claude = true;
+  st.exts.fire();
+  assert.equal(changes, 1, 'the lenses are asked for again');
+  assert.deepEqual(p.provideCodeLenses(doc), []);
+  await settle();
+  assert.equal(changes, 2, 'and once more when the program is found');
+  assert.deepEqual(p.provideCodeLenses(doc).map((l) => l.command.title), ['Implement with Claude Code']);
+  answers.claude = false;
+  st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.claude.channels' });
+  p.provideCodeLenses(doc);
+  await settle();
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'its channels were changed to name no program');
+  st.config.commentCodeLens = 'opencode';
+  st.conf.fire({ affectsConfiguration: (k) => k === 'agentTower.chat.commentCodeLens' });
+  p.provideCodeLenses(doc);
+  await settle();
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'none while it is unknown whether OpenCode is installed');
+  answers.opencode = true;
+  c.lookAgain();
+  p.provideCodeLenses(doc);
+  await settle();
+  assert.deepEqual(p.provideCodeLenses(doc).map((l) => l.command.title), ['Implement with OpenCode'], 'found after a download (lookAgain)');
+  st.config.commentCodeLens = 'codex';
+  c.dispose();
+  const none = make({ found: false, config: { commentCodeLens: 'codex' } });
+  const d2 = todoDoc();
+  assert.deepEqual(none.st.lenses[0].p.provideCodeLenses(d2), [], 'none while Codex is not found');
+  assert.equal(d2.reads, 0);
+  none.c.dispose();
+  const off = make({ config: { commentCodeLens: 'off' } });
+  const d3 = todoDoc();
+  assert.deepEqual(off.st.lenses[0].p.provideCodeLenses(d3), []);
+  assert.equal(d3.reads, 0, 'off, no file is read');
+  off.c.dispose();
+});
+
+test('the link over TODO comments waits for the setting it replaces to be carried over', async () => {
+  let carried;
+  const ready = new Promise((r) => { carried = r; });
+  const { c, st } = make({ config: {}, lensReady: ready });
+  const p = st.lenses[0].p;
+  let changes = 0;
+  p.onDidChangeCodeLenses(() => { changes++; });
+  const doc = todoDoc();
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'none before the old setting\'s value is in the new one');
+  st.config.commentCodeLens = 'off';
+  carried();
+  await settle();
+  assert.equal(changes, 1, 'the lenses are asked for again once it is carried over');
+  assert.deepEqual(p.provideCodeLenses(doc), [], 'and follow the value carried over');
+  st.config.commentCodeLens = 'codex';
+  assert.equal(p.provideCodeLenses(doc).length, 1);
+  c.dispose();
+});
+
+test('Implement with Claude Code and with OpenCode start that agent\'s conversation in the sidebar with Codex\'s request', async () => {
+  for (const engine of ['claude', 'opencode']) {
+    const logged = [];
+    const { c, st, vscode, made, delivered, openNow } = make({ log: (l) => logged.push(l) });
+    vscode.workspace.getWorkspaceFolder = (uri) => (uri.fsPath.startsWith('/w/') ? { uri: { fsPath: '/w' } } : undefined);
+    const run = st.commands['agentTower.chat.implementTodo']({ fileName: '/w/a.js', line: 2, comment: 'make it two', engine });
+    await settle();
+    assert.deepEqual(made, [{ engine, where: 'sidebar', folder: '/w' }], `${engine}: in the folder of the comment's file, with no Codex threadSource`);
+    openNow('new-1');
+    assert.equal(await run, true);
+    assert.deepEqual(delivered, [['new-1', cmds.todoPrompt({ file: '/w/a.js', line: 2, comment: 'make it two' })]], `${engine}: Codex's request, word for word, with nothing for Codex's turnTrigger`);
+    assert.equal(await st.commands['agentTower.chat.implementTodo']({ fileName: '/elsewhere/b.py', line: 1, comment: 'x', engine }), false);
+    assert.deepEqual(logged.filter((l) => /no project root/.test(l)), [`${cmds.lensTitle(engine)}: no project root found for /elsewhere/b.py`]);
+    c.dispose();
+  }
 });
 
 test('Open Codex Command Menu opens VS Code\'s command palette, as Codex\'s own command does', async () => {
@@ -502,7 +630,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   const c = PKG.contributes;
   const command = (id) => c.commands.find((x) => x.command === id);
   for (const [id, title] of [['agentTower.chat.newCodexConversationInSidebar', 'New Chat in ChatGPT Sidebar'], ['agentTower.chat.openCodex', 'Open Codex'],
-    ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Codex Chat'], ['agentTower.chat.implementTodo', 'Implement with Codex']]) {
+    ['agentTower.chat.openCodexSidebar', 'Open Codex Sidebar'], ['agentTower.chat.addFileToConversation', 'Add File to Codex Chat'], ['agentTower.chat.implementTodo', 'Implement TODO Comment']]) {
     assert.equal(command(id) && command(id).title, title, id);
   }
   const palette = (id) => c.menus.commandPalette.find((m) => m.command === id);
@@ -537,9 +665,12 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.equal(reopen.when, 'agentTower.lastClosedWasConversation && config.agentTower.chat.reopenClosedSessionShortcut');
 
   const props = c.configuration.properties;
-  assert.deepEqual(['agentTower.chat.reopenDroppedTabs', 'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.codex.commentCodeLens', 'agentTower.chat.openOnStartup']
+  assert.deepEqual(['agentTower.chat.reopenDroppedTabs', 'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.commentCodeLens', 'agentTower.chat.openOnStartup']
     .map((k) => [k, props[k] && props[k].type, props[k] && props[k].default]),
-  [['agentTower.chat.reopenDroppedTabs', 'boolean', true], ['agentTower.chat.reopenClosedSessionShortcut', 'boolean', true], ['agentTower.chat.codex.commentCodeLens', 'boolean', true], ['agentTower.chat.openOnStartup', 'boolean', false]]);
+  [['agentTower.chat.reopenDroppedTabs', 'boolean', true], ['agentTower.chat.reopenClosedSessionShortcut', 'boolean', true], ['agentTower.chat.commentCodeLens', 'string', 'codex'], ['agentTower.chat.openOnStartup', 'boolean', false]]);
+  assert.deepEqual(props['agentTower.chat.commentCodeLens'].enum, ['off', 'claude', 'codex', 'opencode'], 'the link over TODO comments is off or names one agent');
+  assert.equal(props['agentTower.chat.commentCodeLens'].enumDescriptions.length, 4);
+  assert.equal(props['agentTower.chat.codex.commentCodeLens'], undefined, 'the setting it replaces is gone');
   assert.deepEqual(props['agentTower.chat.codex.composerEnterBehavior'].enum, ['enter', 'cmdIfMultiline', 'cmdAlways']);
   assert.deepEqual(props['agentTower.chat.codex.followUpQueueMode'].enum, ['queue', 'steer', 'interrupt']);
 
@@ -570,5 +701,9 @@ test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home 
   assert.match(index, /newEngine: \(\) => newEngine\(\), codexEngine: \(\) => backend\.engine\('codex'\), conversationOf: \(id\) => \{ const e = manager\.get\(id\); return e \? e\.conversation : null; \},/);
   assert.match(index, /attach: \(webview, o\) => history\.attach\(webview, \{ where: \(\) => 'sidebar', always: !!\(o && o\.always\) \}\)/);
   assert.match(index, /codexFoundNow = found === true; codexCmds\.foundChanged\(\);/);
+  assert.match(index, /engineOf: engineOfId, codexFound: \(\) => codexFoundNow, lookProgram, lensReady: renamedSettings,/, 'the link over TODO comments looks for the other programs and waits for the renamed setting');
+  assert.match(index, /const e = \(backend\.engines\(\) \|\| \[\]\)\.find\(\(x\) => x && x\.id === engine\);\s+return e \? newEnginePick\.programHere\(e\) : null;/, 'as New Conversation\'s auto looks for them');
+  assert.match(index, /const renamedSettings = takeRenamedSettings\(\{ vscode, state: context\.globalState, workspaceState: context\.workspaceState, log, tell \}\);/);
+  assert.match(index, /try \{ codexCmds\.lookAgain\(\); \} catch \(_\) \{ \/\* not made yet \*\/ \}/, 'after OpenCode is downloaded the link looks for it again');
   assert.match(index, /missingNoted: \(engine\) => engine !== 'codex' \|\| codexUsed \|\| codexCmds\.codexWanted\(\)/);
 });

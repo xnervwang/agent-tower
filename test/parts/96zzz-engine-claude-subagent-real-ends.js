@@ -4,22 +4,23 @@
 
 'use strict';
 /*
- * The ends of a Claude Code conversation's subagents as the program 2.1.351 gives them, with made-up ids
+ * The ends of a Claude Code conversation's subagents as Claude Code 2.1.351 gives them, with made-up ids
  * (src/engines/claude/mapper.js, subagent-data.js; chat/src/ui/view-model.js):
- *   - a subagent in the foreground the user stops alone (stop_task): its running command declined, its Agent call
- *     ended with the program's line for a stop marked interrupted; the call ends Stopped, as Claude Code's panel counts
- *     it on Focus view's folded row (stopped, not failed nor declined);
- *   - one stopped with the whole turn (interrupt): its call ended with the program's sentence for a call stopped while
+ *   - a subagent in the foreground the user stops alone (stop_task): its running command is declined and its Agent call
+ *     ends with the program's stop line, marked interrupted; the call ends Stopped, as Claude Code's panel counts it on
+ *     Focus view's folded row (stopped, not failed nor declined);
+ *   - one stopped with the whole turn (interrupt): its call ends with the program's sentence for a call stopped while
  *     it ran, marked user-rejected and stopped_during_run; Stopped as well;
- *   - one in the background that finished: the notice of its end gives its usage, whose duration_ms its end event
- *     carries as how long it ran; the program starts again on the notice with no message for it on its output, and
- *     the notice the engine makes of it is marked noLine, so that the page draws neither a line of its end nor its
- *     report, nor a line saying the agent started the turn, as the panel draws none while the conversation runs;
+ *   - one in the background that finished: the notice of its end gives its usage, and its end event carries that
+ *     usage's duration_ms as how long it ran; the program starts again on the notice with no message for it on its
+ *     output, and the notice the engine makes of it is marked noLine, so that the page draws neither a line of its end
+ *     nor its report, nor a line saying the agent started the turn, as the panel draws none while the conversation
+ *     runs;
  *   - so is the notice of a background command's end, whether it completed, failed or was stopped, and a monitor's: the
  *     page draws no line of any of them while the conversation runs, as the program gives its output no message for
  *     them either;
  *   - how long a subagent has run is the duration_ms of the latest usage the program gave (a task_progress or the
- *     notice of its end), kept when a message gives none, and none while the latest says 0
+ *     notice of its end), kept when a message gives none, and absent while the latest says 0
  *     (src/engines/claude/subagent-data.js `progress.durationMs`).
  */
 const path = require('path');
@@ -47,7 +48,7 @@ module.exports = async ({ eq, root }) => {
   const INTERRUPT = '[Request interrupted by user for tool use]';
   const AGENT = { subagent_type: 'general-purpose', description: 'Wait a minute', prompt: 'Run `sleep 60`, then reply done.', run_in_background: false };
   const started = (task, id, bg = false) => sys('task_started', { task_id: task, tool_use_id: id, description: AGENT.description, task_type: 'local_agent', is_backgrounded: bg });
-  /* The outcome the engine gives the call `id`'s end, and the end of the subagent's own command `cmd`. */
+  /* The outcome the engine gives when call `id` ends, and the end of the subagent's own command `cmd`. */
   const ends = (evs, id, cmd) => [
     (evs.filter((e) => (e.type === 'toolResult' || e.type === 'toolEnd') && e.id === id).pop() || {}).outcome || '',
     cmd ? (evs.filter((e) => e.type === 'subagent' && e.event && e.event.type === 'toolResult' && e.event.id === cmd).pop() || { event: {} }).event.end || '' : '',
@@ -117,7 +118,7 @@ module.exports = async ({ eq, root }) => {
     m.startTurn('t1');
     const evs = bg(m);
     const done = evs.filter((e) => e.type === 'subagent' && e.childId === 'toolu_fake_ag3' && e.status === 'done' && !e.event).pop() || {};
-    eq((done.progress || {}).durationMs, 3087, 'its end carries how long the program says it ran, the notice\'s duration_ms');
+    eq((done.progress || {}).durationMs, 3087, 'its end carries the notice\'s duration_ms as how long the program says it ran');
     const notices = evs.filter((e) => e.type === 'userMessage' && e.origin === 'task-notification');
     eq(notices.map((e) => e.noLine === true), [true], 'the notice the engine makes of its end is marked noLine');
     let s = V.initialState();
@@ -145,7 +146,7 @@ module.exports = async ({ eq, root }) => {
     eq(took(), 3087, 'a notice with no usage leaves it as it was');
     data.see(sys('task_progress', { task_id: 'a0fakeuse00005', tool_use_id: 'toolu_fake_ag5', description: 'Running Check the links', last_tool_name: 'Bash',
       usage: { total_tokens: 900, tool_uses: 3, duration_ms: 0 } }));
-    eq(took(), undefined, 'a usage of no time says none, as the latest one given');
+    eq(took(), undefined, 'the latest usage, of 0 ms, leaves no time');
   }
 
   /* ---------- a background command ---------- */
@@ -167,8 +168,9 @@ module.exports = async ({ eq, root }) => {
       say('m-c-taken', 'The background command finished with exit code 0.'),
       result(),
     ]);
-    /* One that fails, one the app stops (stop_task: its notice says stopped, its summary the command's description)
-       and a monitor whose stream ended, as Claude Code 2.1.351 tells of them, each started in a turn of the user's. */
+    /* One that fails, one the app stops (stop_task: its notice says stopped, and its summary is the command's
+       description) and a monitor whose stream ended, as Claude Code 2.1.351 reports them, each started in a turn the
+       user began. */
     for (const [n, [task, id, desc, status, told, summary]] of [['bfakecmd5', 'toolu_fake_bc5', 'Check the links', 'failed', 'failed', 'Background command "Check the links" failed with exit code 1'],
       ['bfakecmd6', 'toolu_fake_bc6', 'Watch the logs', 'killed', 'stopped', 'Watch the logs'],
       ['bfakemon7', 'toolu_fake_mn7', 'Watch the ticks', 'completed', 'completed', 'Monitor "Watch the ticks" stream ended']].entries()) {
@@ -192,7 +194,7 @@ module.exports = async ({ eq, root }) => {
       'the notice of a background command\'s end, completed, failed or stopped, and of a monitor\'s is marked noLine', told.map((e) => e.text.slice(0, 120)));
     const items = V.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => T0).items;
     eq(items.filter((it) => !it.hidden && (it.origin === 'task-notification' || /Claude Code started this turn on its own/.test(String(it.text || '')))).map((it) => it.text), [],
-      'the page draws no line of their ends, nor a line saying the agent started the turns it took them up in, as Claude Code\'s panel draws none while the conversation runs');
+      'the page draws no line of their ends, nor a line saying the agent started the turns in which the program took them up, as Claude Code\'s panel draws none while the conversation runs');
     eq(items.filter((it) => it.kind === 'text' && / task ended\.$|finished with exit code 0/.test(it.text || '')).length, 4, 'and the program\'s answers to them show');
   }
 };

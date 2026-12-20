@@ -122,6 +122,8 @@
   }
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */
   const SHOWN = 5;
+  /* The dialog's text while the agent's context report loads. */
+  const LOADING_WORDS = 'Loading context usage…';
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
   /* A model's id without its provider prefix ("claude/") or the mark of the window it is offered with ("[1m]"). */
   const bareModel = (v) => String(v || '').toLowerCase().replace(/^.*\//, '').replace(/\[[^\]]*\]$/, '');
@@ -200,7 +202,7 @@
     /* Before the first reply there is nothing to account for, so an agent that gives no account then has not failed. */
     const failed = ask && ask.state === 'failed' && (g.used || cats.length) ? `Couldn’t load context usage: ${ask.reason || 'no answer came'}` : '';
     let message = '';
-    if (!failed && o.breakdown === true && !cats.length && ask && ask.state === 'loading') message = 'Loading context usage…';
+    if (!failed && o.breakdown === true && !cats.length && ask && ask.state === 'loading') message = LOADING_WORDS;
     else if (!g.used && !cats.length) message = 'Context usage shows after the first reply.';
     const named = head.model && typeof head.model === 'object' ? head.model : null;
     const accountModel = typeof d.model === 'string' ? d.model : '';
@@ -380,7 +382,11 @@
         else cur.box.focus();
       };
       if (v.message) {
-        out.push(el('p', 'cu-message', v.message));
+        /* Loading context usage… is marked as working: a Claude Code page writes it after a spinner, as the
+           panel's new look does (media/claude-look.css); an OpenCode page writes it as before. */
+        const m = el('p', 'cu-message', v.message);
+        if (v.message === LOADING_WORDS) m.setAttribute('data-working', '');
+        out.push(m);
         done();
         return;
       }

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The keys of the pages' boxes other than the message box, and three keys Claude Code's panel keeps from VS Code, for
- * test/vscode/chat/run.js on the fake backend (chat/media/enter-keys.js and the files that use it), each pressed as a
- * user of the system presses it (keysOf) and the box read back, with whether the key reached the page's window, where
- * VS Code's webview hands it on to VS Code's own keys:
+ * A step of test/vscode/chat/run.js on the fake backend (chat/media/enter-keys.js and the files that use it): the keys
+ * of the pages' boxes other than the message box, and three keys Claude Code's panel keeps from VS Code. Each key is
+ * pressed as a user of the system presses it (keysOf); the step then reads the box back and checks whether the key
+ * reached the page's window, where VS Code's webview hands it on to VS Code's own keys:
  *   Alt+Enter   (Option+Enter on a Mac) a new line, the box doing nothing else with it: on the Claude Code page, on the
  *               stand-in claude program (profile box-other-keys), the side question box, Report a problem, a custom
  *               style's instructions, Add MCP server's Arguments, a memory being edited and a command changed on a
@@ -15,11 +15,11 @@
  *               app-server, the box that edits the last message
  *   Ctrl+O      opens every thinking row and closes them again, with the focus in the message box on the Claude Code and
  *               OpenCode pages and with it on the conversation on every page, and goes no further off a Mac, so that
- *               VS Code opens no file; in a Codex page's message box it is VS Code's, as on Codex's own page. On the
- *               Claude Code and OpenCode pages a thinking row that comes after it is drawn open or folded as the key
- *               left the rows, also when the page had no row yet; a row the user folded stays folded; and the Claude
- *               Code page drawing the conversation again draws its rows so too. A Codex page's row that comes after it
- *               is drawn as Codex's page draws one, folded once its turn is over
+ *               VS Code opens no file; in a Codex page's message box the key goes to VS Code, as on Codex's own
+ *               page. On the Claude Code and OpenCode pages a thinking row that comes after it is drawn open or folded
+ *               as the key left the rows, also when the page had no row yet; a row the user folded stays folded; and
+ *               when the Claude Code page draws the conversation again, its rows stay as they were. On a Codex page a
+ *               row that comes after it is drawn as Codex's page draws one: folded once its turn is over
  *   Ctrl+F, P   on a Mac, in the side question box and the side bar's home page box: the caret a character on and a
  *               line up, the keys going no further
  * VS Code's file dialogs are its simple ones while the step runs, so that an Open File it is given shows in the window.
@@ -90,7 +90,7 @@ function putIn([sel, words, caret]) {
 }
 /* In the page: whether each thinking row is open. */
 function thoughtsNow(sel) { return [...document.querySelectorAll(`#log ${sel}`)].map((d) => d.open); }
-/* In the page: the keyboard off every box, on the conversation itself. */
+/* Runs in the page: takes the focus off every box and puts it on the conversation itself. */
 function offTheBoxes() {
   const a = document.activeElement;
   if (a && typeof a.blur === 'function') a.blur();
@@ -113,9 +113,9 @@ async function run(t) {
   const reached = (r, key) => !!r && Array.isArray(r.seen) && r.seen.includes(key);
   const read = (f, sel) => f.evaluate(fieldNow, sel).catch((e) => ({ error: e.message }));
 
-  /* Alt+Enter in the box `sel` of page `f`, holding "one" (or, edited in place, its own text with the caret at its
-     start): a new line there, the box still with the keyboard, and `nothing()` (in the page) true, as the box did
-     nothing else with the key. */
+  /* Alt+Enter in the box `sel` of page `f` while it holds "one" (or, for a box edited in place, its own text with the
+     caret at its start): the box gets a new line and keeps the focus, and `nothing()`, run in the page, is true because
+     the box did nothing else with the key. */
   const altEnter = async (f, name, sel, nothing) => {
     const before = await read(f, sel);
     const put = await f.evaluate(putIn, [sel, 'one']).catch(() => false);
@@ -145,7 +145,7 @@ async function run(t) {
     await dispatch(id, { type: 'text', delta: 'The parser first.' });
     await dispatch(id, { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() });
   };
-  /* Ctrl+O on page `f` with the keyboard where `where()` (in the page) puts it: every thinking row open, then closed
+  /* Ctrl+O on page `f`, with the focus where `where()`, run in the page, puts it: every thinking row open, then closed
      again; off a Mac the key goes no further, and VS Code shows no Open File. */
   const ctrlO = async (f, name, where, what) => {
     const at = await f.evaluate(where).catch(() => false);
@@ -175,11 +175,11 @@ async function run(t) {
     await page.keyboard.press(KEYS.thoughts);
     return until(async () => { const r = await rowsNow(f); return r && r.every((o) => o === open) ? r : null; }, 3000, 50);
   };
-  /* On a Claude Code or OpenCode page `f` of conversation `id`: Ctrl+O, then a turn with a thinking row, drawn open as
-     the key opened the rows; the user folding the first row, which stays folded as the next row comes open; with
-     `redraw`, the page drawing the conversation again, its rows as they were; Ctrl+O opening all of them, as one was
-     folded, and again folding them, and the next row drawn folded. With no row on the page yet, the first Ctrl+O still
-     has the next row open. */
+  /* Runs on a Claude Code or OpenCode page `f` showing conversation `id`. After Ctrl+O, a turn with a thinking row
+     draws the row open, because the key opened the rows. The user folds the first row, and it stays folded while the
+     next row comes in open. With `redraw`, the page draws the conversation again and the rows keep their state. Ctrl+O
+     then opens all of them, since one was folded; pressed again it folds them, and the next row is drawn folded. With
+     no row on the page yet, the first Ctrl+O still makes the next row come in open. */
   const laterThoughts = async (f, id, name, redraw) => {
     const had = (await rowsNow(f)) || [];
     if (had.length) {
@@ -203,14 +203,14 @@ async function run(t) {
       check(!!two && two[0] === false && two[two.length - 1] === true, `${name}: the next thinking row is drawn open, and the row the user folded stays folded`, two || await rowsNow(f));
       if (!two) return;
       if (redraw) {
-        /* The page given its conversation's view anew by the host, as when it draws the conversation again: the page
-           asks for it as it does on taking over another conversation's page (chat.js 'adopt'). */
+        /* The host sends the page its conversation's view once more, as when the page draws the conversation again: the
+           page asks for it as it does on taking over another conversation's page (chat.js 'adopt'). */
         await f.evaluate((s) => { for (const d of document.querySelectorAll(`#log ${s}`)) d.__drawnBefore = true; window.dispatchEvent(new MessageEvent('message', { data: { type: 'adopt' } })); return true; }, THOUGHTS);
         const again = await until(() => f.evaluate(([s, n]) => {
           const rows = [...document.querySelectorAll(`#log ${s}`)];
           return rows.length === n && rows.every((d) => !d.__drawnBefore) ? rows.map((d) => d.open) : null;
         }, [THOUGHTS, two.length]).catch(() => null), 15000, 100);
-        check(!!again && JSON.stringify(again) === JSON.stringify(two), `${name}: drawn again, the rows are open or folded as before, the one the user folded folded`, { before: two, after: again || await rowsNow(f) });
+        check(!!again && JSON.stringify(again) === JSON.stringify(two), `${name}: drawn again, the rows are open or folded as they were, and the one the user folded stays folded`, { before: two, after: again || await rowsNow(f) });
       }
       const all = await pressThoughts(f, true);
       check(!!all, `${name}: Ctrl+O opens every row, as one was folded`, await rowsNow(f));
@@ -339,11 +339,12 @@ async function run(t) {
       /* The thinking rows that come after Ctrl+O, and the page drawing the conversation again. */
       await laterThoughts(f, c.id, name, true);
 
-      /* A command changed on its card: the card still asking. Last, as the card waits for an answer. */
+      /* A command changed on its card, with the card still asking. This comes last, since the card then waits for an
+         answer. */
       await f.fill('#input', '[turn:claude-command-edit] short');
       await f.press('#input', 'Enter');
       const cmd = '#log .permission:not(.settled) [contenteditable="plaintext-only"]';
-      if (check(!!await shown(cmd), `${name}: a request card shows its command in a box that takes typing`)) {
+      if (check(!!await shown(cmd), `${name}: a request card shows its command in an editable box`)) {
         await altEnter(f, `${name} a command on its card`, cmd, () => !!document.querySelector('#log .permission:not(.settled)'));
         await f.evaluate(() => { const b = document.querySelector('#log .permission:not(.settled) button[data-decision="deny"]'); if (b) b.click(); return true; });
       }

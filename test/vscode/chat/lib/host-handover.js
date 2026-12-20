@@ -34,7 +34,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
-const { oldPackage, OLD_VERSION } = require('./host-mix');
+const { oldPackage, OLD_VERSION, idleCount } = require('./host-mix');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -176,19 +176,25 @@ async function round(t, n, mix) {
      idle with `text` in it at least `times` times. */
   const answered = async (id, text, times = 1, ms = 60000) => { await front(id, 15000); return until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
-    const k = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    const k = f ? await f.evaluate(idleCount, text).catch(() => -1) : -1;
     return k >= times ? k : null;
   }, ms); };
   /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
-     A page can take a while to come back after a reload, the first one most. */
+     A page can take a while to come back after a reload, the first one most: on a Windows runner the command's page,
+     the first one read, was still catching up 40 s after the window came back and showed the command running 20 s
+     later, while the older host ran the command all along. `busy` says whether that page was found and how long it
+     took to show the command running. */
   const work = async (busy, ask, ocWait) => {
+    const from = Date.now();
     const fb = await front(busy.id, 30000);
-    const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 10000));
+    const found = Date.now() - from;
+    const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 30000));
+    const shown = Date.now() - from;
     const fa = await front(ask.id, 30000);
     const asking = !!fa && !!(await until(() => fa.$(ALLOW), 10000));
     const fo = ocWait ? await front(ocWait, 30000) : null;
     const ocAsking = !!fo && !!(await until(() => fo.$(ALLOW), 10000));
-    return { running, asking, ocAsking };
+    return { running, asking, ocAsking, busy: { page: !!fb, foundMs: found, runningMs: running ? shown : -1 } };
   };
   const opened = [];
   let out = null;
@@ -234,10 +240,12 @@ async function round(t, n, mix) {
     mark('reloading the window');
     await reloaded();
     mark('the window of the package under test is up');
-    const claim = readClaim(d);
+    /* The window claims its build once the older host's hello comes (remote.js considerHandover()), which can be a few
+       milliseconds after its extension is up. */
+    const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the new build is claimed`, { claim, oldBuild });
     const s2 = await work(busy, ask, ocWait);
-    mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}`);
+    mark(`after the swap: command running ${s2.running}, Claude Code permission waiting ${s2.asking}, OpenCode permission waiting ${s2.ocAsking}, command's page ${JSON.stringify(s2.busy)}`);
     check(s2.running && s2.asking && s2.ocAsking, `${label}: after the swap the command still runs and both permissions still wait, on their pages`, s2);
     if (mix) {
       mark('installing the released package back');

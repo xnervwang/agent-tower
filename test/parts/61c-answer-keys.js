@@ -58,7 +58,7 @@ module.exports = async ({ eq, root }) => {
   const page = runPage(html);
   eq([page.scripts.length, page.scripts[1] === keysFile.replace(/<\/script/gi, '<\\/script')], [2, true],
     "the view's page embeds the chat pages' enter-keys.js after its own script, as the side bar's home page does");
-  eq(typeof (page.window.EnterKeys || {}).altEnterIn, 'function', 'which gives the page EnterKeys');
+  eq(typeof (page.window.EnterKeys || {}).altEnterIn, 'function', 'and the page then has EnterKeys');
 
   page.post({ type: 'show', key: 'q1', can: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Main or hotfix?', draft: '', running: true, notRunning: '' });
   const box = page.els.text;

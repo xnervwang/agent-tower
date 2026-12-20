@@ -80,8 +80,8 @@ test('in Codex conversation tabs 541 and 500px wide, the rows fit on one line', 
      context 95.9px with its words and 28 as its icon, the approval mode 111.9px with its words and 30 as its icon, as
      Codex's permissions button, and the rest (+, /, the context ring, the information, Focus view and sound buttons,
      the send button and the gaps between them), 522.7px in all on one line. The window reads 522.8 (a row of 741px
-     with 218.2 between its groups). That is more than the row is wide in a 541px tab (496px) or a 566px one (521px),
-     so the row keeps to one line by dropping labels: IDE context's in those tabs, and in a 500px tab (455px) the
+     with 218.2 between its groups). That is wider than the row in a 541px tab (496px) or a 566px tab (521px), so the
+     row keeps to one line by dropping labels: IDE context's in those tabs, and in a 500px tab (455px) the
      approval mode's, whose words alone leave too little room. One line needs the official panel's 8px between its
      groups as well (codex-panel-cx101row.test.js). */
   const gap = 2;

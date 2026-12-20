@@ -10,6 +10,8 @@ Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab.
 
 Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
 
+On an OpenCode chat page, use the model button under the message box to open the list. After **Connect a provider…** and **Reload the model list**, you'll see **Recent models** followed by the model list. The group shows up to three model and effort combinations you've picked across OpenCode conversations, most recent first. It disappears when you type in the filter box. Each row shows the model name, the effort if it differs from the default, and the provider. The same model from two providers has a row for each. Pick a row to use its model and effort in this conversation. If you're already using that model, only the effort changes. If a model disappears from the page's model list, for example after you disconnect a provider, its row stays hidden until the model is listed again.
+
 ## Install OpenCode
 
 To install OpenCode 2, run `npm install -g @opencode/cli`, or get it from GitHub with **Download OpenCode 2.4.1**. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
@@ -110,6 +112,26 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
+## Plan mode
+
+Under the message box, choose **Build** or **Plan**. In **Plan**, OpenCode reads the code and plans the work without changing files.
+
+When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
+
+Choose **Yes** to switch to **Build**. Agent Tower then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
+
+## Changed files
+
+After the first turn, **Review changes** appears as the first button at the top right of the chat tab's header. Before you click it, the button shows only an icon.
+
+Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button, and each click starts a separate OpenCode process that runs for about a second.
+
+OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
+
+The button keeps the figures in a paler color once a later turn ends, and its tooltip says they were counted before the latest turn. Click **Review changes** to count the changes again.
+
+For OpenCode to take snapshots, the conversation's folder must be in a Git repository and OpenCode's `snapshot` setting must not be `false`. Otherwise, clicking **Review changes** opens a notification that says why the changes can't be shown.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -122,8 +144,43 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn or background work |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.opencode.wakeUps` | `true` | When a [wake-up](#wake-ups) is due, sends the prompt the model set for it. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.opencode.detachedEndNotices` | `true` | On Linux, tells a conversation when a command it left running detached [has ended](#when-a-detached-command-ends). Applies only in the Custom [token mode](token-costs.md) |
 
 Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine, and it reads these two settings when it starts. A workspace can't have values of its own.
+
+## Wake-ups
+
+In an OpenCode conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and a repeat interval of 1 to 1440 minutes. The interval defaults to 5 minutes if the model omits it; setting a new wake-up replaces the existing one. The model can remove it with `clear_wakeup`.
+
+Each time the prompt is due, Agent Tower sends it as a message marked `Scheduled wake-up` once the conversation is idle and a VS Code window shows it in a chat tab or the chat sidebar. Agent Tower waits 10 seconds after a turn ends before sending a wake-up, including one that fell due during the turn.
+
+Agent Tower waits while no window shows the conversation, then sends one wake-up message for all missed intervals when a window shows the conversation again. If you stop a turn, the wake-up pauses until another turn starts in that conversation. A wake-up expires seven days after the model sets it.
+
+The conversation's [Agent map](chat.md#agent-map) shows when the wake-up is next due. Click **Remove** to cancel it. Agent Tower stores the wake-up beside the conversation's work plan as `<session>.wakeup`, where `<session>` is the conversation's ID. Deleting the conversation also deletes its wake-up.
+
+Both tools come with the work plan plugin, which requires OpenCode 2. Agent Tower offers them in the **All features** [token mode](token-costs.md#choose-a-token-mode), or in **Custom** with `agentTower.chat.opencode.wakeUps` on.
+
+## When a detached command ends
+
+On Linux, an OpenCode conversation can leave a command running with `nohup` or `setsid`. When Agent Tower finds that the command has ended, it sends the conversation a notice in a separate turn. The notice names the command and the time Agent Tower noticed it had ended. Agent Tower cannot read the detached command's exit code, so the model checks the command's output for the result.
+
+Agent Tower checks for detached commands that have ended when a turn starts or ends, when you open the Agent map, and every 30 seconds while the conversation has any detached commands. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group command endings into one notice, which it sends once the conversation is idle.
+
+A command qualifies for a notice only if one of the conversation's own shell commands named the program. A helper program that a tool starts on its own gets no notice. Agent Tower reports only commands that end while a VS Code window shows the conversation. Opening the conversation does not start a turn.
+
+Notices are available in the **All features** [token mode](token-costs.md#choose-a-token-mode), or in **Custom** with `agentTower.chat.opencode.detachedEndNotices` on. Agent Tower cannot list detached commands on macOS or Windows, so the setting has no effect there.
+
+## Permission rules, MCP servers, skills and instructions
+
+On an OpenCode chat page, you can find permission rules, MCP servers, skills and instructions in the same places as on a Claude Code page. Type `/` to find **MCP servers**, **Instructions** and **Permissions** under **Customize** and `/skills` with the other commands. Each one opens in VS Code's quick pick at the top of the window and reads what OpenCode keeps for the conversation's folder at that moment. **Permissions**, **MCP servers** and `/skills` need OpenCode 2.0.29 or later; with an earlier OpenCode 2 they say so.
+
+- **Permissions** (`/permissions`) lists the rules you saved with **Allow in this project** for the folder's project. The title shows the project name. Folders outside a Git repository share one set of rules. Select a rule's trash button and confirm to remove it. OpenCode then asks again before doing that, in conversations that are already open too.
+- **MCP servers** (`/mcp`) lists the servers configured for the folder in OpenCode. For each server, you can see its command or URL and the configuration file that defines it. Select a server to open that file. The list doesn't show whether a server is connected, because each conversation connects its servers itself. **Add server…** asks for a name, whether to keep the server in the folder's configuration file or in OpenCode's global one, and a command or a URL, then runs `opencode mcp add`.
+- `/skills` lists the skills OpenCode finds for the folder, grouped by where they come from. Select one to open its `SKILL.md`.
+- **Instructions** (`/instructions`) lists the instruction files OpenCode reads for the folder: the folder's `AGENTS.md`, the ones in the folders above it, and the global one in OpenCode's configuration folder. In a folder without an `AGENTS.md`, OpenCode 2.3.1 or later and OpenCode 1 read its `CLAUDE.md`, so that is the file listed; without a global `AGENTS.md`, they read `~/.claude/CLAUDE.md`. Select a file to open it. A file that doesn't exist yet opens in a new editor tab, and isn't created until you save it.
+
+With OpenCode 1, only **Instructions** is available, and `/mcp` shows the output of `opencode mcp list`.
 
 ## Commands
 
@@ -136,14 +193,16 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
+| **Open a New opencode Session in Terminal** (also **Open new opencode session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `opencode` session in a terminal named `opencode` beside the editor, as OpenCode's own extension does. From a conversation it starts in that conversation's folder, as a session of its own. It runs the OpenCode program set in `agentTower.chat.opencode.path`, with the variables from `agentTower.chat.opencode.environment` and the Bedrock settings. OpenCode 2 gets `--standalone`, so the session gets its own server with those variables, and the server stops when the session does. The terminal closes when `opencode` exits with code 0 |
 
 ## Limits
 
 ### OpenCode versions
 
 - With OpenCode 2, **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) stops that subagent, also while it waits for you to answer a request, which then ends unanswered. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
-- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
+- OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages, and the chat page has no **Permissions**, **MCP servers** or `/skills` list. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
 - Work plans also require Python 3.7 or later on the machine where OpenCode runs.
+- **Review changes** appears only with OpenCode 2.0.10 or later.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.
 - OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update. The confirmation says `Rewinding is experimental in OpenCode.`

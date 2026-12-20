@@ -338,7 +338,7 @@ const STYLES = Object.freeze([
   /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
      claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
-  /* The look of the sentence claude-refusal-words.js writes in the box of a refused call. */
+  /* The style of the sentence claude-refusal-words.js writes into a refused call's box. */
   ['media', 'claude-refusal-words.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
@@ -379,6 +379,8 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
+  /* An OpenCode page's Review changes in that header, after claude-page-head.css, whose button it draws. */
+  ['media', 'opencode-changes.css'],
   /* The time line of a Claude Code reply's row and of a call's, after chat.css, whose rules for those lines it
      replaces there. */
   ['media', 'claude-time-line.css'],
@@ -459,7 +461,7 @@ const STYLES = Object.freeze([
      ring, and the second line of a row in the agent map, after chat.css, claude-row-look.css, claude-footer-marks.css and
      agent-map-detail.css, whose rules for them it replaces. */
   ['media', 'claude-sub-rows.css'],
-  /* Sketch's rows' mark and the picture it attaches flying into its card (media/sketch.js). */
+  /* The mark of Sketch's rows, and an attached sketch's picture flying into its card (media/sketch.js). */
   ['media', 'sketch.css'],
   /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
   ['media', 'page-shown.css'],
@@ -536,6 +538,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
   ['media', 'claude-export.js'],
+  /* An OpenCode page's Export session, after claude-signs.js, whose marks its dialog draws (window.SessionExport). */
+  ['media', 'session-export.js'],
   ['media', 'claude-review-offer.js'],
   ['media', 'signin-page.js'],
   ['media', 'claude-signin.js'],
@@ -554,6 +558,8 @@ const SCRIPTS = Object.freeze([
   /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
      window.RecentAges. */
   ['media', 'recent-ages.js'],
+  /* Which rows an OpenCode page's Recent models shows, which chat.js reads as window.RecentModels. */
+  ['media', 'recent-models.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
@@ -568,6 +574,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
+  /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
+     window.PromptRecall. */
+  ['media', 'prompt-recall.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
@@ -725,10 +734,19 @@ const SCRIPTS = Object.freeze([
   ['media', 'edit-history.js'],
   ['highlight', 'highlight.min.js'],
   /* Sketch's rows in the "+", "@" and "/" menus and the loading of its editor (SKETCH), which chat.js makes; it uses no
-     other page script, so it stands before kit.js, which chat.js and the files from it to chat.js follow without a
-     break. */
+     other page script, so it stands before kit.js, which the files from kit.js up to chat.js follow in one
+     unbroken run. */
   ['media', 'sketch.js', 'sketch'],
+  /* What an OpenCode page's "Implement this plan?" question is about, which chat.js reads as window.OpenCodePlan; it
+     uses no other page script, so it stands before kit.js too. */
+  ['media', 'opencode-plan.js'],
+  /* An OpenCode page's Review changes, which chat.js makes as window.OpenCodeChanges; it uses no other page script, so
+     it stands before kit.js too. */
+  ['media', 'opencode-changes.js'],
   ['media', 'enter-keys.js'],
+  /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as
+     window.KeyTimes; it uses no other page script. */
+  ['media', 'key-times.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
@@ -770,7 +788,7 @@ const SKETCH = Object.freeze({
 });
 /* The addresses media/sketch.js loads the editor from, in their order, one string with a space between them, for its
    tag's data-sketch: the library (left out while it is not installed), then the style sheet and the scripts, or the
-   package's bundle of them. uri() and has() are as tags() takes them. */
+   package's bundle of them. uri() and has() take the same form as in tags(). */
 function sketchFiles({ uri, has = () => true, withBundle = false }) {
   const [lib, file] = SKETCH.library;
   const library = has(lib, file) ? [uri(lib, file)] : [];
@@ -789,8 +807,8 @@ function bundled(chatDir) {
   return found.has(dir);
 }
 
-/* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, the bundle's, the icon
-   font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address and the
+/* The folders the page loads files from, for its webview's localResourceRoots: with the bundle, its own folder, the
+   icon font's, which the style sheet names, and mermaid's; and in both, the pictures it shows by their address and the
    Sketch editor's library. */
 function roots(withBundle) {
   return withBundle ? ['bundle', 'codicons', 'mermaid', 'images', 'polygon-clipping']

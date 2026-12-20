@@ -6,7 +6,7 @@
 /*
  * What a new conversation's model, effort and first message depend on, for the stand-in app-server
  * (test/fake-codex-app-server.js, FAKE_CODEX_EXTRA), for test/parts/96zp-cxmodelfix-engine.js and the window step
- * cx-modelstart. The methods take their answers from the JSON in FAKE_CXMF_STATE, { config, account, requirements,
+ * cx-modelstart. Each method's answer comes from the JSON in FAKE_CXMF_STATE, { config, account, requirements,
  * models, readiness }:
  *
  *   model/list                 `models`, else MODELS, whose default is gpt-astra at effort low
@@ -28,7 +28,7 @@
  *
  * While the file named by FAKE_CXMF_HOLD lists a method (one a line, or comma-separated), the answers to that method
  * are kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
- * keeps them back in front of a real codex.
+ * does for a real codex.
  */
 const fs = require('fs');
 

@@ -434,8 +434,7 @@ function createAgentTowerSource(deps) {
       try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
     },
 
-    /* `how`, for a supervisor: { background }, its tab opens behind the one in front, the focus left where it is;
-       { unshown }, it opens with no tab. */
+    /* `how` as in the list of members above, for a supervisor. */
     openHere(sessionId, _row, how) {
       if (!trusted() || !sessionOfUri(uriOf(String(sessionId || '')))) return Promise.resolve(false);
       const place = how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : undefined;

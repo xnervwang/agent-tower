@@ -6,14 +6,15 @@
 /*
  * Where a model picked from a Claude Code page's model list goes, for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js) with the profile stand-in-profiles/claude-model-saved.js, which runs on the model of
- * the user settings until one is picked, as Claude Code does. The user settings' file is made a link to a file elsewhere
- * that only its owner reads, naming Haiku 5.5. The program lists Opus by the profile its Default resolves to, as Claude
- * Code does on Bedrock.
- * A pick is saved as Claude Code's own panel saves one picked in its model menu, whatever the setting
- * agentTower.chat.rememberModelPerConversation says: written as the file's `model`, Default taking `model` out, the
- * link and its permission bits staying and the file's other keys kept, and the next new conversation starts with it.
- *   The setting at its default, on: Sonnet picked is kept for its conversation too (the engine keeps it for the
- *     conversation) and is the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
+ * the user settings until one is picked, as Claude Code does. The user settings file is a link to a file elsewhere that
+ * only its owner can read and that names Haiku 5.5. The program lists Opus by the profile its Default resolves to, as
+ * Claude Code does on Bedrock.
+ * A pick is saved the way Claude Code's own panel saves a choice from its model menu, whatever the setting
+ * agentTower.chat.rememberModelPerConversation says: it is written as the file's `model` (picking Default removes
+ * `model`), the link, its permission bits and the file's other keys stay as they were, and the next new conversation
+ * starts on it.
+ *   on (the default): picking Sonnet also keeps it for the conversation (the engine keeps it there) and makes it
+ *     the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
  *   off: nothing is kept for the conversation; Haiku picked is the file's `model`, then Default picked takes it out;
  *     the next conversation runs the model Default resolves to and its list checks Default, not the Opus row of that
  *     model.
@@ -123,7 +124,8 @@ async function run(t) {
 
   let c = null;
   try {
-    // MS1. With picks kept per conversation (the default), a pick is kept for it and saved as the user settings' model.
+    // MS1. rememberModelPerConversation at its default, on: a pick is kept for the conversation and saved as the user
+    // settings' model.
     await setting('agentTower.chat.rememberModelPerConversation', undefined);
     check(!!await reads(KEY, true), 'agentTower.chat.rememberModelPerConversation is at its default, on', rememberWas);
     await theme(DARK);
@@ -147,12 +149,13 @@ async function run(t) {
     if (!c) return;
     const freshB = await when(c, (r) => r.current === SONNET && r.name === 'Sonnet 5.5');
     const listB = await openMenu(c);
-    check(!!freshB && JSON.stringify(checked(listB)) === JSON.stringify([SONNET]), 'the next new conversation starts on Sonnet 5.5, the model just picked, and its list checks Sonnet', { fresh: freshB, list: listB });
+    check(!!freshB && JSON.stringify(checked(listB)) === JSON.stringify([SONNET]), 'the next new conversation starts on Sonnet 5.5 and its list checks Sonnet', { fresh: freshB, list: listB });
     await picture(c, 'kept', 'A Claude Code chat tab in a dark theme with its model list open over the message box. The list\'s rows are Default, Opus 5.5, Sonnet 5.5 and Haiku 5.5, and only the Sonnet row has the check mark; the others have none. The model button under the box reads "Sonnet 5.5" followed by "Medium" in quieter words. No error line, no other menu.');
     await c.close();
     c = null;
 
-    // MS2. Picks not kept per conversation: each is saved as the user settings' model all the same, and nothing is kept.
+    // MS2. rememberModelPerConversation off: each pick is still saved as the user settings' model, but not for the
+    // conversation.
     await setting('agentTower.chat.rememberModelPerConversation', false);
     check(!!await reads(KEY, false), 'agentTower.chat.rememberModelPerConversation is turned off', null);
     await theme(LIGHT);
@@ -165,7 +168,7 @@ async function run(t) {
     await until(() => (saved().model === bare(HAIKU) ? true : null), 15000, 200);
     const afterHaiku = saved();
     check(!!haiku && afterHaiku.model === bare(HAIKU) && afterHaiku.othersKept && afterHaiku.link && afterHaiku.mode === '600' && keptFor(c.id) === undefined,
-      `with rememberModelPerConversation off, Haiku picked is saved as the user settings' model, us.anthropic.claude-haiku-5-5, and nothing is kept for the conversation: the file's other keys kept and ${kind}`,
+      `with rememberModelPerConversation off, picking Haiku saves us.anthropic.claude-haiku-5-5 as the user settings' model and keeps nothing for the conversation, with the file's other keys kept and ${kind}`,
       { model: haiku, file: afterHaiku, kept: keptFor(c.id) });
     await openMenu(c);
     const back = await pick(c, DEFAULT, 'Opus 5.5');

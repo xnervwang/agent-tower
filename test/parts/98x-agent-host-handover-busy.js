@@ -141,7 +141,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(h1.busy(key), true, 'the conversation has a timer left running once its turn is over');
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
-      await until(() => h1.exited, 5000);
+      /* Handing its conversations over one at a time, the host hands over what is left with work going on a few seconds
+         after its last turn ended (host.js leavesNow()). */
+      await until(() => h1.exited, 15000);
       eq([h1.exited === true, k.counts.suspended], [true, 1], 'a window of a build installed later has the host hand over while that work is left, the engine suspended');
       const h2 = await until(() => k.hosts.find((h) => h !== h1 && !h.exited && h.instanceId && h.build === 'b2'), 5000);
       eq([!!h2, k.starts.filter((b) => b !== 'b2')], [true, []], 'the next host is of the newer build, and no window started one of the older build');

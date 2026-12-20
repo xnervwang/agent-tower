@@ -11,10 +11,10 @@
  * words it also starts a background Bash command (run_in_background), which the program lists among its background
  * tasks and which runs until the program exits.
  *
- * With `open=<file> turn=<file> release=<file>` in the words, the program later starts a turn of its own for a message
- * another conversation sent straight to its inbox. When the first file appears it reports that it started on that
- * message (command_lifecycle started, with no wakeup_source); when the second appears it sends the turn (init, the
- * message and a one-line reply); when the third appears the turn ends. The ids and words are made up.
+ * If the words also contain `open=<file> turn=<file> release=<file>`, the program later starts a turn of its own for a
+ * message another conversation sent straight to its inbox. When the first file appears it reports that it started on
+ * that message (command_lifecycle started, with no wakeup_source); when the second appears it sends the turn (init,
+ * the message and a one-line reply); when the third appears the turn ends. The ids and words are made up.
  */
 const fs = require('fs');
 

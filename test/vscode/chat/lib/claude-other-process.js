@@ -266,15 +266,15 @@ async function run(t) {
     await cf.press('#input', 'Enter');
     const plainLine = await until(waitLine, 10000, 50);
     const firstAfter = Date.now() - sentAt;
-    /* On a loaded machine the first look may come after the wait already: the notice then. */
+    /* On a loaded machine the first read may already come after the wait, and the line is then the notice. */
     check(!!plainLine && (plainLine.held ? firstAfter >= 2000 : plainLine.text === 'This conversation is open in a terminal. These messages go once you close it there.' && !plainLine.button),
-      'claude-other-process: a message in Release notes waits while the terminal has it open, its line saying so at once', { line: plainLine, ms: firstAfter });
+      'claude-other-process: the message waits, and its line says so straight away', { line: plainLine, ms: firstAfter });
     const heldLine = await until(async () => { const x = await waitLine(); return x && x.held && x.button ? x : null; }, 15000, 100);
     const heldAfter = Date.now() - sentAt;
     const none = programsOf(C).filter(alive);
     if (!check(!!heldLine && heldAfter >= 2000 && none.length === 0
       && heldLine.text === 'This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.Open here anyway',
-    'claude-other-process: after waiting as long as Claude Code\'s panel does, the line is its notice, with the panel\'s caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
+    'claude-other-process: after waiting as long as Claude Code\'s panel does, the line becomes the panel\'s notice, with its caution and Open here anyway, and no program has started', { line: heldLine, ms: heldAfter, programs: none })) return;
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-04-open-here', { on: w.page, features: ['claude open here anyway'],
       expect: 'Release notes\' tab in front. At the end of the conversation, above the message "[turn:claude-open-here-word] Draft the summary line." marked Queued, a block tinted amber with a thin amber border and round corners: "This conversation is open in a terminal. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway." and under the words an "Open here anyway" button. The words are not cut off and do not run over the border.' });
@@ -282,7 +282,7 @@ async function run(t) {
     const started = await until(() => { const p = programsOf(C).filter(alive); return p.length ? p : null; }, 30000, 100);
     const played = await until(async () => ((await replied()) > before && !(await waitLine()) && (await cf.evaluate(() => document.body.dataset.status).catch(() => '')) === 'idle' ? true : null), 60000, 250);
     check(!!started && !!played && alive(term.pid),
-      'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open, the message goes and its turn plays, and the notice goes',
+      'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open; the message is sent, its turn plays, and the notice disappears',
       { started, played: !!played, line: await waitLine(), terminal: alive(term.pid) });
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],

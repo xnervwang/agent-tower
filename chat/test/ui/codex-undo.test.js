@@ -124,7 +124,7 @@ test('the page takes the Undo up on the change card, and the host for a Codex co
   assert.match(composer, /const undo = typeof self !== 'undefined' && self\.CodexUndo \? self\.CodexUndo\.create\(deps\) : null;/);
   assert.match(composer, /onMessage\(m\) \{\n {8}if \(undo && undo\.onMessage\(m\)\) return;/);
   assert.ok(pageAt('codex-undo.js') > 0 && pageAt('codex-composer.js') === pageAt('codex-undo.js') + 1, 'loaded before the composer that makes it');
-  assert.match(read(ROOT, 'index.js'), /undo: codexUndo\.createCodexUndo\(\{ id: entry\.id, backend, post: \(m\) => chat\.post\(m\), log \}\), onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
+  assert.match(read(ROOT, 'index.js'), /undo: codexUndo\.createCodexUndo\(\{ id: entry\.id, backend, post: \(m\) => chat\.post\(m\), log \}\), onCommands: \(\) => chat\.postCommands\(\), memo,\n[^]*?\}\) : null;/);
 });
 
 /* ---- the page, on a stand-in DOM ---- */

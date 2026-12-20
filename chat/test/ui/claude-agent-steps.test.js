@@ -126,7 +126,7 @@ test('the sheet draws the steps on the log\'s line and hides them with the main 
   assert.ok(at('claude-tool-names.js') >= 0 && at('claude-tool-names.js') < at('chat.js'), 'and the names\' script');
   assert.match(PAGE, /return \(!!sub && sub\.backgrounded === true\) \|\| P\.inputField\(item && item\.input, 'run_in_background'\) === true;/);
   assert.match(PAGE, /CAS\.paintAll\(last, rows\.map\(\(e\) => \(\{ child: e\.item && e\.item\.kind === 'tool' \? e\.item\.child : null, background: agentAway\(e\.item, subOf\(e\.item\)\) \}\)\), d\);/,
-    'the subagents\' call rows draw them, unless the agent map or a call says its subagent runs in the background');
+    'each Agent row draws its subagent\'s steps unless that subagent runs in the background');
 });
 
 test('the view model marks the steps read back from a transcript', () => {
@@ -210,7 +210,7 @@ test('a subagent\'s step names its call as the panel names the row of that call'
   for (const [tool, named] of cases) assert.equal(name(tool), named, tool || 'no name');
   assert.equal(TN.stepName('mcp__importer__import_details'), 'mcp__importer__import_details', 'an MCP tool by its own name where nothing names its server');
   assert.match(PAGE, /render: \(target, text\) => renderMarkdown\(target, text\), name: \(tool, step\) => \(TN \? TN\.stepName\(tool, O\.mcpHead, step\) : tool\),\n\s*head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/,
-    'the page names each step this way when the panel has no head for it (claude-row-heads.test.js)');
+    'the page names steps with stepName (claude-row-heads.test.js)');
 });
 
 test('a worktree call\'s row: name, words, other fields and result, without the program\'s note that it moved the session', () => {

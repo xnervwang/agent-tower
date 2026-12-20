@@ -104,8 +104,8 @@ function install() {
     for (const what of ['words', 'toggle']) for (const e of document.querySelectorAll(`[data-rf-${what}="${k}"]`)) e.removeAttribute(`data-rf-${what}`);
     const re = new RegExp(src);
     const log = logOf();
-    /* A row out of sight that the page skips (chat.css content-visibility: auto) has no innerText: its rows are drawn
-       while they are read, and given back their own content-visibility after. */
+    /* A row out of sight that the page skips (chat.css content-visibility: auto) has no innerText, so the rows are made
+       visible while they are read and then get their own content-visibility back. */
     const kept = [...log.children].map((r) => [r, r.style.contentVisibility]);
     for (const [r] of kept) r.style.contentVisibility = 'visible';
     const all = [...log.querySelectorAll('*')].filter((e) => shown(e) && re.test(String(e.innerText || '').trim()));
@@ -201,7 +201,7 @@ function install() {
   }
   /* The rows the log draws with something to open: their words and whether they are open. */
   const rows = () => [...logOf().querySelectorAll('[aria-expanded]')].filter(shown).map((e) => ({ open: e.getAttribute('aria-expanded'), words: said(e) || said(e.parentElement), what: desc(e) }));
-  /* Presses the row's count of more lines (or Show more) under its output, to show all of it. */
+  /* Presses the more-lines count (or Show more) under the row's output, so that the whole output shows. */
   function more(k) {
     const head = headOf(k);
     const row = head && head.parentElement;
@@ -379,7 +379,7 @@ function hold(t, label, o, w) {
     const moves = (wx || []).map((y, i) => ({ i, tower: y.moved, official: !!(ox && ox[i] && ox[i].moved), end: y.atEnd }));
     const keep = moves.filter((m) => m.tower && !m.official && !m.end);
     for (const m of moves.filter((x) => x.tower && !x.official && x.end)) console.log(`  note  ${label} ${a}: press ${m.i + 1}, the log at its end: Agent Tower's page moved the row's head, Codex's page did not`);
-    check(!keep.length, `${label} ${a}: the row's head does not move where it does not move on Codex's page (the log not at its end)`, { official: ox, tower: wx });
+    check(!keep.length, `${label} ${a}: the row's head keeps its place in the cases where Codex's page keeps it (the log not at its end)`, { official: ox, tower: wx });
   }
 }
 
@@ -541,7 +541,7 @@ async function run(t) {
         hold(t, `${STEP} ${mode} ${k}`, o, w);
       }
     }
-    /* Once each page has been read, a turn that runs a command follows, in the default mode. */
+    /* Once each page has been read, the next turn runs a command, in the default mode. */
     const mode = MODES[0];
     await setMode(t, mode);
     const lived = {};

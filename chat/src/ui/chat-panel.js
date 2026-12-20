@@ -38,6 +38,9 @@
  *              (src/engines/contract.js rewindModes): the page offers Rewind code to here, Fork session and rewind code
  *              and the Undo once it has 'code', and the forkFrom callback then takes `code: true`
  *   info       the conversation's ids and paths, for the info box
+ *   promptHistory  () => Promise of the texts Up goes through after the conversation's own messages, oldest first
+ *              (src/host/prompt-recall.js), which the page asks for ('promptHistory' { seq }) the first time it needs
+ *              them and is sent as 'promptHistory' { seq, texts }
  *   sound      whether the page chimes; the caller keeps the setting
  *   loadImage  reads a local image a reply shows and sends it back as a data: URL, so the page's resource roots never
  *              widen (VS Code reloads a page whose options change)
@@ -156,6 +159,12 @@
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
+ * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
+ * settings go with the box's others, 'composer'). A key slower than agentTower.chat.typingDelayLogAbove comes back as
+ * 'slowKey' { kind, ms, rows }, a line of the log (src/host/typing-delay.js slowLine). keyTimes(ms) resolves with the
+ * figures of the latest keys ('keyTimes' { id } out and back, typingDelay.answerOf), or null when the page does not
+ * answer within `ms`.
+ *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * an OpenCode or Codex permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar, the
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
@@ -164,9 +173,10 @@
  * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
  * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
  * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
- * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
- * denied without them, its answer having no room for them, and the words then go as the user's next message, which
- * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * { message }) is called with them, and without the third argument for a denial with none; a Codex card's decline and
+ * cancel carry them as well (CODEX_DENIALS). An OpenCode request is denied without them, its answer having no room for
+ * them, and the words then go as the user's next message, which OpenCode holds behind the turn the denial ends
+ * (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -199,6 +209,8 @@ const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
 const { placeholderOf: codexPlaceholder } = require('../../media/codex-chrome.js');
+const keyTiming = require('../../media/key-times.js');
+const typingDelay = require('../host/typing-delay');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -261,9 +273,13 @@ const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
-   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, and OpenCode's words go as
-   the next message (DENY_NEXT_MESSAGE_ENGINES). Codex's answer is a decision word, so a sentence would be dropped. */
-const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode']);
+   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
+   next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
+   the denial has gone, into the turn while it runs (src/engines/codex/conversation.js tellInstead). */
+const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode', 'codex']);
+/* The answers of a Codex request that deny it besides Deny itself: Codex's decline and cancel (Deny and stop the turn),
+   which carry the box's words as Deny does. */
+const CODEX_DENIALS = new Set(['decline', 'cancel']);
 /* Those whose answer only picks one of the options the agent offered, OpenCode's: the request is denied without the
    words, and they are then sent as a message, which OpenCode holds while a turn runs until it is over
    (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over. */
@@ -1027,6 +1043,14 @@ class ChatPanel {
     /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
        (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
     this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
+    this.promptHistory = typeof opts.promptHistory === 'function' ? opts.promptHistory : null;
+    /* An OpenCode page's Review changes (src/host/opencode-changes.js): the page messages it takes. */
+    this.ocChanges = opts.ocChanges && typeof opts.ocChanges.onMessage === 'function' ? opts.ocChanges : null;
+    /* An OpenCode page's Recent models (src/host/recent-models.js createRecentPicks): told of each model and effort
+       picked on the page once it is set, and given the page's 'recentModels'. */
+    this.recentPicks = opts.recentPicks && typeof opts.recentPicks.onMessage === 'function' && typeof opts.recentPicks.picked === 'function' ? opts.recentPicks : null;
+    /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
+    this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -2161,8 +2185,9 @@ ${files.scripts}
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
+    /* With the timing of the keys typed into the box (media/key-times.js). */
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
+      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -2352,6 +2377,18 @@ ${files.scripts}
       const wake = (ok) => { clearTimeout(timer); this.readyWaiters = this.readyWaiters.filter((f) => f !== wake); resolve(ok); };
       timer = setTimeout(() => wake(false), Math.max(0, ms));
       this.readyWaiters.push(wake);
+    });
+  }
+
+  /* The figures of the keys typed lately into the page's message box (typingDelay.answerOf), or null when the page does
+     not answer within `ms`. */
+  keyTimes(ms) {
+    if (this.disposed || !this.ready) return Promise.resolve(null);
+    const id = `k${++this.prefillSeq}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
+      this.prefills.set(id, (msg) => { clearTimeout(timer); this.prefills.delete(id); resolve(typingDelay.answerOf(msg)); });
+      this.post({ type: 'keyTimes', id });
     });
   }
 
@@ -3009,6 +3046,17 @@ ${files.scripts}
         if (done) done(msg.text);
         break;
       }
+      case 'keyTimes': {
+        const done = typeof msg.id === 'string' && msg.id.startsWith('k') ? this.prefills.get(msg.id) : null;
+        if (done) done(msg);
+        break;
+      }
+      /* A key the page took longer than agentTower.chat.typingDelayLogAbove to show (media/key-times.js). */
+      case 'slowKey': {
+        const line = typingDelay.slowLine(msg, this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '');
+        if (line) this.logLine(line);
+        break;
+      }
       case 'fullAccessAnswer': {
         const done = typeof msg.id === 'string' && msg.id.startsWith('f') ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true);
@@ -3566,7 +3614,8 @@ ${files.scripts}
       case 'permission':
         if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
-          const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
+          const denies = msg.decision === 'deny' || (!!this.conversation && this.conversation.engine === 'codex' && CODEX_DENIALS.has(msg.decision));
+          const message = denies && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
           /* Words an OpenCode answer cannot carry go once the request is denied, as a message sent from the box goes;
              none for a request no longer open, which they were for. */
           if (message && DENY_NEXT_MESSAGE_ENGINES.has(this.conversation.engine)) {
@@ -3632,6 +3681,12 @@ ${files.scripts}
         const kept = this.ownRowShown && this.ownRowShown.id === msg.id && this.ownRowShown.unavailable !== true ? this.ownRowShown : null;
         const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
+        /* A row of an OpenCode page's Recent models names the effort too: the conversation sets it once the model is set,
+           if the model takes it, since OpenCode lists a model's efforts only then (preferEffort). */
+        const effort = typeof msg.effort === 'string' ? msg.effort.slice(0, 40) : '';
+        if (effort && typeof this.conversation.preferEffort === 'function') {
+          try { this.conversation.preferEffort(effort); } catch (err) { this.logLine(`the effort ${effort} for ${model.id} was not kept: ${err && err.message}`); }
+        }
         /* A failed pick restores the choice and the row remembered for it, as Claude Code's panel puts its own model
            row back (postModels). */
         const ownBefore = this.claudeOwnRow || null;
@@ -3642,6 +3697,7 @@ ${files.scripts}
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
+            if (this.recentPicks) this.recentPicks.picked({ model: model.id, ...(effort ? { effort } : {}) });
             /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
                now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
@@ -3674,7 +3730,13 @@ ${files.scripts}
           if (moves) { this.movingTo = value; this.postOptions(); }
           return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
+          () => {
+            if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
+            this.options = this.readOptions();
+            this.postOptions();
+            if (this.recentPicks && id === 'effort') this.recentPicks.picked({ effort: value });
+          },
           (err) => {
             if (moves) this.movingTo = '';
             if (pick) this.modePicks.answered(pick);
@@ -3768,9 +3830,20 @@ ${files.scripts}
       case 'thumbColors':
         require('../host/claude-thumb-colors').answer(this.vscode, msg, (m) => this.post(m));
         break;
+      /* What Up goes through after the conversation's own messages (media/prompt-recall.js). */
+      case 'promptHistory': {
+        if (!this.promptHistory) break;
+        const seq = Number(msg.seq) || 0;
+        Promise.resolve().then(() => this.promptHistory()).catch(() => [])
+          .then((texts) => { if (!this.disposed) this.post({ type: 'promptHistory', seq, texts: (Array.isArray(texts) ? texts : []).filter((t) => typeof t === 'string') }); });
+        break;
+      }
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
+        if (this.ocChanges) this.ocChanges.onMessage(msg);
+        if (this.recentPicks) this.recentPicks.onMessage(msg);
+        if (this.sessionExport) this.sessionExport.onMessage(msg);
         break;
     }
   }

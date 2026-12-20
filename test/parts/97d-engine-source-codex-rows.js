@@ -6,8 +6,8 @@
 /*
  * What the Codex source of the chat pages (chat/src/host/engine-source.js) makes of the fields the Codex engine puts on
  * its listed rows, through the backend's normalisation (chat/src/host/backend.js normInfo): a goal as a badge with
- * Pause, Resume and Clear Goal, the places it is open elsewhere, sub-agents and background runs, other worktrees, the
- * agent's own unread mark; and what the source hands the engine back: read marks, the import of Codex's own list, what
+ * Pause, Resume and Clear Goal, and the rows on the screen passed to the engine for their goals, the places it is open
+ * elsewhere, sub-agents and background runs, other worktrees, the agent's own unread mark; and what the source hands the engine back: read marks, the import of Codex's own list, what
  * a deletion removes, with the plan files it then deletes, and the goal commands of the command palette. Against stand-ins for VS Code, Agent Tower, the
  * engine module and the session manager.
  */
@@ -64,6 +64,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   const goals = new Map([[ACTIVE, goal('active')], [PAUSED, goal('paused')]]);
   const engine = {
     goalOf: async (id) => goals.get(id) || null,
+    goalsOnScreen: async (ids, from) => { asked.push(['goalsOnScreen', ids, from]); return ids.length; },
     pauseGoal: async (id) => { asked.push(['pauseGoal', id]); if (pauseError) throw pauseError; return goal('paused'); },
     resumeGoal: async (id) => { asked.push(['resumeGoal', id]); return goal('active'); },
     clearGoal: async (id) => { asked.push(['clearGoal', id]); return goals.has(id); },
@@ -133,6 +134,25 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     'Codex stopping a goal shows why in the badge, dimmed, and the row offers Resume Goal');
   eq([codex.sessionActions.own, claude.sessionActions.own], [[{ id: 'goal.pause', title: 'Pause Goal' }, { id: 'goal.resume', title: 'Resume Goal' }, { id: 'goal.clear', title: 'Clear Goal' }], []],
     'the Codex source has Pause, Resume and Clear Goal as its own row actions, the Claude Code source none');
+  {
+    const from = asked.length;
+    codex.sessionsInView([ACTIVE, CC, PAUSED, ACTIVE, 5]);
+    await new Promise((r) => setImmediate(r));
+    eq([asked.slice(from), typeof claude.sessionsInView], [[['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]], 'undefined'],
+      'the Codex engine is asked to read the goals of the session list\'s rows on screen: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
+    const again = asked.length;
+    await codex.listSessions({ folders: ['/w'] });
+    await new Promise((r) => setImmediate(r));
+    eq(asked.slice(again).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]],
+      'and are sent again after each listing, in case the engine has restarted since');
+    codex.sessionsInView([]);
+    await new Promise((r) => setImmediate(r));
+    const none = asked.length;
+    await codex.listSessions({ folders: ['/w'] });
+    await new Promise((r) => setImmediate(r));
+    eq(asked.slice(none - 1).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [], String(process.pid)]],
+      'once none are on the screen the engine is told so, and later listings send it nothing more');
+  }
 
   /* ── what a row says still runs ── */
   {

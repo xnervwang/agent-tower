@@ -490,11 +490,11 @@ function create(api) {
     }
     return false;
   }
-  /* What a new conversation in `cwd` would run, for a page that starts one, such as the chat sidebar's home page: the
-     model asked for (`model`, the setting's), else the one new-choice.js picks from the folder's config.toml; its
-     effort, the one config.toml sets where the model takes it, else the model's default, and for a
-     model Codex does not list the one new-choice.js gives; with the models Codex lists and their efforts, and Codex's
-     default. */
+  /* What a new conversation in `cwd` would run, for pages that start one, such as the chat sidebar's home page. The
+     model is the one asked for (`model`, from the setting), else the one new-choice.js picks from the folder's
+     config.toml. The effort is the one config.toml sets if the model supports it, else the model's default; for a
+     model Codex does not list, it is the one new-choice.js gives. Also returned: the models Codex lists with their
+     efforts, and Codex's default model with its effort. */
   async function newConversationModel({ cwd = '', model: asked = '' } = {}) {
     const list = await listedModels();
     let config = null;

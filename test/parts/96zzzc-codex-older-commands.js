@@ -8,7 +8,8 @@
  * two in a row are two rows on the page and not one paragraph run together, and the commands it ran between them, which
  * that Codex recorded only as the model's calls and thread/read leaves out, are read from the rollout
  * (src/engines/codex/older-calls.js) and drawn where they ran, like the commands thread/read gives. A turn a newer
- * Codex wrote has its commands from thread/read alone, each once.
+ * Codex wrote has its commands from thread/read alone, each once. An older Codex's turn that a newer Codex rewrote in its
+ * own format, with item_completed lines for the messages alone, keeps its commands and file changes from the rollout.
  */
 const fs = require('fs');
 const path = require('path');
@@ -100,6 +101,33 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const evs = mapper.historyEvents({ id: 'th', path: file, turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Go.' }] },
       { type: 'agentMessage', id: 'm1', text: 'Checking.' }, item, { type: 'agentMessage', id: 'm2', text: 'Clean.' }] }] });
     eq(seq(evs), ['U', 'T:Checking.', "C:/bin/bash -lc 'git status'", 'T:Clean.'], 'its command is drawn once, from thread/read');
+  });
+
+  await section('an older Codex\'s turn a newer Codex rewrote', async () => {
+    /* A newer Codex that resumes the conversation rewrites the rollout in its own format: item_completed lines for the
+       user's message, the model's messages and reasoning, none for the calls, which stay the model's calls and their
+       output. thread/read gives the messages alone. */
+    const done = (at, item) => [at, 'event_msg', { type: 'item_completed', thread_id: 'th', turn_id: 't1', item }];
+    const patch = '*** Begin Patch\n*** Update File: src/a.txt\n@@\n-old\n+new\n*** End Patch';
+    const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], [0, 'turn_context', { turn_id: 't1', cwd: '/w', model: 'gpt-5.2-codex', effort: 'medium' }],
+      [0, 'event_msg', { type: 'task_started', turn_id: 't1' }],
+      [0, 'response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Go.' }] }],
+      done(0, { type: 'UserMessage', id: 'item-1', content: [{ type: 'Text', text: 'Go.' }] }),
+      ...say(1000, 'Checking.').slice(0, 1), done(1000, { type: 'AgentMessage', id: 'item-2', content: [{ type: 'Text', text: 'Checking.' }] }),
+      ...shell(2000, 'call_a', 'make', 2400, 'Exit code: 0\nWall time: 0.4 seconds\nOutput:\nbuilt\n'),
+      [2500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_p', name: 'apply_patch', input: patch }],
+      [2600, 'response_item', { type: 'custom_tool_call_output', call_id: 'call_p', output: 'Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nM src/a.txt\n' }],
+      ...shell(2700, 'call_r', 'sleep 9', null, null),
+      ...say(3000, 'Clean.').slice(0, 1), done(3000, { type: 'AgentMessage', id: 'item-3', content: [{ type: 'Text', text: 'Clean.' }] }),
+      [9000, 'event_msg', { type: 'task_complete', turn_id: 't1' }]]);
+    const got = (older.callsOf(file).get('t1') || []).map((c) => [c.item.id, c.item.type, c.item.status, c.after]);
+    eq(got, [['call_a', 'commandExecution', 'completed', 1], ['call_p', 'fileChange', 'completed', 1]],
+      'a turn whose item_completed lines are only for messages keeps the calls that have their output, where they ran, and leaves out one with none');
+    const evs = mapper.historyEvents({ id: 'th', path: file, cwd: '/w', turns: [{ id: 't1', status: 'completed', items: [{ type: 'userMessage', id: 'item-1', content: [{ type: 'text', text: 'Go.' }] },
+      { type: 'agentMessage', id: 'item-2', text: 'Checking.' }, { type: 'agentMessage', id: 'item-3', text: 'Clean.' }] }] });
+    const rows = evs.filter((e) => ['userMessage', 'text', 'toolCall'].includes(e.type))
+      .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'userMessage' ? 'U' : e.input.path ? `P:${e.input.path}` : `C:${e.input.command}`));
+    eq(rows, ['U', 'T:Checking.', 'C:bash -lc make', 'P:/w/src/a.txt', 'T:Clean.'], 'its command and its file change are drawn between the two messages, where they ran');
   });
 
   await section('the shell tools of each version', async () => {

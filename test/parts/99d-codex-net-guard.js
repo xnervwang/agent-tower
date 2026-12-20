@@ -136,7 +136,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   stopWatch();
 
   /* On Windows the proxy reads which program made a connection to another host and which programs started it. Every
-     such connection is refused. One with no codex among those programs is recorded as 'other' rather than as codex's;
+     such connection is refused. One with no codex among those programs is recorded as 'other';
      one from a codex, or from a program a codex started, is recorded as codex's, and so is one whose program could not
      be read, unless it asked for an Anthropic host. */
   {

@@ -245,7 +245,7 @@ test('Enter still sends the answers from the main button, from a picked answer a
   assert.deepEqual(posts(p), ['accept', 'accept', 'accept']);
 });
 
-test("a Codex page's question card leaves Enter on one of its buttons, a question's header among them, to that button, as Codex's card does; on the card itself Enter sends what is picked", () => {
+test("on a Codex page, Enter on a question card's button presses that button, a question's header included, as in Codex's card; Enter anywhere else on the card sends what is picked", () => {
   const p = page('Codex');
   const card = p.ask({ ...CODEX_TWO });
   assert.equal(card.ccTabs, false, "the Codex page's card, not the new look's");
@@ -253,7 +253,7 @@ test("a Codex page's question card leaves Enter on one of its buttons, a questio
   p.runTimers();
   answersOf(card, 1)[1].click();
   headers(card)[0].focus();
-  assert.equal(p.press('Enter').prevented, false, 'the header presses itself');
+  assert.equal(p.press('Enter').prevented, false, 'the page leaves that Enter to the header button');
   assert.deepEqual(posts(p), [], 'and nothing is sent');
   card.el.focus();
   assert.equal(p.press('Enter').prevented, true);

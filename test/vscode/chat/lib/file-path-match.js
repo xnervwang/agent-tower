@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Matching a path a page row carries against one a window test builds, and reading what a screen reader hears from
- * Playwright's accessibility tree, the same way on every system (test/parts/96zzz-file-path-match.js checks them).
+ * Matching a path a page row carries, or one a message names, against one a window test builds, and reading what a
+ * screen reader hears from Playwright's accessibility tree, the same way on every system
+ * (test/parts/96zzz-file-path-match.js checks them).
  */
 const path = require('path');
 
@@ -16,6 +17,21 @@ function samePath(a, b, p = path) {
   if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
   if (p.sep !== '\\') return a === b;
   return p.normalize(a).toLowerCase() === p.normalize(b).toLowerCase();
+}
+
+/* Whether `text` names `file` at `line` as "<file>:<line>", with no further digit after the line. On Windows, as in
+   samePath, the case of the letters and the kind of slash do not count: a message built from VS Code's path for a
+   document (Uri.fsPath) has its drive in lower case ("c:\..."), while the test builds the path from Node's, in upper
+   case ("C:\..."). */
+function namesFileAt(text, file, line, p = path) {
+  if (typeof text !== 'string' || typeof file !== 'string' || !file) return false;
+  const fold = (s) => (p.sep === '\\' ? s.replace(/\//g, '\\').toLowerCase() : s);
+  const hay = fold(text);
+  const want = fold(`${file}:${line}`);
+  for (let at = hay.indexOf(want); at !== -1; at = hay.indexOf(want, at + 1)) {
+    if (!/\d/.test(hay.charAt(at + want.length))) return true;
+  }
+  return false;
 }
 
 /* The words of an accessibility tree as Playwright writes it (ariaSnapshot), with the quoting of its "..." names
@@ -45,4 +61,4 @@ function heardWords(tree) {
   return words.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-module.exports = { samePath, unquoted, opensPath, heardWords };
+module.exports = { samePath, namesFileAt, unquoted, opensPath, heardWords };

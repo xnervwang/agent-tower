@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Temporary conversations that were open when VS Code closed (src/session-list.js checkTemps, TEMP_SETTLE_MS), for a
- * Claude Code, a Codex and an OpenCode source alike: the window going leaves each one open in the store, with no
- * closing or due time. When the project's window opens again, one whose tab comes back (VS Code restores it, or the
- * chat extension's record of the window's chat tabs opens it again) is open: no countdown starts, also once the
- * minute after the start is over, until that tab is closed, when the countdown starts and the window tells the user.
- * One whose tab does not come back waits about a minute after the start, then its countdown starts with no notice.
+ * Temporary conversations that were open when VS Code closed (src/session-list.js checkTemps, TEMP_SETTLE_MS), from
+ * Claude Code, Codex and OpenCode sources. When the window closes, each one stays open in the store, with no closing or
+ * due time. When the project's window opens again, one whose tab comes back (VS Code restores it, or the chat
+ * extension's record of the window's chat tabs opens it again) stays open with no countdown, even after the first
+ * minute, until that tab is closed; then its countdown starts and the window tells the user. One whose tab does not
+ * come back waits about a minute after the window starts, then its countdown starts with no notice.
  */
 const path = require('path');
 
@@ -35,7 +35,8 @@ module.exports = async ({ eq, tmp, root }) => {
       shared: (name) => path.join(shared, name), asksOf: () => false, open: async () => 'sent', settings: () => ({ tempMinutes: 10 }) };
     return { vscode, control, entries, host };
   }
-  /* A made-up source with two temporary conversations of its own, `<id>-back` and `<id>-gone`, both sent a message. */
+  /* A made-up source with two temporary conversations of its own, `<id>-back` and `<id>-gone`, both of which have been
+     sent a message. */
   function source(id) {
     const ev = new fake.EventEmitter();
     const conv = (sid, title) => ({ sessionId: sid, title, cwd: '/w', activity: 'stopped', createdAt: now0, lastActiveAt: now0, lastUserAt: now0, lastReplyAt: now0 });
@@ -71,7 +72,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await one.refresh();
     one.dispose();
     eq([times(one, 'back'), times(one, 'gone')], [SOURCES.map(() => [0, 0]), SOURCES.map(() => [0, 0])],
-      'each agent\'s temporary conversations open in their tabs as the window goes are still open in the store: no closing or due time');
+      'when the window closes, each agent\'s temporary conversations that were open in tabs stay open in the store, with no closing or due time');
   }
 
   /* ── The project's window opens again ── */
@@ -83,8 +84,8 @@ module.exports = async ({ eq, tmp, root }) => {
     for (const s of srcs) t.entries.push({ id: s.id, source: s });
     const two = L.createSessionList(t.host, { now });
     await two.refresh();
-    /* The tabs come back a moment after the start, as the record of the window's chat tabs opens them; the other tab
-       of each agent does not come back. */
+    /* A moment after the start, the record of the window's chat tabs opens these tabs again; the other tab of each
+       agent does not come back. */
     clock = start + 1000;
     t.control.setTabs(SOURCES.map((src) => tab(src, `${src}-back`)), 0);
     await two.refresh({ relist: true });
@@ -95,7 +96,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = start + L.TEMP_SETTLE_MS + 5000;
     const at = clock;
     await two.refresh();
-    eq(times(two, 'back'), SOURCES.map(() => [0, 0]), 'once the minute after the start is over, a conversation whose tab is back is still open, for every agent: no countdown');
+    eq(times(two, 'back'), SOURCES.map(() => [0, 0]), 'after the first minute, a conversation whose tab is back is still open, for every agent: no countdown');
     eq(times(two, 'gone'), SOURCES.map(() => [at, at + 10 * MIN]), 'and the countdown of one whose tab did not come back starts then, for every agent');
     eq(closedNotices(t.control), [], 'with no notice for those, which this window did not show');
     eq(SOURCES.map((src) => two.isTemporary(src, `${src}-back`)), [true, true, true], 'the conversations whose tabs are back are still temporary');

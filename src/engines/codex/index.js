@@ -133,9 +133,9 @@ function stampOf(f) {
    this long: a conversation host no window is attached to then has no program left running for Codex, and can end. */
 const SERVER_IDLE_MS = 2 * 60 * 1000;
 const LISTINGS_KEPT = 20;
-/* How many segments of an app-server's output its runner keeps (src/agent-host/runner.js), twice what a runner keeps by
-   default: the output is that of every conversation of the channel, and a host that takes the app-server on reads it
-   again from where the turn that runs began (adopt()). */
+/* How many segments of an app-server's output its runner holds (src/agent-host/runner.js); the default is half this.
+   The output holds every conversation of the channel, and a host that takes the app-server on reads it again
+   from where the running turn began (adopt()). */
 const KEEP_SEGMENTS = 8;
 
 /* The codex program that Codex's VS Code extension ships under bin/<platform>/ in `extensionPath`. */
@@ -375,8 +375,8 @@ function createEngine(ctx = {}) {
   /* The conversations the user stopped with follow-ups still queued; their queues stay paused when they are opened
      again (paused-queues.js). */
   const pausedQueues = createPausedQueues({ dir: dataDir, log });
-  /* The picks of each conversation that Codex has not taken yet, which a conversation opened again starts from
-     (held-settings.js). */
+  /* The picks made for each conversation that Codex has not applied yet; when a conversation is opened again, it starts
+     from them (held-settings.js). */
   const heldSettings = createHeldSettings({ dir: dataDir, log });
   /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
      models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
@@ -384,8 +384,8 @@ function createEngine(ctx = {}) {
   const serverChannel = new WeakMap();
   const modelsOf = (key) => (modelsBy.get(key) || { list: [] }).list;
   const modelsHere = (s) => modelsOf(serverChannel.get(s) || '');
-  /* The checkpoint each app-server keeps with its runner in the conversation host (checkpoint.js), by handle: written
-     from its open conversations (conversation.js durable()). */
+  /* Checkpoint savers by handle. Each app-server keeps a checkpoint with its runner in the conversation host
+     (checkpoint.js), built from its open conversations (conversation.js durable()). */
   const savers = new WeakMap();
   const saverOf = (h) => (h && savers.get(h)) || null;
   function checkpointOf(h) {
@@ -400,12 +400,12 @@ function createEngine(ctx = {}) {
     return { engine: ID, format: checkpoint.FORMAT, channel: entry.channel.name, launch: launchKey(entry.channel), hostPid, suspended: false, info: h.info || {},
       offset: h.rpc ? h.rpc.offset : 0, nextId: h.rpc ? h.rpc.nextId : 1, threads };
   }
-  /* Starts keeping the checkpoint of app-server `h`, when it runs in a runner that keeps one. */
+  /* Starts saving the checkpoint of app-server `h` if its runner can store one. */
   function keepCheckpoint(h) {
     if (!h || !h.durable || savers.has(h)) return;
     savers.set(h, checkpoint.createSaver({ build: () => checkpointOf(h), write: (st) => h.checkpoint(st), log }));
   }
-  /* Every app-server's checkpoint written now, as after a conversation moved from one to another. */
+  /* Writes every app-server's checkpoint now, for example after a conversation moves from one app-server to another. */
   const saveAll = () => { for (const h of [...[...servers.values()].map((e) => e.handle), ...retiring.keys()]) { const sv = saverOf(h); if (sv) sv.save(); } };
 
   /* The parts of the engine in files of their own (src/engines/codex/features.js), made once the engine is. */
@@ -594,11 +594,10 @@ function createEngine(ctx = {}) {
      conversation that resume opens is made: the conversation gets it once its opener has it (wrap). */
   const early = new Map();
   /* The open conversation a line of the app-server's output is for: the thread's own, else the one that started the
-     sub-agent it comes from; null for a line of no open conversation. */
+     sub-agent it comes from; null when the line belongs to no open conversation. */
   const ownerOf = (threadId) => (threadId ? open.get(threadId) || ((parentOf(threadId) || {}).conv || null) : null);
-  /* Whether a line of app-server `h`'s output was read already by the conversation host `h` was taken on from
-     (adopt()): one before the byte its owner reads again from, or before where that host read to for a line of no open
-     conversation. Such a line is not read again here. */
+  /* Whether this line of `h`'s output was already read by the host `h` came from (adopt()): it starts before the byte
+     its conversation replays from, or, for a line of no open conversation, before where that host stopped reading. */
   function readBefore(h, threadId) {
     if (!h || !(h._replayTo > 0) || !h.rpc || !h.rpc.inLine) return false;
     const at = h.rpc.lineStart;
@@ -606,14 +605,14 @@ function createEngine(ctx = {}) {
     const owner = ownerOf(threadId);
     return owner ? at < (typeof owner._skipBefore === 'function' ? owner._skipBefore() : 0) : true;
   }
-  /* The lines of a conversation app-server `h` holds back while that conversation's turn is told from Codex's record
-     (onGap()), in order, for the conversation's id; null when it is not held. */
+  /* The lines app-server `h` holds back for a conversation while its turn is rebuilt from Codex's record (onGap()),
+     queued in order; null while that conversation's lines are not being held. */
   const heldFor = (h, threadId) => {
     if (!h || !h._held || !h._held.size) return null;
     const owner = ownerOf(threadId);
     return owner && h._held.has(owner.id) ? h._held.get(owner.id) : null;
   };
-  /* `channel` is the name of the channel whose app-server sent it, `h` that app-server. */
+  /* `channel` names the channel of `h`, the app-server that sent it. */
   function route(method, p, channel, h = null) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     if (readBefore(h, threadId)) return;
@@ -646,7 +645,7 @@ function createEngine(ctx = {}) {
     throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
   }
 
-  /* What follows the exit of the app-server of `entry`, of channel `key`. */
+  /* The exit handler for `entry`'s app-server on channel `key`. */
   const exitOf = (entry, key) => () => {
     if (servers.get(key) === entry) servers.delete(key);
     if (entry.handle) { retiring.delete(entry.handle); const sv = saverOf(entry.handle); if (sv) sv.stop(); }
@@ -659,7 +658,8 @@ function createEngine(ctx = {}) {
       c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
     }
   };
-  /* Handle `handle` of channel `key` is `entry`'s, started here or taken on from an earlier conversation host. */
+  /* Makes `handle`, started here or taken on from an earlier conversation host, the app-server of `entry` on channel
+     `key`. */
   function takeHandle(handle, entry, key) {
     entry.handle = handle;
     entryOf.set(handle, entry);
@@ -839,7 +839,7 @@ function createEngine(ctx = {}) {
   const keyPart = (k) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
   /*
    * The model and effort picked in a conversation's model menu, saved in config.toml on handle `s` for the
-   * conversations started after it, as Codex's composer's setDefaultModelConfig saves them. The keys are model and
+   * conversations started after it, the way setDefaultModelConfig in Codex's composer saves them. The keys are model and
    * model_reasoning_effort, in the profile that config.toml selects, if any; the app-server reads config.toml again.
    */
   async function keepModel(s, { model, effort }) {
@@ -924,8 +924,8 @@ function createEngine(ctx = {}) {
       return o && typeof o.value === 'string' ? o.value : '';
     } catch (_) { return ''; }
   };
-  /* The model `id` runs with: one picked that Codex has not taken, else as last seen, else as Codex records it; '' when
-     none says. */
+  /* The model `id` runs with, from the first source that has one: a pick Codex has not applied yet, the model last
+     seen, Codex's record; '' when none has one. */
   async function modelOf(s, id) {
     const picked = (heldSettings.get(id) || {}).model;
     if (picked) return String(picked);
@@ -936,7 +936,7 @@ function createEngine(ctx = {}) {
     } catch (_) { /* not known */ }
     return threadModels.get(id) || '';
   }
-  /* The model and effort `id` runs with, as its open conversation has them, else as picked and not yet taken by Codex
+  /* The model and effort `id` runs with, as its open conversation has them, else as picked and not yet applied by Codex
      (heldSettings), else as Codex records them: { model, effort }, each '' when nothing says. */
   async function choiceOf(s, id) {
     const conv = open.get(id);
@@ -1035,8 +1035,8 @@ function createEngine(ctx = {}) {
       listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
-      /* What was picked for it that Codex had not taken when it was last closed, and the place its picks are kept until
-         Codex takes them (held-settings.js); not for one made for a page that waits, or with no folder, which keep their
+      /* The picks Codex had not applied when the conversation was last closed, and where its picks are kept until
+         Codex applies them (held-settings.js); not for one made for a page that waits, or with no folder, which keep their
          picks themselves. */
       held: extra.held || null,
       holdSettings: extra.standby === true || extra.noFolder ? undefined : (picked) => {
@@ -1518,26 +1518,25 @@ function createEngine(ctx = {}) {
     return wrap(s, channelName, { id, cwd, name: null, preview: '', model, reasoningEffort: effort }, { model, effort, policy, memories, standby: true });
   }
 
-  /* ---------- leaving the app-servers to the next conversation host, and taking them on there ---------- */
+  /* ---------- handing app-servers over from one conversation host to the next ---------- */
 
-  /* Set by suspendNow(): the engine let go of its app-servers for the next conversation host, and the pids of those it
-     left running. */
+  /* Set by suspendNow(), with the pids of the app-servers it left running. */
   let suspended = false;
   const leftRunning = [];
   /* Whether conversation `c` has something going in its app-server that stopping it would cut off: a turn, a request
      that starts one on its way, messages in Codex's queue, work left running, a request waiting for an answer, a
-     sub-agent's turn (conversation.js runsHere), or an active goal, toward which Codex starts the next turn by itself. */
+     sub-agent's turn (conversation.js runsHere), or an active goal (Codex starts the goal's next turn by itself). */
   function keepsRunning(c) {
     try { if (typeof c._runsHere === 'function' && c._runsHere()) return true; } catch (_) { /* as if not */ }
     try { const g = typeof c.goal === 'function' ? c.goal() : null; return !!g && g.status === 'active'; } catch (_) { return false; }
   }
   /*
-   * The conversation host hands over (suspend()). Each app-server that runs in a runner and has a conversation with
-   * something going (keepsRunning) is left running for the next host: a last checkpoint with `suspended`, the
-   * conversations loaded in it let go of (conversation.js letGo(): no thread/unsubscribe, nothing more told), and the
-   * runner let go of with the app-server's input open. Any other is stopped, as dispose() stops it, after its
-   * conversations are let go of the same way. No app-server starts after this. The parts of the engine stop as they do
-   * when it is closed, or as their own suspend() says.
+   * The conversation host hands over (suspend()). Each app-server that runs in a runner and has a busy conversation
+   * (keepsRunning) stays up for the next host: it gets a last checkpoint marked `suspended`, its conversations are
+   * released (conversation.js letGo(): no thread/unsubscribe, nothing more reported), and its runner is detached with
+   * the app-server's input left open. Every other app-server is stopped after its conversations are released the same
+   * way. No app-server starts after this. The engine's parts stop as they do when it is closed, or as their own
+   * suspend() says.
    */
   async function suspendNow() {
     if (disposed) return;
@@ -1571,19 +1570,20 @@ function createEngine(ctx = {}) {
       const fn = f && (typeof f.suspend === 'function' ? f.suspend : typeof f.dispose === 'function' ? f.dispose : null);
       if (fn) { try { fn.call(f); } catch (e) { log(`suspend: ${e.message}`); } }
     }
-    /* The send() calls letGo() ended answer the windows before the host closes their records. */
+    /* One tick, so that the send() calls letGo() ended can answer their windows before the host closes their records. */
     await new Promise((r) => setImmediate(r));
   }
 
   /*
    * Takes on the app-servers an earlier conversation host left running (adopt()): `children` are its runners
-   * (src/agent-host/runners.js inventory()), each with the checkpoint it kept (`kept`, checkpoint.js). One whose
-   * checkpoint this engine cannot take on, or with no conversation to take on, is stopped. Each other comes back as the
-   * app-server of its channel, when the channel starts Codex as it did and has none yet, else as one that takes no new
-   * turn (retiring), whose conversations go on in the one the channel starts now once nothing of theirs runs on it; and
-   * each conversation of its checkpoint comes back open, as the earlier host had it. Resolves { conversations: [{ conv,
-   * replaysTurn }], start() }: start() asks again quietly the requests still open that came before the output read
-   * again, and reads each app-server's output again from the earliest byte one of its conversations reads from.
+   * (src/agent-host/runners.js inventory()), each with its saved checkpoint in `kept` (checkpoint.js). One whose
+   * checkpoint this engine cannot use, or that has no conversation left to take on, is stopped. Each other one becomes
+   * its channel's app-server again if the channel still starts Codex the same way and has no app-server yet. Otherwise
+   * it takes no new turn (retiring), and its conversations move to the channel's current app-server as soon as none of
+   * their work runs on the old one. Each conversation of its checkpoint comes back open, as the earlier host had it.
+   * Resolves { conversations: [{ conv, replaysTurn }], start() }: start() quietly re-sends the open requests that
+   * predate the replayed output, and replays each app-server's output from the earliest byte one of its conversations
+   * needs.
    */
   async function adoptNow(children = []) {
     const list = Array.isArray(children) ? children : [];
@@ -1653,12 +1653,11 @@ function createEngine(ctx = {}) {
       },
     };
   }
-  /* How long after an app-server taken on has been read up to where the earlier host left it a request that host sent
-     may still have no answer before it counts as never written (conversation.js reqUnanswered()). */
+  /* Once an app-server taken on has been read up to where the earlier host left it, how long a request that host sent
+     may go unanswered before it counts as never written (conversation.js reqUnanswered()). */
   const RECOVER_MS = Number.isFinite(ctx.recoverMs) ? ctx.recoverMs : 30000;
-  /* The answer to request `r` an earlier host sent for `conv` on the app-server `a` takes on: read again or still to
-     come, it goes to the conversation as the answer went to that host (conversation.js reqAnswered()). A request that
-     starts a turn counts as on its way to the app-server until then (startsOnWay). */
+  /* Waits for the answer to request `r`, which an earlier host sent for `conv` on app-server `a`. Replayed or still to
+     come, the answer goes to the conversation as it went to that host (conversation.js reqAnswered()). */
   function waitFor(a, conv, r) {
     const w = { r, conv, answered: false, at: 0 };
     const h = a.handle;
@@ -1674,10 +1673,10 @@ function createEngine(ctx = {}) {
   }
   /*
    * The runner of app-server `a` no longer keeps its output from where it was asked for, but from `g.at` on (a gap):
-   * the output is read on from there. A conversation whose running turn began before that byte has its turn told from
-   * Codex's record instead (conversation.js tellFromRecord()), its lines held back meanwhile and taken in order after,
-   * and the requests still open in that turn asked again. What was lost of a conversation with no turn running is
-   * only logged: the earlier host read it.
+   * the output is read on from there. A conversation whose running turn began before that byte has that turn rebuilt
+   * from Codex's record instead (conversation.js tellFromRecord()); its lines are held back until then and taken in
+   * order afterwards, and the requests still open in that turn are asked again. What was lost of a conversation with no
+   * turn running is only logged: the earlier host read it.
    */
   function onGap(a, g) {
     const lostAt = Math.max(0, Number(g && g.at) || 0);
@@ -1700,10 +1699,10 @@ function createEngine(ctx = {}) {
     }
     if (lostAt >= a.replayTo) caughtUp(a);
   }
-  /* App-server `a` taken on has been read again up to where the earlier host read it: its conversations go on as they
-     come, its checkpoint is written again, and what may have changed while no host read it is read: the commands
-     left running and Codex's queue of each conversation. One that takes no new turn here lets its conversations go to
-     the app-server their channel starts now once nothing of theirs runs on it. */
+  /* Called once the replay of app-server `a` reaches where the earlier host stopped reading. Its conversations go on as
+     their lines come, its checkpoint is written again, and what may have changed while no host was reading is fetched:
+     the commands left running and Codex's queue of each conversation. If it takes no new turn here, its conversations
+     move to the channel's current app-server as soon as none of their work runs on it. */
   function caughtUp(a) {
     if (a.caught) return;
     a.caught = true;
@@ -1904,7 +1903,7 @@ function createEngine(ctx = {}) {
       const heldPicks = heldSettings.get(id);
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
         memories: memoriesOfConfig(await folderRead), held: heldPicks });
-      /* A speed picked that Codex has not taken is the one it runs at from its next turn. */
+      /* A speed picked but not yet applied by Codex is the one the conversation runs at from its next turn. */
       if (heldPicks && 'serviceTier' in heldPicks) each('tierOpened', conv.id, heldPicks.serviceTier);
       else if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
@@ -2027,7 +2026,7 @@ function createEngine(ctx = {}) {
       const fork = await forkOf(s, t);
       return markFork(historyEvents(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t), t, madeForks.has(String(id)) ? fork : null);
     },
-    /* Leaves the app-servers with something going to the next conversation host, which takes them on with adopt()
+    /* Hands the app-servers that have work in progress to the next conversation host, which takes them on with adopt()
        (suspendNow(), adoptNow()). */
     suspend: () => suspendNow(),
     adopt: (children) => adoptNow(children),

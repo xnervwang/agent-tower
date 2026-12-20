@@ -39,17 +39,22 @@ const PACKED = {
   opencode: { light: path.join(IMAGES, 'logos', 'opencode-light.svg'), dark: path.join(IMAGES, 'logos', 'opencode-dark.svg') },
 };
 
-test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg and a white copy of it, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
+test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg and a white copy of it, Codex 26.1215.41732's resources/blossom-white.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg, and OpenCode's extension 1.0.1's images/button-dark.svg and button-light.svg", () => {
   const LOGOS = path.join(IMAGES, 'logos');
   const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(LOGOS, f))).digest('hex');
-  assert.deepEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex-dark.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
-    "one logo for Claude Code, Codex's in black and in white, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
+  assert.deepEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex-dark.svg', 'codex-white.svg', 'codex.svg', 'opencode-button-dark.svg', 'opencode-button-light.svg',
+    'opencode-dark.svg', 'opencode-light.svg'],
+  "one logo for Claude Code, Codex's in black and in white, Codex's own white one and OpenCode's extension's two for the terminals they open, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
   assert.equal(sha('claude.svg'), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
   assert.equal(sha('codex.svg'), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
   assert.equal(read(LOGOS, 'codex-dark.svg'), CODEX_WHITE);
   assert.equal(sha('opencode-light.svg'), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
   assert.equal(sha('opencode-dark.svg'), '502ff18efbef0432d8a702481669767c0738d744d18c45d6c3bd3b776d2d6a8e');
-  for (const f of ['claude.svg', 'codex.svg', 'codex-dark.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 24 24"/);
+  assert.equal(sha('codex-white.svg'), 'c6d12166686ed8c6b5b86f7eb7b5315c0b1b2fc7494e401b67ebb91f6c89dd95');
+  assert.equal(sha('opencode-button-dark.svg'), 'e29bbe33380ad1c1ada9134b52f229d30e9776d60481512c9d81f2bb6f37def9');
+  assert.equal(sha('opencode-button-light.svg'), 'db072128d0083dc590003042f59e4a8dca9eb62ce399c92380780242cd54db97');
+  for (const f of ['claude.svg', 'codex.svg', 'codex-dark.svg', 'codex-white.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 24 24"/);
+  for (const f of ['opencode-button-dark.svg', 'opencode-button-light.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 512 512"/);
   for (const f of ['opencode-light.svg', 'opencode-dark.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 240 300"/);
 });
 

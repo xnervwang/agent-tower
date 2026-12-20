@@ -235,7 +235,7 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   t.plan.dispose();
 });
 
-test('as a message starts a turn, the pages ask to trust the waiting hooks and the turn goes on without the answer; only the hooks the ask named are trusted, and a changed list is asked about again', async () => {
+test('when a message starts a turn, the pages ask to trust the waiting hooks and the turn does not wait for the answer; only the hooks named in the request are trusted, and a changed list brings a new request', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1, 'modified')];
   t.f.st.changeOnTrust = [HOOK(0), HOOK(1, 'modified'), HOOK(2)];

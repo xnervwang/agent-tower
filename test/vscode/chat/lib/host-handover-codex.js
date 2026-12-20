@@ -12,11 +12,14 @@
  * Three times over, the host changes hands with four Codex conversations on that channel's app-server: one runs a turn
  * held until the step releases it, with a message queued behind it; one waits on an approval; one waits on a question;
  * one is idle. The host is restarted with Restart Background Host; then the package under test is installed over the
- * window's build with --force and the window only reloaded, so that the host hands over to that newer build; then the
- * host is killed, and the window starts the next one. Each time the app-server goes on under the next host: the same
- * process, not sent initialize again nor asked to resume a conversation. The approval and the question are answered
- * there, the held turn and the one of the queued message released, and each turn ends with its reply, once; the idle
- * conversation answers its next message through the same app-server.
+ * window's build with --force and the window only reloaded, so that the host hands its conversations over to that
+ * newer build one at a time; then the host is killed, and the window starts the next one. On a restart and a kill the
+ * app-server goes on under the next host: the same process, not sent initialize again nor asked to resume a
+ * conversation. The approval and the question are answered there, the held turn and the one of the queued message
+ * released, and each turn ends with its reply, once; the idle conversation answers its next message through the same
+ * app-server. Handing over to the newer build, the idle conversation goes to the newer host at once while the others
+ * stay on the earlier host's app-server, answered and released there through the newer host, each turn ending once;
+ * then each goes to the newer host, the idle one answers its next message there, and the earlier host exits.
  *
  * It takes the picture hc1-after-handover of the approval's page after the hand-over to the newer build.
  *
@@ -118,10 +121,15 @@ async function run(t) {
     return null;
   };
   /* The page of `c` in front: its status, how many times `text` is in it (less the times it is the start of `less`),
-     and whether a request waits on it. */
+     and whether a request waits on it. The log's rows out of sight are drawn while the page is read, as idleCount()
+     of host-mix.js draws them: a skipped row has no innerText. */
   const look = async (c, text = '', less = '') => {
     const f = c ? await pageOf(c) : null;
-    return f ? f.evaluate(([x, y]) => { const t = document.body.innerText; const n = (w) => (w ? t.split(w).length - 1 : 0);
+    return f ? f.evaluate(([x, y]) => { const log = document.getElementById('log'); const kept = log ? [...log.children].map((r) => [r, r.style.contentVisibility]) : [];
+      for (const [r] of kept) r.style.contentVisibility = 'visible';
+      const t = document.body.innerText;
+      for (const [r, v] of kept) r.style.contentVisibility = v;
+      const n = (w) => (w ? t.split(w).length - 1 : 0);
       return { status: document.body.dataset.status || '', count: n(x) - n(y), approval: !!document.querySelector('#log .permission:not(.settled)'),
         question: !!document.querySelector('.question:not(.settled)') }; }, [text, less]).catch(() => null) : null;
   };
@@ -167,23 +175,38 @@ async function run(t) {
         await reloaded();
       } else if (hostPid) process.kill(hostPid, 'SIGKILL');
       const claimed = how === 'newer build' ? ((await until(() => { const c = readClaim(d); return c && c.build && c.build !== buildOfProc(before[0]) ? c : null; }, 30000)) || {}).build || '' : '';
-      const next = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== hostPid && (!claimed || buildOfProc(now[0]) === claimed) ? now : null; }, HOST_MS);
+      /* Handing over to the newer build, the earlier host goes on beside the next one with the conversations that have
+         work going (host.js retire()). */
+      const newer = how === 'newer build';
+      const next = await until(() => {
+        const now = hostProcesses(base);
+        if (newer) return now.length === 2 && now.some((p) => p.pid === hostPid) && now.some((p) => buildOfProc(p) === claimed) ? now.filter((p) => p.pid !== hostPid) : null;
+        return now.length === 1 && now[0].pid !== hostPid && (!claimed || buildOfProc(now[0]) === claimed) ? now : null;
+      }, HOST_MS);
       mark(`${how}: the next host is ${next ? next[0].pid : 'not there'}`);
-      check(!!next, `${tag}: the next host runs${claimed ? ', from the newer build' : ''}`, { before, now: hostProcesses(base), claimed });
+      check(!!next, `${tag}: the next host runs${claimed ? ', from the newer build, beside the earlier one' : ''}`, { before, now: hostProcesses(base), claimed });
       /* The pages are worked only once the next host has taken the app-server on and read its output up to where the
          host before left it: until then a page shows what it had, and an answer given there reaches no host. A killed
-         host's lock is taken over only once it is stale, some seconds on. */
+         host's lock is taken over only once it is stale, some seconds on. Handing over to the newer build, the idle
+         conversation goes to the newer host at once instead. */
       const nextPid = next ? next[0].pid : 0;
-      const tookOn = await until(() => hostLogLines().some((l) => l.pid === nextPid && /Codex: the app-server \d+ taken on is read up to where the earlier host left it/.test(l.text)) || null, HOST_MS);
-      check(!!tookOn, `${tag}: the next host takes the app-server on and reads it up to where the host before left it`, { nextPid });
-      const still = appServers();
-      check(JSON.stringify(still) === JSON.stringify(servers), `${tag}: the same app-server runs on under it`, { before: servers, now: still });
+      const movedOut = (c) => !!c && hostLogLines().some((l) => l.pid === hostPid && l.text.startsWith(`codex:${c.id} moves to the newer host`));
+      if (newer) check(!!(await until(() => movedOut(idle) || null, HOST_MS)) && !movedOut(held) && !movedOut(approval) && !movedOut(question),
+        `${tag}: the idle conversation goes to the newer host at once, the ones with work going stay in the earlier host`);
+      else {
+        const tookOn = await until(() => hostLogLines().some((l) => l.pid === nextPid && /Codex: the app-server \d+ taken on is read up to where the earlier host left it/.test(l.text)) || null, HOST_MS);
+        check(!!tookOn, `${tag}: the next host takes the app-server on and reads it up to where the host before left it`, { nextPid });
+      }
+      /* Handing over to the newer build, the newer host starts an app-server of its own for the idle conversation. */
+      const still = newer ? appServers().filter((pid) => servers.includes(pid)) : appServers();
+      check(JSON.stringify(still) === JSON.stringify(servers), `${tag}: the same app-server runs on${newer ? ' in the earlier host' : ' under it'}`, { before: servers, now: appServers() });
 
       // C3. The work goes on there: each request still waits, and each turn ends with its reply, once.
       const sa = await until(async () => { const s = await look(approval); return s && s.approval ? s : null; }, 30000);
       const sq = await until(async () => { const s = await look(question); return s && s.question ? s : null; }, 30000);
       const sh = await look(held);
       check(!!sa && !!sq && !!sh && sh.status === 'working', `${tag}: the approval and the question still wait, and the held turn still runs, on their pages`, { sa, sq, sh });
+      const answersBefore = logged().filter((l) => l.answer !== undefined).length;
       const fa = await pageOf(approval);
       const allow = fa ? await until(() => fa.$(ALLOW), 15000) : null;
       if (allow) await allow.click().catch(() => {});
@@ -210,26 +233,43 @@ async function run(t) {
         approved: (await look(approval, 'approved: accept') || {}).count, chose: (await look(question, 'You chose blue.') || {}).count };
       mark(`${how}: replies ${JSON.stringify(counts)}`);
       check(!!heldDone && !!queuedDone && counts.held === 1 && counts.queued === 1, `${tag}: the held turn and then the queued message's turn end with their replies, each once`, counts);
-      check(!!allow && !!approved && counts.approved === 1, `${tag}: the approval answered in the next host, its turn ends approved, once`, { allow: !!allow, approved, counts });
-      check(!!chose && counts.chose === 1, `${tag}: the question answered in the next host, its turn ends with the answer, once`, { chose, counts });
+      /* Handing over to the newer build, the approval and the question are answered through the newer host in the earlier
+         host's app-server, which the stand-in logs. The stand-in keeps those two turns out of the conversations' saved
+         state, so once a conversation has gone to the newer host its page, read again there, no longer shows their
+         replies. */
+      if (newer) {
+        const answers = logged().filter((l) => l.answer !== undefined).length - answersBefore;
+        check(!!allow && answers === 2, `${tag}: the approval and the question, answered through the newer host, reach the earlier host's app-server once each`, { allow: !!allow, answers, counts });
+      } else {
+        check(!!allow && !!approved && counts.approved === 1, `${tag}: the approval answered in the next host, its turn ends approved, once`, { allow: !!allow, approved, counts });
+        check(!!chose && counts.chose === 1, `${tag}: the question answered in the next host, its turn ends with the answer, once`, { chose, counts });
+      }
       check(asked('initialize') === inits && inits === 1 && asked('thread/resume') === resumes,
         `${tag}: the app-server was sent initialize once, by the host that started it, and not asked to resume a conversation after the change`,
         { inits, now: asked('initialize'), resumesBefore: resumes, resumesNow: asked('thread/resume'), server: servers[0],
           initialized: logged().filter((l) => l.method === 'initialize' && l.pid).map((l) => l.pid) });
       if (idle) await sayTo(idle, 'Say after');
-      const goesOn = idle ? await idleWith(idle, 'Done: Say after') : null;
-      check(!!goesOn && JSON.stringify(appServers()) === JSON.stringify(servers), `${tag}: the idle conversation answers its next message through the same app-server`, { goesOn, now: appServers() });
+      /* One that went to the newer host opens there once the earlier host's app-server lets it go, about a minute after
+         it was closed there while that app-server ran the others (src/engines/codex/holders.js). */
+      const goesOn = idle ? await idleWith(idle, 'Done: Say after', 1, newer ? 120000 : 30000) : null;
+      if (newer) {
+        check(!!goesOn, `${tag}: the idle conversation answers its next message through the newer host`, { goesOn });
+        const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && buildOfProc(now[0]) === claimed ? now : null; }, HOST_MS);
+        const went = [held, approval, question].filter(movedOut).length;
+        mark(`${how}: ${went} of the other three went to the newer host by themselves; the newer host runs alone ${!!alone}`);
+        check(!!alone, `${tag}: once their turns are over the others go to the newer host too, and the earlier host exits`, { hosts: hostProcesses(base), went });
+      } else check(!!goesOn && JSON.stringify(appServers()) === JSON.stringify(servers), `${tag}: the idle conversation answers its next message through the same app-server`, { goesOn, now: appServers() });
       if (how === 'newer build' && approval) {
         await pageOf(approval);
         await w.page.mouse.move(2, 450);
         await t.shot('hc1-after-handover', { on: w.page, part: EDITOR, features: ['host handover codex'],
-          expect: 'A Codex chat tab in front, after the conversation host handed over to a newer build: its page has the message "ask approval", a shell call of "echo hi" shown finished, its approval answered (no open request box above the message box), and the reply "approved: accept", once; its message box at the foot is empty and idle. No blank page, no error notice, no note that a turn was stopped or interrupted.' });
+          expect: 'A Codex chat tab in front, after the conversation host handed its conversations over to a newer build: its page has the message "ask approval", a shell call of "echo hi" shown finished, its approval answered (no open request box above the message box), and the reply "approved: accept", once; its message box at the foot is empty and idle. No blank page, no error notice, no note that a turn was stopped or interrupted.' });
       }
       results.push({ how, counts });
       await w.call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     }
   } finally {
-    for (const l of hostLogLines().filter((x) => /handing the host over|restarting the host|left running for the next|took on the app-server|read up to where|took on .* program|listening on|could not/.test(x.text))) {
+    for (const l of hostLogLines().filter((x) => /handing the host over|handing the conversations over|moves to the newer host|goes on here|restarting the host|left running for the next|took on the app-server|read up to where|took on .* program|listening on|could not/.test(x.text))) {
       marks.push({ at: l.at, what: `host ${l.pid}: ${l.text.replace(/ on \S+host\.sock/, '')}` });
     }
     const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;

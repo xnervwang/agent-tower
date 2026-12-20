@@ -6,8 +6,9 @@
 /*
  * For which rows of a Codex listing the engine fetches more (src/engines/codex/index.js listWith, session-list.js
  * inWindow). Besides the window's folders, the list asks Codex for the machine's newest conversations, and parts of the
- * engine may fetch more for a row: its questions (thread/items/list), its goal (thread/goal/get), its turns
- * (thread/turns/list). A row from a folder outside the window gets none of that and is left out of the listing. For a
+ * engine may fetch more for a row: its questions (thread/items/list) and its turns (thread/turns/list) while listing,
+ * and its goal (thread/goal/get) once the session list has its row on the screen. A row from a folder outside the
+ * window gets none of that and is left out of the listing. For a
  * row whose listed folder is gone, the engine first reads where it went on (thread/read), and the row then counts as of
  * that folder in later listings too. A listing with no folders gives every row. The app-server is
  * test/fake-codex-app-server.js with test/fake-codex/list-scope.js.
@@ -58,8 +59,12 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       'nothing more is read for a row from a folder outside the window, though it is among the machine\'s newest');
     eq([asked(GONE_OUT)['thread/read'], perRow(GONE_OUT)], [1, []],
       'for one whose folder is gone, thread/read finds where it went on, and nothing more is read once that is outside the window');
-    eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(GONE_IN).includes('thread/items/list')], [PER_ROW, true, true],
-      'the window\'s rows get their usual reads, including one that went on in the window\'s folder');
+    eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(GONE_IN).includes('thread/items/list')], [PER_ROW.filter((m) => m !== 'thread/goal/get'), false, true],
+      'the window\'s rows get their usual reads, including one that went on in the window\'s folder, and no goal read as they are listed');
+    await e.goalsOnScreen([IN, GONE_IN], String(fakePid(10)));
+    await e._goalReads();
+    eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(OUT), perRow(GONE_OUT)], [PER_ROW, true, [], []],
+      'once their rows are on the screen their goals are read, and the rows outside the window still get nothing');
     /* The next listing remembers which folder those two moved to (index.js folderOf). */
     const next = await e.listSessions({ folders: [work], hostPid: fakePid(10) });
     eq([next.map((r) => r.id).sort(), asked(GONE_IN)['thread/turns/list'] > 0, perRow(GONE_OUT), asked(GONE_OUT)['thread/read']], [[IN, SUB, GONE_IN].sort(), true, [], 1],

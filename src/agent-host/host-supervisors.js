@@ -18,10 +18,10 @@
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
  *                      on in the host, its turn and background work too, until the host lets go of it as of any
  *                      conversation no window shows (host.js review)
- *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
- *                      message, with no tab. With --tab or --show a window whose first folder is its folder opens its
- *                      tab (behind the one in front, or in front), and with --show it is handed the message once the
- *                      chat page attached, so that the page holds it while Claude Code does not trust the folder.
+ *   resume             the host opens it (if it does not already hold it open with no window showing it) and hands it
+ *                      the message, with no tab. With --tab or --show a window whose first folder is its folder opens
+ *                      its tab (behind the one in front, or in front), and with --show it is handed the message once
+ *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
  *                      Refused only while a window shows it, naming that window
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
  *                      message the same way, only while a window has `folder` as its first folder
@@ -83,8 +83,8 @@ function createHostSupervisors(api, deps) {
   const rowOf = (k) => (svc ? svc.sessions().find((c) => c.key === k) : null) || null;
 
   /* Opens a conversation's tab in a window whose first folder is `folder`; none is needed. With `how.open` 'tab' the tab
-     opens behind the one in front there and that window tells the user, in the window they are in (src/views.js
-     afterOpen); with 'show' it opens in front and that window comes to the front. */
+     opens behind the front tab of that window, and that window tells the user so in whichever window they are in
+     (src/views.js afterOpen); with 'show' it opens in front and that window comes to the front. */
   const show = (sourceId, sessionId, folder, how = {}) => api.windowAction('openHere', { sourceId, sessionId, folder, open: how.open === 'show' ? 'show' : 'tab', by: String(how.by || '') }, {}).catch(() => null);
   /* Opens its tab and, once a window shows it in front, waits up to ATTACH_MS for that chat page to attach, so that what
      is then delivered goes through the page: a page whose folder Claude Code does not trust yet keeps it in its message
@@ -158,7 +158,7 @@ function createHostSupervisors(api, deps) {
   }
 
   /* A supervisor's message, or a notice, to a conversation the host runs: handed to it here, whether or not a window
-     shows it. One no window shows opens no tab: the user sees the message, drawn as its supervisor's, once they open
+     shows it. If no window shows it, no tab opens: the user sees the message, drawn as its supervisor's, once they open
      the conversation. */
   async function deliver(k, text) {
     if (!ours(k)) return no('its agent does not run in the conversation host');

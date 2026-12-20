@@ -35,7 +35,7 @@ test('for a model Codex does not list, the pill shows its own name where Codex\'
   assert.equal(CH.modelWords(`codex/${BEDROCK}`, null, 'low').model, 'Custom', 'modelWords keeps Codex\'s own naming, Custom');
 });
 
-test('the pill shows that name, marked to be cut short, with the whole name on its hover', () => {
+test('the pill shows that name, marked to be cut short, and its hover shows the whole name', () => {
   assert.match(OWN, /const w = pillWords\(current, shown, effort && effort\.value\);/, 'paintModel names the model with pillWords');
   assert.match(OWN, /pillOwn = shown \? '' : w\.model;/, 'and keeps the name of one Codex does not list');
   assert.match(OWN, /if \(name && pillOwn && name\.dataset\.cxOwn === undefined\) name\.dataset\.cxOwn = '';/, 'marking it');
@@ -110,7 +110,7 @@ test('while the host holds the first message back, the send button is Codex\'s s
   assert.equal(p.send.all().filter((c) => c.classList.contains('cx-send-reading')).length, 1, 'told again, it has one spinner');
   p.part.onMessage({ type: 'codexFirstHold', on: false });
   assert.deepEqual([p.send.dataset.cxReading, p.send.getAttribute('aria-disabled'), !!p.send.querySelector('.cx-send-reading'), p.submits()], [undefined, null, false, 1],
-    'once the hold ends the send button is back and the waiting message is sent without another click, as Codex\'s composer sends it');
+    'once the hold ends the send button is back and the waiting message goes out without another click, as in Codex\'s composer');
   assert.equal(p.part.refuse(), false, 'and messages go again');
   p.part.onMessage({ type: 'codexFirstHold', on: true });
   p.part.onMessage({ type: 'codexFirstHold', on: false });
@@ -160,5 +160,5 @@ test('a warning toast of the engine, as Codex\'s warning that a model has no met
   assert.match(PAGE, /showNote\(typeof m\.text === 'string' \? m\.text : '', m\.level\);/, 'the page draws a note at the level it is given');
   const REAUTH = require(path.join(ROOT, 'media', 'codex-mcp-reauth.js'));
   assert.equal(REAUTH.levelOf('Model metadata for `gpt-test` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.', 'warning'), 'warning',
-    'a note sent as a warning is drawn as one');
+    'a note at warning level is shown as a warning');
 });

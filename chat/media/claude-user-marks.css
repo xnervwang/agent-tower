@@ -72,7 +72,7 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([h
   height: calc(var(--vscode-chat-font-size, 13px) + 11px);
 }
 /* While the list of your messages is open over the log's right side, the button is at the box's left instead
-   (claude-own-message.css), so the room goes there with it: the box floats at the first line's left (or the
+   (claude-own-message.css), so the space it needs moves there too: the box floats at the first line's left (or the
    attachments' row's), and the time and the words start after it. */
 body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
 body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
