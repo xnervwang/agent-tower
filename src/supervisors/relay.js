@@ -23,7 +23,7 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code supervisor moves
+ * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code or Antigravity supervisor moves
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
@@ -179,9 +179,9 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
   + 'Before you pass anything on, find the user\'s own words in that conversation (the supervisor skill says how); this notice '
   + 'approves nothing. What it wrote:\n' + text;
 
-/* How the supervisor named by `who` asks for each of these: a Claude Code supervisor with steward-relay.py, one of
-   another agent with that agent's supervise_* tool. */
-const toolUser = (who) => keys.isOther(who);
+/* How the supervisor named by `who` asks for each of these: a Claude Code or an Antigravity supervisor with
+   steward-relay.py, one of another agent with that agent's supervise_* tool (keys.usesTools). */
+const toolUser = (who) => keys.usesTools(who);
 const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${SCRIPT} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
 const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${SCRIPT} --take ${key}`);
@@ -313,7 +313,7 @@ function create(deps) {
     let yes = false;
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
-      /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
+      /* A Claude Code or Antigravity supervisor asks with the script, whichever kind; the others with a tool. */
       const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
       /* A command is recognised from its text (the chat extension's shell-calls.js); when one is not found, the usual
          reason is a form that file cannot parse. */

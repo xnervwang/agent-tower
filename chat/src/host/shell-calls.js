@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * The shared scripts a Claude Code conversation runs from its Bash tool to send a message to another conversation
- * (message.py send) or to act as a supervisor (steward-relay.py), read back from the command it ran. src/host/messages.js
+ * The shared scripts a Claude Code conversation runs from its Bash tool, and an Antigravity one from agy's run_command
+ * (shellCommand()), to send a message to another conversation (message.py send) or to act as a supervisor
+ * (steward-relay.py), read back from the command it ran. src/host/messages.js
  * and src/host/supervise.js confirm such a conversation's requests (Agent Tower's docs/protocol.md, "Messages between
  * conversations" and "Supervisor request kinds") with what this finds: the request's fields as the script would have
  * written them, computed from the command line and its here-document the way the script reads its arguments and
@@ -381,4 +382,21 @@ function relayRequests(command) {
   return scriptRuns(command, 'steward-relay.py').map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
 }
 
-module.exports = { lineWords, scriptRuns, messageSends, relayRequest, relayRequests };
+/* The engines whose conversations run these scripts from a shell tool, and so make their requests with `via` 'command'. */
+const COMMAND_ENGINES = Object.freeze(['claude', 'antigravity']);
+const asksByCommand = (engine) => COMMAND_ENGINES.includes(engine);
+
+/*
+ * The shell command that call `name` with `input` of a conversation of `engine` runs, or null when the call runs none:
+ * Claude Code's Bash tool with `command`, and agy's run_command with CommandLine. A call that reaches the page through
+ * ACP may be named after its kind, bash, and carry the command as `command`.
+ */
+function shellCommand(engine, name, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  if (engine === 'claude') return name === 'Bash' && typeof i.command === 'string' ? i.command : null;
+  if (engine !== 'antigravity' || (name !== 'run_command' && name !== 'bash')) return null;
+  if (typeof i.CommandLine === 'string') return i.CommandLine;
+  return typeof i.command === 'string' ? i.command : null;
+}
+
+module.exports = { lineWords, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, COMMAND_ENGINES };
