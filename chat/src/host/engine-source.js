@@ -545,13 +545,13 @@ function createEngineSource(agent, deps) {
   /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
      for one it knows nothing of, as the conversation host has it open (deps.hostEngine), such as one of another
      window's folders whose tab closed while its agent goes on. */
-  const mine = (id) => {
-    if (!id) return false;
+  const engineKnown = (id) => {
     let e = '';
     try { e = String(deps.backend.engineOf(id) || ''); } catch (_) { e = ''; }
     if (!e && typeof deps.hostEngine === 'function') { try { e = String(deps.hostEngine(id) || ''); } catch (_) { e = ''; } }
-    return e === agent.engine;
+    return e;
   };
+  const mine = (id) => !!id && engineKnown(id) === agent.engine;
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
@@ -1188,13 +1188,16 @@ function createEngineSource(agent, deps) {
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
   if (messages || supervise) {
-    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise. Never rejects; anything but true
-       refuses the request. */
+    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise, told which agent asks. A send from a
+       Claude Code conversation that neither the backend nor the conversation host knows, such as a claude --bg session
+       started in another folder, goes there too: the message check confirms it from that conversation's transcript.
+       Never rejects; anything but true refuses the request. */
     source.madeRequest = (sessionId, kind, text, details) => Promise.resolve()
       .then(() => {
-        if (!mine(sessionId)) return false;
+        const unknownClaude = kind === 'send' && agent.engine === 'claude' && !!sessionId && !engineKnown(sessionId);
+        if (!mine(sessionId) && !unknownClaude) return false;
         const by = kind === 'send' ? messages : supervise;
-        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
+        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details, { engine: agent.engine }) : false;
       })
       .then((r) => r === true, () => false);
   }
