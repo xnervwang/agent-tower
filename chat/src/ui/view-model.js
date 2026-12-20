@@ -17,8 +17,9 @@
  *   { type: 'ui.agent', engine }  the conversation's agent ('opencode', the default, 'claude' or 'codex'), which names
  *                     it in the line on a turn it started by itself
  *   { type: 'ui.model', model }   the model now in use (ModelInfo, or { id, contextWindow } when not in the list)
- *   { type: 'ui.queued', text, images?, documents?, selections? }   a message sent while a turn runs (the counts say what went with
- *                     one without text); it leaves the queue when its userMessage arrives, or when the user stops the
+ *   { type: 'ui.queued', text, images?, documents?, selections?, attachments? }   a message sent while a turn runs (the counts
+ *                     say what went with one without text, `attachments` what went with it as sentAttachments() names
+ *                     it); it leaves the queue when its userMessage arrives, or when the user stops the
  *                     turn of an agent that then drops it (DROPS_QUEUE_ON_STOP). A Codex conversation keeps none:
  *                     Codex's own queue comes in `queue` events, { items: [{ id, text, attachments?, mine }], paused? },
  *                     which head().agentQueue carries as { items, paused } (paused true after the user interrupted),
@@ -425,6 +426,30 @@ function handoffOf(text) {
   const cut = key.indexOf(':');
   return { sender: { sourceId: cut < 0 ? 'claude-code' : key.slice(0, cut), sessionId: cut < 0 ? key : key.slice(cut + 1),
     title: nameOf(m[1]), handoff: true }, body: t.slice(wrote.index + wrote[0].length) };
+}
+
+/* What a message the user did not type is, for the rows the page draws of it before the agent gives it back: the copy
+   the page queues or shows as it sends it, a row the agent holds, a message in Codex's own queue. `notice` { label,
+   text, raw } for a notice an extension sent (one another conversation passed on too), which the page draws as
+   Agent Tower's notice, `label` naming it as the notice in the log does and `raw` its words without the end line;
+   `sender` and `body` for a message from another conversation or a hand-off, the conversation it is from and its words
+   alone; null for any other text, a supervisor's message for the user among them. The words sent stay with the row
+   that keeps them. */
+function relayOf(text) {
+  const t = splitEnd(String(text == null ? '' : text))[0];
+  if (supervisorOf(t)) return null;
+  const handed = handoffOf(t);
+  if (handed) return { sender: handed.sender, body: handed.body };
+  const enveloped = senderOf(t);
+  if (enveloped && !isNotice(enveloped.body)) {
+    return { sender: { sourceId: enveloped.sourceId, sessionId: enveloped.sessionId, title: enveloped.title }, body: enveloped.body };
+  }
+  const inner = (enveloped ? enveloped.body : t).replace(/^\s+/, '');
+  const passed = enveloped ? handoffOf(inner) : null;
+  if (passed) return { sender: passed.sender, body: passed.body };
+  if (inner.startsWith(NOTICE_HEAD)) return { notice: { label: 'Agent Tower notice', text: clip(inner.slice(NOTICE_HEAD.length).trim()), raw: clip(inner) } };
+  const parts = noticeParts(inner);
+  return parts ? { notice: { label: parts.label, text: clip(parts.text), raw: clip(inner) } } : null;
 }
 
 /* What the `claude --bg` sessions a conversation started handed back, in the notice Agent Tower sends it of them
@@ -1598,6 +1623,27 @@ function attachmentsOf(list) {
       ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
+/* What goes with a message the page sends, as its queued row names it until the agent gives the message back
+   (ui.queued `attachments`), from the `extra` the conversation is sent (src/ui/chat-panel.js extraOf), an array of
+   images or { images, documents, files }: the editor's file or lines that went by themselves first, then the pictures,
+   the documents and the files and lines the user added, the order of a held message's chips in Claude Code's panel.
+   Each by its kind, its name and where it is, with none of its data: the page draws a picture from the copy it kept
+   as it sent it, and the head goes to the page with every update. */
+function sentAttachments(extra) {
+  const ex = Array.isArray(extra) ? { images: extra } : extra && typeof extra === 'object' ? extra : {};
+  const files = (Array.isArray(ex.files) ? ex.files : []).filter((f) => f && typeof f.path === 'string' && f.path);
+  const fileOf = (f) => {
+    const lines = typeof f.text === 'string' && lineOf(f.startLine) ? { startLine: lineOf(f.startLine), endLine: Math.max(lineOf(f.startLine), lineOf(f.endLine)) } : {};
+    return { kind: typeof f.text === 'string' ? 'selection' : 'file', name: String(f.name || f.path.split(/[\\/]/).pop()), path: f.path, ...lines, ...(f.opened === true ? { opened: true } : {}) };
+  };
+  return attachmentsOf([
+    ...files.filter((f) => f.opened === true).map(fileOf),
+    ...(Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i === 'object').map((i) => ({ kind: 'image', name: String(i.name || 'image') })),
+    ...(Array.isArray(ex.documents) ? ex.documents : []).filter((d) => d && typeof d === 'object').map((d) => ({ kind: 'document', name: String(d.name || 'Document') })),
+    ...files.filter((f) => f.opened !== true).map(fileOf),
+  ]);
+}
+
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
    page draws the question as a suggestion card. Null for anything else. */
 function suggestionOf(v) {
@@ -2401,6 +2447,10 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
+  /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
+  const told = from ? null : relayOf(text);
+  if (told && told.notice) { row.notice = told.notice; delete row.sender; }
+  if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body, 4000); }
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
@@ -2588,9 +2638,12 @@ function originMessage(s, ev, at) {
   const peer = peerSender(text, from, fromSession);
   /* A supervisor's notice another conversation passed on is Agent Tower's notice, drawn as one, not as that
      conversation's message. */
-  const told = noticeParts(peer.body);
+  /* A hand-off another conversation passed on is a message of the conversation that handed it on, as one Agent Tower
+     brings is. */
+  const handed = handoffOf(peer.body);
+  const told = handed ? null : noticeParts(peer.body);
   if (told) return addAside(s, { label: told.label, text: clip(told.text), system: true, raw: clip(peer.body) }, at);
-  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: peer.body, sender: peer.sender, origin: ev.origin, ...messageId });
+  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: handed ? handed.body : peer.body, sender: handed ? handed.sender : peer.sender, origin: ev.origin, ...messageId });
   if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
   return placed(r, keptBy === 'user' ? 'user' : 'message');
 }
@@ -2636,6 +2689,11 @@ function reduce(s, ev, now) {
           /* Drawn without its end line; words after it are a message the program joined to the notice, the user's
              unless they begin as something else, under the record's id. */
           const [said, after] = splitEnd(String(ev.text));
+          /* The page's own row of it, shown as it was sent or queued, gives way to it. */
+          const si = queuedIndex(s.sending || [], String(ev.text));
+          if (si >= 0) s = replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, s.sending[si].id, { sending: false, hidden: true });
+          const qi = queuedIndex(s.queued, String(ev.text));
+          if (qi >= 0) s = { ...s, queued: [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] };
           const told = agentTowerNotice(noticeBegan(s), said, at);
           return after ? reduce(told, { type: 'userMessage', text: after, at, messageId: ev.messageId, attachments: ev.attachments }, now) : told;
         }
@@ -2703,7 +2761,7 @@ function reduce(s, ev, now) {
       if (!woke && !peer && (from || !isNotice(passed || text))) s = answerAsks(s, text, at, !!reply);
       /* A hand-off is a message of the conversation that handed it on; any other notice an extension sent is not the
          user's either, and the page draws it as a line of the program's (`system`, with the notice as `raw`). */
-      const handed = !woke && !from && !peer ? handoffOf(text) : null;
+      const handed = !woke && !from && !peer ? handoffOf(passed || text) : null;
       if (handed) { item.text = handed.body; item.sender = handed.sender; }
       const notice = !woke && !from && !peer && !handed ? noticeParts(passed || text) : null;
       const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text), system: true, raw: clip(text),
@@ -3328,8 +3386,12 @@ function reduce(s, ev, now) {
 
     case 'queue': {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
-        .map((q) => ({ id: q.id.slice(0, 200), text: clip(splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
-          ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) }));
+        .map((q) => {
+          const told = relayOf(q.text);
+          return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
+            ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
+            ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
+        });
       const paused = ev.paused === 'interrupted';
       return { ...s, agentQueue: items.length || paused ? { items, paused } : null };
     }
@@ -3377,7 +3439,12 @@ function reduce(s, ev, now) {
       const text = String(ev.text || '');
       const codexFirst = s.engine === 'codex' && !/^\s*\//.test(text) && !s.items.some((i) => i.kind === 'user');
       if ((s.engine !== 'claude' && !codexFirst) || !text.trim()) return s;
-      const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
+      /* A notice, a message from another conversation or a hand-off sent from the box is drawn as it will be once it
+         comes back; `sending` keeps the words as sent, which that message is matched by. */
+      const told = relayOf(text);
+      const row = told && told.notice ? { kind: 'aside', label: told.notice.label, text: told.notice.text, system: true, raw: told.notice.raw }
+        : told ? { kind: 'user', text: told.body, sender: told.sender } : { kind: 'user', text };
+      const r = append({ ...s, lastAt: at }, { ...row, turn: s.turn ? s.turn.id : null, at, sending: true });
       const sending = [...(s.sending || []), { id: r.id, text }];
       if (s.turn) return { ...r.s, sending, turnBy: 'user' };
       return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
@@ -3413,7 +3480,7 @@ function reduce(s, ev, now) {
       const images = Math.max(0, Math.floor(Number(ev.images) || 0));
       const selections = Math.max(0, Math.floor(Number(ev.selections) || 0));
       const documents = Math.max(0, Math.floor(Number(ev.documents) || 0));
-      if (!text.trim() && !images && !selections && !documents) return s;
+      if (!text.trim() && !images && !selections && !documents && !attachmentsOf(ev.attachments).length) return s;
       const qseq = s.qseq + 1;
       const from = supervisorOf(text);
       const peer = from ? null : senderOf(text);
@@ -3421,9 +3488,15 @@ function reduce(s, ev, now) {
       const q = from ? { id: `q${qseq}`, text: from.body, sent: text, supervisor: { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title }, at }
         : peer ? { id: `q${qseq}`, text: peer.body, sent: text, sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title }, at }
           : splitEnd(text)[0] !== text ? { id: `q${qseq}`, text: splitEnd(text)[0], sent: text, at } : { id: `q${qseq}`, text, at };
+      /* A notice or a hand-off says what it is, for its row to be drawn as it will be once it comes back. */
+      const told = from ? null : relayOf(text);
+      if (told && told.notice) { q.notice = told.notice; q.sent = text; delete q.sender; }
+      if (told && told.sender && !peer) { q.sender = told.sender; q.text = told.body; q.sent = text; }
       if (images) q.images = images;
       if (documents) q.documents = documents;
       if (selections) q.selections = selections;
+      const attached = attachmentsOf(ev.attachments);
+      if (attached.length) q.attachments = attached;
       return { ...s, qseq, queued: [...s.queued, q] };
     }
 
@@ -3673,6 +3746,7 @@ const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
 module.exports = {
   WAKEUP_LINE,
+  sentAttachments,
   isQuietReply,
   initialState,
   reduce,

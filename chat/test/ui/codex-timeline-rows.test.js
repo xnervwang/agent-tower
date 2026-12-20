@@ -292,12 +292,13 @@ test('a notice Agent Tower sent is folded the same way, on the right, its lines 
   assert.ok(!findIn(entry.el, /\bcx-hook-label\b/) || findIn(entry.el, /\bcx-hook-label\b/).hidden, 'without Hook feedback');
 });
 
-test("Agent Tower's notice to a supervisor looks the same on every page, while Codex's own notices fold", () => {
+test("Agent Tower's notices, to a supervisor and to any conversation, look the same on every page, while the notices Codex Plus left fold", () => {
   const P = require('../../media/chat.js');
   const tower = [['Supervisor notice from Agent Tower', 'Conversations you manage changed:\n- "Docs pass" (claude:00000000-0000-4000-8000-0000000000a2) is waiting for the user.'],
     ['Steward notice from Agent Tower', 'Conversations you manage changed:\n- "Build" is idle']];
+  tower.push(['Agent Tower notice', 'work this conversation left running has ended.\n- npm run build (pid 31337) ended']);
   for (const [label, text] of tower) {
-    assert.ok(P.TOWER_NOTICE.test(label), `chat.js draws ${label} as Agent Tower's notice`);
+    assert.ok(P.TOWER_CARD.test(label), `chat.js draws ${label} as Agent Tower's card`);
     assert.equal(CT.asideFold({ kind: 'aside', label, text, system: true, raw: text }), null, `${label} is not folded`);
   }
   const towerEntry = { el: el('details', 'reasoning aside tl tower-notice'), body: el('div', 'aside-text', tower[0][1]),
@@ -306,7 +307,7 @@ test("Agent Tower's notice to a supervisor looks the same on every page, while C
   towerEntry.el.append(el('summary'), towerEntry.body);
   const ownText = 'work this conversation left running has ended.\n- npm run build (pid 31337) ended';
   const ownEntry = { el: el('details', 'reasoning aside tl'), body: el('div', 'aside-text', ownText),
-    item: { kind: 'aside', id: 'tn2', label: 'Agent Tower notice', text: ownText, system: true, raw: ownText } };
+    item: { kind: 'aside', id: 'tn2', label: 'Codex Plus notice', text: ownText, system: true, raw: ownText } };
   ownEntry.el.append(el('summary'), ownEntry.body);
   const { p } = page(() => [towerEntry, ownEntry]);
   p.paintTimeline();
@@ -314,8 +315,8 @@ test("Agent Tower's notice to a supervisor looks the same on every page, while C
   assert.ok(!towerEntry.el.classList.contains('cx-hook') && !towerEntry.el.classList.contains('cx-notice') && !towerEntry.el.classList.contains('cx-folded'), 'and gets none of the classes of a folded Codex row');
   assert.equal(findIn(towerEntry.el, /\bcx-fold-line\b/), null, 'with no line of its own from the Codex page');
   assert.equal((towerEntry.el.listeners.click || []).length, 0, 'and no click listener that would open it');
-  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), "Codex's own notice is folded");
-  assert.equal(findIn(ownEntry.el, /\bcx-fold-line\b/).textContent, 'Agent Tower notice: work this conversation left running has ended. · npm run build (pid 31337) ended');
+  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), 'a notice Codex Plus left in the conversation is folded');
+  assert.equal(findIn(ownEntry.el, /\bcx-fold-line\b/).textContent, 'Codex Plus notice: work this conversation left running has ended. · npm run build (pid 31337) ended');
 });
 
 /* ---------- M143, M144: the lines across the log ---------- */
