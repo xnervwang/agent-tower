@@ -83,10 +83,14 @@ var agentTowerPlanBar = (function () {
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
   /* A label that opens its lead is drawn in the colour of the lead's kind of conversation, as Agent Tower's icon
      (images/icon.svg) gives them: Claude Code orange, Codex green, OpenCode blue. A lead of any other source is drawn in
-     Claude Code's. The words and compass take the colour itself; the fill and the edge are that colour faded, by the
-     percentages in LEAD_MIX, light themes a step stronger, and the fill stronger again under the pointer. */
+     Claude Code's. The fill and the edge are that colour faded, by the percentages in LEAD_MIX, light themes a step
+     stronger, and the fill stronger again under the pointer. The words and compass are the colour mixed with white in
+     dark themes and with black in light ones, LEAD_INK being the share of the colour kept: the colour itself reads at
+     only about 4:1 against the capsule on Dark Modern's bar and about 2:1 on a light bar. So mixed, the words read at
+     more than 5:1 on Dark Modern's and Light Modern's bars, and at more than 7:1 in the high contrast light theme. */
   var LEAD_COLOR = { 'claude-code': '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
   var LEAD_MIX = { dark: { fill: 16, hover: 26, edge: 45 }, light: { fill: 12, hover: 20, edge: 55 } };
+  var LEAD_INK = { dark: 70, light: 50, hcLight: 40 };
   var leadKind = function (sourceId) {
     var s = String(sourceId || '');
     if (s === 'opencode-plus') return 'opencode';
@@ -229,10 +233,12 @@ var agentTowerPlanBar = (function () {
     + '.apb-sup[data-fit=icon]{padding:0 calc(5px - var(--apb-edge))}'
     + '.apb-sup[data-fit=none]{display:none}'
     + '.apb-sup[role=button]:hover .apb-text{text-decoration:underline}'
-    + '.apb-sup[data-lead]{--apb-lead:' + LEAD_COLOR['claude-code'] + ';' + mixVars(LEAD_MIX.dark) + ';color:var(--apb-lead);'
+    + '.apb-sup[data-lead]{--apb-lead:' + LEAD_COLOR['claude-code'] + ';' + mixVars(LEAD_MIX.dark) + ';color:color-mix(in srgb, var(--apb-lead) ' + LEAD_INK.dark + '%, #fff);'
     + 'background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-fill), transparent);'
     + 'box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--apb-lead) var(--apb-lead-edge), transparent)}'
     + 'body.vscode-light .apb-sup[data-lead],body.vscode-high-contrast-light .apb-sup[data-lead]{' + mixVars(LEAD_MIX.light) + '}'
+    + 'body.vscode-light .apb-sup[data-lead]{color:color-mix(in srgb, var(--apb-lead) ' + LEAD_INK.light + '%, #000)}'
+    + 'body.vscode-high-contrast-light .apb-sup[data-lead]{color:color-mix(in srgb, var(--apb-lead) ' + LEAD_INK.hcLight + '%, #000)}'
     + '.apb-sup[data-lead=codex]{--apb-lead:' + LEAD_COLOR.codex + '}.apb-sup[data-lead=opencode]{--apb-lead:' + LEAD_COLOR.opencode + '}'
     + '.apb-sup[data-lead] .apb-icon{color:inherit}'
     + '.apb-sup[data-lead][role=button]:hover{background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-hover), transparent)}'
@@ -739,7 +745,7 @@ var agentTowerPlanBar = (function () {
   }
 
   return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET,
-    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
+    DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, LEAD_INK: LEAD_INK, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();
 if (typeof module === 'object' && module) module['exports'] = agentTowerPlanBar;

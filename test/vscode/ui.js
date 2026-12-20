@@ -1744,20 +1744,40 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (!sup || !q || !b) return null;
       const part = (e) => { const r = e.getBoundingClientRect(), s = cs(e);
         return { top: Math.round(r.top * 2) / 2, height: Math.round(r.height * 2) / 2, radius: s.borderTopLeftRadius, fill: s.backgroundColor, edge: s.borderTopColor, edgeWidth: s.borderTopWidth }; };
-      return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, text: cs(bar).color,
-        under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
+      const icon = sup.querySelector('.apb-icon'), pb = window.agentTowerPlanBar;
+      return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, icon: icon ? cs(icon).color : '', text: cs(bar).color,
+        under: [cs(bar).backgroundColor, cs(document.body).backgroundColor], lead: sup.getAttribute('data-lead'),
+        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX, ink: pb.LEAD_INK } : null };
     });
+    const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+    /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR): its fill the
+       colour at LEAD_MIX's share, its words and compass the colour mixed with white in dark themes and with black in
+       light ones, LEAD_INK's share of it kept, which must read against the capsule. Any other label keeps the neutral
+       grey fill and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
       await sleep(500);
       const p = await pillsOf(f).catch(() => null);
       const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-      const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18], fill = p ? rgbaOfCss(p.sup.fill) : null;
+      const fill = p ? rgbaOfCss(p.sup.fill) : null;
       check(!!p && p.sup.height === 18 && p.sup.height === p.ask.height && Math.abs(p.sup.top - p.ask.top) <= 0.5 && p.sup.radius === '9px' && p.sup.radius === p.ask.radius,
         `${name}: the supervisor label is 18 pixels high with 9-pixel corners, level with "to decide"`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
-      check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
-        `${name}: its fill is ${light ? 'black at 6%' : 'grey at 18%'}`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+      if (p && p.lead) {
+        const k = p.colors, c = k && k.lead[p.lead] ? hexRgb(k.lead[p.lead]) : null;
+        const share = k ? k.mix[light ? 'light' : 'dark'].fill / 100 : 0;
+        const kept = !k ? 1 : (!light ? k.ink.dark : name === THEMES.hcLight ? k.ink.hcLight : k.ink.light) / 100, toward = light ? 0 : 255;
+        const words = rgbaOfCss(p.words), back = over(p.sup.fill, p.under), read = words && back ? ratio(words.slice(0, 3), back) : 0;
+        check(!!c && !!fill && c.every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - share) <= 0.01 && shows >= 15,
+          `${name}: a lead's label is filled with its agent's colour at ${Math.round(share * 100)}%`, p && { lead: p.lead, fill: p.sup.fill, shows });
+        check(!!c && !!words && c.every((v, i) => Math.abs(words[i] - (v * kept + toward * (1 - kept))) <= 1.5) && p.icon === p.words,
+          `${name}: its words and compass are that colour, ${Math.round(kept * 100)}% of it mixed with ${light ? 'black' : 'white'}`, p && { words: p.words, icon: p.icon });
+        check(read >= 4.5, `${name}: and its words read against the capsule at 4.5:1 or more`, { read, words: p && p.words, back });
+      } else {
+        const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18];
+        check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
+          `${name}: its fill is ${light ? 'black at 6%' : 'grey at 18%'}`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+      }
       check(!!p && (hc ? p.sup.edgeWidth === '1px' && p.sup.edge === p.bubble.edge : p.sup.edgeWidth === '0px'),
         hc ? `${name}: it is outlined in the theme's contrast border` : `${name}: it has no outline`, p && { sup: p.sup, bubble: p.bubble });
     };
@@ -1809,7 +1829,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] > div')].map((d) => d.textContent));
         check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1', 'Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09']),
           'its hover marks the lead \u76d1\u7763 and the observer \u65c1\u89c2', rows);
-        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill, which reads 1 \u5f85\u4f60\u5b9a (only 1 where the bar is narrow). At its right end, before the arrow (a narrow bar has none), a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill, which reads 1 \u5f85\u4f60\u5b9a (only 1 where the bar is narrow). At its right end, before the arrow (a narrow bar has none), an orange capsule, as the lead Plus supervisor is a Claude Code conversation: a faint orange fill with a thin orange edge, holding an orange compass and \u4e3b\u7ba1\uff1aPlus supervisor in orange, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       /* With the side bar closed the editor, and so the bar, has room for the whole label. */
@@ -1817,7 +1837,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       got = await drawIn('en', (l) => l.dim === 'not open');
       if (got) {
         await hoverLabel(got.f);
-        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule holding a compass and Supervisor: Plus supervisor, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end an orange capsule (a faint orange fill with a thin orange edge; the lead Plus supervisor is a Claude Code conversation) holding an orange compass and Supervisor: Plus supervisor in orange, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       /* A newly drawn page applies :hover from where the pointer last was in its frame, even with the pointer now outside
@@ -1827,7 +1847,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (got) {
         const box = await barBox(got.f, false);
         await pointerAbove(box);
-        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, the word Plan still in English, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
+        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, the word Plan still in English, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end the same orange capsule holding an orange compass and \u4e3b\u7ba1\uff1aPlus supervisor in orange, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
       }
       /* Traditional Chinese for a page in zh-TW, zh-HK or zh-Hant. */
       got = await drawIn('zh-tw', (l) => l.dim === '\u672a\u6253\u958b');
@@ -1845,9 +1865,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in ${light ? 'a dark orange, close to brown, that reads clearly on the pale capsule' : 'orange'} (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
         };
-        const inTheme = async (name) => { await theme(name); await capsuleIn(got.f, name); const box = await barBox(got.f, false); await pointerAbove(box); return box; };
+        const inTheme = async (name) => { await theme(name); const box = await barBox(got.f, false); await pointerAbove(box); await capsuleIn(got.f, name); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
         await look('plan-bar-supervisor-light', capsuleLook(THEMES.light), await inTheme(THEMES.light));
         await look('plan-bar-supervisor-hc-dark', capsuleLook(THEMES.hcDark), await inTheme(THEMES.hcDark));
@@ -1877,11 +1897,13 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
-        /* The capsule's grey is the same in every dark theme, and over high contrast's black bar it is only a shade lighter. */
-        const capsule = (name) => (name === THEMES.hcDark ? 'the capsule, a shade lighter than the black bar,' : 'the light grey capsule');
+        /* The lead is a Claude Code conversation, so the capsule is orange: a faint fill and a thin edge, and its compass
+           and words orange, a dark orange in the light theme. */
+        const capsule = (name) => (name === THEMES.light ? 'the pale peach capsule with a thin orange edge,' : 'the faint orange capsule with a thin orange edge,');
+        const ink = (name) => (name === THEMES.light ? 'dark orange' : 'orange');
         const holds = (l, name) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? `${capsule(name)} holding only the compass, centred in it`
-          : `${capsule(name)} holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
+          : !l.title ? `${capsule(name)} holding only the ${ink(name)} compass, centred in it`
+          : `${capsule(name)} holding a compass and Plus supervisor in ${ink(name)}${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `the four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
