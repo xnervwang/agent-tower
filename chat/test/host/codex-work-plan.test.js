@@ -18,6 +18,8 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
+const hookSettings = require('../../src/shared/hook-settings');
+const pythons = require('../../src/claude-workplan/pythons');
 const runtime = require('../../src/shared/python-runtime');
 const { STORE_FILE } = require('../../src/host/codex-plan-store');
 const { fakeEngine, PY, OTHER_ID, HOOK } = require('./fake-codex-engine');
@@ -518,7 +520,7 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
   const config = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
   const planDir = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower');
   assert.deepEqual([config.includes('[plugins."agent-work-plan@agent-tower"]'), fs.existsSync(path.join(planDir, 'config.json')),
-    fs.existsSync(path.join(planDir, 'client-time-zone.json')), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
+    fs.existsSync(hookSettings.zoneFile(planDir, pythons.machineName())), fs.existsSync(path.join(home, 'switch.json')), plan.planNotice() && plan.planNotice().command],
   [true, true, true, false, COMMANDS.trust], 'registered, its settings and the time zone in its own plan folder, no record written, and its hooks offered for trust');
   control.state.answers.push(['Trust the work plan hooks in Codex?', 'Trust them']);
   assert.equal(await control.state.handlers[COMMANDS.trust](), true);

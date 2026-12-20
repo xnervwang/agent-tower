@@ -822,8 +822,9 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSear
 /* Writes `values` as the plugin's config.json, with `marker` (this editor's global storage folder) among its markers
    (shared/host/hook-settings.js). Returns whether it wrote. */
 const writeSettings = (home, values, { marker = '' } = {}) => hookSettings.writeHookSettings(planDir(home), values, { marker });
-/* The reader's time zone, for the time-zone hook. Returns whether it wrote. */
-const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone);
+/* The reader's time zone, for the time-zone hook, in this machine's file (shared/host/hook-settings.js zoneFile).
+   Returns whether it wrote. */
+const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone, { machine: pythons.machineName() });
 
 /* The Python the hooks would run with (shared/host/python-runtime.js): one on PATH, else one downloaded. */
 function findPython({ storage, find = runtime.findPython } = {}) {

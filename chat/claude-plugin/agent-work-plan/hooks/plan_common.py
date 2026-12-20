@@ -585,6 +585,22 @@ def archived(node):
     return isinstance(node, dict) and node.get("archived") is True
 
 
+"""The plan format: `format` at the top of a plan and of its archive, 1 when absent.
+
+PLAN_FORMAT is the format these scripts write, the same number src/workplan.js reads as its PLAN_FORMAT. A plan
+plan-row.py starts is written with it. A plan or an archive of a later format was written by a newer Agent Tower, and
+a copy of these scripts that changed it would write it back without what that format adds; plan-row.py leaves such a
+file as it is and fails (newer_format).
+"""
+PLAN_FORMAT = 1
+
+
+def newer_format(doc):
+    """The format of `doc`, a parsed plan or archive, when it is later than PLAN_FORMAT; else None."""
+    fmt = doc.get("format") if isinstance(doc, dict) else None
+    return fmt if isinstance(fmt, int) and not isinstance(fmt, bool) and fmt > PLAN_FORMAT else None
+
+
 def write_atomic(path, text):
     """Atomic write: write a temporary file and rename it into place. Raises on failure.
 

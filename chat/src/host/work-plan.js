@@ -51,6 +51,9 @@ const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
    which another machine removes a record nobody rewrote (chat/src/claude-workplan/pythons.js RECORD_TTL_MS). */
 const KEEP_RECORD_MS = 6 * 3600e3;
 const TOLD_KEY = `${brand.prefix}.toldWorkPlanNeedsOpenCode2`;
+/* A build as the plugin copy's note gives it (src/workplan install()), for the log. */
+const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
+  ...(b && b.build ? [`build ${b.build}`] : [])].join(', ');
 
 /*
  * deps:
@@ -104,13 +107,10 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   function install() {
     try {
-      const p = workplan.installPlugin();
-      const s = workplan.installScripts({ source: path.join(extensionPath, 'opencode-plugin', workplan.PLUGIN_ID, 'hooks') });
-      const k = workplan.installSkills({ source: path.join(extensionPath, 'opencode-plugin', 'skills') });
-      const v = workplan.installVendor({ source: path.join(extensionPath, 'opencode-plugin', workplan.PLUGIN_ID, 'vendor') });
-      if (p.changed || s.changed.length || k.changed.length || v.changed.length) {
-        log(`work plan plugin copied to ${p.dir}${s.changed.length ? ` with ${s.changed.length} scripts` : ''}${k.changed.length ? `, skills ${k.changed.join(', ')}` : ''}${v.changed.length ? `, ${v.changed.length} vendored files` : ''}`);
-      }
+      const r = workplan.install({ from: path.join(extensionPath, 'opencode-plugin') });
+      if (r.changed) log(`work plan plugin copied to ${r.dir}`);
+      if (r.newer) log(`work plan plugin: the copy a newer build of Agent Tower put in ${r.dir} (${buildText(r.newer)}) is left in place`);
+      if (r.tie) log(`work plan plugin: the copy another build of Agent Tower put in ${r.dir} (${buildText(r.tie)}) is left in place: neither build is newer than the other`);
       installProblem = null;
     } catch (e) {
       installProblem = { step: 'Copying the work plan plugin', said: e.message };

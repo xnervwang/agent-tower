@@ -11,14 +11,19 @@
  * Copies go under paths.root() rather than being used from the extension's folder: that folder is named by version
  * and removed on update, while an OpenCode another window started before the update still loads the plugin and runs
  * the scripts from where it was told. (OpenCode 2's `acp` runs a private server that ends with it; it does not use the
- * shared background service.)
+ * shared background service.) Every editor on the machine shares that folder, so install() notes which build put the
+ * copy there and leaves a newer build's copy in place.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
 const paths = require('../paths');
 const ownId = require('../host/source-id');
 const pythons = require('../claude-workplan/pythons');
+/* The note of the build that put a copy in place (STAGED_BY), the digest of a copy and how two builds compare, as for
+   the Claude Code plugin's copy. */
+const stamps = require('../claude-workplan');
 
 const PLUGIN_ID = 'agent-work-plan';
 /* An OpenCode session id, on 1.x and 2.x alike; the plugin and the shared scripts name plans by it. */
@@ -146,6 +151,67 @@ function installSkills({ root = paths.root(), source }) {
     if (writeIfDifferent(path.join(dir, name, 'SKILL.md'), fs.readFileSync(from))) changed.push(name);
   }
   return { dir, changed };
+}
+
+/* The folder that holds the plugin and its skills, which install() replaces as one. */
+function groupDir(root = paths.root()) {
+  return path.join(root, 'opencode-plugin');
+}
+
+/* The plugin, its scripts, vendored code and skills as this extension ships them. */
+function sourceRoot() {
+  return path.join(__dirname, '..', '..', 'opencode-plugin');
+}
+
+/*
+ * Puts the OpenCode plugin, its scripts, its vendored code and its skills as they are in `from` into groupDir(root),
+ * replacing the copy there whole when it differs, by the rules of the Claude Code plugin's copy
+ * (chat/src/claude-workplan stage()). The build that put a copy there is noted beside it (STAGED_BY): `build`, by default
+ * this one's buildOf(), its `plugin` being the digest of the copy it puts there. The copy is left in place when the note
+ * names a build newer than `build` (newerBuild()), or one of which neither is newer, unless it names `build` itself
+ * (sameBuild()) or its folder on this machine (sameFolder()). A note is believed only while the folder still holds what
+ * it says was put there: a build that keeps no note copies its files over whatever is there, one by one, and the copy
+ * it leaves is its own whatever the note says.
+ *
+ * The copy is assembled in a folder of its own beside groupDir(root) and renamed into place, so no reader sees part of
+ * one build's files beside another's, and files only the replaced copy had go with it. The machines' Python records in
+ * hooks/pythons/ (writeLauncher) are carried over. Returns { dir, changed }, with `newer`, the note of a newer build
+ * whose copy was left, or `tie`, that of a build neither newer nor older. Throws when it cannot write.
+ */
+function install({ root = paths.root(), from = sourceRoot(), build = null } = {}) {
+  const to = groupDir(root);
+  const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+  const stageRoot = `${tag}.new`, old = `${tag}.old`;
+  const next = groupDir(stageRoot);
+  const dir = pluginDir(root);
+  let aside = false;
+  try {
+    installPlugin({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'index.js') });
+    installScripts({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'hooks') });
+    installVendor({ root: stageRoot, source: path.join(from, PLUGIN_ID, 'vendor') });
+    installSkills({ root: stageRoot, source: path.join(from, 'skills') });
+    const want = stamps.digest(next);
+    const have = stamps.digest(to);
+    if (want && have === want) return { dir, changed: false };
+    const me = { ...(build || stamps.buildOf()), plugin: want };
+    let noted = null;
+    try { noted = JSON.parse(fs.readFileSync(path.join(to, stamps.STAGED_BY), 'utf8')); } catch (_) { noted = null; }
+    if (!noted || typeof noted !== 'object' || Array.isArray(noted) || noted.plugin !== have) noted = null;
+    if (noted && stamps.newerBuild(noted, me)) return { dir, changed: false, newer: noted };
+    if (noted && !stamps.newerBuild(me, noted) && !stamps.sameBuild(noted, me) && !stamps.sameFolder(noted, me)) return { dir, changed: false, tie: noted };
+    fs.writeFileSync(path.join(next, stamps.STAGED_BY), JSON.stringify(me) + '\n');
+    pythons.carry(path.join(to, PLUGIN_ID, 'hooks'), path.join(next, PLUGIN_ID, 'hooks'));
+    try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
+    try { fs.renameSync(next, to); } catch (e) {
+      if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
+      /* Another window renamed the same copy into place first. */
+      if (stamps.digest(to) !== want) throw e;
+    }
+    return { dir, changed: true };
+  } finally {
+    fs.rmSync(stageRoot, { recursive: true, force: true });
+    if (aside && fs.existsSync(to)) fs.rmSync(old, { recursive: true, force: true });
+  }
 }
 
 function majorOf(version) {
@@ -303,6 +369,9 @@ module.exports = {
   installScripts,
   installVendor,
   installSkills,
+  install,
+  groupDir,
+  sourceRoot,
   configFor,
   pluginEnv,
   support,

@@ -65,6 +65,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const names = require(path.join(dir, 'plugin-names.js'));
   const plans = require(path.join(dir, 'plugin-plans.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
+  const { zoneFile } = require(path.join(root, 'chat', 'src', 'shared', 'hook-settings.js'));
+  const { machineName } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
   const fakeServer = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'plugin.js');
   const OTHER = { launcher: ['py', '-3'], executable: 'C:/Python/python.exe', version: '3.12' };
@@ -343,8 +345,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     await engine.writePluginSettings({ settings: { mode: 'all', offerMinTurns: 4 }, marker: gs });
     engine.writePluginTimeZone({ zone: 'America/Los_Angeles' });
     const cj = JSON.parse(read(path.join(names.planDir(home), 'config.json')));
-    eq([cj.enabled, cj.brief, cj.offerMinTurns, cj.compactTokenLimit, cj.extensionMarkers, JSON.parse(read(path.join(names.planDir(home), 'client-time-zone.json')))],
-      [true, true, 4, 180000, [gs], { timeZone: 'America/Los_Angeles' }], 'the hooks\' settings and the reader\'s time zone go into the plan directory');
+    eq([cj.enabled, cj.brief, cj.offerMinTurns, cj.compactTokenLimit, cj.extensionMarkers, JSON.parse(read(zoneFile(names.planDir(home), machineName())))],
+      [true, true, 4, 180000, [gs], { timeZone: 'America/Los_Angeles' }], 'the hooks\' settings and the reader\'s time zone, in this machine\'s file, go into the plan directory');
 
     /* With no Python. */
     await engine.installPlugin({ source: tree, python: null });
