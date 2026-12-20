@@ -121,8 +121,9 @@ const modelOf = (conv) => {
 };
 /* What an engine's error (an EngineError of src/engines/contract.js) says beyond its message, for the tab that shows it:
    its code, such as 'elsewhere', and for that code where the conversation is open and whether opening it again may
-   work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js). Fields of
-   the wrong type are left out. */
+   work, and what it does in the Agent Tower background process when that has it (src/host/host-let-go.js); for the
+   conversation host's leaseHeld, the earlier host that still has it open (`held`, its error's detail: { instanceId,
+   pid, conversations }, src/host/held-host.js). Fields of the wrong type are left out. */
 const failureOf = (err) => {
   const out = {};
   if (!err || typeof err !== 'object') return out;
@@ -131,6 +132,11 @@ const failureOf = (err) => {
   if (typeof err.retryable === 'boolean') out.retryable = err.retryable;
   if (typeof err.engine === 'string' && err.engine) out.engine = err.engine;
   if (typeof err.background === 'string' && err.background) out.background = err.background.slice(0, 40);
+  if (out.code === 'leaseHeld' && err.detail && typeof err.detail === 'object' && Number(err.detail.pid) > 0 && typeof err.detail.instanceId === 'string') {
+    const list = Array.isArray(err.detail.conversations) ? err.detail.conversations : [];
+    out.held = { instanceId: err.detail.instanceId.slice(0, 64), pid: Number(err.detail.pid),
+      conversations: list.filter((c) => c && typeof c.id === 'string').slice(0, 50).map((c) => ({ engine: String(c.engine || '').slice(0, 32), id: c.id.slice(0, 200) })) };
+  }
   return out;
 };
 

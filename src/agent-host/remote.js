@@ -42,7 +42,8 @@
  * runs, and once it names this window's build as the claimed one, the window reaches the host, whether or not a page of
  * it is open, so that it asks that host to hand over (considerHandover()) at once rather than at its next request.
  *
- * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
+ * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses, and
+ * endHeldHost({ instanceId, pid }), its endHeld.
  *
  * With options.relay the connection is the next host's to an earlier host that hands its conversations over one by one
  * (relay.js): it reaches that host's own entry (options.dirs with its socket), says `successor` in place of configure,
@@ -986,7 +987,7 @@ function connectHost(options = {}) {
   }
 
   /* `method` on the host if one runs, through this window's connection or one of its own that starts nothing. */
-  const whenRunning = (method) => (client.connected ? client.request(method) : askHost(method, { d, version, log, makeClient: make }));
+  const whenRunning = (method, params) => (client.connected ? client.request(method, params) : askHost(method, { d, version, log, makeClient: make, params }));
 
   /*
    * `run()` once more on the next host when this one did not take it: it turned it away because it is stopping, or the
@@ -1146,6 +1147,9 @@ function connectHost(options = {}) {
     conversations: () => whenRunning('conversations'),
     /* Closes every conversation of the host and stops it; null when no host runs. */
     stop: () => whenRunning('stop'),
+    /* Ends the earlier host a leaseHeld error named ({ instanceId, pid }), once the user confirmed it (host.js endHeld):
+       { ended, pid, reason? }, or null when no host runs. */
+    endHeldHost: (p) => whenRunning('endHeld', { instanceId: String((p && p.instanceId) || ''), pid: Number(p && p.pid) || 0 }),
     /* How many conversation hosts this window started. */
     hostStarts: () => starts,
     /* Any request, for the next host's relay (options.relay). */
@@ -1355,6 +1359,7 @@ function createBackend(options = {}) {
     onDidReset: conn.onDidReset,
     conversations: conn.conversations,
     stop: conn.stop,
+    endHeldHost: conn.endHeldHost,
     hostStarts: conn.hostStarts,
     dispose: async () => { await router.dispose(); await conn.dispose(); },
   });
