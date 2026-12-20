@@ -523,13 +523,14 @@ async function run(t) {
   await setting('agentTower.chat.foldedMessageLines', undefined);
 
   // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show your messages and every
-  //     reply, each run of tool calls folded into one line.
+  //     reply, the steps between two of them, thoughts among calls, folded into one line (media/focus-folds.js).
   const focusOf = () => chat.evaluate(() => {
     const seen = (e) => !!e && e.getClientRects().length > 0;
     const b = document.getElementById('focusBtn');
     return { on: document.body.classList.contains('focus-view'), button: seen(b), pressed: b.getAttribute('aria-pressed'),
       users: [...document.querySelectorAll('#log .msg.user')].filter(seen).length, allUsers: document.querySelectorAll('#log .msg.user').length,
       tools: [...document.querySelectorAll('#log .tool')].filter(seen).length, thinking: [...document.querySelectorAll('#log details.reasoning')].filter(seen).length,
+      folds: [...document.querySelectorAll('#log .focus-line')].filter(seen).length,
       replies: [...document.querySelectorAll('#log .msg.reply')].filter(seen).length,
       early: [...document.querySelectorAll('#log .msg.reply')].filter((r) => /Making a list of the steps first/.test(r.textContent)).map(seen) };
   });
@@ -539,12 +540,12 @@ async function run(t) {
   await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
-  check(!!on && set === setBefore && on.users === on.allUsers && on.tools === 0 && on.thinking === before.thinking && on.replies >= 1 && on.pressed === 'true'
+  check(!!on && set === setBefore && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.folds >= 1 && on.replies >= 1 && on.pressed === 'true'
     && (real || (before.early.join() === 'true' && on.early.join() === 'true')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on in this conversation, leaving agentTower.chat.focusView as it was, which keeps your messages and every reply, a turn\'s earlier reply too, and the thoughts with words, and hides tool rows', { before, on, set, setBefore });
+  'Ctrl+Alt+F in the chat tab turns Focus view on in this conversation, leaving agentTower.chat.focusView as it was, which keeps your messages and every reply, a turn\'s earlier reply too, and folds the steps between them, thoughts with words among the calls, into one row each', { before, on, set, setBefore });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s tool calls has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; a thinking row only where the thought has words, no open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s steps between two replies, its thoughts among its calls, has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), "1 tool call" for a todo list alone or "Thought for Ns" for thinking alone, and a chevron pointing right; no thinking row of its own, no open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on ? f : null; }, 10000);
@@ -558,25 +559,24 @@ async function run(t) {
   await setting('agentTower.chat.userMessageColor', undefined);
   check(!!keptOff && !keptOff.on && keptOff.pressed === 'false', 'agentTower.chat.focusView set to true leaves this conversation, whose Focus view was turned here, as it is', keptOff);
 
-  // G8b. In any width the time of each reply takes a line of its own under its text (over it on a Codex page,
-  //      chat.js META_OVER), so that the text keeps one left edge; your message's time stays at the start of its first
-  //      line (chat/media/chat.css).
+  // G8b. In any width the time of each reply takes a line of its own over its text (chat.js META_OVER, and on a Codex
+  //      page media/codex-timeline.js), so that the text keeps one left edge; your message's time stays at the start of
+  //      its first line (chat/media/chat.css).
   const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply:not(.remark) .meta'); const u = document.querySelector('#log .msg.user .meta');
     const md = r && r.parentElement.querySelector(':scope > .md'); const l = document.getElementById('log');
-    const over = document.body.dataset.agent === 'Codex';
-    const own = !!(r && md && (over ? r.getBoundingClientRect().bottom <= md.getBoundingClientRect().top + 1 : r.getBoundingClientRect().top >= md.getBoundingClientRect().bottom - 1));
-    return { width: l.clientWidth, reply: r && getComputedStyle(r).float, under: own, user: u && getComputedStyle(u).float }; });
+    const own = !!(r && md && r.getBoundingClientRect().bottom <= md.getBoundingClientRect().top + 1);
+    return { width: l.clientWidth, reply: r && getComputedStyle(r).float, over: own, user: u && getComputedStyle(u).float }; });
   const wide = await metaOf();
   await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "README.md"));
     await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preview: false }); return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const m = await metaOf(); return m.width <= 600 && m.reply === 'none' ? m : null; }, 10000) : null;
-  check(wide.reply === 'none' && wide.under && wide.user === 'left' && !!narrow && narrow.under && narrow.user === 'left',
-    "in a wide log and with an editor beside the chat, a reply's time takes a line of its own under its text (over it on a Codex page) and your message's time stays before its words", { wide, narrow });
+  check(wide.reply === 'none' && wide.over && wide.user === 'left' && !!narrow && narrow.over && narrow.user === 'left',
+    "in a wide log and with an editor beside the chat, a reply's time takes a line of its own over its text and your message's time stays before its words", { wide, narrow });
   if (chat) {
     await toUser(3);
     await picture('g08-narrow-dark', { features: ['narrow log'], part: EDITOR,
-      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages stands at the start of its first line, its words wrapping under it, as in the pinned copy; the time (and figures) of each reply row sit on a line of their own under the text, so every line of a reply starts at the same left edge; no text squeezed into a narrow column beside a time.' });
+      expect: 'The chat on the left half of the editor area, a text editor on the right. In the chat, the time of each of your messages stands at the start of its first line, its words wrapping under it, as in the pinned copy; the time (and figures) of each reply row sit on a line of their own over the text, so every line of a reply starts at the same left edge; no text squeezed into a narrow column beside a time.' });
   }
   await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath.endsWith("README.md"));
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});
