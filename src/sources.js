@@ -177,15 +177,17 @@ function logoOf(source) {
   return themeFiles(get(source, 'logo'));
 }
 
-/* The states a source's row icons are given for (rowIcons), as its conversations' tab icons draw them. */
-const ROW_ICON_STATES = Object.freeze(['stopped', 'working', 'waiting', 'background']);
+/* The states a source's row icons are given for (rowIcons): a started conversation's, as its tab icons draw them, then
+   those of one not started, each of which the started state it names stands in for when the source leaves it out. */
+const ROW_ICON_STATES = Object.freeze(['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
+const ROW_ICON_STAND_IN = Object.freeze({ closed: 'stopped', closedWorking: 'working', closedWaiting: 'waiting' });
 /* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
-   null unless it gives all four. */
+   null unless it gives the first four. */
 function rowIconsOf(source) {
   const icons = get(source, 'rowIcons');
   const out = {};
   for (const state of ROW_ICON_STATES) {
-    const files = themeFiles(get(icons, state));
+    const files = themeFiles(get(icons, state)) || out[ROW_ICON_STAND_IN[state]] || null;
     if (!files) return null;
     out[state] = files;
   }

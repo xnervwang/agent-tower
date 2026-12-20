@@ -197,13 +197,16 @@ function dimShare(fg, bg, least) {
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
-  /* A row's icon for its dot (session-row.js), when its source gives one for each state (rowIcons): the icon its
-     conversation's tab has in that state, which shows the state itself. False when there is none, and the row draws the
-     logo and its own dot. The New bar's agent button and its menu draw the stopped one. */
+  /* A row's icon for its dot and whether its conversation is started (session-row.js), when its source gives one for
+     each state (rowIcons): the icon its conversation's tab has in that state if it is started, and the framed one of a
+     conversation not started otherwise, each with the state's dot. False when there is none, and the row draws the logo
+     and its own dot. The New bar's agent button and its menu draw the framed one with no dot. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
-  const rowLogo = (img, sourceId, dot) => {
+  const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
+  const rowLogo = (img, sourceId, dot, open = false) => {
     const set = model && model.rowIcons && model.rowIcons[sourceId];
-    const state = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
+    const known = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
+    const state = known && !open ? NOT_STARTED[known] : known;
     const icon = set && state && set[state];
     const src = icon ? (light() ? icon.light : icon.dark) || '' : '';
     if (!src) return false;

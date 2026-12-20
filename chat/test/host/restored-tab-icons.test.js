@@ -8,7 +8,7 @@
  * icon it saved with the tab, or, for a tab saved without one (one never shown since it opened), with the file icon
  * theme's icon for the tab's resource, which goes by the language VS Code guesses from the resource's path. package.json
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
- * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
+ * nowhere, whose icon is the icon src/host/logo.js draws for that agent's conversation not started (tabDrawings), as a tab looks
  * the same before its page is made as after: the agent's letter in a frame of its colour.
  * Its file name pattern matches only paths that hold a session id of that agent, never an ordinary file's path.
  */
@@ -34,7 +34,7 @@ const langOf = (engine) => (pkg.contributes.languages || []).find((l) => l.id ==
 const globRe = (glob) => new RegExp(`^${glob.toLowerCase().split('').map((c) => (c === '*' ? '[^/]*' : c === '?' ? '[^/]' : c.replace(/[.+^${}()|[\]\\]/g, '\\$&'))).join('')}$`);
 const matches = (engine, p) => (langOf(engine).filenamePatterns || []).some((g) => globRe(g).test(p.toLowerCase()));
 
-test('each agent\'s chat tabs have a language named nowhere, with the icon of that agent\'s stopped tab as its icon', () => {
+test('each agent\'s chat tabs have a language named nowhere, with the icon of that agent\'s conversation not started as its icon', () => {
   const read = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
   for (const engine of ENGINES) {
     const lang = langOf(engine);
@@ -43,7 +43,7 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
     assert.deepStrictEqual(lang.extensions, undefined, 'and no file extension');
     const drawn = tabDrawings(ROOT, engine);
     for (const theme of ['light', 'dark']) {
-      assert.strictEqual(read(lang.icon[theme]), drawn.stopped[theme],
+      assert.strictEqual(read(lang.icon[theme]), drawn.closed[theme],
         `${lang.icon[theme]} is what logo.js draws for a stopped ${engine} tab in a ${theme} theme; write it again from that drawing when the drawing changes`);
     }
   }

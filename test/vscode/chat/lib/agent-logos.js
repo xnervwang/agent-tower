@@ -12,8 +12,10 @@
  * pages of a new Claude Code and a new Codex conversation with the folder's latest conversations under the wordmark,
  * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
  * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), except the session
- * list's rows, its New bar's agent button and that button's menu, which draw the icon of the agent's stopped chat tab
- * (logo.js tabDrawings): the agent's letter, C, X or O, in a rounded frame, both in the agent's colour. A Claude Code
+ * list's rows, its New bar's agent button and that button's menu, which draw the agent's letter icon (logo.js
+ * tabDrawings): a row of a conversation open in a tab and stopped, the white letter, C, X or O, on a square of the
+ * agent's colour with no dot; the button and its menu, which name no conversation, the letter in a rounded frame, both
+ * in the agent's colour. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
  * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
@@ -89,6 +91,8 @@ const WANT = Object.fromEntries(AGENTS.map((a) => { const f = logoFiles(CHAT_ROO
 /* Each agent's stopped chat tab icon as the session list's rows, New bar's agent button and its menu draw it, by theme. */
 const svgUri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 const WANT_TAB = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).stopped; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
+/* And the framed icon of a conversation not started, as the New bar's agent button and its menu draw it. */
+const WANT_FRAME = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).closed; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
@@ -464,17 +468,17 @@ async function run(t) {
       const button = await sl.evaluate(() => { const b = document.querySelector('.sl-new-agent'); const img = b && b.querySelector('img.sl-logo-img');
         return b ? { label: b.getAttribute('aria-label') || b.title || '', src: img ? img.getAttribute('src') || '' : '' } : null; }).catch(() => null);
       const buttonAgent = button ? AGENTS.find((a) => button.label.includes(`start in ${NAMES[a]}`)) || (/start in (OpenCode|Agent Tower)/.test(button.label) ? 'opencode' : '') : '';
-      check(!!buttonAgent && button.src === WANT_TAB[buttonAgent][which], `logos, ${which} theme: the New bar's agent button draws the stopped chat tab icon of the agent new conversations start with`,
-        button && { label: button.label, logo: AGENTS.find((a) => WANT_TAB[a][which] === button.src) || (button.src ? 'another image' : 'none') });
+      check(!!buttonAgent && button.src === WANT_FRAME[buttonAgent][which], `logos, ${which} theme: the New bar's agent button draws the framed letter icon of the agent new conversations start with`,
+        button && { label: button.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === button.src) || (button.src ? 'another image' : 'none') });
       const titles = AGENTS.map((a) => (seen.find((x) => x.id === ids[a]) || {}).title || TITLES[a]);
       await away();
       await clear();
       if (which === 'light') {
         await shot('agent-logos-01-list-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with a small orange rounded frame holding a bold orange C, clear inside, the Codex row with a green one holding a green X and the OpenCode row with a blue one holding a blue O; each letter can be read, and no icon is filled solid or has a dot. No row of the three starts with an orange starburst, a knot of interlaced loops, OpenCode's tall frame with its lower part filled, a rounded box holding ">_" or a letter in a circle. The New bar at the top starts with the letter frame of the agent a new conversation starts with.` });
+          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The three conversations are open in tabs and stopped: the Claude Code row starts with a small rounded square filled orange holding a bold white C, the Codex row with a green one holding a white X and the OpenCode row with a blue one holding a white O; each letter can be read, and no icon has a dot. No row of the three starts with an orange starburst, a knot of interlaced loops, OpenCode's tall frame with its lower part filled, a rounded box holding ">_" or a letter in a circle. The New bar at the top starts with the agent's letter in a rounded frame, both in the colour of the agent a new conversation starts with, clear inside.` });
       } else {
         await shot('agent-logos-02-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" starts with the orange frame holding an orange C, the Codex row "${titles[1]}" with the green one holding a green X and the OpenCode row "${titles[2]}" with the blue one holding a blue O, clear inside and clear on the dark background. No row starts with an official logo.` });
+          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" starts with the orange square holding a white C, the Codex row "${titles[1]}" with the green one holding a white X and the OpenCode row "${titles[2]}" with the blue one holding a white O, each clear on the dark background, with no dot. No row starts with an official logo.` });
       }
       await sl.locator('.sl-new-agent').click();
       const menu = await until(() => sl.evaluate(() => {
@@ -482,9 +486,9 @@ async function run(t) {
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
       }), 5000);
       const byAgent = (a) => (menu || []).find((x) => x.label.startsWith(NAMES[a]) || (a === 'opencode' && /OpenCode|Agent Tower/.test(x.label)));
-      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_TAB[a][which]; }),
-        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its stopped chat tab icon`,
-        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_TAB[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_FRAME[a][which]; }),
+        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its framed letter icon`,
+        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
           expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });

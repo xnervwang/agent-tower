@@ -5,9 +5,10 @@
 'use strict';
 /*
  * A session list row whose source gives an icon for each state (rowIcons, docs/protocol.md) draws the icon of its
- * state, which shows the state itself, in place of its logo and the dot the list puts over the logo (src/page/session-row.js
- * rowLogo); a row of a source that gives none draws its logo and its dot, as before. A source's rowIcons are taken only
- * when all four states have a file (src/sources.js rowIconsOf).
+ * state and of whether its conversation is started, which shows both, in place of its logo and the dot the list puts
+ * over the logo (src/page/session-row.js rowLogo); a row of a source that gives none draws its logo and its dot, as
+ * before. A source's rowIcons are taken only when its four started states have a file; each of the three not started
+ * that it leaves out takes the started one's (src/sources.js rowIconsOf).
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,10 +39,10 @@ module.exports = async ({ eq, root }) => {
   const drawn = [];
   const paint = R.createRowPainter({ ...R.kit(document), themeColor: () => '', term: () => '', restricted: () => false, sig: () => '',
     setLogo: (img, s) => { img.setAttribute('src', `logo:${s}`); drawn.push(['logo', s]); },
-    rowLogo: (img, s, dot) => { if (s !== 'tower') return false; img.setAttribute('src', `tab:${STATE[dot]}`); drawn.push(['tab', dot]); return true; } });
-  const fill = (s, dot) => {
+    rowLogo: (img, s, dot, open) => { if (s !== 'tower') return false; img.setAttribute('src', `tab:${STATE[dot]}${open ? '' : ':closed'}`); drawn.push(['tab', dot]); return true; } });
+  const fill = (s, dot, open = true) => {
     const r = paint.makeRow();
-    paint.fillRow(r, { key: `${s}${dot}`, s, id: 'a', title: 'A', time: '1m', dot, badges: [] }, 'ungrouped');
+    paint.fillRow(r, { key: `${s}${dot}${open}`, s, id: 'a', title: 'A', time: '1m', dot, open, badges: [] }, 'ungrouped');
     const logo = r.children.find((c) => c.className === 'sl-logo');
     const img = logo.children.find((c) => c.className === 'sl-logo-img');
     const dotEl = logo.children.find((c) => /^sl-dot/.test(c.className));
@@ -50,6 +51,7 @@ module.exports = async ({ eq, root }) => {
   eq(['', 'green', 'red', 'greenRing'].map((d) => fill('tower', d)),
     [['tab:stopped', 'sl-dot d-none', 'none'], ['tab:working', 'sl-dot d-none', 'green'], ['tab:waiting', 'sl-dot d-none', 'red'], ['tab:background', 'sl-dot d-none', 'greenRing']],
     'a row of a source with an icon for each state draws the icon of its state and no dot of its own; the row still says its state');
+  eq(['', 'red'].map((d) => fill('tower', d, false)[0]), ['tab:stopped:closed', 'tab:waiting:closed'], 'and is told whether its conversation is started');
   eq(['', 'green', 'red'].map((d) => fill('plain', d)),
     [['logo:plain', 'sl-dot d-none', 'none'], ['logo:plain', 'sl-dot d-green', 'green'], ['logo:plain', 'sl-dot d-red', 'red']],
     'a row of a source with none draws its logo and its dot');
@@ -64,4 +66,9 @@ module.exports = async ({ eq, root }) => {
     sources.rowIconsOf({ rowIcons: Object.assign({}, all, { stopped: { dark: uri('/i/s-d.svg') } }) }).stopped],
   [{ light: '/i/working-l.svg', dark: '/i/working-d.svg' }, null, null, null, { light: '/i/s-d.svg', dark: '/i/s-d.svg' }],
   "a source's row icons are its four states' files, one theme's standing for the other's; with a state missing, or none, there are none");
+  const closed = { light: uri('/i/closed-l.svg'), dark: uri('/i/closed-d.svg') };
+  const given = sources.rowIconsOf({ rowIcons: Object.assign({}, all, { closed }) });
+  eq([given.closed, given.closedWorking, given.closedWaiting], [{ light: '/i/closed-l.svg', dark: '/i/closed-d.svg' },
+    { light: '/i/working-l.svg', dark: '/i/working-d.svg' }, { light: '/i/waiting-l.svg', dark: '/i/waiting-d.svg' }],
+  'an icon of a conversation not started is the one given, or else the started state\'s it stands for');
 };

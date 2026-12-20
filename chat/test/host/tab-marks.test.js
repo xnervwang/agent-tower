@@ -197,19 +197,17 @@ test('a supervisor\'s tab: the crown after the title and before the envelope of 
   }
 });
 
-test("tab icons: the agent's letter in a frame once stopped, on its colour while it runs, on red while it waits, with no dot, written once", () => {
+test("tab icons: the agent's letter, a green dot for a turn or background work, a red one for a wait, filled once started and framed otherwise, written once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-icons-'));
   try {
     const files = tabIcons(ROOT, dir);
-    assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background']);
+    assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
     const read = (f) => fs.readFileSync(f, 'utf8');
-    for (const s of Object.keys(files)) assert.doesNotMatch(read(files[s].dark) + read(files[s].light), /<circle/, `${s}: no dot`);
-    /* OpenCode's O: in a frame once stopped, white on a square while background work runs, white on charts.red, each
-       theme's own, while it waits. */
-    assert.match(read(files.stopped.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
-    assert.match(read(files.background.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
-    assert.match(read(files.waiting.light), /fill="#E51400"/);
-    assert.match(read(files.waiting.dark), /fill="#F14C4C"/);
+    const dot = (f) => ((/<circle [^>]*fill="(#[^"]+)" stroke="#000000"/.exec(read(f))) || [])[1] || '';
+    /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
+    assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444']);
+    assert.match(read(files.stopped.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
+    assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);
     for (const f of [files.stopped.light, files.working.dark]) assert.match(path.basename(f), /^tab-(stopped|working)-(light|dark)-[0-9a-f]{10}\.svg$/);
     const before = fs.statSync(files.working.dark).mtimeMs;
