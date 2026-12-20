@@ -6,8 +6,8 @@
 /*
  * The panel's blue for what waits for an answer (--cc-status-pending) and the mark drawn in it (--cc-waiting-mark) are
  * declared once, in claude-look.css's tokens, on the body of every page but a Codex one; the sheets that draw a dot in
- * it only use it: chat.css for a Claude Code page's row that waits (its call or its question), claude-folded-dot.css for
- * a folded card on a Claude Code or OpenCode page.
+ * it only use it: claude-chat.css for a Claude Code page's row that waits (its call or its question),
+ * claude-folded-dot.css for a folded card on a Claude Code or OpenCode page.
  *
  * The checks walk the cascade of the page's own style sheets, in the order the page loads them (src/ui/page-files.js),
  * for the body of each kind of page in each kind of theme, and read which declaration of each token wins there and
@@ -190,8 +190,8 @@ test('each rule that draws in the mark reaches only pages that have it', () => {
 });
 
 test("the rows' dot and the folded card's dot are a Claude Code and an OpenCode page's", () => {
-  assert.deepEqual(reach('chat.css'), ['Claude Code', 'OpenCode']);
-  assert.deepEqual(USES.filter((u) => u.file === 'chat.css').map((u) => u.sel).sort(), [
+  assert.deepEqual(reach('claude-chat.css'), ['Claude Code', 'OpenCode']);
+  assert.deepEqual(USES.filter((u) => u.file === 'claude-chat.css').map((u) => u.sel).sort(), [
     'body[data-look="panel"] .tl.state-running.waiting::before',
     'body[data-look="panel"] .tool.asking::before',
   ]);
@@ -200,8 +200,8 @@ test("the rows' dot and the folded card's dot are a Claude Code and an OpenCode 
     'body[data-look="panel"] .permission.folded:not(.settled) > .perm-title::before',
     'body[data-look="panel"] .question.cc-ask.cc-tabs.q-folded > .q-card-head::before',
   ]);
-  /* claude-look.css, which has the tokens, comes before the folded card's sheet; chat.css's rule takes the body's
+  /* claude-look.css, which has the tokens, comes before the folded card's sheet; claude-chat.css's rule takes the body's
      value whatever the order, as a custom property is read where it is used. */
   const at = (f) => SHEETS.findIndex((s) => s.file === f);
-  assert.ok(at('claude-look.css') >= 0 && at('chat.css') >= 0 && at('claude-folded-dot.css') > at('claude-look.css'));
+  assert.ok(at('claude-look.css') >= 0 && at('claude-chat.css') >= 0 && at('claude-folded-dot.css') > at('claude-look.css'));
 });
