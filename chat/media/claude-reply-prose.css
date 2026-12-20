@@ -111,8 +111,10 @@ body:not([data-agent="Codex"]) .md :is(ul, ol) {
    the row instead, as the panel's reply has it in room of its own: the number of a list's hundredth or thousandth
    item, wider than the list's 1.8em, and the fill of code in a line under a space it wraps after, which hangs past the
    line's end. The rows: a reply, a thought, a compaction's summary and an Agent call's row with its subagent's words
-   under it (claude-agent-steps.js). */
-body:not([data-agent="Codex"]) #log > :is(.msg.reply.tl, .reasoning.tl, .compaction, .tool.tl:has(> .agent-steps)) {
+   under it (claude-agent-steps.js). A block of a long conversation's older rows (chat.js P.logBlocks) clips them to
+   its own box instead, their own clipping off, so it has the same room. */
+body:not([data-agent="Codex"]) #log > :is(.msg.reply.tl, .reasoning.tl, .compaction, .tool.tl:has(> .agent-steps)),
+body:not([data-agent="Codex"]) #log > .log-block {
   overflow-clip-margin: var(--page-side, 16px);
 }
 body:not([data-agent="Codex"]) .md li:not(:first-child) {

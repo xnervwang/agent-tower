@@ -99,11 +99,13 @@ function page() {
     nodes: new Map(), ordered: [], userEntries: [], turnLast: new Map(), toRender: new Set(), plainOpen: new Set(), resetting: false,
     entriesDrawn: 0, staged: node('div'), cardRows: new WeakMap(), statusEl: node('div', 'status'), queuedEl: node('div', 'queued'),
     el: (tag, cls, text) => node(tag, cls, text), icon: (n) => node('span', `codicon codicon-${n}`),
-    api: { postMessage() {} }, console: { error: (e) => errors.push(e) }, keepQueuedLast() {}, markLines() {},
+    api: { postMessage() {} }, console: { error: (e) => errors.push(e) }, keepQueuedLast() {}, packSoon() {}, markLines() {},
     hostNow: () => 0, partsOff: () => [], put: (n, t) => { if (n.textContent !== t) n.textContent = t; },
     stampIn: (target, item) => { target.textContent = `at ${item.at}`; }, stamp: (ms) => `${ms}`,
     replyActions: (e) => acts.push(e.item.id), paintRun() {}, pace: { schedule: (e) => rendered.push(e.item.id) },
-    scheduleRender: (e) => rendered.push(e.item.id), CT: null, RO: null, CM: null, C: { subagentShare: () => '' },
+    scheduleRender: (e) => rendered.push(e.item.id),
+    /* The page's textGrew with no turn being written (head idle): the row takes all its text and is drawn. */
+    textGrew: (e) => { e.text = e.full; rendered.push(e.item.id); }, CT: null, RO: null, CM: null, C: { subagentShare: () => '' },
     markSubOut() {}, markFocusOut() {}, view: { focus: false }, scheduleSide() {}, schedulePin() {}, refillChildCalls() {},
   };
   const names = Object.keys(env);

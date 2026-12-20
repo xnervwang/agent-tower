@@ -406,13 +406,24 @@ const LOG_CHILDREN = new Set([
   '.msg.reply:not(.remark) + #status[data-compacting]',
   '[data-log-end]:not(#status)', '.msg.reply[data-log-end]:not(.remark)',
 ]);
+/* A rule that gives a row room beside it to show what stands out of its box only (overflow-clip-margin), which matters
+   while the row clips what it holds: a row of the log does (content-visibility), a row in a block does not, as the
+   block clips its rows instead; the same rule gives the block that room. */
+const CLIPS_ONLY = (body) => body.split(';').map((d) => d.trim()).filter(Boolean).every((d) => /^overflow-clip-margin\s*:/.test(d));
 test('every rule that styles a row as the log\'s own child names one that stays out of blocks', () => {
   const found = [];
   for (const { file, css } of SHEETS) {
-    for (const { selector } of selectors(css)) {
+    const rules = selectors(css);
+    for (const { selector, body } of rules) {
       const m = /#log\s*>\s*(.+)$/.exec(selector);
       if (!m) continue;
-      found.push([file, m[1].trim()]);
+      const rest = m[1].trim();
+      if (!FIXED(rest) && !LOG_CHILDREN.has(rest) && CLIPS_ONLY(body)) {
+        const prefix = selector.slice(0, m.index);
+        assert.ok(rules.some((r) => r.body === body && r.selector === `${prefix}#log > .log-block`), `${file}: #log > ${rest} gives its room to a block too`);
+        continue;
+      }
+      found.push([file, rest]);
     }
   }
   assert.ok(found.length > 20);
