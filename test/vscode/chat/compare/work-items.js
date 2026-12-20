@@ -224,7 +224,7 @@ function cases({ cwd, now }) {
   const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
   /* With `more.allow`, each command Codex asks about is allowed once on both pages (live()'s `allowing` step), so that
      a case about a running command also runs on Windows, where Codex asks before every command until its sandbox is set
-     up. */
+     up, and on Linux, where it asks to run the command outside the sandbox (outside()). */
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
   }, { ready: 'Get ready.', live: [{ respond }, ...(more.allow ? [{ allowing: true }] : []), { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
@@ -269,15 +269,20 @@ function cases({ cwd, now }) {
      Off Windows Codex runs it in a terminal of its own (unified exec), which the page counts while the turn runs; on Windows
      it reports the command with no process of its own (source "agent", no processId), so it holds no terminal there. */
   const WIN = process.platform === 'win32';
+  /* On Linux Codex's sandbox is bubblewrap, which needs user namespaces that a container may not give (bwrap: No
+     permissions to create a new namespace): there a command run in it fails at once, with none of its output, on both
+     pages. A case about a command that runs has the command ask to run outside the sandbox there, as the model does for
+     a command the sandbox would stop, and the page allows it once. */
+  const outside = (justification) => (process.platform === 'linux' ? { sandbox_permissions: 'require_escalated', justification } : {});
   const slowTests = WIN ? '1..60 | ForEach-Object { "slow test $_ passed"; Start-Sleep -Milliseconds 500 }'
     : 'for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done';
   liveCase('live-command-running', 27, 'Run the slow tests.',
-    [{ items: [exec(slowTests, { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
+    [{ items: [exec(slowTests, { yield_time_ms: 40000, ...outside('Run the slow tests') })] }, reply('The slow tests passed.')],
     { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, ...afterEnd('The slow tests passed.'),
       ...checked(WIN ? tower('a running command shows its output as it comes', ['slow test 6 passed'])
         : tower('a running command shows its output as it comes, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
-    [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
+    [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800, ...outside('Start the dev server') })] }, reply('The dev server is running in the background.')],
     /* On Agent Tower's page the check waits until what it reads is there: the reply's words can show before the turn's
        end marks the command as left running and the terminal pill counts it (as on Windows, where the command holds
        no terminal while the turn runs). */
