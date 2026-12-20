@@ -160,7 +160,9 @@
  * line each step with a failed check runs once more alone, with the steps it needs, in a window of its own, up to
  * --reruns <n> of them (10; 0 runs none), its results in <out>/rerun (lib/reruns.js); the steps are then listed as
  * passed alone, failing alone or not run alone, also in <out>/reruns.json. A failed check keeps a screenshot and each
- * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. Exits non-zero
+ * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. --no-shots (or
+ * AGENT_TOWER_CHAT_UI_SHOTS=off) leaves out the steps' pictures in <out>/shots, for a run whose pictures are not looked
+ * at; the failures' are kept. Exits non-zero
  * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
@@ -216,6 +218,11 @@ const SHARD_TIMES = flag('--shard-times', process.env.AGENT_TOWER_CHAT_UI_SHARD_
 const PLAN = has('--plan');
 const WITHIN = flag('--within');
 const RERUNS = flag('--reruns', '10');
+/* --no-shots, or AGENT_TOWER_CHAT_UI_SHOTS=off: a run whose pictures nobody looks at, such as a full run that keeps
+   only its failures. shot() still waits its `settle`, clears VS Code's notice and puts a scrolled frame back, as the
+   checks after it may count on that, but takes no picture and writes no look.json. A failed check keeps its own
+   picture in <out>/failures either way. */
+const NO_SHOTS = has('--no-shots') || /^(off|0|false|no)$/i.test(process.env.AGENT_TOWER_CHAT_UI_SHOTS || '');
 /* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
    AGENT_TOWER_TEST_CORPUS. */
 const corpusHome = require('../lib/corpus');
@@ -851,6 +858,7 @@ async function main() {
       console.log(`  note  ${name}: ${said}`);
       notes.push(said);
     }
+    if (NO_SHOTS) return;
     const full = path.join(shots, `${name}-full.png`);
     await pg.screenshot({ path: full });
     let image = full;
