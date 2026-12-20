@@ -58,13 +58,13 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
-  /* A supervisor's gold letter icon, as its chat tab has it while no dot is on it (chat/src/host/logo.js). */
+  /* A supervisor's gold-framed letter icon, as its chat tab has it while no dot is on it (chat/src/host/logo.js). */
   const logo = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
   const gold = (engine) => logo.tabDrawings(path.join(root, 'chat'), engine).stewardStopped.dark;
   const STEWARD = (engine) => `<span class="steward" role="img" aria-label="supervisor">${gold(engine)}</span>`;
   eq([h0.includes(`Managed by </span><b><span class="t">Lead desk</span>${STEWARD('codex')}</b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. They still count toward the list&#39;s limit of 100.">1 not open</span></span>`),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
-  'the heading names the supervisor with its gold letter icon and counts the list, how many are not open with why that still counts; a line unticks them');
+  'the heading names the supervisor with its gold-framed letter icon and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([gold('codex') === logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardStopped.light, /stroke="#FFC83D"/.test(gold('codex')), /<circle/.test(gold('codex'))], [true, true, false],
     "the icon is the one of a started conversation with no dot, the same in both themes, in gold");
   const CLAUDE_LEAD = 'c1a0de00-0000-4000-8000-000000000009';

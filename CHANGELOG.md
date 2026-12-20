@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+### Changes
+
+- Letter icons are larger: the square fills the whole icon and the letter is about half as tall again, with the status dot moved into the corner. A supervisor's letter is now white, or the agent's colour while the conversation has not started, outlined in gold instead of gold edged in black, and keeps its gold frame.
+
 ## 1.6.0 - 2026-12-19
 
 ### Fixes

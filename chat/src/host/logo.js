@@ -16,13 +16,15 @@
  * conversation is started, open in a tab or run in the background: the square filled with the agent's colour and the
  * letter white; or not: a rounded frame with the letter in that colour. A chat tab is open, so its icon is always the
  * filled one; the rows of conversations not started, the New bar and the icons of restored tabs not shown yet draw the
- * frame. A dot at the top right says what it does, the same dots for every agent (DOTS): green while a turn or only its
- * background work runs, red while it waits for the user, none otherwise. The square and the letter are the same with a
- * dot or without: the dot is laid over them, nothing cut away round it, in the rounded top right corner of the square,
- * whose edges go on past it on both sides, in a thin black ring of its own that parts it from the square in either
- * theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the icon: the window puts an envelope after the tab's title (../src/title-marks.js).
- * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter gold
- * in a black edge and a gold frame round the square, which its tab, its rows and the Supervisor panel draw. File names
+ * frame. The square fills the whole icon and the letter is drawn large on it (TAB_SQUARE, TAB_LETTER). A dot at the top
+ * right says what it does, the same dots for every agent (DOTS): green while a turn or only its background work runs,
+ * red while it waits for the user, none otherwise. The square and the letter are the same with a dot or without: the
+ * dot is laid over them, nothing cut away round it, in the top right corner of the square, its ring reaching the icon's
+ * top and right edges, whose edges go on past it on both sides, in a thin black ring of its own that parts it from the
+ * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
+ * icon: the window puts an envelope after the tab's title (../src/title-marks.js).
+ * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter outlined
+ * in gold and a gold frame round the square, which its tab, its rows and the Supervisor panel draw. File names
  * carry a hash of the drawing: VS Code keeps an image it has loaded
  * for as long as its URL stays the same, so a new drawing, such as one from a changed icon.svg, is a new file.
  */
@@ -68,29 +70,40 @@ const TAB_BLOCKS = Object.freeze({
   codex: Object.freeze({ block: 'left', letter: 'X' }),
   opencode: Object.freeze({ block: 'right', letter: 'O' }),
 });
-/* The letters, as path data in the 24-unit box, stroked TAB_LETTER.width wide, 2.3px at 16px: an extra bold capital
-   about 12.5 units tall and 11 wide, 8px by 7px at 16px, in the middle of the square. */
+/* The letters, as path data in the 24-unit box, each about 12.5 units tall and 11 wide round (12, 12.5): an icon draws
+   them TAB_LETTER.scale times that size round TAB_LETTER's centre (letterTransform), about 18 units tall, 12px at 16px,
+   so that a letter added here is drawn as large as the others. */
 const LETTERS = Object.freeze({
   C: 'M14.8 9 A4 4.5 0 1 0 14.8 16',
   X: 'M8.3 8 L15.7 17 M15.7 8 L8.3 17',
   O: 'M12 8 A3.9 4.5 0 1 0 12 17 A3.9 4.5 0 1 0 12 8 Z',
 });
-/* The rounded square of a tab icon, and the white of a filled square's letter and the letter's stroke width, in the
-   24-unit box. A frame is drawn inside the same square, its line TAB_FRAME.width wide, 1.5px at 16px; Codex's green is
-   pale on a light tab bar, so there its frame is TAB_FRAME.light.codex wide, 2px at 16px. */
-const TAB_SQUARE = Object.freeze({ x: 1, y: 1, size: 22, r: 5 });
-const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 3.4 });
+/* The rounded square of a tab icon, the whole 24-unit box with corners 4 round, and a filled square's letter: white,
+   drawn `scale` times the size of its LETTERS path round (`cx`, `cy`), its stroke `width` wide as drawn, 2.8px at 16px
+   (the path's own stroke is `width` / `scale`, letterTransform). A frame is drawn inside the same square, its line
+   TAB_FRAME.width wide, 1.5px at 16px; Codex's green is pale on a light tab bar, so there its frame is
+   TAB_FRAME.light.codex wide, 2px at 16px. */
+const TAB_SQUARE = Object.freeze({ x: 0, y: 0, size: 24, r: 4 });
+const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 4.2, scale: 1.45, cx: 12, cy: 12.5 });
 const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
 /* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
-   wide, in the 24-unit box: its colour 4.5px across at 16px in a ring 0.7px wide, reaching 4.4 from its centre, which
-   keeps it within the square's rounded corner (5 round (18, 6)) but for a tenth of a unit. */
-const TAB_DOT = Object.freeze({ cx: 18.5, cy: 5.5, r: 3.9, edge: 1, edgeColour: '#000000' });
-/* A supervisor's colours, in the 24-unit box. Its letter is stroked TAB_LETTER.width wide in `gold` over the same path
-   `edge` wide in `edgeColour`, so that a black edge 0.75 wide, half a pixel at 16px, shows on each side of the gold
-   and parts it from the square's colour or the theme's. Its frame (`ring`) is a line 1.8 wide, 1.2px at 16px, along
-   the box's edge, drawn over the square's outer 0.8 units: the square left inside it is 20.4 units, 13.6px at 16px, and
-   the letter keeps its size. The dot lies over the frame's corner as it does over the square's. */
-const TAB_STEWARD = Object.freeze({ gold: '#FFC83D', edge: 4.9, edgeColour: '#000000', ring: Object.freeze({ x: 0.9, size: 22.2, r: 5.4, width: 1.8 }) });
+   wide, in the 24-unit box: its colour 4.5px across at 16px in a ring 0.7px wide, reaching 4.4 from its centre, to the
+   box's top and right edges and no further. */
+const TAB_DOT = Object.freeze({ cx: 19.6, cy: 4.4, r: 3.9, edge: 1, edgeColour: '#000000' });
+/* A supervisor's colours, in the 24-unit box. Its letter, white on the filled square and the agent's colour in a frame
+   as anyone's, is drawn over the same letter in `gold` `edge` wider on each side, 0.8px at 16px, so that a gold outline
+   shows round it. Its frame (`ring`) is a line 1.8 wide, 1.2px at 16px, along the box's edge, its corners round the
+   square's own centres, drawn over the square's outer 1.8 units; the letter keeps its size. The dot lies over the
+   frame's corner as it does over the square's. */
+const TAB_STEWARD = Object.freeze({ gold: '#FFC83D', edge: 1.2, ring: Object.freeze({ x: 0.9, size: 22.2, r: 3.1, width: 1.8 }) });
+
+/* The transform that draws a LETTERS path TAB_LETTER.scale times its size round TAB_LETTER's centre, and the stroke
+   width that a path drawn so must have to be `width` wide as drawn. */
+const letterTransform = () => {
+  const { scale, cx, cy } = TAB_LETTER;
+  return `translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`;
+};
+const letterStroke = (width) => Number((width / TAB_LETTER.scale).toFixed(3));
 
 /* Agent Tower's icon, for the chat pages' folder `extensionPath`, which is chat/ in the package. */
 const towerIconFile = (extensionPath) => path.join(extensionPath, '..', 'images', 'icon.svg');
@@ -152,18 +165,20 @@ function towerBlocks(extensionPath) {
 }
 
 /* A letter icon in `fill`, a frame's line `frame` wide: with `solid`, the filled square with `letter` (LETTERS) on it in
-   white, and otherwise a frame with the letter in `fill`; with a `dot` colour, the dot in its black ring on the
-   square's top right corner, over the square and the letter. A `steward`'s has the gold frame round the square and the
-   letter gold in its black edge (TAB_STEWARD). */
+   white, and otherwise a frame with the letter in `fill`, the letter drawn large (TAB_LETTER); with a `dot` colour, the
+   dot in its black ring on the square's top right corner, over the square and the letter. A `steward`'s has the gold
+   frame round the square and the letter outlined in gold (TAB_STEWARD). */
 function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', steward = false) {
   const { x, y, size, r: corner } = TAB_SQUARE;
   const square = solid ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${corner}" fill="${fill}"/>`
     : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
-  const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${letterStroke(width)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const { gold, ring } = TAB_STEWARD;
-  const figure = !steward ? square + stroke(solid ? TAB_LETTER.colour : fill, TAB_LETTER.width)
+  const own = stroke(solid ? TAB_LETTER.colour : fill, TAB_LETTER.width);
+  const drawn = (strokes) => `<g transform="${letterTransform()}">${strokes}</g>`;
+  const figure = !steward ? square + drawn(own)
     : square + `<rect x="${ring.x}" y="${ring.x}" width="${ring.size}" height="${ring.size}" rx="${ring.r}" fill="none" stroke="${gold}" stroke-width="${ring.width}"/>`
-      + stroke(TAB_STEWARD.edgeColour, TAB_STEWARD.edge) + stroke(gold, TAB_LETTER.width);
+      + drawn(stroke(gold, TAB_LETTER.width + 2 * TAB_STEWARD.edge) + own);
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
   if (!dot) return `${open}${figure}</svg>`;
   const { cx, cy, r, edge, edgeColour } = TAB_DOT;
@@ -243,4 +258,4 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
 }
 
 module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES,
-  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD };
+  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, letterTransform };
