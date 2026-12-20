@@ -166,3 +166,91 @@ test('stopLoading drops the mark that another copy kept it off, so that the copy
   assert.equal(await cw.follow({ unload: false, claude: claude.file, config }), 'left');
   assert.equal(cw.enabledIn(config, cw.REF), false);
 });
+
+/* The token mode's choice a window carries into follow(): when it took up the mode it has, and where; made up for the
+   checks. */
+const choiceOf = (writer, mode, at, how = 'changed') => ({ writer, mode, at, how, window: `window ${writer}`, app: 'Visual Studio Code' });
+const BUILD = Object.freeze({ version: '1.27.0', installed: 0, build: 'cccccccccccc', plugin: '3333333333333333' });
+/* Claude Code with the plugin registered and loaded, and the stand-in program; `turn(who)` follows the token mode as
+   window `who` ({ unload, choice }) does on each pass. */
+function room() {
+  const config = tmp(), bin = tmp(), home = tmp();
+  write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
+  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { [cw.REF]: true } }));
+  const claude = fakeClaude(bin, config);
+  const turn = (who) => cw.follow({ unload: who.unload, choice: who.choice, claude: claude.file, config, home, build: BUILD });
+  const settings = () => read(path.join(config, 'settings.json'));
+  return { config, home, claude, turn, settings };
+}
+
+test('two windows whose token modes differ, the later choice first: only its window ever changes settings.json, however often they take turns', async () => {
+  const r = room();
+  /* A window that kept the mode it started with while the user chose another one in a window opened later. */
+  const stale = { unload: true, choice: choiceOf('stale', 'interface', 1000, 'started') };
+  const later = { unload: false, choice: choiceOf('later', 'essential', 2000) };
+  const before = r.settings();
+  const steps = [];
+  for (let i = 0; i < 20; i++) steps.push(await r.turn(i % 2 ? stale : later));
+  assert.deepEqual(r.claude.calls(), [], 'neither runs claude plugin disable or enable');
+  assert.equal(r.settings(), before, 'settings.json is not written');
+  assert.deepEqual(steps.slice(0, 4), ['left', 'deferred', 'left', 'deferred']);
+  assert.equal(fs.existsSync(path.join(cw.planDir(r.config), cw.UNLOADED_MARKER)), false, 'the window that defers leaves no mark either');
+  const rec = cw.loadingChoice({ home: r.home, config: r.config });
+  assert.deepEqual([rec.unload, rec.mode, rec.at, rec.how, rec.writer, rec.window, rec.app, rec.pid, rec.build],
+    [false, 'essential', 2000, 'changed', 'later', 'window later', 'Visual Studio Code', process.pid, { version: '1.27.0', installed: 0, build: 'cccccccccccc' }]);
+  assert.equal(typeof rec.machine, 'string');
+});
+
+test('two windows whose token modes differ, the earlier choice first: it follows its mode once, then the later one has the last word for good', async () => {
+  const r = room();
+  const stale = { unload: true, choice: choiceOf('stale', 'interface', 1000, 'started') };
+  const later = { unload: false, choice: choiceOf('later', 'essential', 2000) };
+  const steps = [];
+  for (let i = 0; i < 20; i++) steps.push(await r.turn(i % 2 ? later : stale));
+  assert.deepEqual(r.claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`], 'settings.json changed twice, then never again');
+  assert.deepEqual(steps.slice(0, 4), ['unloaded', 'loaded', 'deferred', 'left']);
+  assert.equal(cw.enabledIn(r.config, cw.REF), true);
+  /* The user then picks Interface features in the window that had deferred: its choice is the latest now. */
+  stale.choice = choiceOf('stale', 'interface', 3000);
+  assert.equal(await r.turn(stale), 'unloaded');
+  assert.equal(await r.turn(later), 'deferred');
+  assert.deepEqual(r.claude.calls().slice(2), [`plugin disable ${cw.REF}`]);
+});
+
+test('a window\'s own later choice always replaces its earlier one, even within the same millisecond', async () => {
+  const r = room();
+  assert.equal(await r.turn({ unload: true, choice: choiceOf('one', 'interface', 5000) }), 'unloaded');
+  assert.equal(await r.turn({ unload: false, choice: choiceOf('one', 'all', 5000) }), 'loaded');
+  assert.equal(cw.loadingChoice({ home: r.home, config: r.config }).mode, 'all');
+});
+
+test('a window whose choice matches the record follows it whenever it made it, and the record keeps the latest time', async () => {
+  const r = room();
+  await r.turn({ unload: true, choice: choiceOf('one', 'interface', 1000, 'started') });
+  assert.equal(await r.turn({ unload: true, choice: choiceOf('two', 'interface', 500, 'started') }), 'unloaded');
+  assert.equal(cw.loadingChoice({ home: r.home, config: r.config }).at, 1000, 'an older choice of the same kind does not move the record back');
+  await r.turn({ unload: true, choice: choiceOf('three', 'interface', 4000, 'started') });
+  assert.equal(cw.loadingChoice({ home: r.home, config: r.config }).at, 4000, 'a later one moves it on');
+  assert.equal(await r.turn({ unload: false, choice: choiceOf('one', 'essential', 3000) }), 'deferred', 'so a choice made before it, of another kind, does not win');
+});
+
+test('a record of whether Claude Code loads the plugin in a newer format is only read: follow changes nothing and leaves the record as it is', async () => {
+  const r = room();
+  const file = cw.loadingFile(r.home);
+  write(file, JSON.stringify({ v: 2, written: 'by a later build' }));
+  const before = read(file);
+  assert.equal(await r.turn({ unload: true, choice: choiceOf('one', 'interface', 9000) }), 'deferred');
+  assert.deepEqual([r.claude.calls(), read(file), cw.loadingChoice({ home: r.home, config: r.config })], [[], before, null]);
+  assert.equal(cw.loadingRecord({ home: r.home }).newer, true);
+});
+
+test('the record keeps one choice for each Claude Code folder', async () => {
+  const r = room(), other = room();
+  await cw.follow({ unload: false, choice: choiceOf('one', 'essential', 1000), claude: r.claude.file, config: r.config, home: r.home, build: BUILD });
+  await cw.follow({ unload: true, choice: choiceOf('two', 'interface', 2000), claude: other.claude.file, config: other.config, home: r.home, build: BUILD });
+  assert.deepEqual([cw.loadingChoice({ home: r.home, config: r.config }).mode, cw.loadingChoice({ home: r.home, config: other.config }).mode], ['essential', 'interface']);
+  assert.equal(await cw.follow({ unload: true, choice: choiceOf('three', 'interface', 1500), claude: r.claude.file, config: r.config, home: r.home, build: BUILD }), 'unloaded',
+    'the other folder\'s later choice does not count for this one');
+  assert.equal(await cw.follow({ unload: false, choice: choiceOf('four', 'all', 1200), claude: r.claude.file, config: r.config, home: r.home, build: BUILD }), 'deferred',
+    'while this folder\'s own later choice does');
+});

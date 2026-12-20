@@ -327,3 +327,44 @@ test('outside Custom, a switch only Claude Code conversations have says once tha
   assert.deepEqual(t.control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
   t.plan.dispose();
 });
+
+test('two windows whose token modes differ: the one whose mode was taken up last decides whether Claude Code loads the plugin, and the other leaves settings.json alone', async () => {
+  const home = tmp(), config = tmp(), bin = tmp();
+  const claude = fakeClaude(bin, config);
+  const calls = () => (fs.existsSync(path.join(bin, 'calls')) ? fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n') : []);
+  const toggles = () => calls().filter((c) => / (disable|enable) /.test(` ${c} `));
+  let at = 1000;
+  const windowOf = (mode, logs) => {
+    const { vscode, control } = fake.create();
+    control.state.config['agentTower.tokenMode'] = mode;
+    const plan = createClaudeWorkPlan({ vscode, storage: tmp(), find: PY, claude, env: { ...process.env, CLAUDE_CONFIG_DIR: config }, home, now: () => at,
+      log: (l) => logs.push(l), zone: () => 'America/Los_Angeles' });
+    return { control, plan };
+  };
+  /* A window that keeps Interface features, as one whose editor lost its connection keeps the settings it had... */
+  const staleLogs = [];
+  const stale = windowOf('interface', staleLogs);
+  await stale.plan.start();
+  assert.deepEqual(toggles(), [`plugin disable ${cw.REF}`]);
+  /* ...and one opened later, after the user picked All features. */
+  at = 2000;
+  const fresh = windowOf('all', []);
+  await fresh.plan.start();
+  assert.deepEqual(toggles(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
+  for (let i = 0; i < 5; i++) { await stale.plan.sync(); await fresh.plan.sync(); }
+  assert.deepEqual(toggles().length, 2, 'passes in both windows run claude plugin disable and enable no more');
+  assert.equal(cw.enabledIn(config, cw.REF), true);
+  assert.equal(staleLogs.filter((l) => l.includes('leaves Claude Code\'s settings as they are')).length, 1, `said once: ${staleLogs.join('\n')}`);
+  /* The user then picks Interface features in the window that kept it: its choice is the latest now. */
+  at = 3000;
+  stale.control.setConfig('agentTower.tokenMode', 'essential');
+  at = 4000;
+  stale.control.setConfig('agentTower.tokenMode', 'interface');
+  assert.ok(await until(() => toggles().length === 3), toggles().join('\n'));
+  for (let i = 0; i < 5; i++) { await fresh.plan.sync(); await stale.plan.sync(); }
+  assert.deepEqual(toggles().slice(2), [`plugin disable ${cw.REF}`], 'the other window does not load it again');
+  assert.equal(cw.enabledIn(config, cw.REF), false);
+  assert.deepEqual([cw.loadingChoice({ home, config }).mode, cw.loadingChoice({ home, config }).at, cw.loadingChoice({ home, config }).how], ['interface', 4000, 'changed']);
+  stale.plan.dispose();
+  fresh.plan.dispose();
+});
