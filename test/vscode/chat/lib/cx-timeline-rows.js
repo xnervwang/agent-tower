@@ -55,10 +55,11 @@
  *                    files; an answered question's time with no seconds after the message beside its two times; and a
  *                    conversation opened again from its id whose page is not seen before its rows are drawn
  *   cx-tl-focus      Focus view on a turn of some twenty-five steps (thoughts, reads, searches, commands, file changes
- *                    and a web search) with a reply in its middle: the steps between the two replies are one folded
- *                    line in Codex's words ("Edited 2 files, read 2 files, ran 3 commands, searched the web"), as
- *                    Codex's panel has one row there; a click shows each of its steps; the turn's time line shows once,
- *                    over its last reply, folded and opened alike, the reply's Copy and Bookmark under its words
+ *                    and a web search) with a reply and narrations among them: the steps between two of Codex's
+ *                    messages are one folded line in Codex's words ("Edited 2 files, ran a command"), as Codex's panel
+ *                    has one row there, the narrations staying in view and a thought with no step by it not shown; a
+ *                    click shows each of its steps; the turn's time line shows once, over its last reply, folded and
+ *                    opened alike, the reply's Copy and Bookmark under its words
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
@@ -2199,17 +2200,23 @@ function focusTurn(t0) {
     ...patch('fo-p1', 'src/import/csv.js'), ...run('fo-c3', 'npm test -- refunds'),
     think('**Fixing the second file**'),
     ...patch('fo-p2', 'src/refunds.js'), ...patch('fo-p1b', 'src/import/csv.js'),
+    { type: 'text', delta: FOCUS_NOTE, phase: 'commentary', at: at() },
     think('**Looking up the format**'), ...call('fo-w1', 'websearch', { query: 'RFC 4180 negative numbers' }),
     ...read('fo-r4', 'docs/format.md'), ...run('fo-c4', 'npm test'),
     think('**Running everything**'), ...run('fo-c5', 'npm run lint'), ...read('fo-r5', 'CHANGELOG.md'),
+    { type: 'text', delta: 'Checking the result once more.', phase: 'commentary', at: at() },
+    think('**Reviewing the diff**'),
     { type: 'text', delta: FOCUS_LAST, phase: 'final_answer', at: at() },
     { type: 'turnEnd', turnId: 'fo1', reason: 'endTurn', at: at() },
   ];
 }
 const FOCUS_MID = 'The CSV importer drops the sign of a refund. I will fix it there.';
 const FOCUS_LAST = 'The refunds keep their sign now, and the tests and the linter pass.';
-/* What Codex's panel writes on its row of the steps between the two replies, and of those before the first. */
-const FOCUS_WORDS = ['Read 3 files, searched files 2 times, ran 2 commands', 'Edited 2 files, read 2 files, ran 3 commands, searched the web'];
+/* A narration between the steps after the reply, which Codex's panel keeps as a row of its own. */
+const FOCUS_NOTE = 'Both files are fixed; now the format notes.';
+/* What Codex's panel writes on its rows of the steps: those before the reply, then those either side of the narration
+   after it. The thought after the last narration has no step by it, and no row. */
+const FOCUS_WORDS = ['Read 3 files, searched files 2 times, ran 2 commands', 'Edited 2 files, ran a command', 'Read 2 files, ran 2 commands, searched the web'];
 
 /* In the page: Focus view's lines with their words and whether open; the replies, and for each its time line, words and
    buttons; the step rows shown between the two replies; and every time line shown in the turn (a row's own line, a
@@ -2256,8 +2263,10 @@ async function focus(t) {
   const folded = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.on && r.lines.length >= 2 && r.steps === 0 ? r : null; }, 10000)
     || await chat.evaluate(readFocusFold, FOCUS_MID);
   const between = folded.lines.filter((l) => l.at > folded.midAt);
-  check(folded.on && between.length === 1 && folded.lines.length === 2,
-    'in Focus view the steps between the two replies are one line, and those before the first reply one, as Codex\'s panel has one row each', folded.lines);
+  check(folded.on && between.length === 2 && folded.lines.length === 3,
+    'in Focus view the steps between two of Codex\'s messages are one line: one before the reply, and one either side of the narration after it, as Codex\'s panel has one row each', folded.lines);
+  check(folded.replies.some((r) => r.words.startsWith(FOCUS_NOTE.slice(0, 30))) && folded.replies.some((r) => r.words.startsWith('Checking the result')),
+    'the narrations stay in view, as Codex\'s panel keeps each of its messages', folded.replies.map((r) => r.words));
   check(folded.lines.map((l) => l.words).join(' | ') === FOCUS_WORDS.join(' | ') && folded.lines.every((l) => !l.open && !l.rest),
     `the lines say what was done in Codex's words, folded, with no count of calls after them: "${FOCUS_WORDS.join('" and "')}"`, folded.lines);
   const last = folded.replies[folded.replies.length - 1];
@@ -2266,7 +2275,7 @@ async function focus(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-focus-folded', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
-    expect: `A Codex conversation in Focus view: the message "Fix the refund importer.", one line "${FOCUS_WORDS[0]}" with a chevron, the reply "${FOCUS_MID}", one line "${FOCUS_WORDS[1]}" with a chevron, then the last reply "${FOCUS_LAST}" with one small grey time line right over its words and the copy and bookmark icons under them. No thinking row, no command row and no other grey time line shows.` });
+    expect: `A Codex conversation in Focus view: the message "Fix the refund importer.", the line "I will look at the importers first.", one line "${FOCUS_WORDS[0]}" with a chevron, the reply "${FOCUS_MID}", one line "${FOCUS_WORDS[1]}" with a chevron, the line "${FOCUS_NOTE}", one line "${FOCUS_WORDS[2]}" with a chevron, the line "Checking the result once more.", then the last reply "${FOCUS_LAST}" with one small grey time line right over its words and the copy and bookmark icons under them. No thinking row, no command row and no other grey time line shows.` });
   /* A click on the line between the replies shows its steps; the time line still shows once. */
   await chat.evaluate((mid) => {
     const kids = [...document.getElementById('log').children];
@@ -2274,13 +2283,13 @@ async function focus(t) {
     const line = kids.slice(at + 1).find((n) => n.matches('.focus-line'));
     if (line) line.click();
   }, FOCUS_MID);
-  const open = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.steps >= 9 ? r : null; }, 8000) || await chat.evaluate(readFocusFold, FOCUS_MID);
-  check(open.steps >= 9 && open.lines.some((l) => l.at > open.midAt && l.open), 'a click on that line shows each of its steps under it', { steps: open.steps, lines: open.lines });
+  const open = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.steps >= 6 ? r : null; }, 8000) || await chat.evaluate(readFocusFold, FOCUS_MID);
+  check(open.steps === 6 && open.lines.some((l) => l.at > open.midAt && l.open), 'a click on that line shows each of its steps under it: four calls and the two thoughts among them', { steps: open.steps, lines: open.lines });
   check(open.times.length === 1 && open.times[0].reply === FOCUS_LAST.slice(0, 40), 'opened, the steps show no time line of their own: the turn\'s still shows once, over its last reply', open.times);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-focus-open', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
-    expect: `The same Codex conversation in Focus view with the line under the reply "${FOCUS_MID}" opened: under it its steps, thinking rows, command rows such as "npm test", file change rows for src/import/csv.js and src/refunds.js, a web search, then a Collapse row. None of these rows has a grey time line with a time, ctx or a model; the only one is over the last reply "${FOCUS_LAST}".` });
+    expect: `The same Codex conversation in Focus view with the line under the reply "${FOCUS_MID}" opened: under it its steps, two thinking rows, the command row "npm test -- refunds", file change rows for src/import/csv.js and src/refunds.js, then a Collapse row. None of these rows has a grey time line with a time, ctx or a model; the only one is over the last reply "${FOCUS_LAST}".` });
   await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
 }
 

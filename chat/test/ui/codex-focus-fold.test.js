@@ -88,7 +88,8 @@ test('the steps between two replies are one line, and the thoughts among them fo
   const [first, second] = [...lines.values()];
   assert.equal(second.ids.length, 9, 'the line between the replies holds the nine calls between them');
   assert.ok(second.rows.filter((id) => items.find((it) => it.id === id).kind === 'reasoning').length >= 4, 'and their thoughts');
-  assert.ok(first.rows.includes(items.find((it) => it.phase === 'commentary').id), 'the narration folds with the steps after it');
+  const narration = items.find((it) => it.phase === 'commentary').id;
+  assert.ok(!hidden.has(narration) && !first.rows.includes(narration), 'the narration stays in view, as Codex\'s panel keeps each of its messages');
 });
 
 test("a line's words are Codex's: what was done, in Codex's order, files counted once", () => {
@@ -145,6 +146,22 @@ test("a run of one step is that step's own words, as Codex's panel draws a row l
   assert.equal(CT.focusWords('', [{ id: 'x', name: 'shell', state: 'error', actions: [{ type: 'unknown' }] }]).text, 'Ran a command', 'one that failed keeps the count');
 });
 
+test("a one-step run's command says how long it ran as Codex's panel writes it, and one left in the background that it started there", () => {
+  const input = JSON.stringify({ command: "/bin/bash -lc 'npm test'", commandActions: [{ type: 'unknown', command: 'npm test' }] });
+  const ran = (ms, more = {}) => CT.focusWords('', [{ id: 'c', name: 'shell', state: 'done', input, actions: [{ type: 'unknown' }], display: { durationMs: ms }, ...more }]).text;
+  assert.equal(ran(3400), 'Ran npm test in 3s');
+  assert.equal(ran(75000), 'Ran npm test in 1m 15s');
+  assert.equal(ran(120000), 'Ran npm test in 2m 0s');
+  assert.equal(ran(3 * 3600000 + 5000), 'Ran npm test in 3h 0m 5s');
+  assert.equal(ran(400), 'Ran npm test', 'under a second, no time');
+  assert.equal(ran(null, { at: 1000, doneAt: 9000 }), 'Ran npm test in 8s', 'from its start and end when Codex gives no duration');
+  const bg = { id: 'w', name: 'shell', state: 'running', at: 5, input: JSON.stringify({ command: 'npm run watch' }), actions: [{ type: 'unknown' }] };
+  const w = CT.focusWords('', [bg], { goOn: new Set(['w']) });
+  assert.deepEqual([w.text, w.live, w.goesOn], ['Started background terminal with npm run watch', '', true]);
+  assert.equal(CT.focusWords('', [{ ...bg, input: '{}' }], { goOn: new Set(['w']) }).text, 'Started background terminal');
+  assert.equal(CT.focusWords('', [bg]).text, 'Running command', 'while it runs in the turn, what it does');
+});
+
 /* The log as the page draws it in Focus view, with rows() given the page's own words, and `open` the runs shown. */
 function stand(items, open) {
   const doc = fakeDocument();
@@ -181,14 +198,31 @@ test('the page folds a Codex turn so and words its lines so', () => {
   assert.match(PAGE, /const FOLD_PAGES = new Set\(\[\]\);/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
-test('a thought with no call in its run stays in view', () => {
+test('a thought with no call by it folds away with no line, as Codex\'s panel draws no thought', () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't' },
     { id: 'k', kind: 'reasoning', turn: 't', text: '**Thinking it over**' },
     { id: 'x', kind: 'text', turn: 't', text: 'Done.' },
   ];
   const hidden = hiddenOf(items);
-  assert.ok(!hidden.has('k'));
+  assert.ok(hidden.has('k'));
+  assert.equal(P.focusLines(items, hidden).size, 0);
+});
+
+test("a narration between steps stays in view and parts them, as Codex's panel keeps each of its messages on a row of its own", () => {
+  const items = [
+    { id: 'u', kind: 'user', turn: 't', text: 'Go.' },
+    { id: 'a', kind: 'tool', turn: 't', name: 'shell', state: 'done' },
+    { id: 'k', kind: 'reasoning', turn: 't', text: '**Reading on**' },
+    { id: 'c', kind: 'text', turn: 't', phase: 'commentary', text: 'Now the second file.' },
+    { id: 'b', kind: 'tool', turn: 't', name: 'shell', state: 'done' },
+    { id: 'x', kind: 'text', turn: 't', phase: 'final_answer', text: 'Done.' },
+  ];
+  const hidden = hiddenOf(items);
+  assert.ok(!hidden.has('c') && hidden.has('k'));
+  assert.deepEqual([...P.focusLines(items, hidden).keys()], ['a', 'b'], 'one line before the narration and one after it');
+  const only = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'a', kind: 'tool', turn: 't', name: 'shell', state: 'done' }, { id: 'c', kind: 'text', turn: 't', phase: 'commentary', text: 'All done.' }];
+  assert.ok(!hiddenOf(only).has('c'), 'and the narration a turn ends with');
 });
 
 /* chat.js markLines on its own, on a Codex page whose log holds `rows`. */

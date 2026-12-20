@@ -892,33 +892,36 @@
 
   /*
    * Codex's panel puts the steps of a turn between two of its messages (commands, file changes, web searches, MCP
-   * calls) in one row, folded until clicked, open or not while it runs; its thoughts are no step of their own there, so
-   * they never part a group. Focus view (chat.js focusHidden, focusLines, media/focus-view.js rows()) folds each run of
-   * hidden rows between two rows it keeps into one line: on a Codex page it folds the thoughts with words too, those of
-   * a run that has a call, so that the steps between two replies are one line (focusFold), and that line says what
+   * calls) in one row, folded until clicked, open or not while it runs; each of its messages, a narration between calls
+   * as much as the answer, is a row of its own, which parts the steps; and it draws no thought at all, so a thought never
+   * parts a group. Focus view (chat.js focusHidden, focusLines, media/focus-view.js rows()) folds each run of hidden
+   * rows between two rows it keeps into one line: on a Codex page it keeps the narrations in view and folds every
+   * thought, so that the steps between two of Codex's messages are one line (focusFold), and that line says what
    * Codex's row says (focusWords).
    */
-  /* Adds to `hidden`, the ids Focus view hides (chat.js focusHidden), the thoughts that sit in a run of hidden rows
-     with a call in it, a run being as chat.js focusLines takes one: rows of one turn with no row it keeps between them,
-     a row the page never shows neither ending nor joining it. A thought with no call in its run stays. Returns
-     `hidden`. */
+  /* Changes `hidden`, the ids Focus view hides (chat.js focusHidden), as Codex's panel groups a turn's work: takes the
+     narrations (texts of phase 'commentary') out of it, so that each stays in view and ends a run, and puts every thought
+     in it, those of a run with no call too, which then has no line (chat.js focusLines). A run is as focusLines takes
+     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it.
+     Returns `hidden`. */
   function focusFold(items, hidden) {
     if (!(hidden instanceof Set)) return hidden;
     focusTitles.clear();
+    for (const it of Array.isArray(items) ? items : []) if (it && it.kind === 'text' && it.phase === 'commentary') hidden.delete(it.id);
     let run = null;
     const end = () => {
       if (run && run.call) {
-        for (const id of run.thoughts) hidden.add(id);
         const title = run.last ? thoughtTitle(run.last.text) : '';
         if (title) focusTitles.set(run.key, title);
       }
+      if (run) for (const id of run.thoughts) hidden.add(id);
       run = null;
     };
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
       const thought = it.kind === 'reasoning' && !hidden.has(it.id);
       if (!thought && !hidden.has(it.id)) { end(); continue; }
-      if (it.turn == null) continue;
+      if (it.turn == null) { if (thought) hidden.add(it.id); continue; }
       if (!run || run.turn !== it.turn) { end(); run = { turn: it.turn, key: it.id, thoughts: [], call: false, last: null }; }
       if (thought) { run.thoughts.push(it.id); run.last = it; }
       else if (it.kind === 'tool' && !it.subagent) run.call = true;
@@ -1007,9 +1010,29 @@
     if (mcp && typeof mcp.invoking === 'string' && mcp.invoking.trim()) return mcp.invoking.trim();
     return 'Working';
   }
+  /* How long a command ran, as Codex's panel writes it after the command (its duration's format, whole seconds): "5s",
+     "1m 15s", "2m 0s", "3h 0m 5s", "1d 0h 0m 2s"; '' under a second, when it writes none. */
+  function focusElapsed(ms) {
+    const a = Math.floor(Math.max(Number(ms) || 0, 0) / 1000);
+    if (a < 1) return '';
+    if (a < 60) return `${a}s`;
+    const d = Math.floor(a / 86400);
+    const h = Math.floor(a / 3600) % 24;
+    const m = Math.floor((a % 3600) / 60);
+    const sec = a % 60;
+    if (d > 0 || h > 0) return [...(d > 0 ? [`${d}d`] : []), `${h}h`, `${m}m`, `${sec}s`].join(' ');
+    return `${m}m ${sec}s`;
+  }
+  /* How long call `it` ran: as Codex measured it (its result's durationMs), else from its start to its end; null when
+     neither is known. */
+  function focusRan(it) {
+    const d = it && it.display && typeof it.display === 'object' ? it.display.durationMs : null;
+    if (typeof d === 'number' && Number.isFinite(d) && d >= 0) return d;
+    return Number(it.doneAt) > 0 && Number(it.at) > 0 && it.doneAt >= it.at ? it.doneAt - it.at : null;
+  }
   /* The words of Codex's row for a step that is its row's only one, once done, as Codex's panel then draws the step
-     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test", "Read src/a.js", "Searched for
-     total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
+     itself (toolSummaryForCmd, codex.unifiedDiff, codex.webSearch): "Ran npm test in 3s", "Read src/a.js", "Searched
+     for total in src", "Listed files in src", "Edited a.js", "Searched the web for …"; '' for a step it draws otherwise
      (an MCP or other call, a command that failed). */
   function focusStep(it) {
     if (!it || it.state !== 'done') return '';
@@ -1020,7 +1043,11 @@
       if (a.type === 'search') return a.query ? `Searched for ${a.query}${a.path ? ` in ${a.path}` : ''}` : 'Searched for files';
       return a.path ? `Listed files in ${a.path}` : 'Listed files';
     }
-    if (kind === 'command') { const c = shellCommand(it.input); return c ? `Ran ${c}` : 'Ran command'; }
+    if (kind === 'command') {
+      const c = shellCommand(it.input);
+      const ran = focusElapsed(focusRan(it));
+      return `Ran ${c || 'command'}${ran ? ` in ${ran}` : ''}`;
+    }
     if (kind === 'edit') { const f = focusBase((it.change && it.change.path) || (it.file && it.file.path)); return f ? `Edited ${f}` : ''; }
     if (kind === 'web') { const q = String(inputOf(it.input).query || '').trim(); return q ? `Searched the web for ${q}` : 'Searched the web'; }
     return '';
@@ -1032,14 +1059,18 @@
    * the run's key, as media/focus-view.js rows() `wordsOf` gives it, finds the title focusFold kept); once they are done, what they did, the first part
    * capitalised and the rest after commas in Codex's order ("Edited 2 files, read 5 files, ran 3 commands"), or
    * "Worked" when they did nothing it names; a run of one step, the step's own words (focusStep), as Codex's panel
-   * draws a row left with one step as that step. No count of calls nor of failures follows, as none follows on Codex's
+   * draws a row left with one step as that step, and "Started background terminal with <command>" for a command that
+   * runs on in the background. No count of calls nor of failures follows, as none follows on Codex's
    * row. null for a call that waits for your answer, which keeps lineWords' words. `opts.goOn` the ids of the commands
    * still running in the background, for the row's ring.
    */
   function focusWords(key, calls, opts = {}) {
     const list = (Array.isArray(calls) ? calls : []).filter(Boolean);
-    const running = list.filter((it) => it.state === 'running');
-    if (running.some((it) => it.permissionItem)) return null;
+    if (list.some((it) => it.state === 'running' && it.permissionItem)) return null;
+    /* A command still running in the background (`opts.goOn`) is no step at work on Codex's row: it is one it started. */
+    const goOn = opts.goOn instanceof Set ? opts.goOn : null;
+    const inBackground = (it) => !!goOn && focusKind(it) === 'command' && goOn.has(String(it.id));
+    const running = list.filter((it) => it.state === 'running' && !inBackground(it));
     const counts = focusCounts(list);
     const n = list.length;
     const count = `${n} tool call${n === 1 ? '' : 's'}`;
@@ -1054,10 +1085,11 @@
       return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
     }
     const parts = FOCUS_PARTS.filter(([k]) => counts[k] > 0).map(([k, say], i) => say(counts[k])[i === 0 ? 1 : 0]);
-    const step = n === 1 ? focusStep(list[0]) : '';
+    const started = (it) => { const c = shellCommand(it.input); return c ? `Started background terminal with ${c}` : 'Started background terminal'; };
+    const step = n === 1 ? (inBackground(list[0]) ? started(list[0]) : focusStep(list[0])) : '';
     const words = step ? [step] : parts.length ? parts : ['Worked'];
     const failed = list.some((it) => it.state === 'error');
-    const goesOn = opts.goOn instanceof Set && list.some((it) => focusKind(it) === 'command' && opts.goOn.has(String(it.id)));
+    const goesOn = list.some(inBackground);
     const text = words.join(', ');
     return { ...base, live: '', words, state: failed ? 'error' : 'done', goesOn, collapse: `Collapse ${text.toLowerCase()}`, text };
   }
