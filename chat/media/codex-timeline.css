@@ -285,12 +285,18 @@ body.cx-tl #log .cx-unshown {
    buttons and the figures come in at the turn's end. The row's height is computed on the reply (1.2em, at least 24px),
    so that the time line in its smaller type is exactly as high. The time line starts after room for four buttons, Copy,
    Bookmark, Auto-review stats where the turn's review rejected a command (codex-chrome.js) and the …, so that a button
-   that comes or goes does not move it. Pages no wider than 380px take the other pages' narrower buttons. */
+   that comes or goes does not move it. Pages no wider than 380px take the other pages' narrower buttons.
+   The buttons start --acts-out before the words, so that Copy's icon lines up with them. A drawn row cuts what runs
+   past its box (chat.css #log > *), so the row itself reaches that far into the log's left padding and gives it back
+   as its own padding: the words stay where they were, and the first button's hover fill and focus ring are inside the
+   row. */
 body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
   --acts-height: max(24px, 1.2em);
   --act-width: 24px;
   --acts-out: 5px;
   --meta-start: calc(4 * var(--act-width) - var(--acts-out) + 6px);
+  margin-left: calc(-1 * var(--acts-out));
+  padding-left: var(--acts-out);
 }
 @media (max-width: 380px) {
   body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
@@ -1333,6 +1339,13 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
   display: none;
 }
+/* Hook feedback reaches 6px past the reply's edge, and a drawn row cuts what runs past its box (chat.css #log > *):
+   the row reaches 6px into the log's right padding and gives it back as its own padding, so that the label, its
+   words and its focus ring are inside the row while everything else keeps its place. */
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) {
+  margin-right: -6px;
+  padding-right: 6px;
+}
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text {
   max-width: calc(70% - 25px);
@@ -2354,14 +2367,17 @@ body.cx-tl #log .tool.other.cx-review > .tool-head > .chev {
    shield in the warning's colour where the row's dot stands (the row, not its head, places it), its words in the
    text's colour, and, opened, under the
    command, why it was denied: the heading in the text's colour, the reviewer's words in grey, both where the
-   command's "$" starts. */
+   command's "$" starts. The shield's cell is 12px wide at the row's left edge, so that its middle is 6px in, where a
+   16px cell 2px before that edge put it, without the cell running past the row, which cuts it once drawn
+   (chat.css #log > *). */
 body.cx-tl #log .tool.tl.cx-autodeclined::before {
   display: none;
 }
 .cx-declined-icon {
   position: absolute;
   z-index: 1;
-  left: -2px;
+  left: 0;
+  width: 12px;
   top: 6px;
   color: var(--vscode-editorWarning-foreground, var(--vscode-notificationsWarningIcon-foreground));
 }
