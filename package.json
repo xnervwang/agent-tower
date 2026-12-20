@@ -752,6 +752,11 @@
           "id": "agentTowerSupervisor",
           "title": "Supervisor",
           "icon": "images/supervisor.svg"
+        },
+        {
+          "id": "agentTowerScheduledTasks",
+          "title": "%agentTower.scheduledTasks.name%",
+          "icon": "$(calendar)"
         }
       ],
       "secondarySidebar": [
@@ -789,6 +794,14 @@
           "when": "!agentTower.alone && config.agentTower.conversationsView && agentTower.resourcesShown"
         }
       ],
+      "agentTowerScheduledTasks": [
+        {
+          "type": "webview",
+          "id": "agentTower.scheduledTasks",
+          "name": "%agentTower.scheduledTasks.name%",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
+        }
+      ],
       "agentTowerSupervisor": [
         {
           "type": "webview",
@@ -803,12 +816,6 @@
           "id": "agentTower.sessions",
           "name": "Agent Tower - Conversations",
           "when": "!agentTower.alone"
-        },
-        {
-          "type": "webview",
-          "id": "agentTower.scheduledTasks",
-          "name": "Scheduled tasks",
-          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
         }
       ],
       "agentTowerChat": [
@@ -2486,9 +2493,9 @@
         },
         "agentTower.chat.scheduledTasks": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "scope": "application",
-          "markdownDescription": "Show the Scheduled tasks view beside the session list, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose, through Agent Tower's background host, so `#agentTower.chat.runInBackground#` must be on."
+          "markdownDescription": "Show the **Scheduled tasks** tab in the bottom panel, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose, through Agent Tower's background host, so `#agentTower.chat.runInBackground#` must be on. While this is off, no task runs."
         },
         "agentTower.chat.scheduledNewConversations": {
           "type": "boolean",

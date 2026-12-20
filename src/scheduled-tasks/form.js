@@ -20,7 +20,11 @@
  * resumesWithoutWindow): for an agent whose conversations the host cannot continue with no window, the box is off and
  * greyed, with why under it (words.js closedText), and the task made runs only while VS Code is open whatever the box
  * said. Each conversation of the list carries that reason (data-closed-why), for the page to change the box as the
- * choice changes.
+ * choice changes. On macOS, while the box is on and the task's folder (the chosen conversation's, or the new
+ * conversation's) is one macOS asks the user about before a program may use it (src/schedules/protected-folder.js),
+ * the box says under it that macOS can ask then and that the run needs Allow (words.js protectedText); each
+ * conversation and each folder of a new conversation carries that sentence (data-protected-why), for the page to show
+ * it as the choice and the box change.
  *
  * While agentTower.chat.scheduledNewConversations is on (deps.newOn()), the list of conversations ends with Start a new
  * conversation each time, which shows the fields of the new conversation in place of the conversation's: the folder
@@ -41,9 +45,10 @@
  *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task) }) -> { open(item, opts), isOpen(id), dispose }
+ *     confirmUnasked(task), platform, home }) -> { open(item, opts), isOpen(id), dispose }
  */
 const crypto = require('crypto');
+const os = require('os');
 const path = require('path');
 const words = require('./words');
 const registry = require('../engines/registry');
@@ -224,13 +229,18 @@ function startOf(task, { readerZone = '', front = '', now = Date.now(), folder =
 
 /* The form's HTML for m: { title, editing, start (startOf()), choices, missing (the chosen one when it is not among
    them), zones, preview (previewOf()), error, newOn (whether a task may start a new conversation), folders ([{ path,
-   here }], the folders a new conversation may work in) }. */
+   here }], the folders a new conversation may work in), platform and home (the system and the user's home folder,
+   which say whether macOS asks about a folder, by default this process's) }. */
 function formHtml(m) {
   const s = m.start;
+  const where = { platform: m.platform || process.platform, home: m.home === undefined ? os.homedir() : m.home };
   const opt = (v, label, on, more = '') => `<option value="${esc(v)}"${on ? ' selected' : ''}${more}>${esc(label)}</option>`;
   /* Why a task of a conversation, or a new conversation of an agent, cannot run while VS Code is closed, carried on its
      option. */
   const closedOf = (c, kind) => { const why = words.closedText(c.engine, kind); return why ? ` data-closed-why="${esc(why)}"` : ''; };
+  /* What macOS asks of a task of a folder it asks the user about, carried on the option of a conversation or of a
+     folder. */
+  const fencedOf = (folder) => { const why = words.protectedText(folder, where); return why ? ` data-protected-why="${esc(why)}"` : ''; };
   const isNew = s.target === NEW;
   const offerNew = m.newOn === true || isNew;
   const groups = new Map();
@@ -240,15 +250,16 @@ function formHtml(m) {
     groups.get(g).push(c);
   }
   const target = `<select name="target" id="target"><option value=""${s.target ? '' : ' selected'} disabled>Choose a conversation</option>`
-    + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true, closedOf(m.missing))}</optgroup>` : '')
+    + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true, closedOf(m.missing) + fencedOf(m.missing.cwd))}</optgroup>` : '')
     + [...groups].map(([g, list]) => `<optgroup label="${esc(g ? path.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
-      + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c))).join('') + '</optgroup>').join('')
+      + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c) + fencedOf(c.cwd))).join('') + '</optgroup>').join('')
     + (offerNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', isNew)}</optgroup>` : '') + '</select>';
   const chosen = (m.missing && m.missing.key === s.target ? m.missing : null) || m.choices.find((c) => c.key === s.target) || null;
   const closedWhy = isNew ? words.closedText(s.engine, 'new') : chosen ? words.closedText(chosen.engine) : '';
+  const fencedWhy = s.whenClosed && !closedWhy ? words.protectedText(isNew ? s.folder : chosen ? chosen.cwd : '', where) : '';
   const folders = (Array.isArray(m.folders) ? m.folders : []).concat(isNew && s.folder && !(m.folders || []).some((f) => f.path === s.folder) ? [{ path: s.folder, here: false, missing: true }] : []);
   const folderSelect = `<select name="folder" id="folder">${folders.length ? '' : '<option value="" disabled selected>No trusted folder</option>'}`
-    + folders.map((f) => opt(f.path, `${path.basename(f.path) || f.path}${f.here ? ' (this window)' : f.missing ? ' (not trusted now)' : ''} — ${f.path}`, f.path === s.folder)).join('') + '</select>';
+    + folders.map((f) => opt(f.path, `${path.basename(f.path) || f.path}${f.here ? ' (this window)' : f.missing ? ' (not trusted now)' : ''} — ${f.path}`, f.path === s.folder, fencedOf(f.path))).join('') + '</select>';
   const agents = newAgents();
   const agentSelect = `<select name="engine" id="engine">${agents.map((a) => opt(a.engine, a.label, a.engine === s.engine, closedOf(a, 'new'))).join('')}</select>`;
   const typed = (name, label, value, hint) => `<div class="field p-new"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="text" list="${name}s" value="${esc(value)}" `
@@ -280,7 +291,8 @@ ${newFields}
 <datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
 <div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background host was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
 ${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.', !!closedWhy)}
-<p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p></div>
+<p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p>
+<p class="hint why" id="protected-why"${fencedWhy ? '' : ' hidden'}>${esc(fencedWhy)}</p></div>
 <div class="field preview" id="preview">${previewHtml(m.preview)}</div>
 <p class="error" id="error" role="alert">${esc(m.error || '')}</p>
 <div class="buttons"><button type="submit" class="primary" id="save">${m.editing ? 'Save' : 'Create'}</button><button type="button" id="cancel">Cancel</button>
@@ -347,9 +359,20 @@ let busy = false;
 const setBusy = (on) => { busy = on; document.getElementById('save').disabled = on; };
 const closedBox = form.elements.whenClosed, closedWhy = document.getElementById('closed-why'), targetBox = form.elements.target, engineBox = form.elements.engine;
 const startsNew = () => !!targetBox && targetBox.value === 'new';
+/* What macOS asks of the task's folder, under the box while it is on. */
+const fencedWhy = document.getElementById('protected-why'), folderBox = form.elements.folder;
+const fenced = () => {
+  if (!fencedWhy || !closedBox) return;
+  const box = startsNew() ? folderBox : targetBox;
+  const o = box && box.options ? box.options[box.selectedIndex] : null;
+  const why = closedBox.checked && !closedBox.disabled ? ((o && o.dataset && o.dataset.protectedWhy) || '') : '';
+  fencedWhy.textContent = why;
+  fencedWhy.hidden = !why;
+};
 const changed = () => {
   form.dataset.preset = String(form.elements.preset.value);
   if (targetBox) form.dataset.target = startsNew() ? 'new' : 'conversation';
+  fenced();
   vscode.postMessage({ type: 'preview', draft: draftOf() });
 };
 /* What the agent offers for a new conversation, asked for once its agent is chosen. */
@@ -410,14 +433,15 @@ const zones = () => {
 
 /*
  * deps: vscode, client (client.js), choices() (choicesOf's list now), readerZone() ('' when not known), front() (the
- * choice key of the conversation in front, '' for none), now(), say(line), onSaved(id) (after a create or a save).
+ * choice key of the conversation in front, '' for none), now(), say(line), onSaved(id) (after a create or a save);
+ * platform and home, by default this process's, say whether macOS asks about a task's folder (formHtml).
  * open(item, opts) shows the form for item (an entry of schedules.list, null for a new task), the one already open
  * for it when there is one; opts.reopen(id) gives the task's entry as it is now, for Open It Again. For a new task
  * opts.target, a choice key, is the conversation chosen to start with in place of the one in front: a chat page's
  * Schedule a task for this conversation.
  */
 function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
-  newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false }) {
+  newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false, platform = process.platform, home = os.homedir() }) {
   const open = new Map();
   function show(item, opts = {}) {
     const task = item && item.task ? item.task : null;
@@ -451,7 +475,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     const draw = () => {
       const p = previewOf(start, { now: now(), readerZone: zone });
       panel.webview.html = formShell(formHtml({ title: task ? `Edit Scheduled Task` : 'New Scheduled Task', editing: !!task, start, choices: list, missing, zones: zones(), preview: p, error: '',
-        newOn: offerNew, folders: places }),
+        newOn: offerNew, folders: places, platform, home }),
         crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     };
     const post = (m) => { try { panel.webview.postMessage(m); } catch (_) { /* closed */ } };

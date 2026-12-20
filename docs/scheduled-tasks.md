@@ -2,13 +2,15 @@
 
 Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
-[Turn on scheduled tasks](#turn-on-scheduled-tasks), then choose **New Task** in the **Scheduled tasks** view. Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
+Choose **New Task** in the **Scheduled tasks** tab of VS Code's bottom panel (see [Where scheduled tasks appear](#where-scheduled-tasks-appear)). Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
 
 Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed)). If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](#missed-times)).
 
-## Turn on scheduled tasks
+## Where scheduled tasks appear
 
-Turn on the user setting `agentTower.chat.scheduledTasks` (default: `false`). You'll see **Scheduled tasks** below the conversation list in the **Agent Tower - Conversations** sidebar. The Command Palette also gains three commands: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. Turning the setting off hides the view and all three commands.
+Scheduled tasks are on by default. They have a tab of their own in VS Code's bottom panel, **Scheduled tasks**, named **定时任务** if your VS Code display language is Simplified Chinese. Its icon, a calendar, shows in place of the name when you set `workbench.panel.showLabels` to `false` or drag the tab to the activity bar. You can drag the view elsewhere, and VS Code keeps it where you put it. The Command Palette has three commands for scheduled tasks: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**.
+
+To turn scheduled tasks off, turn off the user setting `agentTower.chat.scheduledTasks` (default: `true`). This hides the tab and all three commands, and no task runs until you turn the setting on again.
 
 Only Agent Tower's background host runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If something prevents tasks from running or keeps you from changing them, check the message at the top of the **Scheduled tasks** view.
 
@@ -223,7 +225,7 @@ If one of your active tasks will wake the conversation, its lead supervisor does
 
 If you ask the model to check something again tomorrow morning, it can ask Agent Tower to schedule a prompt for the same conversation. The task waits for your approval before it can run.
 
-Turn on scheduled tasks and either choose **All features** as your token mode or turn on `agentTower.chat.scheduleTools` in **Custom**. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`.
+The model has these tools by default. It has them while scheduled tasks are on and your token mode is **All features**, the default, or **Custom** with `agentTower.chat.scheduleTools` on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`.
 
 In Claude Code and Codex, start a new conversation if you turned on the tools after your conversation started. Only a conversation that Agent Tower's background host runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
 
@@ -311,6 +313,8 @@ On Linux, tasks can run as soon as the machine starts, even before anyone logs i
 | macOS | The time you log in | The LaunchAgent `~/Library/LaunchAgents/io.github.xnervwang.agent-tower.autostart.<id>.plist` | When you log in, and every minute |
 | Windows | The time you sign in | The scheduled task `AgentTower-autostart-<id>` of your user, in the root folder of Task Scheduler | When you sign in, and every 5 minutes |
 
+On macOS, the system asks before a program uses the files in your Documents, Desktop or Downloads folder or in iCloud Drive. When a task whose folder is in one of these places runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access that folder. Choose **Allow**. If no one answers before the agent stops waiting for its program, or you choose **Don't Allow**, the run fails with `macOS may be waiting for you to allow access to its folder, or access to it was not allowed`. The form says so under **Run while VS Code is closed** for such a task. To change your answer later, go to **System Settings > Privacy & Security**.
+
 ### What the launcher does
 
 Each system's entry runs Agent Tower's launcher, `~/.agent-tower/bin/start-host`. On Windows, Windows PowerShell runs `~\.agent-tower\bin\start-host.ps1`. Agent Tower runs the launcher once before it creates the Windows scheduled task. If a policy prevents PowerShell from running the launcher, Agent Tower leaves the task uncreated and shows the reason in the **Scheduled tasks** view.
@@ -325,7 +329,7 @@ The launcher records what it does in `~/.agent-tower/run/<machine name>/launcher
 
 Choose **Only While VS Code Is Open** when asked or **Only While Open** at the top of the **Scheduled tasks** view, or turn off **Run while VS Code is closed** for each task. Agent Tower removes the entry as soon as you pause or delete the last task that needs it, turn off that task's option, or turn off `agentTower.chat.scheduledTasks`. On Linux, Agent Tower changes only its own two lines in your crontab.
 
-You can also turn off the entry in **System Settings > General > Login Items** on macOS or disable the task in **Task Scheduler** on Windows. The line at the top of the **Scheduled tasks** view turns red and says that tasks run only while VS Code is open because the entry is off. Agent Tower leaves it off.
+You can also turn off the entry in **System Settings > General > Login Items & Extensions** on macOS (**Login Items** on earlier releases), where it is listed as **sh**, or disable the task in **Task Scheduler** on Windows. The line at the top of the **Scheduled tasks** view turns red and says that tasks run only while VS Code is open because the entry is off. Agent Tower leaves it off.
 
 Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uninstall.md)). If the launcher finds no copy of Agent Tower installed in any editor on the machine, it removes both its entry and itself.
 
@@ -333,9 +337,9 @@ Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uni
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.scheduledTasks` | `false` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
+| `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledNewConversations` | `false` | Lets a task start a new conversation each time it runs: [Tasks that start a new conversation](#tasks-that-start-a-new-conversation) |
-| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
+| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](#tasks-a-model-asks-for) |
 
 ## Commands

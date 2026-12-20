@@ -3,6 +3,7 @@
   "agentTower.resources.name": "Resources",
   "agentTower.resources.removeNow.title": "Agent Tower: Remove Now",
   "agentTower.resources.unregister.title": "Agent Tower: Unregister",
+  "agentTower.scheduledTasks.name": "Scheduled tasks",
   "agentTower.chat.chooseReplyStreaming.title": "Choose How Replies Stream",
   "agentTower.chat.replyStreaming.description": "How the chat pages show a reply while it streams. Changing this setting during a reply takes effect when the agent next sends text.",
   "agentTower.chat.replyStreaming.paragraphs": "By paragraphs, as in the Claude Code panel: the first paragraph appears as it streams, each later paragraph when the blank line that follows it arrives, and lists a few items at a time. Any remaining text appears as soon as the reply stops.",
