@@ -881,7 +881,12 @@
  *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
  *                    model calls whose words streamed, not a subagent's. The Codex engine gives one, after the item's
  *                    text, as an agentMessage item of a live turn completes, whether its words streamed or came whole
- *                    with item/completed; none for a message that only lists questions, nor for reasoning.
+ *                    with item/completed; none for a message that only lists questions, nor for reasoning. OpenCode
+ *                    says over ACP when text comes but not when it is whole, so its engine gives one live before what
+ *                    next comes that is not more of the same reply's text: a call (from the pending tool_call OpenCode
+ *                    sends as the model starts writing the call's input), thinking, a permission request, a
+ *                    compaction, a note for the model or another reply's text, and before the turn's end unless the
+ *                    turn failed or was stopped (chat/src/opencode/mapper.js, which agy acp's engine shares).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for

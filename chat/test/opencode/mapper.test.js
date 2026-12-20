@@ -21,7 +21,7 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
     ...m.update({ sessionUpdate: 'usage_update', used: 24000, size: 500000, cost: { amount: 0.1, currency: 'USD' } }),
     ...m.end({ stopReason: 'end_turn', usage: { inputTokens: 24000, outputTokens: 50, cachedReadTokens: 29 } }),
   ];
-  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
+  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'textEnd', 'turnEnd']);
   assert.equal(evs[0].modelId, 'amazon-bedrock/us.xai.grok-4.7');
   assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'the thought\'s length, measured to the call that ends it');
   assert.deepEqual(evs[4], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[4].at });
@@ -33,7 +33,8 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
   assert.equal(evs[8].cacheRead, 29);
   assert.equal(evs[8].contextUsed, 24000);
   assert.equal(evs[8].costUsd, undefined);
-  assert.equal(evs[9].reason, 'endTurn');
+  assert.deepEqual(evs[9], { type: 'textEnd' }, 'the reply\'s text is whole as the turn ends; this chunk names no reply');
+  assert.equal(evs[10].reason, 'endTurn');
   assert.equal(m.contextWindow, 500000);
   assert.equal(m.inTurn, false);
 });

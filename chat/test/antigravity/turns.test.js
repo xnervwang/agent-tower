@@ -26,7 +26,7 @@ test('a turn from its prompt to its end: the message, thinking, a tool, the repl
   assert.deepEqual(agents[0].sent('session/prompt')[0].params, { sessionId: conv.id, prompt: [{ type: 'text', text: 'tools please' }] });
   /* The second reasoning event times the thought that the tool call ended (mapper.js timeThoughts). */
   assert.deepEqual(types(events).filter((x) => x !== 'pending' && x !== 'commands'),
-    ['turnStart', 'userMessage', 'userMessageTaken', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'title', 'usage', 'turnEnd']);
+    ['turnStart', 'userMessage', 'userMessageTaken', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'title', 'usage', 'textEnd', 'turnEnd']);
   const start = events[0];
   assert.equal(start.modelId, 'antigravity/gemini-pro');
   assert.equal(start.effort, 'high');
