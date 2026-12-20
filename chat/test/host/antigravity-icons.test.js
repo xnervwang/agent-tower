@@ -47,10 +47,14 @@ test("a chat tab of an Antigravity conversation has the A in its magenta for eac
         assert.doesNotMatch(svg, GREY, `${state}, ${theme}: no grey`);
       }
     }
-    assert.match(read(set.stopped.dark.fsPath), new RegExp(`<rect x="1" y="1" width="22" height="22" rx="5" fill="${MAGENTA}"/><path d="${A}" fill="none" stroke="#FFFFFF"`), 'a started one: the filled square, the A white');
-    assert.match(read(set.closed.light.fsPath), new RegExp(`<rect x="2.1" y="2.1" width="19.8" height="19.8" rx="3.9" fill="none" stroke="${MAGENTA}" stroke-width="2.2"/><path d="${A}" fill="none" stroke="${MAGENTA}"`),
+    const big = `<g transform="${logo.letterTransform()}">`;
+    assert.ok(read(set.stopped.dark.fsPath).includes(`<rect x="0" y="0" width="24" height="24" rx="4" fill="${MAGENTA}"/>${big}<path d="${A}" fill="none" stroke="#FFFFFF"`),
+      'a started one: the square filling the icon, the A white and drawn large');
+    assert.ok(read(set.closed.light.fsPath).includes(`<rect x="1.1" y="1.1" width="21.8" height="21.8" rx="2.9" fill="none" stroke="${MAGENTA}" stroke-width="2.2"/>${big}<path d="${A}" fill="none" stroke="${MAGENTA}"`),
       'one not started: the frame 2.2 wide, the A in the magenta, in a light theme too');
-    assert.match(read(set.stewardStopped.dark.fsPath), /stroke="#000000" stroke-width="4.9"[^>]*\/><path d="M8\.3 17[^"]*" fill="none" stroke="#FFC83D"/, 'a supervisor\'s: the gold A in its black edge (TAB_STEWARD)');
+    const steward = read(set.stewardStopped.dark.fsPath);
+    assert.ok(steward.includes(`stroke="#FFC83D" stroke-width="1.8"/>${big}<path d="${A}" fill="none" stroke="#FFC83D" stroke-width="4.552"`) && steward.includes(`<path d="${A}" fill="none" stroke="#FFFFFF"`),
+      'a supervisor\'s: the gold frame, and the A white over a wider gold stroke (TAB_STEWARD)');
     assert.equal(setOf('antigravity'), set, 'made once');
   } finally { done(); }
 });

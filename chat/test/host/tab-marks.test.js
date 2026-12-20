@@ -138,7 +138,7 @@ test('a title that already carries an envelope or a crown shows without them, an
   assert.strictEqual(panel.title, 'Report draft \u{1F4E9}', 'a stopped turn leaves the earlier unread reply unread');
 });
 
-test("a supervisor's tab: its state's gold letter icon while the table names it, and no crown in its title", async () => {
+test("a supervisor's tab: its state's gold-framed letter icon while the table names it, and no crown in its title", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-steward-'));
   const table = path.join(dir, 'stewards.json');
   const supervisorMarks = createSupervisorMarks({ file: table });
@@ -216,9 +216,9 @@ test("tab icons: the agent's letter, a green dot for a turn or background work, 
     /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
     const dots = ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444'];
     assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), [...dots, ...dots], "a supervisor's with the same dots");
-    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><path d="[^"]+" fill="none" stroke="#000000" stroke-width="4\.9"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="3\.4"/,
-      "a supervisor's: a gold frame, then its letter gold over black");
-    assert.match(read(files.stopped.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
+    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="4\.552"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFFFFF" stroke-width="2\.897"/,
+      "a supervisor's: a gold frame, then its letter white over gold");
+    assert.match(read(files.stopped.dark), /<rect x="0" y="0" width="24" height="24" rx="4" fill="#[0-9A-F]{6}"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
     assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);
     for (const f of [files.stopped.light, files.working.dark]) assert.match(path.basename(f), /^tab-(stopped|working)-(light|dark)-[0-9a-f]{10}\.svg$/);
