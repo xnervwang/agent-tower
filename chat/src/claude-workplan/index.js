@@ -11,8 +11,10 @@
  * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
  * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
  * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are. The
- * build that staged the copy is noted beside it (STAGED_BY: its version, VS Code's install stamp, the hash the
- * conversation host names the build by, the digest of the plugin it ships, and its folder and machine). A window
+ * build that staged the copy is noted beside it (STAGED_BY: its version, VS Code's install stamp, the build id of its
+ * package, the hash the conversation host names the build by, the digest of the plugin it ships, and its folder and
+ * machine). The build id (src/build-id.js) tells apart two packages of one version in the log and Show Status; it does
+ * not order two builds, and a note without one, as builds before it wrote, is read as before. A window
  * replaces the copy only when its own build is newer than the one noted (newerBuild()), when the note names its own
  * build, whose copy is then mended, or its own folder on this machine, whose files have changed since, as those of a
  * build run from its folder do while it is worked on, or when there is no note: a window of an older build leaves a
@@ -99,8 +101,8 @@ const { windowsLaunch } = require('../../../src/engines/claude/shim');
 const copies = require('../shared/installed-copies');
 /* Which of two builds is newer (newerBuild), the same as for the conversation host's handover. */
 const { compareVersions, newerBuild } = require('../../../src/build-order');
-/* The file in the marketplace folder that says which build staged the copy: { version, installed }. Not part of the
-   copy's digest. */
+/* The file in the marketplace folder that says which build staged the copy: { version, installed, id, ... } (buildOf()).
+   Not part of the copy's digest. */
 const STAGED_BY = '.staged-by.json';
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 const pythons = require('./pythons');
@@ -287,17 +289,31 @@ function fitHooks(dir, python, { platform = process.platform, othersHavePython =
 }
 
 /**
- * This build of Agent Tower: its version, when VS Code installed it (0 when it was not installed by VS Code), `build`,
- * the hash the conversation host names its copy of the build by (src/agent-host/install.js buildOf), `plugin`, the
- * digest of the plugin it ships, whose Python scripts that hash does not cover, and the folder it runs from on this
- * machine (`root`, `machine`).
+ * This build of Agent Tower: its version, when VS Code installed it (0 when it was not installed by VS Code), `id`, the
+ * build id of its package (src/build-id.js; '' for a copy run from its source folder), `build`, the hash the
+ * conversation host names its copy of the build by (src/agent-host/install.js buildOf), `plugin`, the digest of the
+ * plugin it ships, whose Python scripts that hash does not cover, and the folder it runs from on this machine (`root`,
+ * `machine`).
  */
 function buildOf(root = path.join(__dirname, '..', '..', '..')) {
   const pkg = readJson(path.join(root, 'package.json'));
   let build = '';
   try { build = require('../../../src/agent-host/install').buildOf(root); } catch (_) { build = ''; }
-  return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root), build,
+  let id = '';
+  try { id = require('../../../src/build-id').id(root); } catch (_) { id = ''; }
+  return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root), id, build,
     plugin: digest(path.join(root, 'chat', 'claude-plugin')), root: path.resolve(root), machine: pythons.machineName() };
+}
+
+/*
+ * A build as STAGED_BY notes it (buildOf()), as the windows' log lines name it: its version, when VS Code installed it,
+ * and its build id, with the conversation host's hash for its copy after it as "host copy". A note with no build id, as
+ * the builds before it wrote, reads as their lines did, the hash then named "build".
+ */
+function stampText(b) {
+  const id = b && typeof b.id === 'string' ? b.id : '';
+  return [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
+    ...(id ? [`build ${id}`] : []), ...(b && b.build ? [`${id ? 'host copy' : 'build'} ${b.build}`] : [])].join(', ');
 }
 
 /*
@@ -1039,7 +1055,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
-  STAGED_BY, buildOf, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
+  STAGED_BY, buildOf, stampText, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
   RESOURCES_SKILL, resourcesChoice, SCHEDULES_SKILL, schedulesChoice,
   RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,

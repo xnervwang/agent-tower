@@ -283,3 +283,14 @@ test('a copy a newer build put in place is left there, and the log names that bu
     logs.join('\n'));
   plan.dispose();
 });
+
+test('a copy a newer build put in place is left there, and the log names that build\'s package by the build id its note has', async () => {
+  const logs = [];
+  const { home, plan } = make({ logs });
+  const id = '34db0a2da164.20261220T031512345Z';
+  workplan.install({ root: home, from: otherBuildsPlugin(), build: { version: '99.0.0', installed: 1797225800604, id, build: 'abcdef123456' } });
+  await plan.start();
+  assert.ok(logs.includes(`work plan plugin: the copy a newer build of Agent Tower put in ${workplan.pluginDir(home)} (99.0.0, installed 2026-12-14T05:23:20.604Z, build ${id}, host copy abcdef123456) is left in place`),
+    logs.join('\n'));
+  plan.dispose();
+});

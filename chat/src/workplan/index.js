@@ -167,7 +167,8 @@ function sourceRoot() {
  * Puts the OpenCode plugin, its scripts, its vendored code and its skills as they are in `from` into groupDir(root),
  * replacing the copy there whole when it differs, by the rules of the Claude Code plugin's copy
  * (chat/src/claude-workplan stage()). The build that put a copy there is noted beside it (STAGED_BY): `build`, by default
- * this one's buildOf(), its `plugin` being the digest of the copy it puts there. The copy is left in place when the note
+ * this one's buildOf(), its `plugin` being the digest of the copy it puts there and its `id` its package's build id,
+ * which names the build in the log and plays no part in which build is newer. The copy is left in place when the note
  * names a build newer than `build` (newerBuild()), or one of which neither is newer, unless it names `build` itself
  * (sameBuild()) or its folder on this machine (sameFolder()). A note is believed only while the folder still holds what
  * it says was put there: a build that keeps no note copies its files over whatever is there, one by one, and the copy

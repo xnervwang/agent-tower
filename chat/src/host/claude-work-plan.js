@@ -134,9 +134,9 @@ const HELD_OK = 'OK';
 /* Why a hold ended (follow() turns.freed), for the log. */
 const FREED = Object.freeze({ gone: 'the windows that changed it back have gone', changed: 'it was changed in this window',
   settled: 'Claude Code\'s settings are as it has them now', deferred: 'another window\'s later choice decides now' });
-/* A build as STAGED_BY notes it (src/claude-workplan buildOf), for the log. */
-const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
-  ...(b && b.build ? [`build ${b.build}`] : [])].join(', ');
+/* A build as STAGED_BY notes it (src/claude-workplan buildOf), for the log: with its package's build id where the note
+   has one (stampText). */
+const buildText = plan.stampText;
 
 /*
  * deps:
