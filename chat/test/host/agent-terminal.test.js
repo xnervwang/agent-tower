@@ -295,7 +295,7 @@ test('an OpenCode and a Codex page offer /terminal, which runs the commands for 
   const index = read(ROOT, 'index.js');
   assert.match(index, /if \(engine === 'opencode' \|\| codex\) list\.push\(\{ name: 'terminal', description: TERMINAL_HOVER\[engine\], icon: 'terminal' \}\);/);
   assert.match(index, /opencode: 'Start a new opencode session in a terminal\. This conversation stays here',\n\s*codex: 'Start a new Codex session in a terminal\. This chat stays here',/);
-  assert.match(index, /if \(name === 'terminal' && \(conv\.engine \|\| 'opencode'\) !== 'claude'\) return terminalHere\(conv\);/);
+  assert.match(index, /if \(name === 'terminal' && conv\.engine !== 'claude'\) return terminalHere\(conv\);/);
   assert.match(index, /executeCommand\(codex \? CODEX_TERMINAL : OPENCODE_TERMINAL, \{ cwd: typeof conv\.cwd === 'string' \? conv\.cwd : '',\n\s*\.\.\.\(channel \? \{ channel \} : \{\}\), \.\.\.\(codex \? \{ location: 'bottom' \} : \{\}\) \}\)/);
   assert.match(index, /find\(\(x\) => x && x\.id === 'channel'\)/, 'a Codex page\'s channel is the one its options name');
   assert.match(index, /createOpenCodeTerminal\(\{ vscode, found: \(\) => Promise\.resolve\(\)\.then\(\(\) => backend\.detect\(\)\)\.catch\(\(\) => null\),\n\s*env: \(\) => settings\.options\(\)\.env, extensionPath: context\.extensionPath, log \}\)/,

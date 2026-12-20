@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const palette = require('../../../../chat/test/ui/palette');
 const { DOCS, STAND_IN, SET_LIST } = require('./steward');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -92,7 +93,7 @@ async function run(t) {
       check(!!en && en.lang === 'en' && en.button && en.compass && en.inside && !en.cut,
         'the plan bar ends with a compass and "Supervisor: <lead>" as a button that opens the lead', en || await label());
       // The lead is a Claude Code conversation, so its words and compass are Claude Code's orange.
-      const ORANGE = 'rgb(255, 138, 91)';
+      const ORANGE = palette.rgbText(palette.colour('claude-code', 'icon'));
       check(!!en && en.kind === 'claude-code' && en.color === ORANGE && en.icon === ORANGE,
         'the label of a Claude Code lead has its words and compass in Claude Code\'s orange', en);
       await picture('uw1-plan-bar-supervisor', { features: ['plan bar', 'supervisor label'],

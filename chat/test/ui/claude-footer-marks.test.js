@@ -13,12 +13,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, rgb } = require('./palette');
 const css = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-footer-marks.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
+/* The page's own colours, which the marks are drawn in. */
+const PAGE_RULES = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
 const P = 'body[data-look="panel"]';
 const decoded = (v) => decodeURIComponent(String(v || '').replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
 
@@ -64,10 +67,13 @@ test('the plus, the slash in its box, the arrow, the info sign and the x are dra
   assert.ok(RULES.some((r) => /> \.codicon::before$/.test(r.selector) && r.decl.content === 'none'));
 });
 
-test('the empty send arrow is the mode colour 70% over the raised ground: (215,144,121) in Light 2026', () => {
+test('the empty send arrow is the mode colour 70% over the raised ground: (213,135,100) in Light 2026', () => {
   assert.equal(css.of(RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty')['--send-mark'], 'color-mix(in srgb, var(--cc-edge) 70%, var(--box-raised))');
-  /* Claude's clay (198,97,63) 70% over white. */
-  assert.deepEqual([198, 97, 63].map((c) => Math.round(0.7 * c + 0.3 * 255)), [215, 144, 121]);
+  /* In a light theme the mode colour is the page's clay, which is Claude's deep orange in palette.css, 70% over the
+     white box. */
+  assert.equal(css.of(PAGE_RULES, 'body.vscode-light[data-agent="Claude Code"]')['--cc-edge'], 'var(--cc-clay)');
+  assert.equal(css.of(PAGE_RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay'], 'var(--palette-claude-code-deep)');
+  assert.deepEqual(rgb(colour('claude-code', 'deep')).map((c) => Math.round(0.7 * c + 0.3 * 255)), [213, 135, 100]);
 });
 
 test('in a light theme the message box is white 40% into the editor background, or the side bar on a side bar ground', () => {

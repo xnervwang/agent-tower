@@ -103,7 +103,8 @@ test('Codex\'s sign-in page over the home page uses the same green as in a tab',
   for (const sel of ['body[data-look="codex"]', 'body.vscode-light[data-look="codex"]', 'body.vscode-high-contrast[data-look="codex"]']) {
     assert.ok(tokens.includes(`\n${sel} {\n  --cx-`), `the tokens for ${sel}`);
   }
-  assert.match(tokens, /body\[data-look="codex"\] \{\n  --cx-green: #3dd68c;/);
+  assert.match(tokens, /body\[data-look="codex"\] \{\n  --cx-green: var\(--palette-codex-icon\);/);
+  assert.ok(html.includes(require('../ui/palette').CSS), 'the home page embeds palette.css, where that green is written');
   assert.ok(!/--vscode-(focusBorder|button-background)\s*:/.test(tokens), 'the tokens alone: that sheet sets none of the theme\'s colours to them');
   assert.ok(html.includes(tokens), 'the home page embeds them');
   assert.match(rule('body[data-look="codex"]:not(.vscode-high-contrast) .cx-signin'), /--vscode-button-background: var\(--cx-accent-fill\);[^}]*--vscode-button-foreground: var\(--cx-on-accent\);[^}]*--vscode-button-hoverBackground: var\(--cx-accent-hover\);/);

@@ -26,7 +26,7 @@ const timersOf = () => {
     run() { for (const t of set.splice(0)) if (!t.off) t.fn(); } };
 };
 const tick = () => new Promise((res) => setImmediate(res));
-const WAKE = '[Wake-up set in this conversation: every hour]\nlook again';
+const WAKE = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again';
 const SUPERVISED = `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`;
 const OLD = 'agentTower.chat.codexPromptHistory';
 
@@ -133,7 +133,9 @@ test("a Codex page gets the list from the window's memory as it loads and after 
 test('the window records each Codex conversation\'s messages in the same list and gives it to the Codex pages; the page takes it as before', () => {
   const src = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
   const index = src('index.js');
-  assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/,
+  assert.match(index, /const PROMPT_KINDS = Object\.freeze\(Object\.keys\(PROMPT_KEYS\)\);/);
+  assert.ok(Object.keys(require('../../src/host/prompt-recall').KEYS).includes('codex'), "Codex is one of the agents whose typed messages are kept");
+  assert.match(index, /if \(PROMPT_KINDS\.includes\(inner\.engine\)\) \{ const kind = inner\.engine; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/,
     'the window records each message typed in a Codex conversation as it arrives, including the first message of a new conversation');
   assert.match(index, /createCodexComposer\(\{[^]*?prompts: \(\) => recall\.list\('codex', conv\.cwd\)[^]*?\}\) : null;/);
   assert.match(src('src', 'host', 'codex-composer.js'), /createCodexChrome\(\{ conversation, engine, post: say, vscode, log, memo, prompts, /);

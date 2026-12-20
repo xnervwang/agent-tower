@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -75,14 +76,16 @@ test("the jump button's look is the panel's on every agent's page: 28px round, 8
   const selectors = [...CSS.matchAll(/(^|\n)([^{}\n/][^{}]*)\{/g)].map((m) => m[2].trim());
   assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && /data-(?:agent|look)\b/.test(s)), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-look="codex"] #toBottom.has-new::after'],
     'no rule of one agent\'s page but the OpenCode page\'s blue dot and the Codex page\'s green one');
-  assert.match(CSS, /\nbody\[data-look="codex"\] #toBottom\.has-new::after \{\n\s*background: #3dd68c;\n\}/);
-  assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #toBottom\.has-new::after \{\n\s*background: #5aa9ff;\n\}/);
+  const only = (sel) => resolve((new RegExp(`\\n${sel.replace(/[[\]().#:"]/g, '\\$&')} \\{\\n\\s*background: ([^;]+);\\n\\}`).exec(CSS) || [])[1]);
+  assert.equal(only('body[data-look="codex"] #toBottom.has-new::after'), colour('codex', 'icon'));
+  assert.equal(only('body[data-agent="OpenCode"] #toBottom.has-new::after'), colour('opencode', 'icon'));
   assert.ok(!selectors.some((s) => /\.tb-dot/.test(s)));
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const b = rule('body #toBottom');
   for (const decl of ['left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);']) assert.ok(b.includes(decl), decl);
   const dot = rule('body #toBottom.has-new::after');
-  for (const decl of ['width: 7px;', 'height: 7px;', 'top: -1px;', 'right: -1px;', 'background: #ff8a5b;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  for (const decl of ['width: 7px;', 'height: 7px;', 'top: -1px;', 'right: -1px;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  assert.equal(resolve((/\n\s*background: ([^;]+);/.exec(dot) || [])[1]), colour('claude-code', 'icon'), 'its dot in the icon\'s orange');
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.css$/.test(n))) {
     assert.ok(!read('media', f).includes('#toBottom'), `${f} leaves it as it is`);
   }

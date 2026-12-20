@@ -12,14 +12,14 @@
                        unset, a fixed value: the icon's orange in a dark theme, the deeper orange in a light one
    --cc-row-small      the size of the words at a row's right and of a task's end: 12/13 of the chat's text size */
 body[data-agent="Claude Code"] {
-  --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #ff8a5b), var(--cc-lift, transparent)) r g b / 1);
+  --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, var(--palette-claude-code-icon)), var(--cc-lift, transparent)) r g b / 1);
   --cc-row-small: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 body.vscode-high-contrast[data-agent="Claude Code"] {
-  --cc-working-mark: #ff8a5b;
+  --cc-working-mark: var(--palette-claude-code-icon);
 }
 body.vscode-high-contrast-light[data-agent="Claude Code"] {
-  --cc-working-mark: #c35422;
+  --cc-working-mark: var(--palette-claude-code-deep);
 }
 
 /* ---------- a background command ---------- */

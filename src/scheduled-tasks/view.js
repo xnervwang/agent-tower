@@ -83,14 +83,22 @@ const STARTS = Object.freeze({
   win32: 'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background host at sign-in and every 5 minutes.',
 });
 
+/*
+ * An entry the user turned off in the system (Login Items, Task Scheduler) fails with the reason word 'disabled' and is
+ * left off, so its line says it is off rather than that it could not be written. A written entry's line offers the way
+ * back to running only while VS Code is open, which is the other answer to the question asked the first time.
+ */
 function entryLine(e, platform = process.platform) {
   if (!e || e.needed !== true) return null;
   const why = String(e.reason || '');
   const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
+  const word = (why.includes(':') ? why.slice(0, why.indexOf(':')) : why).trim();
+  const detail = why.includes(':') ? said : '';
+  if (e.state === 'failed' && word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background host is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
   if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background host could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
   if (e.consent === false) return { tone: 'warn', text: 'Tasks run only while VS Code is open, as you chose.', act: 'allowClosed', label: 'Run While Closed' };
   if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.', act: 'allowClosed', label: 'Allow' };
-  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: '', label: '' };
+  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: 'onlyOpen', label: 'Only While Open' };
   return null;
 }
 

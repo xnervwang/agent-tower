@@ -27,6 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const SL = require('./session-list');
+const palette = require('../../../../chat/test/ui/palette');
 
 const TAG = '[turn:claude-list-usage]';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
@@ -151,7 +152,7 @@ async function run(t) {
     'while the program\'s answer is awaited, the dialog shows the meter\'s 5-hour and weekly windows, and Loading usage data… at its foot', s && { bars: s.dialogBars, foot: s.dialogFoot, dialog: s.dialog });
     const ring = s && s.dialogFoot.ring;
     check(!!ring && ring.content === '""' && ring.width >= 8 && ring.width === ring.height && /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(ring.top) && ring.animation === 'sl-usage-turn'
-      && ((s.dark && ring.ink === '217,119,87') || (s.dialogFoot.light && ring.ink === '198,97,63') || (!s.dark && !s.dialogFoot.light)),
+      && ((s.dark && ring.ink === palette.rgb(palette.colour('claude-code', 'orange')).join()) || (s.dialogFoot.light && ring.ink === palette.rgb(palette.colour('claude-code', 'clay')).join()) || (!s.dark && !s.dialogFoot.light)),
     'the loading line follows a spinning ring like the panel dialogs\' ring, open at the top, in Claude\'s orange (the deeper clay in a light theme), not VS Code\'s progress blue', ring);
     await shot('claude-list-usage-04-waiting', { features: ['claude-list-usage'], part: SIDEBAR,
       expect: 'The Conversations side bar with the Account and usage dialog open over the list: the account lines, a "5-hour limit" bar at 100% in red with when it resets under it, a "Weekly limit" bar at 12% with its day, "Manage usage on claude.ai", and last a small orange turning ring, open at its top, with "Loading usage data…". Not: "Usage credits", a blue ring.' });

@@ -29,8 +29,7 @@ const { createScheduleCalls } = require('./schedule-calls');
 const confirmRequest = require('../confirm-request');
 const sourceIds = require('../source-ids');
 const codexPlanOn = require('../codex-plan-on');
-
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
+const engineRegistry = require('../engines/registry');
 
 /* The transcript of Claude Code conversation `id` in the Claude Code folder of the host's environment, or ''. */
 const claudeTranscriptOf = (id) => require('../engines/claude/sessions').transcriptOf(id, { env: process.env });
@@ -49,7 +48,8 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
     try { for (const c of api.conversations() || []) engineById.set(c.id, c.engine); } catch (_) { /* none */ }
   };
   const isOpen = (id) => { refreshOpen(); return engineById.has(id); };
-  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || 'opencode'; };
+  /* '' for a conversation the host does not have open: the checks then judge its calls as no agent's own. */
+  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || ''; };
   const opts = { isOpen, engineOf, log: say };
   if (confirmMs !== undefined) opts.confirmMs = confirmMs;
   if (pollMs !== undefined) opts.pollMs = pollMs;
@@ -103,13 +103,13 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
   const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
-  const NO_PLAN = Object.freeze(['antigravity']);
-  const featuresOf = (engine) => (!NO_PLAN.includes(engine) && (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded())) ? BOTH : MESSAGES);
+  const planOff = (engine) => !!engineRegistry.byId(engine) && !engineRegistry.byId(engine).workPlan;
+  const featuresOf = (engine) => (!planOff(engine) && (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded())) ? BOTH : MESSAGES);
   const sourceFor = (engine) => {
     if (sourceOf.has(engine)) return sourceOf.get(engine);
     const id = api.sourceIdOf(engine);
     const source = Object.freeze({
-      id, protocol: 1, label: LABELS[engine] || engine, get features() { return featuresOf(engine); },
+      id, protocol: 1, label: engineRegistry.labelOf(engine) || engine, get features() { return featuresOf(engine); },
       messaging: Object.freeze({ generic: true, channels: Object.freeze([]) }),
       madeRequest: (sessionId, kind, text, details) => madeRequest(sessionId, kind, text, details, engine),
       canDeliver: (sessionId) => !!api.record(`${engine}:${sessionId}`),

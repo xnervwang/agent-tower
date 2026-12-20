@@ -34,9 +34,15 @@ To restart the background process at once, run **Agent Tower: Restart Background
 
 ## If the background process stops
 
-The next window that needs the background process starts a new one. Any Claude Code turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+The next window that needs the background process starts a new one. A Claude Code turn in progress keeps running in the same `claude` process. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
 
 In an OpenCode or Codex tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind an OpenCode turn is lost, so send it again.
+
+## Scheduled tasks
+
+[Scheduled tasks](scheduled-tasks.md) run only in the background process. If you turn off `agentTower.chat.runInBackground`, no scheduled tasks run. While a task that runs with VS Code closed is active, the background process stays running even when it has nothing to do and no window is open. If you've allowed Agent Tower to add a system entry for restarting the background process, the system starts the process again when it isn't running. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+
+**Agent Tower: Stop Background Conversations** also stops scheduled tasks. No scheduled tasks run until you open a conversation and the background process starts again.
 
 ## Settings
 
@@ -58,4 +64,5 @@ The background process serves every window on the machine. Each conversation use
 - [Chat pages](chat.md)
 - [Supervisor panel](supervisor.md)
 - [Supervisors in the background](supervisor.md#supervisors-in-the-background)
+- [Scheduled tasks](scheduled-tasks.md)
 - [Uninstall](uninstall.md#before-you-uninstall)

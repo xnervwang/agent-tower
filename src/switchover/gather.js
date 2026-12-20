@@ -35,6 +35,7 @@ const os = require('os');
 const path = require('path');
 const codexPlans = require('../engines/codex/plugin-plans');
 const claudeData = require('../engines/claude/data-merge');
+const engineRegistry = require('../engines/registry');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* Names                                                                                                            */
@@ -80,7 +81,7 @@ const CHOICES = 'claude/claude-choices.json';
  * Agent Plus kept for them in its storage folders (<its storage>/<engine>) goes straight into that folder (mergeMachine).
  */
 const ENGINES = 'engines';
-const MACHINE_ENGINES = Object.freeze(['claude', 'codex']);
+const MACHINE_ENGINES = engineRegistry.ids((d) => d.plusFolder);
 /* The files of an engine's folder that hold an entry per conversation, job, channel, model or CODEX_HOME (the Claude
    engine's src/engines/claude/data-merge.js KEYED; the Codex engine's supervisor-choice.js FILE, skill-settings.js
    STATE_FILE and page-info.js WINDOWS_FILE) and the lists (data-merge.js LISTED), merged entry by entry. */

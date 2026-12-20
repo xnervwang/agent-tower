@@ -48,6 +48,7 @@ const LC = require('./claude-mode-line-closed');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
@@ -61,8 +62,8 @@ const MARK = Object.freeze({ dark: [132, 161, 242, 1], light: [74, 99, 175, 1], 
 const FORMULAS = Object.freeze({
   /* The box's edge while the focus is in it on a Claude Code page: the icon's orange, its deeper orange in a light
      theme. */
-  dark: { ...EXPECT.dark, fillControl: 'color-mix(in srgb, $P 10%, transparent)', focus: '#ff8a5b' },
-  light: { ...EXPECT.light, fillControl: EXPECT.light.raised, focus: '#c35422' },
+  dark: { ...EXPECT.dark, fillControl: 'color-mix(in srgb, $P 10%, transparent)', focus: palette.page('Claude Code', 'dark').mark },
+  light: { ...EXPECT.light, fillControl: EXPECT.light.raised, focus: palette.page('Claude Code', 'light').mark },
   hc: { P: 'var(--vscode-foreground)', strong: '$P', read: '$P', quiet: 'var(--vscode-descriptionForeground)', hairline: 'var(--vscode-contrastBorder)',
     focus: 'var(--vscode-focusBorder)', fillControl: 'transparent' },
 });

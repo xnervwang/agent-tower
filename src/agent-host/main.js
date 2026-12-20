@@ -155,7 +155,8 @@ function main(argv = process.argv.slice(2)) {
   /* What an engine does for one of its conversations reads the channels and settings of the window the host keeps for
      it (context.js inConversation). */
   let host = null;
-  const contexts = createContexts({ log, spawn: runners.spawn, d, envOf: (engine, id) => (host ? host.envOf(engine, id) : null) });
+  const contexts = createContexts({ log, spawn: runners.spawn, d, envOf: (engine, id) => (host ? host.envOf(engine, id) : null),
+    markOf: (engine, id) => (host ? host.markOf(engine, id) : null) });
   /* Each window's settings kept for its first folder, and the engines loaded with them when no window comes
      (no-window.js). */
   const noWindow = require('./no-window');

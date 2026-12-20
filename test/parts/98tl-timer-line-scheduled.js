@@ -31,6 +31,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(T.timerLineOf(head.replace('\n', '\r\n') + 'x'), { kind: 'scheduled', name: 'Morning triage', rest: 'x' }, 'with a CRLF too');
   eq([T.isTimerMessage('[Scheduled task "a": typed by me]'), T.isTimerMessage('Scheduled task: hello\n'), T.isTimerMessage('hello')], [false, false, false],
     'a message is the timer\'s only when its first line is whole');
+  eq([T.isTimerMessage('[Scheduled task "a": typed by me]\nhello'), T.isTimerMessage('[Wake-up set in this conversation: every hour]\nlook again'),
+    T.isTimerMessage(`${PREFIX.replace('sent by its timer', 'sent by its schedule')}x`), T.isTimerMessage(`${head.replace('sent by its schedule', 'sent by its timer')}x`)], [false, false, false, false],
+  'a first line with other words after the colon, as the user may type one, is not the timer\'s; nor is one with the other timer\'s words');
   eq([T.startsAsTimer('[Scheduled task "a": sent'), T.startsAsTimer('[Wake-up set in this conversation: x'), T.startsAsTimer('[Scheduled tasks are great]')], [true, true, false],
     'startsAsTimer() looks at the line\'s head');
 

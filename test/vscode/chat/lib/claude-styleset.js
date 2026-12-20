@@ -43,6 +43,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -60,10 +61,10 @@ const EXPECT = Object.freeze({
     well: 'rgba(0, 0, 0, .24)',
     hairline: 'color-mix(in srgb, $P 19%, transparent)',
     /* A main button's fill on a Claude Code page: its deeper orange, with white words at 4.57 to 1. */
-    fill: '#c35422',
+    fill: palette.page('Claude Code', 'dark').mainFill,
     shadow: 'rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgba(0, 0, 0, 0.2) 0px 6px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.64, l, .8) a b / 1)',
-    edge: '#ff8a5b',
+    edge: palette.page('Claude Code', 'dark').mark,
     added: 'oklab(from color-mix(in srgb, oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) 75%, $P) max(l, .76) a b)',
     removed: 'oklab(from color-mix(in srgb, oklch(from var(--vscode-gitDecoration-deletedResourceForeground) l c calc(h - clamp(0, h - 22, 25) * clamp(0, 46 - h, 1))) 60%, $P) max(l, .76) a b / 1)',
   },
@@ -76,10 +77,10 @@ const EXPECT = Object.freeze({
     well: 'rgba(0, 0, 0, .03)',
     hairline: 'color-mix(in srgb, $P 19%, transparent)',
     /* The same main button fill as in a dark theme. */
-    fill: '#c35422',
+    fill: palette.page('Claude Code', 'light').mainFill,
     shadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px, rgba(0, 0, 0, 0.06) 0px 4px 20px 0px',
     accent: 'oklab(from var(--vscode-focusBorder) clamp(.4, l, .56) a b / 1)',
-    edge: '#c35422',
+    edge: palette.page('Claude Code', 'light').mark,
     added: 'oklab(from oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #2b9459) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1))) min(l, .48, .47) a b / 1)',
     removed: 'oklab(from color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 85%, $P) min(l, .47) a b)',
   },

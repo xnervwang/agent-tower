@@ -21,6 +21,7 @@ const U = require('../../media/context-usage.js');
 const vm = require('../../src/ui/view-model');
 const { contextEventOf } = require('../../src/ui/chat-panel');
 const { at } = require('./page-order');
+const { colour, resolve } = require('./palette');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -144,7 +145,7 @@ test('a category that Claude Code names takes its colour from its id, and any ot
 
 test("the hues are the panel's: Claude's orange rotated, at one of three lightnesses for each kind of theme, and the buffer in the quiet ink", () => {
   const dark = rule(HUES, 'body[data-look="panel"]');
-  assert.deepEqual([dark['--cu-deep'], dark['--cu-mid'], dark['--cu-pale'], dark['--cu-orange']], ['.62', '.72', '.83', '#d97757']);
+  assert.deepEqual([dark['--cu-deep'], dark['--cu-mid'], dark['--cu-pale'], resolve(dark['--cu-orange'])], ['.62', '.72', '.83', colour('claude-code', 'orange')]);
   const want = { messages: 'mid) .12 calc(h + 210', prompt: 'pale) .12 calc(h + 50', tools: 'deep) .15 calc(h + 260', servers: 'deep) .1 calc(h + 150',
     'server-text': 'pale) .08 calc(h + 135', agents: 'deep) .07 calc(h + 25', memory: 'mid) .14 calc(h + 95', skills: 'mid) .15 calc(h + 315' };
   for (const [k, v] of Object.entries(want)) {

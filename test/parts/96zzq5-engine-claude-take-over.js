@@ -199,11 +199,13 @@ module.exports = async ({ eq, ok, tmp, root, wait }) => {
   const turnA = aEvents.filter((e) => e.type === 'turnStart').pop().turnId;
   eq([a.status, a.queued().map((q) => q.text)], ['waiting', ['And then this.']], 'the first conversation waits for the second permission, a message queued behind the turn');
 
+  const before = prog.kept.length;
   const left = await a.leaveRunning();
-  const kept = prog.kept[0] || {};
+  /* The checkpoints before it are of format 2, kept while the program ran (conversation.js saveLive()). */
+  const kept = prog.kept[prog.kept.length - 1] || {};
   const readTo = prog.bytes.length;
-  eq([left, prog.ended, prog.detached, kept.live, kept.cut, kept.open, kept.sessionId],
-    [true, false, true, 1, readTo, ['perm-2'], SID],
+  eq([left, prog.ended, prog.detached, kept.live, kept.cut, kept.open, kept.sessionId, prog.kept.length === before + 1, prog.kept.slice(0, before).every((k) => k.live === 2)],
+    [true, false, true, 1, readTo, ['perm-2'], SID, true, true],
     'handed over, the program is kept with its input open, the checkpoint naming the byte read to and the permission not answered');
   /* What the program says after the first host let go of it. */
   assistant([{ type: 'text', text: 'Waiting for you.' }]);

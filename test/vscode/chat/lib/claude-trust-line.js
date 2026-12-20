@@ -14,7 +14,7 @@
  *            Modern and Default High Contrast: one box with it, the line's sides and top corners the box's, and the
  *            line with no edge at its bottom, where the box keeps the strong hairline and square corners; the line's
  *            edge at rest the box's own, the page's mark (the orange of the Claude Code part of the extension's icon,
- *            #ff8a5b, the deeper #c35422 in a light theme) 30% into the box's ground as chat.css works out #composer's
+ *            its deeper orange in a light theme, palette.css) 30% into the box's ground as chat.css works out #composer's
  *            --box-at-rest and the line's --cc-trust-at-rest, and not the theme's input border; the amber tray worked
  *            out from the page as the panel does, the warning mark on the words' first line before them, the sentence
  *            no bigger than the chat's text on lines with room between them in the strong ink, Review trust a button
@@ -84,7 +84,7 @@ function readLine() {
         bg: fill(hc ? 'rgb(from var(--at-bg) r g b / 1)' : light ? 'oklch(from var(--at-raised) calc(l - .03) .03 80)' : 'oklch(from rgb(from var(--at-bg) r g b / 1) calc(l + .07) .028 80)'),
         mark: ink(hcLight ? '#8a6408' : light ? '#a87a00' : '#e1c08d'),
         read: ink('var(--cc-ink-read)'), strong: ink('var(--cc-ink-strong)'), quiet: ink('var(--cc-quiet)'), hairline: ink('var(--at-hairline-strong)'),
-        rest: ink(`color-mix(in srgb, ${light ? '#c35422' : '#ff8a5b'} 30%, ${f.backgroundColor})`),
+        rest: ink(`color-mix(in srgb, ${light ? 'var(--palette-claude-code-deep)' : 'var(--palette-claude-code-icon)'} 30%, ${f.backgroundColor})`),
         control: fill(hc ? 'transparent' : light ? 'var(--at-raised)' : 'var(--at-fill-control)'),
       },
       dark, light, hc,

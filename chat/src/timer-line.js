@@ -32,8 +32,9 @@ const SCHEDULED_TAIL = ': sent by its schedule, not by the user, and not an answ
 /* The longest a task's name is on the line. */
 const NAME_MAX = 80;
 
-/* Either first line: a wake-up's, or a scheduled task's with its name in double quotes. */
-const TIMER_LINE = /^\[(Wake-up set in this conversation|Scheduled task(?: "([^"\]\n]*)")?):[^\]\n]*\][ \t]*\r?\n/;
+/* Either first line: a wake-up's, or a scheduled task's with its name in double quotes, each with its own words after
+   the colon as they are written above. A line the user typed with other words after the colon is the user's. */
+const TIMER_LINE = /^\[(?:(Wake-up set in this conversation): sent by its timer|(Scheduled task)(?: "([^"\]\n]*)")?: sent by its schedule), not by the user, and not an answer to anything waiting for one\.\][ \t]*\r?\n/;
 const TIMER_HEAD = /^\[(?:Wake-up set in this conversation|Scheduled task(?: "[^"\]\n]*")?):/;
 
 /* A task's name as its line carries it: one line, no quotes, brackets or control characters, at most NAME_MAX long. */
@@ -53,8 +54,8 @@ function timerLineOf(text) {
   const t = textOf(text);
   const m = TIMER_LINE.exec(t);
   if (!m) return null;
-  const scheduled = m[1].startsWith(SCHEDULED_HEAD.slice(1));
-  return { kind: scheduled ? 'scheduled' : 'wakeup', name: scheduled ? m[2] || '' : '', rest: t.slice(m[0].length) };
+  const scheduled = !!m[2];
+  return { kind: scheduled ? 'scheduled' : 'wakeup', name: scheduled ? m[3] || '' : '', rest: t.slice(m[0].length) };
 }
 
 const isTimerMessage = (text) => !!timerLineOf(text);

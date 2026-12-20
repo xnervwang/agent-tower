@@ -229,7 +229,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [true, true, 'installed'], 'allowed later from the view, the entry is written');
       eq(x.sch.asked.filter((n) => n === 'schedules.entry').length > before, true, 'and the host is asked to make its own reading of it again');
       eq(fs.readFileSync(launcher.dirsFileOf(dirs(x.base)), 'utf8').split('\n').filter(Boolean), ['/x/exts'], 'the launcher\'s list of extensions folders has the window\'s');
-      eq(x.w.model().entry.text, 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', 'the view says tasks run with VS Code closed');
+      eq([x.w.model().entry.text, x.w.model().entry.act, x.w.model().entry.label], ['Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', 'onlyOpen', 'Only While Open'],
+        'the view says tasks run with VS Code closed, with a button to go back to running them only while it is open');
+      await x.w.act({ type: 'act', act: 'onlyOpen' });
+      await settle();
+      eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [false, false, 'absent'], 'taken back from the view, the answer is kept as no, for the host too, and the entry is removed');
+      eq([x.w.model().entry.text, x.w.model().entry.act, x.control.state.said.filter((m2) => m2.message === W.ASK_TEXT).length], ['Tasks run only while VS Code is open, as you chose.', 'allowClosed', 1],
+        'the view says so again, with the button to allow it, and nothing is asked');
+    } finally { x.w.dispose(); x.undo(); }
+  }
+  {
+    const off = 'disabled: the LaunchAgent io.example.autostart.0123 is turned off (System Settings > General > Login Items); Agent Tower leaves it so';
+    const x = start({ fail: { write: off } });
+    try {
+      x.memo.update(W.CONSENT_KEY, true);
+      x.sch.tasks.push(hostTask('aaaaaaaaaaa3'));
+      await settle();
+      x.sch.note();
+      await until(() => x.w.entry() && x.w.entry().state === 'failed', 3000);
+      const e = x.w.model().entry;
+      eq([e && e.tone, e && e.act, e && e.text],
+        ['bad', 'entryRetry', 'Tasks run only while VS Code is open: the LaunchAgent io.example.autostart.0123 is turned off (System Settings > General > Login Items); Agent Tower leaves it so.'],
+        'an entry the user turned off in the system: the view says it is off, not that it could not be written');
     } finally { x.w.dispose(); x.undo(); }
   }
   {

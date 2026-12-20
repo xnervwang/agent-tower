@@ -42,6 +42,7 @@ const { validId } = require('./session-manager');
 const { writeAtomic } = require('../../../src/files');
 const { PEEK_TOOLS, PEEK_SKILL } = require('../../../src/supervisors/table');
 const { withEnd } = require('../notices');
+const engineRegistry = require('../../../src/engines/registry');
 
 const FORMAT = 1;
 const CHECK_MS = 5 * 60000;
@@ -94,11 +95,12 @@ function noticeLine(c, { seesDetached = true, platform = process.platform } = {}
       + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. It runs no background command, claude --bg or `
       + 'claude -p job, subagent, scheduled prompt or alarm that would wake it.';
   }
-  /* A Codex conversation's own runs are codex exec ones (src/engines/codex/background.js); an OpenCode one's opencode run. */
-  const run = c.engine === 'codex' ? 'codex exec' : 'opencode';
-  const seen = seesDetached ? `background command, subagent, ${run} run or detached command` : 'background command or subagent';
+  /* A Codex conversation's own runs are codex exec ones (src/engines/codex/background.js); an OpenCode one's opencode run;
+     another agent's have no name here. */
+  const run = c.engine === 'codex' ? 'codex exec' : c.engine === 'opencode' ? 'opencode' : '';
+  const seen = seesDetached ? `background command, subagent, ${run ? `${run} run or ` : 'or '}detached command` : 'background command or subagent';
   const unseen = seesDetached ? ''
-    : ` ${brand.displayName} cannot see detached commands or ${run} runs on ${SYSTEMS[platform] || 'this system'}, so one may still be running for it.`;
+    : ` ${brand.displayName} cannot see detached commands${run ? ` or ${run} runs` : ''} on ${SYSTEMS[platform] || 'this system'}, so one may still be running for it.`;
   return `- ${name} has been idle for ${minutes(c.now - c.since)} minutes, since ${clockOf(c.since)}, and row ${c.row.num} of its plan, `
     + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. No ${seen} of its own is running to wake it.${unseen}`;
 }
@@ -125,7 +127,8 @@ const watchedOf = (s) => s.activity === 'background' || (Array.isArray(s.backgro
  * deps:
  *   dir()           the plans folder, which holds each conversation's <id>.steward.json
  *   planDir(id)     optional: the folder of that conversation's own plan, its agent's (dir() otherwise)
- *   engineOf(id)    optional: 'opencode', 'claude', 'codex' or 'antigravity'
+ *   engineOf(id)    optional: 'opencode', 'claude', 'codex' or 'antigravity'; without it, the default engine's
+ *                   (src/engines/registry.js isDefault)
  *   sourceOf(id)    optional: the source id Agent Tower lists it under, for the notice (this extension's otherwise)
  *   store()         the folder of the records, in this extension's global storage
  *   ids()           the conversations this window shows
@@ -218,7 +221,7 @@ function createUnwatched(deps) {
       try { title = String(deps.title(id) || ''); } catch (_) { /* none */ }
       if (title === NO_TITLE) title = '';
       if (!byLead.has(leadKey)) byLead.set(leadKey, { lead, items: [] });
-      const of = { engine: ask('engineOf', id), sourceId: ask('sourceOf', id) };
+      const of = { engine: typeof deps.engineOf === 'function' ? ask('engineOf', id) : engineRegistry.defaultEngine().id, sourceId: ask('sourceOf', id) };
       for (const d of due) byLead.get(leadKey).items.push({ rec, d, line: noticeLine({ id, title, row: d.row, since, now: t, told: d.told, last: d.last, ...of }, { seesDetached: sees(), platform }) });
     }
     const out = [];

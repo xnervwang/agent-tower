@@ -34,6 +34,7 @@ const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
+const engineRegistry = require('../engines/registry');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
@@ -42,8 +43,6 @@ const { mergeEnded } = require('./turn-ends');
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
-/* The agents' names, for a conversation only the conversation host's state file names. */
-const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' });
 const STEP_MS = 30000;
 /* How long after a judgment that changed with the conversations the window judges again before it asks the host to
    switch (steer()). */
@@ -203,7 +202,7 @@ function create(deps) {
       /* A conversation with no message yet that no window shows, such as a New Conversation tab closed before its first
          message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
-      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }

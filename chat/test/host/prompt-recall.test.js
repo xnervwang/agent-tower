@@ -71,14 +71,14 @@ test('only what the user typed is kept: not a message another conversation or a 
     { type: 'userMessage', text: 'typed by hand', at: 1 },
     { type: 'userMessage', text: 'added', at: 1, synthetic: true },
     { type: 'userMessage', text: 'from another', at: 1, sender: { sessionId: 'x' } },
-    { type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 },
+    { type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 },
     { type: 'userMessage', text: `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`, at: 1 },
     { type: 'assistantText', text: 'a reply', at: 1 },
   ];
   for (const ev of sent) r.recordEvent('claude', ev, A);
   assert.deepEqual(await r.list('claude', A), ['typed by hand']);
   assert.equal(R.ownWords({ type: 'userMessage', text: 'typed by hand', at: 1 }), 'typed by hand');
-  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 }), '');
+  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 }), '');
 });
 
 test('the global state is written once for twenty messages sent in a row, after FLUSH_MS, with what another window wrote meanwhile kept', async () => {
@@ -158,8 +158,9 @@ test("OpenCode's prompt history is in its state folder: XDG_STATE_HOME, else ~/.
 
 test('the window records a Claude Code and an OpenCode conversation\'s typed messages, gives their pages the list and writes what is left as it closes', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
-  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine \|\| 'opencode'\) \? \(\) => recall\.list\(conv\.engine \|\| 'opencode', conv\.cwd\) : undefined,/);
+  assert.match(index, /if \(PROMPT_KINDS\.includes\(inner\.engine\)\) \{ const kind = inner\.engine; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
+  assert.deepEqual(Object.keys(require('../../src/host/prompt-recall').KEYS).sort(), ['claude', 'codex', 'opencode'], 'the agents whose typed messages are kept');
+  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine\) \? \(\) => recall\.list\(conv\.engine, conv\.cwd\) : undefined,/);
   assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
   assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);
 });

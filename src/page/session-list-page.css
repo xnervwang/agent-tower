@@ -159,7 +159,7 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-bar { display: flex; flex-direction: column; gap: 3px; }
 .sl-track { margin-left: 22px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--vscode-input-border, color-mix(in srgb, var(--vscode-foreground) 20%, transparent)); }
 .sl-fill { height: 100%; background: var(--vscode-progressBar-background); }
-.sl-fill.sl-high { background: #d97757; }
+.sl-fill.sl-high { background: var(--palette-claude-code-orange); }
 .sl-reset { margin-left: 22px; text-align: right; font-size: .8em; opacity: .7; font-variant-numeric: tabular-nums; }
 /* A bar its source grades itself (`level`), as Claude Code grades its usage meter: from the program's warning share in
    the warning colour of a Claude Code page, at the limit in its error colour, the share in bold and in that colour's
@@ -302,8 +302,8 @@ body.vscode-high-contrast-light .sl-usage-stop { --sl-warning-mark: #8a6408; }
    top, in Claude's orange (the deeper clay in a light theme), turning once a second, still where motion is reduced;
    at the foot, under the windows the meter holds, it shows a fifth of a second after the dialog opens, as the panel's
    does. This dialog is Claude Code's alone (session-list.js IN_PLACE). */
-.sl-usage-loading { display: flex; align-items: center; --sl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px); --sl-usage-ring-ink: #d97757; }
-body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-loading { --sl-usage-ring-ink: #c6613f; }
+.sl-usage-loading { display: flex; align-items: center; --sl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px); --sl-usage-ring-ink: var(--palette-claude-code-orange); }
+body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-loading { --sl-usage-ring-ink: var(--palette-claude-code-clay); }
 .sl-usage-loading::before { content: ""; flex: none; box-sizing: border-box; width: var(--sl-usage-ring); height: var(--sl-usage-ring); margin-inline: 1px 8px; border: 1.5px solid var(--sl-usage-ring-ink);
   border-top-color: transparent; border-radius: 50%; animation: sl-usage-turn 1s linear infinite; }
 .sl-usage-foot { animation: sl-usage-late 0s 0.2s backwards; }

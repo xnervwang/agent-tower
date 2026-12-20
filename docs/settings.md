@@ -108,12 +108,12 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
-| `agentTower.chat.scheduledTasks` | `false` | User | Off by default. When on, the **Scheduled tasks** view shows in the Conversations sidebar below the conversation list, and **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks** are in the Command Palette, to make, list, pause and delete scheduled tasks. Agent Tower's background host keeps the tasks, so the view lists them while the host runs, and says so when `agentTower.chat.runInBackground` is off |
+| `agentTower.chat.scheduledTasks` | `false` | User | [Scheduled tasks](scheduled-tasks.md#turn-on-scheduled-tasks) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.resources` | `true` | User | [Resources](resources.md#settings), [Token costs](token-costs.md#what-each-feature-adds) |
-| `agentTower.chat.scheduleTools` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.scheduleTools` | `true` | User | [Scheduled tasks](scheduled-tasks.md#tasks-a-model-asks-for), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
@@ -156,9 +156,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Next Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: Previous Conversation** | yes |  | [Conversations sidebar](conversations.md#jump-to-a-conversation-by-title-or-id) |
 | **Agent Tower: New Temporary Conversation** | yes |  | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
-| **Agent Tower: New Scheduled Task** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **New Task** at the top of the Scheduled tasks view | [Settings and commands](settings.md#settings) |
-| **Agent Tower: Show Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on |  | [Settings and commands](settings.md#settings) |
-| **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Settings and commands](settings.md#settings) |
+| **Agent Tower: New Scheduled Task** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **New Task** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#make-a-task) |
+| **Agent Tower: Show Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on |  | [Scheduled tasks](scheduled-tasks.md#use-the-scheduled-tasks-view) |
+| **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Scheduled tasks](scheduled-tasks.md#run-pause-edit-and-delete) |
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
 | **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar | [Chat pages](chat.md#commands) |
