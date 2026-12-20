@@ -19,7 +19,7 @@ const path = require('path');
 const fake = require('./fake-vscode');
 const { fakeEngine, PY, OTHER_ID, HOOK } = require('./fake-codex-engine');
 const { createCodexWorkPlan, COMMANDS, CONTEXT } = require('../../src/host/codex-work-plan');
-const { STORE_FILE, MAX_AGE_MS } = require('../../src/host/codex-plan-store');
+const { STORE_FILE, MAX_AGE_MS, FORMAT, createStore } = require('../../src/host/codex-plan-store');
 const names = require('../../../src/engines/codex/plugin-names');
 const plugin = require('../../../src/engines/codex/plugin');
 
@@ -275,4 +275,43 @@ test('with the stand-in app-server: the load that installs keeps nothing, the ne
     'one app-server for the install and one for the look after it, none while nothing changed, one once config.toml changed');
   assert.ok(installs.lines.some((l) => /changed while Codex was looked at/.test(l)), 'the install changed what the look goes by');
   assert.deepEqual([takes.notice, takes.notice && takes.notice.command], [looks.notice, COMMANDS.trust], 'the hooks still wait for trust, as the look found');
+});
+
+/* What a later build would keep: the same file in a form one higher, with a record this build cannot read. */
+const laterStore = (file, i) => `${JSON.stringify({ format: FORMAT + 1, records: [{ key: `later-${i}`, at: Date.now(), facts: { v: i }, found: { kept: i }, more: 'a later field' }] })}\n`;
+
+test('a later build\'s findings in a newer form, that build and this one writing in turn for twenty rounds: this build takes nothing up from them and never rewrites or removes the file', () => {
+  const storage = tmp();
+  const file = path.join(storage, STORE_FILE);
+  const ours = createStore(storage);
+  const facts = { source: {}, inputs: { n: 1 }, files: {} };
+  const changed = [];
+  for (let i = 0; i < 20; i++) {
+    fs.writeFileSync(file, laterStore(file, i));
+    const before = fs.readFileSync(file, 'utf8');
+    const found = ours.find(facts);
+    const not = ours.keep(facts, { codexHome: '/h', others: [], review: [] });
+    ours.drop();
+    let after = null;
+    try { after = fs.readFileSync(file, 'utf8'); } catch (_) { after = null; }
+    if (after !== before) changed.push(i);
+    if (i === 0) assert.deepEqual([found.found, /newer form/.test(found.why || ''), /newer form/.test(not)], [undefined, true, true]);
+  }
+  assert.deepEqual(changed, [], 'the later build\'s file is the same, byte for byte, after every round');
+});
+
+test('windows of this build loading twenty times while a later build keeps its findings in a newer form: each looks at Codex and leaves the later build\'s file as it was', async () => {
+  const m = machine();
+  const changed = [];
+  let opens = 0;
+  for (let i = 0; i < 20; i++) {
+    fs.mkdirSync(m.storage, { recursive: true });
+    fs.writeFileSync(storeOf(m), laterStore(storeOf(m), i));
+    const before = fs.readFileSync(storeOf(m), 'utf8');
+    const w = await load(m);
+    opens += w.opens;
+    if (fs.readFileSync(storeOf(m), 'utf8') !== before) changed.push(i);
+    w.plan.dispose();
+  }
+  assert.deepEqual([changed, opens], [[], 20]);
 });
