@@ -336,7 +336,7 @@ test('a folded question card\'s fold button stands at the row\'s end, without th
 });
 
 test('a file card\'s review note is drawn like the panel\'s card notes, and its button like their buttons', () => {
-  const rules = sheet('chat.css');
+  const rules = rulesOf(chatText.style());
   const note = of(rules, '.cc-file-note');
   assert.deepEqual([note.margin, note.color, note['font-size'], note['line-height']],
     ['2px 0', 'var(--cc-ink-read, var(--vscode-foreground))', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', '1.5']);
