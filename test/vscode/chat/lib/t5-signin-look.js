@@ -31,6 +31,7 @@ const path = require('path');
 const { helpers, frameWith } = require('./window');
 const { launcher, readSignIn } = require('./t5-signin');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
 
@@ -44,7 +45,7 @@ const VSCODE_FIND = '.simple-find-part-wrapper .simple-find-part.visible';
 const NO_SIGN_IN = Object.freeze({ CLAUDE_CODE_USE_BEDROCK: '0', CLAUDE_CODE_USE_VERTEX: '0', CLAUDE_CODE_USE_FOUNDRY: '0',
   ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', CLAUDE_CODE_OAUTH_TOKEN: '' });
 /* The clay of Claude Code's buttons, mixed with 8% black for the main card. */
-const CLAY = [195, 84, 34];
+const CLAY = palette.rgb(palette.colour('claude-code', 'deep'));
 const MAIN = CLAY.map((c) => c * 0.92);
 
 /* In the page: the colours of the sign-in page as drawn, and the quiet ink the panel's formula gives for the theme's
@@ -75,7 +76,7 @@ function measure() {
   const fg = parse(colourOf(fgText));
   const bg = parse(colourOf(bgText));
   const accent = colourOf('var(--at-accent)');
-  const edge = parse(colourOf('var(--cc-edge, #ff8a5b)'));
+  const edge = parse(colourOf('var(--cc-edge, var(--palette-claude-code-icon))'));
   /* The editor's background, and the raised surface the panel works out from it. */
   const editor = parse(colourOf('var(--vscode-editor-background)'));
   const raised = parse(colourOf('oklab(from var(--vscode-editor-background) max(l + .05, .195) a b / 1)'));
@@ -185,7 +186,7 @@ async function run(t) {
     await until(async () => !(await page.locator('.workbench-hover-container').first().isVisible().catch(() => false)) || null, 5000);
     const m = await f.evaluate(measure);
     console.log(`  note  sign-in page colours in ${m.theme}: foreground ${m.fg}, page ${m.bg}; main card ${m.mainText}, line under Anthropic Console ${m.noteText}, the panel's formula ${JSON.stringify(round(m.quiet))}`);
-    check(m.clay === '#c35422' && near(m.main, MAIN, 1), 'Claude.ai subscription\'s card is the page\'s deeper orange with 8% black, about RGB 179, 77, 31, not the theme\'s button colour', m);
+    check(m.clay === palette.colour('claude-code', 'deep') && near(m.main, MAIN, 1), 'Claude.ai subscription\'s card is the page\'s deeper orange with 8% black, about RGB 179, 77, 31, not the theme\'s button colour', m);
     check(near(m.mainLabel, [255, 255, 255], 0.5) && near(m.mainNote, [255, 255, 255], 0.5), 'its name and its line are white', m);
     check(!!m.quiet && near(m.note, m.quiet, 1.5), 'the line under Anthropic Console is the panel\'s quiet ink for this theme\'s foreground and page', m);
     check(near(m.ground, m.editor, 0.5) && near(m.otherFill, m.raised, 1),

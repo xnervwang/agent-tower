@@ -43,6 +43,7 @@ const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -57,14 +58,14 @@ const LOOK_SLACK = 4;
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 /* A Claude Code page's orange, the extension icon's, and its deeper orange in a light theme; in high contrast its ring
    is drawn in that orange too, written out there (claude-composer-footer.css --ring-mark). */
-const ORANGE = [255, 138, 91];
-const CLAY = [195, 84, 34];
+const ORANGE = palette.rgb(palette.colour('claude-code', 'icon'));
+const CLAY = palette.rgb(palette.colour('claude-code', 'deep'));
 /* OpenCode's blue, the bottom right block of Agent Tower's mark, and the deeper blue a light theme takes. */
-const OC_BLUE = [90, 169, 255];
-const OC_DEEP = [42, 120, 204];
+const OC_BLUE = palette.rgb(palette.colour('opencode', 'icon'));
+const OC_DEEP = palette.rgb(palette.colour('opencode', 'deep'));
 /* A Codex page's green, the lower left block of Agent Tower's mark, and the deep green a light theme takes. */
-const CX_GREEN = [61, 214, 140];
-const CX_DEEP = [20, 127, 78];
+const CX_GREEN = palette.rgb(palette.colour('codex', 'icon'));
+const CX_DEEP = palette.rgb(palette.colour('codex', 'deep'));
 /* The colour each page draws its own marks in, in theme `which`, as its focused box's edge. */
 function brandOf(agent, which) {
   if (agent === 'claude') return which === 'light' ? CLAY : ORANGE;
@@ -438,8 +439,8 @@ async function run(t) {
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
         const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge`
-          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#2a78cc)' : 'light sky blue (#5aa9ff)'} edge`
-          : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? 'deep green (#147f4e)' : 'bright mint green (#3dd68c)'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
+          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? `medium blue (${palette.colour('opencode', 'deep')})` : `light sky blue (${palette.colour('opencode', 'icon')})`} edge`
+          : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? `deep green (${palette.colour('codex', 'deep')})` : `bright mint green (${palette.colour('codex', 'icon')})`} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);
         await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. ${agent === 'codex' ? '' : `The small context ring among the buttons is a thin circle with a short ${agent === 'claude' ? (which === 'light' ? 'clay-coloured' : 'orange') : 'blue'} stroke at its top, the rest of it faint. `}No dialog covers or dims the page.`);

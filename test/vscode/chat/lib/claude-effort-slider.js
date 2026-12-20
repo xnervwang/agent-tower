@@ -14,7 +14,7 @@
  *   the track   a long rounded bar inside the popup, clear of its right edge and its foot, on the strong hairline
  *               (framed in the contrast border and not filled in high contrast)
  *   the fill    from the track's left end up to and round the knob, in the page's fill, the deeper orange of Agent
- *               Tower's icon, #c35422 (the active option colour in high contrast), as a switch that is on beside it
+ *               Tower's icon, palette.css's deep orange (the active option colour in high contrast), as a switch that is on beside it
  *   the marks   one small round dot a level, all alike and evenly apart on the track's middle, those under the fill in
  *               the button's text colour at 55% and the others in the menu's quiet ink at 40% (the page's colour and the
  *               contrast border in high contrast)
@@ -33,6 +33,7 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -43,11 +44,11 @@ const LEVELS = Object.freeze(['Low', 'Medium', 'High', 'Extra high', 'Max']);
 const accentOf = (name) => EXPECT[name].accent;
 const FORMULAS = Object.freeze({
   dark: { P: EXPECT.dark.P, quiet: EXPECT.dark.quiet, track: EXPECT.dark.hairline, edge: 'transparent', accent: accentOf('dark'),
-    fill: '#c35422',
+    fill: palette.page('Claude Code', 'dark').fill,
     mark: 'color-mix(in srgb, oklab(from $QUIET calc(l + .03) a b) 40%, transparent)', passed: 'color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent)',
     knob: 'var(--vscode-button-foreground)', ring: 'color-mix(in srgb, $G 60%, transparent)' },
   light: { P: EXPECT.light.P, quiet: EXPECT.light.quiet, track: EXPECT.light.hairline, edge: 'transparent', accent: accentOf('light'),
-    fill: '#c35422',
+    fill: palette.page('Claude Code', 'light').fill,
     mark: 'color-mix(in srgb, oklab(from $QUIET min(l, .5) a b) 40%, transparent)', passed: 'color-mix(in srgb, var(--vscode-button-foreground) 55%, transparent)',
     knob: 'var(--vscode-button-foreground)', ring: 'color-mix(in srgb, $G 60%, transparent)' },
   hc: { P: 'var(--vscode-foreground)', track: 'transparent', edge: 'var(--vscode-contrastBorder)', accent: 'var(--vscode-focusBorder)',

@@ -10,7 +10,7 @@
  * question. As the panel draws it:
  *   the figure    12 cells by 9, a cell 3px rounded to whole screen pixels (36 by 27 at a scale of 1): in the picture of
  *                 its stage each cell of the body and the raised hand in Claude's orange, the two eyes dark, the rest
- *                 not; the orange and the eyes as the page resolves them, #d97757 and #20110a
+ *                 not; the orange and the eyes as the page resolves them, Claude's orange (palette.css) and #20110a
  *   its place     right before the card, hidden from screen readers; its stage's right edge 20px in from the card's,
  *                 its foot on the card's top; the strip it stands on as wide as the card, 31px high, fading in over 8px
  *                 into the page's background
@@ -28,13 +28,14 @@
  */
 const pixels = require('../../lib/pixels');
 const SP = require('./screen-px');
+const palette = require('../../../../chat/test/ui/palette');
 const C = require('./t2-cards');
 const { cutOut } = require('./claude-answer-arrow');
 const { FIGURE } = require('../../../../chat/media/claude-perch.js');
 
 const MESSAGE = '[turn:claude-perch] Run the command, then ask.';
 const THEMES = Object.freeze([['Dark 2026', 'vscode-dark', 'dark'], ['Light 2026', 'vscode-light', 'light']]);
-const ORANGE = [217, 119, 87];
+const ORANGE = palette.rgb(palette.colour('claude-code', 'orange'));
 const EYE = [32, 17, 10];
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
@@ -195,7 +196,7 @@ async function run(t) {
         && p.strip.image.includes(p.bg) && /^linear-gradient\(rgba\(0, 0, 0, 0\)/.test(p.strip.image),
         `${w}: the strip it stands on is as wide as the card and 31px high, fading in over 8px into the page's background (${p.bg})`, { strip: p.strip, card: p.card, bg: p.bg });
       check(p.above !== null && under(p.card.top - p.above, 35) && near(p.room, 35), `${w}: the card is 35px under the row above it, the figure's room`, { above: p.above, card: p.card.top, room: p.room });
-      check(sameRgb(p.fill, ORANGE) && sameRgb(p.eyes, EYE), `${w}: the figure is in Claude's orange (#d97757), its eyes #20110a`, { fill: p.fill, eyes: p.eyes });
+      check(sameRgb(p.fill, ORANGE) && sameRgb(p.eyes, EYE), `${w}: the figure is in Claude's orange (${palette.colour('claude-code', 'orange')}), its eyes #20110a`, { fill: p.fill, eyes: p.eyes });
       const pic = await pictureOf('.cc-perch-stage');
       const seen = cellsOf(pic.img, cell, pic.scale || pic.img.width / (12 * cell), pic.dx, pic.dy);
       check(seen.join('\n') === figureOf(FIGURE).join('\n'), `${w}: in the picture each cell of the body and the hand is orange, the two eyes dark, the rest neither`,

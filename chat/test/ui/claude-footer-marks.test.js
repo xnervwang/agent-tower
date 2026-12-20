@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, rgb } = require('./palette');
 const css = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
 
@@ -66,8 +67,8 @@ test('the plus, the slash in its box, the arrow, the info sign and the x are dra
 
 test('the empty send arrow is the mode colour 70% over the raised ground: (215,144,121) in Light 2026', () => {
   assert.equal(css.of(RULES, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty')['--send-mark'], 'color-mix(in srgb, var(--cc-edge) 70%, var(--box-raised))');
-  /* Claude's clay (198,97,63) 70% over white. */
-  assert.deepEqual([198, 97, 63].map((c) => Math.round(0.7 * c + 0.3 * 255)), [215, 144, 121]);
+  /* Claude's clay 70% over white. */
+  assert.deepEqual(rgb(colour('claude-code', 'clay')).map((c) => Math.round(0.7 * c + 0.3 * 255)), [215, 144, 121]);
 });
 
 test('in a light theme the message box is white 40% into the editor background, or the side bar on a side bar ground', () => {
