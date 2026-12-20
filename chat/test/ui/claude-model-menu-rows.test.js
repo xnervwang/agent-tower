@@ -107,7 +107,8 @@ class El {
 }
 const grab = (from, to) => { const at = PAGE.indexOf(from); assert.ok(at >= 0, `chat.js has ${from.trim()}`); return PAGE.slice(at, PAGE.indexOf(to, at + from.length)); };
 function menu(list, current, selection = 'claude/default') {
-  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, models: { list, selection }, modelSel: { dataset: { current } }, modelOpen: new Set(),
+  /* RM, an OpenCode page's Recent models, is the OpenCode page part's (opencode-chat.js): none on a Claude Code page. */
+  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, RM: null, models: { list, selection }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     icon: () => new El('i'), drawnCheck: () => { const e = new El('svg'); e.className = 'model-check'; return e; } };
   vm.createContext(ctx);

@@ -789,6 +789,9 @@ const SCRIPTS = Object.freeze([
      hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
   ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
+  /* What chat.js does on an OpenCode page that no other page does (window.OpenCodeChat): the hooks and the modules
+     chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'opencode-chat.js'],
   ['media', 'plan-notes.js'],
   /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,
      which chat.js makes as window.ClaudeChat and the logic module of chat.js reads claudeImageFile from: right before

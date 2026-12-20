@@ -140,7 +140,8 @@ test('a reply\'s single line break is a line break on a Codex page too, and its 
 });
 
 test('the Copy under a reply on a Codex page is the Claude Code panel\'s: Copy response, and Copy response to clipboard for a screen reader', () => {
-  assert.match(PAGE, /const REPLY_COPY = AGENT === 'OpenCode' \? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
+  assert.match(PAGE, /const replyCopy = hook\('replyCopy'\);\n\s*const REPLY_COPY = replyCopy \? replyCopy\(\) : 'Copy response', REPLY_COPY_NAME = replyCopy \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
+  assert.equal(typeof CXP.create({ AGENT: 'Codex', LOOK: 'codex', P }).replyCopy, 'undefined', 'a Codex page has the shared words');
   assert.match(body('replyActions'), /host\.copyBtn\.setAttribute\('aria-label', REPLY_COPY_NAME\);/);
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}/, 'its words stay while it shows it copied');
 });

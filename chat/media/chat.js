@@ -3822,8 +3822,6 @@
      body's data-caps, which the host writes as it builds the page, until the first caps message, then those of each caps
      message (noteCaps), which writes them on the body again for the style sheets. */
   const CAPS = new Set(String(document.body.dataset.caps || '').split(' ').filter(Boolean));
-  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
-  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
      (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
      reads the mark only on a thinking block with words. */
@@ -4214,6 +4212,16 @@
   /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
      use (rail-peek.js, claude-row-look.css). */
   if (!CT && LOOK === 'panel' && window.RailPeek) window.RailPeek.create({ rail, log });
+  /* What an OpenCode page has that no other page does (opencode-chat.js): the modules this file reads by name there, and
+     the hooks hook() gives in place of a branch on the page, asked before the panel look's. Any other page makes none
+     of it. */
+  const OCK = AGENT === 'OpenCode' && window.OpenCodeChat ? window.OpenCodeChat.create({ AGENT, window, P }) : null;
+  if (OCK) PAGE_PARTS.push(OCK);
+  /* The modules it gives by these names, each null where the page has none, and both on any other page. */
+  const {
+    OP = null,
+    RM = null,
+  } = OCK ? OCK.names : {};
   /* What a page of the panel look, a Claude Code or an OpenCode page, has that a Codex page does not, and what a Claude
      Code page has alone (claude-chat.js): the modules this file reads by name there, and the hooks hook() gives in
      place of a branch on the page. A Codex page makes none of it. */
@@ -9610,8 +9618,9 @@
   }
   /* The Copy button's words under a reply. On a Codex or Claude Code page they are the Claude Code panel's: its hover
      Copy response, its name for a screen reader Copy response to clipboard, both kept while it shows it copied; an
-     OpenCode page's says Copy the reply, then Copied. */
-  const REPLY_COPY = AGENT === 'OpenCode' ? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' ? REPLY_COPY : `${REPLY_COPY} to clipboard`;
+     OpenCode page's says Copy the reply, then Copied (opencode-chat.js replyCopy). */
+  const replyCopy = hook('replyCopy');
+  const REPLY_COPY = replyCopy ? replyCopy() : 'Copy response', REPLY_COPY_NAME = replyCopy ? REPLY_COPY : `${REPLY_COPY} to clipboard`;
   /* `tail`: the reply ends its turn, with the turn's figures or its Interrupted row (placeFigures): on a Claude Code or
      OpenCode page it alone keeps the room of the panel's row under it (P.replyRooms, claude-reply-room.css) and shows
      Copy and Bookmark at rest as the last reply (chat.css .last-reply). */
@@ -10926,20 +10935,12 @@
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
            "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
            "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it
-           (claude-chat.js askLines). */
+           (claude-chat.js askLines). An OpenCode page asks for a file's write or edit, and about a command, in the same
+           words (opencode-chat.js askLines). */
         let searchAsk = null;
         let mcpAsk = null;
         const askLines = NEW_LOOK && !decided && !lines.headed ? hook('askLines') : null;
         if (askLines) ({ searchAsk, mcpAsk } = askLines(lines, req, commands));
-        /* An OpenCode page asks for a file's write or edit in the same words, its file named once. */
-        else if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && /^(write|edit)$/.test(String(req.kind || '')) && req.path) {
-          Object.assign(lines, { label: req.kind === 'write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
-        }
-        /* An OpenCode page asks about a command in the same words: "Allow this bash command?" for its bash tool, "Allow
-           this shell command?" for its other shell tool. */
-        if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && req.command && P.isShell(req.tool)) {
-          Object.assign(lines, { label: `Allow this ${/^bash$/i.test(String(req.tool)) ? 'bash' : 'shell'} command?`, tool: '' });
-        }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords, codex-chat.js requestWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
         const cxWords = decided ? null : hook('requestWords');
@@ -16728,8 +16729,7 @@
      and tells them when the page asks, once it has loaded and each time the menu opens, and once a pick is kept
      ('recentModels' { entries }). The rows are worked out as the menu is drawn, from the models listed and the efforts
      of the model in use, so that a model no longer listed, and an effort the model in use does not take, are left out;
-     the entries stay. A filter typed in the box hides them. */
-  const RM = AGENT === 'OpenCode' && window.RecentModels ? window.RecentModels : null;
+     the entries stay. A filter typed in the box hides them. The module, RM, is opencode-chat.js's. */
   let recentKept = [];
   const modelRecent = el('div', 'model-recent');
   modelRecent.hidden = true;

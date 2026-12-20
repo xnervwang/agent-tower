@@ -98,7 +98,8 @@ test("a call's input shows a command as typed and one-line arguments as name: va
 
 test('a reply has Copy and Bookmark under it once its turn has ended, and the bookmarks given to the list of your messages are listed there', () => {
   assert.match(PAGE, /host\.copyBtn = actButton\('reply-copy', 'copy', REPLY_COPY\);/);
-  assert.match(PAGE, /const REPLY_COPY = AGENT === 'OpenCode' \? 'Copy the reply' : 'Copy response', REPLY_COPY_NAME = AGENT === 'OpenCode' \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
+  assert.match(PAGE, /const replyCopy = hook\('replyCopy'\);\n\s*const REPLY_COPY = replyCopy \? replyCopy\(\) : 'Copy response', REPLY_COPY_NAME = replyCopy \? REPLY_COPY : `\$\{REPLY_COPY\} to clipboard`;/);
+  assert.match(PAGE, /function replyCopy\(\) \{\n\s*return 'Copy the reply';/, "an OpenCode page's words (opencode-chat.js)");
   assert.match(PAGE, /const markTip = hook\('markTip'\);\n\s*host\.markBtn = actButton\('reply-mark', 'bookmark', markTip \? markTip\(false\) : 'Bookmark the reply'\);/);
   assert.match(PAGE, /function markTip\(on\) \{\n\s*return on \? 'Remove bookmark' : 'Bookmark response';/);
   assert.match(PAGE, /keep\(\{ bookmarks: \[\.\.\.marked\]\.slice\(-200\) \}\);/, 'the page state keeps the bookmarks');

@@ -224,9 +224,13 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   for (const want of ['display: table;', 'border: none;', 'background: none;', 'margin: 0;', 'border-radius: 0;']) assert.ok(inner.includes(want), want);
 });
 
-/* The Copy button's words on the page of `agent`, as the page's line declares them. */
+/* The Copy button's words on the page of `agent`, as the page's lines declare them with the hook that page has. */
 function copyWords(agent) {
-  return new Function('AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line(/\n {2}const REPLY_COPY = [^\n]*\n/)} return [REPLY_COPY, REPLY_COPY_NAME];`)(agent);
+  return new Function('AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${copyLines()} return [REPLY_COPY, REPLY_COPY_NAME];`)(agent, pageHook({ AGENT: agent }));
+}
+/* The page's lines that declare the Copy button's words, the hook they take first. */
+function copyLines() {
+  return line(/\n {2}const replyCopy = hook\('replyCopy'\);\n {2}const REPLY_COPY = [^\n]*\n/);
 }
 
 test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: Copy response, Copy response to clipboard for a screen reader, a check for two seconds', () => {
@@ -236,7 +240,7 @@ test('the Copy under a reply on a Claude Code page is the Claude Code panel\'s: 
   const host = { el: el('div', 'msg reply tl'), item: { id: 'r-1' } };
   host.el.appendChild = (k) => host.el.append(k);
   const make = new Function('AGENT', 'el', 'icon', 'addBranchButton', 'MP', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet marked = new Set(); const MARK_TIP = 'Bookmark the reply';
-    ${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fnSrc('actButton')}${fnSrc('replyActions')}${fnSrc('paintMark')} return replyActions;`);
+    ${copyLines()}${fnSrc('actButton')}${fnSrc('replyActions')}${fnSrc('paintMark')} return replyActions;`);
   make('Claude Code', el, icon, () => {}, null, pageHook({ AGENT: 'Claude Code' }))(host);
   assert.equal(host.copyBtn.title, 'Copy response');
   assert.equal(host.copyBtn.getAttribute('aria-label'), 'Copy response to clipboard');

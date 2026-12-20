@@ -65,7 +65,13 @@ test("the view model's rows of a plan mode turn have what the page reads to offe
 
 test('an OpenCode page asks about Implement by the turn, and a Codex page by the plan as before', () => {
   assert.match(PAGE, /const OP = AGENT === 'OpenCode' && window\.OpenCodePlan \? window\.OpenCodePlan : null;/);
-  assert.ok(PAGE.indexOf('const OP = AGENT') > PAGE.indexOf('const AGENT = '), 'made once the page knows its agent: read any earlier, it stops the page as it starts');
+  /* Made in the OpenCode page part (opencode-chat.js), which chat.js makes once it knows its agent and takes OP from:
+     read any earlier, it stops the page as it starts. */
+  const OWN = PAGE.split(/(?=^\/\/ BSD 3-Clause License$)/m)[chatText.files('script').indexOf('opencode-chat.js')];
+  assert.ok(OWN.indexOf('\n  const OP = AGENT') > OWN.indexOf('\n  const { AGENT, window, P } = S;\n'), 'from the agent chat.js gives');
+  const made = PAGE.indexOf('\n  const OCK = AGENT === ');
+  assert.ok(made > PAGE.indexOf('\n  const AGENT = '), 'the part made once the page knows its agent');
+  assert.ok(PAGE.indexOf('\n    OP = null,\n', made) > made && PAGE.indexOf('} = OCK ? OCK.names : {};', made) > PAGE.indexOf('\n    OP = null,\n', made), 'and OP taken from it');
   assert.match(PAGE, /const id = !caps\.implementPlan \? '' : OP \? OP\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', mode: OP\.modeOf\(lastOptions\), answered: planAnswered \}\)\n\s*: T\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', plan: T\.planOn\(lastOptions\), answered: planAnswered \}\);/);
   assert.match(PAGE, /tail\.unshift\(\{ id: it\.id, kind: it\.kind, otherKind: it\.otherKind, state: it\.state,\n[^\n]*\n\s*if \(it\.kind === 'user'\) break;/, 'the page gives the rows from your last message on, that message first');
   assert.match(PAGE, /\.\.\.\(OP \? \{ turn: it\.turn, reason: it\.reason, mode: it\.mode, replyId: it\.replyId, text: it\.kind === 'text' \? it\.text : '', hidden: it\.hidden === true \} : \{\}\)/);
