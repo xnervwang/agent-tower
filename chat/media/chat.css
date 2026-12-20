@@ -494,6 +494,21 @@ body[data-opening~="title"] > :not(#atSplash) {
 body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
   content-visibility: auto;
 }
+/* A long conversation's rows go in blocks of about fifty (chat.js P.logBlocks), so that the log has a few hundred
+   children however long the conversation is: a block lays its rows out as the log does, a column of boxes whose margins
+   do not collapse, and is skipped as a whole out of sight once it has been drawn (the rule above), keeping the height
+   it was last drawn at. Its rows are not skipped one by one. A block starts and ends only where no rule joins a row to
+   the row before it, never next to your message, whose buttons stand over its top inside the block; what sticks to an
+   edge of the log or stands over its end stays out of blocks. */
+#log > .log-block {
+  display: flex;
+  flex-direction: column;
+  contain-intrinsic-block-size: auto 2000px;
+}
+#log > .log-block > * {
+  flex: none;
+  min-width: 0;
+}
 /* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
    is a container for the narrow layout further down. */
 #log {

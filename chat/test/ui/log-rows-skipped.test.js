@@ -58,24 +58,34 @@ test('the log\'s rows out of sight are skipped once drawn, keeping the height th
    are { h } (the height the row is laid out at); `frame()` runs the frame callbacks waiting; `size(row)` reports the
    row's height to the size observer as the browser does after a layout. */
 function marker(rows) {
-  const at = CHAT_JS.indexOf('  /* Each row of the log is marked data-drawn');
-  const end = CHAT_JS.indexOf('    take(log.children);\n  }\n', at);
+  const at = CHAT_JS.indexOf('  /* Each child of the log, a row of its own or a block of rows, is marked data-drawn');
+  const tail = '    drawAgain = (b) => { fresh.delete(b); sized.observe(b); };\n  }\n';
+  const end = CHAT_JS.indexOf(tail, at);
   assert.ok(at > 0 && end > at, 'the marking in chat.js');
-  const body = CHAT_JS.slice(at, end + '    take(log.children);\n  }\n'.length);
+  const body = CHAT_JS.slice(at, end + tail.length);
   const el = (h) => ({ nodeType: 1, h, isConnected: true, attrs: {}, hasAttribute(k) { return k in this.attrs; }, setAttribute(k, v) { this.attrs[k] = v; },
     getBoundingClientRect() { return { height: this.h }; } });
   const log = { children: rows.map((r) => el(r.h)) };
+  for (const e of log.children) e.parentNode = log;
   let frames = [], mo = null, ro = null;
   const watched = new Set();
   class MO { constructor(fn) { this.fn = fn; mo = this; } observe() {} }
   class RO { constructor(fn) { this.fn = fn; ro = this; } observe(e) { watched.add(e); } unobserve(e) { watched.delete(e); } }
   // eslint-disable-next-line no-new-func
-  new Function('log', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', body)(log, MO, RO, (fn) => { frames.push(fn); return frames.length; });
+  const again = new Function('log', 'MutationObserver', 'ResizeObserver', 'requestAnimationFrame', `let drawAgain = null;\n${body}\nreturn drawAgain;`)(log, MO, RO, (fn) => { frames.push(fn); return frames.length; });
   return {
-    log, watched, el,
+    log, watched, el, again,
     size: (...es) => ro.fn(es.map((e) => ({ target: e, borderBoxSize: [{ blockSize: e.h }], contentRect: { height: e.h } }))),
-    add: (e) => { log.children.push(e); mo.fn([{ addedNodes: [e], removedNodes: [] }]); },
-    remove: (e) => { e.isConnected = false; mo.fn([{ addedNodes: [], removedNodes: [e] }]); },
+    add: (e) => { e.parentNode = log; log.children.push(e); mo.fn([{ addedNodes: [e], removedNodes: [] }]); },
+    remove: (e) => { e.isConnected = false; e.parentNode = null; mo.fn([{ addedNodes: [], removedNodes: [e] }]); },
+    /* Rows moved into a block, which goes in their place: the log's children change, the rows stay in the page. */
+    pack: (block, ...es) => {
+      log.children = log.children.filter((x) => !es.includes(x));
+      for (const e of es) e.parentNode = block;
+      block.parentNode = log;
+      log.children.push(block);
+      mo.fn([{ addedNodes: [block], removedNodes: es }]);
+    },
     frame: () => { const f = frames; frames = []; for (const fn of f) fn(); },
   };
 }
@@ -132,6 +142,31 @@ test('a row that grows after its height was reported and before the frame that w
   m.size(late);
   m.frame();
   assert.ok('data-drawn' in late.attrs, 'and is marked a frame after it does');
+});
+
+/* A long conversation's rows go in blocks (chat.js P.logBlocks): a row moved into one is no longer watched or marked,
+   since the rule that skips a drawn child of the log no longer reaches it; its block is watched and marked as a row is,
+   and is watched again when it is to be laid out again (freshBlocks). */
+test('a row put in a block is no longer watched or marked; the block is, and again once it is to be drawn again', () => {
+  const m = marker([{ h: 40 }, { h: 40 }]);
+  const [a, b] = m.log.children;
+  m.size(a, b);
+  const block = m.el(80);
+  m.pack(block, a, b);
+  assert.ok(!m.watched.has(a) && !m.watched.has(b), 'the rows moved into the block are no longer watched');
+  assert.ok(m.watched.has(block), 'the block is');
+  m.frame();
+  assert.ok(!('data-drawn' in a.attrs) && !('data-drawn' in b.attrs), 'nor marked by a report that came before they moved');
+  m.size(block);
+  m.frame();
+  assert.ok('data-drawn' in block.attrs, 'the block is marked once laid out at a height of its own');
+  assert.ok(!m.watched.has(block));
+  delete block.attrs['data-drawn'];
+  m.again(block);
+  assert.ok(m.watched.has(block), 'and watched again when it is to be laid out again');
+  m.size(block);
+  m.frame();
+  assert.ok('data-drawn' in block.attrs);
 });
 
 test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
