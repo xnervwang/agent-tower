@@ -242,17 +242,21 @@ function changesEdge() {
 }
 
 /* What of a drawn row of the log, one that is skipped while out of sight and so cuts what runs past it, reaches past
-   the row's sides: an element in sight with a box of its own, not inside one that scrolls; each named once with the
-   pixels it reaches past at the left and at the right. */
+   the room the row paints in: its sides and the room it keeps beside them (overflow-clip-margin, codex-timeline.css
+   #log > *); an element in sight with a box of its own, not inside one that scrolls; each named once with the pixels
+   it reaches past at the left and at the right. */
 function pastRows() {
   const log = document.getElementById('log');
   const out = [];
   if (!log) return out;
   for (const row of log.children) {
-    if ((getComputedStyle(row).contentVisibility || 'visible') === 'visible') continue;
+    const rs = getComputedStyle(row);
+    if ((rs.contentVisibility || 'visible') === 'visible') continue;
+    const m = /(-?[\d.]+)px/.exec(String(rs.overflowClipMargin || ''));
+    const keep = m ? Number(m[1]) : 0;
     const rr = row.getBoundingClientRect();
-    const left = rr.left + row.clientLeft;
-    const right = rr.left + row.clientLeft + row.clientWidth;
+    const left = rr.left + row.clientLeft - keep;
+    const right = rr.left + row.clientLeft + row.clientWidth + keep;
     for (const e of row.querySelectorAll('*')) {
       const r = e.getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0)) continue;
