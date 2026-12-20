@@ -11,7 +11,8 @@
  *             page is idle again
  *   killed    agy killed while it runs a turn (its process id from FAKE_AGY_PID): over the log the page shows the box of a
  *             program that quit, as the Claude Code panel's new look words it: "Antigravity stopped unexpectedly.",
- *             "Send a message to continue this session." and Details naming the signal, SIGKILL
+ *             "Send a message to continue this session." and Details naming the signal, SIGKILL (on Windows, which ends a
+ *             process with no signal, Details alone)
  * The channel and the tab are put back.
  */
 const fs = require('fs');
@@ -71,12 +72,12 @@ async function run(t) {
     try { process.kill(pid, 'SIGKILL'); } catch (e) { check(false, 'antigravity stop: agy is killed', e.message); return; }
     const box = await until(async () => { const r = await read(); return r && r.exit ? r : null; }, 20000, 300);
     const said = (box || await read() || {}).exit || '';
-    check(said.startsWith('Antigravity stopped unexpectedly.') && said.includes('Send a message to continue this session.') && /SIGKILL/.test(said),
-      'antigravity stop: once agy is killed the page shows the box of a program that quit: "Antigravity stopped unexpectedly.", how to go on, and SIGKILL in its details', said);
+    check(said.startsWith('Antigravity stopped unexpectedly.') && said.includes('Send a message to continue this session.') && (process.platform === 'win32' ? /Details/.test(said) : /SIGKILL/.test(said)),
+      'antigravity stop: once agy is killed the page shows the box of a program that quit: "Antigravity stopped unexpectedly.", how to go on, and its details', said);
     await sleep(500);
     await page.mouse.move(2, 450);
     await shot('antigravity-stop-02-exited', { on: page, part: EDITOR, features: ['antigravity-stop'],
-      expect: 'The same Antigravity conversation after agy was killed during its turn "hold again": a red-edged box over the log saying "Antigravity stopped unexpectedly." and "Send a message to continue this session.", with "Details · SIGKILL" and Show logs under it, and the page no longer working. Not: "OpenCode" or "Claude Code" in the box, an empty box, or the page still showing Working….' });
+      expect: 'The same Antigravity conversation after agy was killed during its turn "hold again": a red-edged box over the log saying "Antigravity stopped unexpectedly." and "Send a message to continue this session.", with "Details" (on Linux and macOS "Details · SIGKILL") and Show logs under it, and the page no longer working. Not: "OpenCode" or "Claude Code" in the box, an empty box, or the page still showing Working….' });
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
