@@ -315,6 +315,60 @@ test('awaits and awaits_title reach plan-row.py as --awaits and --awaits-title',
   await stop();
 });
 
+test('no tool offers an empty value among its choices, which Gemini models refuse: waiting_on offers none, and none reaches plan-row.py as an empty --waiting-on', async () => {
+  const env = makeEnv();
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const plan = path.join(env.plans, `${SID}.json`);
+  /* Every enum anywhere in a registered tool's input schema. */
+  const enums = (schema, at, out = []) => {
+    if (!schema || typeof schema !== 'object') return out;
+    if (Array.isArray(schema.enum)) out.push({ at, values: schema.enum });
+    for (const [k, v] of Object.entries(schema)) if (v && typeof v === 'object') enums(v, `${at}.${k}`, out);
+    return out;
+  };
+  const tools = f.liveTools().flatMap((r) => r.added);
+  assert.ok(tools.some((t) => t.name === 'set_row') && tools.some((t) => t.name === 'add_row'), 'the plan tools are registered');
+  const empty = tools.flatMap((t) => enums(t.input, t.name)).filter((e) => e.values.some((v) => v === ''));
+  assert.deepEqual(empty, [], 'no enum has an empty value');
+  for (const name of ['set_row', 'add_row']) {
+    const w = f.tool(name).input.properties.waiting_on;
+    assert.deepEqual(w.enum, ['user', 'build', 'someone', 'session', 'other', 'none'], name);
+    assert.match(w.description, /none removes it/, name);
+  }
+  const call = async (name, input) => (await f.tool(name).execute(input, { sessionID: SID })).content;
+  await call('set_row', { row: '2', waiting_on: 'none' });
+  await call('add_row', { state: 'waiting', title: 'Ship', waiting_on: 'none' });
+  await call('set_row', { row: '2', waiting_on: 'build' });
+  assert.deepEqual(env.runs().map((r) => r.args), [
+    [plan, 'set', '--waiting-on=', '--', '2'],
+    [plan, 'add', '--waiting-on=', '--', 'waiting', 'Ship'],
+    [plan, 'set', '--waiting-on=build', '--', '2'],
+  ]);
+  await stop();
+});
+
+test('with the shared plan-row.py, waiting_on none takes who a row waits on off it', { skip: !PYTHON && 'no Python 3' }, async (t) => {
+  const env = makeEnv();
+  env.config({ enabled: true, tellTimeZone: false, replyImages: false });
+  for (const name of fs.readdirSync(REAL_HOOKS)) if (name.endsWith('.py')) fs.copyFileSync(path.join(REAL_HOOKS, name), path.join(env.hooks, name));
+  fs.writeFileSync(path.join(env.hooks, 'launcher.json'), JSON.stringify({ row: PYTHON }));
+  const saved = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = path.join(env.root, 'claude');
+  t.after(() => { if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = saved; });
+  const f = fakeCtx();
+  const stop = await plugin.setup(f.ctx);
+  const plan = path.join(env.plans, `${SID}.json`);
+  const call = async (name, input) => (await f.tool(name).execute(input, { sessionID: SID })).content;
+  const rows = () => JSON.parse(fs.readFileSync(plan, 'utf8')).nodes;
+  assert.match(await call('add_row', { state: 'waiting', title: 'Ship', waiting_on: 'build' }), /^row 1 added/);
+  assert.equal(rows()[0].waitingOn, 'build');
+  assert.match(await call('set_row', { row: '1', waiting_on: 'none' }), /^row 1/);
+  assert.equal(rows()[0].waitingOn, undefined, 'none took it off');
+  assert.equal(rows()[0].state, 'waiting', 'the row keeps its state');
+  await stop();
+});
+
 test('with the shared plan-row.py, awaits set through the tools goes into the plan and into the next injection', { skip: !PYTHON && 'no Python 3' }, async (t) => {
   const env = makeEnv();
   env.config({ enabled: true, tellTimeZone: false, replyImages: false });
