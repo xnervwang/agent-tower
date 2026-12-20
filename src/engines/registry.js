@@ -10,9 +10,9 @@
  * engine anywhere else is caught by test/parts/96-engine-registry.js.
  *
  * The descriptions are checked as this file loads: a field missing or of the wrong kind, two engines with one id,
- * source id or model prefix, no default engine or two, a page that names an engine without one of its own, and a look
- * other than panel or codex or other than the look of the page it is drawn on each stop the load with an error that
- * names what is wrong.
+ * source id or model prefix, no default engine or two, a page that names an engine without one of its own, a look
+ * other than panel or codex or other than the look of the page it is drawn on, and a midTurnMessage other than steer
+ * or queue each stop the load with an error that names what is wrong.
  *
  * ENGINES is in listing order, the order the New bar, the model picker and every list of the agents in a window give
  * them (src/session-list.js NEW_ORDER, chat/src/host/new-engine.js ORDER). ENGINE_IDS is the order the router loads
@@ -96,7 +96,21 @@ const FIELDS = Object.freeze({
   /* Agent Plus kept its files in <its storage>/<engine id>, which a switchover moves into the engine's machine-wide
      folder (src/switchover/gather.js MACHINE_ENGINES). */
   plusFolder: 'boolean',
+  /* With no VS Code window open, the conversation host can open one of its conversations and send it a scheduled
+     task's message, the conversation keeping its key. Its tasks can then run while VS Code is closed: they do so unless
+     told otherwise, keep the host running and want the system's entry that starts it (src/schedules/scheduler.js), and
+     the form offers Run while VS Code is closed (src/scheduled-tasks/form.js). One that cannot has that option off and
+     greyed, its tasks keep no host running and want no entry, and a run of one while no window is open is skipped,
+     no-window (src/agent-host/schedule-dispatch.js). */
+  resumesWithoutWindow: 'boolean',
+  /* What its conversation does with a message that comes while one of its turns runs: 'steer', takes it into that
+     turn, or 'queue', keeps it for a turn of its own once that one has ended. A scheduled task's run sends once no turn
+     runs; one that finds a turn begun as it is about to send waits for it again for an engine that steers, and for one
+     that queues sends, taking the turn after the running one as the run's (src/agent-host/schedule-dispatch.js). */
+  midTurnMessage: 'string',
 });
+/* The values of midTurnMessage. */
+const MID_TURN = Object.freeze(['steer', 'queue']);
 
 const ENGINES_GIVEN = [
   {
@@ -124,6 +138,10 @@ const ENGINES_GIVEN = [
     standby: true,
     listsQuietly: true,
     plusFolder: true,
+    /* The host starts its program with --resume and the conversation's id (src/engines/claude/conversation.js). */
+    resumesWithoutWindow: true,
+    /* Its program takes a message sent during a turn in after a tool's result (src/engines/contract.js send). */
+    midTurnMessage: 'steer',
   },
   {
     id: 'codex',
@@ -153,6 +171,10 @@ const ENGINES_GIVEN = [
     standby: true,
     listsQuietly: true,
     plusFolder: true,
+    /* The host's app-server resumes the thread by its id (thread/resume). */
+    resumesWithoutWindow: true,
+    /* The host hands it every message by turn/steer, into the turn that runs (src/agent-host/codex-deliver.js). */
+    midTurnMessage: 'steer',
   },
   {
     id: 'opencode',
@@ -181,6 +203,11 @@ const ENGINES_GIVEN = [
     standby: false,
     listsQuietly: false,
     plusFolder: false,
+    /* The host's OpenCode server loads the session by its id. */
+    resumesWithoutWindow: true,
+    /* A message sent during a turn is held, shown at the end of the conversation, until a turn of its own takes it up
+       (chat/src/opencode/index.js send). */
+    midTurnMessage: 'queue',
   },
   {
     id: 'antigravity',
@@ -210,6 +237,12 @@ const ENGINES_GIVEN = [
     standby: false,
     listsQuietly: false,
     plusFolder: false,
+    /* Not until its own session handle (ACP session/load) is in and has been tried with no window open: until then its
+       tasks run only while VS Code is open. Change this once that has been measured. */
+    resumesWithoutWindow: false,
+    /* As its design has it, agy takes a prompt sent during a turn into that turn; to be measured with its session
+       handle as well. */
+    midTurnMessage: 'steer',
   },
 ];
 
@@ -255,6 +288,7 @@ function check(list) {
     if (!p || p.page !== p.id) throw new Error(`engine ${d.id} is drawn on the page of ${JSON.stringify(d.page)}, which is no engine with a page of its own`);
     if (d.look !== 'panel' && d.look !== 'codex') throw new Error(`the look of engine ${d.id} is neither "panel" nor "codex"`);
     if (d.look !== p.look) throw new Error(`engine ${d.id} is drawn on the page of ${JSON.stringify(d.page)}, whose look is ${JSON.stringify(p.look)}, in the look ${JSON.stringify(d.look)}`);
+    if (!MID_TURN.includes(d.midTurnMessage)) throw new Error(`the midTurnMessage of engine ${d.id} is neither ${MID_TURN.map((v) => JSON.stringify(v)).join(' nor ')}`);
   }
   return Object.freeze(list.map((d) => Object.freeze({ ...d, sourceIds: Object.freeze([...d.sourceIds]), ownSource: d.ownSource ? Object.freeze({ ...d.ownSource }) : null })));
 }
@@ -318,6 +352,6 @@ const pageOf = (id) => (byId(id) || {}).page || '';
 const PAGE_ENGINES = Object.freeze(ENGINE_IDS.filter((id) => byId(id).page === id));
 
 module.exports = {
-  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR,
+  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
 };

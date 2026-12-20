@@ -151,6 +151,11 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l[3].page = 'nope'; }, 'nor a page that is no engine\'s own', /drawn on the page of "nope"/);
     fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
     fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    fails((l) => { l[2].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);
+    fails((l) => { l[0].resumesWithoutWindow = 'yes'; }, 'nor whether the host continues a conversation with no window as anything but true or false', /resumesWithoutWindow of engine claude is not a boolean/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.resumesWithoutWindow, d.midTurnMessage]])),
+      { claude: [true, 'steer'], codex: [true, 'steer'], opencode: [true, 'queue'], antigravity: [false, 'steer'] },
+      'with no window the host continues a conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity; Claude Code, Codex and Antigravity take a message into the turn that runs, OpenCode keeps it for the next');
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
