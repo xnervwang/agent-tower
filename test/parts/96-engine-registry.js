@@ -32,7 +32,8 @@ const KEPT = Object.freeze({
   'chat/src/host/prompt-recall.js sent': "the typed messages of each agent's list written in the last SENT_MS, put back into a list read without them",
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
-  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity): code, not facts",
+  'src/schedules/permission.js UNASKED_STEP': "the steps of each agent's permission modes at which its program runs every tool without asking: what its modes mean, not who it is",
+  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity), and for the entry that starts the conversation host with no window: code, not facts",
 });
 
 /* The text with its comments blanked out, the strings and template literals kept, each line where it was. */

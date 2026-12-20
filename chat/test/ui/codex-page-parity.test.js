@@ -47,8 +47,9 @@ test("an opened notice replaces its one-line summary with the full text on every
 test("on a Codex page a wake-up's badge heads the message, and looks and hovers as on the other pages", () => {
   assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s*if \(entry\.body\.firstChild !== entry\.wake\) entry\.body\.prepend\(entry\.wake\);\n\s*\} else if/,
     'the first thing in the message');
-  assert.match(PAGE, /entry\.wake\.title = zh \? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';/,
-    'the same hover on every page');
+  assert.match(PAGE, /const tip = task \? LM\.taskTip\(item\.scheduled, zh\) : zh \? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';/,
+    'the same hover on every page, a scheduled task\'s naming the task');
+  assert.match(PAGE, /entry\.wake\.title = tip;/, 'which the badge takes');
   assert.ok(!PAGE.includes("entry.wake.removeAttribute('title')"), 'no page takes the hover off');
   assert.ok(!CSS.includes('[data-look="codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
 });

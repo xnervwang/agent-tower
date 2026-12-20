@@ -9,7 +9,12 @@
  * test/vscode/chat/features/ (a file for each feature) for test/vscode/chat/run.js, with the chat pages' settings,
  * commands and views (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step
  * says why the window cannot show it, and the steps of a feature change each setting, run each command and read each
- * view it lists.
+ * view it lists. A view that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default
+ * false) may stay out of the lists until a step turns that setting on and reads it; that setting is then in a feature of
+ * one of the two lists. A feature of ui-features.json whose window is the chat window test's (a view of Agent Tower's
+ * own that only that test's conversation host and fake backend can drive, as the Scheduled tasks view) names its steps
+ * there as chat/<name>; their bodies and pictures are then those of chat/run.js, and its features/ name them too, as
+ * every step of chat/run.js serves a feature there.
  *
  * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
  * step('<name>', ...) call to the next one. In chat/run.js a step is its file in steps/, or, for one kept in run.js
@@ -30,6 +35,8 @@ const path = require('path');
 const CHAT = 'agentTower.chat.';
 /* The picture a chat run takes when it breaks off, of no feature. */
 const BROKE_OFF = '99-failure';
+/* How a feature of ui-features.json names a step of the chat window test. */
+const CHAT_STEP = 'chat/';
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -70,8 +77,12 @@ function chatSteps(dir) {
   return { byName, looks };
 }
 
-/* The checks of one feature list; `what` names the list in each message. */
-function verify(eq, { what, test, features, byName, looks, settings, commands, views, settingRe, commandRe }) {
+/* The checks of one feature list; `what` names the list in each message. `borrowed`, for ui-features.json, is the chat
+   window test's steps ({ prefix, test, byName, looks }), which a feature of this list names as <prefix><name>. */
+function verify(eq, { what, test, features, byName, looks, settings, commands, views, hidden = new Set(), settingRe, commandRe, borrowed = null }) {
+  const bodyOf = (s) => (byName.has(s) ? byName.get(s)
+    : borrowed && s.startsWith(borrowed.prefix) && borrowed.byName.has(s.slice(borrowed.prefix.length)) ? borrowed.byName.get(s.slice(borrowed.prefix.length)) : undefined);
+  const lends = (f) => !!borrowed && f.steps.some((s) => s.startsWith(borrowed.prefix));
   eq(features.filter((f) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id) || typeof f.what !== 'string' || !f.what
     || !['steps', 'looks', 'settings', 'commands', 'views'].every((k) => Array.isArray(f[k]))).map((f) => f.id), [],
   `${what}: every feature has a lower-case hyphenated id, a line saying what it is, and lists of steps, looks, settings, commands and views`);
@@ -80,23 +91,24 @@ function verify(eq, { what, test, features, byName, looks, settings, commands, v
   eq(features.filter((f) => !f.steps.length && !(typeof f.notInWindow === 'string' && f.notInWindow)).map((f) => f.id), [],
     `${what}: each feature is reached by at least one step, or says why the window cannot show it`);
   eq(features.filter((f) => f.steps.length && f.notInWindow).map((f) => f.id), [], `${what}: and none does both`);
-  eq(features.flatMap((f) => f.steps.filter((s) => !byName.has(s)).map((s) => `${f.id}: ${s}`)), [],
-    `${what}: every step a feature names is a step of ${test}`);
+  eq(features.flatMap((f) => f.steps.filter((s) => bodyOf(s) === undefined).map((s) => `${f.id}: ${s}`)), [],
+    `${what}: every step a feature names is a step of ${test}${borrowed ? `, or, as ${borrowed.prefix}<name>, of ${borrowed.test}` : ''}`);
   const named = new Set(features.flatMap((f) => f.steps));
   eq([...byName.keys()].filter((s) => !named.has(s)), [], `${what}: and every step of ${test} serves some feature`);
   eq(features.filter((f) => f.steps.length && !f.looks.length).map((f) => f.id), [], `${what}: each feature a step reaches has a picture in the look run`);
-  eq(features.flatMap((f) => f.looks.filter((l) => !looks.has(l)).map((l) => `${f.id}: ${l}`)), [], `${what}: every picture a feature names is taken by ${test}`);
+  eq(features.flatMap((f) => f.looks.filter((l) => !looks.has(l) && !(lends(f) && borrowed.looks.has(l))).map((l) => `${f.id}: ${l}`)), [],
+    `${what}: every picture a feature names is taken by ${test}${borrowed ? `, or by ${borrowed.test} for a feature with steps there` : ''}`);
   const pictured = new Set(features.flatMap((f) => f.looks));
   eq([...looks].filter((l) => !pictured.has(l)), [], `${what}: and every picture ${test} takes belongs to some feature`);
 
   const listed = (k) => new Set(features.flatMap((f) => f[k]));
   eq(settings.filter((s) => !listed('settings').has(s)), [], `${what}: each of the ${settings.length} settings in package.json is in a feature`);
   eq(commands.filter((c) => !listed('commands').has(c)), [], `${what}: each of the ${commands.length} commands in package.json is in a feature`);
-  eq(views.filter((v) => !listed('views').has(v)), [], `${what}: each of the ${views.length} views in package.json is in a feature`);
+  eq(views.filter((v) => !listed('views').has(v) && !hidden.has(v)), [], `${what}: each of the ${views.length} views in package.json is in a feature, but one behind a setting off by default`);
   eq([...listed('settings')].filter((s) => !settings.includes(s)).concat([...listed('commands')].filter((c) => !commands.includes(c)),
     [...listed('views')].filter((v) => !views.includes(v))), [], `${what}: and the list names no setting, command or view of package.json it does not cover`);
 
-  const bodies = (f) => f.steps.map((s) => byName.get(s) || '');
+  const bodies = (f) => f.steps.map((s) => bodyOf(s) || '');
   /* A feature the window cannot show has no step to change its settings or run its commands; its notInWindow names
      the part that covers them. */
   eq(features.filter((f) => !f.notInWindow).flatMap((f) => f.settings.filter((key) => !bodies(f).some((b) => settingRe(quoted(key)).test(b)))
@@ -113,7 +125,13 @@ module.exports = async ({ eq, root }) => {
   const settings = Object.keys(pkg.contributes.configuration.properties);
   const views = Object.values(pkg.contributes.views).flat().map((v) => v.id);
   const ours = (x) => !x.startsWith(CHAT);
+  /* The views shown only behind a setting off by default, each with that setting. */
+  const props = pkg.contributes.configuration.properties;
+  const behind = new Map(Object.values(pkg.contributes.views).flat().map((v) => [v.id, [...String(v.when || '').matchAll(/\bconfig\.([A-Za-z0-9_.]+)/g)]
+    .map((m) => m[1]).filter((k) => props[k] && props[k].default === false)]).filter(([, keys]) => keys.length));
+  const hidden = new Set(behind.keys());
 
+  const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
   const file = path.join(root, 'test', 'vscode', 'ui.js');
   const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const byName = new Map();
@@ -121,17 +139,36 @@ module.exports = async ({ eq, root }) => {
   verify(eq, { what: 'ui-features.json', test: 'ui.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
     byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
-    settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours),
-    settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`) });
+    settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours), hidden,
+    settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`),
+    borrowed: { prefix: CHAT_STEP, test: 'chat/run.js', byName: chat.byName, looks: chat.looks } });
 
-  const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
   const chatFeatures = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'features.js')).load();
   verify(eq, { what: 'chat/features', test: 'chat/run.js',
     features: chatFeatures,
     byName: chat.byName, looks: chat.looks,
-    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)),
+    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
+
+  /* A feature of ui-features.json names a step of chat/run.js only by the name of one, and a picture of chat/run.js
+     only when it has a step there: a made-up list with one of each is refused for exactly those two. */
+  const probed = [];
+  const probe = (got, want, said) => { probed.push([said, JSON.stringify(got) === JSON.stringify(want)]); };
+  const lentLook = [...chat.looks][0] || '';
+  verify(probe, { what: 'probe', test: 'ui.js', byName: new Map([['own-step', '']]), looks: new Set(['own-look']), settings: [], commands: [], views: [],
+    features: [{ id: 'lent', what: 'a chat step by a name of none', steps: [`${CHAT_STEP}no-such-step`], looks: ['own-look'], settings: [], commands: [], views: [] },
+      { id: 'own', what: 'a chat picture with no chat step', steps: ['own-step'], looks: [lentLook], settings: [], commands: [], views: [] }],
+    settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`),
+    borrowed: { prefix: CHAT_STEP, test: 'chat/run.js', byName: chat.byName, looks: chat.looks } });
+  eq(probed.filter(([, passed]) => !passed).map(([said]) => said.replace(/,.*$/, '')), ['probe: every step a feature names is a step of ui.js',
+    'probe: every picture a feature names is taken by ui.js'], 'a feature of ui-features.json names a chat step only by the name of one, and a picture of chat/run.js only with a step there');
+
+  /* A view left out because it shows only behind a setting off by default still has that setting in a feature. */
+  const allFeatures = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')).concat(chatFeatures);
+  const listedViews = new Set(allFeatures.flatMap((f) => f.views)), listedSettings = new Set(allFeatures.flatMap((f) => f.settings));
+  eq([...behind].filter(([v, keys]) => !listedViews.has(v) && !keys.some((k) => listedSettings.has(k))).map(([v]) => v), [],
+    'a view left out of the lists, shown only behind a setting off by default, has that setting in a feature');
 
   /* The Codex Settings tab's entry names the sections and controls its page has, as Codex's own settings page has them. */
   const own = chatFeatures.find((f) => f.id === 'codex-own-settings') || {};

@@ -23,8 +23,12 @@
  * it empties the same way, but only while no other machine has a folder under run/: a host of another machine may run
  * from them, and that cannot be told from here.
  *
- * Beside the engines it runs the host's modules (modules.js): the supervisors and the messages between conversations,
- * carried out here while a window asks it to.
+ * Beside the engines it runs the host's modules: the supervisors and the messages between conversations (modules.js),
+ * carried out here while a window asks it to, and the scheduled tasks (schedules.js), while the windows' switch is on.
+ *
+ * Each window's configure keeps that window's engine settings for its first folder (no-window.js, engines-config.js),
+ * and a host no window configures loads the engines with the newest of them and the login shell's environment while
+ * scheduled tasks are on.
  */
 const fs = require('fs');
 const path = require('path');
@@ -153,6 +157,10 @@ function main(argv = process.argv.slice(2)) {
   let host = null;
   const contexts = createContexts({ log, spawn: runners.spawn, d, envOf: (engine, id) => (host ? host.envOf(engine, id) : null),
     markOf: (engine, id) => (host ? host.markOf(engine, id) : null) });
+  /* Each window's settings kept for its first folder, and the engines loaded with them when no window comes
+     (no-window.js). */
+  const noWindow = require('./no-window');
+  const keep = noWindow.createKeeper({ d, log, writer: () => require('../schedules/format').writerStamp({ build: copy ? copy[1] : '', version, installed }) });
   host = createHost({
     d,
     version,
@@ -165,11 +173,20 @@ function main(argv = process.argv.slice(2)) {
       const { createBackend } = require('../engines');
       return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
     },
-    onConfigure: (params, previous, from) => { contexts.update(params, previous, from); },
+    onConfigure: (params, previous, from, opts) => {
+      contexts.update(params, previous, from, opts);
+      if (!(opts && opts.alone)) keep(params, from);
+    },
+    noWindowConfigure: noWindow.createNoWindowConfigure({ d }),
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),
-    modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log })],
+    modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log }),
+      /* The scheduled tasks, whose files carry this build in their writer stamps: they send their prompts to the
+         conversations, keep the system's entry that starts the host with VS Code closed, and run nothing once
+         Agent Tower is uninstalled from a host no window reached. */
+      require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
+        deliver: true, autostart: require('./autostart'), uninstalled: true })],
     /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */
     runsUnasked: (engine) => {
       if (engine !== 'opencode') return null;

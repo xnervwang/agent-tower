@@ -72,10 +72,9 @@ const STATE = '.woke';
 const CLAIM = '.waking';
 /* A claim is held for as long as it takes to read and write one small file. */
 const CLAIM_STALE_MS = 60e3;
-/* The first line of every message a wake-up sends, by which the chat page tells it from what the user typed
-   (chat/src/ui/view-model.js WAKEUP_LINE). */
-const PREFIX = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything '
-  + 'waiting for one.]\n';
+/* The first line of every message a wake-up sends, by which the chat page and the rest tell it from what the user
+   typed (chat/src/timer-line.js, which a scheduled task's line shares). */
+const { WAKEUP_PREFIX: PREFIX } = require('../../../chat/src/timer-line');
 const THREAD = /^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$/;
 const TICK_MS = 30e3;
 /* Agent Tower announces a reply after five seconds without a new turn; a wake-up sent inside that time would hold the

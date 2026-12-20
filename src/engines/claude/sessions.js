@@ -41,8 +41,8 @@
  * hears of it once.
  *
  * A row's lastUserAt is when the user last typed a message (byUser): a message another conversation sent through
- * Agent Tower, a notice or a hand-off, and the notices the engine sends a conversation, do not count, as the chat
- * pages count them (chat/src/notices.js). A supervisor's message for the user counts as the user's.
+ * Agent Tower, a notice or a hand-off, the notices the engine sends a conversation, and what a wake-up or a scheduled
+ * task sends (chat/src/timer-line.js), do not count, as the chat pages count them (chat/src/notices.js). A supervisor's message for the user counts as the user's.
  *
  * Every Claude Code process that has a conversation open keeps a file in the sessions folder, <pid>.json, naming its
  * session id and, where the system gives one, the start time of the process (procStart; on Linux the clock ticks since
@@ -75,6 +75,7 @@ const history = require('./history');
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
 const { isNotice, splitEnd } = require('../../../chat/src/notices');
+const { isTimerMessage } = require('../../../chat/src/timer-line');
 const { lastShownReplyAt, asksForTools } = require('./quiet-reply');
 
 const { originOf, shownText } = history;
@@ -111,14 +112,15 @@ const isTyped = (rec) => isMessage(rec) && originOf(rec) === 'typed' && !!userTe
    another session's message and a task's end notice. */
 const NOT_TYPED_HEADS = ['<cross-session-message', '<task-notification'];
 /* Whether the text of a message is one the user did not type: a message from another conversation (src/message-line.js),
-   a notice or a hand-off (chat/src/notices.js), or a notice the engine sent (mapper.js NOTICE_HEAD). A notice the
-   program joined with what came after it is judged by the words after its end line (splitEnd). */
+   a notice or a hand-off (chat/src/notices.js), a notice the engine sent (mapper.js NOTICE_HEAD), or a message a
+   wake-up or a scheduled task sent (chat/src/timer-line.js). A notice the program joined with what came after it is
+   judged by the words after its end line (splitEnd). */
 function notByUser(text) {
   const t = String(text == null ? '' : text).replace(/^\s+/, '');
   const notice = isNotice(t) || t.startsWith(NOTICE_HEAD);
   const after = notice ? splitEnd(t)[1] : '';
   if (after) return notByUser(after);
-  return !!messageFrom(t) || notice || NOT_TYPED_HEADS.some((h) => t.startsWith(h));
+  return !!messageFrom(t) || notice || isTimerMessage(t) || NOT_TYPED_HEADS.some((h) => t.startsWith(h));
 }
 /* Whether the text of a typed message is the user's own words. */
 const byUser = (text) => !!String(text == null ? '' : text).trim() && !notByUser(text);

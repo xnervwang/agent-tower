@@ -19,7 +19,8 @@
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
+ *               subagents, codexExec?, wakeups?, goal?, schedules? }, stopWork { key, ok }, mapAction { key, action, ok }, scheduling { on, asks },
+ *               taskAnswered { id, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
@@ -30,7 +31,7 @@
  *               openLink, findFiles { query, seq }, addSelection, planBarOpen { part: 'plan' | 'answer', row? }, rewind
  *               { itemId, mode? }, forkFrom { itemId, code? }, info, setSound { on }, image { id, src }, saveImage { dataUrl, name }, copyCwd,
  *               background, stopWork { key },
- *               mapAction { key, action },
+ *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
  *               openFile { path, line, col }, setFocusView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
@@ -4440,6 +4441,9 @@
   /* Every chat page's card over the message box asking which features may add to the agent's context, put up by the
      first message sent from any chat page of the window (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
+  /* Agent Tower's scheduled tasks that send their prompt to this conversation, on every page: whether the agent map
+     shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
+  const ST = window.ScheduledTasks ? window.ScheduledTasks.create({ api, el, dock, form, joined: window.TokenAsk ? window.TokenAsk.JOINED : [] }) : null;
   /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
      on it (media/dock-yield.js). A request coming or going places the box over the context ring again (asksChanged,
      set where the box is made). */
@@ -8756,31 +8760,36 @@
   function paintWakeup(entry, item) {
     const fired = item.wakeup && typeof item.fired === 'string' ? item.fired : '';
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
-    const tip = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    /* A scheduled task's message (`scheduled`, the task's name) is named and hovers as that task's (line-msg.js), a
+       wake-up's as the wake-up's. */
+    const task = item.wakeup === true && typeof item.scheduled === 'string' && !!LM;
+    const tip = task ? LM.taskTip(item.scheduled, zh) : zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
     /* On a Claude Code page the box's head says what fired the prompt, in the badges' language, and shows no badge,
-       matching the Claude Code panel; its hover says what fired the prompt and who sent it. */
+       matching the Claude Code panel; its hover says what fired the prompt and who sent it, a task's that the task did. */
     if (AGENT === 'Claude Code' && fired) {
-      paintFired(entry, zh ? '定时唤醒' : fired, `${fired} · ${tip}`);
+      paintFired(entry, task ? (zh ? LM.taskLabel(item.scheduled, true) : fired) : zh ? '定时唤醒' : fired, task ? tip : `${fired} · ${tip}`);
       const head = entry.meta.querySelector('.wake-fired');
       if (head) head.lang = zh ? 'zh-CN' : 'en';
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
-    paintFired(entry, fired);
+    /* The other pages fold the message to a line, as they fold a wake-up's (paintLineMsg), and its box, opened, has no
+       head of what fired it: only Claude Code's panel heads a prompt so. */
+    paintFired(entry, '');
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
     if (!entry.wake) entry.wake = el('span', 'wake-badge');
     entry.wake.lang = zh ? 'zh-CN' : 'en';
-    put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
+    put(entry.wake, task ? (zh ? LM.TASK.zh : LM.TASK.en) : zh ? '定时唤醒' : 'Scheduled wake-up');
     /* A Codex page heads the message with it, on a line of its own (codex-messages.css); other pages put it after the
        time. It looks and hovers the same on every page. The message's words are drawn again on each fill, so on a Codex
        page it goes back in front each time. */
     if (LOOK === 'codex') {
       if (entry.body.firstChild !== entry.wake) entry.body.prepend(entry.wake);
     } else if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
-    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    entry.wake.title = tip;
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
@@ -14070,6 +14079,11 @@
    * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
    * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
    * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
+   *
+   * Every page's map ends with a section for Agent Tower's scheduled tasks that send their prompt to the conversation,
+   * while there is one or agentTower.chat.scheduledTasks is on: a card for each, its buttons under it ('mapAction'),
+   * and Schedule a task for this conversation ('scheduleTask'), drawn the same on every page (scheduled-tasks.js). The
+   * pill counts the tasks with the timers, and its dot is orange while one of them will run.
    */
   /* While the map is open its times go on: a background command's seconds, and how long ago the rest started. */
   const MAP_TICK_MS = 1000;
@@ -14135,6 +14149,7 @@
   const CODEX_NO_STOP = { pid: 'This Codex cannot stop it from here.' };
   const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
+  const SCHED_NOTE = 'Agent Tower\'s scheduled tasks that send their prompt to this conversation. The Scheduled tasks view lists every task.';
   /* The sections a Claude Code conversation's map adds. */
   const TASKS_NOTE = 'Commands, Monitors and other tasks Claude Code runs in the background for this conversation. A card\'s hover text is its whole title.';
   const DETACHED_NOTE = 'This conversation, or a claude -p worker it started, left these commands running outside Claude Code: a shell or '
@@ -15008,6 +15023,17 @@
     if (MN) return MN.cardName(known || MN.defaultFor(models.list, id), models.list, servedNow(), id);
     return (known && listedName(known)) || (AGENT === 'OpenCode' ? id : P.modelLabel(id));
   }
+  /* The section of Agent Tower's scheduled tasks that send their prompt to this conversation, the same on every agent's
+     page, with the entry for a new one under them while agentTower.chat.scheduledTasks is on; drawn also in the map
+     /tasks opens while nothing runs (scheduled-tasks.js). Its heading counts the tasks it lists, and has no count while
+     it lists none. */
+  function scheduleSection(list) {
+    const items = window.ScheduledTasks.mapItems(list, { el, metaParts, acting });
+    if (ST.on()) items.push(window.ScheduledTasks.newButton({ el }));
+    const s = mapSection('map-sched', 'Scheduled tasks', list.length, SCHED_NOTE, items);
+    if (!list.length) { const badge = s.querySelector('.map-badge'); if (badge) badge.remove(); }
+    return s;
+  }
   /* `cmd`, when given, goes before the label in a code font that keeps its case: "claude --bg SESSIONS". */
   function mapSection(cls, label, count, note, items, cmd) {
     const s = el('div', `map-section ${cls}`);
@@ -15105,6 +15131,8 @@
     }
     if (wakes.length) body.append(mapSection('map-wakeups', 'Wake-ups', wakes.length, WAKE_NOTE, wakes.map(wakeupItem)));
     if (m.goal && typeof m.goal === 'object') body.append(mapSection('map-goal', 'Goal', 1, GOAL_NOTE, [goalItem(m.goal)]));
+    const timed = listOf(m.schedules);
+    if (ST && (timed.length || ST.on())) body.append(scheduleSection(timed));
     dlg.append(top, body);
     return dlg;
   }
@@ -15119,7 +15147,7 @@
     if (!drop.length) return m;
     const v = { ...m };
     for (const k of drop) v[k] = [];
-    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups'].some((k) => listOf(v[k]).length);
+    const rest = ['background', 'detached', 'runs', 'subagents', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups', 'schedules'].some((k) => listOf(v[k]).length);
     return rest || v.goal ? v : null;
   }
   /* When you last sent a message of your own, 0 before the first. */
@@ -15346,10 +15374,19 @@
     const act = e.target.closest('.map-act[data-act]');
     if (act) {
       const key = act.dataset.key || '';
-      if (!key || act.disabled || acting.has(key)) return;
+      if (!key || act.disabled || act.classList.contains('off') || acting.has(key)) return;
       acting.add(key);
       for (const b of bgList.querySelectorAll('.map-act[data-act]')) if (b.dataset.key === key) b.disabled = true;
       api.postMessage({ type: 'mapAction', key, action: act.dataset.act });
+      /* A scheduled task's Edit opens its form in a tab of its own, which the map would stay open over. */
+      if (act.dataset.act === 'edit' && key.startsWith('schedule:')) bgEl.open = false;
+      return;
+    }
+    /* Schedule a task for this conversation opens the form with this conversation chosen. */
+    const sched = e.target.closest('.map-new-task');
+    if (sched) {
+      bgEl.open = false;
+      api.postMessage({ type: 'scheduleTask' });
       return;
     }
     const copy = e.target.closest('.map-copy');
@@ -20293,6 +20330,7 @@
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }
+    if (ST && ST.handles(m.type)) { ST.onMessage(m); if (agentMap || soloOpen) drawMap(); return; }
     if (RM && m.type === 'recentModels') { takeRecent(m.entries); return; }
     if (m.type === 'reset') {
       /* With `shift`, earlier turns came in above the rows shown, and every row's id moved on by that much: the row the

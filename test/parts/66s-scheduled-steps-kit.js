@@ -1,0 +1,167 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Scheduled tasks steps of the chat window test (test/vscode/chat/lib/scheduled-kit.js and the
+ * lib/scheduled-*.js that use it) rely on outside a window, so that a step does not first fail in a window for a name
+ * that changed:
+ *
+ * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
+ *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
+ *   chat page's folded line are chat/media/line-msg.js's; VS Code's own (its notifications, dialogs, palette and panes)
+ *   are left out;
+ * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
+ *   and agentTower.chat.scheduledTasks on unless the step says otherwise;
+ * - what storeOf().put() writes is what the conversation host's store (src/schedules/store.js) reads, with the host's
+ *   modes, and runs() and drop() read and take away its records;
+ * - problems(), on a stand-in of a page, says which words are cut, what reaches past the page's edge and which shown
+ *   children overlap, and nothing for a clean page;
+ * - run.js gives the steps ownWindow(), which keeps each such window's conversation host to its own home.
+ */
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, tmp, root }) => {
+  const LIB = path.join(root, 'test', 'vscode', 'chat', 'lib');
+  const K = require(path.join(LIB, 'scheduled-kit.js'));
+  const V = require(path.join(root, 'src', 'scheduled-tasks', 'view.js'));
+  const F = require(path.join(root, 'src', 'scheduled-tasks', 'form.js'));
+
+  /* ── The names the steps look for ── */
+  {
+    const NOW = Date.UTC(2026, 11, 20, 12, 0);
+    const task = (id, extra = {}) => ({ format: 1, id, revision: 1, name: `Task ${id}`, machine: 'm-here', tz: 'Asia/Tokyo', schedule: { type: 'cron', cron: '3 9 * * 1-5' },
+      target: { kind: 'conversation', key: 'opencode:s1', engine: 'opencode', sessionId: 's1', cwd: '/w/ws', title: 'Conversation' }, prompt: 'Look at the build.',
+      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: 1 }, ...extra });
+    const list = { machine: 'm-here', tasks: [
+      { task: task('a00000000001'), state: { status: 'active' }, unseen: 1, next: [{ slot: NOW + 3600e3, at: NOW + 3600e3 }],
+        lastRuns: [{ runId: 'a-1', outcome: 'done', summary: 'All green.', seen: false, dispatchedAt: NOW - 60e3, endedAt: NOW - 30e3 }] },
+      { task: task('b00000000002'), state: { status: 'paused', pausedReason: 'user' }, unseen: 0, lastRuns: [] },
+      { task: task('c00000000003', { createdBy: { kind: 'model', key: 'opencode:s1' }, approval: { state: 'pending', revision: 1, at: 0 } }), state: { status: 'pending' }, unseen: 0, lastRuns: [] },
+      { task: task('d00000000004', { target: { kind: 'conversation', key: 'opencode:s2', engine: 'opencode', sessionId: 's2', cwd: '/w/aaa', title: 'Elsewhere' } }),
+        state: { status: 'done' }, unseen: 1, lastRuns: [{ runId: 'd-1', outcome: 'failed', reason: 'turn-failed: broke', seen: false, dispatchedAt: NOW - 60e3, endedAt: NOW - 50e3 }] },
+      { task: task('e00000000005', { machine: 'm-other', machineLabel: 'other-box' }), state: { status: 'active' }, unseen: 0, lastRuns: [] },
+    ] };
+    const ctx = { now: NOW, folders: ['/w/ws'], machine: 'm-here', trusted: true, background: true, host: { state: 'ok' }, open: new Set(['a00000000001', 'b00000000002', 'd00000000004']),
+      platform: 'linux', titleOf: () => ({ title: 'Conversation', sourceId: 'opencode', sessionId: 's1' }) };
+    const pages = [
+      V.body(V.model(list, { ...ctx, entry: { needed: true, consent: true, state: 'installed' } })),
+      V.body(V.model(list, { ...ctx, background: false, entry: { needed: true, consent: false, state: 'absent' } })),
+      V.body(V.model(list, { ...ctx, host: { state: 'stopped' }, entry: { needed: true, consent: null, state: 'absent' } })),
+      V.body(V.model(null, { ...ctx, host: { state: 'gone' } })),
+      V.body(V.model({ machine: 'm-here', tasks: [] }, ctx)),
+      V.shell('', 'nonce', 'csp'),
+    ];
+    const start = F.startOf(null, { readerZone: 'UTC', now: NOW });
+    const choice = { key: 'opencode\ns1', sourceId: 'opencode', sessionId: 's1', engine: 'opencode', title: 'Conversation', cwd: '/w/ws', agent: 'OpenCode', here: true };
+    const preview = F.previewOf({ ...start, preset: 'weekdays', time: '09:03', tz: 'Asia/Tokyo' }, { now: NOW, readerZone: 'UTC' });
+    pages.push(F.formShell(F.formHtml({ title: 'New Scheduled Task', editing: false, start, choices: [choice], missing: null, zones: ['UTC'], preview, error: '' }), 'nonce', 'csp'));
+    const html = pages.join('\n');
+    const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
+    const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
+
+    /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page
+       here draws, and has checks of its own (chat/test/ui/scheduled-tasks-page.test.js). */
+    const sources = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n)).map((n) => fs.readFileSync(path.join(LIB, n), 'utf8'))
+      .filter((s) => /require\(['"]\.\/scheduled-kit(?:\.js)?['"]\)/.test(s));
+    const CALL = /\b(?:querySelector(?:All)?|locator|\$|fill|click|selectOption|setChecked|waitForSelector)\(\s*(['`])((?:(?!\1)[^\n])+)\1/g;
+    const selectors = new Set([...sources.flatMap((s) => [...s.matchAll(CALL)].map((m) => m[2])), K.VIEW_PAGE,
+      ...Object.values(K.VIEW_LOOK).flat(), ...Object.values(K.FORM_LOOK).flat()]);
+    /* VS Code's own parts, which neither view.js nor form.js draws. */
+    const WORKBENCH = /monaco|notification|quick-input|pane-header|workbench|dialog|label-name|^\.title$|\$\{s\}/;
+    const missing = [];
+    for (const sel of selectors) {
+      if (WORKBENCH.test(sel)) continue;
+      const bare = sel.replace(/\$\{[^}]*\}/g, '');
+      for (const m of bare.matchAll(/\.([A-Za-z][\w-]*)/g)) {
+        const c = m[1];
+        if (c.startsWith('line-') ? !lineMsg.includes(`'${c}`) && !lineMsg.includes(` ${c}`) : !classes.has(c)) missing.push(`${sel}: .${c}`);
+      }
+      for (const m of bare.matchAll(/#([A-Za-z][\w-]*)/g)) if (!['log'].includes(m[1]) && !html.includes(`id="${m[1]}"`)) missing.push(`${sel}: #${m[1]}`);
+      for (const m of bare.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
+        if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
+      }
+    }
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s and the folded line is one that they draw');
+    eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
+  }
+
+  /* ── windowFor ── */
+  {
+    const seen = [];
+    const t = { root: '/run-root', ownWindow: (name, o) => { seen.push([name, o]); return { name, base: `/run-root/home-${name}/.agent-tower` }; } };
+    const plain = K.windowFor(t, 'sched-a');
+    const real = K.windowFor(t, 'sched-b', { realEntry: true, settings: { 'agentTower.chat.scheduledTasks': false } });
+    eq([plain.table, seen[0][1].env.AGENT_TOWER_AUTOSTART_TABLE, seen[0][1].settings['agentTower.chat.scheduledTasks']],
+      [path.join('/run-root', 'crontab-sched-a'), path.join('/run-root', 'crontab-sched-a'), true],
+    'a step\'s window has the stand-in crontab of the run\'s root, and the scheduled tasks on');
+    eq([real.table, seen[1][1].env.AGENT_TOWER_AUTOSTART_TABLE, seen[1][1].settings['agentTower.chat.scheduledTasks']], ['', '', false],
+      'one on the machine\'s own crontab has none, and a step may start with the setting off');
+  }
+
+  /* ── storeOf ── */
+  {
+    const base = path.join(tmp('kit-store'), '.agent-tower');
+    const s = K.storeOf(base);
+    eq([s.enabled(), s.tasks()], [null, []], 'before anything is written, no switch and no task');
+    const id = 'f00000000006';
+    const task = { id, revision: 1, name: 'Put there', machine: 'm-here', target: { kind: 'conversation', key: 'opencode:s1', engine: 'opencode', sessionId: 's1', cwd: '/w/ws' },
+      prompt: 'p', schedule: { type: 'cron', cron: '0 9 * * *' }, tz: 'UTC', createdBy: { kind: 'model', key: 'opencode:s1' }, approval: { state: 'pending', revision: 1, at: 0 } };
+    s.put(task, { status: 'paused', pausedReason: 'user', nextDueAt: 0, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+    const host = require(path.join(root, 'src', 'schedules', 'store.js')).createStore({ base });
+    const read = host.task(id);
+    eq([host.ids(), read && read.name, read && read.format, !!(read && read.writer && read.writer.machine), (host.state(id) || {}).status, s.named('Put there') && s.named('Put there').id],
+      [[id], 'Put there', 1, true, 'paused', id], 'what put() writes, the host\'s store reads: the task with its format and writer, and its state');
+    if (process.platform !== 'win32') {
+      const mode = (p) => fs.statSync(p).mode & 0o777;
+      eq([mode(path.join(base, 'schedules', 'tasks')), mode(path.join(base, 'schedules', 'tasks', `${id}.json`))], [0o700, 0o600], 'with the host\'s modes, 0700 folders and 0600 files');
+    }
+    const runs = path.join(base, 'schedules', 'tasks', `${id}.runs`);
+    fs.mkdirSync(runs);
+    for (const [slot, n, outcome] of [[200, 1, 'failed'], [100, 2, 'skipped'], [100, 1, 'done']]) fs.writeFileSync(path.join(runs, `${slot}-${n}.json`), JSON.stringify({ format: 1, slot, outcome }));
+    eq(s.runs(id).map((r) => r.outcome), ['done', 'skipped', 'failed'], 'runs() reads a task\'s records, oldest slot first and each slot\'s in order');
+    s.drop(id);
+    eq([s.tasks(), fs.existsSync(runs)], [[], false], 'and drop() takes the task, its state and its records away');
+  }
+
+  /* ── problems ── */
+  {
+    const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+    const el = (text, r, { sw = 0, cw = 0, kids = [], hidden = false } = {}) => ({ textContent: text, tagName: 'SPAN', scrollWidth: sw, clientWidth: cw, children: kids,
+      getBoundingClientRect: () => r, getClientRects: () => (hidden ? [] : [r]), hidden });
+    const page = (width, wide, bySel) => {
+      global.document = { documentElement: { clientWidth: width, scrollWidth: wide }, querySelectorAll: (sel) => bySel[sel] || [] };
+      global.getComputedStyle = (e) => ({ visibility: e.hidden ? 'hidden' : 'visible' });
+    };
+    const spec = { cut: ['.name'], inside: ['.next'], apart: ['.l1'] };
+    try {
+      page(200, 200, {
+        '.name': [el('A name too long', rect(0, 0, 80, 16), { sw: 120, cw: 80 }), el('Short', rect(0, 20, 80, 16), { sw: 40, cw: 80 }), el('Gone', rect(0, 0, 0, 0), { sw: 99, cw: 10, hidden: true })],
+        '.next': [el('Mon, 09:03', rect(150, 0, 80, 16)), el('Tue, 09:03', rect(0, 20, 80, 16))],
+        '.l1': [el('', rect(0, 0, 200, 20), { kids: [el('left', rect(0, 0, 60, 20)), el('over', rect(50, 0, 60, 20)), el('next', rect(110, 0, 40, 20)), el('hid', rect(0, 0, 60, 20), { hidden: true })] })],
+      });
+      const got = K.problems(spec);
+      eq([got.length, got.some((l) => l.startsWith('.name "A name too long" is cut')), got.some((l) => l.startsWith('.next "Mon, 09:03" reaches past the page\'s edge')),
+        got.some((l) => /in \.l1, "left" and "over" overlap by 10 by 20px/.test(l))], [3, true, true, true],
+      'problems() says which words are cut, what reaches past the page\'s edge and which shown children overlap, and leaves hidden ones and neighbours that only touch alone');
+      page(200, 260, {});
+      eq(K.problems(spec), ['the page is 260px wide in a view 200px wide'], 'and a page wider than its view');
+      page(200, 200, { '.name': [el('Fits', rect(0, 0, 80, 16), { sw: 40, cw: 80 })], '.l1': [el('', rect(0, 0, 200, 20), { kids: [el('a', rect(0, 0, 50, 20)), el('b', rect(50, 0, 50, 20))] })] });
+      eq(K.problems(spec), [], 'and nothing for a clean page');
+    } finally {
+      delete global.document;
+      delete global.getComputedStyle;
+    }
+  }
+
+  /* ── ownWindow in run.js ── */
+  {
+    const run = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'run.js'), 'utf8');
+    const at = run.indexOf('const ownWindow = (name');
+    const body = at > 0 ? run.slice(at, run.indexOf('\n  };\n', at)) : '';
+    eq([at > 0, /delete qEnv\.AGENT_TOWER_HOST_HOME;/.test(body), /'agentTower\.chat\.runInBackground': true/.test(body), /home-\$\{name\}/.test(body), /\bownWindow,/.test(run.slice(run.indexOf('const stepContext = {')))],
+      [true, true, true, true, true], 'run.js gives the steps ownWindow(): a home of its own for each name, its conversations in the host, no AGENT_TOWER_HOST_HOME of the run\'s');
+  }
+};

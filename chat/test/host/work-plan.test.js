@@ -48,14 +48,21 @@ test('the token mode decides the switches; in Custom our own settings do', () =>
     [{ 'agentTower.tokenMode': 'custom', [KEYS.wakeUps]: false }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: false, resources: true }],
     [{ 'agentTower.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true }],
     [{ 'agentTower.tokenMode': 'custom', [KEYS.resources]: false }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: false }],
+    /* The scheduled-task tools are the token mode's scheduleTools feature, offered only while scheduled tasks are on. */
+    [{ 'agentTower.chat.scheduledTasks': true }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: true }],
+    [{ 'agentTower.tokenMode': 'essential', 'agentTower.chat.scheduledTasks': true }, { enabled: true, brief: false, tellTimeZone: true, wakeUps: false, resources: false }],
+    [{ 'agentTower.tokenMode': 'interface', 'agentTower.chat.scheduledTasks': true }, { enabled: false, brief: false, tellTimeZone: false, wakeUps: false, resources: false }],
+    [{ 'agentTower.tokenMode': 'custom', 'agentTower.chat.scheduledTasks': true }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: true }],
+    [{ 'agentTower.tokenMode': 'custom', 'agentTower.chat.scheduledTasks': true, [KEYS.scheduleTools]: false }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true }],
   ];
   assert.equal(KEYS.timeZone, 'agentTower.chat.tellOpenCodeYourTimeZone');
   assert.equal(KEYS.wakeUps, 'agentTower.chat.opencode.wakeUps');
   assert.equal(KEYS.resources, 'agentTower.chat.resources');
+  assert.equal(KEYS.scheduleTools, 'agentTower.chat.scheduleTools');
   for (const [config, want] of cases) {
     const { plan } = make({ config });
     const unloaded = config['agentTower.tokenMode'] === 'interface';
-    assert.deepEqual(plan.values(), { ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded, ...OFFER }, JSON.stringify(config));
+    assert.deepEqual(plan.values(), { scheduleTools: false, ...want, replyImages: !unloaded, skillSearch: unloaded ? 'off' : 'auto', unloaded, ...OFFER }, JSON.stringify(config));
     assert.equal(plan.brief(), want.enabled && want.brief);
     plan.dispose();
   }
@@ -78,7 +85,7 @@ test('start copies the plugin and scripts, writes config.json with this storage 
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
-  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
+  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: false, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
   assert.equal(fs.readFileSync(path.join(dir, 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
     'C:/Py/python.exe\npy\n-3\n', "this machine's Python record names the Python found");

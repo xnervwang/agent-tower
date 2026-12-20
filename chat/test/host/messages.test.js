@@ -330,7 +330,7 @@ test("a wake-up's prompt is not recorded as the user's words in the latest-reply
   const r = createReplyState();
   r.take({ type: 'userMessage', text: 'Mine.', at: 10 });
   r.take({ type: 'turnEnd', at: 11 });
-  r.take({ type: 'userMessage', text: '[Wake-up set in this conversation: check the build]\nIs the build done?', at: 20 });
+  r.take({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nIs the build done?', at: 20 });
   r.take({ type: 'text', delta: 'Still running.' });
   r.take({ type: 'turnEnd', at: 21 });
   const body = r.body();

@@ -19,7 +19,7 @@
  * going), so two messages the model wrote either side of one are not run together. Text a
  * plugin added for the model (a synthetic userMessage) is not the user's, nor is a message another conversation sent
  * through Agent Tower or Claude Code's SendMessage (view-model.js senderOf), Claude Code's word that a background task
- * ended, a prompt a scheduled wake-up sent (view-model.js WAKEUP_LINE), or a supervisor's notice or hand-off
+ * ended, a message a wake-up or a scheduled task sent (chat/src/timer-line.js), or a supervisor's notice or hand-off
  * (src/notices.js), which starts a new reply but stays out of `said` and `lastUserAt`.
  * For a conversation opened from history the state is first built from its stored events, and written at once when
  * one of its turns has ended. Deleting the conversation deletes the file (src/workplan removePlan).
@@ -27,7 +27,8 @@
 const fs = require('fs');
 const path = require('path');
 const { notTyped } = require('../notices');
-const { senderOf, taskNoticeOf, WAKEUP_LINE } = require('../ui/view-model');
+const { senderOf, taskNoticeOf } = require('../ui/view-model');
+const { isTimerMessage } = require('../timer-line');
 
 const FORMAT = 1;
 const SUFFIX = '.reply.json';
@@ -56,7 +57,7 @@ function createReplyState() {
         if (ev.synthetic === true) { begin(ev.at); st.joinNext = true; return false; }
         const at = Number(ev.at) || 0;
         const text = String(ev.text || '');
-        if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !WAKEUP_LINE.test(text)) {
+        if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !isTimerMessage(text)) {
           st.said.push({ text: cutSaid(text), at });
           while (st.said.length > MAX_SAID) st.said.shift();
           st.lastUserAt = at;

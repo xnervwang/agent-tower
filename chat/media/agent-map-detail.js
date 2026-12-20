@@ -87,7 +87,8 @@
     const sessions = listOf(map.sessions);
     const live = sessions.filter(runsNow);
     const waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-    const parts = [part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'), working ? part(tasks, 'task', 'tasks') : '',
+    /* The timers are the conversation's scheduled prompts and Agent Tower's scheduled tasks that send to it. */
+    const parts = [part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'), working ? part(tasks, 'task', 'tasks') : '',
       part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
     if (!live.length && sessions.length && !working && !tasks && !parts.length) parts.push(part(sessions.length, 'bg done', 'bg done'));
     const lead = working ? part(working, 'agent', 'agents') : tasks ? part(tasks, 'task', 'tasks')

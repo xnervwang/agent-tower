@@ -35,6 +35,9 @@
  * `procs` come from the engines' list, which is read in the background and may be some seconds old, so it is read again
  * before a stop.
  *
+ * A conversation a scheduled task of Agent Tower's will wake (src/schedules/wakes.js) counts as having an alarm of its
+ * own, as in a window's table, so its supervisor is not told it stopped or that its rows wait on something outside it.
+ *
  * start() begins the passes (PASS_MS) and the relay folder's watch; stop() ends them, waits for what it carries out to
  * finish, and hands back what it took and had not started (src/supervisors/relay.js release()). The windows' panel
  * changes come as the module request 'supervisors.panel' { op, args }.
@@ -64,7 +67,8 @@ const no = (reason) => ({ outcome: 'notReceived', reason });
 
 /*
  * api: the host's moduleApi(); checks: checks.js; engines: the engines running in the host; shared (the shared folder,
- * whose supervisors/ holds the table); passMs, now(), log(line).
+ * whose supervisors/ holds the table); passMs, now(), log(line); wakes (src/schedules/wakes.js createWakes(), over the
+ * host's folder when left out).
  */
 function createHostSupervisors(api, deps) {
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -74,6 +78,8 @@ function createHostSupervisors(api, deps) {
   let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
   /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. */
   const ends = createTurnEnds({ onEvent: api.onEvent, now });
+  /* The conversations a scheduled task will wake. */
+  const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
   /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */
   const typedLast = createLastTyped({ onEvent: api.onEvent });
 
@@ -241,7 +247,7 @@ function createHostSupervisors(api, deps) {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))),
+      sessions: () => wakes.mark(shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),

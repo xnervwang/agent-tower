@@ -159,8 +159,9 @@
  * agent about work the conversation left running (NOTICE_HEAD), past what it tells of a `claude --bg` session's result.
  * Neither is the user's, so neither changes whose turn it is or leaves the queue. A notice, from Agent Tower or from a
  * supervisor's extension, and a task's end carry `system: true` and `raw`, the message as it came: they are the
- * program's, and the page draws them apart from anyone's message, opening to `raw`. A message a scheduled wake-up sent (WAKEUP_LINE) is a user item with `wakeup: true` and the
- * prompt as its text, and the turn it starts is not the user's: it ends without a chime, as one another conversation
+ * program's, and the page draws them apart from anyone's message, opening to `raw`. A message a wake-up sent (WAKEUP_LINE, chat/src/timer-line.js) is a user item with `wakeup: true` and
+ * the prompt as its text, and one a scheduled task sent is too, with `scheduled`, the task's name ('' when its line names
+ * none); the turn either starts is not the user's: it ends without a chime, as one another conversation
  * started does, unless the user also wrote in it. Claude Code's scheduled prompt is a user item with `wakeup: true` too,
  * and `fired`, the panel's words for what fired it; its turn is not the user's either.
  *
@@ -180,6 +181,7 @@
 const messageLine = require('../../../src/message-line');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
+const timerLine = require('../timer-line');
 const claudeToolNames = require('../../media/claude-tool-names');
 const engineRegistry = require('../../../src/engines/registry');
 
@@ -210,8 +212,8 @@ const OWN_TURN_NOTES = Object.freeze({
 });
 /* How a notice Agent Tower sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
-/* The first line of a message a scheduled wake-up sends (src/engines/codex/wakeup.js PREFIX). */
-const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
+/* The first line of a message a wake-up or a scheduled task sends (chat/src/timer-line.js). */
+const WAKEUP_LINE = timerLine.TIMER_LINE;
 /* Codex's name for the event that brings a whole turn's diff. */
 const TURN_DIFF = 'turn/diff/updated';
 const AGENT_NAMES = Object.freeze(Object.fromEntries(ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
@@ -2739,14 +2741,16 @@ function reduce(s, ev, now) {
            turn it is. */
         return addTaskRows({ ...s, queued }, task, taskNoticeText(task), at, s.loose ? s.loose.by : '', clip(text.trim(), 4000));
       }
-      const woke = WAKEUP_LINE.exec(text);
+      const woke = timerLine.timerLineOf(text);
       const from = woke ? null : supervisorOf(text);
       const enveloped = from || woke ? null : senderOf(text);
       /* A supervisor's notice another conversation passed on is drawn as the notice, not as that conversation's message. */
       const passed = enveloped && isNotice(enveloped.body) ? enveloped.body : '';
       const peer = passed ? null : enveloped;
-      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: woke ? text.slice(woke[0].length) : from ? from.body : peer ? peer.body : text };
+      const item = { kind: 'user', turn: s.turn ? s.turn.id : null, at, text: woke ? woke.rest : from ? from.body : peer ? peer.body : text };
       if (woke) item.wakeup = true;
+      /* A Claude Code page heads its box with what fired it (chat/media/line-msg.js). */
+      if (woke && woke.kind === 'scheduled') { item.scheduled = woke.name; item.fired = woke.name ? `Scheduled task "${woke.name}"` : 'Scheduled task'; }
       if (from) item.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
       if (peer) item.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
       /* An id of the agent core's own (`ownId`) only paired the held row with this message, and names it to a

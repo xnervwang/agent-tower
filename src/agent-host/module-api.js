@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What the conversation host gives the modules that run in it (host.js deps.modules), beyond conversations(), open(),
- * send(), onEvent(), windows() and log():
+ * send(), onEvent(), windows(), log() and emit(name, params) (the notification moduleEvent to every window, which
+ * remote.js connectWindow's onModuleEvent hears):
  *
  *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
  *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, createdAt, plan, open,
@@ -26,15 +27,22 @@
  *                          running, so that a host no window is attached to can end.
  *   hostKeyOf(sourceId, sessionId), sessionKeyOf(hostKey)
  *                          a conversation's key in the host (`<engine>:<id>`) and in the session table
- *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached },
- *                          or null when the host does not have it open
+ *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached,
+ *                          channel, permission }, or null when the host does not have it open: `channel` the name of the
+ *                          channel it runs on ('' when its engine does not say), `permission` its permission mode as
+ *                          src/schedules/permission.js reads it for its engine ({ mode, rank }, null when that cannot be
+ *                          read)
  *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
- *   deliver(hostKey, text) hands `text` to the conversation as the user's next message without waiting for the turn:
+ *   deliver(hostKey, text, extra)
+ *                          hands `text` to the conversation as the user's next message without waiting for the turn:
  *                          { outcome: 'submitted' } once the conversation took it or keeps it for its next turn
  *                          (src/delivery-receipt.js), or 'notReceived' when the host does not have it open, it waits
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
- *                          it came, the host let go of it or is stopping), with the reason; 'uncertain' when that is not
- *                          known. A Codex conversation takes it into the turn
+ *                          it came, the host let go of it or is stopping), with the reason, and `elsewhere` true when
+ *                          another process has it open; 'uncertain' when that is not known. `extra`, optional, goes
+ *                          with the message to the conversation's send() over what the engine adds itself, as a
+ *                          scheduled task's turnTrigger for Codex (src/engines/codex/conversation.js send); it does
+ *                          not reach a Claude Code conversation through the window that shows it. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (src/message-line.js) to one that runs tools without asking goes into its
@@ -78,6 +86,7 @@ const engineRegistry = require('../engines/registry');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const codexDeliver = require('./codex-deliver');
 const { outcomeOf, sameText } = require('../delivery-receipt');
+const permissionModes = require('../schedules/permission');
 
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
@@ -238,8 +247,16 @@ function createModuleApi(inner) {
     if (!rec) return null;
     const c = rec.conv;
     return { key: rec.key, id: rec.id, engine: rec.engine, title: String(c.title || ''), cwd: String(c.cwd || ''), status: c.status === 'working' || c.status === 'waiting' ? c.status : 'idle',
-      waitingKind: String(c.waitingKind || ''), waitingTool: String(c.waitingTool || ''), lastUserAt: Number(c.lastUserAt) || 0, state: inner.stateOf(rec), attached: rec.clients.size };
+      waitingKind: String(c.waitingKind || ''), waitingTool: String(c.waitingTool || ''), lastUserAt: Number(c.lastUserAt) || 0, state: inner.stateOf(rec), attached: rec.clients.size,
+      channel: channelOf(c), permission: permissionModes.read(rec.engine, c, { runsUnasked: () => (inner.runsUnasked ? inner.runsUnasked(rec.engine) : null) }) };
   }
+
+  /* The channel a conversation runs on: Claude Code's conversation names it (channel()), Codex's keeps it (_channel). */
+  const channelOf = (c) => {
+    let v = '';
+    try { v = typeof c.channel === 'function' ? c.channel() : c._channel; } catch (_) { v = ''; }
+    return typeof v === 'string' ? v : '';
+  };
 
   const shownBy = (rec) => (c) => !!rec && rec.clients.has(c);
   const windowAction = (name, args, { key } = {}) => inner.actions.run(name, args, { prefer: shownBy(inner.records.get(String(key || ''))) });
@@ -279,7 +296,7 @@ function createModuleApi(inner) {
   /* deliver()'s answer for a receipt's result, with a reason always. */
   const answered = (r) => { const o = outcomeOf(r); return { outcome: o.outcome, reason: o.reason || '' }; };
 
-  async function deliver(hostKey, text) {
+  async function deliver(hostKey, text, extra) {
     const rec = inner.records.get(String(hostKey || ''));
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
     const body = String(text || '');
@@ -296,7 +313,7 @@ function createModuleApi(inner) {
        elsewhere is not taken then, so that its sender can reach the process that has it (an inbox socket). */
     let away = null;
     try { away = rec.engine === 'claude' && typeof rec.conv.wouldWait === 'function' ? rec.conv.wouldWait() : null; } catch (_) { away = null; }
-    if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true };
+    if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true, elsewhere: true };
     if (message && codexDeliver.unstartedRecord(rec)) return { outcome: 'notReceived', reason: codexDeliver.UNSTARTED };
     /* A read-only sub-agent takes nothing from elsewhere; its page shows no message box. */
     let ro = '';
@@ -339,13 +356,15 @@ function createModuleApi(inner) {
     }
     /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
        stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
+    const more = Object.assign({}, codexDeliver.extra(rec.engine) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
+    const sendExtra = Object.keys(more).length ? more : undefined;
     if (typeof inner.hand === 'function') {
-      const got = inner.hand(rec.key, body, codexDeliver.extra(rec.engine));
+      const got = inner.hand(rec.key, body, sendExtra);
       if (!got) return { outcome: 'notReceived', reason: 'it is not running in the conversation host' };
       return answered(await got.result);
     }
     try {
-      Promise.resolve(inner.send(rec.key, body, codexDeliver.extra(rec.engine))).catch(() => {});
+      Promise.resolve(inner.send(rec.key, body, sendExtra)).catch(() => {});
     } catch (e) {
       return { outcome: 'notReceived', reason: String((e && e.message) || e).slice(0, 200) };
     }

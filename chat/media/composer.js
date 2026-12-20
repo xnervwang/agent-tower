@@ -1127,6 +1127,8 @@
   /*
    * The words on the background pill for an agent map. In this order, the running work before
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
+   * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
+   * that send to the conversation (`schedules`).
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
    * so: "2 agents". A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
@@ -1145,7 +1147,7 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
         part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
@@ -1154,7 +1156,7 @@
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
-      part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+      part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
   /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
@@ -1186,8 +1188,8 @@
 
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
-     wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
-     alone. */
+     wake-up, a scheduled prompt or an Agent Tower scheduled task that will be sent, and 'idle' (grey) for a paused
+     wake-up, a goal or ended work alone. */
   /* How many of a Claude Code conversation's subagents failed since `since` (the user's last message), as the Claude
      Code panel's new look counts the failures its pill tells of: none while a subagent still runs. */
   function mapFailures(map, since = 0) {
@@ -1205,7 +1207,8 @@
     if (failures > 0) return 'failed';
     if (agent === 'Codex' ? listOf(map, 'subagents').some((x) => x.dot === 'waiting') : map.me && map.me.dot === 'waiting') return 'waiting';
     if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
-    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
+    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)
+      || listOf(map, 'schedules').some((x) => x.dot === 'timer')) return 'timer';
     return 'idle';
   }
 

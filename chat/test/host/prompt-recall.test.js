@@ -71,14 +71,14 @@ test('only what the user typed is kept: not a message another conversation or a 
     { type: 'userMessage', text: 'typed by hand', at: 1 },
     { type: 'userMessage', text: 'added', at: 1, synthetic: true },
     { type: 'userMessage', text: 'from another', at: 1, sender: { sessionId: 'x' } },
-    { type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 },
+    { type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 },
     { type: 'userMessage', text: `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`, at: 1 },
     { type: 'assistantText', text: 'a reply', at: 1 },
   ];
   for (const ev of sent) r.recordEvent('claude', ev, A);
   assert.deepEqual(await r.list('claude', A), ['typed by hand']);
   assert.equal(R.ownWords({ type: 'userMessage', text: 'typed by hand', at: 1 }), 'typed by hand');
-  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 }), '');
+  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again', at: 1 }), '');
 });
 
 test('the global state is written once for twenty messages sent in a row, after FLUSH_MS, with what another window wrote meanwhile kept', async () => {

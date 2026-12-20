@@ -106,6 +106,11 @@
  *              'mapAction' { key, action }, and the page gets 'mapAction' { key, action, ok } back, an error's message
  *              going to the user; onDidChange(fn) calls fn('work') when the work that left the agent changed, which is
  *              looked for again, and fn() when the goal, a wake-up or a subagent did
+ *   schedules  { schedules(), act(entry, action), onDidChange(fn) }: Agent Tower's scheduled tasks that send their prompt
+ *              to the conversation (src/host/scheduled-page.js mapPart), which the agent map lists (`schedules`, every
+ *              agent's alike). act() does a button of a task's card when the page sends 'mapAction' { key, action } for
+ *              one the card has and can use now, and the page gets 'mapAction' { key, action, ok } back; onDidChange(fn)
+ *              calls fn() when the tasks may differ, and the map is sent again
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -1038,6 +1043,7 @@ class ChatPanel {
     this.stopWork = typeof opts.stop === 'function' ? opts.stop : null;
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
+    this.schedules = opts.schedules && typeof opts.schedules.schedules === 'function' ? opts.schedules : null;
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -1198,6 +1204,9 @@ class ChatPanel {
     }
     if (this.mapExtras && typeof this.mapExtras.onDidChange === 'function') {
       this.subs.push(toOff(this.mapExtras.onDidChange((what) => { if (what === 'work') this.lookForDetached(0); else { this.mapAskedAt = {}; this.postMap(); } })));
+    }
+    if (this.schedules && typeof this.schedules.onDidChange === 'function') {
+      this.subs.push(toOff(this.schedules.onDidChange(() => this.postMap())));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -1888,7 +1897,14 @@ ${files.scripts}
     const own = conv && typeof conv.stopBackground === 'function' ? agentMap.BACKGROUND_STOPS : subs ? agentMap.SUBAGENT_STOPS : false;
     const engine = !this.stopWork ? false : x && x.engine === true ? true : own;
     return agentMap.mapOf(snap, this.found, { signals: !!this.stopWork && this.signals, engine,
-      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null) });
+      goal: extra('goal', null), wakeups: extra('wakeups', []), subagents: extra('subagents', null), schedules: this.scheduleList() });
+  }
+
+  /* The scheduled tasks that send their prompt to the conversation, which the agent map lists; none without them. */
+  scheduleList() {
+    let list = [];
+    try { list = this.schedules ? this.schedules.schedules() : []; } catch (_) { list = []; }
+    return Array.isArray(list) ? list : [];
   }
 
   /* The item of this conversation's open plan request `requestId`, with its plan, or null. */
@@ -2077,10 +2093,17 @@ ${files.scripts}
     });
   }
 
-  /* A button of the goal's or a wake-up's card: `action` is one the entry offers now. */
+  /* A button of the goal's, a wake-up's or a scheduled task's card: `action` is one the entry offers now. */
   actOnMap(key, action) {
     const entry = agentMap.find(this.map, key);
     const done = (ok) => { if (this.ready) this.post({ type: 'mapAction', key, action, ok }); };
+    if (entry && entry.kind === 'schedule') {
+      const can = entry.actions.includes(action) && !entry.off[action] && !!this.schedules && typeof this.schedules.act === 'function';
+      if (!can) { done(false); return; }
+      Promise.resolve().then(() => this.schedules.act(entry, action)).then((ok) => done(ok !== false), (err) => { this.showError(err); done(false); })
+        .then(() => this.postMap());
+      return;
+    }
     const x = this.mapExtras;
     const offered = !!entry && (entry.kind === 'goal' ? entry.actions.includes(action) : entry.kind === 'wakeup' && action === 'remove');
     if (!offered || !x || typeof x.act !== 'function') { done(false); return; }

@@ -59,7 +59,8 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     /* The chat pages' commands (agentTower.chat.*) are registered by chat/index.js, which the host does not start here. */
     eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
     eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.resources', 'agentTower.workPlan'], 'the three trees are created');
-    eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.sessions', 'agentTower.supervisor'], 'and the Answer view, the session list and the Supervisor panel');
+    eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.scheduledTasks', 'agentTower.sessions', 'agentTower.supervisor'],
+      'and the Answer view, the Scheduled tasks view, the session list and the Supervisor panel');
     const rc = b.api.registerSource(s.codex), rl = b.api.registerSource(s.claude);
     await wait(120);
     const conv = control.state.views['agentTower.conversations'].provider, plan = control.state.views['agentTower.workPlan'];

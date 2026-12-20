@@ -68,6 +68,17 @@ Agent Tower lists work the agent itself keeps running in the background on every
 
 Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](request-limit.md) in its files from version 1.130.
 
+## Scheduled tasks
+
+When your scheduled tasks can run depends on your operating system, and some limits apply when you close a VS Code window.
+
+- On Linux, scheduled tasks can run as soon as your machine starts, even if no one is logged in. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+- On macOS, tasks can run once you log in, with VS Code open or closed; if you missed several scheduled runs before login, only the latest runs. Running tasks before login requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+- On Windows, the same limits apply: tasks can run once you sign in, with VS Code open or closed, and only the latest missed run catches up. Running tasks before sign-in requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+- If a run fails or a task pauses itself while no VS Code window is open, you'll see the notification in the next window you open. See [When a window opens again](scheduled-tasks.md#when-a-window-opens-again).
+- If you revoke trust for a folder while no VS Code window has it open, its tasks keep running until you open the folder in a window again. See [Limits](scheduled-tasks.md#limits).
+- When no VS Code window is open, runs use the settings saved by a window and your login shell's environment. They don't receive the keys and tokens from your Agent Tower channel settings. See [With no window open](scheduled-tasks.md#with-no-window-open).
+
 ## Limits in other chapters
 
 - The envelope in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).

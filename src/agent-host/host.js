@@ -63,14 +63,16 @@
  * last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens it
  * again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
  * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
- * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
- * stop() stops every running turn and the background commands each conversation left, waits a few seconds for them to
- * end, and then closes everything at once.
+ * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits,
+ * unless one of its modules holds it (holdsHost(), below); stop() stops every running turn and the background commands
+ * each conversation left, waits a few seconds for them to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
- *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
- *                                         one loads the engines, and one whose environment differs from OpenCode's in
- *                                         what OpenCode reads from it starts OpenCode again (envForOpenCode)
+ *   configure { engines, env, folder? }   the engine contexts (context.js), the window's environment and its first
+ *                                         folder; the first one loads the engines, and one whose environment differs
+ *                                         from OpenCode's in what OpenCode reads from it starts OpenCode again
+ *                                         (envForOpenCode). With no configure for noWindowWaitMs, the host may load
+ *                                         the engines without a window (noWindowConfigure)
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders. The
  *                                         listings of each set of engines (opts.engines) run one at a time, shared by a
  *                                         connection's asks with the same options, and wait a little while a message
@@ -160,14 +162,24 @@
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
  * taken { key, op } to the window whose send this host took, before its answer; received { key, op } to the window
- * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received').
+ * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received');
+ * moduleEvent { name, params } to every window when a host module sends one (moduleApi() emit), which a window hears
+ * through remote.js connectWindow onModuleEvent and any other link passes over.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
  *
  * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
- * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
- * beyond the calls below is in module-api.js.
+ * conversations, modules.js); each is called with moduleApi() and may return { dispose, holdsHost }. What moduleApi()
+ * gives beyond the calls below is in module-api.js.
+ *
+ * holdsHost() says whether the module has work that must run with no window, as a scheduled task that runs while VS
+ * Code is closed: while any module's says true, the host does not count as idle and does not exit. A module whose
+ * answer may have changed says so: through onHoldsHost(fn) on what it returned, which the host hears from as it starts
+ * the module, or by calling api.holdChanged(); either way the host asks the modules again in its next turn of the event
+ * loop. The host also asks again every holdCheckMs while only a hold keeps it up, so that a hold that ends without a
+ * word still lets the host go. A holdsHost() that throws counts as false, and its error is logged once until it
+ * changes.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -274,6 +286,11 @@ const LET_GO_SETTLE_MS = 5000;
    the turn would have taken go into carried.json (carried.js). */
 const TURN_DUE_MS = 10000;
 const QUEUE_READ_MS = 5000;
+/* How long a host waits for a window's configure before it loads the engines without one (noWindowConfigure). A window
+   that starts the host tries to reach it for 20 s (client.js connectMs) and configures first thing once it does, so a
+   host a window started is configured well within this; one the launcher started at boot or login waits this long
+   before its first scheduled run, which is nothing beside the minutes the schedules are counted in. */
+const NO_WINDOW_WAIT_MS = 30000;
 
 /* The backend calls a window may make through `call`. */
 const CALLS = Object.freeze(['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear',
@@ -316,9 +333,11 @@ function pendingItems(ev) {
  * deps:
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
- *   onConfigure(params, previous, from)  hears every configure (context.js update, the window's environment);
- *                          `previous` is the environment from the same window's previous configure, null for its first;
- *                          `from` the window, { pid, build, installed, version } as its hello named them
+ *   onConfigure(params, previous, from, { alone })  hears every configure (context.js update, the window's
+ *                          environment); `previous` is the environment from the same window's previous configure, null
+ *                          for its first; `from` the window, { pid, build, installed, version } as its hello named them;
+ *                          `alone` true, `from` null, for the one the host gives itself with no window
+ *                          (noWindowConfigure)
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -326,7 +345,11 @@ function pendingItems(ev) {
  *                          backend's restart()
  *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
  *                          stopped at the start, and whose count keeps the host up
- *   modules                optional: [(api) => ({ dispose }?)]
+ *   modules                optional: [(api) => ({ dispose, holdsHost }?)]
+ *   holdCheckMs            how often a host that only a module's hold keeps up asks the modules again (CHECK_MS)
+ *   noWindowConfigure()    optional: what loads the engines when no window has configured the host within
+ *                          noWindowWaitMs (NO_WINDOW_WAIT_MS), as loadWithoutWindow() takes it; the modules see how the
+ *                          engines were loaded (api.noWindowLoad()) and may ask again (api.loadWithoutWindow())
  *   runsUnasked(engine)    optional: whether that engine's conversations run tools without asking, or null
  *   actionMs               optional: how long a window has to answer a windowAction
  *   version, log, now
@@ -349,6 +372,8 @@ function createHost(deps) {
   const d = deps.d;
   const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
   const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
+  const holdCheckMs = deps.holdCheckMs > 0 ? deps.holdCheckMs : CHECK_MS;
+  const noWindowWaitMs = deps.noWindowWaitMs > 0 ? deps.noWindowWaitMs : NO_WINDOW_WAIT_MS;
   const uninstallCheckMs = deps.uninstallCheckMs > 0 ? deps.uninstallCheckMs : 30000;
   /* The installed copies of the extension the windows ran from (uninstalled.js), and whether a window ran from
      anything else, which leaves the host to its idle exit alone. */
@@ -406,6 +431,17 @@ function createHost(deps) {
   const unfinished = createEndedWork();
   let backendSub = null;
   const moduleSubs = [];
+  /* The error each module's holdsHost() threw last, logged once until it changes (moduleHolds()). */
+  const holdErrors = new WeakMap();
+  /* Asks the modules again while only a hold keeps the host up (reviewHost()); whether that was logged. */
+  let holdTimer = null;
+  let holdSaid = false;
+  /* Hearing the modules' onHoldsHost(), until they are let go of. */
+  const holdSubs = [];
+  /* A module's holdsHost() may answer otherwise now: the host asks the modules again. Not from within the call: a
+     module may say so while the host is starting it. */
+  const holdChanged = () => { setImmediate(() => { if (!closing) reviewHost(); }); };
+  const unhearHolds = () => { for (const x of holdSubs.splice(0)) { try { if (x.h && typeof x.h.dispose === 'function') x.h.dispose(); } catch (_) { /* gone */ } } };
   /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
      on (adoptLeft). */
   let leftStopped = Promise.resolve();
@@ -436,6 +472,12 @@ function createHost(deps) {
   /* The conversations the earlier host let go of while this host was still opening them through it, with the operation
      ids of the windows' messages they took there. */
   const movedEarly = new Map();
+  /* Loading the engines with no window (noWindowConfigure): { state, at, reason?, detail?, incomplete? }, state one of
+     'waiting' (no configure yet), 'reading' (noWindowConfigure() runs), 'loaded', 'failed', 'none' (nothing to load
+     with) and 'window' (a window configured). */
+  let noWindow = { state: 'waiting', at: now() };
+  let noWindowTimer = null;
+  let noWindowRun = null;
   /* Resolves once the first configure has made the backend. */
   let onConfigured = () => {};
   const configured = new Promise((r) => { onConfigured = r; });
@@ -1381,10 +1423,27 @@ function createHost(deps) {
     try { e.restartForEnv(env); } catch (err) { log(`OpenCode: comparing a window's environment: ${(err && err.message) || err}`); }
   }
 
-  function configure(params, c) {
+  /* `alone`: the configure noWindowConfigure() gave, with no window. */
+  function configure(params, c, { alone = false } = {}) {
+    const fromWindow = !alone;
+    /* The first window after the engines were loaded without one: its OpenCode options replace the kept ones, which
+       OpenCode takes up once no conversation of it runs a turn (its restart()). */
+    const takesOver = fromWindow && noWindow.state === 'loaded';
+    if (fromWindow) {
+      if (noWindowTimer) { clearTimeout(noWindowTimer); noWindowTimer = null; }
+      if (noWindow.state !== 'window') noWindow = { state: 'window', at: now() };
+    }
     /* The window's environment of its configure before, by which the window's own settings follow it (context.js). */
-    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null, c ? { pid: c.pid, build: c.build, installed: c.installed, version: c.version } : null);
+    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null, c ? { pid: c.pid, build: c.build, installed: c.installed, version: c.version } : null, { alone });
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
+    if (backend && takesOver) {
+      const oc = params && params.engines && params.engines.opencode ? params.engines.opencode.opencode : null;
+      log('a window configures the host that loaded the engines without one: its channels and settings replace the kept ones');
+      if (oc && typeof backend.restart === 'function') {
+        Promise.resolve().then(() => backend.restart(deps.onRestart ? deps.onRestart(oc) : oc))
+          .catch((e) => log(`OpenCode: taking the window's options: ${(e && e.message) || e}`));
+      }
+    }
     if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});
     onConfigured();
@@ -1417,6 +1476,43 @@ function createHost(deps) {
         if (sid) for (const rec of records.values()) if (rec.id === sid) pushSnap(rec);
       });
     }
+  }
+
+  /*
+   * Loads the engines with no window, with what deps.noWindowConfigure() resolves: { params, incomplete?, folder? },
+   * params for configure (the settings a window gave, kept on disk, and the login shell's environment: main.js);
+   * { failed: { reason, detail } } when that cannot be had, as when the environment cannot be read; { skip } (or null)
+   * when there is nothing to load with. A window that configures meanwhile wins: what came is dropped. Once a window
+   * has configured, or the engines are loaded, this does nothing. Resolves the state (noWindow).
+   */
+  function loadWithoutWindow() {
+    if (backend || closing || typeof deps.noWindowConfigure !== 'function') return Promise.resolve({ ...noWindow });
+    if (noWindowRun) return noWindowRun;
+    const began = now();
+    noWindow = { state: 'reading', at: began };
+    noWindowRun = Promise.resolve().then(() => deps.noWindowConfigure()).then((r) => {
+      if (backend || closing) return;
+      if (!r || r.skip) {
+        noWindow = { state: 'none', at: now(), reason: String((r && r.skip) || 'nothing') };
+        log(`no window configured the host, and it loads no engines without one: ${noWindow.reason}`);
+        return;
+      }
+      if (r.failed) {
+        noWindow = { state: 'failed', at: now(), reason: String(r.failed.reason || 'failed'), detail: String(r.failed.detail || '') };
+        log(`no window configured the host, and loading the engines without one failed (${noWindow.reason}): ${noWindow.detail}`);
+        return;
+      }
+      const incomplete = Array.isArray(r.incomplete) ? r.incomplete : [];
+      configure(r.params || {}, null, { alone: true });
+      noWindow = { state: 'loaded', at: now(), incomplete, ...(r.folder ? { folder: String(r.folder) } : {}) };
+      const lacking = incomplete.map((x) => `${x.engine}${x.channel ? ` channel "${x.channel}"` : ''}${x.missing ? ` lacks ${x.missing.join(', ')}` : ''}${x.withheld ? ` without its ${x.withheld.join(', ')}` : ''}`);
+      log(`no window configured the host: it loaded the engines with the settings a window gave${r.folder ? ` for ${r.folder}` : ''} and the login shell's environment, in ${now() - began} ms${lacking.length ? `; ${lacking.join('; ')}` : ''}`);
+    }, (e) => {
+      if (backend || closing) return;
+      noWindow = { state: 'failed', at: now(), reason: 'error', detail: String((e && e.message) || e) };
+      log(`loading the engines without a window: ${(e && e.stack) || e}`);
+    }).then(() => { noWindowRun = null; return { ...noWindow }; });
+    return noWindowRun;
   }
 
   /*
@@ -2134,12 +2230,40 @@ function createHost(deps) {
     return false;
   }
 
+  /* Whether a module holds the host (holdsHost()): one that throws counts as not holding it. */
+  function moduleHolds() {
+    let held = false;
+    for (const sub of moduleSubs) {
+      if (typeof sub.holdsHost !== 'function') continue;
+      try {
+        if (sub.holdsHost() === true) held = true;
+        holdErrors.delete(sub);
+      } catch (e) {
+        const said = String((e && e.message) || e);
+        if (holdErrors.get(sub) !== said) { holdErrors.set(sub, said); log(`a host module's holdsHost() failed, counted as not holding the host: ${(e && e.stack) || e}`); }
+      }
+    }
+    return held;
+  }
   /* Whether nothing keeps the host running: no runner, no window, and no conversation with something going (busy()),
      such as one whose program starts again after it exited. */
-  const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
+  const nothingRuns = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
+  const hostIdle = () => nothingRuns() && !moduleHolds();
   function reviewHost() {
     if (reviewUninstalled()) return;
-    const idle = hostIdle() && !closing;
+    const quiet = nothingRuns() && !closing;
+    const idle = quiet && !moduleHolds();
+    /* Only a module's hold keeps the host: it is asked again from time to time. */
+    if (quiet && !idle) {
+      if (!holdSaid) { holdSaid = true; log('a host module holds the host: it stays up with no runner and no window'); }
+      if (!holdTimer && server) {
+        holdTimer = setTimeout(() => { holdTimer = null; reviewHost(); }, holdCheckMs);
+        if (typeof holdTimer.unref === 'function') holdTimer.unref();
+      }
+    } else {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (idle && holdSaid) { holdSaid = false; log('no host module holds the host any more'); }
+    }
     if (idle && !hostTimer && server) {
       hostTimer = setTimeout(() => {
         hostTimer = null;
@@ -2189,6 +2313,13 @@ function createHost(deps) {
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
+      /* An event of the module's own for every window, such as a change the windows show. */
+      emit: (name, params) => broadcast('moduleEvent', { name: String(name || ''), params: params === undefined ? null : params }),
+      holdChanged,
+      /* How the engines were loaded: { state, at, reason?, detail?, incomplete?, folder? } (noWindow), and a load
+         without a window asked now, as after one that failed (loadWithoutWindow()). */
+      noWindowLoad: () => ({ ...noWindow }),
+      loadWithoutWindow: () => loadWithoutWindow(),
     });
   }
 
@@ -2294,7 +2425,20 @@ function createHost(deps) {
     /* A program that ends after the last window has gone, as an engine stops one nothing uses, leaves the host with no
        runner and no window: that starts its wait to exit as a window leaving does. */
     if (runners && typeof runners.onGone === 'function' && !runnersOff) runnersOff = runners.onGone(() => reviewHost());
-    for (const m of deps.modules || []) { try { const s = m(moduleApi()); if (s && typeof s.dispose === 'function') moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); } }
+    for (const m of deps.modules || []) {
+      let s = null;
+      try { s = m(moduleApi()); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); continue; }
+      if (!s || (typeof s.dispose !== 'function' && typeof s.holdsHost !== 'function')) continue;
+      moduleSubs.push(s);
+      if (typeof s.onHoldsHost !== 'function') continue;
+      try { holdSubs.push({ h: s.onHoldsHost(() => holdChanged()) }); } catch (e) { log(`hearing a host module's holds: ${(e && e.message) || e}`); }
+    }
+    /* A host that no window configures within noWindowWaitMs, as one the launcher started at boot, loads the engines
+       without one. */
+    if (typeof deps.noWindowConfigure === 'function' && !backend && !noWindowTimer) {
+      noWindowTimer = setTimeout(() => { noWindowTimer = null; loadWithoutWindow(); }, noWindowWaitMs);
+      if (typeof noWindowTimer.unref === 'function') noWindowTimer.unref();
+    }
     reviewHost();
     return { listening: true };
   }
@@ -2415,12 +2559,15 @@ function createHost(deps) {
       close({ handoff: true });
       return;
     }
-    for (const sub of moduleSubs.splice(0)) { try { sub.dispose(); } catch (_) { /* gone */ } }
+    unhearHolds();
+    for (const sub of moduleSubs.splice(0)) { try { if (typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } }
     listings.stop(new HostError('stopping', 'the conversation host is handing over to a newer build'));
     ownsEntry = false;
     if (server) { const s = server; server = null; try { s.close(); } catch (_) { /* closed */ } }
     if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
     if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (noWindowTimer) { clearTimeout(noWindowTimer); noWindowTimer = null; }
     releaseLock();
     broadcast('stopping', { byUser: false, handoff: true });
     const until = now() + HANDOVER_WAIT_MS;
@@ -2501,6 +2648,8 @@ function createHost(deps) {
     const carry = handingOver && !restart ? carryNow() : [];
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (noWindowTimer) { clearTimeout(noWindowTimer); noWindowTimer = null; }
       if (runnersOff) { runnersOff(); runnersOff = null; }
       /* Handing over, the requests being answered get their answers first (new ones are refused as stopping, and their
          windows send them to the next host); for at most HANDOVER_WAIT_MS. */
@@ -2508,7 +2657,8 @@ function createHost(deps) {
       /* The listings still waiting are refused as stopping: their windows ask the next host. */
       listings.stop(new HostError('stopping', 'the conversation host is stopping'));
       broadcast('stopping', { byUser, handoff: handingOver });
-      for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
+      unhearHolds();
+      for (const s of moduleSubs.splice(0)) { try { if (typeof s.dispose === 'function') s.dispose(); } catch (_) { /* gone */ } }
       /* Handing over, an engine that can suspend() leaves its programs running for the next host, unless the host of the
          build it hands over to does not take them on (handsOn()). */
       const suspended = new Set();
@@ -2586,8 +2736,9 @@ function createHost(deps) {
     /* For the tests. */
     busy: (key) => { const r = records.get(key); return !!r && busy(r); },
     get leftStopped() { return leftStopped; },
+    noWindowLoad: () => ({ ...noWindow }),
     moduleApi,
   };
 }
 
-module.exports = { createHost, HostError, CALLS, PENDING_KINDS, IDLE_CONVERSATION_MS, IDLE_HOST_MS, keyOf };
+module.exports = { createHost, HostError, CALLS, PENDING_KINDS, IDLE_CONVERSATION_MS, IDLE_HOST_MS, NO_WINDOW_WAIT_MS, keyOf };

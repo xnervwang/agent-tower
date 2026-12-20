@@ -1,0 +1,131 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Scheduled tasks view, its form and the summary a window shows when it opens call a run's outcome, a task's
+ * state and the reason the scheduler gives, and how they write a time.
+ *
+ *   outcomeOf(run)        { text, tone, why }: tone 'ok', 'busy', 'warn' (it did not run) or 'bad' (it ran and failed,
+ *                         or nobody knows how it ended); `why` the reason in words, '' for none
+ *   statusOf(task, state, machine)
+ *                         { text, tone, auto }: the state in words ('' for an active task), `auto` true for a pause the
+ *                         scheduler made itself
+ *   unsuccessful(run)     whether a run's outcome is one the summary counts as not succeeded
+ *   timeText(ms, tz, now) "Mon, Dec 21, 09:03 PST" in zone `tz`, with the year when it is not `now`'s; '' for no time
+ *   reasonText(reason)    a reason "<word>: <detail>" in words
+ *
+ * No editor API here.
+ */
+
+/* What the scheduler's fixed words for a reason mean (SPEC: the run record's `reason`, the state's `pausedReason`). */
+const REASONS = Object.freeze({
+  'busy-slot': 'the conversation was busy',
+  'queue-timeout': 'it waited over 30 minutes for its turn',
+  credentials: 'the agent could not sign in',
+  'program-missing': 'the agent\'s program was not found',
+  'env-failed': 'the login shell\'s environment could not be read',
+  'target-gone': 'the conversation is gone',
+  'permission-widened': 'the conversation now runs with wider permissions than when the task was made',
+  'folder-changed': 'its folder moved or changed',
+  untrusted: 'its folder is not trusted',
+  failures: 'it failed three times in a row',
+  'approval-needed': 'it waits for your approval',
+  'format-newer': 'a newer Agent Tower made it',
+  'machine-other': 'it runs on another machine',
+  'dispatch-stub': 'the scheduler recorded it without sending it',
+  'dispatch-error': 'sending it failed',
+  'host-stopped': 'the background host stopped before it ran',
+  'host-gone': 'the background host stopped while it ran',
+  'catch-up-off': 'it was missed and the task does not catch up',
+  'too-old': 'it was missed more than 7 days ago',
+  'switched-off': 'scheduled tasks were off',
+  off: 'scheduled tasks are off', busy: 'it is already running or waiting to run',
+  /* What a run that sends its prompt says (src/agent-host/schedule-dispatch.js). */
+  'env-incomplete': 'with no VS Code window, the agent lacks part of its settings',
+  'engines-not-loaded': 'the background host had no agents loaded',
+  'target-busy-elsewhere': 'the conversation is open in another program',
+  'waiting-approval': 'the conversation was waiting for you to approve or answer something',
+  drafted: 'the message waits in the conversation\'s message box in VS Code',
+  uncertain: 'whether the conversation took the message is not known',
+  'not-received': 'the conversation did not take the message',
+  'open-failed': 'the conversation could not be opened',
+  'turn-failed': 'the turn ended in an error',
+  'host-let-go': 'the background host let go of the conversation before the turn ended',
+  aborted: 'the turn was stopped',
+  uninstalled: 'Agent Tower is not installed',
+  model: 'its conversation asked to stop it',
+});
+
+function reasonText(reason) {
+  const s = String(reason || '').trim();
+  if (!s) return '';
+  const i = s.indexOf(':');
+  const word = i < 0 ? s : s.slice(0, i).trim(), detail = i < 0 ? '' : s.slice(i + 1).trim();
+  const known = REASONS[word];
+  return known ? (detail ? `${known} (${detail})` : known) : s;
+}
+
+const OUTCOMES = Object.freeze({
+  dispatched: { text: 'Running', tone: 'busy' },
+  done: { text: 'Done', tone: 'ok' },
+  failed: { text: 'Failed', tone: 'bad' },
+  timeout: { text: 'Timed out', tone: 'bad' },
+  unknown: { text: 'Result unknown', tone: 'bad', why: 'the background host stopped after sending the prompt; look at the conversation to see what happened' },
+  'waiting-approval': { text: 'Skipped', tone: 'warn', why: 'the conversation was waiting for an approval or an answer' },
+  skipped: { text: 'Skipped', tone: 'warn' },
+  discarded: { text: 'Not run', tone: 'warn', why: 'it was missed for longer than catching up allows' },
+});
+const UNSUCCESSFUL = new Set(['failed', 'timeout', 'unknown', 'waiting-approval', 'skipped', 'discarded']);
+
+function outcomeOf(run) {
+  const o = OUTCOMES[run && run.outcome] || { text: String((run && run.outcome) || 'Unknown'), tone: 'bad' };
+  return { text: o.text, tone: o.tone, why: reasonText(run && run.reason) || o.why || '' };
+}
+const unsuccessful = (run) => !!run && UNSUCCESSFUL.has(run.outcome);
+
+/* An active task says nothing; a pause the user made says Paused. */
+function statusOf(task, state, machine = '') {
+  const t = task || {}, s = state || {};
+  if (t.machine && machine && t.machine !== machine) return { text: `Runs on ${t.machineLabel || 'another machine'}`, tone: 'warn', auto: false };
+  switch (s.status) {
+    case 'paused': {
+      const why = String(s.pausedReason || 'user');
+      const word = why.split(':')[0].trim();
+      if (word === 'user') return { text: 'Paused', tone: 'warn', auto: false };
+      /* A model's delete of its own task stops it; the user resumes or deletes it. */
+      if (word === 'model') return { text: 'Paused: its conversation asked to stop it', tone: 'warn', auto: false };
+      return { text: `Paused: ${reasonText(why)}`, tone: 'bad', auto: true };
+    }
+    case 'pending': return { text: 'Waiting for your approval', tone: 'warn', auto: false };
+    case 'done': return { text: 'Ran once; finished', tone: 'ok', auto: false };
+    case 'expired': return { text: 'Expired', tone: 'warn', auto: false };
+    case 'missed': return { text: 'Missed: too late to catch up', tone: 'bad', auto: false };
+    case 'cancelled': return { text: 'Cancelled', tone: 'warn', auto: false };
+    default: return { text: '', tone: 'ok', auto: false };
+  }
+}
+
+const formats = new Map();
+function formatOf(tz, year) {
+  const k = `${tz}\0${year ? 1 : 0}`;
+  if (formats.has(k)) return formats.get(k);
+  let f = null;
+  try {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, weekday: 'short', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}),
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
+  } catch (_) { f = null; }
+  if (formats.size > 100) formats.clear();
+  formats.set(k, f);
+  return f;
+}
+
+function timeText(ms, tz, now = Date.now()) {
+  if (!(Number(ms) > 0)) return '';
+  const yearOf = (t) => { const f = formatOf(tz, true); return f ? (f.formatToParts(new Date(t)).find((p) => p.type === 'year') || {}).value : ''; };
+  const f = formatOf(tz, yearOf(ms) !== yearOf(now)) || formatOf('', false);
+  return f.format(new Date(ms));
+}
+
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, REASONS };

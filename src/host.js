@@ -57,7 +57,8 @@ const NOTICE_DELAY_MS = 4000;
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
-  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'nextConversation', 'previousConversation'];
+  'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
+  'pauseAllScheduledTasks', 'nextConversation', 'previousConversation'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
 function unavailable(error) {
@@ -251,6 +252,13 @@ function start(context, log, opts = {}) {
   };
   const newAgentChanges = sources.emitter();
   let newDefault = '';
+  /* The chat pages' scheduled tasks follow the window's part of them once the views are built
+     (src/scheduled-tasks/window.js page). */
+  const scheduleChanges = sources.emitter();
+  const schedulePages = () => {
+    try { return !closing && views && typeof views.scheduledPages === 'function' ? views.scheduledPages() : null; } catch (_) { return null; }
+  };
+  const NO_SCHEDULES = () => ({ on: false, tasks: [], asks: [] });
   host.newDefault = () => newDefault;
   const newAgentNow = () => {
     try { return !closing && views && views.sessionList && typeof views.sessionList.newAgent === 'function' ? String(views.sessionList.newAgent() || '') : ''; } catch (_) { return ''; }
@@ -442,6 +450,9 @@ function start(context, log, opts = {}) {
     if (on && !views && typeof opts.views === 'function' && !closing) {
       try { views = opts.views(host, Object.assign({ home: opts.home, limit }, opts.viewOptions)); } catch (e) { say(`the views could not be built: ${(e && e.stack) || e}`); views = null; }
       if (views) for (const entry of registry.list()) attachSafely(entry);
+      if (views && typeof views.scheduledPages === 'function') {
+        try { const pages = views.scheduledPages(); if (pages) pages.onDidChange(() => { if (!closing) scheduleChanges.fire(); }); } catch (_) { /* none told */ }
+      }
       if (views && views.sessionList) {
         try { views.sessionList.onDidChangeDeletionDue((e) => { if (!closing) dueChanges.fire(e); }); } catch (_) { /* none told */ }
         try { views.sessionList.onDidChangeTemporary((e) => { if (!closing) tempChanges.fire(Object.freeze({ sourceId: e.sourceId })); }); } catch (_) { /* none told */ }
@@ -757,6 +768,36 @@ function start(context, log, opts = {}) {
         const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
         if (!id || closing || !views || !views.sessionList || typeof views.sessionList.takeTemporaryNext !== 'function') return false;
         try { return views.sessionList.takeTemporaryNext(id) === true; } catch (e) { say(`new conversations' hourglass: ${(e && e.message) || e}`); return false; }
+      },
+    }),
+    /* For Agent Tower's own chat pages: the scheduled tasks that send their prompt to a conversation, while
+       agentTower.chat.scheduledTasks is on (src/scheduled-tasks/window.js page; src/scheduled-tasks/page.js says what
+       each part holds). of(key) is { on, tasks, asks } for the conversation with key `key` (`<engine>:<session id>`,
+       as a task's target names it): whether its agent map shows the section, the tasks the map lists, and those that
+       wait for the user's approval. act(id, action, revision) does one of a task's buttons ('run', 'pause', 'resume',
+       'edit', 'remove') or answers its card ('approve', 'reject') for the revision the card showed, and resolves to
+       whether it was done; schedule(key) opens the form for a new task with that conversation chosen; onDidChange(fn)
+       fires when of() may answer differently and returns { dispose }. Without the views of() shows nothing. None throws
+       or rejects. */
+    scheduledTasks: Object.freeze({
+      of: (key) => {
+        const pages = schedulePages();
+        try { return pages ? pages.of(key) : NO_SCHEDULES(); } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); return NO_SCHEDULES(); }
+      },
+      act: (id, action, revision) => {
+        const pages = schedulePages();
+        if (!pages) return Promise.resolve(false);
+        return Promise.resolve().then(() => pages.act(id, action, revision)).then((ok) => ok === true, (e) => { say(`scheduled tasks: ${(e && e.message) || e}`); return false; });
+      },
+      schedule: (key) => {
+        const pages = schedulePages();
+        if (!pages) return;
+        try { Promise.resolve(pages.schedule(key)).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`)); } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
+      },
+      onDidChange: (fn) => {
+        if (typeof fn !== 'function') return Object.freeze({ dispose() {} });
+        const d = scheduleChanges.event(() => { try { fn(); } catch (_) { /* a failing listener is ignored */ } });
+        return disposable(() => d.dispose());
       },
     }),
     /* With 'confirmRequest' (src/confirm-request.js). */
