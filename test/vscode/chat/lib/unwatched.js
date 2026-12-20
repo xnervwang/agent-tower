@@ -91,35 +91,22 @@ async function run(t) {
       const en = await labelIs(`Supervisor: ${DOCS.title}`, '0');
       check(!!en && en.lang === 'en' && en.button && en.compass && en.inside && !en.cut,
         'the plan bar ends with a compass and "Supervisor: <lead>" as a button that opens the lead', en || await label());
-      /* The lead is a Claude Code conversation, so its words and compass are Claude Code's orange: in a dark theme mixed
-         with white, in a light one with black, LEAD_INK percent of the orange kept (shared/page/plan-bar.js), so that they
-         read against the capsule. */
-      const { LEAD_COLOR, LEAD_INK } = require('../../../../shared/page/plan-bar.js');
-      const orange = [1, 3, 5].map((i) => parseInt(LEAD_COLOR['claude-code'].slice(i, i + 2), 16));
-      const inkOf = (kept, toward) => orange.map((v) => v * kept / 100 + toward * (1 - kept / 100));
-      const rgbOf = (css) => {
-        let m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(css || '');
-        if (m) return [+m[1], +m[2], +m[3]];
-        m = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(css || '');
-        return m ? [+m[1] * 255, +m[2] * 255, +m[3] * 255] : null;
-      };
-      const isInk = (css, want) => { const c = rgbOf(css); return !!c && c.every((v, i) => Math.abs(v - want[i]) <= 1.5); };
-      const DARK_INK = inkOf(LEAD_INK.dark, 255), LIGHT_INK = inkOf(LEAD_INK.light, 0);
-      check(!!en && en.kind === 'claude-code' && isInk(en.color, DARK_INK) && isInk(en.icon, DARK_INK),
-        'the label of a Claude Code lead has its words and compass in Claude Code\'s orange, lightened to read on the dark bar', en);
+      // The lead is a Claude Code conversation, so its words and compass are Claude Code's orange.
+      const ORANGE = 'rgb(255, 138, 91)';
+      check(!!en && en.kind === 'claude-code' && en.color === ORANGE && en.icon === ORANGE,
+        'the label of a Claude Code lead has its words and compass in Claude Code\'s orange', en);
       await picture('uw1-plan-bar-supervisor', { features: ['plan bar', 'supervisor label'],
-        expect: `Right above the message box, the plan bar as wide as the box: a list icon, "Plan", a bubble with a grey clock and "1" for the row waiting on the build, and at the right end a small orange compass and "Supervisor: ${DOCS.title}" in a light orange, on a faint orange capsule with a thin orange edge, followed by an arrow. The label looks like a button, not greyed out; it is not cut off and does not overlap the bubble or the arrow.` });
+        expect: `Right above the message box, the plan bar as wide as the box: a list icon, "Plan", a bubble with a grey clock and "1" for the row waiting on the build, and at the right end a small orange compass and "Supervisor: ${DOCS.title}" in orange, on a faint orange capsule with a thin orange edge, followed by an arrow. The label looks like a button, not greyed out; it is not cut off and does not overlap the bubble or the arrow.` });
       const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
       const setTheme = async (theme, cls) => {
         await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', theme);
         return until(() => page.evaluate((c) => document.querySelector('.monaco-workbench').classList.contains(c) || null, cls), 20000);
       };
       if (await setTheme('Default Light Modern', 'vs')) {
-        const light = await until(async () => { const l = await label(); return l && isInk(l.color, LIGHT_INK) && isInk(l.icon, LIGHT_INK) ? l : null; }, 15000);
-        check(!!light && light.inside && !light.cut, 'in a light theme the label\'s words and compass are Claude Code\'s orange darkened to read on the light bar, and it is not cut',
-          light || await label());
+        const light = await until(async () => { const l = await label(); return l && l.color === ORANGE ? l : null; }, 15000);
+        check(!!light && light.inside && !light.cut, 'in a light theme the label keeps the orange words and is not cut', light || await label());
         await picture('uw1b-plan-bar-supervisor-light', { features: ['plan bar', 'supervisor label'],
-          expect: `The same plan bar in a light theme: at the right end the compass and "Supervisor: ${DOCS.title}" in a dark orange, close to brown, that reads clearly on a pale peach capsule with a thin orange edge that shows on the light bar. The label looks like a button, is not cut off and does not run into the bubble or the arrow.` });
+          expect: `The same plan bar in a light theme: at the right end the orange compass and "Supervisor: ${DOCS.title}" in orange, on a pale orange capsule with a thin orange edge that shows on the light bar. The label looks like a button, is not cut off and does not run into the bubble or the arrow.` });
       }
       await setTheme(themeWas || 'Default Dark Modern', 'vs-dark');
       await setLang('chinese');

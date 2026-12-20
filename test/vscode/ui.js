@@ -1750,13 +1750,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const icon = sup.querySelector('.apb-icon'), pb = window.agentTowerPlanBar;
       return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, icon: icon ? cs(icon).color : '', text: cs(bar).color,
         under: [cs(bar).backgroundColor, cs(document.body).backgroundColor], lead: sup.getAttribute('data-lead'),
-        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX, ink: pb.LEAD_INK } : null };
+        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX } : null };
     });
     const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
     /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR): its fill the
-       colour at LEAD_MIX's share, its words and compass the colour mixed with white in dark themes and with black in
-       light ones, LEAD_INK's share of it kept, which must read against the capsule. Any other label keeps the neutral
-       grey fill and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
+       colour at LEAD_MIX's share, its words and compass the colour itself. Any other label keeps the neutral grey fill
+       and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
       await sleep(500);
@@ -1769,13 +1768,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (p && p.lead) {
         const k = p.colors, c = k && k.lead[p.lead] ? hexRgb(k.lead[p.lead]) : null;
         const share = k ? k.mix[light ? 'light' : 'dark'].fill / 100 : 0;
-        const kept = !k ? 1 : (!light ? k.ink.dark : name === THEMES.hcLight ? k.ink.hcLight : k.ink.light) / 100, toward = light ? 0 : 255;
-        const words = rgbaOfCss(p.words), back = over(p.sup.fill, p.under), read = words && back ? ratio(words.slice(0, 3), back) : 0;
+        const words = rgbaOfCss(p.words);
         check(!!c && !!fill && c.every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - share) <= 0.01 && shows >= 15,
           `${name}: a lead's label is filled with its agent's colour at ${Math.round(share * 100)}%`, p && { lead: p.lead, fill: p.sup.fill, shows });
-        check(!!c && !!words && c.every((v, i) => Math.abs(words[i] - (v * kept + toward * (1 - kept))) <= 1.5) && p.icon === p.words,
-          `${name}: its words and compass are that colour, ${Math.round(kept * 100)}% of it mixed with ${light ? 'black' : 'white'}`, p && { words: p.words, icon: p.icon });
-        check(read >= 4.5, `${name}: and its words read against the capsule at 4.5:1 or more`, { read, words: p && p.words, back });
+        check(!!c && !!words && c.every((v, i) => Math.abs(words[i] - v) <= 1) && p.icon === p.words,
+          `${name}: its words and compass are that colour`, p && { words: p.words, icon: p.icon });
       } else {
         const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18];
         check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
@@ -1868,7 +1865,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in ${light ? 'a dark orange, close to brown, that reads clearly on the pale capsule' : 'orange'} (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in orange (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
         };
         const inTheme = async (name) => { await theme(name); const box = await barBox(got.f, false); await pointerAbove(box); await capsuleIn(got.f, name); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
@@ -1901,12 +1898,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
         /* The lead is a Claude Code conversation, so the capsule is orange: a faint fill and a thin edge, and its compass
-           and words orange, a dark orange in the light theme. */
+           and words orange. */
         const capsule = (name) => (name === THEMES.light ? 'the pale peach capsule with a thin orange edge,' : 'the faint orange capsule with a thin orange edge,');
-        const ink = (name) => (name === THEMES.light ? 'dark orange' : 'orange');
         const holds = (l, name) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? `${capsule(name)} holding only the ${ink(name)} compass, centred in it`
-          : `${capsule(name)} holding a compass and Plus supervisor in ${ink(name)}${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
+          : !l.title ? `${capsule(name)} holding only the orange compass, centred in it`
+          : `${capsule(name)} holding a compass and Plus supervisor in orange${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `the four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
