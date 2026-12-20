@@ -559,10 +559,15 @@ test('a page that cannot light words keeps VS Code\'s find box: no bar and the k
 
 /* ---------- a long conversation's rows in blocks ---------- */
 
-/* The rows of a log some of whose rows are in blocks, as a long conversation's page keeps them (chat.js
-   ChatPage.logBlocks): `rows` in order, a block's in its place; `rowOf` the row a node is in; `prev` the row before
-   one, across blocks. */
+/* The rows of a log some of whose rows are in blocks, as a long conversation's page keeps them: `rows` in order, a
+   block's in its place; `rowOf` the row a node is in; `prev` the row before one, across blocks. The page's own
+   (chat.js ChatPage.logBlocks) where it has them, else a stand-in that does as they do. */
+const PAGE_API = require('../../media/chat.js');
 function blockRows(log) {
+  if (typeof PAGE_API.logBlocks === 'function') {
+    const lb = PAGE_API.logBlocks(log);
+    return { rows: () => lb.kids(), rowOf: (n) => lb.rowOf(n), prev: (n) => lb.prev(n) };
+  }
   const isBlock = (n) => !!n && n.nodeType === 1 && n.parentNode === log && n.classList.contains('log-block');
   const rows = () => log.children.flatMap((c) => (isBlock(c) ? c.children : [c]));
   const rowOf = (node) => {
@@ -762,6 +767,8 @@ test('every agent\'s page turns the bar on; the page loads it before chat.js, wi
     for (const k of Object.keys(made[0])) assert.ok(takes.includes(k), `${agent}: create takes ${k}`);
     const lb = ['rows', 'rowOf', 'prev'].filter((k) => k in made[0]);
     assert.ok(lb.length === 0 || lb.length === 3, `${agent}: the page's rows, the row a node is in and the row before one, given together or not at all`);
+    /* A page that gives them keeps rows in blocks: the checks of rows in blocks above go through its own. */
+    if (lb.length) assert.equal(typeof PAGE_API.logBlocks, 'function', `${agent}: the page's blocks of rows`);
   }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
   /* Closing the bar puts the focus back in the message box. */
