@@ -155,7 +155,8 @@ module.exports = async ({ eq, tmp, root }) => {
        each container it reads by a view's focus command, which only shows it. */
     eq(/exec\(\s*[`'"]workbench\.view\.extension\./.test(fs.readFileSync(path.join(LIB, 'scheduled-kit.js'), 'utf8')), false,
       'and the kit shows the containers it reads by a view\'s focus command, never by the container\'s own, which hides a panel container in front');
-    const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js');
+    /* The steps that use the kit; the chat page's scheduled-map reads the Agent map in its own window and takes its own pictures. */
+    const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js' && /require\(['"]\.\/scheduled-kit['"]\)/.test(fs.readFileSync(path.join(LIB, n), 'utf8')));
     const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
     eq([parts.length >= 10, parts.filter(([, p]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
       'and every picture a step takes is of the bottom panel, the editor area or the notifications, none of the side bar');
