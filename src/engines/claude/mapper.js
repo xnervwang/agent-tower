@@ -13,7 +13,10 @@
  * input only the assistant message has. Each text, reasoning and toolCall event carries `at`, when it came, and
  * `replyId`, the model's reply it is part of: the message.id of the model call, which message_start names for the
  * deltas that follow it in the same thread and each assistant message of that call repeats, as Claude Code's panel
- * tells one reply from the next.
+ * tells one reply from the next. A text block of the main thread's whose words streamed ends with a `textEnd` of its
+ * reply at its content_block_stop, as Claude Code's panel draws the block whole then: the tool call that follows comes
+ * only once its whole input has streamed, and the page need not hold the reply's last paragraph back until then. A
+ * subagent's text block and a text that came whole give none.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
@@ -1365,6 +1368,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
      reply saying so arrives; the Claude Code panel draws that reply as a reply, not as a line. */
   let refusedCompaction = '';
   const streamed = new Set();
+  /* The main thread's text block whose words are streaming, as `<message>#<index>` ('' for none): its
+     content_block_stop gives the reply's textEnd. */
+  let textBlock = '';
   /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
      named, which its deltas belong to. */
   const streamReplies = new Map();
@@ -1616,7 +1622,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; nextCall(out, key); }
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; textBlock = ''; nextCall(out, key); }
     if (ev.type === 'message_start') {
       const thread = msg.parent_tool_use_id || '';
       const id = ev.message && typeof ev.message.id === 'string' ? ev.message.id : '';
@@ -1637,13 +1643,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const inHidden = !!hidden && !msg.parent_tool_use_id && hidden.key === key && hidden.index === ev.index;
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) })); }
+      if (d.type === 'text_delta' && d.text) {
+        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) }));
+        if (!msg.parent_tool_use_id) textBlock = `${key}#${ev.index}`;
+      }
       else if (d.type === 'thinking_delta' && d.thinking) {
         if (inHidden) unhide(out);
         beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking), at, ...streamReplyOf(msg) }));
       } else if (d.type === 'thinking_delta' && inHidden && !counted && typeof d.estimated_tokens === 'number') estimateIs(out, hidden.estimate + Math.max(0, d.estimated_tokens));
     }
     if (ev.type === 'content_block_stop' && inHidden) unhide(out);
+    /* The main thread's text block that streamed words is whole: Claude Code's panel draws it all now. */
+    if (ev.type === 'content_block_stop' && !msg.parent_tool_use_id && textBlock && textBlock === `${key}#${ev.index}`) {
+      textBlock = '';
+      out.push({ type: 'textEnd', ...streamReplyOf(msg) });
+    }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });

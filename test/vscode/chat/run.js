@@ -5426,6 +5426,11 @@ async function main() {
        at its row's right end appear under the pointer and take a click at their centres, and Bookmark puts the block in
        the Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A reply drawn as agentTower.chat.replyStreaming says on a Claude Code, a Codex and an OpenCode page: by paragraphs
+       the paragraph being written waits for its blank line, by lines the line being written for its end or about a
+       second, and what was held shows whole as the turn ends; as it arrives each piece shows as it comes
+       (lib/reply-streaming.js). */
+    if (!real && step('reply-streaming')) await require('./lib/reply-streaming').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
        held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */

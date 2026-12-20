@@ -1307,7 +1307,8 @@ const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
    `phase`, unless the two name different replies of the model (replyId). A text item that holds a quiet reply carries
-   `quiet: true`, and the page hides it. */
+   `quiet: true`, and the page hides it. A text item a textEnd marked `ended` is being written again once a delta
+   extends it. */
 /* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
 const THOUGHT_SHOWN_MS = 10000;
 
@@ -1317,7 +1318,9 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
   const sameReply = !replyId || !last || !last.replyId || last.replyId === replyId;
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) {
+    return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last), ...(last.ended ? { ended: false } : {}) });
+  }
   /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
   const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
   if (!text) return s;
@@ -2827,6 +2830,17 @@ function reduce(s, ev, now) {
         s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
       }
       return s;
+    }
+
+    /* The agent finished the block of its reply the turn's last row is writing (src/engines/contract.js textEnd): the
+       row is `ended`, written whole, and the page draws all of it at once, as the Claude Code panel draws a text block
+       whole at its content_block_stop. Nothing changes when the turn's last row is not text, or is of another reply. */
+    case 'textEnd': {
+      const last = s.items[s.items.length - 1];
+      const reply = replyIdOf(ev);
+      if (!s.turn || !last || last.kind !== 'text' || last.turn !== s.turn.id || last.ended === true) return s;
+      if (reply && last.replyId && last.replyId !== reply) return s;
+      return replace(s, last.id, { ended: true });
     }
 
     /* Claude Code's estimate of the tokens a thinking block has used while it shows no thinking text yet, as its

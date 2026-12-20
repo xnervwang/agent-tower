@@ -76,7 +76,8 @@
  * compacts.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
- * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
+ * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn by paragraphs as the Claude Code
+ * panel's new look draws one, by lines or as it arrives (agentTower.chat.replyStreaming), at a pace its drawing cost
  * sets, and the block it is still writing is coloured once it is closed or the turn ends. The paths a reply names, and
  * the file of a read, edit or write row, become links once the extension has checked that they are files. An edit's row
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view folds each run
@@ -457,8 +458,9 @@
   }
 
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
-     what its last drawing took), with the text it has by then, so the last change is always drawn; flush() draws
-     what waits at once. */
+     what its last drawing took), nor than `atLeast` ms after schedule(key, atLeast) asks, with the text it has by then,
+     so the last change is always drawn; flush() draws what waits at once; drop(key) forgets the drawing `key` waits
+     for, once it has been drawn whole another way. */
   function pacer({ draw, now, setTimeout: later, clearTimeout: cancel }) {
     const waiting = new Map();
     const last = new WeakMap();
@@ -470,15 +472,392 @@
       last.set(key, { at: to, cost: to - from });
     };
     return {
-      schedule(key) {
+      schedule(key, atLeast = 0) {
         if (waiting.has(key)) return;
         const l = last.get(key);
-        const wait = l ? Math.max(0, l.at + Math.max(16, l.cost * 4) - now()) : 0;
+        const wait = Math.max(l ? l.at + Math.max(16, l.cost * 4) - now() : 0, atLeast);
         waiting.set(key, later(() => run(key), wait));
       },
       flush() { for (const [key, timer] of [...waiting]) { cancel(timer); run(key); } },
+      drop(key) { if (!waiting.has(key)) return; cancel(waiting.get(key)); waiting.delete(key); },
       clear() { for (const timer of waiting.values()) cancel(timer); waiting.clear(); },
       get waiting() { return waiting.size; },
+    };
+  }
+
+  /* The ways a reply still being written is drawn (agentTower.chat.replyStreaming): by paragraphs, as the Claude Code
+     panel's new look draws one, by lines, or each delta as it arrives. Any other value is by paragraphs. */
+  const REPLY_STREAMING = ['paragraphs', 'lines', 'asItArrives'];
+  const replyStreamingOf = (v) => (REPLY_STREAMING.includes(v) ? v : 'paragraphs');
+  /* By lines, how long the line a reply is still writing waits for its end before what it has of it is drawn. */
+  const LINE_HOLD_MS = 1000;
+  /* By paragraphs, a reply of LONG_BLOCK_CHARS or more with no blank line in it is drawn again LONG_BLOCK_MS after the
+     delta that waits rather than as soon as the page can, as the Claude Code panel paces the block it is growing. */
+  const LONG_BLOCK_CHARS = 1000;
+  const LONG_BLOCK_MS = 250;
+  /* The end of `t` that the Claude Code panel's new look leaves out of a reply it draws as it streams
+     (withoutUnsettledLine): the line still being written while it is only the start of a table's row, or only list,
+     heading-underline or rule marks so far, which drawn would show as a stray bar or bullet or turn the line above into
+     a heading; and with it the row above, when that is a table's first row, whose table only the row under it makes. */
+  const UNSETTLED_LINE = /^([ \t]*\||[-=*+_\d.) \t]*$)/;
+  const TABLE_ROW = /^[ \t]*\|/;
+  const lineAbove = (t, at) => (at < 2 ? 0 : t.lastIndexOf('\n', at - 2) + 1);
+  function withoutUnsettledLine(t) {
+    const last = t.lastIndexOf('\n') + 1;
+    if (!UNSETTLED_LINE.test(t.slice(last))) return t;
+    const above = lineAbove(t, last);
+    const head = TABLE_ROW.test(t.slice(above, last)) && !TABLE_ROW.test(t.slice(lineAbove(t, above), above));
+    const kept = t.slice(0, head ? above : last);
+    return kept.trim() === '' ? t : kept;
+  }
+  /* A code block, a table or HTML in `t`, after which a line of one or two backticks is the fence that closes the block
+     being written (the panel's asItWillLook). */
+  const HOLDS_BLOCK = /^[ \t>*+\-\d.)]*(`{3}|~{3}|<)|^[ \t>]*(\||[:-][: \t-]*\|)/m;
+  const FENCE_START = /^[ \t>]*`{1,2}$/;
+  /* `t` without the newlines it ends with; only its end is read, so that a long reply costs no more for each delta. */
+  const lessEndNewlines = (t) => {
+    let end = t.length;
+    while (end > 0 && t.charCodeAt(end - 1) === 10) end--;
+    return end === t.length ? t : t.slice(0, end);
+  };
+
+  /* What a reply still being written shows, `drawn` what it shows now, as the Claude Code panel draws one: its lines up
+     to the last that has ended, without the ends withoutUnsettledLine leaves out; once `due`, the line being written
+     too, as it is, but not the first backticks of a fence that closes a code block. The newlines it ends with wait for
+     the line after them. What was drawn is not taken back: a line drawn before its end stays as it was drawn until more
+     of it is due or it ends. */
+  function replyShown(text, drawn, due) {
+    const t = String(text || '');
+    let shown = lessEndNewlines(withoutUnsettledLine(t.slice(0, t.lastIndexOf('\n') + 1)));
+    if (due) {
+      let all = withoutUnsettledLine(t);
+      const last = all.lastIndexOf('\n');
+      if (last >= 0 && FENCE_START.test(all.slice(last + 1)) && HOLDS_BLOCK.test(all)) all = all.slice(0, last + 1);
+      all = lessEndNewlines(all);
+      if (all.length > shown.length) shown = all;
+    }
+    return typeof drawn === 'string' && drawn.length > shown.length && t.startsWith(drawn) ? drawn : shown;
+  }
+
+  /* ---------- a reply drawn by paragraphs, as the Claude Code panel's new look draws one it streams ---------- */
+
+  /* `t` up to its last blank line, without the newlines before that: the blocks of a reply that have settled. */
+  function settledText(t) {
+    const at = t.lastIndexOf('\n\n');
+    if (at === -1) return t;
+    let end = at;
+    while (end > 0 && t[end - 1] === '\n') end--;
+    return t.slice(0, end);
+  }
+  const INDENTED_CODE = /^( {4}|\t)/;
+  const LINE_MARK = /^[ \t>]*([-*+]|\d{1,9}[.)]|#{1,6})[ \t]+/;
+  const BREAKS_INLINE = /^([ \t>]*#{1,6}[ \t]|[-=*_> \t\r]*\n)/;
+  const QUOTE_LINE = /^[ \t]*>/;
+  const ONLY_MARKS = /^[-*+#>\d.)\s]*$/;
+  const SPACE_OR_MARK = /[\s\p{P}\p{S}]/u;
+  const WORD_END = /[\w/)\]]/;
+  const CJK = String.raw`[\p{sc=Han}\p{sc=Hangul}\u3001-\u31ff\uff01-\uffe6]`;
+  const CJK_STARS = new RegExp(String.raw`^(?:${CJK}\*{2,3}[^\s*]|[^\s*]\*{2,3}${CJK})`, 'u');
+  const CJK_STOP = String.raw`(?![.:!?][!-~])[\p{Term}\p{Pe}\p{Pf}${'\u30fb'}]`;
+  const CJK_OPEN = String.raw`[(${'\uff08'}](?![^*]*[)${'\uff09'}]\*)`;
+  const STARS_THEN_STOP = new RegExp(String.raw`^\*+(?:["']?(?:\s|$|${CJK_STOP})|${CJK_OPEN})`, 'u');
+  /* A link being written at the end of a line: its opening bracket, its words, and as much of its address as there is. */
+  const OPEN_LINK = /(^|[^\w\u00c0-\u052f\])![\\])\[((?=[\p{L}`./@]|[*_#]+(?!\s)|$)(?:`[^`\n]*`|[^[\]`\n]){0,80}(?:`[^`\n]{0,80})?)(?:\](?:\((?:<[^<>\n]*(?:>|$)|(?:[^()\s]*\([^()\s]*\))*[^()\s]*(?:\([^()\s]*)?)(?:[ \t]+(?:"[^"\n]*"?|'[^'\n]*'?)?)?)?)?$/u;
+  /* `n` moved back over the characters of `s` before it that `re` takes. */
+  const backOver = (re, s, n) => { while (n > 0 && re.test(s[n - 1])) n--; return n; };
+  /* Stars between `before` and Chinese, Japanese or Korean text that open or close emphasis there. */
+  const cjkStars = (before, rest) => CJK_STARS.test(before + rest.slice(0, 5)) && !STARS_THEN_STOP.test(rest);
+  /* Where the run of inline text at the end of `t` starts: after the list or heading mark of its line, or at a line
+     after a heading, a blank or marks-only line, or where a quote starts. */
+  function inlineStart(t) {
+    let end = t.length;
+    let at = t.lastIndexOf('\n') + 1;
+    for (;;) {
+      const line = t.slice(at, end);
+      const above = lineAbove(t, at);
+      const prev = t.slice(above, at);
+      const mark = (LINE_MARK.exec(line) || [])[0];
+      if (mark !== undefined || at === 0 || BREAKS_INLINE.test(prev) || (QUOTE_LINE.test(line) && !QUOTE_LINE.test(prev))) return at + (mark ? mark.length : 0);
+      end = at;
+      at = above;
+    }
+  }
+  /* The end of the backticks in `t` from `from` that are `run` again, the ones that close its code span. */
+  function closingTicks(t, run, from) {
+    const re = /`+/g;
+    re.lastIndex = from;
+    let m = re.exec(t);
+    while (m && m[0] !== run) m = re.exec(t);
+    return m ? re.lastIndex : undefined;
+  }
+  /* Where the inline text at the end of `t` is cut and what closes it, for it to show as it will once written: an open
+     code span or ** closed, stars at its very end left out. `literal` when it ends in a code span or math. */
+  function inlineEnd(t) {
+    let r = { end: t.length, closing: '' };
+    let strong;
+    let em;
+    let after = 0;
+    let math = false;
+    let other;
+    const re = /\\[^]?|`+|\*+|_+|~~|\$+/g;
+    re.lastIndex = inlineStart(t);
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      const run = m[0];
+      const at = m.index;
+      const to = at + run.length;
+      const before = at > 0 ? t[at - 1] : ' ';
+      const next = to < t.length ? t[to] : ' ';
+      const atEnd = to === t.length;
+      if (run[0] === '`') {
+        const close = closingTicks(t, run, to);
+        if (close !== undefined) re.lastIndex = close;
+        else if (atEnd || run !== '`' || next !== ' ') {
+          const end = backOver(/[\s`]/, t, t.length);
+          r = end > to ? { end, closing: run } : { end: at, closing: '' };
+          break;
+        }
+      } else if (run[0] === '\\') {
+        math = /[([]/.test(run) || (math && !/[)\]]/.test(run));
+        if (run === '\\') r.end = at;
+      } else if (run[0] === '$') math = !math;
+      else {
+        const word = /\S/.test(before);
+        const free = !math && other === undefined && !WORD_END.test(before);
+        const opens = free && /[^\s/]/.test(next) && (SPACE_OR_MARK.test(before) || !SPACE_OR_MARK.test(next) || cjkStars(before, t.slice(at)));
+        if (strong === undefined) {
+          if (run === other && run !== '**' && word) other = undefined;
+          else if (atEnd && free && /^\*\*?$/.test(run)) r.end = at;
+          else if (opens && run === '**') strong = at;
+          else if ((opens || run === '**') && other === undefined) other = run;
+        } else if (atEnd && run === (em === undefined ? '*' : '**')) r.end = at;
+        else if (run === '*' && em !== undefined && word) { em = undefined; after = to; }
+        else if (run === '*') { if (em === undefined) em = opens ? at : undefined; }
+        else if (run[0] === '*' && word) { strong = undefined; em = undefined; }
+      }
+    }
+    r.literal = math || r.closing !== '';
+    if (strong === undefined) return r;
+    if (r.closing === '') r.end = Math.max(backOver(/[\s*\\]/, t, r.end), after);
+    if (r.end <= strong) return { end: strong, closing: '' };
+    return { ...r, closing: r.closing + (em !== undefined && em < r.end ? '***' : '**') };
+  }
+  /* `t` with a link it is still writing at its end shown as the link's words; a task's [x] stays as it is. */
+  function linkAsWords(t) {
+    const from = Math.max(inlineStart(t), t.lastIndexOf('\n') + 1);
+    const m = OPEN_LINK.exec(t.slice(from));
+    const head = m && t.slice(0, from + m.index) + m[1];
+    if (!m || inlineEnd(`${head}x`).literal) return t;
+    const line = head.slice(head.lastIndexOf('\n') + 1);
+    return /^x$/i.test(m[2]) && (LINE_MARK.exec(line) || [])[0] === line ? head : head + m[2];
+  }
+  /* A reply still being written as it will look once written, as the Claude Code panel draws its text with no blank
+     line yet: withoutUnsettledLine, and then, outside code blocks, tables and HTML, a link being written as its words
+     and an open code span or ** closed; in them, the first backticks of the fence that closes a code block left out. */
+  function asItWillLook(text) {
+    const t = withoutUnsettledLine(text);
+    if (t.includes('\n\n')) return t;
+    if (HOLDS_BLOCK.test(t) || INDENTED_CODE.test(t)) return t.replace(/\n[ \t>]*`{1,2}$/, '\n');
+    const l = linkAsWords(t);
+    const { end, closing } = inlineEnd(l);
+    const kept = l.slice(0, end);
+    if (closing !== '' || end === t.length) return kept + closing;
+    return ONLY_MARKS.test(kept) ? `${kept}\u00a0` : withoutUnsettledLine(kept);
+  }
+
+  /* The list items a reply's last paragraph is writing come once the next one starts, at least ITEM_STEP characters, or
+     ITEM_SHARE of the paragraph, at a time (upToArrivingItem). */
+  const ITEM_STEP = 240;
+  const ITEM_SHARE = 0.125;
+  const ARRIVING_ITEM = /\n[ \t]*(([-*+]|\d{1,9}[.)])[ \t]|`{3}|~{3})/;
+  const ITEM_MARKS = /^[ \t]*(([-*+]|\d{1,9}[.)])[ \t]+)*/;
+  const ITEM_WORDS = /[^-*_:| \t]/;
+  const NOT_PROSE = /^([ \t]*#{1,6}[ \t]|[-*_ \t]+$)/;
+  const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+  const FIRST_WORD = /[^-*_+:|\d.) \t]/;
+  const BLANK_LINE = /^[ \t]*$/;
+  const LIST_ITEM = /^([ \t]*)([-+*]|(\d{1,9})[.)])([ \t]+|$)/;
+  const FENCE_LINE = /^([ \t]*)(?=(`{3,}|~{3,}))\2([^\r\n]*)$/;
+  const MATH_FENCE = /^ {0,3}(\$\$+)[ \t]*\r?$/;
+  const HTML_BLOCK = /^ {0,3}<(?<tag>!--|pre\b|script\b|style\b|textarea\b)/i;
+  const HTML_BLOCK_END = /<\/(?:pre|script|style|textarea)>/i;
+  const LINK_DEFINITION = /^ {0,3}\[[^\]]+\]:/;
+  /* The column `s` reaches from `from`, a tab to the next multiple of four. */
+  const columnOf = (s, from) => { let n = from; for (const ch of s) n = ch === '\t' ? n + 4 - (n % 4) : n + 1; return n; };
+  /* The match of a code fence's line, null for a line of backticks with a backtick after them. */
+  const fenceOf = (line) => {
+    const m = FENCE_LINE.exec(line);
+    return m && m[2] !== undefined && m[3] !== undefined && m[2].startsWith('`') && m[3].includes('`') ? null : m;
+  };
+  /* The line that ends the block `line` opens: a code or math fence's, display math's, or an HTML block's. */
+  function blockEndOf(line) {
+    const f = fenceOf(line);
+    const run = f ? f[2] : (MATH_FENCE.exec(line) || [])[1];
+    if (run !== undefined) return new RegExp(`^[ \\t]*[${run[0]}]{${run.length},}[ \\t]*$`);
+    if (line.startsWith('\\[')) return line.includes('\\]') ? undefined : /\\\]|^[ \t]*$/;
+    const tag = ((HTML_BLOCK.exec(line) || {}).groups || {}).tag;
+    const end = tag === undefined ? BLANK_LINE : tag === '!--' ? /-->/ : HTML_BLOCK_END;
+    return line.startsWith('<') && !end.test(line) ? end : undefined;
+  }
+  /* `e` up to the start of the list item its last paragraph is writing, when that is further than its last blank line. */
+  function itemsUpTo(e) {
+    const from = e.lastIndexOf('\n\n') + 2;
+    if (from === 1 || !ARRIVING_ITEM.test(e.slice(from))) return undefined;
+    let shown = 0;
+    let paragraph = 0;
+    let defined = false;
+    const step = (c) => { if (c - shown >= Math.max(ITEM_STEP, (c - paragraph) * ITEM_SHARE)) shown = c; };
+    let block;
+    let prose = false;
+    const indents = [];
+    for (let c = 0, u; c < e.length; c = u + 1) {
+      u = e.indexOf('\n', c);
+      const ended = u !== -1;
+      if (!ended) u = e.length;
+      const f = e.slice(c, e[u - 1] === '\r' ? u - 1 : u);
+      if (e[c - 2] === '\n') shown = c;
+      const blank = BLANK_LINE.test(f);
+      const indent = columnOf(/^[ \t]*/.exec(f)[0], 0);
+      const inner = indents.length ? indents[indents.length - 1] : 0;
+      if (block && (blank || indent >= inner)) {
+        if (blank && c === block.below && block.opener[0] === '$') block = undefined;
+        else if ((blank || indent < inner + 4) && block.end.test(f)) {
+          if (ended && indents.length > 0 && fenceOf(block.opener)) step(u + 1);
+          block = undefined;
+        } else if (fenceOf(f) && !fenceOf(block.opener)) break;
+        continue;
+      }
+      if (blank) { prose = false; continue; }
+      const item = LIST_ITEM.exec(f) || [];
+      const mark = item[0];
+      const number = item[3] === undefined ? '1' : item[3];
+      let depth = 0;
+      for (let j = indents.length - 1; j >= 0; j--) if (indents[j] <= indent) { depth = j + 1; break; }
+      const inItem = indent < (depth > 0 ? indents[depth - 1] : 0) + 4;
+      const opener = f.replace(ITEM_MARKS, '');
+      const end = inItem ? blockEndOf(opener) : undefined;
+      block = end && { end, opener, below: u + 1 };
+      defined = defined || LINK_DEFINITION.test(f);
+      if (defined || (e[c - 2] === '\n' && indent === 0 && !mark)) paragraph = defined ? 0 : c;
+      const isProse = !block && !NOT_PROSE.test(f);
+      if (mark && inItem && ITEM_WORDS.test(f.slice(mark.length)) && (number === '1' || !prose || depth < indents.length)) {
+        step(c);
+        indents.splice(depth, Infinity, columnOf(mark, 0));
+      } else if (!prose || !isProse || QUOTE_LINE.test(f)) {
+        indents.length = depth;
+        if (depth > 0 && inItem && ended && fenceOf(f)) step(c);
+      }
+      if (RIGHT_TO_LEFT.test(f)) break;
+      prose = isProse;
+    }
+    return shown > from ? e.slice(0, shown) : undefined;
+  }
+  /* What a reply's last paragraph, a list being written, shows: its items up to the one arriving, undefined when that is
+     no more than up to its last blank line. `memo` keeps it for the line being written, worked out once its first
+     word starts. */
+  function upToArrivingItem(text, memo = {}) {
+    const line = text.lastIndexOf('\n') + 1;
+    const word = text.slice(line).search(FIRST_WORD);
+    const read = word === -1 ? text : text.slice(0, line + word + 1);
+    if (memo.read !== read) { memo.read = read; memo.shown = itemsUpTo(read); }
+    return memo.shown;
+  }
+  /* What a reply still being written shows by paragraphs, as the Claude Code panel's new look draws one: the first
+     paragraph as it comes, as it will look (`look`); then up to its last blank line, or up to the list item arriving. */
+  function paragraphShown(text, memo, look = asItWillLook) {
+    const t = String(text || '');
+    const items = upToArrivingItem(t, memo || {});
+    return items !== undefined ? items : settledText(look(t));
+  }
+  /* What of a reply still being written by paragraphs has settled: what it shows less how its first paragraph will
+     look, which changes only when that does. The panel asks it of each delta, and works out the rest to draw. */
+  function paragraphSettled(text, memo) {
+    const t = String(text || '');
+    const items = upToArrivingItem(t, memo || {});
+    return items !== undefined ? items : settledText(withoutUnsettledLine(t));
+  }
+
+  /* Holds back the text of each reply that mode(key) says is drawn by 'paragraphs' or by 'lines', as the Claude Code
+     panel holds back the text of a reply it streams: textOf(key) is all the reply has, shownOf(key) what it shows, by
+     default key.text and key.rendered. shown(key) is what it is to show now (paragraphShown or replyShown); changed(key)
+     is told its text grew and says whether what it is to show changed, by paragraphs whether what has settled changed
+     (paragraphSettled), as shown(key), the costlier, is to be worked out when it is drawn; drew(key, grew) that it was
+     given what to show, `grew` when that is more than before; delay(key) how long its next drawing is to wait at least.
+     `look` is how the first paragraph is to look (asItWillLook). By lines, a line
+     that has not ended waits `ms` from its first character not shown; then due(key) is called, and what it has is to be
+     shown. By paragraphs nothing waits on time, and what it shows is the panel's, but what lines or as it arrives drew
+     before is not taken back; by lines what was drawn is not taken back. release() draws, with
+     draw(key), the keys no longer held that do not show all their text, and drops their waits: their reply ended, a
+     row came after it or the turn stopped. A key not held is to show all its text. */
+  function replyHold({ mode, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS, look = asItWillLook }) {
+    /* The keys held that do not show all their text, with the wait of the line each is writing. */
+    const behind = new Map();
+    /* Each key's memo for upToArrivingItem, and what of it had settled at its last delta by paragraphs. */
+    const items = new WeakMap();
+    const settled = new WeakMap();
+    /* What shown(key) last gave by paragraphs of its own. */
+    const own = new WeakMap();
+    const memoOf = (key) => { if (!items.has(key)) items.set(key, {}); return items.get(key); };
+    const how = (key) => { const m = mode(key); return m === 'paragraphs' || m === 'lines' ? m : ''; };
+    const shown = (key) => {
+      const m = how(key);
+      if (m === 'lines') return replyShown(textOf(key), shownOf(key), !!(behind.get(key) || {}).due);
+      if (!m) return textOf(key);
+      const t = String(textOf(key) || '');
+      const next = paragraphShown(t, memoOf(key), look);
+      const drawn = shownOf(key);
+      if (typeof drawn === 'string' && drawn !== own.get(key) && drawn.length > next.length && t.startsWith(drawn)) return drawn;
+      own.set(key, next);
+      return next;
+    };
+    const stop = (key) => {
+      const w = behind.get(key);
+      if (w && w.timer != null) cancel(w.timer);
+      behind.delete(key);
+    };
+    const keep = (key) => {
+      const m = how(key);
+      if (!m || textOf(key) === shownOf(key)) { stop(key); return; }
+      let w = behind.get(key);
+      if (!w) { w = { timer: null, due: false }; behind.set(key, w); }
+      if (m === 'paragraphs') {
+        if (w.timer != null) cancel(w.timer);
+        w.timer = null;
+        w.due = false;
+        return;
+      }
+      if (w.timer != null || w.due || replyShown(textOf(key), shownOf(key), true) === (shownOf(key) || '')) return;
+      w.timer = later(() => { w.timer = null; w.due = true; due(key); }, ms);
+    };
+    return {
+      shown,
+      /* A reply that shows nothing yet, whose first line is still being written, is to show nothing still. */
+      changed(key) {
+        keep(key);
+        if (how(key) === 'paragraphs') {
+          const now = paragraphSettled(textOf(key), memoOf(key));
+          const was = settled.has(key) ? settled.get(key) : '';
+          settled.set(key, now);
+          return now !== was;
+        }
+        return shown(key) !== (shownOf(key) === undefined && how(key) ? '' : shownOf(key));
+      },
+      /* Being given more to show ends the wait: the line left out, if any, waits from now. */
+      drew(key, grew) { if (grew) stop(key); keep(key); },
+      /* By paragraphs, a reply of LONG_BLOCK_CHARS or more with no blank line yet is drawn again LONG_BLOCK_MS on. */
+      delay(key) {
+        if (how(key) !== 'paragraphs') return 0;
+        const t = String(textOf(key) || '');
+        return t.length >= LONG_BLOCK_CHARS && !t.includes('\n\n') ? LONG_BLOCK_MS : 0;
+      },
+      release() {
+        for (const key of [...behind.keys()]) {
+          if (how(key)) continue;
+          stop(key);
+          if (shownOf(key) !== textOf(key)) draw(key);
+        }
+      },
+      clear() { for (const key of [...behind.keys()]) stop(key); },
+      get waiting() { return behind.size; },
     };
   }
 
@@ -3116,7 +3495,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
 }));
 
 (function () {
@@ -3544,7 +3923,7 @@
      (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
      words back over that name. */
   const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
-  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true };
+  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true, replyStreaming: 'paragraphs' };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
   const dropped = new Set();
@@ -5025,13 +5404,77 @@
   }
   /* A streaming reply is drawn at the pace P.pacer sets, so that a long one does not take every frame. */
   const pace = P.pacer({
-    draw: (e) => { if (e.rendered === e.text) return; drawEntry(e); if (stick) scrollEnd(); },
+    draw: (e) => { if (heldAs(e) === 'paragraphs') e.text = heldReply.shown(e); if (e.rendered === e.text) return; drawEntry(e); paintUnwritten(e); if (stick) scrollEnd(); },
     now: () => performance.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (t) => clearTimeout(t),
   });
+  /* A reply the running turn is writing is drawn as agentTower.chat.replyStreaming says (P.replyHold): by paragraphs,
+     as the Claude Code panel's new look draws one, or by lines; `full` is all the reply's row has, `text` what it
+     shows. What is held is shown at once once the reply is not being written: when its text block ends (the row is
+     `ended`, src/engines/contract.js textEnd), when a row comes after it, or when the turn ends or stops
+     (heldReply.release), and the drawing that waited for it is dropped, as the Claude Code panel draws a text block
+     whole at its content_block_stop and what waits with it. A delta that leaves what it shows the same draws nothing.
+     As it arrives, each delta is drawn as it comes, as a thought's always is. */
+  const heldAs = (e) => {
+    const how = P.replyStreamingOf(composerSet.replyStreaming);
+    return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && e.item.ended !== true && streaming(e) ? how : '';
+  };
+  /* Draws all of a reply's row at once, the drawing that waited for it dropped. */
+  const drawWhole = (e) => {
+    e.text = e.full;
+    toRender.delete(e);
+    pace.drop(e);
+    if (staged.contains(e.el)) { scheduleRender(e); return; }
+    drawEntry(e);
+    paintUnwritten(e);
+    if (stick) scrollEnd();
+  };
+  const heldReply = P.replyHold({
+    mode: heldAs,
+    textOf: (e) => e.full,
+    shownOf: (e) => e.text,
+    draw: drawWhole,
+    due: (e) => showText(e),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (t) => clearTimeout(t),
+  });
+  /* `full`, all the text of `entry`, a reply's or a thought's row, grew. */
+  function textGrew(entry) {
+    if (!streaming(entry)) { entry.text = entry.full; scheduleRender(entry); }
+    else showText(entry);
+  }
+  /* A row being written shows what heldReply gives it, drawn at the pace P.pacer sets, by paragraphs no sooner than
+     heldReply.delay says and with what it shows worked out as it is drawn; nothing is drawn when that is what it
+     shows. A reply's row whose text block ended (`ended`) as its last words came is drawn whole at once. */
+  function showText(entry) {
+    if (entry.item && entry.item.kind === 'text' && entry.item.ended === true) {
+      heldReply.drew(entry, true);
+      drawWhole(entry);
+      return;
+    }
+    if (heldAs(entry) === 'paragraphs') {
+      if (heldReply.changed(entry)) pace.schedule(entry, heldReply.delay(entry));
+    } else {
+      const next = heldReply.shown(entry);
+      const grew = next !== (entry.text === undefined && heldAs(entry) ? '' : entry.text);
+      if (grew) { entry.text = next; pace.schedule(entry, heldReply.delay(entry)); }
+      heldReply.drew(entry, grew);
+    }
+    paintUnwritten(entry);
+  }
+  /* A reply's row being written by paragraphs or lines is out of sight until it is drawn with words, so that it does
+     not stand empty, its time under no words, while what it shows first is written. */
+  function paintUnwritten(entry) {
+    if (!entry.el || !entry.item || entry.item.kind !== 'text') return;
+    const hide = (!!heldAs(entry) && !!entry.full && !entry.rendered) || entry.item.hidden === true;
+    if (entry.el.hidden === hide) return;
+    entry.el.hidden = hide;
+    if (!resetting && !makingRows) markLines();
+  }
   /* At the end of a turn, the entries in plainOpen are drawn again with their code coloured. */
   function turnEnded() {
+    heldReply.release();
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
@@ -9841,10 +10284,9 @@
         if (item.kind === 'reasoning') paintThought(entry);
         /* A thought of a turn in a run of Agent Tower's notices answered quietly folds with the run. */
         if (item.kind === 'reasoning') paintRun(entry, item);
-        if (item.text !== entry.text) {
-          entry.text = item.text;
-          if (streaming(entry)) pace.schedule(entry);
-          else scheduleRender(entry);
+        if (item.text !== entry.full) {
+          entry.full = item.text;
+          textGrew(entry);
         }
         break;
       case 'tool': {
@@ -19822,6 +20264,7 @@
       turnStamps.clear();
       toRender.clear();
       pace.clear();
+      heldReply.clear();
       plainOpen.clear();
       staged.replaceChildren();
       focusLineOf.clear();
@@ -19874,6 +20317,8 @@
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
+      /* A row that came after a reply being written, or the turn's end or stop, draws the line it held back. */
+      heldReply.release();
     } else if (m.type === 'adopt') {
       /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
          it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
@@ -19932,8 +20377,12 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
+      const was = composerSet.replyStreaming;
       composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
-        hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+        replyStreaming: P.replyStreamingOf(m.replyStreaming), hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      /* A reply being written draws what it held back once each delta is to be drawn as it arrives; switched to
+         paragraphs or lines, its next delta is drawn that way. */
+      if (was !== 'asItArrives' && composerSet.replyStreaming === 'asItArrives') heldReply.release();
       if (KT) KT.set({ on: m.typingDelay === true, slowMs: m.typingDelayLogAbove });
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);
