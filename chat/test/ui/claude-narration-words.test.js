@@ -42,6 +42,9 @@ function slice(from, to) {
   assert.ok(a >= 0 && b > a, `chat.js has the part from ${JSON.stringify(from.trim().slice(0, 60))}`);
   return PAGE.slice(a, b);
 }
+/* The page's narrationSaid and NARRATION_HINT, which the page part of media/chat.js defines after META_OVER. */
+const HELPERS = () => slice('\n  const narrationSaid = ', "\n  /* An OpenCode page's Implement this plan?");
+const said = () => new Function('P', `${HELPERS()}\nreturn { narrationSaid, NARRATION_HINT };`)(P);
 
 /* The stand-in page's document, and an element of it, with the DOM calls the rows' code makes beyond codex-fake-page's. */
 const doc = { createElement: (tag) => node(tag), createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; },
@@ -73,6 +76,7 @@ const has = (n, cls) => String(n.className || '').split(/\s+/).includes(cls);
 function page() {
   const code = [
     /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    HELPERS(),
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain'),
     slice('\n  function metaRow(cls, stamped) {', '\n  /* The time each turn\'s message was sent'),
     slice('\n  function callFiguresInto(entry, item) {', '\n  /* The tag on a request or tool'),
@@ -120,12 +124,13 @@ function saysWords(r) {
 }
 
 test('a thought the model wrote as narration, with words, is one the page draws as its words; no other thought is', () => {
-  assert.equal(P.narrationSaid({ kind: 'reasoning', text: 'I will run the tests next.', narration: true }), true);
-  assert.equal(P.narrationSaid({ kind: 'reasoning', text: 'Weighing the two caps.' }), false, 'a thought without the mark');
-  assert.equal(P.narrationSaid({ kind: 'reasoning', text: '  ', narration: true }), false, 'a narration with no words, as the panel needs words');
-  assert.equal(P.narrationSaid({ kind: 'text', text: 'They pass.', narration: true }), false);
-  assert.equal(P.narrationSaid(null), false);
-  assert.equal(P.NARRATION_HINT, 'summary');
+  const { narrationSaid, NARRATION_HINT } = said();
+  assert.equal(narrationSaid({ kind: 'reasoning', text: 'I will run the tests next.', narration: true }), true);
+  assert.equal(narrationSaid({ kind: 'reasoning', text: 'Weighing the two caps.' }), false, 'a thought without the mark');
+  assert.equal(narrationSaid({ kind: 'reasoning', text: '  ', narration: true }), false, 'a narration with no words, as the panel needs words');
+  assert.equal(narrationSaid({ kind: 'text', text: 'They pass.', narration: true }), false);
+  assert.equal(narrationSaid(null), false);
+  assert.equal(NARRATION_HINT, 'summary');
 });
 
 test("drawn, a narration is a row of the model's words: its time line over them and \u201c\u00b7 summary\u201d after them, nothing of a thinking row's, no Copy or Bookmark", () => {
@@ -205,7 +210,8 @@ test('Copy and the list of bookmarks leave a narration out, as the panel takes o
 
 test("with a narration as the turn's last row, Focus view's fold before it no longer says the model is thinking", () => {
   const code = slice('\n  function focusThinkingTurn() {', '\n  /* The rows of the calls whose command or agent still runs');
-  const turn = (rows, head) => new Function('P', 'head', 'ordered', `${code}\nreturn focusThinkingTurn();`)(P, head, rows.map((item) => ({ item })));
+  const { narrationSaid } = said();
+  const turn = (rows, head) => new Function('P', 'narrationSaid', 'head', 'ordered', `${code}\nreturn focusThinkingTurn();`)(P, narrationSaid, head, rows.map((item) => ({ item })));
   const running = { status: 'running', thinkingTokens: null };
   assert.equal(turn([{ kind: 'reasoning', turn: 't1', text: 'Now I run the tests.', narration: true }], running), null);
   assert.equal(turn([{ kind: 'reasoning', turn: 't1', text: 'Weighing.' }], running), 't1', 'a thought still is');
@@ -254,7 +260,8 @@ test("the window step's turn of the stand-in program gives a thought, then a nar
   m.startTurn('t1');
   const evs = out.flatMap((r) => m.feed(r));
   const items = vmod.reduceAll(evs, vmod.reduce(vmod.initialState(), { type: 'ui.agent', engine: 'claude' }), 2).items.filter((it) => it.turn === 't1' && it.kind !== 'figures');
-  assert.deepEqual(items.map((it) => [it.kind, it.kind === 'reasoning' ? P.narrationSaid(it) : null]),
+  const { narrationSaid } = said();
+  assert.deepEqual(items.map((it) => [it.kind, it.kind === 'reasoning' ? narrationSaid(it) : null]),
     [['reasoning', false], ['tool', null], ['reasoning', true], ['tool', null], ['text', null]]);
   assert.equal(items[2].text, TURN.STEPS.narration);
 });

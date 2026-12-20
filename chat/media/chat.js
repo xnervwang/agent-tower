@@ -602,13 +602,6 @@
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
-  /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
-     (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
-     reads the mark only on a thinking block with words. */
-  const narrationSaid = (it) => thoughtSaid(it) && it.narration === true;
-  /* What the panel writes after a narration's words, " · summary", for the hint its extension gives the narration of a
-     conversation it reads back ('faint'); Claude Code's engine gives the page none. */
-  const NARRATION_HINT = 'summary';
   function focusHidden(items) {
     const also = focusKept(items);
     const narration = new Map();
@@ -3006,7 +2999,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, narrationSaid, NARRATION_HINT, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -3177,6 +3170,13 @@
   /* Whether a reply's time line goes over its words, a line of its own before them, with Copy and Bookmark on their
      row under the words (a Claude Code page); elsewhere it is under the words, on the row of those buttons. */
   const META_OVER = AGENT === 'Claude Code';
+  /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
+     (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
+     reads the mark only on a thinking block with words. */
+  const narrationSaid = (it) => P.thoughtSaid(it) && it.narration === true;
+  /* What the panel writes after a narration's words, " · summary", for the hint its extension gives the narration of a
+     conversation it reads back ('faint'); Claude Code's engine gives the page none. */
+  const NARRATION_HINT = 'summary';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
@@ -5088,7 +5088,7 @@
      with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel),
      written after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
-    const says = !!item && (item.kind === 'text' || P.narrationSaid(item));
+    const says = !!item && (item.kind === 'text' || narrationSaid(item));
     const text = String((item && (says ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
       if (!text || !entry.time || !entry.time.parentNode) return;
@@ -8316,7 +8316,7 @@
     api.postMessage({ type: 'send', text });
   }
 
-  /* The row of a thought the model wrote as narration (P.narrationSaid), as the Claude Code panel's new look draws one:
+  /* The row of a thought the model wrote as narration (narrationSaid), as the Claude Code panel's new look draws one:
      the row of the model's words, as a reply's (its dot on the turn's line, its time line over its words, the words in
      the reply's ink and size), with no Thinking, no caret and no fold, and with no Copy or Bookmark, which the panel puts
      only under a message with text; after its words, in the panel's quiet ink, " · summary" (claude-reply-prose.css). */
@@ -8328,7 +8328,7 @@
     entry.stamp = stamp || null;
     entry.body = el('div', 'md');
     entry.hint = el('span', 'narration-hint');
-    entry.hint.append(el('span', 'narration-dot', '\u00a0\u00b7\u00a0'), document.createTextNode(P.NARRATION_HINT));
+    entry.hint.append(el('span', 'narration-dot', '\u00a0\u00b7\u00a0'), document.createTextNode(NARRATION_HINT));
     if (META_OVER) entry.el.append(meta, entry.body, entry.hint);
     else entry.el.append(entry.body, entry.hint, meta);
     entry.narration = true;
@@ -8421,7 +8421,7 @@
         break;
       }
       case 'reasoning': {
-        if (P.narrationSaid(item)) { createNarration(entry); break; }
+        if (narrationSaid(item)) { createNarration(entry); break; }
         entry.el = el('details', 'reasoning tl');
         const summary = el('summary');
         entry.time = el('span', 'time');
@@ -11642,7 +11642,7 @@
     let entry = nodes.get(item.id);
     /* A thought whose words streamed into a thinking row and that the engine marks as narration once its block is whole
        is drawn again in its place as the model's words (createNarration), so that it stays one row. */
-    if (entry && item.kind === 'reasoning' && entry.item && entry.item.kind === 'reasoning' && (entry.narration === true) !== P.narrationSaid(item)) {
+    if (entry && item.kind === 'reasoning' && entry.item && entry.item.kind === 'reasoning' && (entry.narration === true) !== narrationSaid(item)) {
       relook(item);
       return;
     }
@@ -11932,8 +11932,8 @@
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it || it.subagent || it.turn == null) continue;
-      /* A narration is the model's words, not its thinking (P.narrationSaid). */
-      return (it.kind === 'reasoning' && !P.narrationSaid(it)) || Number.isInteger(head.thinkingTokens) ? it.turn : null;
+      /* A narration is the model's words, not its thinking (narrationSaid). */
+      return (it.kind === 'reasoning' && !narrationSaid(it)) || Number.isInteger(head.thinkingTokens) ? it.turn : null;
     }
     return null;
   }
