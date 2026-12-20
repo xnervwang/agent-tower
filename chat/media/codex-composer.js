@@ -562,6 +562,21 @@
     text: "If you'd rather not wait, retry with a faster model. It may be less capable of handling complex requests.", learn: 'Learn more',
     retry: 'Retry', dismiss: 'Dismiss', thisTime: 'This time', never: 'Don’t show again' });
   const BUFFERING_LEARN = 'https://help.openai.com/en/articles/20001258-openai-daybreak-trusted-access-for-cyber-overview';
+  /* Where the held reply's Dismiss menu stands in the window (`view`, its width and height), as Codex places its
+     dropdown: 4px under the button `a` (its rect), their right edges together, 6px clear of the window's edges; over
+     the button when it does not fit under it and there is more room over it. */
+  const BUFFERING_MENU_GAP = 4;
+  const BUFFERING_MENU_EDGE = 6;
+  function bufferingMenuAt(a, width, height, view) {
+    const under = a.bottom + BUFFERING_MENU_GAP;
+    const roomUnder = view.height - BUFFERING_MENU_EDGE - under;
+    const roomOver = a.top - BUFFERING_MENU_GAP - BUFFERING_MENU_EDGE;
+    const side = height <= roomUnder || roomUnder >= roomOver ? 'bottom' : 'top';
+    const top = side === 'bottom' ? under : a.top - BUFFERING_MENU_GAP - height;
+    return { side,
+      top: Math.round(Math.max(BUFFERING_MENU_EDGE, Math.min(top, view.height - BUFFERING_MENU_EDGE - height))),
+      left: Math.round(Math.max(BUFFERING_MENU_EDGE, Math.min(a.right - width, view.width - BUFFERING_MENU_EDGE - width))) };
+  }
 
   /* The turns Codex stops for a safety reason that its panel tells of in a banner over the message box, with the
      links of its words. Learn more of a precaution goes to the help article Codex's panel opens. A cybersecurity or
@@ -1469,10 +1484,10 @@
       entry.text.replaceChildren(...(words ? [words, ' '] : []), link(NUDGE_LEARN_WORDS, NUDGE_LEARN));
       paintNudgeCard();
     }
-    /* A row the page has let go of (its log was drawn again) is forgotten. */
+    /* A row the page has let go of (its log was drawn again) is forgotten, its menu put away with it. */
     function letGo(e) {
       if (e.el.isConnected) e.seen = true;
-      else if (e.seen) { nudges.delete(e); return true; }
+      else if (e.seen) { if (e.closeMenu) e.closeMenu(false); nudges.delete(e); return true; }
       return false;
     }
     function paintNudgeCard() {
@@ -1529,18 +1544,94 @@
       const menu = el('div', 'cx-pop-menu');
       menu.setAttribute('role', 'menu');
       menu.hidden = true;
+      const wrap = el('span', 'cx-menu-wrap');
+      const options = [];
       const option = (words, fn) => {
         const b = el('button', 'menu-item', words);
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
-        b.addEventListener('click', () => { menu.hidden = true; fn(); });
+        b.addEventListener('click', () => { closeMenu(true); fn(); });
+        options.push(b);
         return b;
       };
       menu.append(el('div', 'model-group-label', BUFFERING_WORDS.dismiss),
         option(BUFFERING_WORDS.thisTime, () => { bufferingDismissed.add(entry.item.id); paintBuffering(entry); }),
         option(BUFFERING_WORDS.never, () => { buffering = { ...buffering, off: true }; api.postMessage({ type: 'codexBufferingOff' }); paintNudges(); }));
-      dismiss.addEventListener('click', () => { menu.hidden = !menu.hidden; dismiss.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true'); });
-      const wrap = el('span', 'cx-menu-wrap');
+      /* As Codex's dropdown: open, the menu stands in the page's body over Dismiss's row (Codex's is a portal), since
+         the log clips a row it skips painting to the row's box; it keeps by Dismiss as the log scrolls or the window
+         changes size. Pressing outside it or moving the focus out of it puts it away, leaving the focus where it went;
+         Esc puts it away before the page takes the key to stop the turn, and gives the focus back to Dismiss, as
+         choosing an option does. Opened from the keyboard it focuses its first option; Up and Down move between them
+         and Tab stays in it. */
+      let unhear = null;
+      const win = () => (typeof window !== 'undefined' ? window : null);
+      const outside = (t) => !menu.contains(t) && !dismiss.contains(t);
+      function placeMenu() {
+        const w = win();
+        if (!w || typeof dismiss.getBoundingClientRect !== 'function') return;
+        const at = bufferingMenuAt(dismiss.getBoundingClientRect(), menu.offsetWidth, menu.offsetHeight, { width: w.innerWidth, height: w.innerHeight });
+        menu.style.left = `${at.left}px`;
+        menu.style.top = `${at.top}px`;
+      }
+      function closeMenu(refocus) {
+        if (menu.hidden) return;
+        menu.hidden = true;
+        dismiss.setAttribute('aria-expanded', 'false');
+        if (unhear) { unhear(); unhear = null; }
+        wrap.append(menu);
+        if (refocus && dismiss.isConnected) dismiss.focus({ preventScroll: true });
+      }
+      function openMenu(keyboard) {
+        if (!menu.hidden || typeof document === 'undefined' || !document.body) return;
+        document.body.append(menu);
+        menu.hidden = false;
+        dismiss.setAttribute('aria-expanded', 'true');
+        const w = win();
+        const onKey = (e) => {
+          if (e.key !== 'Escape' || e.isComposing) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          closeMenu(true);
+        };
+        const onPress = (e) => { if (outside(e.target)) closeMenu(false); };
+        const onFocus = (e) => { if (outside(e.target)) closeMenu(false); };
+        /* Its row gone from the page, or hidden, it goes too. */
+        const follow = () => { if (!dismiss.isConnected || entry.el.hidden) closeMenu(false); else placeMenu(); };
+        if (w) {
+          w.addEventListener('keydown', onKey, true);
+          w.addEventListener('pointerdown', onPress, true);
+          w.addEventListener('scroll', follow, true);
+          w.addEventListener('resize', follow);
+        }
+        document.addEventListener('focusin', onFocus, true);
+        unhear = () => {
+          if (w) {
+            w.removeEventListener('keydown', onKey, true);
+            w.removeEventListener('pointerdown', onPress, true);
+            w.removeEventListener('scroll', follow, true);
+            w.removeEventListener('resize', follow);
+          }
+          document.removeEventListener('focusin', onFocus, true);
+        };
+        placeMenu();
+        if (keyboard && !menu.hidden && options[0]) options[0].focus({ preventScroll: true });
+      }
+      menu.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') { e.preventDefault(); return; }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const i = options.indexOf(e.target);
+        const next = options[Math.max(0, Math.min(options.length - 1, i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)))];
+        if (next) next.focus({ preventScroll: true });
+      });
+      dismiss.addEventListener('click', (e) => { if (menu.hidden) openMenu(!!e && e.detail === 0); else closeMenu(false); });
+      dismiss.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        if (menu.hidden) openMenu(true);
+        else if (options[0]) options[0].focus({ preventScroll: true });
+      });
+      entry.closeMenu = closeMenu;
       wrap.append(dismiss, menu);
       entry.actions.append(entry.retryBtn, wrap);
       entry.el.append(head, entry.text, entry.actions);
@@ -1555,6 +1646,7 @@
       const item = entry.item;
       const canRetry = buffering.retry && !!fasterOf(item);
       entry.el.hidden = item.state !== 'running' || buffering.off || bufferingDismissed.has(item.id);
+      if (entry.el.hidden && entry.closeMenu) entry.closeMenu(false);
       entry.text.replaceChildren(...(canRetry ? [BUFFERING_WORDS.text, ' '] : []), link(BUFFERING_WORDS.learn, BUFFERING_LEARN));
       entry.retryBtn.hidden = !canRetry;
     }
@@ -2041,6 +2133,6 @@
 
   return { dollarToken, filterSkills, hasToken, mentionsIn, marksOf, plusItems, atItems, filesHint, insertAt, kfmt, resetText, upsellTime, upsellSameReset, statusRows, feedbackReady, FEEDBACK_WORDS, FEEDBACK_LEARN, FEEDBACK_ICONS, feedbackDialog, tokenOf, namedOptions,
     upgradeTitle, suggestionWords, httpsUrl, nudgeText, stopBanner, STOP_BANNERS, APPROVE_WORDS, reviewFolds, foldWords, heldText, STATUS_LOW, STATUS_CHATS_SHOWN,
-    NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
+    NUDGE_LEARN, BUFFERING_KIND, BUFFERING_WORDS, BUFFERING_LEARN, bufferingMenuAt, MEMORY_WORDS, FEEDBACK_DONE, feedbackIssueUrl, create,
     matchScore, rankPlugins, agentItems, atSkills, appItems, SKILL_WORDS, AGENTS_SHOWN, STOP_ALL_FAILED, winSandboxWords, WIN_SANDBOX_WORDS, WIN_SANDBOX_ERRORS };
 }));
