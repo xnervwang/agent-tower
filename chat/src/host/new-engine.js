@@ -10,11 +10,11 @@
  * hand to the list for that (chat/index.js offerDefault). agentTower.chat.model is the model of new conversations of
  * its own agent and picks no agent.
  *
- * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the
- * New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine finds one
- * (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
+ * At auto the settings give the first of Claude Code, Codex, Antigravity and OpenCode whose program is on this machine,
+ * the order the New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine
+ * finds one (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
  *
- *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
+ *   pick(engines)   Promise of 'claude', 'codex', 'antigravity' or 'opencode'; `engines` as backend.engines() gives them
  *   programHere(engine)
  *                   Promise of whether the program of one of those engines is there, as pick() reads it
  *   chosen({ listed, setting, auto })
@@ -25,8 +25,8 @@
  */
 const { isOpencode } = require('../../../src/source-ids');
 
-const ORDER = Object.freeze(['claude', 'codex', 'opencode']);
-const SOURCES = Object.freeze({ claude: 'claude-code', codex: 'codex', opencode: 'opencode' });
+const ORDER = Object.freeze(['claude', 'codex', 'antigravity', 'opencode']);
+const SOURCES = Object.freeze({ claude: 'claude-code', codex: 'codex', antigravity: 'antigravity', opencode: 'opencode' });
 
 async function programHere(engine) {
   try { if ((engine.channels() || []).some((c) => c && String(c.program || '').trim())) return true; } catch (_) { /* none named */ }
@@ -49,6 +49,6 @@ function chosen({ listed = '', setting = 'auto', auto } = {}) {
 }
 
 const sourceOf = (engine) => SOURCES[engine] || '';
-const engineOfSource = (id) => (id === SOURCES.claude ? 'claude' : id === SOURCES.codex ? 'codex' : isOpencode(id) ? 'opencode' : '');
+const engineOfSource = (id) => (id === SOURCES.claude ? 'claude' : id === SOURCES.codex ? 'codex' : id === SOURCES.antigravity ? 'antigravity' : isOpencode(id) ? 'opencode' : '');
 
 module.exports = { ORDER, pick, chosen, programHere, sourceOf, engineOfSource };

@@ -437,6 +437,7 @@ function start(context, log, gate, channel, core) {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
         codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
+        antigravity: engineContext('antigravity', 'Antigravity'),
       },
     }),
   });
@@ -3446,6 +3447,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newOpenCodeConversation`, () => newConversationId({ engine: 'opencode', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude', user: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true, user: true }).then((id) => inNewTab(!!id))),
+    vscode.commands.registerCommand(`${brand.prefix}.newAntigravityConversation`, () => newConversationId({ engine: 'antigravity', user: true }).then((id) => inNewTab(!!id))),
     /* On the sidebar's own page for a new conversation it keeps that page (newConversationId `keepsOwn`), as do the +
        below, Ctrl+N there and the session list's New in sidebar. */
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true, user: true, keepsOwn: true }).then((id) => !!id)),

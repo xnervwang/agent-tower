@@ -58,6 +58,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
+| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Chat pages](chat.md#settings) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | User or Remote | [Claude Code](claude.md#permission-modes) |
 | `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | User or Remote | [Claude Code](claude.md#permission-modes) |
@@ -157,6 +158,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
 | **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New Antigravity Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |

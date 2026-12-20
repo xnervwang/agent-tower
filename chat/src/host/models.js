@@ -37,7 +37,8 @@ function visibleModels(list, mode, current) {
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
-/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, OpenCode), each agent's models in listed order. */
+/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, Antigravity, OpenCode), each agent's models in
+   listed order. */
 const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
 const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m.invokeId === name);
 
@@ -82,7 +83,7 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       groups.get(g).push(m);
     }
     /* The groups in the same agent order as byAgent(). */
-    const rank = (models) => { const i = ['claude', 'codex', 'opencode'].indexOf(engineOfModel(models[0])); return i < 0 ? 3 : i; };
+    const rank = (models) => { const i = ORDER.indexOf(engineOfModel(models[0])); return i < 0 ? ORDER.length : i; };
     const items = [];
     for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
       if (vscode.QuickPickItemKind) items.push({ label: g, kind: vscode.QuickPickItemKind.Separator });

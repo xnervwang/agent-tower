@@ -87,14 +87,15 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when its menu has no pick and the chat pages' settings name no agent it can start
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
-   in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
-   (byAgent), any other source after them in the registry's order. */
-const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+   in the registry's order. The ids are the agents' source ids, in the order auto looks for their programs in
+   (chat/src/host/new-engine.js ORDER). Every list of the agents in a window uses this order too (byAgent), any other
+   source after them in the registry's order. */
+const NEW_ORDER = ['claude-code', 'codex', 'antigravity', ...sourceIds.OPENCODE_IDS];
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
 const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
 /* Sources whose conversations the chat pages can also open. */
-const CHAT_SOURCES = ['claude-code', 'codex'];
+const CHAT_SOURCES = ['claude-code', 'codex', 'antigravity'];
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);

@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Agent Tower sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
- * as 'claude-code' and 'codex'. An agent whose program cannot rename or delete a conversation, nor start a temporary
- * one, has rows that offer none of these (its rename, remove and temporary false).
+ * Agent Tower sources (docs/protocol.md) for the Claude Code, Codex and Antigravity conversations these chat pages run,
+ * registered as 'claude-code', 'codex' and 'antigravity'. An agent whose program cannot rename or delete a
+ * conversation, nor start a temporary one, has rows that offer none of these (its rename, remove and temporary false),
+ * as Antigravity's agy cannot.
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
@@ -184,6 +185,8 @@ const AGENTS = Object.freeze([
     home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
   { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
     home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'), extension: 'openai.chatgpt' },
+  { engine: 'antigravity', id: 'antigravity', label: 'Antigravity', planDir: 'agent-work-plan-agent-tower',
+    home: (env, home) => path.join(home, '.gemini'), rename: false, remove: false, temporary: false },
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);

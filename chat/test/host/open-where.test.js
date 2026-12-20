@@ -203,10 +203,10 @@ test('the agents of the chat pages list the sidebar first for the Conversations 
     open: async () => true, create: async () => '', isChatTab: () => false, sessionOfUri: () => '', folders: () => ['/w'], log: () => {},
     env: {}, home, firstPlace: () => first });
   t.after(() => all.dispose());
-  assert.deepStrictEqual(regs.map((s) => [s.id, s.sessionActions.open]), [['claude-code', ['tab', 'sidebar']], ['codex', ['tab', 'sidebar']]]);
+  assert.deepStrictEqual(regs.map((s) => [s.id, s.sessionActions.open]), [['claude-code', ['tab', 'sidebar']], ['codex', ['tab', 'sidebar']], ['antigravity', ['tab', 'sidebar']]]);
   first = 'sidebar';
   assert.deepStrictEqual(regs.map((s) => [s.id, s.sessionActions.open, s.sessionActions.create]),
-    [['claude-code', ['sidebar', 'tab'], ['tab', 'sidebar']], ['codex', ['sidebar', 'tab'], ['tab', 'sidebar']]]);
+    [['claude-code', ['sidebar', 'tab'], ['tab', 'sidebar']], ['codex', ['sidebar', 'tab'], ['tab', 'sidebar']], ['antigravity', ['sidebar', 'tab'], ['tab', 'sidebar']]]);
 
   /* OpenCode's conversations, through extension.js. */
   activated();
