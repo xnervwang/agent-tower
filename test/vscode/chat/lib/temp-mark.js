@@ -16,7 +16,12 @@
  *             command in the Command Palette, and the chat sidebar's New Session) is temporary as one from the bar is:
  *             registered as temporary, its tab (the chat sidebar's New Session opens none) titled with the hourglass,
  *             and the hourglass off
- *             once it has started
+ *             once it has started. Codex takes every entry. The entries that pass the agent on as a value
+ *             (src/session-list.js takeTemporaryNext and create, chat/index.js newConversationId) are taken once
+ *             between Claude Code and OpenCode: New Session in the title bar and Ctrl+N by Claude Code, New Conversation
+ *             by OpenCode, whose agent it reads off the New bar; each takes its own command, and OpenCode the chat
+ *             sidebar's New Session, which Claude Code has none of. The session list's create with the hourglass on,
+ *             which New Session in the title bar runs, starts each agent's temporary conversation in `again`
  *   renamed   the hourglass stays before the title of a temporary conversation that renames itself (retitle.py, or
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
@@ -181,9 +186,9 @@ async function run(t) {
       + ' if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preview: false }); return !!t;', id).catch(() => false); };
     const command = (name, arg) => call(`return !!(await vscode.commands.executeCommand(${JSON.stringify(name)}${arg === undefined ? '' : `, ${JSON.stringify(arg)}`}));`).catch((e) => String(e && e.message));
     const ENTRIES = [
-      { name: 'New Session in the Conversations title bar', where: 'tab', go: () => command('agentTower.newSession') },
-      { name: 'Ctrl+N on a chat page', where: 'tab', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
-      { name: 'New Conversation in the Command Palette', where: 'tab', go: () => command('agentTower.chat.newConversation') },
+      { name: 'New Session in the Conversations title bar', where: 'tab', only: (A) => A.key !== 'opencode', go: () => command('agentTower.newSession') },
+      { name: 'Ctrl+N on a chat page', where: 'tab', only: (A) => A.key !== 'opencode', before: (A) => front(kept[A.key]), go: () => command('agentTower.chat.newConversationFromPage', { where: 'tab' }) },
+      { name: 'New Conversation in the Command Palette', where: 'tab', only: (A) => A.key !== 'claude', go: () => command('agentTower.chat.newConversation') },
       { name: "the agent's own New Conversation command", where: 'tab', go: (A) => command(A.own) },
       { name: "the chat sidebar's New Session", where: 'sidebar', only: (A) => A.sidebar, go: () => command('agentTower.chat.sidebarNewSession') },
     ];

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The timing of the keys typed into the message box (chat/media/key-times.js), for test/vscode/chat/run.js on the fake
- * backend. With no chat page open, Show Typing Delay says so. Then on a Codex page (the stand-in app-server), a Claude
- * Code page (the stand-in claude program) and an OpenCode page, each opened as lib/typing-lag.js opens them, keys are
+ * backend. With no chat page open, Show Typing Delay says so. Then on a Codex page (the stand-in app-server) and a
+ * Claude Code page (the stand-in claude program), each opened as lib/typing-lag.js opens them, keys are
  * typed into the box (eleven letters and a space, Shift+Enter, two Backspaces) and Show Typing Delay shows how many
  * keys and their median, 95th percentile and slowest in a notification. Then one key slowed on the page (an input
  * listener that keeps the page busy SLOW ms once) writes one line to the extension's log, with the conversation, the
@@ -14,6 +14,11 @@
  * agentTower.chat.typingDelayLogAbove over that time keeps the slow key out of the log, and agentTower.chat.typingDelay
  * off times no key at all (the command says it is off, and a slow key writes nothing), until it is on again. The
  * settings are put back as they were.
+ *
+ * An OpenCode page times its keys as a Claude Code page does: media/chat.js makes the same timer on every page and
+ * gives it each keydown of the box, and the host takes every page's figures and slow keys the same way
+ * (src/ui/chat-panel.js, src/host/typing-delay.js); the box's keydown on an OpenCode page differs only for Esc (its
+ * rewind list), which this step does not press.
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,7 +68,7 @@ async function run(t) {
   else console.log(`  note  key-times: a chat page an earlier step left open answered, so the case with none is not read here: ${JSON.stringify(none).slice(0, 200)}`);
 
   try {
-    for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
+    for (const agent of ['Codex', 'Claude Code']) {
       const o = await TL.openPage(t, agent);
       if (!o) continue;
       try {

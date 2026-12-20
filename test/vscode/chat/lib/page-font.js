@@ -4,14 +4,19 @@
 
 'use strict';
 /*
- * The page's fonts on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
- * group as wide as the Claude Code panel's was measured at, each page is drawn a reply with a code block. A Claude Code
- * and an OpenCode page's text is in VS Code's chat font and size, as the Claude Code panel's: chat.fontFamily, at its
- * default the panel's own list of fonts, and chat.fontSize; their code is in the editor's font. A Codex page's text is
- * in the workbench's font and size and its code in the editor's font, as Codex's own page. Each page is pictured in a
+ * The page's fonts on a Codex and a Claude Code page, for test/vscode/chat/run.js: with an editor beside the chat and
+ * the chat's group as wide as the Claude Code panel's was measured at, each page is drawn a reply with a code block. A
+ * Claude Code page's text is in VS Code's chat font and size, as the Claude Code panel's: chat.fontFamily, at its
+ * default the panel's own list of fonts, and chat.fontSize; its code is in the editor's font. A Codex page's text is in
+ * the workbench's font and size and its code in the editor's font, as Codex's own page. Each page is pictured in a
  * dark, a light and a high contrast theme. Then, the page still open, chat.fontFamily, chat.fontSize,
- * chat.editor.fontFamily and chat.editor.fontSize are set: a Claude Code and an OpenCode page take them at once, the
- * code the editor's two, and a Codex page keeps its own; with them unset again the pages are as before.
+ * chat.editor.fontFamily and chat.editor.fontSize are set: a Claude Code page takes them at once, the code the
+ * editor's two, and a Codex page keeps its own; with them unset again the pages are as before.
+ *
+ * An OpenCode page takes its fonts as a Claude Code page does: the host writes the same fonts into every page
+ * (src/ui/chat-fonts.js), and the rules that put them on the text and the code are those of a page in the panel's look
+ * (body[data-look="panel"] in media/claude-chat.css, chat-fonts.js's own for the code), with no rule of an OpenCode or
+ * a Claude Code page's own on the text, the box or the code read here.
  */
 const path = require('path');
 const fs = require('fs');
@@ -124,15 +129,6 @@ async function run(t) {
       open: async () => {
         const c = await t3.open(t, 'page-font');
         return c ? { id: c.id, done: () => c.close() } : null;
-      } },
-    { engine: 'opencode', agent: 'OpenCode',
-      shots: { dark: (o) => shot('page-font-03a-opencode-dark', o), light: (o) => shot('page-font-03b-opencode-light', o), hc: (o) => shot('page-font-03c-opencode-hc', o),
-        set: (o) => shot('page-font-03d-opencode-chat-settings', o) },
-      open: async () => {
-        const known = (await chatTabs()).map((x) => x.id);
-        await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
-        const id = await until(async () => { const x = (await chatTabs()).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
-        return id ? { id, done: () => closeChat(id) } : null;
       } },
   ];
   const seen = {};

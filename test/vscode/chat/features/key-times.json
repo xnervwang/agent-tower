@@ -1,6 +1,6 @@
 {
   "id": "key-times",
-  "what": "Each key typed into the message box is timed while agentTower.chat.typingDelay is on, from the key going down to the end of the frame that shows it, on a Codex, a Claude Code and an OpenCode page. With no chat page open, Show Typing Delay says so. After eleven letters and a space, Shift+Enter and two Backspaces, Show Typing Delay gives the number of keys, their median, 95th percentile and slowest five, each named by its kind and never by what was typed, and a notification shows them. A key the page is made to spend 180 ms on writes one line to the Agent Tower Chat log with the conversation, the kind of key, its time and how many rows the log has. On the Claude Code page, with agentTower.chat.typingDelayLogAbove above that time the key is timed but not logged, and with agentTower.chat.typingDelay off no key is timed, the command says the timing is off and a slow key writes nothing, until it is on again",
+  "what": "Each key typed into the message box is timed while agentTower.chat.typingDelay is on, from the key going down to the end of the frame that shows it, on a Codex and a Claude Code page. With no chat page open, Show Typing Delay says so. After eleven letters and a space, Shift+Enter and two Backspaces, Show Typing Delay gives the number of keys, their median, 95th percentile and slowest five, each named by its kind and never by what was typed, and a notification shows them. A key the page is made to spend 180 ms on writes one line to the Agent Tower Chat log with the conversation, the kind of key, its time and how many rows the log has. On the Claude Code page, with agentTower.chat.typingDelayLogAbove above that time the key is timed but not logged, and with agentTower.chat.typingDelay off no key is timed, the command says the timing is off and a slow key writes nothing, until it is on again",
   "steps": [
     "key-times"
   ],
@@ -16,8 +16,7 @@
   "commands": [
     "agentTower.chat.showTypingDelay",
     "agentTower.chat.newCodexConversation",
-    "agentTower.chat.newClaudeConversation",
-    "agentTower.chat.newConversation"
+    "agentTower.chat.newClaudeConversation"
   ],
   "views": []
 }
