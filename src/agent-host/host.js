@@ -20,12 +20,18 @@
  * the events after it, then each new one as it comes; when those have left the ring it gets everything again, marked
  * full.
  *
- * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()):
- * those whose program its engine checkpointed are offered to that engine's adopt() at the first configure, the others
- * are stopped. A conversation an engine takes on gets its record back from its journal, under the same epoch, so that
- * a window catches up from the number it last saw; when the engine says a turn was running (replaysTurn), the logged
- * events of that turn are dropped, the engine sends them again, and the record goes on under a new epoch, which its
- * windows read whole. Until this is over, the requests that may start a program wait.
+ * Programs outlive their host. A host that starts finds the runners an earlier one left (runners.js inventory()),
+ * whether that host handed over or ended without doing so (a crash): those whose program its engine checkpointed are
+ * offered to that engine's adopt() at the first configure, the others are stopped, and one whose checkpoint another host
+ * that still runs holds is left to it. A conversation an engine takes on gets its record back from its journal, under
+ * the same epoch, so that a window catches up from the number it last saw. When the engine says a turn was running
+ * (replaysTurn), the logged events of that turn are dropped, the engine sends them again, and the record goes on under
+ * a new epoch, which its windows read whole. When it gives where the journal stood as it wrote the checkpoint it took
+ * the program on from (resumesAt, a mark of markOf(), which an engine reads as ctx.journalMark()), the logged events
+ * after that mark are dropped, the engine sends everything after its checkpoint again, and the record goes on under a
+ * new epoch; a journal that ends at the mark, as one a host that handed over leaves, goes on as it is. A mark that does
+ * not place (another epoch, outside the journal) leaves the journal as it is, or cut at replaysTurn when the engine
+ * gives that too. Until this is over, the requests that may start a program wait.
  *
  * A host that hands over (handoff.js) or restarts leaves its programs running: each engine that can suspend() writes
  * its checkpoint and lets go of its runners, the journals stay, and the next host takes them on. The programs of an
@@ -190,6 +196,7 @@ const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
 const { createEndedWork } = require('../supervisors/turn-ends');
+const procStart = require('../supervisors/proc-start');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -1492,6 +1499,22 @@ function createHost(deps) {
     return items.map((x) => String((x && x.text) || ''));
   }
 
+  /* The journal kept in `folder` for conversation entry `x` of an engine's adopt(): cut after its mark (resumesAt) or at
+     the turn it tells again (replaysTurn), else as it is; null when it cannot be read. */
+  function loadTaken(folder, x, key) {
+    const mark = x.resumesAt && typeof x.resumesAt === 'object' && Number.isSafeInteger(x.resumesAt.seq) ? x.resumesAt : null;
+    if (mark && x.replaysTurn) log(`${key}: its engine gives both where it goes on from and a turn it tells again; it goes on from where it was checkpointed`);
+    if (mark) {
+      const got = journal.load(folder, { cutAfter: { epoch: String(mark.epoch || ''), seq: mark.seq }, epoch: `${instanceId}.${++gen}` });
+      if (!got || !got.unplaced) {
+        if (got && got.cut) log(`${key}: the earlier host logged events after its program was last checkpointed; they are dropped and its engine tells them again`);
+        return got;
+      }
+      log(`${key}: where its program was last checkpointed does not place in the journal the earlier host kept; ${x.replaysTurn ? 'the turn it runs is told again' : 'the journal goes on as it is, and what came after that checkpoint may show twice'}`);
+    }
+    return journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {});
+  }
+
   /* Engine `eid`'s part of adoptLeft(): its runners (taken out of byEngine at once), and the records of the conversations
      it takes on from their journals (folders, by key), whose folders go into `taken`. */
   async function adoptBy(eid, byEngine, folders, taken) {
@@ -1508,7 +1531,9 @@ function createHost(deps) {
       if (!conv || !conv.id) continue;
       const key = keyOf(eid, String(conv.id));
       const folder = folders.get(key);
-      const saved = folder ? journal.load(folder, x.replaysTurn ? { cutAt: String(x.replaysTurn), epoch: `${instanceId}.${++gen}` } : {}) : null;
+      const saved = folder ? loadTaken(folder, x, key) : null;
+      /* What the journal now has from the earlier host is told again by the engine only past the mark. */
+      const tells = !!x.replaysTurn || !!(saved && saved.cut);
       if (folder) taken.add(folder);
       /* Without its journal, an idle one reads its history from the engine's record. */
       if (!saved && turnOver(conv) && typeof conv.reload === 'function') { try { await conv.reload(); } catch (err) { log(`reading ${key} again: ${(err && err.message) || err}`); } }
@@ -1518,7 +1543,7 @@ function createHost(deps) {
       let rec;
       if (prev && prev.relay) rec = await swapRecord(prev, conv, { saved }); else rec = await makeRecord(eid, conv, { saved });
       /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
-      const open = saved && !x.replaysTurn && turnOver(conv) ? openTurnOf(saved.events) : '';
+      const open = saved && !tells && turnOver(conv) ? openTurnOf(saved.events) : '';
       if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
       n += 1;
     }
@@ -2184,6 +2209,13 @@ function createHost(deps) {
   /* Resolves { listening: true } once the host listens, or { listening: false } when another host answers. */
   async function listen() {
     if (!(await takeLock())) return { listening: false };
+    /* Each checkpoint this host's programs keep says that this host wrote it, so that a host that takes the lock from this
+       one while it still runs leaves them to it (runners.js inventory()). */
+    if (runners && typeof runners.setWriter === 'function') {
+      let start = null;
+      try { start = procStart.startOf(process.pid); } catch (_) { start = null; }
+      runners.setWriter({ instance: instanceId, pid: process.pid, start, build: self.build, version: self.version, installed: self.installed });
+    }
     /* An earlier host that hands its conversations over to this one one at a time (retire()) still runs them: what it
        leaves is taken on once it has gone (predecessorGone()), not now. */
     const earlier = relays.findRetiring(d, instanceId);
@@ -2524,6 +2556,13 @@ function createHost(deps) {
     /* The environment kept for engine `engine`'s conversation `id`, that of the window it is in, or null when there is
        no record of it or no window created or opened it here (context.js inConversation). */
     envOf: (engine, id) => { const r = records.get(keyOf(String(engine), String(id))); return (r && r.env) || null; },
+    /* Where the journal of engine `engine`'s conversation `id` stands now, { epoch, seq } of the last event this host has
+       from it, which the engine keeps with its checkpoint and gives back as resumesAt (adoptLeft()); null when this host
+       has no journal of it (context.js journalMark). */
+    markOf: (engine, id) => {
+      const r = records.get(keyOf(String(engine), String(id)));
+      return r && !r.relay ? { epoch: String(r.epoch), seq: r.ring.seq } : null;
+    },
     /* For the tests. */
     busy: (key) => { const r = records.get(key); return !!r && busy(r); },
     get leftStopped() { return leftStopped; },

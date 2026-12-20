@@ -163,9 +163,10 @@ function relink(link, target) {
  *
  * deps: log; spawn (runners.js), given to the engines as ctx.spawn; d (dirs.js dirs()), for the agent link and each
  * engine's own folder (ctx.dataDir); envOf(engine, id), the environment the host keeps for that engine's conversation
- * `id` (the window it is in), or null when it knows none; scratchDir (test seam).
+ * `id` (the window it is in), or null when it knows none; markOf(engine, id), where the host's journal of that
+ * conversation stands (host.js markOf()), given to the engines as ctx.journalMark(id); scratchDir (test seam).
  */
-function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
+function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } = {}) {
   let packed = null;
   let openCode = null;
   let env = null;
@@ -307,6 +308,9 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
           get env() { return self.env(); },
         };
         if (typeof spawn === 'function') out[id].spawn = spawn;
+        /* Where the host's journal of conversation `cid` stands, { epoch, seq }, for the checkpoint the engine writes
+           now (src/engines/contract.js); null when the host has none. */
+        if (typeof markOf === 'function') out[id].journalMark = (cid) => { try { return markOf(id, String(cid)) || null; } catch (_) { return null; } };
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
         if (id === 'codex') out[id].codexSettings = () => ownSettings('codex') || (packed.codex && packed.codex.codexSettings) || {};
         if (id === 'claude') out[id].claudeSettings = () => ownSettings('claude') || (packed.claude && packed.claude.claudeSettings) || {};
