@@ -208,7 +208,8 @@ function createModuleApi(inner) {
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
-      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
+      /* The router marks every row it lists with its engine; a row whose engine is not known has no key, and is left out. */
+      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || '');
       const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
       if (!key) continue;
       /* A Codex one runs elsewhere, or was active lately, as Codex's own list counts it (chat/src/host/codex-listed.js). */

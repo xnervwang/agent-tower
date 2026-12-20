@@ -48,8 +48,8 @@ function withModelChoice(inner, deps) {
   const pass = (name) => (...a) => (typeof inner[name] === 'function' ? inner[name](...a) : undefined);
   const facade = {
     get id() { return inner.id; },
-    /* The engine the conversation runs on (src/engines/contract.js). */
-    get engine() { return inner.engine || 'opencode'; },
+    /* The engine the conversation runs on (src/engines/contract.js), as the router marked it; '' for none. */
+    get engine() { return inner.engine || ''; },
     get cwd() { return inner.cwd; },
     get title() { return inner.title; },
     get status() { return inner.status; },

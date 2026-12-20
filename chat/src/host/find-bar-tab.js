@@ -16,14 +16,14 @@ const { ENGINE_IDS: ENGINES } = require('../../../src/engines/registry');
 
 /* Whether `chats`, the open chat pages ({ panel, conversation, claudeExtras? } each), have a page in a tab, not in the
    sidebar, for the conversation `id` of the tab in front, of an engine in ENGINES, with no sign-in page over it. A
-   conversation that names no engine is OpenCode's. */
+   conversation that names no engine has no bar. */
 function findBarTab(id, chats) {
   if (!id || !chats) return false;
   for (const c of chats) {
     const conv = c && c.conversation;
     if (!conv || conv.id !== id || (c.panel && c.panel.inSidebar === true)) continue;
     if (signInUp(c)) return false;
-    return ENGINES.includes(conv.engine || 'opencode');
+    return ENGINES.includes(conv.engine);
   }
   return false;
 }

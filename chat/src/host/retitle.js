@@ -212,7 +212,9 @@ const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== tr
 
 /*
  * deps:
- *   engine              optional: 'opencode' (the default), 'claude', 'codex' or 'antigravity', whose conversations' requests this takes
+ *   engine              optional: 'opencode', 'claude', 'codex' or 'antigravity', whose conversations' requests this takes;
+ *                       the default engine's (src/engines/registry.js isDefault) when not given. For an engine none of
+ *                       those is, it takes none, and says so in the log
  *   dir()               that agent's plans folder; requests are in its retitle/ folder
  *   ids()               the conversations open in this window
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
@@ -240,10 +242,11 @@ function createRetitles(deps) {
   const now = deps.now || Date.now;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const folder = () => path.join(deps.dir(), DIR);
-  const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
+  const engine = deps.engine === undefined || deps.engine === '' ? engineRegistry.defaultEngine().id : String(deps.engine);
   const pollMs = deps.pollMs || (engine === 'codex' ? CODEX_POLL_MS : POLL_MS);
   const spec = ENGINES[engine];
-  if (spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
+  if (!spec) log(`title requests of ${engine} conversations are not taken: no engine here is ${engine}`);
+  if (!spec || spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at, typedAt }], newest last, typedAt as
      typedNow() gave it when the call was seen. */
   const calls = new Map();

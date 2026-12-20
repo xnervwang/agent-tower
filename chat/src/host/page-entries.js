@@ -7,7 +7,8 @@
  * Page commands for what Claude Code's panel opens from its menu: the folder's instructions file (CLAUDE.md for Claude
  * Code, AGENTS.md for Codex and OpenCode, GEMINI.md for Antigravity, whose agy reads AGENTS.md as well), this
  * extension's settings, and its help.
- *   instructionsFile(engine, folder)   the instructions file of `folder` for the agent, '' without a folder
+ *   instructionsFile(engine, folder)   the instructions file of `folder` for the agent, '' without a folder or for an
+ *                                      agent none of the engines is
  *   openInstructions(vscode, file)     opens it, made empty first when there is none
  */
 const path = require('path');
@@ -19,7 +20,7 @@ const DOCS_URL = 'https://github.com/xnervwang/agent-tower/blob/main/docs/chat.m
 
 function instructionsFile(engine, folder) {
   const dir = typeof folder === 'string' ? folder : '';
-  return dir && path.isAbsolute(dir) ? path.join(dir, INSTRUCTIONS[engine] || INSTRUCTIONS.opencode) : '';
+  return dir && path.isAbsolute(dir) && INSTRUCTIONS[engine] ? path.join(dir, INSTRUCTIONS[engine]) : '';
 }
 
 async function openInstructions(vscode, file) {

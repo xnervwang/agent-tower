@@ -11,7 +11,10 @@
  * file kept its own, and a table made from the registry gives the same.
  *
  * It also pins what an engine none of them knows, a record that names none, a model with no engine prefix and a
- * question about what an engine can do asked without a conversation get.
+ * question about what an engine can do asked without a conversation get: a record that names no engine is OpenCode's
+ * (an Agent Plus record), a model with no engine prefix is OpenCode's (its models name their provider alone), and what
+ * the router is asked without a conversation goes to the default engine; an engine none of them knows gets no name, no
+ * instructions file, no find bar, no title requests and no answer for what it can do.
  */
 const fs = require('fs');
 const os = require('os');
@@ -56,8 +59,8 @@ module.exports = async ({ eq, root, tmp }) => {
     eq([...FOUR, 'nope'].map((e) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: e }).engine), ['opencode', 'claude', 'codex', 'opencode', 'opencode'],
       "a page's state takes the agent of a page of its own; an Antigravity page is drawn as OpenCode's, and so is one of an agent not known");
     const { notOffered } = R('chat', 'src', 'host', 'set-model.js');
-    eq([...FOUR, 'nope'].map((e) => notOffered(e, 'm', []).split(' ')[0]), ['OpenCode', 'Claude', 'Codex', 'Antigravity', 'OpenCode'],
-      "a refused model change names the conversation's agent, and OpenCode for an agent not known");
+    eq([...FOUR, 'nope'].map((e) => notOffered(e, 'm', []).split(' ')[0]), ['OpenCode', 'Claude', 'Codex', 'Antigravity', 'This'],
+      "a refused model change names the conversation's agent, and none for an agent not known");
     const { createBackend } = R('src', 'engines', 'index.js');
     const lines = [];
     createBackend({ engines: Object.fromEntries(FOUR.map((id) => [id, {}])), log: (l) => lines.push(l), loadEngine: () => { throw new Error('gone'); } });
@@ -112,8 +115,8 @@ module.exports = async ({ eq, root, tmp }) => {
     eq(R('src', 'switchover', 'gather.js').MACHINE_ENGINES, ['claude', 'codex'], "a switchover moves Agent Plus's folders of Claude Code and Codex into the machine's");
     const { findBarTab, ENGINES } = R('chat', 'src', 'host', 'find-bar-tab.js');
     eq([[...ENGINES].sort(), ...[...FOUR, 'nope', undefined].map((e) => findBarTab('a', [{ conversation: { id: 'a', engine: e }, panel: {} }]))],
-      [['antigravity', 'claude', 'codex', 'opencode'], true, true, true, true, false, true],
-      "every agent's chat tab has the conversation's find bar; a conversation that names no engine is OpenCode's");
+      [['antigravity', 'claude', 'codex', 'opencode'], true, true, true, true, false, false],
+      "every agent's chat tab has the conversation's find bar; one that names no engine has none");
     const { byAgent } = R('chat', 'src', 'host', 'models.js');
     eq(byAgent(['antigravity/g', 'amazon-bedrock/m', 'codex/c', 'claude/o'].map((id) => ({ id }))).map((m) => m.id),
       ['antigravity/g', 'claude/o', 'codex/c', 'amazon-bedrock/m'], "the model picker lists Claude Code's, Codex's and OpenCode's models in that order");
@@ -123,8 +126,8 @@ module.exports = async ({ eq, root, tmp }) => {
   {
     const pe = R('chat', 'src', 'host', 'page-entries.js');
     eq([sorted(pe.INSTRUCTIONS), ...[...FOUR, 'nope'].map((e) => path.basename(pe.instructionsFile(e, path.join(os.tmpdir(), 'w'))))],
-      [sorted({ claude: 'CLAUDE.md', codex: 'AGENTS.md', opencode: 'AGENTS.md', antigravity: 'GEMINI.md' }), 'AGENTS.md', 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md', 'AGENTS.md'],
-      "each agent's instructions file, and OpenCode's for an agent not known");
+      [sorted({ claude: 'CLAUDE.md', codex: 'AGENTS.md', opencode: 'AGENTS.md', antigravity: 'GEMINI.md' }), 'AGENTS.md', 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md', ''],
+      "each agent's instructions file, and none for an agent not known");
     const { pack } = R('src', 'agent-host', 'context.js');
     const packed = pack(Object.fromEntries(FOUR.map((id) => [id, { channels: () => [], claudeSettings: () => ({ c: 1 }), codexSettings: () => ({ x: 1 }) }])));
     eq(FOUR.map((id) => Object.keys(packed[id]).sort()),
@@ -154,7 +157,13 @@ module.exports = async ({ eq, root, tmp }) => {
     await b.createSession('/w', {});
     eq(calls.splice(0), [['claude', 'session', 'claude-1'], ['opencode', 'session', 'mystery'], ['codex', 'session', '0190c3a4-1111-7222-8333-444455556666'],
       ['opencode', 'create', '/w']], "an id no engine owns goes to OpenCode, one of Codex's shape to Codex, and a new conversation without a model or an engine to OpenCode");
-    eq([b.canRename(), b.defaultModel(), b.engineOf('mystery')], [true, 'opencode-model', 'opencode'], 'without an id the questions answer for OpenCode');
+    eq([b.canRename(), b.defaultModel(), b.engineOf('mystery')], [true, 'opencode-model', 'opencode'], 'without an id the questions answer for the default engine, OpenCode');
+    eq([b.canRename('never-seen'), b.canRename('claude-1')], [false, true], 'a question about a conversation the router has not seen gets no; one it has, its engine\'s answer');
+    const kids = make(FOUR);
+    engines.codex.isChild = (sid) => sid === 'codex-child';
+    engines.opencode.isChild = () => false;
+    eq([kids.isChild('codex-child'), kids.isChild('nobody')], [true, false], "whether an id the router has not seen is a subagent's is any engine's answer, not the default engine's alone");
+    delete engines.codex.isChild; delete engines.opencode.isChild;
     eq([b.bedrockStatus(), b.detect(), b.restart(1), b.info(), b.mcpList(), b.dataPaths(), b.credentials(), b.sessionStore(), b.savedData('r')],
       ['bedrock', 'found', 'restarted 1', 'info', 'mcp', 'paths', 'creds', 'store', 'saved r'], "the calls that name no conversation reach OpenCode's program");
     const without = make(['claude', 'codex', 'antigravity']);
@@ -164,8 +173,8 @@ module.exports = async ({ eq, root, tmp }) => {
       [null, undefined, null, null, null, 'notFound'], "without OpenCode they answer nothing, or throw, and never reach Antigravity's");
     const { withModelChoice } = R('chat', 'src', 'host', 'model-choice.js');
     const conv = (over) => ({ id: 'a', on: () => () => {}, ...over });
-    eq([withModelChoice(conv({ engine: 'claude' }), {}).engine, withModelChoice(conv({}), {}).engine], ['claude', 'opencode'],
-      'a conversation object that names no engine is taken for an OpenCode one');
+    eq([withModelChoice(conv({ engine: 'claude' }), {}).engine, withModelChoice(conv({}), {}).engine], ['claude', ''],
+      'a conversation object that names no engine is no engine\'s');
   }
 
   /* ── Retitle requests: each agent's watcher answers the requests that name its agent ── */
@@ -194,7 +203,7 @@ module.exports = async ({ eq, root, tmp }) => {
       } finally { r.dispose(); }
     }
     eq(got, [['opencode', true, ['opencode']], ['claude', true, ['claude']], ['codex', true, ['codex']], ['antigravity', false, []],
-      ['(none)', true, ['opencode']], ['nope', true, ['opencode']]],
-    "each agent's watcher takes its own agent's requests; Antigravity's takes none; one for no engine, or one not known, takes OpenCode's");
+      ['(none)', true, ['opencode']], ['nope', false, []]],
+    "each agent's watcher takes its own agent's requests; Antigravity's takes none; one for no engine named takes the default engine's, and one not known none");
   }
 };

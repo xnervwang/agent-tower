@@ -1101,7 +1101,7 @@ class ChatPanel {
     this.sentMarks = [];
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
-    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
+    state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
     /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
@@ -1213,7 +1213,9 @@ class ChatPanel {
     const files = pageFiles.tags({ uri: fileUri, has, attrs: { library, sketch }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
+    /* The agent whose page this is (src/engines/registry.js page). A conversation whose engine the registry does not know
+       is drawn on the default engine's page: the page has to be some agent's, and what it looks like is the page's own. */
+    const engine = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
     const agent = AGENT_NAMES[engine];
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
@@ -2547,7 +2549,7 @@ ${files.scripts}
   /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
+    try { list = this.commandsStore && this.conversation.engine ? this.commandsStore.get(this.conversation.engine, this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
@@ -2562,7 +2564,7 @@ ${files.scripts}
   /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
   takeCommands(list) {
     this.commands = Array.isArray(list) ? list : [];
-    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.commands.length && this.commandsStore && this.conversation.engine) { try { this.commandsStore.set(this.conversation.engine, this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
     if (this.ready) this.postCommands();
   }
 
@@ -2764,7 +2766,7 @@ ${files.scripts}
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    const engine = this.conversation.engine || 'opencode';
+    const engine = this.conversation.engine;
     let sourceId = '';
     try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
     this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],

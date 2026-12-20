@@ -42,7 +42,8 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
     try { for (const c of api.conversations() || []) engineById.set(c.id, c.engine); } catch (_) { /* none */ }
   };
   const isOpen = (id) => { refreshOpen(); return engineById.has(id); };
-  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || 'opencode'; };
+  /* '' for a conversation the host does not have open: the checks then judge its calls as no agent's own. */
+  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || ''; };
   const opts = { isOpen, engineOf, log: say };
   if (confirmMs !== undefined) opts.confirmMs = confirmMs;
   if (pollMs !== undefined) opts.pollMs = pollMs;

@@ -7,9 +7,12 @@
  * The engines (src/engines/contract.js) behind one backend for the chat pages. Each conversation belongs to one
  * engine, which the router learns from the lists, when it creates the conversation, or by calling each engine's
  * owns(); an id none of them owns goes to the engine whose ids have its shape (SHAPES: Codex's thread ids), so that it
- * is the one to say why it cannot open it, and any other to OpenCode. A model id `claude/<model>`, `codex/<model>` or
- * `antigravity/<model>` belongs to that engine, any other to OpenCode. When one engine fails to list, the lists of the others are still
- * returned.
+ * is the one to say why it cannot open it, and any other to the default engine (src/engines/registry.js isDefault),
+ * which is then the one to say so. A model id that starts with an engine's prefix (`claude/<model>`, `codex/<model>`,
+ * `antigravity/<model>`) belongs to that engine, any other to the engine whose model ids carry no prefix. What the
+ * router is asked without a conversation (the questions of what it can do, a new conversation that names neither an
+ * engine nor a model, the default model, the calls that reach a program) goes to the default engine. When one engine
+ * fails to list, the lists of the others are still returned.
  *
  * createBackend({ engines, log, onListError, loadEngine }):
  *   engines        { opencode?, claude?, codex?, antigravity? }: the EngineContext of each engine to load
@@ -53,7 +56,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       log(`the ${registry.labelOf(id)} engine could not be loaded: ${(e && e.message) || e}`);
     }
   }
-  const fallback = loaded.has('opencode') ? 'opencode' : [...loaded.keys()][0] || '';
+  /* The default engine when it loaded, else the first engine loaded. */
+  const fallback = loaded.has(registry.defaultEngine().id) ? registry.defaultEngine().id : [...loaded.keys()][0] || '';
   const labelOf = (id) => (loaded.get(id) && loaded.get(id).label) || registry.labelOf(id) || id;
 
   const owner = new Map();
@@ -116,17 +120,25 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     return lists;
   }
 
-  /* OpenCode's `name`(...args). When OpenCode or that call is missing: `otherwise` if one was passed, else an
-     EngineError thrown. */
-  function ocCall(name, otherwise, ...args) {
-    const e = loaded.get('opencode');
-    if (e && typeof e[name] === 'function') return e[name](...args);
-    if (arguments.length > 1) return otherwise;
-    throw new EngineError('notFound', 'OpenCode is not available here');
+  /* The default engine's `name`(...args), for a call that names no conversation (contract.js bedrockStatus() ...
+     sessionStore()); an EngineError when that engine or the call is missing. No other engine is asked: another
+     engine's call of the same name (Antigravity's engine runs on OpenCode's transport and has them) is not the one the
+     caller means. programOr() gives `otherwise` in place of the error. */
+  const programOf = (name) => { const e = loaded.get(registry.defaultEngine().id); return e && typeof e[name] === 'function' ? e : null; };
+  function program(name, ...args) {
+    const e = programOf(name);
+    if (e) return e[name](...args);
+    throw new EngineError('notFound', `${labelOf(registry.defaultEngine().id)} is not available here`);
+  }
+  function programOr(name, otherwise, ...args) {
+    const e = programOf(name);
+    return e ? e[name](...args) : otherwise;
   }
 
+  /* What the engine of conversation `id` can do, by its can<Name>() or the method's presence; without an id, what the
+     default engine can do. A conversation the router has not seen gets no: its engine is not known. */
   const cap = (id, name, method) => {
-    const eid = id ? owner.get(id) || fallback : fallback;
+    const eid = id ? owner.get(id) || '' : fallback;
     const e = loaded.get(eid);
     if (!e) return false;
     return typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function';
@@ -201,15 +213,17 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       const e = loaded.get(await whose(id));
       return !!e && typeof e.keepSupervisorChoice === 'function' && (await e.keepSupervisorChoice(id, choice)) === true;
     },
-    /* Without an id these answer for OpenCode, or for the first engine loaded when OpenCode is not; with one, for that
-       conversation's engine. */
+    /* Without an id these answer for the default engine, or for the first engine loaded when it is not; with one, for
+       that conversation's engine, and no for one the router has not seen. */
     canRename: (id) => cap(id, 'canRename', 'renameSession'),
     canFork: (id) => cap(id, 'canFork', 'forkSession'),
     canForkBefore: (id) => cap(id, 'canForkBefore', 'forkBefore'),
     canRewind: (id) => cap(id, 'canRewind', 'rewindStage'),
+    /* Whether a conversation is a subagent's: its engine's answer, or for one the router has not seen, whether any
+       engine says it is one of its own. */
     isChild: (id) => {
-      const e = loaded.get(owner.get(id) || fallback);
-      return !!e && typeof e.isChild === 'function' && e.isChild(id) === true;
+      const childOf = (e) => !!e && typeof e.isChild === 'function' && e.isChild(id) === true;
+      return owner.has(id) ? childOf(loaded.get(owner.get(id))) : [...loaded.values()].some(childOf);
     },
     /* Every engine's models, or engine `only`'s alone (Connect a Model Provider and Test OpenCode Connection count
        OpenCode's without waiting for the others). */
@@ -218,17 +232,18 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       const e = loaded.get(fallback);
       return e && typeof e.defaultModel === 'function' ? e.defaultModel() : null;
     },
-    /* What only OpenCode has: its Amazon Bedrock status, its program (detect, restart, info), its MCP servers, folders
-       and credentials. Without OpenCode, the lookups answer null, restart() does nothing and the rest throw. */
-    bedrockStatus: () => ocCall('bedrockStatus', null),
-    detect: () => ocCall('detect'),
-    restart: (next) => ocCall('restart', undefined, next),
-    info: () => ocCall('info', null),
-    mcpList: () => ocCall('mcpList'),
-    savedData: (op, args) => { const e = loaded.get('opencode'); if (e && typeof e.savedData === 'function') return e.savedData(op, args); throw new EngineError('notFound', 'OpenCode is not available here'); },
-    dataPaths: () => ocCall('dataPaths'),
-    credentials: () => ocCall('credentials', null),
-    sessionStore: () => ocCall('sessionStore', null),
+    /* The calls that name no conversation, each the default engine's when it has it (contract.js): its program's
+       Amazon Bedrock status, the program (detect, restart, info), its MCP servers, what it keeps for a folder, its
+       folders and credentials. Without them, the lookups answer null, restart() does nothing and the rest throw. */
+    bedrockStatus: () => programOr('bedrockStatus', null),
+    detect: () => program('detect'),
+    restart: (next) => programOr('restart', undefined, next),
+    info: () => programOr('info', null),
+    mcpList: () => program('mcpList'),
+    savedData: (op, args) => program('savedData', op, args),
+    dataPaths: () => program('dataPaths'),
+    credentials: () => programOr('credentials', null),
+    sessionStore: () => programOr('sessionStore', null),
     /* The models listed anew (after a sign-in, say) by each engine that can list them anew (OpenCode's and
        Antigravity's refreshModels()), with the other engines' as they are; with `only`, that engine's alone. */
     refreshModels: async (only) => (await Promise.all([...loaded].filter(([eid]) => typeof only !== 'string' || !only || eid === only).map(([eid, e]) => Promise.resolve().then(() => (typeof e.refreshModels === 'function' ? e.refreshModels() : e.listModels()))

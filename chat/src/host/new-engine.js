@@ -12,7 +12,7 @@
  *
  * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the
  * New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine finds one
- * (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
+ * (program()) or one of its channels names one. The default engine's, OpenCode, when none is: Agent Tower can download it.
  *
  *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
  *   programHere(engine)
@@ -40,7 +40,8 @@ async function pick(engines) {
     const engine = list.find((e) => e && e.id === id);
     if (engine && await programHere(engine)) return id;
   }
-  return 'opencode';
+  /* None is there: the default engine's (src/engines/registry.js isDefault), whose program Agent Tower can download. */
+  return engineRegistry.defaultEngine().id;
 }
 
 function chosen({ listed = '', setting = 'auto', auto } = {}) {

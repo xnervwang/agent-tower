@@ -123,9 +123,9 @@ function statusLine(text) {
    and Codex are often a .cmd, which the runner, starting no shell, could not start: each engine starts the program
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
 const HOST_ENGINES = Object.freeze(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).inHost));
-/* The calls an engine's view of the host leaves out, by engine: what src/engines/index.js answers for OpenCode alone
-   (its program, its MCP servers, its folders and credentials), which would reach OpenCode in the host under the other
-   engine's name. */
+/* The calls an engine's view of the host leaves out, by engine: the calls that name no conversation, which
+   src/engines/index.js gives to the default engine alone (OpenCode's program, its MCP servers, its folders and
+   credentials), and which would reach OpenCode in the host under the other engine's name. */
 const OPENCODE_ONLY = Object.freeze(['bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore', 'info', 'restart']);
 const LEFT_OUT = Object.freeze({ antigravity: OPENCODE_ONLY });
 
