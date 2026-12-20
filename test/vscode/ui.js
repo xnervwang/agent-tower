@@ -2695,8 +2695,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (await page.evaluate(() => { const ed = document.querySelector('.settings-editor'); return !!ed && !!ed.offsetParent; })) await exec('workbench.action.closeActiveEditor');
       await openNotes();
       check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], [])), 'in Custom, with every feature setting at its default, the hover lists every feature', await tip());
+      /* Codex's wake-ups off and OpenCode's on: the hover names the agent of each (src/token-choice.js). */
       await setting('agentTower.chat.codex.wakeUps', false);
-      check(!!await tipIs(tipFor('Custom', [...ALL_FEATURES.filter((f) => f !== 'wake-ups'), ...PLUGIN_NOTES, SEARCH_AUTO], ['wake-ups'])), 'and a feature turned off there is left out', await tip());
+      const ocOnly = ALL_FEATURES.map((f) => (f === 'wake-ups' ? 'wake-ups (Agent Tower for OpenCode)' : f));
+      check(!!await tipIs(tipFor('Custom', [...ocOnly, ...PLUGIN_NOTES, SEARCH_AUTO], ['wake-ups (Agent Tower for Codex)'])),
+        'and a feature turned off there for one agent is left out for that agent and kept for the other', await tip());
       await unhover();
     } finally {
       await setting('agentTower.chat.codex.wakeUps', undefined);
