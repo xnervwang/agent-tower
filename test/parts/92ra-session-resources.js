@@ -7,7 +7,8 @@
  * src/resources.js, what conversations registered as their own: which items a deletion ticks by default and which it
  * cannot tick at all, how each kind is removed (a worktree only by git worktree remove, without --force or a shell; a
  * link as the link; into the system's trash, else Agent Tower's, else deleted outright and said so), the trash emptied
- * after seven days, and the registration's own edits under the plans' lock rule.
+ * after seven days, and the registration's own edits under the plans' lock rule, each that took something out told to
+ * onDidChange.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -178,6 +179,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const f = register('opencode', 'ses_df3c20000ffeFakeSession0c3', [entry(data, 'dir'), entry(out, 'file')]);
     const r = make();
+    let told = 0;
+    r.onDidChange(() => { told++; });
     eq(await r.unregister('opencode-plus', 'ses_df3c20000ffeFakeSession0c3', [out]), 1, 'unregister takes a path out, under either of OpenCode\'s ids');
     eq([JSON.parse(fs.readFileSync(f, 'utf8')).resources.map((x) => x.path), fs.existsSync(out)], [[data], true], 'and leaves the path on disk');
     const newer = register('codex', '5e000000-0000-0000-0000-0000000000c4', [entry(data, 'dir')], 2);
@@ -186,6 +189,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
     try { await r.unregister('codex', '5e000000-0000-0000-0000-0000000000c4', [data]); } catch (e) { refused = e.message; }
     await r.forget('codex', '5e000000-0000-0000-0000-0000000000c4');
     eq([!!refused, fs.readFileSync(newer, 'utf8') === before], [true, true], 'a registration in a newer format is neither changed nor removed');
+    const left = register('codex', '5e000000-0000-0000-0000-0000000000c5', [entry(data, 'dir')]);
+    eq(await r.unregister('codex', '5e000000-0000-0000-0000-0000000000c5', [out]), 0, 'unregister of a path a registration does not hold changes nothing');
+    await r.forget('codex', '5e000000-0000-0000-0000-0000000000c5');
+    eq([told, fs.existsSync(left)], [2, false],
+      'onDidChange is told of each edit that took something out, the unregister above and this forget, and not of one that changed nothing or was refused');
     const lock = `${f}.lock`;
     fs.mkdirSync(lock);
     let held = '';
