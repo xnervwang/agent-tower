@@ -1,0 +1,15 @@
+{
+  "id": "opencode-find",
+  "what": "Ctrl+F (Cmd+F on macOS) in an OpenCode chat tab opens the page's own Find in session bar, as in a Claude Code tab, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count and light their matches and Esc closes the bar",
+  "steps": [
+    "opencode-find"
+  ],
+  "looks": [
+    "opencode-find-01-bar"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.findInConversation"
+  ],
+  "views": []
+}

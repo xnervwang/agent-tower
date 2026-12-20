@@ -1,0 +1,22 @@
+{
+  "id": "notice-fold",
+  "what": "On Claude Code, Codex and OpenCode pages, Agent Tower's notice to a supervisor and a hand-off another conversation passed on each fold to one line. Opening either replaces that line in place with a single box showing the message as it came, from the box's top, with Agent Tower's mark still beside the notice. The chevron at the top right sits on the first line of text and folds the box back to its line; a hand-off the supervisor got shows what the sending conversation wrote, in one bubble with no folded line over it; opening a message from another conversation shows who sent it without repeating the message's first words; in a dark, a light and a high contrast theme. Notices the supervisor answered with only a dash or [[quiet]], turn after turn, fold into one line with Agent Tower's mark and \"N updates\" in the place of the first of them, which opens in place to each of those notices as it is drawn alone and folds them again, their quiet replies hidden either way; a single such turn, and a notice answered with words, are drawn as before",
+  "steps": [
+    "notice-fold"
+  ],
+  "looks": [
+    "notice-fold-claude-dark",
+    "notice-fold-codex-dark",
+    "notice-fold-opencode-dark",
+    "notice-fold-claude-light",
+    "notice-fold-claude-high-contrast",
+    "notice-fold-run-claude-dark",
+    "notice-fold-run-codex-dark",
+    "notice-fold-run-opencode-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

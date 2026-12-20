@@ -1,0 +1,19 @@
+{
+  "id": "claude-bypass-refused",
+  "what": "Bypass permissions picked in the mode menu of a Claude Code page whose program started before the setting that allows it was on, as Claude Code's panel takes it: the program is asked and refuses, the conversation gets the line 'Couldn't switch to bypass permissions · if you just allowed it, start a new session' once, the mode pill and the page keep the mode the conversation was in, the program is not started again and takes the next message with the same pid, and Shift+Tab from the mode before Bypass permissions goes on to Manual, passing over the Bypass permissions that program refused, in Dark Modern and Light Modern",
+  "steps": [
+    "claude-bypass-refused"
+  ],
+  "looks": [
+    "claude-bypass-refused-01-dark",
+    "claude-bypass-refused-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.allowDangerouslySkipPermissions",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

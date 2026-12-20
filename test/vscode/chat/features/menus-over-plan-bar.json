@@ -1,0 +1,17 @@
+{
+  "id": "menus-over-plan-bar",
+  "what": "A menu opened from the message box covers Agent Tower's plan bar where it stands over it, on a Claude Code, an OpenCode and a Codex page 392px wide in Dark Modern (the / list, the model menu and the mode menu, the approval mode menu on a Codex page) and on a Codex page 541px wide (the approval mode menu over \"to decide\" and the supervisor label): over each capsule of the bar a menu overlaps, the element on top is the menu's, and the menu's surface hides the capsule, opaque or blurring what it lets through by 4px or more, Codex's approval mode menu its surface at 90% over an 8px blur as Codex's dropdowns",
+  "steps": [
+    "narrow-menus",
+    "cx-apprmenu"
+  ],
+  "looks": [
+    "nm-claude-over-bar",
+    "nm-opencode-over-bar",
+    "nm-codex-over-bar",
+    "cx-apprmenu-over-bar"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

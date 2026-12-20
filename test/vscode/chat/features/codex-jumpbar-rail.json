@@ -1,0 +1,15 @@
+{
+  "id": "codex-jumpbar-rail",
+  "what": "The rail on the right of a Codex page (to the top, previous message, the list of your messages, next message, to the bottom) sits beside the log's scrollbar rather than over it: the scrollbar occupies the rightmost column, with the rail's right edge flush against its left edge; the rail has one column of equal-width buttons, with all four arrows the same height and the list's handle between them taller, with even gaps, no overlap, and the point in the middle of each button hitting that button; the column of your messages and the replies ends 54px short of the page's right edge, 17px clear of the rail",
+  "steps": [
+    "cx-jumpbar-rail"
+  ],
+  "looks": [
+    "cx-jumpbar-rail"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

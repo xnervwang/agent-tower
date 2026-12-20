@@ -1,0 +1,13 @@
+{
+  "id": "outside-run-row-after",
+  "what": "Once an opencode run that continued a conversation open here ends, its session list row stops running there and stops counting the run as a second process within moments, as the tab's banner goes, rather than at the list's next reading of the processes",
+  "steps": [
+    "outside-run"
+  ],
+  "looks": [
+    "or3b-row-after-run"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

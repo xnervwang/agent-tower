@@ -1,0 +1,19 @@
+{
+  "id": "claude-reply-times",
+  "what": "A Claude Code conversation in the conversation host across a window reload: each reply and call row keeps its own time and delay after the message, a reply's never becoming the message's, and a short line said in the same answer as a call stays drawn as a remark on it while a line of an answer of its own does not",
+  "steps": [
+    "t3-replies-reload"
+  ],
+  "looks": [
+    "t3-reload-before",
+    "t3-reload-after"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

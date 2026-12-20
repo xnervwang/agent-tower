@@ -1,0 +1,13 @@
+{
+  "id": "relayed-rename",
+  "what": "A rename a conversation asks for with set_title and asked true right after its supervisor passed on a message for the user is refused as not one the user asked for, saying a supervisor passed the latest message on, and the conversation keeps its title, though the user typed in it minutes before; the same rename the user types there goes through and the tab and Agent Tower's list take the title",
+  "steps": [
+    "supervisors"
+  ],
+  "looks": [
+    "sv4-relayed-rename-refused"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

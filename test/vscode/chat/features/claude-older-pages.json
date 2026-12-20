@@ -1,0 +1,13 @@
+{
+  "id": "claude-older-pages",
+  "what": "A Claude Code conversation whose transcript is over 5 MiB, opened from it as Claude Code's panel opens one: from its last compaction, the compaction's line in the log with the turns after it below and none of the turns before it; with the log scrolled to its top, Show older messages pressed once brings the turns before the compaction in above its line, in order, and the line stays in sight, moved down to half the log's height under the button as the panel moves it",
+  "steps": [
+    "claude-older-pages"
+  ],
+  "looks": [
+    "claude-older-pages-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": "host-new-conversations",
+  "what": "New conversations turned on for a supervisor in the Supervisor panel while the conversations run in the conversation host: an OpenCode conversation opened after it is ticked for that supervisor, the host's list giving when it started, and the panel shows it ticked",
+  "steps": [
+    "host-alive"
+  ],
+  "looks": [
+    "ha2-new-conversation-ticked"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

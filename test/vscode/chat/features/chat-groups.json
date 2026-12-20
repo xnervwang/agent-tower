@@ -1,0 +1,12 @@
+{
+  "id": "chat-groups",
+  "what": "A conversation picked in a list opens in the editor group you are in",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.openSessionsInActiveGroup"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step changes this setting. chat/test/host/chat-group.test.js covers the group it picks for a conversation picked in a list, and for one that is not."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "page-rebuild",
+  "what": "A chat page whose script did not arrive is built again and works once the file is back, and is left as it is after a second failure",
+  "steps": [
+    "page-rebuild"
+  ],
+  "looks": [
+    "rb1-script-missing",
+    "rb2-built-again",
+    "rb3-left-as-is"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

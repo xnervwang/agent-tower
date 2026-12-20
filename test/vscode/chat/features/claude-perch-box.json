@@ -1,0 +1,15 @@
+{
+  "id": "claude-perch-box",
+  "what": "The figure on the message box of a new, empty Claude Code conversation in Default Dark Modern appears as in the Claude Code panel's new look, over the Auto mode line too when the box has it, and stands on top of the box with its right edge 20px from the right edge of the box, 12 cells by 8 (36 by 24 at a scale of 1), hidden from screen readers, in Claude's orange #d97757 with eyes #20110a, its shade the orange 88% into black; 1.6s after it shows it greets; after a minute with the page focused and nothing pressed it lies down and sleeps with a z over its head, showing one, then two, then three z's in the quiet ink, until a key or a press wakes it; clicking the figure makes it greet without moving the focus; it also appears in Default High Contrast and stands still when motion is reduced; it gives way to a request card's figure and is not drawn while the log has less room over the box than its height, while a line, a bar or a card stands over the box, or while a menu is open over it; the figure disappears once the conversation has rows.",
+  "steps": [
+    "claude-perch-box"
+  ],
+  "looks": [
+    "claude-perch-box-01-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

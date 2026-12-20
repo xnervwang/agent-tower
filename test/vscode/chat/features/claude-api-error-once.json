@@ -1,0 +1,16 @@
+{
+  "id": "claude-api-error-once",
+  "what": "A Claude Code turn that ends in an API error shows the error's words once, in its failed row, as the Claude Code panel does: for a call that timed out, a rate limit, a prompt too long, a refused key and an overloaded provider, each both as the program marks an API error and as an ordinary reply followed by an error with the same words, while the turn runs and once it is opened again from a transcript; there, words the program did not mark as a failure show once, as a reply",
+  "steps": [
+    "claude-api-error-once"
+  ],
+  "looks": [
+    "claude-api-error-once-01-live",
+    "claude-api-error-once-02-replayed"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

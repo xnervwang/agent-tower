@@ -1,0 +1,15 @@
+{
+  "id": "claude-own-fold-look",
+  "what": "A long message of yours on a Claude Code page folded and opened as the Claude Code panel's new look draws it: Show more's and Show less's arrow the panel's 12px caret cut out of the button's ink; opened, the words two fifths of the window high and the box 16px more with its padding and edge, scrolling by a bar 8px wide whose 4px thumb is rounded and clear of the box's corners by 30px at its top and 8px at its foot; in the Default High Contrast theme the folded lines shown whole with no fade and Show more's underline under its words alone; and on a screen of one device pixel to the CSS pixel the plus of the message box half a pixel right of and below its button's middle",
+  "steps": [
+    "claude-own-message"
+  ],
+  "looks": [
+    "claude-own-message-05-folded-hc"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

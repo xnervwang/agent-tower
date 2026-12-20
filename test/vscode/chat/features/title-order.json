@@ -1,0 +1,15 @@
+{
+  "id": "title-order",
+  "what": "With Claude Code and Codex installed, their editor title buttons and the chat's Agent Tower: Open button come one after another, in that order; with agentTower.chat.tabBarButton set to sidebar, the chat's Codex button is named Agent Tower: Open Codex Sidebar beside Codex's own Open Codex Sidebar, and no two buttons of the bar share a name",
+  "steps": [
+    "title-order"
+  ],
+  "looks": [
+    "title-order",
+    "title-order-sidebar",
+    "title-order-sidebar-hover"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "codex-approve-list-rows",
+  "what": "In a Codex page's /approve list each denied action is one line over one line of its reason, each cut short with an ellipsis, the action in the menu's font, as Codex's menu rows have a title and its second line (held by the unit check chat/test/ui/codex-panel-cx101misc.test.js)",
+  "steps": [
+    "cx-cx101misc"
+  ],
+  "looks": [
+    "cxm5-approve-list"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

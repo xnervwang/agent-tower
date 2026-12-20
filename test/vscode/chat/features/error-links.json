@@ -1,0 +1,15 @@
+{
+  "id": "error-links",
+  "what": "The web address in a turn's error is a link to itself on an OpenCode, a Claude Code and a Codex page, as on Codex's own page; the link is not in the error's red, and the bracket after it stays outside the link (chat/test/ui/failed-turn-look.test.js)",
+  "steps": [
+    "error-links"
+  ],
+  "looks": [
+    "error-links-01-opencode",
+    "error-links-02-claude",
+    "error-links-03-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

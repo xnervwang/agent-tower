@@ -1,0 +1,29 @@
+{
+  "id": "page-parts",
+  "what": "Settings that turn parts of the chat page off: the times, a turn's figures, its duration, context share, cost and model, the message rail, the edge of your own messages, the subagent tags, the info, Focus view and subagent filter buttons, the context meter and its outline, the chimes and their button, and the detached commands and background sessions in the agent map",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.timestamps",
+    "agentTower.chat.turnFigures",
+    "agentTower.chat.replyDuration",
+    "agentTower.chat.conversationNavigation",
+    "agentTower.chat.userMessageEdge",
+    "agentTower.chat.infoButton",
+    "agentTower.chat.contextMeter",
+    "agentTower.chat.lowContextOutline",
+    "agentTower.chat.chime",
+    "agentTower.chat.chimeButton",
+    "agentTower.chat.contextShare",
+    "agentTower.chat.cost",
+    "agentTower.chat.modelName",
+    "agentTower.chat.subAgentTags",
+    "agentTower.chat.focusViewButton",
+    "agentTower.chat.viewFilter",
+    "agentTower.chat.detachedCommands",
+    "agentTower.chat.backgroundSessions"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step changes these settings. chat/test/ui/page-parts.test.js covers each setting's default, the names the page puts on its body and what chat.css hides for each, the duration's own part and the chimes; chat/test/ui/tool-clock.test.js the tool clock with turnFigures off."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "claude-sidebar-signin",
+  "what": "While New Conversation starts Claude Code and Claude Code has no sign-in, the chat view in the side bar opens on the new conversation waiting there, covered by the sign-in page with its ways in and Cancel, as Claude Code's panel in the side bar is its sign-in page; Cancel shows that conversation's page",
+  "steps": [
+    "claude-sidebar-signin"
+  ],
+  "looks": [
+    "claude-sidebar-signin-01"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.openSidebar",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

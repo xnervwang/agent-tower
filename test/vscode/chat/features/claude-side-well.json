@@ -1,0 +1,21 @@
+{
+  "id": "claude-side-well",
+  "what": "The well of a control on a Claude Code page by where the page is, as the Claude Code panel's new look lays its well on the page: in a light theme's side bar the editor's background, not the side bar's, a dark tint in a dark theme's, none in high contrast, and in a tab a faint dark tint over the editor's background; the model menu's Ultracode switch while off drawn on it, inside a thin ring, and the colours of code weighed against the same well; in a dark theme's side bar a command's box, an edit's or a write's box and a code block on that well, darker than the side bar, and in a light theme's side bar a command's box on the editor's background inside a thin line; no line under a command but in high contrast; a code block's copy button with no fill at rest, a control's fill under the pointer",
+  "steps": [
+    "claude-side-well"
+  ],
+  "looks": [
+    "claude-side-well-01-light",
+    "claude-side-well-02-dark",
+    "claude-side-well-03-light-tab",
+    "claude-side-well-04-dark-boxes",
+    "claude-side-well-05-dark-modern-boxes",
+    "claude-side-well-06-light-boxes",
+    "claude-side-well-07-copy-pointed",
+    "claude-side-well-08-light-both-dark",
+    "claude-side-well-09-dark-both-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

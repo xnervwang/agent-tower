@@ -1,0 +1,14 @@
+{
+  "id": "cxm-edit-latest-message",
+  "what": "On a Codex page only the latest message offers Edit message, and only while no turn runs; a latest message that asked to implement the plan offers it too; while its box is open, with the pointer over it, the message shows only Cancel and Send, none of the buttons shown on pointing at it, which are back once the box is cancelled",
+  "steps": [
+    "cx-messages-edit"
+  ],
+  "looks": [
+    "cxm8-edit-latest",
+    "cxm8b-editing"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

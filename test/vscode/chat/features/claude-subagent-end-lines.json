@@ -1,0 +1,17 @@
+{
+  "id": "claude-subagent-end-lines",
+  "what": "The lines a Claude Code conversation draws for the ends of a subagent and of its own work, as the Claude Code panel does: a subagent the turn waited for ends with no line in the conversation, the program telling the model of its end in the call's result alone, nor does the command the subagent ran itself in the background, whose end the program tells the subagent (held by the unit check test/parts/96zzz-engine-claude-subagent-own-ends.js)",
+  "steps": [
+    "claude-ended-subagents"
+  ],
+  "looks": [
+    "claude-ended-subagents-06-lines"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

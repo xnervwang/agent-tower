@@ -1,0 +1,17 @@
+{
+  "id": "claude-paste-close",
+  "what": "A Pasted text card's Attachment editor beside a Claude Code conversation, closed by its own document while the conversation's editor group is the active one (where VS Code can leave it just after such an editor opened): the Attachment editor goes, and the conversation's tab stays open and in front with the Pasted text card and the words typed in its box; Enter on the card right after opens the words again, and they close the same way",
+  "steps": [
+    "claude-paste-close"
+  ],
+  "looks": [
+    "claude-paste-close-01-closed"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

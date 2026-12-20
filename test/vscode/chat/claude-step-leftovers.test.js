@@ -104,8 +104,9 @@ test('no step checks what the stand-in read right after send(), before the progr
 
 test("no step finds an editor's tab by comparing its fsPath with a path as the step gives it", () => {
   /* fsPath has a Windows drive letter in lower case, a path from path.join() keeps the case it was given. The steps
-     run.js has itself count too. */
-  const at = [...sources(), ['run.js', fs.readFileSync(path.join(__dirname, 'run.js'), 'utf8')]].flatMap(([n, s]) => s.split('\n').map((l, i) => [n, i + 1, l])).filter(([, , l]) => /\.fsPath\s*===\s*arg\b/.test(l))
+     run.js has itself, and their files in steps/, count too. */
+  const steps = fs.readdirSync(path.join(__dirname, 'steps')).filter((n) => n.endsWith('.js')).map((n) => [`steps/${n}`, fs.readFileSync(path.join(__dirname, 'steps', n), 'utf8')]);
+  const at = [...sources(), ...steps, ['run.js', fs.readFileSync(path.join(__dirname, 'run.js'), 'utf8')]].flatMap(([n, s]) => s.split('\n').map((l, i) => [n, i + 1, l])).filter(([, , l]) => /\.fsPath\s*===\s*arg\b/.test(l))
     .map(([n, i]) => `${n}:${i}`);
   assert.deepStrictEqual(at, []);
 });

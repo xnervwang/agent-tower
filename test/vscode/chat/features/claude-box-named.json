@@ -1,0 +1,15 @@
+{
+  "id": "claude-box-named",
+  "what": "The box of what a Claude Code request is about besides a command or a file (a WebFetch's address, a WebSearch's query, a sandbox's host) with no name drawn over it, as the Claude Code panel's new look draws it: the box is a group a screen reader reads out by its name (Address, Query, Host), and the card is as high as the panel's",
+  "steps": [
+    "claude-card-fill",
+    "claude-view-under"
+  ],
+  "looks": [
+    "card-fill-02-address-dark",
+    "claude-view-under-03-fetch"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

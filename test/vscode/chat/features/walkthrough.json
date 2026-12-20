@@ -1,0 +1,18 @@
+{
+  "id": "walkthrough",
+  "what": "Open Walkthrough opens Get started with Agent Tower on its first step, Your AI coding partners, as the Claude Code panel's walkthrough opens on its own first step: expanded and ticked at once with no button, the picture of the New bar's agent menu beside it and a line on choosing the agent under the picture; the three steps after it keep their buttons and each show a picture of the window with words under it, as Claude Code's steps do, and opened again the first step is still ticked",
+  "steps": [
+    "walkthrough"
+  ],
+  "looks": [
+    "walkthrough-01-first-step",
+    "walkthrough-02-start",
+    "walkthrough-03-chat",
+    "walkthrough-04-conversations"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openWalkthrough"
+  ],
+  "views": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "codex-host-sidebar-signin",
+  "what": "With agentTower.chat.runInBackground on, new conversations Codex's and Codex signed out, the chat sidebar opened while the window is not connected to the conversation host (after Stop Background Conversations, or before the window first connects) shows Codex's sign-in page, as without the host, and holds no Codex conversation waiting for its first message: the sidebar starts the host and asks Codex there whether it wants a sign-in before it makes one (held by the unit check chat/test/ui/codex-panel-standbysign.test.js)",
+  "steps": [
+    "cx-standbysign"
+  ],
+  "looks": [
+    "cxsbs1-host-signin"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.engine",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": "cxm-review-comment-card",
+  "what": "Pointing at a review comment's row shows its card over the row, as Codex's own page draws it: priority and location, a divider, then the comment's title and body. The card's bottom edge sits above the row, leaving the row visible. The card fits entirely within the comments' card and is centred there.",
+  "steps": [
+    "cx-messages-review"
+  ],
+  "looks": [
+    "cxm13-review-comment-card"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

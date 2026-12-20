@@ -1,0 +1,14 @@
+{
+  "id": "codex-windows-sandbox",
+  "what": "On Windows, while Codex's sandbox is not set up (windowsSandbox/readiness notConfigured), a Codex conversation's page shows Codex's banner over its message box, Finish Windows setup to continue with Windows's logo and Continue, and runs the conversation in Codex's Read only mode, its approval mode button saying Ask for approval, so that its messages go, as Codex's own page does; where the requirements leave Read only out, a message is kept back in the page's dialog (Set up Agent sandbox to continue); on other systems there is no such banner",
+  "steps": [
+    "cx-winsandbox"
+  ],
+  "looks": [
+    "cxw1-winsandbox-banner",
+    "cxw2-winsandbox-kept-back"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

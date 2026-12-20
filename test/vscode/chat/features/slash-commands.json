@@ -1,0 +1,16 @@
+{
+  "id": "slash-commands",
+  "what": "The / list of OpenCode's commands right above the message box, narrowed by typing, its first row lit for a good match and taken by Enter, and with \"/\" alone and no row lit Enter sending nothing and leaving the list open; /compact leaves a compaction line with its summary to unfold, marked in the outline",
+  "steps": [
+    "compact",
+    "shared-page"
+  ],
+  "looks": [
+    "09-slash-menu",
+    "09a-slash-lit",
+    "09b-compacted"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

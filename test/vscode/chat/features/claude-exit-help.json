@@ -1,0 +1,17 @@
+{
+  "id": "claude-exit-help",
+  "what": "The box over a Claude Code page's log after the claude program quits during a turn, as in the Claude Code panel's new look: \"Claude Code stopped unexpectedly.\" followed by \"Send a message to continue this session.\", Details with the signal, and Show logs, then Troubleshooting 10px after it, a link that asks VS Code to open Claude Code's troubleshooting page; the box laid out as the panel's error banner: its error mark 16px, × 4.4px under its top, its links at the panel's secondary size in its quiet ink on a notice",
+  "steps": [
+    "claude-exit-help"
+  ],
+  "looks": [
+    "claude-exit-help-01-box"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,19 @@
+{
+  "id": "claude-chain-answers",
+  "what": "The answers of Claude Code's card for a chain of commands, as the Claude Code panel's new look draws them, in Dark Modern and Light Modern: for a chain of 23 commands, for which the program suggests nothing to keep, only Yes 1 (lit, in the main button's colours) and No 2 with Esc at its right, then the box for other words 3, each 28px high, Yes and No 4px apart and the box 8px under No, with no 'Yes, and don't ask again'; 3 puts the focus in the box, 4 answers nothing and 2 says No; for a chain of 5, for which the program suggests a rule for each command, its three answers again, the second 'Yes, allow ...' and 2, No 3 and the box 4",
+  "steps": [
+    "claude-chain-answers"
+  ],
+  "looks": [
+    "claude-chain-answers-01-dark",
+    "claude-chain-answers-02-light",
+    "claude-chain-answers-03-five"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

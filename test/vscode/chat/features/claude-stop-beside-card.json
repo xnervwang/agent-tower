@@ -1,0 +1,13 @@
+{
+  "id": "claude-stop-beside-card",
+  "what": "The stop button at the end of a Claude Code page's message box row while a request card waits over the empty box or folded over it, as the Claude Code panel's new look sets it: 32px from the mode button before it, so that the row's other buttons stand further in; with words in the box, the send button beside it, as before",
+  "steps": [
+    "claude-card-states"
+  ],
+  "looks": [
+    "claude-card-states-00-over-stop"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

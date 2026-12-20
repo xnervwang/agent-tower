@@ -1,0 +1,13 @@
+{
+  "id": "codex-quiet-reply-hidden",
+  "what": "On a Codex page a reply that is only \"-\" or [[quiet]], one after a command among them, is hidden with its turn's figures and the command's row, as on the other pages, while a reply in words shows",
+  "steps": [
+    "cx-mapquiet"
+  ],
+  "looks": [
+    "cx-mapquiet-quiet"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

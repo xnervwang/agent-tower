@@ -1,0 +1,15 @@
+{
+  "id": "claude-count-label",
+  "what": "What a screen reader says for the count at the end of a call's row on a Claude Code or OpenCode page, as the Claude Code panel's new look names it: the count and the caret after it are one button named \"1 line added, 1 removed, diff\", both numbers said, a nought too, their thousands grouped (\"1,204 lines added, 31 removed, diff\"), a new file's \"3 lines added, diff\", and the row's button named with those words rather than the marks it draws; the marks drawn as before, in the page's green and red; no state that shows words is an image or has a name of its own; in a dark and a light theme",
+  "steps": [
+    "claude-count-label"
+  ],
+  "looks": [
+    "count-label-01-claude-dark",
+    "count-label-02-claude-light",
+    "count-label-03-opencode-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

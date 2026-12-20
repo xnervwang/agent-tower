@@ -1,0 +1,13 @@
+{
+  "id": "codex-enter-answers",
+  "what": "Enter answers a waiting request with its first answer when the message box is empty or the focus is on the request's card, as in the Claude Code panel; a click on the card's words leaves the focus in the message box; with words in the box Enter sends them",
+  "steps": [
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-enter-card"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

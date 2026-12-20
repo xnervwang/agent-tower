@@ -1,0 +1,25 @@
+{
+  "id": "restricted-mode",
+  "what": "Restricted Mode: no OpenCode starts, the folder's own OpenCode settings are not used, the session list and a chat tab say to trust the workspace, and once it is trusted the chat pages start in the same window",
+  "steps": [
+    "restricted"
+  ],
+  "looks": [
+    "R2-sessions-restricted",
+    "r02-tab-restricted",
+    "r04-trust-editor",
+    "r05-trusted-tab",
+    "r06-trusted-conversation"
+  ],
+  "settings": [
+    "agentTower.chat.opencode.path",
+    "agentTower.chat.opencode.askPermissions",
+    "agentTower.chat.opencode.environment",
+    "agentTower.chat.bedrock.profile",
+    "agentTower.chat.bedrock.region"
+  ],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

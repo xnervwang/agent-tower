@@ -1,0 +1,18 @@
+{
+  "id": "reload-page-once",
+  "what": "An OpenCode, a Claude Code and a Codex conversation opened new and answered, in front of a first group with one sticky behind it and in front of a second group, across two reloads of the window: on the first, each tab is put under a resource that carries its title before its page is made, each page is made once and none for the tab behind, no read of the tab bar shows two tabs under one title, and each group keeps its tabs in order, in front, sticky or a preview, the focus where it was; on the second, the tab bar shows the titles from the first read and no tab is put in place of another",
+  "steps": [
+    "reload-page-once"
+  ],
+  "looks": [
+    "reload-page-once-01"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation",
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

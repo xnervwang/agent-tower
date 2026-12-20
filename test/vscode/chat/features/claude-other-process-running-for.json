@@ -1,0 +1,13 @@
+{
+  "id": "claude-other-process-running-for",
+  "what": "A claude -p run that goes on with a Claude Code conversation no tab shows, named by its session record: the session list's hover says how long it has run, and with the pointer left on the row that time goes on as the list is drawn again, before the engine lists the row again",
+  "steps": [
+    "claude-other-process"
+  ],
+  "looks": [
+    "claude-other-process-01-running-for"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

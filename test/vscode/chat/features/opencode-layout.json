@@ -1,0 +1,27 @@
+{
+  "id": "opencode-layout",
+  "what": "On an OpenCode page parts that come, go and grow leave the rest where it is, read on every frame: a new conversation's empty page does not swap its hint for the latest conversations and its header keeps its height and buttons as the title comes late; a streamed reply, the working line at the log's end and a turn's end with Copy, Bookmark and usage keep a log at its end at its end and the reply's first line in place; a log scrolled up keeps the row read; the plan bar, a note, the / and @ lists, the model menu, images in the box (one line, growing it once), an image in a reply, a card opened near the end, Jump to the latest message, the list of your messages and the context box overlap nothing and leave the page; an edit's change as the last row keeps its height in a tab and in the sidebar; a conversation opened again draws a long message folded and Focus view's calls hidden from its first frame; after a reload nothing moves; and a conversation in a worktree and one the conversation host is busy with show their log only with the In worktree bar or the read-only banner above it",
+  "steps": [
+    "opencode-layout"
+  ],
+  "looks": [
+    "lay-01-streamed-end",
+    "lay-02-plan-and-note",
+    "lay-03-attachments",
+    "lay-04-edit-tab",
+    "lay-05-edit-sidebar",
+    "lay-06-worktree",
+    "lay-07-held"
+  ],
+  "settings": [
+    "agentTower.chat.focusView",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.openConversation",
+    "agentTower.chat.newConversationInSidebar",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

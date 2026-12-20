@@ -1,0 +1,18 @@
+{
+  "id": "side-plus",
+  "what": "The chat sidebar's + on the empty sidebar: with Codex or Claude Code for new conversations, on the sidebar's own page for a new conversation that has had no message, with the box empty and with words typed in it, it starts no other conversation and leaves the page as it was, not loaded again, its box holding what was typed; with OpenCode, on its home page, it starts a conversation in the sidebar",
+  "steps": [
+    "side-plus"
+  ],
+  "looks": [
+    "side-plus-01-codex"
+  ],
+  "settings": [
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.sidebarNewSession",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}
