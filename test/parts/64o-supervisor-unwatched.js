@@ -28,7 +28,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const row = Object.assign({ key: M, title: 'Build', activity: 'stopped', running: true, open: true, plan, lastActiveAt: clock - MIN, work: [] }, extra);
     const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, row];
     const sent = [];
-    const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
+    const svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
       deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
     const counts = [];
     try {
@@ -65,7 +65,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'a conversation\'s background work is kept as its source lists it, and is not there when the source lists none');
   {
     let made = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
       views: (host, o) => { made = require(path.join(root, 'src', 'views.js')).create(host, o); return made; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const rows = () => [{ sessionId: 'Conv0001', title: 'Build', cwd: '/w', running: true, activity: 'stopped', lastActiveAt: 1000, work: work.slice(0, 1) }];

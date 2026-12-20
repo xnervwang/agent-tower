@@ -15,6 +15,8 @@ const APPLICATION = Object.freeze([
   'agentTower.tokenMode',
   'agentTower.skillSearch',
   'agentTower.webviewRequestLimit',
+  /* Beside the supervisors' table, which every window shares (src/supervisors/notice-batch.js). */
+  'agentTower.supervisors.noticeBatchMinutes',
   'agentTower.chat.openCodeModels',
   'agentTower.chat.attachOpenFile',
   'agentTower.chat.attachSelection',

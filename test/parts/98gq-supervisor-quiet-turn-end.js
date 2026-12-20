@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── A window's session table ── */
   {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const was = process.env.AGENT_TOWER_HOST_HOME;
     process.env.AGENT_TOWER_HOST_HOME = base;
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     try {
@@ -120,7 +120,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── In a window, the supervisor is told; the conversation stays read ── */
   const told = async (name, after) => {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const fake = require(path.join(root, 'test', 'fake-vscode.js'));

@@ -65,6 +65,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     rename: async () => ({ outcome: 'done' }), close: () => true, setModel: async () => ({ outcome: 'set' }),
     handle: () => ({ dispose() {} }),
   };
+  /* Each change told at the next pass, as a window that wrote a batch of 0 minutes leaves it (notice-batch.js):
+     batching is 64zb's subject. */
+  require(path.join(root, 'src', 'supervisors', 'notice-batch.js')).write(path.join(shared, 'supervisors'), 0);
   const sup = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared, passMs: 3600000, log: () => {} });
   await sup.start();
   const svc = sup.service();

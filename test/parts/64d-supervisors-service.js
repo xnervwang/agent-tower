@@ -32,7 +32,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = { dir, delivered: [], closed: [], confirms: [], yes: true, sessions: [], acts: new Set([SUP, OBS, CL]), typed: new Map() };
     w.add = (key, over = {}) => { w.sessions = w.sessions.filter((c) => c.key !== key).concat([Object.assign({ key, title: key, activity: 'stopped', open: true, running: true }, over)]); };
     worlds.push(w);
-    w.svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => w.sessions, actsFor: (k) => w.acts.has(k),
+    w.svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => clock, sessions: () => w.sessions, actsFor: (k) => w.acts.has(k),
       deliver: async (k, text) => { w.delivered.push([k, text]); return { outcome: 'submitted', reason: '' }; },
       rename: async () => ({ outcome: 'done', reason: '' }),
       close: async (k, confirmed) => { w.closed.push([k, confirmed]); return confirmed ? { outcome: 'closed', reason: '' } : { outcome: 'busy', reason: 'it is working' }; },

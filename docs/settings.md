@@ -22,6 +22,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
+| `agentTower.supervisors.noticeBatchMinutes` | `10` | User | [Supervisor panel](supervisor.md#see-when-a-conversation-needs-attention) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |

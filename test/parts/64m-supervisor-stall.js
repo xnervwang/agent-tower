@@ -25,7 +25,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true },
       { key: M, title: 'Build', activity: 'stopped', running: true, open: true, plan, lastActiveAt: clock - 30 * 60000, alarm }];
     const sent = [];
-    const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
+    const svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
       deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
     try {
       table.setManaged(SUP, [M], { [M]: 'Build' }, { dir, title: 'Lead', now: clock });

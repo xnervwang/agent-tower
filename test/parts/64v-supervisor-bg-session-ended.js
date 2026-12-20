@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const sent = [];
   const row = { key: M, title: 'Night build', activity: 'working', running: true, open: true, lastActiveAt: clock, endedAt: 0 };
   const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, row];
-  const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => ({ s: SUP, at: clock - 1000 }),
+  const svc = notices.create({ dir, batchMs: 0, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => ({ s: SUP, at: clock - 1000 }),
     send: async (k, text) => { sent.push([k, text]); return true; } });
   const step = async (ms) => { clock += ms; await svc.pass(); };
   const told = () => sent.filter(([k]) => k === SUP).map(([, t]) => t).join('\n');
@@ -193,7 +193,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const inWindowWith = async (body) => {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const fake = require(path.join(root, 'test', 'fake-vscode.js'));
