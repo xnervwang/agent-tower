@@ -19,9 +19,10 @@ const L = require('../../media/claude-map-look.js');
 const D = require('../../media/agent-map-detail.js');
 const F = require('../../media/composer-fit.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/claude-map-look.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const CHAT = chatText.script();
 const FIT = fs.readFileSync(path.join(__dirname, '../../media/composer-fit.js'), 'utf8');
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);

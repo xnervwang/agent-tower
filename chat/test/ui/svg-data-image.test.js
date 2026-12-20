@@ -11,8 +11,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the Markdown link check takes a data: SVG image, and still no script', () => {
   const m = /if \(md\) md\.validateLink = (\(url\) => [^\n]+);/.exec(PAGE);

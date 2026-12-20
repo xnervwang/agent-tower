@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const S = require('../../media/claude-card-states.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element of a page `doc`: children, attributes, the focus, the classes asked for, and the keys given to it. */
 function element(doc, tag, { cls = [], type = '' } = {}) {

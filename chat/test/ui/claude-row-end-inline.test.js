@@ -15,10 +15,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 const CC = 'body[data-look="panel"]';
 const BUTTON = `${CC} .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])`;
 const WITH = `${CC} .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]))`;

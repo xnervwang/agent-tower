@@ -23,11 +23,12 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE_JS = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE_JS = chatText.script();
+const CSS = chatText.style();
 const CX_CSS = read('media', 'codex-chrome.css');
 
 /* ---- the "/" menu ---- */

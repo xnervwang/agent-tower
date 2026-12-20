@@ -26,14 +26,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const FIT = read('media', 'composer-fit.js');
 const OWN = read('media', 'codex-chrome.js');
 const CHROME = read('media', 'codex-chrome.css');
-const PAGE = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of the first rule whose selector is exactly `sel`, at any depth of `css`, or null. */

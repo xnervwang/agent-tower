@@ -16,9 +16,10 @@ const LM = require('../../media/line-msg.js');
 const P = require('../../media/chat.js');
 const VM = require('../../src/ui/view-model.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a wake-up, another conversation\'s message and a subagent\'s fold to a line; your own and a supervisor\'s passed on do not', () => {
   const wake = LM.lineOf({ kind: 'user', wakeup: true, fired: 'Loop woke up', text: 'Look at the\ndeploy again.' });

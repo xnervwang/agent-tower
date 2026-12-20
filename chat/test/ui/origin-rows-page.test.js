@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* An element with what the page's helpers use: children, classes, text, and before/after/remove among siblings. */
 function makeDoc() {

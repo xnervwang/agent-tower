@@ -18,9 +18,10 @@ const UM = require('../../media/claude-user-marks.js');
 const X = require('../../media/page-extras.js');
 const P = require('../../media/chat.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-user-marks.css'), 'utf8');
 
 const shapes = (text) => UM.shapes(text, X.panelKnows);
@@ -211,7 +212,7 @@ test('with the list of your messages open, the room moves to the first line\'s l
   }
   /* The time floats left as well (chat.css .msg.user .meta). The room is the box's ::before, so the time comes
      after it. */
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\n\.msg\.user \.meta \{\n {2}float: left;/);
+  assert.match(chatText.style(), /\n\.msg\.user \.meta \{\n {2}float: left;/);
 });
 
 test('the fences take no room and the language is at the top right in the quiet ink', () => {

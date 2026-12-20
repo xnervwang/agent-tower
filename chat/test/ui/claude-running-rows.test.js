@@ -20,10 +20,11 @@ const MST = require('../../media/claude-monitor-started.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
 const { page, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The body of the first rule whose selector list includes `sel`. */
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);

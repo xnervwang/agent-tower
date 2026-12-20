@@ -18,8 +18,9 @@ const RC = require('../../media/claude-request-card.js');
 const vm = require('../../src/ui/view-model');
 const { SCRIPTS } = require('../../src/ui/page-files');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MINUS = '−';
 
 /* The text of chat.js from the line that starts with `from` up to the one that starts with `to`. */

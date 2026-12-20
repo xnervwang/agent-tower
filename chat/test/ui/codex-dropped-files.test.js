@@ -16,10 +16,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CM_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const M = require('../../media/codex-messages.js');
 const C = require('../../media/composer.js');

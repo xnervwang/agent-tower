@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const T = require('../../media/claude-empty-tips.js');
 const { STYLES, SCRIPTS } = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -104,7 +105,7 @@ test('the page loads the tips before chat.js, which draws them on start and reco
   const files = SCRIPTS.map((f) => f[1]);
   assert.ok(files.includes('claude-empty-tips.js'));
   assert.ok(files.indexOf('claude-empty-tips.js') < files.indexOf('chat.js'));
-  const js = read('media', 'chat.js');
+  const js = chatText.script();
   assert.match(js, /const TIPS = AGENT === 'Claude Code' \? window\.ClaudeEmptyTips \|\| null : null;/);
   assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: \/\^Mac\/\.test\(navigator\.platform \|\| ''\) \}\);/);
   const send = js.indexOf("const msg = { type: 'send', text };");

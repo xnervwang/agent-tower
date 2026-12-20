@@ -39,6 +39,7 @@ const { createCodexHooks } = require('../../src/host/codex-hooks.js');
 const { createCodexCommands, COMMANDS } = require('../../src/host/codex-commands.js');
 const { createCodexSettings } = require('../../src/host/codex-settings-panel.js');
 const { OFFICIAL, drawing, digest, maskSvg, against } = require('../../../test/vscode/chat/lib/cx-icons.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MSG_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
@@ -186,7 +187,7 @@ test("the Goal achieved icon is Codex's check in a ring, 16px, over the codicon 
   }
   assert.deepEqual([value(rule(css, '.goal-achieved .codicon-pass'), 'width'), value(rule(css, '.goal-achieved .codicon-pass'), 'height')], ['16px', '16px']);
   assert.ok(!rule(css, '.goal-achieved .codicon'), 'no 12px codicon left');
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /entry\.achieved\.append\(el\('span', 'goal-achieved-rule'\), icon\('pass'\), el\('span', 'goal-achieved-text'\)\);/, 'the page puts codicon pass there');
 });
 

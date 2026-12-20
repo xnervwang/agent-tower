@@ -18,9 +18,10 @@ const FV = require('../../media/focus-view.js');
 const SP = require('../../media/claude-subagent-progress.js');
 const TN = require('../../media/claude-tool-names.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-focus-agents.css'), 'utf8');
 const FILES = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'page-files.js'), 'utf8');
 const short = (p) => SP.stepWords(p.step, p.tool, true, TN) || SP.recent(p, TN);

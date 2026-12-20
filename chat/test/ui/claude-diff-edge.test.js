@@ -23,10 +23,11 @@ const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { STYLES } = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const read = (file) => fs.readFileSync(path.join(MEDIA, file), 'utf8');
 
 /* An element as the page makes one, its style taking custom properties. */

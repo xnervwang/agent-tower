@@ -11,8 +11,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test("a Codex command's card is in the page's small type, as the other cards are", () => {
   assert.ok(!CSS.includes('.tool.cx-shell'), 'no type of its own');

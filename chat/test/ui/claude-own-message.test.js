@@ -14,6 +14,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-own-message.css'), 'utf8');
 
@@ -48,7 +49,7 @@ test('Show more and Show less are a line and 1.5px high, in the text colour on t
     + 'stroke-width: 1.67; stroke-linecap: round; stroke-linejoin: round;');
   assert.strictEqual(rule(`${P} .msg.user .fold-less > .fold-caret`, true), 'rotate: -90deg;', 'pointing up on Show less');
   assert.ok(!/\.fold-(?:more|less) \.codicon/.test(css), 'no codicon arrow of their own');
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /b\.append\(document\.createTextNode\(text\), thoughtCaret\('fold-caret'\)\);/,
     'every page draws the caret in lines, a Codex page too');
   assert.match(page, /function thoughtCaret\(cls = 'thought-caret'\) \{\n\s*const svg = document\.createElementNS\(SVG_NS, 'svg'\);\n\s*svg\.setAttribute\('class', cls\);/);
@@ -83,7 +84,7 @@ test('with the list of your messages open, Fork or rewind sits 6px from the box\
      .peer-mark), both in 30px of left padding (#log .msg.user.peer). The button keeps the same offset from the box's
      top as on your own message. */
   assert.strictEqual(rule('body.outline-open[data-agent] .msg.user.peer > .user-actions'), 'top: calc(23px + 0.75em - 4px); left: 3px;');
-  const chat = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /\n#log \.msg\.user\.peer \{\n {2}padding-left: 30px;\n\}/, 'the 30px left padding');
   assert.match(chat, /\n#log \.msg\.user\.peer > \.peer-mark \{\n {2}position: absolute;\n {2}left: 0;\n {2}top: 0;\n {2}width: 22px;\n {2}height: 22px;/, 'the mark at its top');
   assert.match(chat, /\n#log \.msg\.user\.peer > \.meta \{[^}]*\n {2}margin: 2px 0 3px;\n {2}line-height: 18px;\n\}/, 'the sender\'s line: 18px tall plus 5px of margin');
@@ -93,7 +94,7 @@ test('while Edit message\'s box is open in your message, the buttons that show u
   assert.strictEqual(rule(`${P} .msg.user:has(> .edit-box) > .user-actions`), 'display: none;', 'the row takes no room, as Codex\'s panel shows only Cancel and Send then');
   /* The rule keys on where the page puts the box: right after the message's own box, inside the message, and taken out
      again on Send's redraw, Cancel or Esc (media/chat.js openEdit). */
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const a = page.indexOf('  function openEdit(entry) {');
   const edit = page.slice(a, page.indexOf('\n  function editFailed(m) {', a));
   assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the edit box is a child of the message, next to the message\'s own box');

@@ -27,10 +27,11 @@ const SQ = require('../../media/side-question.js');
 const PN = require('../../media/plan-notes.js');
 const CE = require('../../media/claude-command-edit.js');
 const sidebar = require('../../src/host/chat-sidebar.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 const EXTRAS = read('media', 'claude-extras.js');
 
 /* A keydown event, Enter with no modifier unless `o` says otherwise, that records what was done with it. */

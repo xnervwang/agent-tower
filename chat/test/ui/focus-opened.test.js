@@ -11,9 +11,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('the button marks opened calls and says what a click does then', () => {
   assert.match(PAGE, /const opened = view\.focus && focusOpen\.size > 0;[\s\S]{0,200}focusBtn\.classList\.toggle\('opened', opened\);/);

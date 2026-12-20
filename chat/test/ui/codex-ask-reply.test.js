@@ -21,6 +21,7 @@ const vm = require('../../src/ui/view-model.js');
 const CA = require('../../media/codex-ask.js');
 const CM = require('../../media/codex-messages.js');
 const { el, icon, findIn } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -58,7 +59,7 @@ test('while the turn that asked runs only the message that answers marks the que
 });
 
 test('a Codex page says nothing under the box of questions left open once the turn is over', () => {
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /const asked = !!head && head\.asking > 0 && LOOK === 'panel';/);
 });
 

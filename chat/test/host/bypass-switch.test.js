@@ -16,9 +16,10 @@ const path = require('path');
 const X = require('../../src/host/claude-extras');
 const CE = require('../../media/claude-extras.js');
 const { createFakeVscode } = require('../ui/fake-vscode');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 const settle = () => new Promise((r) => setTimeout(r, 20));
 

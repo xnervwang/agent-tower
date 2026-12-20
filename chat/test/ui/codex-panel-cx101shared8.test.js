@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* Splits selector list `head` at the commas that are not inside brackets. */
 function topLevel(head) {
@@ -62,7 +63,7 @@ function weights(s) {
 const specificity = (s) => weights(s).join();
 
 test("a Codex page's request card fills added and removed lines as the other pages do, while its call rows keep the theme's fills", () => {
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   const look = rulesOf(read('claude-look.css'));
   const fills = (set) => [set['--at-diff-add-bg'], set['--at-diff-del-bg']];
   /* The three selectors chat.css sets the fills on for the other pages, each paired with the card's selector that
@@ -97,7 +98,7 @@ test("the card's cut-off note is drawn on a Codex page too, in the page's own fo
     'white-space': 'nowrap', 'user-select': 'none' });
   /* --at-page-font is set on the body only. On a Claude Code or OpenCode page it is the chat font; on a Codex page it
      is the workbench font, the same as the rest of its card. */
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   assert.deepEqual(chat.filter((r) => r.decl['--at-page-font']).map((r) => [r.selector, r.decl['--at-page-font']]),
     [['body', 'var(--vscode-font-family)'], ['body[data-look="panel"]', 'var(--vscode-chat-font-family, var(--vscode-font-family))']]);
   const look = rulesOf(read('claude-look.css'));

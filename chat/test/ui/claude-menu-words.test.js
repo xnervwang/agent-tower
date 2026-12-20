@@ -21,10 +21,11 @@ const C = require('../../media/composer.js');
 const ES = require('../../media/effort-slider.js');
 const { commandsOf } = require('../../../src/engines/claude/mapper.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 
 /* The commands of a session with history, the program's and the page's, as the host sends them. */
 const PROGRAM = [
@@ -178,7 +179,7 @@ test('the rail stands over the bar under the log on a Claude Code or OpenCode pa
   const look = read('media', 'claude-menu-look.css');
   const z = /body\[data-look="panel"\] #rail \{\n\s*z-index: (\d+);\n\}/.exec(look);
   assert.ok(z, 'a z-index for the rail');
-  const bottom = /\n#bottom \{[^}]*z-index: (\d+);/.exec(read('media', 'chat.css'));
+  const bottom = /\n#bottom \{[^}]*z-index: (\d+);/.exec(chatText.style());
   assert.ok(bottom && Number(z[1]) > Number(bottom[1]), 'over the bar');
   const html = read('src', 'ui', 'chat-panel.js');
   assert.ok(html.indexOf('<div id="rail"') < html.indexOf('<footer id="bottom">') && html.indexOf('<div id="middle">') < html.indexOf('<div id="rail"'), 'the rail in the middle part, before the bar');

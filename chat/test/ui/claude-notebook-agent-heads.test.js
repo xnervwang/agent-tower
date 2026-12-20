@@ -27,9 +27,10 @@ const CD = require('../../media/claude-card-diff.js');
 const CLEAD = require('../../media/claude-count-lead.js');
 const WF = require('../../media/claude-whole-file.js');
 const CLR = require('../../media/claude-running-rows.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const ROWS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const T = 1700000000000;
 

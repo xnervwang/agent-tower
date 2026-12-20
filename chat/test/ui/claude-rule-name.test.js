@@ -15,8 +15,9 @@ const RN = require('../../media/claude-rule-name.js');
 const NB = require('../../media/claude-name-breaks.js');
 const P = require('../../media/chat.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* A command whose rule is longer than 64 characters: a long run of words with hyphens, then a long run of one letter. */
 const WORDS = 'alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota-kappa-lambda-mu-nu-xi-omicron-pi-rho-sigma-tau-upsilon';
 const LONG = `python3 -c "print('${WORDS}', '${'W'.repeat(40)}')"`;

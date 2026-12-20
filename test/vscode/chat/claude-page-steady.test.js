@@ -26,8 +26,9 @@ const os = require('os');
 const path = require('path');
 const TURN = require('./helper/stand-in-turns/claude-page-steady');
 const PS = require('./lib/claude-page-steady');
+const chatText = require('../../../chat/test/ui/page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'chat', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 /* The declarations of the first rule whose selector is `sel` alone, by property. */
 const rule = (sel) => {
   const m = new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(CSS);

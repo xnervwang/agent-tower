@@ -12,8 +12,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
 
 test('a long word, a turn\'s figures and the placeholder do not make the narrow page scroll sideways', () => {
@@ -28,7 +29,7 @@ test('a long word, a turn\'s figures and the placeholder do not make the narrow 
 });
 
 test("a Claude Code or OpenCode page draws the box's placeholder on one line with an ellipsis, as Claude Code's panel does", () => {
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /if \(LOOK === 'panel'\) \{\n\s*const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);/, 'not on a Codex page');
   assert.match(PAGE, /new MutationObserver\(hintNow\)\.observe\(input, \{ attributes: true, attributeFilter: \['placeholder'\] \}\);/, 'it follows the textarea\'s placeholder');
   assert.match(CSS, /body\[data-look="panel"\] #input::placeholder \{\n\s*color: transparent;/, "the textarea's own, cut mid-letter in a narrow box, unseen");
@@ -46,7 +47,7 @@ test('the button back to the end is in the log\'s right margin, above the bottom
 });
 
 test('the rail stays where it is when a bar over the message box is far from it, and never goes over the page\'s top', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const css = chatText.style();
   const r = css.slice(css.indexOf('#rail {'), css.indexOf('}', css.indexOf('#rail {')));
   assert.match(r, /--rail-h: 166px;/);
   const btn = css.slice(css.indexOf('.rail-btn {'), css.indexOf('}', css.indexOf('.rail-btn {')));
@@ -62,8 +63,8 @@ test('the rail stays where it is when a bar over the message box is far from it,
 });
 
 test('the jump button is named Jump to bottom on every agent\'s page, and is the same button on Codex\'s', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const css = chatText.style();
+  const page = chatText.script();
   /* A Codex page has the same button, with its new-message dot in the page's green. */
   assert.deepEqual([...css.matchAll(/body\[data-look="codex"\] #toBottom[^{]*\{/g)].map((m) => m[0]), ['body[data-look="codex"] #toBottom.has-new::after {'], 'no button of Codex\'s own');
   assert.ok(!css.includes('.tb-dots'));

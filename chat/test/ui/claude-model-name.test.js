@@ -17,6 +17,7 @@ const path = require('path');
 
 const N = require('../../media/claude-model-name.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -90,7 +91,7 @@ test('the Default that resolves to the model a conversation runs with no model p
 
 test('the page loads it before chat.js, after the request card diff, and the pill takes its name first on a Claude Code page only', () => {
   assert.ok(pageAt('claude-model-name.js') > 0 && pageAt('claude-model-name.js') === pageAt('claude-card-diff.js') + 1 && pageAt('claude-model-name.js') < pageAt('chat.js'));
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /const MN = AGENT === 'Claude Code' && window\.ClaudeModelName \? window\.ClaudeModelName : null;/);
   const paint = page.slice(page.indexOf('function paintModelBtn(loading) {'), page.indexOf('modelSel.replaceChildren(', page.indexOf('function paintModelBtn(loading) {')));
   assert.match(paint, /const row = MN \? known \|\| MN\.defaultFor\(models\.list, current\) : null;/);

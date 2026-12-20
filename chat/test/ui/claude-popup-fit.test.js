@@ -22,12 +22,13 @@ const vm = require('../../src/ui/view-model');
 const { contextEventOf } = require('../../src/ui/chat-panel');
 const { at } = require('./page-order');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const FIT = read('claude-popup-fit.css');
 const HUES = read('claude-context-hues.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const EXTRAS = read('claude-extras.js');
 const SCOPE = 'body[data-look="panel"] ';
 const flat = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');

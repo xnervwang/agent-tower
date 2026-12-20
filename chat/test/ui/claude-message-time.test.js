@@ -19,8 +19,9 @@ const path = require('path');
 const vmod = require('vm');
 const vm = require('../../src/ui/view-model');
 const KIT = require('../../media/kit.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const TEXT = 'Read the README first.';
 const users = (s) => s.items.filter((i) => i.kind === 'user' && i.hidden !== true).map((i) => ({ at: i.at, messageId: i.messageId || null, sending: !!i.sending }));
 

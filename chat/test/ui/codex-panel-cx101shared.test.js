@@ -34,11 +34,12 @@ const { createFakeConversation } = require('./fake-conversation');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
 const { el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const HEAD_CSS = read('media', 'claude-page-head.css');
 /* The body of rule `sel` in `css`, from its selector line to its closing brace. */
 const rule = (css, sel) => { const i = css.indexOf(`\n${sel} {\n`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('\n}', i)); };

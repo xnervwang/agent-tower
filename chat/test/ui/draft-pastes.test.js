@@ -12,8 +12,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the draft saves the text of its Pasted text cards, and no image or file', () => {
   assert.match(PAGE, /draftOf: document\.body\.dataset\.conversation \|\| '',\n\s*pastes: documents\.filter\(\(d\) => d\.pasted && typeof d\.text === 'string'\)\.map\(\(d\) => d\.text\)\.slice\(0, 20\) \}\);/);

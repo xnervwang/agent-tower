@@ -19,12 +19,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const F = require('../../media/composer-fit.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const FIT = read('media', 'composer-fit.js');
 const CHROME = read('media', 'codex-chrome.css');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 
 /* The declarations of the first rule whose selector is exactly `sel`, as one string, or null. */
 function ruleOf(css, sel) {

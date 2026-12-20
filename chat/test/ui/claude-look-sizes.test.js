@@ -22,11 +22,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const CSS = read('chat.css');
-const PAGE = read('chat.js');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The declarations of the rule for exactly `sel` in `css` that starts a line, or null. */
 function rule(css, sel) {
@@ -192,7 +193,7 @@ test("a dialog's frame, title, × and answers on a Claude Code or OpenCode page 
   assert.equal(value(extras, title, 'line-height'), '1.5', '22.5px high');
   assert.equal(value(extras, title, 'padding-top'), 'max(0px, 12px - .5lh)');
   assert.equal(value(extras, title, 'color'), 'var(--at-ink-strong)', 'a step brighter than the words');
-  assert.match(read('chat.css'), /\n {2}--at-ink-strong: oklab\(from var\(--at-fg\) max\(l, min\(calc\(l \+ 0\.13\), 0\.95\)\) a b\);/);
+  assert.match(chatText.style(), /\n {2}--at-ink-strong: oklab\(from var\(--at-fg\) max\(l, min\(calc\(l \+ 0\.13\), 0\.95\)\) a b\);/);
   const x = `${page} .cl-dialog-head > .cl-icon-btn`;
   assert.deepEqual(['width', 'height', 'border-radius'].map((p) => value(extras, x, p)), ['28px', '28px', '6px'], '× 28px square, corners of 6px');
   assert.equal(value(extras, `${x}:last-child`, 'margin'), '-2px 0 -2px -3px');

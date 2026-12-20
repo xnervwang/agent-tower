@@ -20,7 +20,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const RailPeek = require('../../media/rail-peek.js');
 const { SCRIPTS } = require('../../src/ui/page-files');
-const CHAT_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const CHAT_JS = chatText.script();
 
 function classes() {
   const set = new Set();

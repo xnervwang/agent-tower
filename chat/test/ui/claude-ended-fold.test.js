@@ -19,13 +19,14 @@ const P = require('../../media/chat.js');
 const { fakeEl } = require('./codex-fake-page');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const SHEET = rulesOf(read('claude-ended-fold.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 const PG = 'body[data-look="panel"]';
 const FOLD = `${PG} .tool-head > .tool-state.ended-fold`;

@@ -22,9 +22,10 @@ const { documentBlockOf, EDITOR_CONTEXT } = require('../../../src/engines/claude
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { SCHEME } = require('../../src/host/open-content');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const CONTRACT = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'contract.js'), 'utf8');
 const ENTRIES = fs.readFileSync(path.join(ROOT, 'src', 'host', 'editor-entries.js'), 'utf8');

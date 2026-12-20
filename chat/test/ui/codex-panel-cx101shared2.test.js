@@ -17,10 +17,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
-const JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CSS = chatText.style();
+const JS = chatText.script();
 const Sides = require('../../media/claude-row-sides.js');
 
 /* The declarations of the rule with selector `sel` in chat.css, or null. */

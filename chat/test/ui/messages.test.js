@@ -19,6 +19,7 @@ const line = require('../../../src/message-line');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation, streamText } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CC = '3f2b6c1e-0000-4000-8000-0000000000cc';
@@ -121,7 +122,7 @@ test("the label in English and Chinese", () => {
 });
 
 test("the page's style: a grey fill and a 3 pixel bar, each title colour from the theme, and a supervisor's purple", () => {
-  const css = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const css = chatText.style();
   assert.match(css, /\.msg\.user\.peer, \.chip\.chip-peer, #pinned\.peer \{\n {2}--peer-bg: rgba\(128, 128, 128, \.12\);/);
   assert.match(css, /body\.vscode-light \.msg\.user\.peer, [^{]*\{\n {2}--peer-bg: rgba\(0, 0, 0, \.05\);/);
   assert.match(css, /body\.vscode-high-contrast \.msg\.user\.peer, [^{]*\{\n {2}--peer-bg: transparent;/);
@@ -264,8 +265,8 @@ test("the conversation's latest-reply file leaves a message from another Claude 
 });
 
 test("another conversation's message shows all its words, as one member's message in a group chat, a long one folded as yours are", () => {
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.match(PAGE, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/, 'its words as the user\'s are drawn');
   assert.doesNotMatch(PAGE, /peer-toggle|peerOpen|peer-shut/, 'with no fold to its first line');
   assert.doesNotMatch(CSS, /peer-toggle|peer-shut/);
@@ -276,7 +277,7 @@ test("another conversation's message shows all its words, as one member's messag
 });
 
 test('Show more on a folded message is visible without hovering', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   const rule = CSS.slice(CSS.indexOf('\n.msg.user .fold-more {'), CSS.indexOf('}', CSS.indexOf('\n.msg.user .fold-more {')));
   assert.ok(rule.includes('position: absolute;'));
   assert.doesNotMatch(rule, /opacity/);

@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -39,7 +40,7 @@ const valueIn = (rules, selector, prop) => {
 const codexOnly = (sel) => sel.split(',').every((s) => /\[data-look="codex"\]/.test(s.replace(/:not\([^)]*\)/g, '')));
 
 /* chat.css and a Codex page's green after it, as a page loads them. */
-const CHAT = rulesOf(read('chat.css') + read('codex-accent.css'));
+const CHAT = rulesOf(chatText.style() + read('codex-accent.css'));
 const TOKENS = ['--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent', '--cx-accent-hover'];
 
 test('a Codex page has the icon green as its accent: the green in a dark theme, the deep green in a light one, the theme’s own in a high contrast one', () => {

@@ -18,10 +18,11 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {

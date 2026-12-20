@@ -14,9 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 
@@ -88,7 +89,7 @@ test('the question card\'s headers are at 0.9 of the chat\'s text where their ro
   assert.ok(at >= 0);
   const body = LOOK.slice(at, LOOK.indexOf('}\n}', at));
   assert.match(body, /body\[data-look="panel"\] \.question\.cc-ask\.cc-tabs \.q-card-head \.q-tab \{\n    font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /\.question\.cc-ask\.cc-tabs \.q-card-head \{\n  container-type: inline-size;/, 'the row of the headers is the container the query measures');
 });
 

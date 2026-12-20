@@ -17,12 +17,13 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const STATES = rulesOf(read('claude-card-states.css'));
 const LOOK = rulesOf(read('claude-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 const files = STYLES.map((s) => s[s.length - 1]);
 
 const CARD = 'body[data-look="panel"] .permission:not(.settled)';

@@ -20,6 +20,7 @@ const PL = require('../../media/claude-pointer-leads.js');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -131,7 +132,7 @@ test('nothing of the sheet for a Codex page, and no line or ring outside a high 
 });
 
 test('chat.js lights its / and @ lists and its model list by the pointer on every page but a Codex one', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   const at2 = js.indexOf('window.ClaudePointerLeads.leadLists(document');
   assert.ok(at2 > 0);
   const wiring = js.slice(js.lastIndexOf('if (', at2), js.indexOf(']);', at2));
@@ -216,7 +217,7 @@ test('the mark goes to the other list, off the lists, and away with a key or the
 });
 
 test('the mode menu opened with the pointer leaves the focus on the mode button without the keyboard focus ring; opened with a key, the focus stays put', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   const open = js.slice(js.indexOf('  function openModeMenu(byPointer) {'), js.indexOf('  function modeButtonKey(e) {'));
   assert.match(open, /at\.focus\(\{ preventScroll: true, \.\.\.\(byPointer \? \{ focusVisible: false \} : \{\}\) \}\)/);
   assert.match(js, /e\.preventDefault\(\);\n      if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'the press on the mode button');

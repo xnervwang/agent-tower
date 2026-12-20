@@ -18,9 +18,10 @@ const DN = require('../../media/claude-diff-name.js');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element as the page makes one, its style taking custom properties. */
 function el(tag, cls, text) {

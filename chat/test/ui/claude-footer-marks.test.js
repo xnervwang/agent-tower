@@ -16,12 +16,13 @@ const path = require('path');
 const { colour, rgb } = require('./palette');
 const css = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-footer-marks.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
 /* The page's own colours, which the marks are drawn in. */
-const PAGE_RULES = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
+const PAGE_RULES = css.rulesOf(chatText.style());
 const P = 'body[data-look="panel"]';
 const decoded = (v) => decodeURIComponent(String(v || '').replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
 

@@ -14,6 +14,7 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const FF = require('../../media/focus-folds.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const read = (id, path, at) => ({ id, kind: 'tool', turn: 't1', name: 'Read', state: 'done', file: { path }, at, doneAt: at + 1000, callFigures: `ctx ${at / 1000}% · stand-in-1` });
 const bash = (id, at, extra = {}) => ({ id, kind: 'tool', turn: 't1', name: 'Bash', state: 'done', at, doneAt: at + 2000, callFigures: `ctx ${at / 1000}% · stand-in-1`, ...extra });
@@ -246,7 +247,7 @@ test('without the hooks rows() draws as before: no time line in the row', () => 
 const fs = require('fs');
 const path = require('path');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(MEDIA, 'focus-folds.css'), 'utf8');
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const FILES = require('../../src/ui/page-files.js');

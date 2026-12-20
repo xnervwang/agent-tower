@@ -17,9 +17,10 @@ const { keepClosedDraft } = require('../../src/host/kept-drafts');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the page saves its draft with its conversation and takes back only a draft saved for it', () => {
   const save = PAGE.slice(PAGE.indexOf('function saveDraft()'), PAGE.indexOf('function saveDraftSoon()'));

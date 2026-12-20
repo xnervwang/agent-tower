@@ -21,9 +21,10 @@ const { historyFor } = require('../../src/host/history');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { history: longHistory } = require('../../../test/vscode/chat/lib/big-history-events');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const OPENCODE = fs.readFileSync(path.join(ROOT, 'src', 'opencode', 'index.js'), 'utf8');
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));

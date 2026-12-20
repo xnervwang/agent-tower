@@ -17,10 +17,11 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 const PALETTE = rulesOf(read('palette.css'));
 const LOOK = rulesOf(read('claude-look.css'));
 const SLIDER = rulesOf(read('effort-slider.css'));

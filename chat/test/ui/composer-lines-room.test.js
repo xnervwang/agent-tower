@@ -14,8 +14,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const HEAD = '@container composer (max-width: 400px) or style(--fit-lines: 1) {';
 /* The narrow box's blocks of rules, in the file's order. */
 const blocks = (() => {

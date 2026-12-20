@@ -19,9 +19,10 @@ const path = require('path');
 
 const N = require('../../media/claude-model-name.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const DEFAULT = { id: 'claude/default', name: 'Default (recommended)', description: 'Opus 5.5 · Most capable for complex work', resolvedModel: 'claude-opus-5-5' };
 const SONNET = { id: 'claude/sonnet', name: 'Sonnet', description: 'Sonnet 5.5 · Best for everyday tasks', resolvedModel: 'claude-sonnet-5-5' };

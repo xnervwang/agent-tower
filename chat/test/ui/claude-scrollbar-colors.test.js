@@ -18,11 +18,12 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-scrollbar-colors.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const TEXT = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const PAGE = 'body[data-look="panel"]';

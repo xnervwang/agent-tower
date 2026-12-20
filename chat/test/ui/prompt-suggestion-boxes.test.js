@@ -18,11 +18,12 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const SUGGESTION = 'Name one animal, one word only.';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));

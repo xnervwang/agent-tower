@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const failed = (engine, error) => {
   let s = vm.initialState();

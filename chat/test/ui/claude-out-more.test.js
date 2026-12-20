@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
 const BOX = 'body[data-look="panel"] .tool-out.out-lined';
 

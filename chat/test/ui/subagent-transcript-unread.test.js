@@ -11,10 +11,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const DETAIL = PAGE.slice(PAGE.indexOf('  function subDetail(e) {'), PAGE.indexOf('  function subFold('));
 
 test("an ended subagent whose call is in the log with no steps says its transcript isn't available, in the Claude Code panel's words", () => {

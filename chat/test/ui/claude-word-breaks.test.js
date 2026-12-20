@@ -13,9 +13,10 @@ const fs = require('fs');
 const path = require('path');
 const WB = require('../../media/claude-word-breaks.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('a word longer than 24 characters breaks after _ - / ? & =, before a dot and between a small and a capital letter', () => {
   assert.deepEqual(WB.partsOf('quarterly_revenue_by_region_total'), ['quarterly_', 'revenue_', 'by_', 'region_', 'total']);

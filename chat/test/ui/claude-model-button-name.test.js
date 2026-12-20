@@ -19,8 +19,9 @@ const C = require('../../media/composer');
 const P = require('../../media/chat.js');
 const N = require('../../media/claude-model-name.js');
 const SP = require('../../media/claude-start-pills.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const lineOf = (re) => (re.exec(PAGE) || [''])[0];
 const LISTED = lineOf(/\n {2}const listedName = [^\n]+\n/);
 const SERVED = lineOf(/\n {2}const servedNow = [^\n]+\n/);

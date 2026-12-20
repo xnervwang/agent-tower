@@ -15,9 +15,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vmod = require('vm');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The statement of chat.js that starts with `head`, up to its end at `tail`. */
 function statement(head, tail = ';\n') {

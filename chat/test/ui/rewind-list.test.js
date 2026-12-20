@@ -16,9 +16,10 @@ const path = require('path');
 const R = require('../../media/rewind-list.js');
 const C = require('../../media/composer.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The page loads as a script, which a second declaration of a name of its would stop. */
 require('../../media/chat.js');
 

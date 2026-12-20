@@ -17,11 +17,12 @@ const LM = require('../../media/line-msg.js');
 const X = require('../../media/claude-extras.js');
 const VM = require('../../src/ui/view-model.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 const WOKE = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text: 'Post the count of passing tests.' };
 

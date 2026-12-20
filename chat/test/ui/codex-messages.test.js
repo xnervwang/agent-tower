@@ -24,9 +24,10 @@ const vm = require('../../src/ui/view-model');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 async function until(ok) { for (let i = 0; i < 100 && !ok(); i++) await settle(20); }
@@ -757,13 +758,13 @@ test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message,
   assert.match(PAGE, /entry\.forkBtn\.title = 'Fork from here\\nCopy the conversation before this message into a new one, in a new tab';\n\s*entry\.forkBtn\.setAttribute\('aria-label', 'Fork from here'\);/);
   assert.match(PAGE, /entry\.rewindBtn\.hidden = !\(caps\.rewind && idle\); entry\.rewindBtn\.title = `Rewind to here\\n\$\{rewindTitle\(\)\}`;/, 'kept as the caps change');
   /* The page puts no rule of its own over them in chat.css: the other pages keep theirs (claude-own-message.css). */
-  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   assert.ok(!CSS.includes('body[data-look="codex"] .msg.user > .user-actions'));
 });
 
 test('a nested list that ends an item of a reply\'s list has no bottom margin', () => {
   assert.match(cssRule('body[data-look="codex"] .md li > :is(ul, ol):last-child'), /margin-bottom: 0;/);
   /* chat.css's 8px bottom margin still applies to the outer list and to a nested list that is not last in its item. */
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /\n\.md ul, \.md ol \{\n  margin: 0 0 8px;/);
 });

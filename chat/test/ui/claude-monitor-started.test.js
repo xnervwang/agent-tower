@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const MST = require('../../media/claude-monitor-started.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-monitor-started.css'), 'utf8');
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const BEGAN = Object.freeze({ taskId: 'q4wz81kd', note: '5m timeout' });

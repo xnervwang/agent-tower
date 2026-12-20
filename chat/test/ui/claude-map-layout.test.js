@@ -21,9 +21,10 @@ const path = require('path');
 const vm = require('node:vm');
 
 const KIT = require('../../media/kit.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'agent-map-detail.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 
@@ -247,7 +248,7 @@ test("on an OpenCode page, the background tasks under Work left running line up 
      8px out to the left, no room of its own); a section keeps 8px of room at its right (chat.css), which the rows' -8px
      at both sides take back. In a high contrast theme the tree is in line with the words and the background tasks end
      8px short of its right, as a Claude Code page's do. */
-  const CHAT = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const CHAT = chatText.style();
   const section = /\n\.map-section \{[^}]*?padding: ([^;]+);/.exec(CHAT);
   assert.ok(section, 'chat.css gives a section its room');
   const [, right, , left] = section[1].split(/\s+/).map((v) => parseFloat(v));

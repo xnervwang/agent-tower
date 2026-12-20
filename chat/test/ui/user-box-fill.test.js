@@ -13,8 +13,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 /* The rule headed `head` at or after `from`: the light and high contrast heads also start the rules before them. */
 const block = (head, from = 0) => {
   const at = CSS.indexOf(`${head} {\n`, from);

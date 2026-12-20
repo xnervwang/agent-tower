@@ -20,7 +20,8 @@ const MODULE = path.join(ROOT, 'media', 'claude-grant-shown.js');
 const G = require(MODULE);
 const E = require(path.join(ROOT, 'media', 'claude-command-edit.js'));
 const P = require(path.join(ROOT, 'media', 'chat.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 
 const RLO = '\u202E';
 const LRI = '\u2066';

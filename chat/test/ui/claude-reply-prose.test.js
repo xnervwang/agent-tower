@@ -16,11 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const { topLevel } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-reply-prose.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* The sheet's rules, { at, selector, decl } for each selector of each rule, `at` the @media block it is in. */
 function rulesOf(css) {
@@ -163,7 +164,7 @@ test('a row of markdown lets a long list\'s numbers and wrapped code\'s fill sho
     assert.ok(PAGE.includes(made), made);
   }
   assert.match(read('claude-agent-steps.js'), /make\('div', 'md'\)/, 'a subagent\'s words are markdown under its Agent row');
-  const MAIN = read('chat.css');
+  const MAIN = chatText.style();
   const side = Number(/\n\s*--page-side: (\d+)px;/.exec(MAIN)[1]);
   /* A thousandth item's "1000. " is about 2.8em at 13px; the list's 1.8em leaves about 1em of it outside the row. */
   assert.ok(side >= EM, `the log's ${side}px at the row's side holds a four-digit number's overhang`);

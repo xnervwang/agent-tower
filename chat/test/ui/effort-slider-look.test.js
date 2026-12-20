@@ -18,11 +18,12 @@ const path = require('path');
 const ES = require('../../media/effort-slider.js');
 const pageFiles = require('../../src/ui/page-files');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'effort-slider.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* ---------- the sheet's rules ---------- */
 
@@ -290,7 +291,7 @@ test('a slider is known by the effort it was drawn for, so that the model list k
     ES.drawnFor(box, { ...effort('high'), values: LEVELS.slice(0, 3) }), ES.drawnFor(box, null), ES.drawnFor(null, effort('high')), ES.drawnFor(part('div'), effort('high'))],
   [false, false, false, false, false, false], 'another level, what fixes it, other levels, none; no slider, or a box never made one');
   /* The model list's renderEffort: with the slider drawn for the effort it shows, it stops before drawing anything. */
-  const PAGE_SRC = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE_SRC = chatText.script();
   const a = PAGE_SRC.indexOf('  function renderEffort() {');
   const keep = PAGE_SRC.indexOf("if (ES && ES.drawnFor(effortBox.querySelector('[role=\"slider\"]'), e)) return;", a);
   const label = PAGE_SRC.indexOf("const label = el('button', 'model-effort-label');", a);

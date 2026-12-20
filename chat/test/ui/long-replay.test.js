@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const nodeVm = require('vm');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The source of the page's function that starts with `head`, up to its closing brace at the same indent. */
 function fnSource(head) {

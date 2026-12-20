@@ -13,9 +13,10 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../media/context-ring.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
 
 /* A Codex conversation's head after one call: 21,994 tokens of an 828,400 window, compacting at 784,800. */
@@ -97,7 +98,7 @@ test('the hover of a conversation that compacts from its ring says what a click 
 });
 
 test('a conversation that compacts on its own request does it from the Context usage dialog, never while a turn runs, and the ring then is dimmed', () => {
-  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   assert.match(PAGE, /denyMessage: m\.denyMessage === true, compact: m\.compact === true[,}]/, 'caps.compact from the host');
   assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/, 'the dialog offers Compact by the caps too');
   assert.match(PAGE, /if \(caps\.compact\) api\.postMessage\(\{ type: 'compact' \}\);\n\s*else api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/,

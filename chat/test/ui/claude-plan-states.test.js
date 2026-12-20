@@ -15,12 +15,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const css = read('media', 'claude-plan-states.css');
-const chat = read('media', 'chat.js');
+const chat = chatText.script();
 const S = require(path.join(REPO, 'src', 'engines', 'claude', 'session-changes.js'));
 
 /* The declarations of the rule whose selector list is `sel`, as one string. */

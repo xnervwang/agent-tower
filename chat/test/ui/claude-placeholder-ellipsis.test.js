@@ -14,11 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const BASE = chatText.style();
+const PAGE = chatText.script();
 
 const DENY = 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown';
 const OTHER = 'body[data-look="panel"] .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown';

@@ -24,6 +24,7 @@ const F = require('../../media/claude-diff-fold.js');
 const B = require('../../media/claude-box-cap.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body[data-look="panel"]';
@@ -433,7 +434,7 @@ test('every open card has the room a card with a command has; a request\'s other
 });
 
 test('the page folds a row\'s change on a Claude Code or OpenCode page and holds the card\'s change after its command', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;/);
   assert.match(src, /const split = SIDES [^\n]*\n\s*if \(typeof DF !== 'undefined' && DF\) DF\.hold\(entry\.diffBox, \(\) => !!change && CD\.rowNotApplied\(entry\.item\)\);\n\s*const painter = rowPainter\(change\);/, 'a row\'s box is held before it is drawn');
   assert.match(src, /entry\.diffBox\.classList\.toggle\('not-applied', [^\n]*\n(?:[^\n]*\n){0,3}?\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/, 'drawn again once it is not applied');

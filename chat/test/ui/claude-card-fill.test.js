@@ -19,11 +19,12 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const { topLevel } = require('./css-rules');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-card-fill.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const LINES = path.join(ROOT, 'media', 'command-lines.js');
 
 /* The sheet's rules in order, { at, selector, decl } for each selector of each rule: `at` the conditions of the @media

@@ -18,9 +18,10 @@ const path = require('path');
 
 const N = require('../../media/claude-model-name.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Rows as Claude Code 2.1.347 lists them on Bedrock, by their shape in its answer to initialize. */
 const row = (value, name, resolvedModel = value) => ({ id: `claude/${value}`, name, resolvedModel });

@@ -22,11 +22,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-exit-look.css');
-const CHAT_CSS = read('chat.css');
+const CHAT_CSS = chatText.style();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {

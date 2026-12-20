@@ -26,6 +26,7 @@ const IMAGES = path.join(ROOT, 'images');
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const { logoFiles } = require('../../src/host/logo');
 const { createEngineSource, AGENTS } = require('../../src/host/engine-source');
+const chatText = require('../ui/page-text');
 
 /* Codex's packed logo is black; a dark theme has it in white, as Codex's own dark logo is. */
 const CODEX = read(IMAGES, 'logos', 'codex.svg');
@@ -180,7 +181,7 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
   assert.equal(markOf(wordmarkOf(pageHtml('nobody'))), want.opencode, "an unknown agent gets OpenCode's, as its name");
   const PANEL = read(ROOT, 'src', 'ui', 'chat-panel.js');
   assert.doesNotMatch(PANEL, /M8 3\.5 C5\.8 3\.5|rect x="2" y="3\.5"/, 'no drawing of Agent Tower\'s own for Claude Code or Codex');
-  const CSS = read(ROOT, 'media', 'chat.css');
+  const CSS = chatText.style();
   assert.match(CSS, /\nbody\.vscode-dark \.mark-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.mark-light,\nbody:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.mark-dark, body\.vscode-high-contrast-light \.mark-dark \{\n {2}display: none;\n\}/,
     'a logo with a file for each theme shows the one of the theme');
 });

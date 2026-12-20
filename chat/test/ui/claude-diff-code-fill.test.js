@@ -18,10 +18,11 @@ const fs = require('fs');
 const path = require('path');
 const WF = require('../../media/claude-whole-file.js');
 const { fakeEl, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const CSS = read('claude-card-diff.css');
 const COLORS_CSS = read('claude-diff-colors.css');
 

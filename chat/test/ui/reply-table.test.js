@@ -11,10 +11,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('on every agent\'s page each table of a reply goes in a scrolling box named Table, as the Claude Code panel\'s, with no Copy table', () => {
   assert.match(PAGE, /\n    wrapTables\(target\);\n/, 'Codex\'s page, Claude Code\'s and OpenCode\'s (claude-panel-cc4.test.js)');

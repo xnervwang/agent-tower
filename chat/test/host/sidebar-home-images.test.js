@@ -17,6 +17,7 @@ const path = require('path');
 const sidebarMod = require('../../src/host/chat-sidebar');
 const cmds = require('../../src/host/codex-cmds');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('../ui/page-text');
 
 const settle = () => new Promise((r) => setTimeout(r, 30));
 class Emitter {
@@ -184,7 +185,7 @@ test('the conversation the home page starts is sent its pictures with the first 
 
 test('the page of a conversation that takes no images says so of the pictures handed back, as of any it cannot take', () => {
   const read = (...p) => fs.readFileSync(path.join(CHAT, ...p), 'utf8');
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /\} else if \(m\.type === 'attachPicked'\) \{\n {6}addPicked\(m\);/);
   assert.match(page, /for \(const img of Array\.isArray\(m\.images\) \? m\.images : \[\]\) addPickedImage\(img, refused\.more\);/);
   assert.match(page, /if \(!caps\.images\) \{ say\('This agent does not accept images\.'\); return; \}/);

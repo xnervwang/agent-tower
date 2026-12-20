@@ -19,10 +19,11 @@ const fs = require('fs');
 const path = require('path');
 const PL = require('../../media/claude-plan-link.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const LINE = read('claude-time-line.css');
 const LINK = read('claude-plan-link.css');
 

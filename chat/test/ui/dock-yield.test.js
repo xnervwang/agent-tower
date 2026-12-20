@@ -20,6 +20,7 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const DY = require('../../media/dock-yield.js');
 const RailOver = require('../../media/rail-over.js');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 const CSS = read('media', 'dock-yield.css');
 
 /* ---- stand-ins of the page's parts ---- */
@@ -232,7 +233,7 @@ test('in a narrow page only the first of those cards shows; the rest wait for it
   for (const list of [m[1], m[2]]) assert.deepEqual(list.split(/,\s*/).map((c) => c.replace(/^\./, '')), [...DY.YIELDS], 'the same cards');
   assert.match(read('media', 'token-ask.css'), /@container tk-ask \(max-width: 433\.98px\)/, 'the token card lays its buttons under its words under 434px');
   assert.match(read('media', 'codex-composer.css'), /@container cx-trust-ask \(max-width: 433\.98px\)/, 'and so does the trust card');
-  assert.match(read('media', 'chat.css'), /--page-side: 16px;/, 'the page\'s sides, 16px each, round the dock');
+  assert.match(chatText.style(), /--page-side: 16px;/, 'the page\'s sides, 16px each, round the dock');
 });
 
 test('every chat page loads it and makes it, after the parts whose cards and requests it reads', () => {
@@ -242,6 +243,6 @@ test('every chat page loads it and makes it, after the parts whose cards and req
     'its style sheet comes after those that draw the cards');
   assert.ok(scripts.indexOf('dock-yield.js') > scripts.indexOf('rail-over.js') && scripts.indexOf('dock-yield.js') < scripts.indexOf('chat.js'),
     'its script after rail-over.js, whose requests it counts, and before chat.js');
-  const chatJs = read('media', 'chat.js');
+  const chatJs = chatText.script();
   assert.match(chatJs, /\n {2}const DY = window\.DockYield \|\| null;\n {2}if \(DY\) DY\.create\(\{ doc: document, dock, log: \$\('log'\), changed: /, 'chat.js makes it on every page, whatever the agent');
 });

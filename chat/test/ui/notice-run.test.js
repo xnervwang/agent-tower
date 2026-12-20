@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const SHEET = chatText.style();
 const CODEX = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
 
 const notice = (n) => 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'

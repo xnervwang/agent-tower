@@ -17,9 +17,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* Each rule of a sheet: its selectors, one string each, and its declarations as a map; the rules inside an @media or
    an @container are listed with the others, `media` naming the condition. */

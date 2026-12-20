@@ -15,9 +15,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const RULES = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const RULES = rulesOf(chatText.style());
 const OWN = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8'));
 
 const PAGE = 'body[data-look="panel"]';

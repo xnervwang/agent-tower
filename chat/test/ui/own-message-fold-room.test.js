@@ -16,13 +16,14 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const OWN_CSS = fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8');
 const OWN = rulesOf(OWN_CSS);
-const CHAT_CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const CHAT = rulesOf(CHAT_CSS);
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const P = 'body[data-agent] .msg.user';
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };

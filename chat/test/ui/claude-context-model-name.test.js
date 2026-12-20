@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const U = require('../../media/context-usage.js');
+const chatText = require('./page-text');
 
 const ARN = 'arn:aws:bedrock:us-west-2:000000000000:application-inference-profile/a1b2c3d4e5f6';
 const head = (model, account) => ({ model, contextUsed: 19900, contextWindow: 400000,
@@ -48,7 +49,7 @@ test('without an account the head names the model as before', () => {
 });
 
 test('the page gives the dialog its model list', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+  const src = chatText.script();
   const at = src.indexOf("const usage = LOOK === 'panel' && CU ? CU.create({");
   assert.ok(at > 0, 'the page makes the dialog');
   assert.match(src.slice(at, src.indexOf('}) : null;', at)), /near: \(p\) => inFolder\(p\), models: \(\) => models\.list,/);
