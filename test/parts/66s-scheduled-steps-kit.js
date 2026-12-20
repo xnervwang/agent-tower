@@ -11,7 +11,8 @@
  * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
  *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
  *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's notes src/page/
- *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out;
+ *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out; and
+ *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
  *   and agentTower.chat.scheduledTasks on unless the step says otherwise;
  * - what storeOf().put() writes is what the conversation host's store (src/schedules/store.js) reads, with the host's
@@ -98,6 +99,16 @@ module.exports = async ({ eq, tmp, root }) => {
     }
     eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the folded line and the session list\'s notes is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
+
+    /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the
+       form draws in sight. */
+    const newStep = fs.readFileSync(path.join(LIB, 'scheduled-new.js'), 'utf8');
+    const pic = newStep.indexOf("shot('scheduled-new-00-form'");
+    const listed = /\[((?:'[\w-]+'(?:, )?)+)\]\.filter\(\(id\) => !inView\(id\)\)/.exec(newStep);
+    const ids = listed ? listed[1].split(', ').map((s) => s.slice(1, -1)) : [];
+    eq([ids, ids.every((id) => html.includes(`id="${id}"`)), pic > 0 && newStep.lastIndexOf('k.fill(', pic) < newStep.indexOf('scrollIntoView') && newStep.indexOf('scrollIntoView') < pic],
+      [['name', 'target', 'folder', 'engine'], true, true],
+      'scheduled-new brings the form back to its heading after filling it and before its picture, with the name, the conversation, the folder and the agent in sight, all of which the form draws');
   }
 
   /* ── windowFor ── */

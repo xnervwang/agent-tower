@@ -63,6 +63,14 @@ async function run(t) {
       && /\(this window\)/.test(fields.folders[0] || ''), `${NAME}: choosing it shows the folder, this window's first and chosen, the agent, and blank model, effort and mode`, fields);
     const rough = await k.look(f, FORM_LOOK);
     check(rough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, rough);
+    /* Filling the form leaves it scrolled down to its last box: back to its heading, so that the picture has the name,
+       the conversation and the new conversation's fields it is of. */
+    const atTop = await f.evaluate(() => {
+      document.querySelector('form#form > h1').scrollIntoView({ block: 'start' });
+      const inView = (id) => { const e = document.getElementById(id); if (!e) return false; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
+      return ['name', 'target', 'folder', 'engine'].filter((id) => !inView(id));
+    }).catch((e) => [`the form could not be read: ${e.message}`]);
+    check(atTop.length === 0, `${NAME}: the form is back at its top, with the name, the conversation, the folder and the agent in sight`, atTop);
     await shot('scheduled-new-00-form', { on: w.page, features: ['scheduled-tasks', 'scheduled-new-conversations'], part: EDITOR,
       expect: 'The New Scheduled Task tab: Name "Fresh triage"; Conversation set to "Start a new conversation"; under it Folder (this window\'s folder, marked "this window"), '
         + 'Agent "OpenCode", and empty Model, Effort and Mode boxes saying "The agent\'s default"; then Prompt, When and the rest. Nothing cut off or overlapping.' });
