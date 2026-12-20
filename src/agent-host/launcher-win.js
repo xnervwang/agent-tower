@@ -293,8 +293,11 @@ if (-not $node) { Tell 'no-node' ('no Node under ' + $run + '\runtime or ' + $ba
 
 if ($electron) { $env:ELECTRON_RUN_AS_NODE = '1' } else { Remove-Item -Path Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue }
 $launch = Join-Path (Split-Path -Parent $copy) 'launch.js'
-$said = & $node $launch --start $copy $base 2>&1
-$got = ([string]($said | Select-Object -Last 1)).Trim()
+# Piped, so that Windows PowerShell waits for it and takes its output when the Node is VS Code's own program, which is
+# a GUI program: assigned straight from a GUI program, the output is not taken and the call does not wait.
+$said = @(& $node $launch --start $copy $base 2>&1 | ForEach-Object { [string]$_ })
+$got = ''
+if ($said.Count) { $got = ([string]$said[$said.Count - 1]).Trim() }
 if ($got -match '^[1-9][0-9]*$') { Say 'started' ('pid=' + $got + ' via=' + $Via + ' main=' + $copy + ' node=' + $node) } else { Tell 'start-failed' ($node + ' ' + $copy + ' did not start: ' + $got) }
 exit 0
 `;
