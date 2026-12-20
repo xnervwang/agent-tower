@@ -56,9 +56,9 @@
  * last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens it
  * again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
  * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
- * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
- * stop() stops every running turn and the background commands each conversation left, waits a few seconds for them to
- * end, and then closes everything at once.
+ * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits,
+ * unless one of its modules holds it (holdsHost(), below); stop() stops every running turn and the background commands
+ * each conversation left, waits a few seconds for them to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -158,8 +158,14 @@
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
  *
  * deps.modules are the parts that run in the host beside the engines (the supervisors and the messages between
- * conversations, modules.js); each is called with moduleApi() and may return { dispose }. What moduleApi() gives
- * beyond the calls below is in module-api.js.
+ * conversations, modules.js); each is called with moduleApi() and may return { dispose, holdsHost }. What moduleApi()
+ * gives beyond the calls below is in module-api.js.
+ *
+ * holdsHost() says whether the module has work that must run with no window, as a scheduled task that runs while VS
+ * Code is closed: while any module's says true, the host does not count as idle and does not exit. A module whose
+ * answer may have changed calls api.holdChanged(), and the host also asks again every holdCheckMs while only a hold
+ * keeps it up, so that a hold that ends without a word still lets the host go. A holdsHost() that throws counts as
+ * false, and its error is logged once until it changes.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -293,7 +299,8 @@ function pendingItems(ev) {
  *                          backend's restart()
  *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
  *                          stopped at the start, and whose count keeps the host up
- *   modules                optional: [(api) => ({ dispose }?)]
+ *   modules                optional: [(api) => ({ dispose, holdsHost }?)]
+ *   holdCheckMs            how often a host that only a module's hold keeps up asks the modules again (CHECK_MS)
  *   runsUnasked(engine)    optional: whether that engine's conversations run tools without asking, or null
  *   actionMs               optional: how long a window has to answer a windowAction
  *   version, log, now
@@ -315,6 +322,7 @@ function createHost(deps) {
   const d = deps.d;
   const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
   const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
+  const holdCheckMs = deps.holdCheckMs > 0 ? deps.holdCheckMs : CHECK_MS;
   const uninstallCheckMs = deps.uninstallCheckMs > 0 ? deps.uninstallCheckMs : 30000;
   /* The installed copies of the extension the windows ran from (uninstalled.js), and whether a window ran from
      anything else, which leaves the host to its idle exit alone. */
@@ -363,6 +371,11 @@ function createHost(deps) {
   const unfinished = createEndedWork();
   let backendSub = null;
   const moduleSubs = [];
+  /* The error each module's holdsHost() threw last, logged once until it changes (moduleHolds()). */
+  const holdErrors = new WeakMap();
+  /* Asks the modules again while only a hold keeps the host up (reviewHost()); whether that was logged. */
+  let holdTimer = null;
+  let holdSaid = false;
   /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
      on (adoptLeft). */
   let leftStopped = Promise.resolve();
@@ -2006,12 +2019,40 @@ function createHost(deps) {
     return false;
   }
 
+  /* Whether a module holds the host (holdsHost()): one that throws counts as not holding it. */
+  function moduleHolds() {
+    let held = false;
+    for (const sub of moduleSubs) {
+      if (typeof sub.holdsHost !== 'function') continue;
+      try {
+        if (sub.holdsHost() === true) held = true;
+        holdErrors.delete(sub);
+      } catch (e) {
+        const said = String((e && e.message) || e);
+        if (holdErrors.get(sub) !== said) { holdErrors.set(sub, said); log(`a host module's holdsHost() failed, counted as not holding the host: ${(e && e.stack) || e}`); }
+      }
+    }
+    return held;
+  }
   /* Whether nothing keeps the host running: no runner, no window, and no conversation with something going (busy()),
      such as one whose program starts again after it exited. */
-  const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
+  const nothingRuns = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
+  const hostIdle = () => nothingRuns() && !moduleHolds();
   function reviewHost() {
     if (reviewUninstalled()) return;
-    const idle = hostIdle() && !closing;
+    const quiet = nothingRuns() && !closing;
+    const idle = quiet && !moduleHolds();
+    /* Only a module's hold keeps the host: it is asked again from time to time. */
+    if (quiet && !idle) {
+      if (!holdSaid) { holdSaid = true; log('a host module holds the host: it stays up with no runner and no window'); }
+      if (!holdTimer && server) {
+        holdTimer = setTimeout(() => { holdTimer = null; reviewHost(); }, holdCheckMs);
+        if (typeof holdTimer.unref === 'function') holdTimer.unref();
+      }
+    } else {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (idle && holdSaid) { holdSaid = false; log('no host module holds the host any more'); }
+    }
     if (idle && !hostTimer && server) {
       hostTimer = setTimeout(() => {
         hostTimer = null;
@@ -2039,6 +2080,9 @@ function createHost(deps) {
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
+      /* The module's holdsHost() may answer otherwise now: the host asks the modules again. Not from within the call:
+         a module may say so while the host is starting it. */
+      holdChanged: () => { setImmediate(() => { if (!closing) reviewHost(); }); },
     });
   }
 
@@ -2135,7 +2179,9 @@ function createHost(deps) {
     /* A program that ends after the last window has gone, as an engine stops one nothing uses, leaves the host with no
        runner and no window: that starts its wait to exit as a window leaving does. */
     if (runners && typeof runners.onGone === 'function' && !runnersOff) runnersOff = runners.onGone(() => reviewHost());
-    for (const m of deps.modules || []) { try { const s = m(moduleApi()); if (s && typeof s.dispose === 'function') moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); } }
+    for (const m of deps.modules || []) {
+      try { const s = m(moduleApi()); if (s && (typeof s.dispose === 'function' || typeof s.holdsHost === 'function')) moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); }
+    }
     reviewHost();
     return { listening: true };
   }
@@ -2256,12 +2302,13 @@ function createHost(deps) {
       close({ handoff: true });
       return;
     }
-    for (const sub of moduleSubs.splice(0)) { try { sub.dispose(); } catch (_) { /* gone */ } }
+    for (const sub of moduleSubs.splice(0)) { try { if (typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } }
     listings.stop(new HostError('stopping', 'the conversation host is handing over to a newer build'));
     ownsEntry = false;
     if (server) { const s = server; server = null; try { s.close(); } catch (_) { /* closed */ } }
     if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
     if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     releaseLock();
     broadcast('stopping', { byUser: false, handoff: true });
     const until = now() + HANDOVER_WAIT_MS;
@@ -2342,6 +2389,7 @@ function createHost(deps) {
     const carry = handingOver && !restart ? carryNow() : [];
     closing = (async () => {
       if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       if (runnersOff) { runnersOff(); runnersOff = null; }
       /* Handing over, the requests being answered get their answers first (new ones are refused as stopping, and their
          windows send them to the next host); for at most HANDOVER_WAIT_MS. */
@@ -2349,7 +2397,7 @@ function createHost(deps) {
       /* The listings still waiting are refused as stopping: their windows ask the next host. */
       listings.stop(new HostError('stopping', 'the conversation host is stopping'));
       broadcast('stopping', { byUser, handoff: handingOver });
-      for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
+      for (const s of moduleSubs.splice(0)) { try { if (typeof s.dispose === 'function') s.dispose(); } catch (_) { /* gone */ } }
       /* Handing over, an engine that can suspend() leaves its programs running for the next host, unless the host of the
          build it hands over to does not take them on (handsOn()). */
       const suspended = new Set();
