@@ -46,6 +46,8 @@ const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourc
 const viewMark = (sourceId) => `agent-tower-view:${sourceIds.canonical(String(sourceId))}`;
 const IMPORT_AT = 1;
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
+const { fileName: windowEntryName, checkable: checkableEntry } = require('../chat/src/shared/window-entries');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const processLines = require('./process-lines');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
@@ -253,7 +255,8 @@ function resultsOf(answer, ids, why) {
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
  * else null; `open` brings another window's conversation forward (src/window-open.js).
  */
-function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
+function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
+  domain = ownDomain() } = {}) {
   const { vscode, registry, say = () => {} } = host;
   const shared = host.shared || ((name) => path.join(sharedHome(), name));
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
@@ -737,14 +740,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   watchStore();
 
   /* ── which projects the open windows list, for archive() ── */
-  /* Each window writes its list's project and the keys of the rows it shows to
-     shared('session-list')/windows/<pid>.json, when they change and every SHOWN_EVERY_MS. An entry older than
-     SHOWN_STALE_MS, or whose process is gone, counts as closed. One not written for SHOWN_DROP_MS was left by a window
-     that did not close cleanly, and a window that may write removes it when it reads the folder; one that cannot be
-     read is judged by its modification time. Removal goes by time alone, since the shared folder can be on a home
-     folder that other machines use too. */
+  /* Each window writes its list's project and the keys of the rows it shows to shared('session-list')/windows/, when
+     they change and every SHOWN_EVERY_MS. An entry older than SHOWN_STALE_MS, or whose process is gone, counts as
+     closed. One not written for SHOWN_DROP_MS was left by a window that did not close cleanly, and a window that may
+     write removes it when it reads the folder; one that cannot be read is judged by its modification time. Removal goes
+     by time alone, since the shared folder can be on a home folder that other machines use too.
+     A pid names a process only on the machine that wrote it, so a window writes its pid domain (`domain`,
+     chat/src/claude-workplan/pythons.js ownDomain()) in its entry and names the file <pid>-<machine>.json
+     (chat/src/shared/window-entries.js fileName()), and two windows of one pid on two machines keep a file each. An
+     entry of another domain is open by its time alone and is not one of the windows given by pid (`pids`, `windows`),
+     which only this machine's process ids can name; one without a domain, <pid>.json from an earlier build, is checked
+     by its pid as before. */
   const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000, SHOWN_DROP_MS = 10 * 60000;
-  const shownFile = () => path.join(shared('session-list'), 'windows', `${pid}.json`);
+  const SHOWN_ENTRY = /^(\d+)(?:-[A-Za-z0-9._-]+)?\.json$/;
+  const shownDir = () => path.join(shared('session-list'), 'windows');
+  const shownFile = () => path.join(shownDir(), windowEntryName(pid, domain));
   let shownSig = '', shownAt = 0;
   function publishShown(force) {
     /* Nothing is written to the shared folder in Restricted Mode. */
@@ -757,7 +767,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, at: now(), project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) }));
+      fs.writeFileSync(tmp, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
+        { project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) })));
       fs.renameSync(tmp, file);
       shownSig = sig;
       shownAt = now();
@@ -766,37 +777,40 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
   /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
-     whose list has it; `windows`: process id -> { project, label } of that window's list. */
+     of this machine whose list has it; `windows`: process id -> { project, label } of that window's list. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
     out.pids = new Map();
     out.windows = new Map();
-    const dir = path.dirname(shownFile());
+    const dir = shownDir();
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
-    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
+    try { names = fs.readdirSync(dir).filter((n) => SHOWN_ENTRY.test(n)); } catch (_) { return out; }
     for (const n of names) {
-      const other = Number(n.slice(0, -5));
-      if (other === pid) continue;
       const file = path.join(dir, n);
       let d = null;
       try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+      const theirs = d && typeof d.domain === 'string' ? d.domain : '';
+      const local = checkableEntry(theirs, domain);
+      const other = Number(SHOWN_ENTRY.exec(n)[1]);
+      if (other === pid && local) continue;
       if (mayDrop) {
         let at = d && Number.isFinite(d.at) ? d.at : NaN;
         if (!Number.isFinite(at)) { try { at = fs.statSync(file).mtimeMs; } catch (_) { at = NaN; } }
         if (now() - at >= SHOWN_DROP_MS) { try { fs.unlinkSync(file); } catch (_) { /* already gone */ } continue; }
       }
       if (!d || d.format !== 1 || typeof d.project !== 'string' || !Array.isArray(d.keys) || !(now() - d.at < SHOWN_STALE_MS)) continue;
-      try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
+      if (local) { try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; } }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
-      out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
+      if (local) out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
         /* Another window may list OpenCode's conversations under its other id. */
         const key = keyOf(localId(k[0]), k[1]);
         out.get(d.project).add(key);
+        if (!local) continue;
         if (!out.pids.has(key)) out.pids.set(key, []);
         if (!out.pids.get(key).includes(other)) out.pids.get(key).push(other);
       }
@@ -804,7 +818,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return out;
   }
   /* Archives conversations of `sourceId` the way a row's Archive button does, in the record of every project whose list
-     in any open window on this machine shows them. */
+     in any open window that shares this folder shows them. */
   async function archiveFor(sourceId, ids) {
     const ro = !!(host.trusted && !host.trusted());
     const others = ro ? new Map() : shownElsewhere();
