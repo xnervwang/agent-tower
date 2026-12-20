@@ -87,8 +87,9 @@ test('a scheduled prompt\'s box has a clock before its time and what fired it af
   assert.equal(P.firedHead(meta, time, ''), false);
   assert.deepEqual(parts(meta), ['time=04:04:00', 'wake-badge='], 'a wake-up with no such words, as Codex sends, keeps its row as it was');
   assert.match(PAGE, /const fired = item\.wakeup && typeof item\.fired === 'string' \? item\.fired : '';/);
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{\n\s*paintFired\(entry, zh \? '定时唤醒' : fired, `\$\{fired\} · \$\{tip\}`\);/);
-  assert.match(PAGE, /paintFired\(entry, fired\);\n\s*if \(!item\.wakeup\) \{/, 'the other pages as before');
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{\n\s*paintFired\(entry, task \? \(zh \? LM\.taskLabel\(item\.scheduled, true\) : fired\) : zh \? '定时唤醒' : fired, task \? tip : `\$\{fired\} · \$\{tip\}`\);/,
+    'a Claude Code page heads its own scheduled prompt as before, and a scheduled task\'s with the task');
+  assert.match(PAGE, /paintFired\(entry, ''\);\n\s*if \(!item\.wakeup\) \{/, 'the other pages draw no such head: they fold the message to its line');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('fired', P\.firedHead\(entry\.meta, entry\.time, words, tip\)\);/);
   assert.match(CSS, /\.msg\.user\.fired \.meta \{\n\s*float: none;\n\s*display: flex;/, 'its head is a line of its own above the prompt');
 });
@@ -131,6 +132,6 @@ test('a task\'s end with its parts is drawn as the Claude Code panel draws it: w
 });
 
 test("a Claude Code page's scheduled prompt box has no badge: its head says what fired it", () => {
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{[\s\S]{0,240}if \(entry\.wake\) \{ entry\.wake\.remove\(\); entry\.wake = null; \}\n\s*return;/);
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{[\s\S]{0,400}if \(entry\.wake\) \{ entry\.wake\.remove\(\); entry\.wake = null; \}\n\s*return;/);
   assert.doesNotMatch(CSS, /\.msg\.user\.fired \.meta \.wake-badge/, 'no rule for a badge in its head');
 });
