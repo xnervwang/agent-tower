@@ -60,8 +60,9 @@ const COPIED = Object.freeze([
   'src/session-store.js',
   /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
   'src/temp-words.js',
-  /* Whether the work plan runs in Codex, for the Codex source's 'supervise' (checks.js). */
+  /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */
   'src/codex-plan-on.js',
+  'src/antigravity-plan-on.js',
   'src/envelope.js',
   'src/process-lines.js',
   'src/wait-reason.js',

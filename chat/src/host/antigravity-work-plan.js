@@ -1,0 +1,165 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The work plan of Antigravity conversations in this window: the plugin agent-work-plan in Antigravity's plugins folder
+ * (src/engines/antigravity/plugin.js). A pass runs at activation and again when the token mode changes: Python is looked
+ * for, the plugin is installed when Antigravity's copy is not this build's, and config.json and the reader's time zone are
+ * written for the hooks. Antigravity finds a plugin folder by itself, so nothing is registered and no program is run.
+ * Python is looked for again on each pass while none has been found.
+ *
+ * The token mode's Interface features turns the plugin off in its own plugin.json (setLoaded) and leaves UNLOADED_MARKER
+ * beside the plans; the first pass in any other mode that finds the marker turns the plugin on again and removes it. A
+ * plugin the user turned off in Antigravity's own settings (config.json's `plugins` table, which wins over plugin.json)
+ * stays off: this window never writes that file. While the work plan does not run (Interface features, or Custom with
+ * agentTower.chat.workPlan off) a pass does not install the plugin. In Restricted Mode nothing runs until the workspace
+ * is trusted.
+ *
+ *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } and the plan offer's numbers, from
+ *                 the token mode as for Claude Code (claude-work-plan.js values()); in Custom, agentTower.chat.workPlan
+ *                 and agentTower.chat.conversationBrief decide, and the time-zone note is on: Antigravity has no switch
+ *                 of its own for it
+ *   planOn(full)  whether the work plan runs in Antigravity here (chat/index.js gives it the engine sources): the values
+ *                 keep it on; with `full`, also outside Restricted Mode, with this build's plugin installed and loaded,
+ *                 as the conversation host judges it (src/antigravity-plan-on.js). onDidChange fires after each pass.
+ *
+ * deps: vscode, storage (this extension's global storage folder: the marker in config.json, where Python is looked for),
+ * log(line), zone() (the reader's time zone); for tests find (python-runtime's findPython), env, userHome, platform,
+ * machine, everyMs (how long planOn(true) keeps what it found of the plugin).
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const tokenMode = require('../../../src/token-mode');
+const plugin = require('../../../src/engines/antigravity/plugin');
+const planOnState = require('../../../src/antigravity-plan-on');
+const planOffer = require('./plan-offer');
+const runtime = require('../shared/python-runtime');
+
+const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief' });
+const REPLY_IMAGES = 'agentTower.chat.replyImages';
+const UNLOADED_MARKER = 'unloaded-by-token-mode';
+
+function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, env = process.env, userHome = os.homedir(),
+  platform = process.platform, machine, everyMs } = {}) {
+  const subs = [];
+  const home = plugin.homeIn(env, userHome);
+  const state = planOnState.createAntigravityPlanOn({ home: () => home, ...(everyMs !== undefined ? { everyMs } : {}) });
+  const changed = new vscode.EventEmitter();
+  subs.push(changed);
+  let python;
+  let started = false;
+  let running = null;
+  const told = new Set();
+  const tellOnce = (key, line) => { if (!told.has(key)) { told.add(key); log(line); } };
+  const trusted = () => vscode.workspace.isTrusted !== false;
+
+  function runs(id) {
+    const by = tokenMode.onIn(tokenMode.modeNow(vscode), id);
+    if (by !== null) return by;
+    const key = KEYS[id];
+    if (!key) return true;
+    return tokenMode.effective(vscode, key) !== false;
+  }
+  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+    replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
+    skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
+    ...planOffer.offerValues(vscode) });
+
+  function writeSettings() {
+    if (!trusted()) return false;
+    try {
+      const wrote = plugin.writeSettings(home, values(), { marker: storage });
+      if (wrote) log(`Antigravity work plan settings: ${JSON.stringify(values())}`);
+      return wrote;
+    } catch (e) { log(`writing the Antigravity work plan settings failed: ${e.message}`); return false; }
+  }
+  function writeZone(z) {
+    if (!z || !trusted()) return false;
+    try { return plugin.writeClientZone(home, z); } catch (e) { log(`writing the time zone for Antigravity failed: ${e.message}`); return false; }
+  }
+
+  async function locate() {
+    try { python = await find(undefined, runtime.pythons(storage)); } catch (e) { python = null; log(`looking for Python failed: ${e.message}`); }
+    if (python === undefined) python = null;
+    log(python ? `Antigravity work plan Python: ${python.executable} (${python.version})` : 'Antigravity work plan Python: none found');
+  }
+
+  const marker = () => path.join(plugin.planDir(home), UNLOADED_MARKER);
+  const machineOpts = machine ? { machine } : {};
+
+  /* One pass; a pass already running is waited for rather than run twice. */
+  function sync() {
+    if (!trusted()) return Promise.resolve(null);
+    if (running) return running;
+    running = (async () => {
+      const v = values();
+      let r = null;
+      if (v.unloaded) {
+        const s = plugin.status({ home });
+        if (s.ours && !fs.existsSync(marker())) {
+          fs.mkdirSync(plugin.planDir(home), { recursive: true });
+          fs.writeFileSync(marker(), `${new Date().toISOString()}\n`);
+          plugin.setLoaded({ home, enabled: false });
+          log('Antigravity work plan: turned off for the token mode Interface features');
+        }
+      } else if (v.enabled || plugin.status({ home }).ours) {
+        if (!python) await locate();
+        r = await plugin.install({ home, python, platform, ...machineOpts });
+        if (r.skipped) tellOnce('foreign', `Antigravity work plan: ${r.path} is another plugin of the same name, so the work plan plugin was not installed`);
+        else if (r.changed) log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.python})`);
+        if (!r.skipped && fs.existsSync(marker())) {
+          plugin.setLoaded({ home, enabled: true });
+          fs.rmSync(marker(), { force: true });
+          log('Antigravity work plan: turned on again, as the token mode does not keep it off');
+        }
+      }
+      writeSettings();
+      writeZone(zone());
+      state.again();
+      changed.fire();
+      return r;
+    })().catch((e) => { log(`Antigravity work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
+    return running;
+  }
+
+  async function start() {
+    if (started || !trusted()) return;
+    started = true;
+    await sync();
+  }
+
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(tokenMode.SETTING) || Object.values(KEYS).some((k) => e.affectsConfiguration(k))) {
+      writeSettings();
+      if (started) sync();
+      return;
+    }
+    if (e.affectsConfiguration(REPLY_IMAGES) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
+  }));
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
+
+  return {
+    start,
+    sync,
+    writeSettings,
+    writeZone,
+    values,
+    planDir: () => plugin.planDir(home),
+    planOn: (full = false) => {
+      const v = values();
+      if (!state.on(v)) return false;
+      return !full || (trusted() && state.loaded());
+    },
+    again: () => state.again(),
+    onDidChange: changed.event,
+    get python() { return python || null; },
+    dispose() {
+      for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+    },
+  };
+}
+
+module.exports = { createAntigravityWorkPlan, KEYS, UNLOADED_MARKER };

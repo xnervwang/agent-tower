@@ -111,6 +111,7 @@ const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
+const { createAntigravityWorkPlan } = require('./src/host/antigravity-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
 const { takeRenamedSettings } = require('./src/host/renamed-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
@@ -831,18 +832,25 @@ function start(context, log, gate, channel, core) {
   const claudePlan = createClaudeWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
+  /* Antigravity's work plan plugin (src/host/antigravity-work-plan.js): installed at activation, turned off in the token
+     mode's Interface features. */
+  const antigravityPlan = createAntigravityWorkPlan({ vscode, storage: context.globalStorageUri.fsPath, log, zone: () => timeZone });
+  subs.push(antigravityPlan, plan.onDidChangeNotice(() => { if (plan.python && !antigravityPlan.python) antigravityPlan.sync(); }));
+  antigravityPlan.start().catch((e) => log(`Antigravity work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
-  /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
-     plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
-     Codex loads this copy of the plugin (nothing on the row
-     above the plan). OpenCode's plugin gives its tools in every mode, so an OpenCode conversation is listed in every mode. */
+  /* Whether a Claude Code, Codex or Antigravity conversation can be a supervisor here: the token mode does not unload the
+     work plan plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is
+     on and Codex loads this copy of the plugin (nothing on the row above the plan); for Antigravity, while the work plan
+     is on and Antigravity loads this build's copy (planOn with `full`). OpenCode's plugin gives its tools in every mode,
+     so an OpenCode conversation is listed in every mode. */
   const supervisesWith = (engine) => {
     try {
       if (engine === 'opencode') return true;
       if (tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))) return false;
       if (engine === 'codex') return codexPlan.settings().workPlan !== false && !codexPlan.planNotice();
+      if (engine === 'antigravity') return antigravityPlan.planOn(true);
       return true;
     } catch (_) { return true; }
   };
@@ -877,13 +885,14 @@ function start(context, log, gate, channel, core) {
   subs.push(codexPlanOnChanged, codexPlan.onDidChangeNotice(planOnChanged), codexPlan.onDidChangePlansFrom(planOnChanged),
     vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration('agentTower.tokenMode') || e.affectsConfiguration(CODEX_PLAN_KEYS.workPlan)) planOnChanged(); }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(planOnChanged));
-  /* For OpenCode's plugin, Claude Code's (claudePlan) and Codex's (codexPlan). */
+  /* For OpenCode's plugin, Claude Code's (claudePlan), Codex's (codexPlan) and Antigravity's (antigravityPlan). */
   const writeZone = (zone) => {
     if (!zone || vscode.workspace.isTrusted === false) return;
     const dir = workplan.planDir();
     try { if (hookSettings.writeClientZone(dir, zone)) log(`time zone written for the plugin in ${dir}: ${zone}`); } catch (e) { log(`writing the time zone failed: ${e.message}`); }
     claudePlan.writeZone(zone);
     codexPlan.writeZone(zone);
+    antigravityPlan.writeZone(zone);
   };
   writeZone(timeZone);
 
@@ -4487,12 +4496,17 @@ function start(context, log, gate, channel, core) {
            no page of this window shows, as for the OpenCode source. */
         hosted: async (engine) => hostStates(engine),
         planNotice: (engine) => (engine === 'codex' ? codexPlan.planNotice() : engine !== 'claude' || claudePlan.python ? null : plan.pythonNotice()),
-        /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
+        /* Claude Code's, Codex's and Antigravity's plugins keep a brief while the token mode gives them the plan and the
+           brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
-          settingsValues: require('../src/engines/codex/plugin').settingsValues }),
-        /* No work plan plugin runs in Antigravity: there is no plan to read, nor a supervisor's request to confirm. */
-        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : engine !== 'antigravity'),
-        onDidChangePlanOn: (fn) => codexPlanOnChanged.event(fn),
+          settingsValues: require('../src/engines/codex/plugin').settingsValues, antigravityPlan }),
+        /* Codex and Antigravity have a plan to read, and a supervisor's request to confirm, only while their plugin runs
+           (codexPlanOn, src/host/antigravity-work-plan.js planOn). */
+        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : engine === 'antigravity' ? antigravityPlan.planOn(full) : true),
+        onDidChangePlanOn: (fn) => {
+          const both = [codexPlanOnChanged.event(fn), antigravityPlan.onDidChange(fn)];
+          return { dispose() { for (const d of both) d.dispose(); } };
+        },
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];
           return { dispose() { for (const s of subs) s.dispose(); } };

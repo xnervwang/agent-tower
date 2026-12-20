@@ -83,7 +83,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     eq(source ? [source.id, source.label] : null, ['antigravity', 'Antigravity'], "the host's checks give the Antigravity source");
     eq(checks.registry.list().map((x) => x.id).includes('antigravity'), true, 'and list it with the others');
     eq([source && source.features, checks.registry.get(require(path.join(root, 'src', 'source-ids.js')).opencodeId()).features], [['messages'], ['messages', 'supervise']],
-      'with messages alone, as in a window, where no work plan runs in Antigravity to make a supervisor\'s requests; OpenCode keeps both');
+      'with messages alone while Antigravity holds no work plan plugin to make a supervisor\'s requests, as in a window; OpenCode keeps both');
     checks.dispose();
   }
 
