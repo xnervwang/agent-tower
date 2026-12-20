@@ -23,7 +23,7 @@ const chatText = require('./page-text');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 /* Each of the page's own style sheets, in the order the page loads them: { file, css }. */
-const SHEETS = STYLES.filter((e) => OWN.has(e[0])).map((e) => ({ file: e[1], css: fs.readFileSync(path.join(ROOT, ...FOLDERS[e[0]], e[1]), 'utf8') }));
+const SHEETS = STYLES.filter((e) => OWN.has(e[0])).map((e) => ({ file: e[1], css: chatText.sheet(e[1]) ?? fs.readFileSync(path.join(ROOT, ...FOLDERS[e[0]], e[1]), 'utf8') }));
 const sheet = (file) => (SHEETS.find((s) => s.file === file) || {}).css || '';
 
 /* The parts of selector list `head` between its commas outside brackets. */

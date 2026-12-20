@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body[data-agent]';
@@ -65,7 +66,7 @@ function rulesOf(css) {
 }
 
 /* Every sheet the page loads from media/, in its order, with its rules. */
-const SHEETS = pageFiles.STYLES.filter((s) => s[0] === 'media').map(([, file]) => ({ file, rules: rulesOf(fs.readFileSync(path.join(MEDIA, file), 'utf8')) }));
+const SHEETS = pageFiles.STYLES.filter((s) => s[0] === 'media').map(([, file]) => ({ file, rules: rulesOf(chatText.sheet(file) ?? fs.readFileSync(path.join(MEDIA, file), 'utf8')) }));
 /* The rules of every sheet whose selector ends at a command's box itself (not at a pseudo-element or a part in it). */
 const boxRules = () => SHEETS.flatMap((s) => s.rules.filter((r) => /\.perm-what(\.mono)?(:[a-z-]+(\([^)]*\))?)*$/.test(r.selector) && !/::/.test(r.selector)).map((r) => ({ file: s.file, ...r })));
 /* The four sides of CSS shorthand `v` in pixels, [top, right, bottom, left]. */
