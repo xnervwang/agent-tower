@@ -59,7 +59,7 @@ test('a conversation\'s page checks Default while on a pair of the default slide
   assert.match(own, /if \(t\) \{ picked = false; goTo\(t\.model, t\.effort\); if \(lastEffort\) followReset\(lastEffort\); \}/, 'Default: that model, then that effort');
   assert.match(own, /if \(picked === null && defaults\.set\.length\) picked = !defaults\.set\.includes\(`\$\{current\}:\$\{e\.value\}`\);/,
     'explicit from the first opening when the model and effort are no pair of the set, as Codex\'s composer keeps it');
-  const css = read('media', 'codex-chrome.css');
+  const css = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
   /* The pair in one line: the head's button a row, 16px before it to balance its arrow. */
   assert.match(css, /\.cx-mp-top::before \{\n\s+content: "";\n\s+flex: none;\n\s+width: 16px;/);
   assert.match(css, /\.cx-mp-toggle-in \{[^}]*display: flex;\n\s+align-items: center;\n\s+gap: 2px;/);

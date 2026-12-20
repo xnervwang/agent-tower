@@ -1,0 +1,557 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The Share feedback dialog as Codex's draws it on a conversation's page and on its home page (codex-composer.js
+   feedbackDialog builds it). A conversation's page loads this sheet right before codex-composer.css, whose Chat
+   memories box is built over the dialog's box; the sidebar's home page embeds the whole sheet as it is
+   (chat/src/host/chat-sidebar.js HOME_STYLES), so it uses only VS Code's colours and names everything it draws: a card
+   of the input's colour at 90% over a blur, 600px wide at most and 92% of the page in a narrow one, 20px inside; the
+   title at 16px with × 16px from the corner; the kinds as round chips at 14px; the details at 12px in a rounded box;
+   the logs box drawn as Codex's 14px square; a line 16px from each side; the fine print at 12px with Learn more a link
+   in it; and Submit, 28px high with room for the spinner Codex shows in it while sending. */
+/* Nothing dims or blurs the page under it, as under Codex's, and it is not modal: the layer only places the dialog,
+   and a click beside it goes to the page under it. The dialog's corner sizes it, down to Codex's least size. */
+.cx-fb-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  pointer-events: none;
+}
+.cx-fb {
+  position: relative;
+  box-sizing: border-box;
+  width: min(600px, 92vw);
+  min-width: min(16rem, 92%);
+  min-height: min(10rem, 100%);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  resize: both;
+  pointer-events: auto;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--vscode-input-background) 90%, transparent);
+  color: var(--vscode-foreground);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vscode-foreground) 8%, transparent), 0 4px 8px -2px color-mix(in srgb, black 10%, transparent);
+  backdrop-filter: blur(24px);
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+  line-height: 21px;
+  text-align: left;
+}
+.cx-fb-title {
+  margin: 0 0 20px;
+  font-size: 16px;
+  line-height: 28px;
+  font-weight: 600;
+  user-select: none;
+  touch-action: none;
+}
+.cx-fb-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: color-mix(in srgb, var(--vscode-foreground) 80%, transparent);
+  cursor: pointer;
+}
+.cx-fb-x:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-ico {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fb-ico svg {
+  display: block;
+}
+.cx-fb-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cx-fb-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 9999px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  cursor: pointer;
+}
+.cx-fb-kind:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-kind.on {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.cx-fb-details {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  margin: 0;
+  resize: vertical;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.42857;
+  outline: none;
+}
+.cx-fb-details:focus {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+}
+.cx-fb-details::placeholder {
+  color: var(--vscode-descriptionForeground);
+}
+.cx-fb-logs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  line-height: 21px;
+  cursor: pointer;
+}
+.cx-fb-logs input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cx-fb-tick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  box-shadow: 0 1px 2px -1px color-mix(in srgb, black 8%, transparent);
+}
+.cx-fb-tick svg {
+  display: block;
+  visibility: hidden;
+}
+.cx-fb-logs input:where([type]):checked + .cx-fb-tick svg {
+  visibility: visible;
+}
+.cx-fb-logs input:where([type]):focus-visible + .cx-fb-tick {
+  box-shadow: 0 0 0 2px var(--vscode-focusBorder);
+}
+.cx-fb-rule {
+  height: 0;
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.cx-fb-fine {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 1.42857;
+}
+.cx-fb-learn {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cx-fb-error {
+  margin-top: 8px;
+  color: var(--vscode-errorForeground);
+  font-size: 12px;
+  line-height: 1.42857;
+}
+.cx-fb-error:empty {
+  display: none;
+}
+.cx-fb-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.cx-fb-submit {
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px 0 24px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  border-radius: 10px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.cx-fb-submit:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+.cx-fb-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* The box the dialog turns into once the report went, as Codex's Feedback submitted box: a check and the title, what
+   to do if the problem persists with its links, the report's ID with its copy button, and Dismiss. */
+.cx-fb-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 28px;
+}
+.cx-fb-done-mark {
+  display: inline-flex;
+  color: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+}
+.cx-fb-done-text {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.cx-fb-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.cx-fb-id-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+}
+.cx-fb-id-label {
+  color: var(--vscode-descriptionForeground);
+}
+.cx-fb-id-value {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-fb-copy {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cx-fb-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-fb-done .cx-fb-foot {
+  margin-top: 16px;
+}
+
+/* The home page's parts that come with this style (chat/src/host/chat-sidebar.js embeds it there), named by the home
+   page alone: Codex's Turn on Full Access? dialog in this dialog's box (codex-home.js askFullAccess) — the warning before
+   its title, its words in the description colour, a Cyber model's line in red, the three capabilities in a faint
+   rounded panel, each a 24px icon with its title at 14px over its line at 12px, and Cancel and Confirm, 36px round
+   buttons, Confirm red with the warning, over the page dimmed; the toolbar's Goal and Plan pills after a 1px rule, their
+   icon and IDE context's a round × under the pointer; and the hovers Codex centres by its footer's buttons, with its
+   keys. */
+.cx-fa-cover {
+  background: color-mix(in srgb, black 50%, transparent);
+}
+.cx-fa {
+  width: min(512px, calc(100vw - 44px));
+}
+.cx-fa-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cx-fa-mark,
+.cx-fa-ok-mark {
+  display: inline-flex;
+  flex: none;
+}
+.cx-fa-text,
+.cx-fa-danger {
+  margin: 0 0 12px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  line-height: 21px;
+}
+.cx-fa-danger {
+  color: var(--vscode-errorForeground);
+  font-weight: 600;
+}
+.cx-fa-caps {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+.cx-fa-cap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+.cx-fa-cap:first-child {
+  padding-top: 0;
+}
+.cx-fa-cap:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.cx-fa-cap-ico {
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.cx-fa-cap-words {
+  min-width: 0;
+}
+.cx-fa-cap-title {
+  color: var(--vscode-foreground);
+  font-size: 12px;
+  line-height: 1.42857;
+  font-weight: 600;
+}
+.cx-fa-cap-desc {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.33333;
+}
+.cx-fa-learn {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.cx-fa-learn:hover {
+  text-decoration: underline;
+}
+.cx-fa-foot {
+  gap: 8px;
+  margin-top: 0;
+}
+.cx-fa-cancel,
+.cx-fa-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 9999px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.cx-fa-cancel {
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  color: var(--vscode-foreground);
+}
+.cx-fa-cancel:hover {
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+.cx-fa-confirm {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+  color: color-mix(in srgb, var(--vscode-errorForeground) 25%, white);
+}
+body.vscode-light .cx-fa-confirm,
+body.vscode-high-contrast-light .cx-fa-confirm {
+  color: var(--vscode-errorForeground);
+}
+.cx-fa-confirm:hover {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 24%, transparent);
+}
+/* Goal and plan mode as pills of the home toolbar: the icon and the words, 8px each side, the words cut at Codex's
+   widths (Goal's 112px, Plan's 64px); the icon alone, 28px, where the approval mode shows only its icon too. */
+#homeGoal.home-pill,
+#homePlan.home-pill {
+  width: auto;
+  padding: 0 8px;
+  gap: 4px;
+}
+#homePlan[hidden],
+.home-pill-rule[hidden] {
+  display: none;
+}
+.home-pill-rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+/* A pill's parts are the page's .home-goal-icon, .home-goal-x and .home-goal-word (chat-sidebar.js, which also swaps
+   Goal's icon under the pointer), Plan's named the same way; the round × also in the icon's place under the keys'
+   focus. */
+#homePlan .home-plan-x,
+#homeIde .home-x-mark {
+  display: none;
+}
+#homeGoal:focus-visible .home-goal-icon,
+#homePlan:hover .home-plan-icon,
+#homePlan:focus-visible .home-plan-icon,
+#homeIde:hover .home-ico,
+#homeIde:focus-visible .home-ico {
+  display: none;
+}
+#homeGoal:focus-visible .home-goal-x,
+#homePlan:hover .home-plan-x,
+#homePlan:focus-visible .home-plan-x {
+  display: inline-flex;
+}
+#homeIde:hover .home-x-mark,
+#homeIde:focus-visible .home-x-mark {
+  display: inline-flex;
+  margin-right: 4px;
+}
+@container home-fit (width < 1px) {
+  #homeIde:hover .home-x-mark,
+  #homeIde:focus-visible .home-x-mark {
+    margin-right: 0;
+  }
+}
+#homeGoal .home-goal-word,
+#homePlan .home-plan-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 112px;
+}
+#homePlan .home-plan-word {
+  max-width: 64px;
+}
+@media (max-width: 472px) {
+  #homeGoal.home-pill,
+  #homePlan.home-pill {
+    width: 28px;
+    padding: 0;
+  }
+  #homeGoal .home-goal-word,
+  #homePlan .home-plan-word {
+    display: none;
+  }
+}
+/* A plugin's own icon in the home page's "+" and "@" menu, in the place of the menu's 16px icons. */
+.home-plugin-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+/* The hovers Codex centres by its footer's buttons, in its tooltip's box: 16px round, 5px by 12px inside, its words at
+   12px on 18px lines (IDE context's and Goal's set closer) and centred, one line with a key laid out in a row; up to
+   320px wide; they take no pointer, as a conversation's page's hovers. */
+.home-tip.home-tip-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border-radius: 16px;
+  background: var(--vscode-dropdown-background, var(--vscode-editorHoverWidget-background));
+  box-shadow: 0 8px 18px color-mix(in srgb, black 20%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+.home-tip-center.home-tip-tight .home-tip-main,
+.home-tip-center.home-tip-tight .home-tip-sub {
+  line-height: 1.25;
+}
+.home-tip-center .home-tip-sub {
+  color: inherit;
+}
+.home-tip-main.home-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-tip-sub.home-tip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Codex's keyboard badge, the page's .home-tip-key (chat-sidebar.js) drawn at Codex's sizes: in a hover's line of its
+   own words (the @ of "+", the model's Ctrl+Shift+M), and drawn as a key (/ide). */
+.home-tip .home-tip-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  font-family: var(--vscode-font-family);
+  white-space: nowrap;
+}
+.home-tip .home-tip-key-tooltip {
+  height: 18px;
+  margin-inline-end: -7px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 25%, transparent);
+  font-size: 12px;
+  line-height: 18px;
+}
+.home-tip .home-tip-key-button {
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}

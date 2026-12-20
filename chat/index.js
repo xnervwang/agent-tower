@@ -118,6 +118,7 @@ const newEnginePick = require('./src/host/new-engine');
 /* The session list's source of an engine's conversations: OpenCode's is this module's own (ap.ID). */
 const agentSourceOf = (engine) => (engine && engine !== 'opencode' && newEnginePick.sourceOf(engine)) || ap.ID;
 const { createPreferredLocation } = require('./src/host/preferred-location');
+const { create: createReplyStreamingItem } = require('./src/host/reply-streaming-item');
 const { createFileSearch, clearOnFileChanges } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
@@ -1612,10 +1613,10 @@ function start(context, log, gate, channel, core) {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
   };
-  /* The chat page that Open (the editor title bar's button and the status bar's item) and the commands that add a file
-     or a reference to a conversation go to: frontChat(). With no chat tab open, the page the empty Agent Tower Chat
-     view holds for a new conversation does not count, so that they start a conversation in a tab, of the agent the New
-     bar shows; that page is in front whenever the view is on the screen. */
+  /* The chat page that Open (the editor title bar's button) and the commands that add a file or a reference to a
+     conversation go to: frontChat(). With no chat tab open, the page the empty Agent Tower Chat view holds for a new
+     conversation does not count, so that they start a conversation in a tab, of the agent the New bar shows; that page
+     is in front whenever the view is on the screen. */
   const usedChat = () => {
     const c = frontChat();
     if (!c || !c.conversation || !sidebar.isSidebar(c.panel)) return c;
@@ -1644,19 +1645,11 @@ function start(context, log, gate, channel, core) {
   };
   /* Where Open shows the chat (agentTower.chat.preferredLocation, src/host/preferred-location.js). */
   const preferredLocation = createPreferredLocation(vscode, brand.prefix, { log });
-  /* At the right of the status bar, as the Claude Code panel's ✻ Claude Code: back to the conversation used last. */
-  if (typeof vscode.window.createStatusBarItem === 'function') {
-    const openItem = vscode.window.createStatusBarItem(`${brand.prefix}.open`, vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Right : 2, 0);
-    openItem.name = `${brand.displayName} Chat`;
-    openItem.text = `$(comment-discussion) ${brand.displayName}`;
-    openItem.tooltip = `Open ${brand.displayName} Chat`;
-    openItem.command = `${brand.prefix}.openLastConversation`;
-    openItem.accessibilityInformation = { label: `${brand.displayName}, Open ${brand.displayName} Chat` };
-    const paintOpenItem = () => { if (vscode.workspace.isTrusted !== false) openItem.show(); else openItem.hide(); };
-    paintOpenItem();
-    subs.push(openItem);
-    if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(paintOpenItem));
-  }
+  /* At the right of the status bar, where the Claude Code panel has its ✻ Claude Code: how the chat pages draw a reply
+     still being written (agentTower.chat.replyStreaming), which a click changes for all of them
+     (src/host/reply-streaming-item.js). */
+  const replyStreamingItem = createReplyStreamingItem(vscode, brand.prefix, { name: brand.displayName, log });
+  subs.push(replyStreamingItem, vscode.commands.registerCommand(`${brand.prefix}.chooseReplyStreaming`, () => replyStreamingItem.choose()));
   /* Runs `fn` on the chat page `pick` gives, usedChat by default, after bringing it forward and focusing it, or on a new
      conversation's tab when it gives none. */
   async function toFrontChat(fn, pick = usedChat) {
@@ -3459,10 +3452,10 @@ function start(context, log, gate, channel, core) {
   };
   subs.push(
     vscode.commands.registerCommand(`${brand.prefix}.newConversation`, () => newConversation().then(inNewTab)),
-    /* The editor title bar's button and the status bar's item, as the Claude Code panel's Open: the chat sidebar while
+    /* The editor title bar's button, as the Claude Code panel's Open: the chat sidebar while
        agentTower.chat.preferredLocation says so. Else, from a chat tab's own title bar (`arg` its resource), a
-       conversation that has had no message, else a new one; from anywhere else, the chat tab used last,
-       else a chat tab restored and not loaded yet, else a new conversation. */
+       conversation that has had no message, else a new one; from anywhere else, the chat tab used last, else a chat tab
+       restored and not loaded yet, else a new conversation. */
     vscode.commands.registerCommand(`${brand.prefix}.openLastConversation`, async (arg) => {
       if (preferredLocation.get() === 'sidebar') return vscode.commands.executeCommand(`${brand.prefix}.openSidebar`);
       if (arg instanceof vscode.Uri && ap.sessionOfUri(arg)) {

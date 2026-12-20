@@ -23,7 +23,8 @@ const CH = require('../../media/codex-chrome.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 
 /* A clock for the page's timers and its performance.now: advance(ms) runs those due. */
 function clock() {
@@ -428,7 +429,8 @@ test('one fast speed is a switch at the head\'s left, as Codex\'s: its bolt, its
   const h = CH.pickerHead(P.doc, { effort: { text: 'Medium', cls: '' }, model: '6.3 Astra', reset, speed: off });
   assert.deepEqual(h.top.children.map((c) => c.className.split(' ')[0]), ['cx-mp-toggle', 'cx-mp-speed', 'cx-effort-reset'].map((x, i) => (i === 2 ? h.top.children[2].className.split(' ')[0] : x)));
   assert.equal(h.top.dataset.speed, 'true');
-  assert.match(rule('.cx-mp-speed'), /width: 26px;\n\s+height: 32px;/);
+  /* The control's own rule, not the speed row's .model-speed > .cx-mp-speed, which codex-chrome.css has before it. */
+  assert.match(rule('\n.cx-mp-speed'), /width: 26px;\n\s+height: 32px;/);
 });
 
 test('more speeds are a menu over the button: Standard and each with its line, the one in use checked, a pick leaving the popup open', () => {
@@ -465,7 +467,7 @@ test('more speeds are a menu over the button: Standard and each with its line, t
 
 test('the popup\'s rows, head button, Reset and speed show the focus by their colour, with no ring, as Codex\'s menu', () => {
   assert.match(rule('.cx-mp-row:focus-visible, .cx-mp-list .menu-item:focus-visible, .cx-mp-toggle:focus-visible, .cx-mp-reset:focus-visible, .cx-mp-speed:focus-visible'), /outline: none;/);
-  assert.ok(CSS.indexOf('.cx-mp-speed:focus-visible {') < CSS.indexOf('/* ---- Model popup: end ---- */'), 'in the part the home page has too');
+  assert.ok(read('media', 'codex-model-popup.css').includes('.cx-mp-speed:focus-visible {'), 'in the model popup\'s sheet, which the home page has too');
 });
 
 test('the speeds are the head\'s on the home page and a row of their own under the efforts on a conversation\'s, none in the list', () => {

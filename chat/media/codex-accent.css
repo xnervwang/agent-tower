@@ -1,0 +1,44 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* ---------- a Codex page's accent: the green of the extension's icon ---------- */
+
+/* --cx-green        the green of the Agent Tower icon's lower left part, which stands for a Codex page
+   --cx-green-deep   that green darkened so that white words on it and its edge on a pale page can be read
+   --cx-accent       the accent of an edge, a focus ring or a mark drawn on the page: the green in a dark theme, the
+                     deep green in a light one, the theme's focus colour in a high contrast one
+   --cx-accent-fill  the fill of a main button (send, stop, a switch that is on, a dialog's main button): the green in a
+                     dark theme, the deep green in a light one, the theme's button colour in a high contrast one
+   --cx-on-accent    the words and marks on that fill: near black on the green, white on the deep green, the theme's
+                     button words in a high contrast one
+   --cx-accent-hover the fill under the pointer: the fill 12% of the way to black, the theme's in a high contrast one
+   The page's rules use the theme's focus, button and progress colours; on a Codex page the last rules of chat.css,
+   which a page loads right before this sheet, point those at the tokens here, so every rule that uses them takes the
+   green with no rule of its own. The sidebar's home page embeds this whole sheet without those rules
+   (chat/src/host/chat-sidebar.js HOME_STYLES). A high contrast theme keeps the theme's
+   colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
+   Code page's stays in its clay. */
+body[data-agent="Codex"] {
+  --cx-green: #3dd68c;
+  --cx-green-deep: #147f4e;
+  --cx-accent: var(--cx-green);
+  --cx-accent-fill: var(--cx-green);
+  --cx-on-accent: #07210f;
+  --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+  /* The accent the shared rules take for the message box's edge with the focus in it and for focus rings. A dark theme
+     works it out on the root, from the theme's own focus colour, which would leave those blue there; so a Codex page
+     gives it its own here, in every theme (--cx-accent is the theme's focus colour in a high contrast one). */
+  --at-accent: var(--cx-accent);
+}
+body.vscode-light[data-agent="Codex"] {
+  --cx-accent: var(--cx-green-deep);
+  --cx-accent-fill: var(--cx-green-deep);
+  --cx-on-accent: #ffffff;
+}
+body.vscode-high-contrast[data-agent="Codex"] {
+  --cx-accent: var(--vscode-focusBorder);
+  --cx-accent-fill: var(--vscode-button-background);
+  --cx-on-accent: var(--vscode-button-foreground);
+  --cx-accent-hover: var(--vscode-button-hoverBackground);
+}

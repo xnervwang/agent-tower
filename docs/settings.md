@@ -160,7 +160,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Pause All Scheduled Tasks** | yes, while `agentTower.chat.scheduledTasks` is on, in a trusted workspace | **Pause All** at the top of the Scheduled tasks view | [Settings and commands](settings.md#settings) |
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
-| **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
@@ -211,6 +211,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
+| **Choose How Replies Stream** | yes, in a trusted workspace | A click on the reply streaming item at the right end of the status bar | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Host** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |

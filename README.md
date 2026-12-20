@@ -38,7 +38,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus **Conversations**.
 - [Token mode](docs/token-costs.md#choose-a-token-mode): shows the current token mode; click to choose another.
-- [Agent Tower](docs/chat.md#commands): brings the last-used chat tab or the chat sidebar to the front.
+- [Reply streaming](docs/chat.md#settings): shows how replies stream; click to choose another value.
 
 ### View title bars and rows
 
