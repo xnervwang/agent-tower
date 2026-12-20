@@ -7,7 +7,7 @@
  * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
  * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, or its icon
  * for its state, a supervisor's gold one for a supervisor, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
+ * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
  * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
@@ -196,7 +196,7 @@
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
-        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
       }
       setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');

@@ -109,7 +109,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | `· 3 processes`, in red | More than one process has it open |
 | Window or terminal icon | It is open in another VS Code window, or in a terminal or another program. The terminal icon also marks a conversation that only Agent Tower's background process still has, in a window where `agentTower.chat.runInBackground` is off, and one open in the official Claude Code or Codex panel in this window |
 | Pin, in purple | You pinned it |
-| Orange dot, just before the time | It has a reply you have not read |
+| Envelope, just before the time | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`. In `Recently closed`, how long ago it closed: `closed 5m`. In `Archived sessions`, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day; at `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead. On a row that waits for you, `Needs input` takes the place of the time unless the conversation is the one in front |
 
 The gold icon appears whichever agent the [supervisor](supervisor.md) runs in.
@@ -120,7 +120,7 @@ A conversation counts as read after it stays in front for 1.5 seconds with its V
 
 A dimmed row means the conversation is open somewhere else. Its title, time and icon are faded. On a Claude Code, Codex or OpenCode row the dot is part of the icon and fades with it; on another agent's row the dot stays at full brightness. When you hover over a conversation that's open only in a terminal or another program, the pointer changes to a slashed circle. A conversation open in the official Claude Code or Codex panel in this window keeps the usual pointer, since clicking it brings that panel's tab to the front.
 
-Hover over a row or highlight it with the arrow keys to show its buttons. They replace the time or `Needs input`, the window or terminal icon and the orange dot at the end of the row.
+Hover over a row or highlight it with the arrow keys to show its buttons. They replace the time or `Needs input`, the window or terminal icon and the envelope at the end of the row.
 
 - **Pin** or **Unpin**: You can't pin an archived conversation.
 - **Rename**: Works for Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2.

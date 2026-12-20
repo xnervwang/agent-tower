@@ -342,7 +342,7 @@ async function run(t) {
       "with a reply not read yet, OpenCode lead's tab title and its session list row both show the envelope, and nothing else after the title", both);
     await page.mouse.move(2, 450);
     await shot('sv3-supervisor-icon-and-envelope', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and shows its title, then an envelope. In the side bar\'s session list, the "OpenCode lead" row has the same gold-framed icon at its start and an orange dot for its unread reply. No tab or row has a crown. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and shows its title, then an envelope. In the side bar\'s session list, the "OpenCode lead" row has the same gold-framed icon at its start and an envelope for its unread reply. No tab or row has a crown. No error notice.' });
 
     // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
     // list row without the envelope: there is nothing in it to read.
@@ -362,7 +362,7 @@ async function run(t) {
       "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no envelope", hushed);
     await page.mouse.move(2, 450);
     await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and its title, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no orange dot. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and its title, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no envelope. No error notice.' });
 
     // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
     // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The
