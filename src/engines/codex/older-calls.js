@@ -13,8 +13,13 @@
  * `apply_patch <<'EOF'`, the patch, then `EOF`, optionally after `cd <folder> &&`). The app-server builds a stored
  * turn's items from those events, so the turn it gives has the model's messages and none of the calls between them.
  * Codex's newer rollouts write each item of a turn as it completes (item_completed), with the call's id, which
- * thread/read gives: a turn with any such line is left out here, as one still running has a call whose item is not
- * written yet, and the replay (mapper.js) skips any call whose id thread/read already gave.
+ * thread/read gives: a turn with such a line for a call (any item but the user's message, the model's message and
+ * reasoning) is left out here, as one still running has a call whose item is not written yet, and the replay
+ * (mapper.js) skips any call whose id thread/read already gave. A newer Codex that rewrites an older rollout in its
+ * own format, as it does when it resumes the conversation, adds item_completed lines for the messages and reasoning
+ * alone and leaves the calls as they were: in a turn whose item_completed lines are only of those kinds, a call is
+ * kept once its output is in the rollout and no item_completed line has its id, unless that output says Codex rejected
+ * the call before it ran (automatic review's decline), for which a newer Codex keeps no item and its page draws no row.
  *
  *   callsOf(file)   rollout `file`'s calls of those kinds: a Map of turn id to [{ after, thought, item }] in the order
  *                   they ran. `item` is shaped like thread/read's items, so that a replay draws it the same way:
@@ -49,6 +54,10 @@ const OUTPUT_MAX = 200000;
 const WORTH = /"(?:response_item|turn_context|task_started|item_completed)"/;
 const NAMED = /"(?:shell|container\.exec|shell_command|exec_command|local_shell_call|apply_patch)"/;
 const SHELL_TOOLS = new Set(['shell', 'container.exec', 'shell_command', 'exec_command']);
+/* The item_completed kinds that a newer Codex's rewrite of an older rollout writes: none of them is a call. */
+const SAID = new Set(['usermessage', 'agentmessage', 'reasoning']);
+/* The output of a call Codex rejected before running it. */
+const REJECTED = /\bCreateProcess \{ message: "Rejected\(/;
 
 function rolloutFile(file) {
   if (typeof file !== 'string' || !file || /\.zst$/.test(file)) return '';
@@ -207,7 +216,13 @@ function callsOf(file) {
       return turns.get(t);
     };
     const calls = new Map();
+    /* Turns with an item_completed line for a call; turns with item_completed lines for messages and reasoning alone;
+       the ids those lines give; the calls whose output was read, and those of them Codex rejected before running. */
     const itemized = new Set();
+    const rewritten = new Set();
+    const given = new Set();
+    const answered = new Set();
+    const rejected = new Set();
     let current = '';
     let cwd = '';
     for (const line of text.split('\n')) {
@@ -221,7 +236,12 @@ function callsOf(file) {
         if (row.type === 'turn_context' && typeof p.cwd === 'string') cwd = p.cwd;
         continue;
       }
-      if (row.type === 'event_msg' && p.type === 'item_completed') { itemized.add(String(p.turn_id || current)); continue; }
+      if (row.type === 'event_msg' && p.type === 'item_completed') {
+        const done = p.item && typeof p.item === 'object' ? p.item : {};
+        (SAID.has(String(done.type || '').toLowerCase()) ? rewritten : itemized).add(String(p.turn_id || current));
+        if (done.id != null && done.id !== '') given.add(String(done.id));
+        continue;
+      }
       if (row.type !== 'response_item') continue;
       const meta = p.internal_chat_message_metadata_passthrough;
       const t = String((meta && meta.turn_id) || current);
@@ -233,6 +253,8 @@ function callsOf(file) {
         const c = calls.get(String(p.call_id || ''));
         if (!c) continue;
         calls.delete(String(p.call_id));
+        answered.add(String(p.call_id));
+        if (REJECTED.test(typeof p.output === 'string' ? p.output : JSON.stringify(p.output || ''))) rejected.add(String(p.call_id));
         const it = c.item;
         it.completedAtMs = at || null;
         if (it.type === 'fileChange') { it.status = patchStatusOf(p.output); continue; }
@@ -254,7 +276,12 @@ function callsOf(file) {
       list.push({ after: list.segments.length - 1, thought: list.segments[list.segments.length - 1], item });
       calls.set(id, { item });
     }
-    for (const [t, v] of [...turns]) if (!v.length || itemized.has(t)) turns.delete(t);
+    for (const [t, v] of [...turns]) {
+      const kept = itemized.has(t) ? [] : rewritten.has(t)
+        ? Object.assign(v.filter((c) => answered.has(c.item.id) && !given.has(c.item.id) && !rejected.has(c.item.id)), { segments: v.segments }) : v;
+      if (kept.length) turns.set(t, kept);
+      else turns.delete(t);
+    }
   }
   read.delete(f);
   read.set(f, { key, turns });
