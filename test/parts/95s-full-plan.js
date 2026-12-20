@@ -1,0 +1,159 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The plan of a whole run of the window tests (test/vscode/full-plan.js, lib/full-plan.js): each step's time on the
+ * system planned for, from its own records, another system's times a ratio, the steps of the same first word, or a
+ * default; the segments on a stand-in step table, by its rules (corpus makers and readers apart, families whole, the
+ * limits, the most steps a segment names, the steps that name the package's build apart where a class of machine cannot
+ * run them, a run of its own option a segment of its own, the core window test whole or cut); the queue over the classes
+ * of machine; the same plan from the same input; the command line; and, on the real step tables, that the tables the
+ * rules read exist and that every step a plan takes is in exactly one segment, which the runners take with --plan-file
+ * and --segment. Nothing here opens a window.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = ({ eq, tmp, root }) => {
+  const full = require(path.join(root, 'test', 'vscode', 'lib', 'full-plan.js'));
+  const common = require(path.join(root, 'test', 'lib', 'shards.js'));
+  standIn({ eq, tmp, full, common });
+  queue({ eq, full });
+  realTables({ eq, tmp, root, full });
+  commandLine({ eq, tmp, root });
+};
+
+/* A step table of the chat window test, in the shape lib/steps.js gives, and one of the core window test. */
+function tables() {
+  const chat = {};
+  const add = (name, order, more = {}) => { chat[name] = { name, order, needs: [], runs: ['fake'], onlyPicked: false, inline: false, ...more }; };
+  add('new-conversation', 20, { inline: true, runs: null });
+  add('alpha', 100); add('alpha-two', 110, { needs: ['alpha'] }); add('beta', 200); add('beta-new', 205); add('beta-x', 210); add('gamma', 300);
+  add('zeta', 350); add('host-mix', 400); add('real-only', 450, { runs: ['real'] }); add('typing-lag-long', 500, { onlyPicked: true });
+  add('cc-compare', 600); add('cc-probe', 610); add('corpus-one', 700, { inline: true, runs: null }); add('corpus-two', 710);
+  return { chat, coreTable: { names: ['alone', 'first-start', 'x', 'y'], needs: { 'first-start': ['alone'] } } };
+}
+
+function standIn({ eq, tmp, full, common }) {
+  const dir = tmp('full-plan-records');
+  const put = (rel, r) => { fs.mkdirSync(path.join(dir, rel), { recursive: true }); fs.writeFileSync(path.join(dir, rel, 'step-times.json'), JSON.stringify(r)); };
+  put('lin', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T01:00:00.000Z', steps: { alpha: 100, 'alpha-two': 50, beta: 200,
+    'beta-x': 30, gamma: 4, 'cc-probe': 2000, 'cc-compare': 900, 'corpus-one': 300, 'corpus-two': 100, 'host-mix': 400, 'new-conversation': 60, 'typing-lag-long': 70 } }));
+  put('lin-r', common.record({ kind: common.KINDS.chat, platform: 'linux', run: 'restricted', at: '2026-12-19T01:30:00.000Z', steps: { restricted: 40 } }));
+  put('lin/rerun/x', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T02:00:00.000Z', steps: { alpha: 9999 } }));
+  put('win', common.record({ kind: common.KINDS.chat, platform: 'win32', at: '2026-12-19T01:00:00.000Z', steps: { alpha: 150, 'alpha-two': 75, beta: 300, 'beta-x': 45, 'cc-compare': 1350 } }));
+  put('core', common.record({ kind: common.KINDS.core, platform: 'linux', at: '2026-12-19T01:00:00.000Z', steps: { alone: 30, 'first-start': 60, x: 90 }, more: { outside: 200 } }));
+  const { chat, coreTable } = tables();
+  const plan = (o) => full.plan({ paths: [dir], chat, coreTable, ...o });
+
+  const lin = plan({ os: 'linux', limit: 10 });
+  const e = lin.estimates.chat;
+  eq([e.alpha, e.gamma, e['beta-new'], e.zeta, e.restricted], [{ seconds: 100, from: 'own' }, { seconds: 8, from: 'own' },
+    { seconds: 115, from: 'similar', word: 'beta', steps: 2 }, { seconds: 60, from: 'default' }, { seconds: 40, from: 'own' }],
+  'a step takes its time on this system, no less than 8 s; with none, the median of the steps of its first word, else a default; a rerun\'s record is not read');
+  const w = plan({ os: 'win32', limit: 10 }).estimates.chat;
+  eq([w.alpha, w['cc-probe'], w.gamma, plan({ os: 'win32' }).factors.chat['linux->win32']], [{ seconds: 150, from: 'own' },
+    { seconds: 3000, from: 'other', system: 'linux', factor: 1.5 }, { seconds: 8, from: 'other', system: 'linux', factor: 1.5 }, { value: 1.5, from: 'records', steps: 5 }],
+  'a step this system has no record of takes another system\'s time times the median ratio of the steps both have, when there are five of them');
+  const d = plan({ os: 'darwin' });
+  eq([d.estimates.chat.alpha, d.factors.chat['linux->darwin']], [{ seconds: 110, from: 'other', system: 'linux', factor: 1.1 }, { value: 1.1, from: 'default', steps: 0 }],
+    'and with fewer, the ratio of the systems\' default factors');
+
+  const seg = (p) => p.segments.map((s) => `${s.name} ${s.kind} ${s.seconds}${s.tags.length ? ` [${s.tags}]` : ''}${s.args.length ? ` ${s.args.join(' ')}` : ''}: ${s.steps.join(' ')}`);
+  eq(seg(lin), ['corpus-01 corpus 2060: cc-probe', 'corpus-02 corpus 1360: cc-compare corpus-one corpus-two', 'chat-01 chat 583 [build-id]: beta-new gamma host-mix',
+    'chat-02 chat 500: alpha alpha-two beta beta-x zeta', 'core core 440: alone first-start x y', 'restricted restricted 40 --restricted: restricted'],
+  'the corpus makers share segments only with each other and the corpus readers, a family stays whole, a step longer than the limit has a segment of its own, and each segment counts the base step once');
+  eq([lin.left, plan({ os: 'linux', release: true }).segments.some((s) => s.steps.includes('typing-lag-long'))],
+    [[{ step: 'real-only', why: 'it does not run on the fake backend' }, { step: 'typing-lag-long', why: 'it runs only where it is named, and the plan is not for a release' }], true],
+    'a step that does not run on the fake backend is left out, and one that runs only where it is named is named only for a release');
+  const chatPattern = lin.segments.find((s) => s.name === 'chat-02');
+  eq([chatPattern.pattern, chatPattern.env, chatPattern.runner, lin.segments.find((s) => s.name === 'core').pattern], ['^(alpha|alpha-two|beta|beta-x|zeta)$',
+    { AGENT_TOWER_CHAT_UI_STEPS: '^(alpha|alpha-two|beta|beta-x|zeta)$' }, 'chat', ''], 'a segment names its steps exactly; the whole core window test names none');
+  eq(seg(plan({ os: 'linux', limit: 10, most: 2 })).filter((l) => / chat /.test(l)).map((l) => l.split(': ')[1].split(' ').length).every((n) => n <= 2), true,
+    'a segment names no more steps than --most');
+
+  const machines = { classes: [{ name: 'fleet', slots: 2, boot: 60 }, { name: 'pool', slots: 2, speed: 1.5, overhead: 30, cannot: ['build-id', 'corpus', 'restricted', 'core'] }] };
+  const split = plan({ os: 'linux', limit: 10, config: machines });
+  eq(seg(split).filter((l) => / chat /.test(l)), ['chat-01 chat 593: alpha alpha-two beta beta-new gamma zeta', 'chat-02 chat 460 [build-id]: host-mix', 'chat-03 chat 90: beta-x'],
+    'where a class of machine cannot run the steps that name the package\'s build, their families keep to segments of their own');
+  eq(split.segments.map((s) => [s.name, s.classes.join(',')]).filter(([n]) => /^(chat-01|chat-02|corpus-01|restricted)$/.test(n)),
+    [['corpus-01', 'fleet'], ['chat-01', 'fleet,pool'], ['chat-02', 'fleet'], ['restricted', 'fleet']], 'each segment lists the classes that can run it');
+
+  const mac = plan({ os: 'darwin', limit: 6.5 });
+  eq([mac.left.filter((l) => /corpus/.test(l.step)).map((l) => l.step), mac.segments.filter((s) => s.kind === 'core').map((s) => `${s.name}: ${s.steps.join(' ')}`)],
+    [['corpus-one', 'corpus-two'], ['core-01: alone first-start y', 'core-02: x']],
+    'on macOS the corpus readers are left out, and the core window test is cut into segments within the limit, each with the steps it needs');
+  eq([plan({ os: 'win32' }).segments.some((s) => s.kind === 'core'), plan({ os: 'linux', core: 'none', look: true }).segments.map((s) => s.kind).filter((k) => k === 'core' || k === 'look')],
+    [false, ['look']], 'on Windows the core window test is not planned by default; --look adds a look run');
+  eq(JSON.stringify(plan({ os: 'win32', config: machines, release: true })), JSON.stringify(plan({ os: 'win32', config: machines, release: true })),
+    'the same records, configuration and options give the same plan');
+  const refused = (o) => { try { plan(o); return ''; } catch (x) { return x.message; } };
+  eq([refused({ os: 'sunos' }), refused({ os: 'linux', core: 'half' }), refused({ os: 'linux', config: { classes: [{ name: 'a', slots: 0 }] } }),
+    refused({ os: 'linux', config: { classes: [{ name: 'a', cannot: ['gpu'] }] } }), refused({ os: 'linux', config: { win32: { classes: [] } } })].map((m) => m.length > 0),
+  [true, true, true, true, true], 'a system, a way to run the core window test, or a class of machine it cannot read is refused');
+}
+
+function queue({ eq, full }) {
+  const segs = [{ name: 's2', kind: 'corpus', seconds: 300, tags: [] }, { name: 's1', kind: 'chat', seconds: 100, tags: [] },
+    { name: 's3', kind: 'chat', seconds: 50, tags: ['build-id'] }, { name: 's4', kind: 'restricted', seconds: 10, tags: [] }, { name: 's5', kind: 'look', seconds: 5, tags: [] }];
+  const classes = full.classesOf({ classes: [{ name: 'fleet', slots: 1, overhead: 10, boot: 100, cannot: ['look'] },
+    { name: 'pool', slots: 2, speed: 2, overhead: 5, cannot: ['corpus', 'build-id', 'restricted', 'look'] }] }, 'linux');
+  const q = full.simulate(segs, classes);
+  eq([q.slots.map((s) => `${s.name} ${s.end}: ${s.segments.map((x) => `${x.name}@${x.start}`).join(' ')}`), q.end, q.slowest, q.slotSeconds, q.busySeconds, q.unplaced],
+    [['fleet-1 490: s2@100 s3@410 s4@470', 'pool-1 205: s1@0', 'pool-2 0: '], 490, { slot: 'fleet-1', segments: ['s2', 's3', 's4'] }, 695, 595, ['s5']],
+    'the queue gives each segment, longest first, to the free slot of a class that can run it, after its boot, at its speed and with its overhead; one no class can run is said');
+}
+
+function realTables({ eq, tmp, root, full }) {
+  const chatSteps = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'steps.js'));
+  const ccCompare = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'cc-compare.js'));
+  const names = Object.keys(chatSteps.STEPS);
+  eq(full.BUILD_ID.filter((n) => !chatSteps.STEPS[n]), [], 'every step of the table of steps that name the package\'s build is a step of the chat window test');
+  /* A step whose own lib fetches the released package to install the package under test over it. */
+  const libOf = (n) => { const m = /require\('\.\.\/lib\/([\w-]+)'\)/.exec(fs.readFileSync(path.join(chatSteps.DIR, `${n}.js`), 'utf8')); return m ? m[1] : ''; };
+  const fetches = names.filter((n) => !chatSteps.STEPS[n].inline && libOf(n) && /\boldPackage\(/.test(fs.readFileSync(path.join(chatSteps.DIR, '..', 'lib', `${libOf(n)}.js`), 'utf8')));
+  eq([fetches.length > 0, fetches.filter((n) => !full.BUILD_ID.includes(n))], [true, []], 'and every step whose code fetches the released package is in it');
+  eq([names.filter((n) => full.CORPUS_STEPS.test(n)).length > 0, names.filter((n) => ccCompare.wanted(new Set([n]))).length > 0], [true, true],
+    'some steps read the test corpus, and some make one (lib/cc-compare.js wanted())');
+  for (const os of full.SYSTEMS) {
+    const p = full.plan({ os, release: true });
+    const named = p.segments.filter((s) => s.runner === 'chat' && !s.args.length).flatMap((s) => s.steps);
+    const want = full.chatNames({ release: true, corpus: full.DEFAULTS[os].corpus }).names;
+    eq([named.length, new Set(named).size, want.filter((n) => !named.includes(n)), p.segments.filter((s) => s.runner === 'chat' && s.steps.length > full.MOST).map((s) => s.name),
+      p.segments.filter((s) => s.kind === 'restricted').length, p.queue.unplaced],
+    [want.length, want.length, [], [], 1, []], `${os}: every step the plan takes is in one segment, none names more than ${full.MOST}, and the restricted run has one`);
+  }
+}
+
+function commandLine({ eq, tmp, root }) {
+  const dir = tmp('full-plan-cli');
+  const tool = path.join(root, 'test', 'vscode', 'full-plan.js');
+  const machines = path.join(dir, 'machines.json');
+  fs.writeFileSync(machines, JSON.stringify({ linux: { classes: [{ name: 'ec2', slots: 3, overhead: 150, cannot: ['chat'] }, { name: 'pool', slots: 8, speed: 1.1, overhead: 90, cannot: ['corpus', 'core', 'look'] }] } }));
+  const planFile = path.join(dir, 'plan.json');
+  const r = cp.spawnSync(process.execPath, [tool, '--os', 'linux', '--machines', machines, '--release', '--out', planFile, '--text'], { encoding: 'utf8', timeout: 120000 });
+  eq([r.status, /^plan of a whole run on linux: \d+ segments; limits 30 min, corpus 25 min, 19 steps; for a release; core window test: whole$/m.test(r.stdout),
+    /^queue: ends at [\d.]+ min on /m.test(r.stdout), fs.existsSync(planFile)], [0, true, true, true], 'full-plan.js writes the plan with --out and prints a summary with --text');
+  const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+  eq([p.kind, p.segments.filter((s) => s.kind === 'corpus').every((s) => s.classes.join() === 'ec2'), p.segments.filter((s) => s.kind === 'chat').every((s) => s.classes.join() === 'pool')],
+    ['agent-tower-full-plan', true, true], 'the classes of machine come from the configuration given for the system');
+  const bad = cp.spawnSync(process.execPath, [tool, '--os', 'linux', '--frobnicate'], { encoding: 'utf8', timeout: 60000 });
+  eq([bad.status, /^test\/vscode\/full-plan\.js: no option "--frobnicate"/.test(bad.stderr)], [2, true], 'an option it does not know is said in one line, with exit status 2');
+
+  /* The chat window test takes a segment of the plan: its steps, with the base step, or its own run. */
+  const chatRun = path.join(root, 'test', 'vscode', 'chat', 'run.js');
+  const env = { ...process.env };
+  for (const k of ['AGENT_TOWER_CHAT_UI_STEPS', 'AGENT_TOWER_CHAT_UI_SHARD', 'AGENT_TOWER_CHAT_UI_SHARD_TIMES', 'CI']) delete env[k];
+  const chat = p.segments.find((s) => s.kind === 'chat');
+  const one = cp.spawnSync(process.execPath, [chatRun, '--plan', '--shard', '1/1', '--plan-file', planFile, '--segment', chat.name], { encoding: 'utf8', env, timeout: 120000 });
+  const line = (one.stdout.split('\n').find((l) => /^ {2}shard 1\/1 \(this run\): /.test(l)) || '').replace(/^.*?: \d+ steps?: /, '').split(' ');
+  eq([one.status, [...line].sort()], [0, ['new-conversation', ...chat.steps].sort()], 'chat/run.js --plan-file --segment takes the segment\'s steps and the base step');
+  const own = cp.spawnSync(process.execPath, [chatRun, '--plan', '--shard', '1/1', '--plan-file', planFile, '--segment', 'restricted'], { encoding: 'utf8', env, timeout: 120000 });
+  eq([own.status, /^1 shard of the restricted run, one step, which the first shard takes$/m.test(own.stdout)], [0, true], 'and a segment of a run of its own option runs with that option');
+  const reruns = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'reruns.js'));
+  eq(reruns.argsFor(['--plan-file', planFile, '--segment', 'x', '--restricted'], { out: 'o', vsix: 'v', exe: '' }), ['--restricted', '--out', 'o', '--vsix', 'v', '--reruns', '0'],
+    'a step run alone after the summary takes the segment\'s options, and not the segment');
+}

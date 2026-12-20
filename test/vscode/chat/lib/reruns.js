@@ -18,7 +18,8 @@ const path = require('path');
 
 const SUMMARY = /^VS Code window: (\d+) passed, (\d+) failed, (\d+) skipped/gm;
 /* Options of the run that a step run alone does not take, with the value each takes. */
-const DROP = { '--out': 1, '--shard': 1, '--shard-times': 1, '--reruns': 1, '--within': 1, '--vsix': 1, '--vscode': 1, '--plan': 0 };
+const DROP = { '--out': 1, '--shard': 1, '--shard-times': 1, '--reruns': 1, '--within': 1, '--vsix': 1, '--vscode': 1, '--plan': 0,
+  '--plan-file': 1, '--segment': 1 };
 
 /** The counts of the last summary line in `text`, or null when it has none. */
 function summaryOf(text) {

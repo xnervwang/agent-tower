@@ -137,4 +137,4 @@ function describe(p, { index = 0, read = null } = {}) {
   return lines;
 }
 
-module.exports = { RECORD, STATIC, parse: common.parse, record, readTimes, plan, pick, fewest, describe, clock: common.clock, longest };
+module.exports = { RECORD, KIND, SKIP, STATIC, parse: common.parse, record, readTimes, plan, pick, fewest, describe, clock: common.clock, longest };

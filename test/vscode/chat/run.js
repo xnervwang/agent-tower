@@ -153,7 +153,10 @@
  * steps, split by the step times in the records --shard-times names (or AGENT_TOWER_CHAT_UI_SHARD_TIMES: files, or
  * folders to search, separated as in PATH), and with no record by the static table of step names (lib/shards.js).
  * --plan prints that split, or with --within <minutes> the fewest shards that keep each within that time, and opens no
- * window. As each step ends its time goes into <out>/step-times.json, a record a later split reads. After the summary
+ * window. As each step ends its time goes into <out>/step-times.json, a record a later split reads. --plan-file <plan>
+ * --segment <name> runs that segment of a plan of a whole run (test/vscode/full-plan.js): its steps, named in
+ * AGENT_TOWER_CHAT_UI_STEPS, and its options, such as --restricted; its steps that fail run alone with those options
+ * too. After the summary
  * line each step with a failed check runs once more alone, with the steps it needs, in a window of its own, up to
  * --reruns <n> of them (10; 0 runs none), its results in <out>/rerun (lib/reruns.js); the steps are then listed as
  * passed alone, failing alone or not run alone, also in <out>/reruns.json. A failed check keeps a screenshot and each
@@ -173,6 +176,20 @@ const path = require('path');
 const HERE = __dirname;
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const args = process.argv.slice(2);
+/* --plan-file <plan> --segment <name>: the segment's options in their place on the command line, and its steps in
+   AGENT_TOWER_CHAT_UI_STEPS (test/lib/shards.js withSegment()). ARGV is the command line so made, which a failed step
+   run alone is given (lib/reruns.js). */
+const SEGMENT = (() => {
+  try {
+    const { argv, segment } = require('../../lib/shards').withSegment(args, 'chat');
+    if (!segment) return null;
+    args.splice(0, args.length, ...argv);
+    if (segment.pattern) process.env.AGENT_TOWER_CHAT_UI_STEPS = segment.pattern;
+    else delete process.env.AGENT_TOWER_CHAT_UI_STEPS;
+    return segment;
+  } catch (e) { console.error(`test/vscode/chat/run.js: ${e.message}`); process.exit(2); }
+})();
+const ARGV = [...args];
 const flag = (name, d = '') => { const i = args.indexOf(name); if (i < 0) return d; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 
@@ -444,7 +461,7 @@ async function afterRun() {
   /* Each step alone is run.js again, in a process of its own; one that stops moving is stopped after 45 minutes, so that
      the steps after it still run alone. */
   const spawnOne = (name, n, dir) => reruns.spawnRun({ script: __filename, dir, env: reruns.envFor(process.env, name),
-    args: reruns.argsFor(process.argv.slice(2), { out: dir, vsix: RESULT.vsix, exe: RESULT.exe }) });
+    args: reruns.argsFor(ARGV, { out: dir, vsix: RESULT.vsix, exe: RESULT.exe }) });
   console.log('');
   const got = await reruns.rerunAll({ failed: RESULT.failed, limit, out: OUT, spawnOne, say: (line) => console.log(line) });
   for (const line of reruns.lines(got, { out: OUT })) console.log(line);
@@ -454,6 +471,8 @@ async function afterRun() {
 
 async function main() {
   if (PLAN) return printPlan();
+  if (SEGMENT && SHARD) throw new Error('--segment names its steps itself: it takes no --shard');
+  if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'its own run'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}`);
   if (!LOCAL && process.env.CI !== 'true') throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   if (!EXE && process.env.CI !== 'true') throw new Error('--vscode <executable> is needed: only a CI=true run downloads VS Code');
   if (EXE && !fs.existsSync(EXE)) throw new Error(`no VS Code at ${EXE}`);
