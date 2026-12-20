@@ -2605,7 +2605,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await patch('s-all', { state: 'prompt', activity: 'waiting' });
     check(await noToast('Waits with notifications off', 6000), 'and a conversation starting to wait is not announced');
     check(!!await until(async () => (await bell()) === 2, 10000, 300), 'but it is counted', await bell());
-    await look('notify-settings', { expect: 'The Conversations entry of Agent Tower in the status bar reads 2 conversations need you in the bar\'s own colours, and no notification is on screen.' },
+    await look('notify-settings', { expect: 'The Conversations entry of Agent Tower in the status bar reads 2 conversations need you, its icon and words in blue with no background behind it, as while any conversation needs you, and no notification is on screen.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentTower.notifications.enabled', true);
     await settle();
@@ -2725,7 +2725,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }, 10000, 300);
     check(!!off, 'with agentTower.conversationsView off, the Conversations and Answer views go', off);
     check((await bell()) === 1, 'while the status bar entry still counts the conversation waiting', await entry('conversations'));
-    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you in the bar\'s own colours and the token mode entry All.' },
+    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you, its icon and words in blue with no background behind it, and the token mode entry All.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentTower.conversationsView', true);
     await showConversations();
@@ -3620,7 +3620,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const tips = [];
     for (const act of ['pin', 'rename', 'archive']) tips.push(await tipOf(SLT.quiet, act));
     check(sameList(tips, ['Pin', 'Rename', 'Archive']), 'resting the pointer on a row\'s button shows what the button does, not the conversation\'s details', tips);
-    await look('sessions-button-tip', { pointer: true, expect: 'The row Nothing going on with its buttons showing at the right, the pointer on the archive button, and a small box under that button that says Archive and nothing else.' }, sidebarBox());
+    await look('sessions-button-tip', { pointer: true, expect: 'The row Nothing going on with its buttons showing at the right, the pointer on the archive button, and a small box under that button, or above it since the row is at the bottom of the list, that says Archive and nothing else.' }, sidebarBox());
     await page.mouse.move(5, 5);
     await slRowLoc(SLT.quiet).click({ button: 'right' });
     await slMenu();
@@ -5128,7 +5128,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     /* The Output view keeps its last line in view, and in a short window that is all that shows under the editor. */
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('show-status', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the Agent Tower version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list; the first few of them may be scrolled above the picture.' },
+    await look('show-status', { expect: 'The Output panel, maximized, with Agent Tower chosen. What it shows is what Show Status wrote: first the Agent Tower version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, the messages folder, the conversation in front, the source codex with its plans folder and the session list, then lines starting Claude Code: and Codex: from the chat pages\' engines, among them the Codex work plan\'s and its plans folder; the first lines may be scrolled above the picture, so that only the later ones show.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
   });
@@ -6510,7 +6510,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const beside = await press();
       check(beside === 'agentTower.chat.focusInput', `beside the stand-in of the Claude Code extension, ${KEY} in an editor is still Agent Tower's: it runs agentTower.chat.focusInput, not claude-vscode.focus`,
         { beside, all: invoked().slice(-5) });
-      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification.` });
+      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt beside the stand-in of the Claude Code extension. No error notification, but for one saying Codex is not installed: the side bar\'s new chat page in front is a Codex one, and this machine has no codex program.` });
     } finally {
       if (listedIds().includes(CLAUDE)) {
         const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
