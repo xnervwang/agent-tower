@@ -5,7 +5,10 @@
 'use strict';
 /*
  * The Resources view in the Conversations panel (agentTowerPanel): what the conversation in front registered as its own
- * (src/resources.js), the conversation the Work plan view shows. Each item is named by the last part of its path and
+ * (src/resources.js), the conversation the Work plan view shows. It is in the panel only while some conversation on
+ * this machine has registered something (the context key SHOWN, which the view's `when` in package.json reads): VS Code
+ * gives each view of a panel at least 200 pixels, so a third view would take that room from the Conversations and Answer
+ * views even with nothing to list, and in a panel too narrow for the three it is cut off at the panel's right edge. Each item is named by the last part of its path and
  * described by its kind and size, or `missing`; its hover gives the whole path, when it was registered, its note and the
  * other conversations that hold it too. A folder's size is counted after the item is drawn, up to SIZE_MS or
  * SIZE_ENTRIES entries, and then written "≥".
@@ -28,6 +31,7 @@ const THEIRS = 'agentTowerResource.other';
 const EMPTY = 'No resources registered by the conversation in front.';
 const NONE = 'No conversation is in front.';
 const RESTRICTED = 'Agent Tower changes nothing in Restricted Mode.';
+const SHOWN = 'agentTower.resourcesShown';
 
 class ResourcesProvider {
   /*
@@ -48,6 +52,7 @@ class ResourcesProvider {
     this.sizes = new Map();
     this.reading = 0;
     this.view = null;
+    this.shown = undefined;
   }
 
   /* The conversation in front; the view is read again when it changes. */
@@ -75,6 +80,7 @@ class ResourcesProvider {
     if (n !== this.reading) return;
     this.items = items;
     this.readOnly = readOnly;
+    this.showIn(typeof this.resources.anyRegistered === 'function' ? this.resources.anyRegistered() : true);
     this.paintMessage();
     this.changed.fire();
     await Promise.all(items.filter((it) => !it.missing && !this.sizes.has(it.path)).map((it) => this.resources.sizeOf(it.path).then((s) => {
@@ -82,6 +88,13 @@ class ResourcesProvider {
       this.sizes.set(it.path, s);
       this.changed.fire(it);
     }, () => {})));
+  }
+
+  /* Puts the view in the panel or takes it out, once each time that changes. */
+  showIn(shown) {
+    if (shown === this.shown) return;
+    this.shown = shown;
+    try { Promise.resolve(this.vscode.commands.executeCommand('setContext', SHOWN, shown)).catch(() => {}); } catch (_) { /* no context keys here */ }
   }
 
   paintMessage() {
@@ -184,4 +197,4 @@ function createResourcesView(host) {
   return { provider, view, removeNow, unregister, dispose: () => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } } };
 }
 
-module.exports = { ResourcesProvider, createResourcesView, VIEW_ID, REMOVE_NOW, UNREGISTER, MINE, THEIRS, EMPTY, NONE };
+module.exports = { ResourcesProvider, createResourcesView, VIEW_ID, REMOVE_NOW, UNREGISTER, MINE, THEIRS, EMPTY, NONE, SHOWN };

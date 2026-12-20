@@ -764,7 +764,7 @@
         {
           "id": "agentTower.resources",
           "name": "%agentTower.resources.name%",
-          "when": "!agentTower.alone && config.agentTower.conversationsView"
+          "when": "!agentTower.alone && config.agentTower.conversationsView && agentTower.resourcesShown"
         }
       ],
       "agentTowerSupervisor": [

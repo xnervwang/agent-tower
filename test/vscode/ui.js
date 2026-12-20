@@ -4406,15 +4406,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   });
 
   /* The Resources view in the Conversations panel: the registrations of the conversation in front, each with Remove Now
-     and Unregister. */
+     and Unregister. It is in the panel only while some conversation on this machine has registered something
+     (src/resources-view.js). */
   await step('resources-view', async () => {
     needs('sessions-rows');
+    const inPanel = () => page.evaluate(() => [...document.querySelectorAll('[id="workbench.parts.panel"] .pane > .pane-header')]
+      .some((h) => (h.getAttribute('aria-label') || '').startsWith('Resources Section')));
+    await showConversations();
+    check(!!await until(async () => !await inPanel() || null, 15000, 300), 'with nothing registered on this machine, the Conversations panel has no Resources view');
     const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-keep-'));
     const drop = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-drop-'));
     const file = registerResources('codex', 'sl-quiet', [[keep, 'dir'], [drop, 'dir']]);
     await openConv('sl-quiet');
     await frontIs(SLT.quiet);
     await showConversations();
+    check(!!await until(inPanel, 15000, 300), 'once a conversation has registered something, the Resources view is in the panel');
     await exec('agentTower.resources.focus');
     const rows = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 2 && r; }, 10000, 300);
     check(!!rows && rows.map((r) => r.title).sort().join('|') === [path.basename(keep), path.basename(drop)].sort().join('|') && rows.every((r) => /^dir · /.test(r.description)),
@@ -4430,6 +4436,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Remove$/ }).first().click();
     await removing;
     check(!!await until(() => !fs.existsSync(drop) && !fs.existsSync(file), 8000, 300), 'and on Remove it goes, and so does the registration left empty');
+    check(!!await until(async () => !await inPanel() || null, 15000, 300), 'with nothing registered any more, the Resources view leaves the panel');
     fs.rmSync(keep, { recursive: true, force: true });
     await src('return src.close(arg);', 'sl-quiet');
   });

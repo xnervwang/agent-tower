@@ -82,7 +82,7 @@ For a [temporary conversation](temporary-conversations.md#what-is-deleted), you 
 
 ## The Resources view
 
-**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. If your VS Code display language is Simplified Chinese, the view is named **资源**. It shows what the conversation in front has registered. This is the same conversation you see in the **Work plan** view.
+**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. If your VS Code display language is Simplified Chinese, the view is named **资源**. It shows what the conversation in front has registered. This is the same conversation you see in the **Work plan** view. The view appears once a conversation on this machine registers something, and goes again when nothing is registered.
 
 ### Read an item
 

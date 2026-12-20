@@ -22,7 +22,7 @@
 ### New
 
 - Conversations can register files, folders and Git worktrees they create on this machine. **Delete...** lists the registered items and the conversation's scratch folder so you can select which to remove with the conversation.
-  - The **Resources** view in the **Conversations** panel lists registered items. Each row has **Remove Now** and **Unregister** buttons.
+  - The **Resources** view in the **Conversations** panel lists registered items. Each row has **Remove Now** and **Unregister** buttons. The view shows while a conversation on this machine has something registered.
   - `agentTower.chat.resources` defaults to on and applies when `agentTower.tokenMode` is `Custom`. Resources are on under `All features` and off under `Essential features`.
 - On Claude Code, Codex and OpenCode pages, `agentTower.chat.replyStreaming` controls when text appears during a reply:
   - `paragraphs` (default) matches the Claude Code panel. The first paragraph streams as the reply is written. For later paragraphs, the page waits for the blank line after each one. Lists appear a few items at a time.

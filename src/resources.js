@@ -140,6 +140,14 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     return out;
   }
 
+  /* Whether some conversation has a registration on this machine's home folder. A registration left with nothing in it
+     is removed (rewrite), so any file of one in a source's folder is one. */
+  function anyRegistered() {
+    let dirs = [];
+    try { dirs = fs.readdirSync(root(), { withFileTypes: true }).filter((d) => d.isDirectory() && safeName(d.name)).map((d) => d.name); } catch (_) { return false; }
+    return dirs.some((d) => { try { return fs.readdirSync(path.join(root(), d)).some((f) => f.endsWith('.json') && safeName(f.slice(0, -5))); } catch (_) { return false; } });
+  }
+
   /* The other conversations whose registration holds `p`, but for those in `except` (a set of keyOf()). */
   function holdersOf(p, except = new Set(), every = null) {
     return (every || all()).filter((h) => !except.has(h.key) && h.entries.some((e) => e.path === p)).map((h) => ({ sourceId: h.sourceId, sessionId: h.sessionId, key: h.key }));
@@ -369,7 +377,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     return { bytes, capped };
   }
 
-  return { root, filesOf, read, all, holdersOf, judge, plan, checked, unregister, forget, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
+  return { root, filesOf, read, all, anyRegistered, holdersOf, judge, plan, checked, unregister, forget, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
 }
 
 /* "worktree · 1.2 GB", the size "≥ 3.1 GB" when counting stopped early. */

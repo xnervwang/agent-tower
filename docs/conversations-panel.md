@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has three views. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has two views, and a third, **Resources**, while a conversation on this machine has something registered. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -146,7 +146,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## The Resources view
 
-**Resources** shows the registered items for the same conversation you see in **Work plan**. You can remove an item now or unregister it. See [Resources](resources.md#the-resources-view).
+**Resources** shows the registered items for the same conversation you see in **Work plan**. You can remove an item now or unregister it. The view is in the tab only while some conversation on this machine has something registered, so that it takes no room from the other two otherwise. See [Resources](resources.md#the-resources-view).
 
 ## Restricted Mode
 
