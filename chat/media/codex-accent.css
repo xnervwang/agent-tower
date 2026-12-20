@@ -13,8 +13,10 @@
    --cx-on-accent    the words and marks on that fill: near black on the green, white on the deep green, the theme's
                      button words in a high contrast one
    --cx-accent-hover the fill under the pointer: the fill 12% of the way to black, the theme's in a high contrast one
-   The page's rules use the theme's focus, button and progress colours; on a Codex page those are pointed at the tokens
-   here, so every rule that uses them takes the green with no rule of its own. A high contrast theme keeps the theme's
+   The page's rules use the theme's focus, button and progress colours; on a Codex page the last rules of chat.css,
+   which a page loads right before this sheet, point those at the tokens here, so every rule that uses them takes the
+   green with no rule of its own. The sidebar's home page embeds this whole sheet without those rules
+   (chat/src/host/chat-sidebar.js HOME_STYLES). A high contrast theme keeps the theme's
    colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
    Code page's stays in its clay. */
 body[data-agent="Codex"] {

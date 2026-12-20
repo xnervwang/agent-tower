@@ -2,10 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* ---- Model popup: start ---- The model popup of the sidebar's home page (#homePop), as Codex's composer draws it
-   (codex-chrome.js pickerShell); the home page embeds this part of the file in its own style
-   (chat/src/host/chat-sidebar.js), and a conversation's page has the speed control's rules from it. The box: 254px wide, round, of the input's colour at 90%
-   over a blur, with a hairline ring drawn twice, as Codex's, and a soft shadow; placed by the page next to its button. */
+/* The model popup of the sidebar's home page (#homePop), as Codex's composer draws it (codex-chrome.js pickerShell):
+   the home page embeds the whole sheet in its own style (chat/src/host/chat-sidebar.js HOME_STYLES), and a
+   conversation's page, which loads it right after codex-chrome.css, has the speed control's rules from it. The box:
+   254px wide, round, of the input's colour at 90% over a blur, with a hairline ring drawn twice, as Codex's, and a soft
+   shadow; placed by the page next to its button. */
 .home-pop.cx-mp-box {
   position: fixed;
   z-index: 30;
@@ -418,9 +419,10 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
    data-cx-guess on #tools): the page cannot adopt a style sheet, or has no canvas to measure the model's name. The
    model pill then gives up room before the row's other parts, so that its loading bar, wider than most model names,
    does not push the row onto a second line (codex-chrome.js fitWords). In a box wider than 400px the Plan and IDE
-   context labels get room before the bar, and the bar before the spacer after the agent map's pill (below): at its full
-   width the bar would cut those labels short. When it can set the width, codex-chrome.js gives the bar the model name's
-   width, or the bar's full width before the name is known (LOADING_BAR_WIDTH), and lays the row out for that width. */
+   context labels get room before the bar, and the bar before the spacer after the agent map's pill
+   (codex-chrome.css): at its full width the bar would cut those labels short. When it can set the width,
+   codex-chrome.js gives the bar the model name's width, or the bar's full width before the name is known
+   (LOADING_BAR_WIDTH), and lays the row out for that width. */
 body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-model-state="loading"]) {
   flex-shrink: 9999;
 }
@@ -603,4 +605,3 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
   white-space: nowrap;
   pointer-events: none;
 }
-/* ---- Model popup: end ---- */

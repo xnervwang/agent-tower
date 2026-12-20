@@ -431,8 +431,8 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
 /* The confirmation dialog that Full access opens on a conversation's page (codex-chrome.js askFullAccess). It uses the
-   Share feedback dialog's box (codex-composer.css), but like Codex's Full access dialog it is modal: a click on the
-   dimmed layer beside it answers no, and the box cannot be resized. */
+   Share feedback dialog's box (codex-feedback-dialog.css), but like Codex's Full access dialog it is modal: a click on
+   the dimmed layer beside it answers no, and the box cannot be resized. */
 .cx-fb-cover.cx-fa-cover {
   pointer-events: auto;
 }

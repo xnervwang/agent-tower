@@ -2,14 +2,14 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* ---- Share feedback dialog: start ----
-   The Share feedback dialog as Codex's draws it on a conversation's page and on its home page (codex-composer.js
-   feedbackDialog builds it). The sidebar's home page embeds this part as it is (chat/src/host/chat-sidebar.js), so it
-   uses only VS Code's colours and names everything it draws: a card of the input's colour at 90% over a blur, 600px
-   wide at most and 92% of the page in a narrow one, 20px inside; the title at 16px with × 16px from the corner; the
-   kinds as round chips at 14px; the details at 12px in a rounded box; the logs box drawn as Codex's 14px square; a
-   line 16px from each side; the fine print at 12px with Learn more a link in it; and Submit, 28px high with room for
-   the spinner Codex shows in it while sending. */
+/* The Share feedback dialog as Codex's draws it on a conversation's page and on its home page (codex-composer.js
+   feedbackDialog builds it). A conversation's page loads this sheet right before codex-composer.css, whose Chat
+   memories box is built over the dialog's box; the sidebar's home page embeds the whole sheet as it is
+   (chat/src/host/chat-sidebar.js HOME_STYLES), so it uses only VS Code's colours and names everything it draws: a card
+   of the input's colour at 90% over a blur, 600px wide at most and 92% of the page in a narrow one, 20px inside; the
+   title at 16px with × 16px from the corner; the kinds as round chips at 14px; the details at 12px in a rounded box;
+   the logs box drawn as Codex's 14px square; a line 16px from each side; the fine print at 12px with Learn more a link
+   in it; and Submit, 28px high with room for the spinner Codex shows in it while sending. */
 /* Nothing dims or blurs the page under it, as under Codex's, and it is not modal: the layer only places the dialog,
    and a click beside it goes to the page under it. The dialog's corner sizes it, down to Codex's least size. */
 .cx-fb-cover {
@@ -555,4 +555,3 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   font-size: 11px;
   line-height: 16px;
 }
-/* ---- Share feedback dialog: end ---- */

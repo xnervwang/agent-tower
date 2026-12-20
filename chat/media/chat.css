@@ -268,10 +268,11 @@ body.vscode-high-contrast[data-agent="Codex"] {
    --at-page-logo  the icon's own colour, which tints your message's fill
    --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
                    button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
-                   4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, at the end of this sheet)
+                   4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, codex-accent.css)
    --at-theme-focus the theme's own focus colour, worked out on the root, where a Codex page has not yet pointed the
-                   theme's colours at its green (a Codex page's accent, at the end of this sheet), and --at-theme-accent the accent the
-                   keyboard's focus ring takes from it on every page, as --at-accent is worked out on a Claude Code page */
+                   theme's colours at its green (its accent, codex-accent.css, pointed at by the last rules of this
+                   sheet), and --at-theme-accent the accent the keyboard's focus ring takes from it on every page, as
+                   --at-accent is worked out on a Claude Code page */
 :root {
   --at-theme-focus: var(--vscode-focusBorder);
   --at-theme-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha));
@@ -6203,7 +6204,7 @@ html body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
   --ring-mark: var(--at-page-mark);
 }
 /* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
-   (its accent at the end of this sheet): a faint green fill with a dimmed green mark. */
+   (its accent, codex-accent.css): a faint green fill with a dimmed green mark. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
   opacity: 1;
   background: color-mix(in srgb, var(--cx-green) 18%, transparent);
@@ -11919,6 +11920,10 @@ body.vscode-high-contrast .part-broken-logs {
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* A Codex page's green: the theme's focus, button and progress colours pointed at its accent's tokens, which
+   codex-accent.css sets and a page loads right after this sheet; the stop button and the context ring in that green in
+   a high contrast theme. The sidebar's home page embeds codex-accent.css but not these rules, pointing only its own
+   parts at the tokens (chat/src/host/chat-sidebar.js). */
 body[data-agent="Codex"]:not(.vscode-high-contrast) {
   --vscode-focusBorder: var(--cx-accent);
   --vscode-button-background: var(--cx-accent-fill);

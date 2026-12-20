@@ -2,8 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex page's `$` list, "+" menu, /status card and Share feedback dialog (codex-composer.js), in chat.css's
-   colours and sizes. */
+/* A Codex page's `$` list, "+" menu, /status card and the boxes built over the Share feedback dialog's
+   (codex-composer.js), in chat.css's colours and sizes. The dialog itself is codex-feedback-dialog.css, which a page
+   loads right before this sheet and the sidebar's home page embeds whole. */
 
 /* A skill's row: its name, its one line, and where it comes from at the right, as Codex's `$` list has them. */
 .menu-item.skill .menu-name {
@@ -238,8 +239,8 @@
   cursor: pointer;
 }
 
-/* The Chat memories box of /memories, built over the feedback dialog's box: an icon by the title and what the switches
-   apply to, then each switch with its words, and Done. */
+/* The Chat memories box of /memories, built over the feedback dialog's box (codex-feedback-dialog.css, before this
+   sheet): an icon by the title and what the switches apply to, then each switch with its words, and Done. */
 .cx-mem-head {
   display: flex;
   align-items: flex-start;
