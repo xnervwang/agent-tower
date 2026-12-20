@@ -175,7 +175,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 {{list-refusals}}
 

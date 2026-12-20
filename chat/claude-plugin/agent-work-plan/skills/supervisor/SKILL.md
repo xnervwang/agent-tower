@@ -317,9 +317,9 @@ turn on the message: use this when the user agreed that a conversation they are 
 such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
 later, the tab takes up that same conversation.
 
-Open a conversation only if the user named it and asked you to open it or pass something to it. The user may have said
-it to you this turn, or in another conversation whose transcript you have read to check the user's own words, as with a
-handoff (below).
+Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
+user may have said it to you this turn, or in another conversation whose transcript you have read to check the user's
+own words, as with a handoff (below).
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
@@ -349,9 +349,10 @@ The script prints one of these:
 - `Still opening: ...` or `Unclear whether it was opened: ...`: wait a few minutes, then check
   `steward-peek.py <session id>`. The first means a window accepted the request and is still loading the conversation;
   the second, that a window took the request but gave no answer in time. If the conversation still shows as not
-  running and its transcript has nothing newer than the time `steward-relay.py` printed this, close its tab with
-  `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing the
-  editor tab leaves the conversation available to reopen. If it still does not load, tell the user.
+  running, its transcript has nothing newer than the time `steward-relay.py` printed this, and it has a tab (you added
+  `--tab` or `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume`
+  without asking the user first. Closing the editor tab leaves the conversation available to reopen. If it has no tab,
+  or it still does not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
@@ -380,9 +381,9 @@ For a rename you initiate, keep the title at most 32 wide. Count each CJK or ful
 each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
 place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
-The script refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
-brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
-24-hour check, the earliest time you can rename again.
+`steward-relay.py` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
+only in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and,
+for the 24-hour check, the earliest time you can rename again.
 
 If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
 before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
@@ -419,8 +420,8 @@ EOF
 ```
 
 Agent Tower carries out such a rename only when the user typed in this conversation within the 30 minutes before the
-command. For a user-requested rename, only the width limit of 32 applies. The rename does not count toward the 30-minute
-interval.
+command. For a user-requested rename, only the width limit of 32 applies. It does not count toward the 30 minutes after
+your own last rename or title suggestion.
 
 Use the `codex:<thread id>` key for a Codex conversation or the `opencode:<session id>` key for an OpenCode
 conversation. Follow the same steps for renames and title suggestions. The rename goes through Agent Tower. The key for
@@ -470,7 +471,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
 their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
@@ -512,7 +514,8 @@ Supervisor panel.
 
    `--open <folder>` starts the conversation only in a VS Code window whose first folder is `<folder>`. Otherwise,
    the script prints that no such window took the request. Use `steward-relay.py --windows` to see each open VS Code
-   window's name and folders. It prints no session IDs. On success, use the ID printed as `Session id: <session id>`.
+   window's name and folders; it prints no session IDs. When `--open` succeeds, it prints the new conversation's ID as
+   `Session id: <session id>`.
    Agent Tower ticks the new conversation for you in the Supervisor panel. You lead it until the move.
 
 3. Rename the new conversation. Use the name the user gave, or a short name for the work.
@@ -785,9 +788,9 @@ its agent is not running in Agent Tower's background process. If the conversatio
 waiting, it prints "Still opening" and tells you to check later with `steward-peek.py` and the key.
 
 While the conversation waits for the user to approve a tool or answer a question, it does not accept your message.
-`steward-relay.py` prints the reason. Tell the user the prompt is waiting in that window and only they can answer it
-there. Do not try to send the message another way. If the conversation asks for a decision in its reply after the user
-answers the prompt, you can pass on the user's decision.
+`steward-relay.py` prints the reason. Tell the user the prompt is waiting in that conversation and only they can
+answer it there. Do not try to send the message another way. If the conversation asks for a decision in its reply
+after the user answers the prompt, you can pass on the user's decision.
 
 `SendMessage` does not reach a Codex, OpenCode or Antigravity conversation. Read it with `steward-peek.py` as you would a
 Claude Code conversation, giving its key:

@@ -152,6 +152,40 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, and takes a handoff from a Claude Code, an '
         + 'OpenCode or an Antigravity conversation it leads');
     }
+    /* Codex's and OpenCode's know Antigravity conversations as Claude Code's does: the key, the list line and the refused
+       rename. In every skill a sentence names what it refers to: the conversation a prompt waits in, which may have no
+       window; the script or tool that refuses a rename, not the peek just before it; a close-and-reopen only for a
+       conversation that has a tab, since --open and --resume open none by default; the command that prints the new
+       session id; and who leads a dropped conversation. */
+    {
+      const ANTIGRAVITY = ['Claude Code, Codex, OpenCode or Antigravity conversations', 'four agents: Claude Code, Codex, OpenCode and Antigravity',
+        '`codex`, `antigravity`, or `opencode`', '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window',
+        'Agent Tower refuses to rename an Antigravity conversation, and `supervise_relay` answers `Not done: Antigravity cannot rename conversations from here`'];
+      const LEAD = 'another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past 10 minutes';
+      const TAB = 'and it has a tab (you added `--tab` or `--show`), close the tab with';
+      const want = {
+        claude: [['`steward-relay.py` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
+          'When `--open` succeeds, it prints the new conversation\'s ID as `Session id: <session id>`', TAB, 'If it has no tab, or it still does not load',
+          'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation', LEAD],
+        ['The script refuses a rename', 'The rename does not count toward the 30-minute interval', 'On success, use the ID printed',
+          'Open a conversation only if the user named it', 'waiting in that window', 'if there is none, it has no lead']],
+        codex: [[...ANTIGRAVITY, '`supervise_relay` refuses a rename', 'and `supervise_relay` gives the reason', 'the prompt is waiting in that conversation', LEAD],
+          ['three agents', 'The tool refuses a rename', 'does not accept your message, and the tool gives the reason', 'waiting in that window',
+            'if there is none, it has no lead']],
+        antigravity: [['`steward-relay.py` refuses a rename', TAB, 'If it has no tab, or it still does not load',
+          'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
+          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
+          'Close your rows for the moved conversations as dropped', LEAD],
+        ['The script refuses a rename', 'Open a conversation only if the user named it', 'waiting in that window', 'For either target',
+          'You may give a conversation you have just opened', 'in the project folder they named', 'if there is none, it has no lead']],
+      };
+      want.opencode = want.codex;
+      const flatOf = (s) => (s || '').replace(/\s+/g, ' ');
+      eq(AGENTS.map((a) => [a, missing(made[a] || '', want[a][0]), want[a][1].filter((w) => flatOf(made[a]).includes(w))]),
+        AGENTS.map((a) => [a, [], []]),
+        'Codex\'s and OpenCode\'s supervisor skills name Antigravity conversations, their key and list line and the refused rename, and every '
+          + 'supervisor skill names what each changed sentence refers to');
+    }
   }
 
   if (!python) { note('no Python 3.7 or later here: the shared hooks were not run'); return; }
