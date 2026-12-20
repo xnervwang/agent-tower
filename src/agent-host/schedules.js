@@ -94,8 +94,11 @@ function create(opts = {}) {
       if (windowSeen) return '';
       let kept = true;
       try { kept = require('./launcher').kept(d, keptOpts); } catch (_) { kept = true; }
-      return kept ? '' : 'uninstalled: no editor keeps a copy of Agent Tower, and no window has reached this host';
+      const why = kept ? '' : 'uninstalled: no editor keeps a copy of Agent Tower, and no window has reached this host';
+      if (why !== blockedSaid) { blockedSaid = why; say(why ? `scheduled tasks: nothing runs: ${why}` : 'scheduled tasks: a copy of Agent Tower is installed again; the tasks run'); }
+      return why;
     }
+    let blockedSaid = '';
 
     async function targetGone(task) {
       const t = task.target || {};

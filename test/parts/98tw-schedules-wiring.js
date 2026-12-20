@@ -146,13 +146,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const home = tmp('wiring-gone-home');
     writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true });
     const f = fakeApi({ windows: 0 });
-    const part = schedules.create({ base, dirs: d, info: {}, log: () => {}, uninstalled: { home, env: {} } })(f.api);
+    const said = [];
+    const part = schedules.create({ base, dirs: d, info: {}, log: (l) => said.push(l), uninstalled: { home, env: {} } })(f.api);
     try {
       const made = await f.call('schedules.create', { task: taskOf(tmp('wiring-gone-cwd')) });
       await part.scheduler.tick();
       const l = await f.call('schedules.list');
       eq([part.holdsHost(), String(l.blocked || '').split(':')[0], String((await f.call('schedules.runNow', { id: made.id })).refused || '').split(':').slice(0, 2).join(':')],
         [false, 'uninstalled', 'off: uninstalled'], 'no editor keeps a copy and no window reached the host: it holds nothing and runs nothing');
+      eq(said.filter((l) => l.startsWith('scheduled tasks: nothing runs: uninstalled')).length, 1, 'and the host\'s log says so once');
       const ext = path.join(home, '.vscode', 'extensions', `${launcher.extensionId()}-9.9.9`);
       fs.mkdirSync(ext, { recursive: true });
       await part.scheduler.tick();
