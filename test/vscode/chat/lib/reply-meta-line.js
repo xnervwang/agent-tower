@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A reply's time line sits under its words, on the row of its Copy and Bookmark, on a Codex page (the stand-in
- * app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of lib/t3-replies-common.js) and an
- * OpenCode page alike, for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
+ * A reply's time line sits under its words, on the row of its Copy and Bookmark, on a Claude Code page (the stand-in
+ * claude of lib/t3-replies-common.js) and an OpenCode page, and over its words, Copy and Bookmark under them, on a Codex
+ * page (the stand-in app-server of lib/cx-timeline-rows.js), for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
  * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
  * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the
@@ -295,16 +295,23 @@ async function run(t) {
     check(!!r.first && refs.length > 0 && refs.every((x) => near(r.first.left, x.left)),
       `on the ${p.agent} page the reply's first line of words starts at the column's left edge, where your message's row and the command's row start`,
       { first: r.first && r.first.left, user: r.user && r.user.left, tool: r.tool && r.tool.left });
-    check(!!r.meta && !!r.md && r.meta.top >= r.md.bottom - 4, `on the ${p.agent} page the reply's time line is under its words`, { meta: r.meta, md: r.md });
-    check(!!r.info && r.buttons.length === 2 && r.buttons.every((b) => near(b.mid, r.info.mid)),
-      `on the ${p.agent} page the time line, Copy and Bookmark are on one line, vertically centred within a page pixel of each other`, { info: r.info, buttons: r.buttons });
+    /* A Codex page has the time line over the reply's words and Copy and Bookmark under them (codex-timeline.js
+       lineFirst); the other pages have the line under the words, on one line with the buttons. */
+    if (p.engine === 'codex') {
+      check(!!r.meta && !!r.md && r.meta.bottom <= r.md.top + 4 && r.buttons.length === 2 && r.buttons.every((b) => b.top >= r.md.bottom - 4),
+        `on the ${p.agent} page the reply's time line is over its words, and Copy and Bookmark are under them`, { meta: r.meta, md: r.md, buttons: r.buttons });
+    } else {
+      check(!!r.meta && !!r.md && r.meta.top >= r.md.bottom - 4, `on the ${p.agent} page the reply's time line is under its words`, { meta: r.meta, md: r.md });
+      check(!!r.info && r.buttons.length === 2 && r.buttons.every((b) => near(b.mid, r.info.mid)),
+        `on the ${p.agent} page the time line, Copy and Bookmark are on one line, vertically centred within a page pixel of each other`, { info: r.info, buttons: r.buttons });
+    }
     check(r.calls.length >= 2 && r.calls.every((x) => x.over <= 0.5), `on the ${p.agent} page no call's row has a line of times over its name`, r.calls);
     const agentRow = r.calls.find((x) => x.sub);
     check(!!agentRow && agentRow.times <= 1, `on the ${p.agent} page the Agent row of an ended subagent shows its time at most once`, r.calls);
     await putAway();
     await page.mouse.move(2, 450);
     await p.wide({ features: ['reply time line'], part: EDITOR,
-      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"); neither row has a line of grey times over its name and the Agent row has none under it; then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
+      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"); neither row has a line of grey times over its name and the Agent row has none under it; then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. ${p.engine === 'codex' ? 'Right over the reply\'s first paragraph one small grey line: the time, the turn\'s duration, ctx, cost and the model in grey type; under its last paragraph the copy and bookmark icons on a line of their own, nothing overlapping.' : 'Under the reply\'s last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn\'s duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.'}` });
 
     /* A reply starting with a heading of each level, and a remark before a call. */
     for (let level = 1; level <= 6; level++) {
@@ -313,10 +320,17 @@ async function run(t) {
       const h = await until(async () => { const x = await chat.evaluate(readHeaded).catch(() => null); return x && x.heading === `H${level}` && x.buttons.length === 2 && x.meta ? x : null; }, 15000, 200)
         || await chat.evaluate(readHeaded).catch(() => null);
       const mid = (b) => (b.top + b.bottom) / 2;
-      check(!!h && h.heading === `H${level}` && !!h.meta && h.meta.top >= h.md.bottom - 4 && h.color === h.read && h.spacing === 'normal',
-        `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink without the heading's letter spacing`, h);
-      check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
-        `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
+      if (p.engine === 'codex') {
+        check(!!h && h.heading === `H${level}` && !!h.meta && h.meta.bottom <= h.md.top + 4 && h.color === h.read && h.spacing === 'normal',
+          `on the ${p.agent} page a reply that starts with an h${level} has its time line over its words, in the reading ink without the heading's letter spacing`, h);
+        check(!!h && !!h.md && h.buttons.length === 2 && h.buttons.every((b) => b.top >= h.md.bottom - 4),
+          `on the ${p.agent} page Copy and Bookmark are under that reply's words`, h && { md: h.md, buttons: h.buttons });
+      } else {
+        check(!!h && h.heading === `H${level}` && !!h.meta && h.meta.top >= h.md.bottom - 4 && h.color === h.read && h.spacing === 'normal',
+          `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink without the heading's letter spacing`, h);
+        check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
+          `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
+      }
       /* No page draws a short reply before a call as a remark: a Codex page's timeline is its own, and on a Claude Code or
          OpenCode page that reply stays a reply, so its words do not move when the call comes (chat.js markLines). */
       if (level === 1 && p.engine !== 'codex') {

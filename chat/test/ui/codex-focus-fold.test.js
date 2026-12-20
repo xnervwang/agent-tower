@@ -1,0 +1,202 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Focus view on a Codex page folds a turn's work as Codex's panel groups it: the steps between two replies (commands,
+ * reads, searches, file changes, web searches, and the thoughts among them, which Codex's panel shows inside its row) are
+ * one line, folded, its words Codex's ("Edited 2 files, read 5 files, ran 3 commands"); a click shows each step; and the
+ * time line (time, duration, context, model) shows once for the turn, over its last reply, the buttons under it
+ * (media/codex-timeline.js focusFold, focusWords, lineFirst; chat.js renderSide; media/focus-view.js rows()).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('../../src/ui/view-model.js');
+const P = require('../../media/chat.js');
+const FV = require('../../media/focus-view.js');
+const CT = require('../../media/codex-timeline.js');
+const { fakeEl, fakeDocument, el, icon } = require('./codex-fake-page');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
+
+const T = 1700000000000;
+let n = 0;
+const at = () => T + (n += 1000);
+const think = (text) => ({ type: 'reasoning', delta: text, at: at() });
+const call = (id, name, input) => [{ type: 'toolCall', id, name, input, at: at() }, { type: 'toolResult', id, content: 'ok', isError: false, at: at() }];
+const read = (id, file) => call(id, 'shell', { command: `sed -n 1,80p ${file}`, commandActions: [{ type: 'read', command: `sed -n 1,80p ${file}`, name: path.basename(file), path: file }] });
+const search = (id, q) => call(id, 'shell', { command: `rg ${q} src`, commandActions: [{ type: 'search', command: `rg ${q} src`, query: q, path: 'src' }] });
+const run = (id, cmd) => call(id, 'shell', { command: cmd, commandActions: [{ type: 'unknown', command: cmd }] });
+const patch = (id, file) => call(id, 'apply_patch', { patchText: `*** Begin Patch\n*** Update File: ${file}\n@@\n-a\n+b\n*** End Patch`, path: file });
+const web = (id, q) => call(id, 'websearch', { query: q });
+
+/* A Codex turn of some twenty-five steps: a narration, twelve steps, a reply, then thirteen steps (thoughts, reads,
+   searches, commands, file changes and a web search mixed), then the turn's last reply. */
+function turn() {
+  n = 0;
+  const events = [
+    { type: 'userMessage', text: 'Fix the refund importer.', at: at() },
+    { type: 'turnStart', turnId: 't1', at: at() },
+    { type: 'text', delta: 'I will look at the importers first.', phase: 'commentary', at: at() },
+    think('**Finding the importers**\n\nThe importers live under src/import.'),
+    ...read('r1', 'src/import/csv.js'), ...read('r2', 'src/import/json.js'), ...search('s1', 'refund'),
+    think('**Reading the refund path**'),
+    ...read('r3', 'src/refunds.js'), ...run('c1', 'npm test -- refunds'),
+    think('**Checking the failing case**'),
+    ...read('r1b', 'src/import/csv.js'), ...run('c2', 'node scripts/check.js'),
+    think('**Planning the fix**'), ...search('s2', 'parseAmount'),
+    { type: 'text', delta: 'The CSV importer drops the sign of a refund. I will fix it there.', at: at() },
+    think('**Editing the parser**'),
+    ...patch('p1', 'src/import/csv.js'), ...run('c3', 'npm test -- refunds'),
+    think('**Fixing the second file**'),
+    ...patch('p2', 'src/refunds.js'), ...patch('p1b', 'src/import/csv.js'),
+    think('**Looking up the format**'), ...web('w1', 'RFC 4180 negative numbers'),
+    ...read('r4', 'docs/format.md'), ...run('c4', 'npm test'),
+    think('**Running everything**'), ...run('c5', 'npm run lint'), ...read('r5', 'CHANGELOG.md'),
+    { type: 'text', delta: 'The refunds keep their sign now, and the tests and the linter pass.', phase: 'final_answer', at: at() },
+    { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: at() },
+  ];
+  const s = vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), T + 120000);
+  return vm.toView(s).items;
+}
+/* The ids Focus view hides on a Codex page, as chat.js renderSide works them out. */
+function hiddenOf(items) {
+  const out = P.focusHidden(items);
+  if (typeof CT.focusFold === 'function') CT.focusFold(items, out);
+  return out;
+}
+const textAt = (items, re) => items.find((it) => it.kind === 'text' && re.test(it.text)).id;
+
+test('the steps between two replies are one line, and the thoughts among them fold with them', () => {
+  const items = turn();
+  const steps = items.filter((it) => it.kind === 'tool' || it.kind === 'reasoning');
+  assert.ok(steps.length >= 24, `a turn of some twenty-five steps (${steps.length})`);
+  const hidden = hiddenOf(items);
+  for (const it of steps) assert.ok(hidden.has(it.id), `step ${it.id} (${it.kind}) is folded`);
+  const lines = P.focusLines(items, hidden);
+  const order = items.map((it) => it.id);
+  const mid = order.indexOf(textAt(items, /drops the sign/));
+  const last = order.indexOf(textAt(items, /keep their sign/));
+  const between = [...lines.values()].filter((l) => order.indexOf(l.before) > mid && order.indexOf(l.last) < last);
+  assert.equal(between.length, 1, 'the thirteen steps between the two replies are one line, as Codex\'s panel has one row there');
+  assert.equal(lines.size, 2, 'and the turn has a line before its first reply and one between the two');
+  const [first, second] = [...lines.values()];
+  assert.equal(second.ids.length, 9, 'the line between the replies holds the nine calls between them');
+  assert.ok(second.rows.filter((id) => items.find((it) => it.id === id).kind === 'reasoning').length >= 4, 'and their thoughts');
+  assert.ok(first.rows.includes(items.find((it) => it.phase === 'commentary').id), 'the narration folds with the steps after it');
+});
+
+test("a line's words are Codex's: what was done, in Codex's order, files counted once", () => {
+  const items = turn();
+  const lines = [...P.focusLines(items, hiddenOf(items)).values()];
+  const words = (line) => {
+    const calls = line.ids.map((id) => items.find((it) => it.id === id));
+    const w = typeof CT.focusWords === 'function' ? CT.focusWords(calls, {}) : null;
+    return (w || FV.lineWords(calls)).text;
+  };
+  assert.equal(words(lines[0]), 'Read 3 files, searched files 2 times, ran 2 commands', 'the file read twice counted once');
+  assert.equal(words(lines[1]), 'Edited 2 files, read 2 files, ran 3 commands, searched the web');
+});
+
+test("while a step runs the line says what it does, and while the model thinks, Working, with no count after it", () => {
+  assert.equal(typeof CT.focusWords, 'function');
+  const done = { id: 'a', name: 'shell', state: 'done', at: 1, actions: [{ type: 'unknown' }] };
+  const reading = { id: 'b', name: 'shell', state: 'running', at: 2, actions: [{ type: 'read', path: 'src/refunds.js', name: 'refunds.js' }] };
+  const cmd = { id: 'c', name: 'shell', state: 'running', at: 3 };
+  assert.equal(CT.focusWords([done, reading]).text, 'Reading refunds.js');
+  assert.equal(CT.focusWords([done, cmd]).text, 'Running 2 commands');
+  assert.equal(CT.focusWords([cmd]).text, 'Running command');
+  assert.equal(CT.focusWords([done, { id: 'p', name: 'apply_patch', state: 'running', at: 4 }]).text, 'Editing files');
+  assert.equal(CT.focusWords([done, { id: 'w', name: 'websearch', state: 'running', at: 4 }]).text, 'Searching the web');
+  assert.equal(CT.focusWords([done], { thinking: true }).text, 'Working');
+  assert.equal(CT.focusWords([done, { ...done, id: 'a2' }]).text, 'Ran 2 commands');
+  assert.equal(CT.focusWords([{ id: 't', name: 'todowrite', state: 'done' }]).text, 'Worked', 'a run Codex\'s panel names nothing of says Worked');
+  assert.equal(CT.focusWords([{ ...cmd, permissionItem: 'q1' }]), null, 'a step waiting for your answer keeps the page\'s own words');
+  const w = CT.focusWords([done, { ...done, id: 'e', state: 'error' }]);
+  assert.deepEqual([w.text, w.states, w.state], ['Ran 2 commands', [], 'error'], 'no count of failures follows');
+});
+
+test("a run of one step is that step's own words, as Codex's panel draws a row left with one step", () => {
+  const input = (command, actions) => JSON.stringify({ command: `/bin/bash -lc '${command}'`, commandActions: actions });
+  assert.equal(CT.focusWords([{ id: 'c', name: 'shell', state: 'done', input: input('npm test', [{ type: 'unknown', command: 'npm test' }]), actions: [{ type: 'unknown' }] }]).text, 'Ran npm test');
+  assert.equal(CT.focusWords([{ id: 'r', name: 'shell', state: 'done', actions: [{ type: 'read', path: 'src/refunds.js', name: 'refunds.js' }] }]).text, 'Read src/refunds.js');
+  assert.equal(CT.focusWords([{ id: 's', name: 'shell', state: 'done', actions: [{ type: 'search', query: 'total', path: 'src' }] }]).text, 'Searched for total in src');
+  assert.equal(CT.focusWords([{ id: 'l', name: 'shell', state: 'done', actions: [{ type: 'listFiles' }] }]).text, 'Listed files');
+  assert.equal(CT.focusWords([{ id: 'p', name: 'apply_patch', state: 'done', change: { path: 'src/import/csv.js' } }]).text, 'Edited csv.js');
+  assert.equal(CT.focusWords([{ id: 'w', name: 'websearch', state: 'done', input: '{"query":"RFC 4180"}' }]).text, 'Searched the web for RFC 4180');
+  assert.equal(CT.focusWords([{ id: 'x', name: 'shell', state: 'error', actions: [{ type: 'unknown' }] }]).text, 'Ran a command', 'one that failed keeps the count');
+});
+
+/* The log as the page draws it in Focus view, with rows() given the page's own words, and `open` the runs shown. */
+function stand(items, open) {
+  const doc = fakeDocument();
+  doc.createElement = (tag) => fakeEl(tag);
+  const log = fakeEl('div');
+  doc.body.append(log);
+  const rows = {};
+  for (const it of items) { rows[it.id] = { el: fakeEl('div'), item: it }; rows[it.id].el.className = `row-${it.id}`; log.append(rows[it.id].el); }
+  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: (key) => open.has(key), toggle() {}, post() {}, words: CT.focusWords });
+  return { log, lines };
+}
+
+test('drawn, the line between the replies says Codex\'s words, folded, and opened its Collapse row comes after its last step', () => {
+  const items = turn();
+  const map = P.focusLines(items, hiddenOf(items));
+  const keys = [...map.keys()];
+  const s = stand(items, new Set());
+  s.lines.place(map);
+  const drawn = s.log.children.filter((c) => /^focus-line/.test(c.className));
+  assert.deepEqual(drawn.map((c) => c.textContent), ['Read\u00a03\u00a0files, searched\u00a0files\u00a02\u00a0times, ran\u00a02\u00a0commands', 'Edited\u00a02\u00a0files, read\u00a02\u00a0files, ran\u00a03\u00a0commands, searched\u00a0the\u00a0web']);
+  assert.deepEqual(drawn.map((c) => c.getAttribute('aria-expanded')), ['false', 'false'], 'folded, as Codex\'s panel folds its rows');
+  const o = stand(items, new Set([keys[1]]));
+  o.lines.place(map);
+  const order = o.log.children.map((c) => c.className.split(' ')[0]);
+  const lastStep = `row-${map.get(keys[1]).last}`;
+  assert.equal(order[order.indexOf(lastStep) + 1], 'focus-end', 'the Collapse row follows the last of its steps');
+  assert.ok(map.get(keys[1]).rows.every((id) => order.indexOf(`row-${id}`) > order.indexOf('focus-line', order.indexOf('row-' + textAt(items, /drops the sign/)))), 'every step of it is under its line');
+});
+
+test('the page folds a Codex turn so and words its lines so', () => {
+  assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(entries\.map\(\(e\) => e\.item\), out\);\n\s*focusOut = out;/);
+  assert.match(PAGE, /words: AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null,/);
+});
+
+test('a thought with no call in its run stays in view', () => {
+  const items = [
+    { id: 'u', kind: 'user', turn: 't' },
+    { id: 'k', kind: 'reasoning', turn: 't', text: '**Thinking it over**' },
+    { id: 'x', kind: 'text', turn: 't', text: 'Done.' },
+  ];
+  const hidden = hiddenOf(items);
+  assert.ok(!hidden.has('k'));
+});
+
+test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {
+  const meta = el('div', 'meta');
+  const body = el('div', 'md');
+  const acts = el('div', 'reply-acts');
+  const reply = { el: el('div', 'msg reply tl'), meta, body, item: { kind: 'text', id: 'x', turn: 't', text: 'Done.' } };
+  reply.el.append(body, meta, acts);
+  const log = el('div', 'log');
+  log.root = true;
+  log.append(reply.el);
+  const p = CT.create({ el, icon, entries: () => [reply], head: () => null, now: () => 5000, api: { postMessage() {} } });
+  p.paintItem(reply, reply.item);
+  assert.deepEqual(reply.el.children.map((c) => c.className), ['meta', 'md', 'reply-acts']);
+  p.paintItem(reply, reply.item);
+  assert.deepEqual(reply.el.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'and stays there when drawn again');
+});
+
+test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {
+  const at = CSS.indexOf('body.focus-view[data-agent="Codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,');
+  assert.ok(at >= 0, 'the steps\' and the earlier replies\' time lines');
+  const rule = CSS.slice(at, CSS.indexOf('}', at));
+  assert.match(rule, /details\.reasoning > summary > :is\(\.time, \.elapsed, \.call-figures\) \{\n\s*display: none;/, 'and the thoughts\' times and models');
+  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*margin: 0 0 3px;/, 'the time line keeps its gap to the words, under it now');
+  assert.doesNotMatch(CSS, /padding-left: var\(--meta-start\)/, 'no room for the buttons before the time line, which no longer shares their row');
+});
