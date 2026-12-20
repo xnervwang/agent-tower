@@ -18,13 +18,17 @@
  * If the plugin is absent from the agent's folder, skip that agent without starting its program. If no program
  * is available to remove the plugin, leave it registered. Claude Code loads the plugin from ~/.agent-tower/marketplace/
  * claude/, which is deleted whenever the plugin is left registered there, so that no Claude Code loads it any more.
+ *
+ * Then the entry that starts the conversation host with no window open goes: the crontab lines and the launcher they
+ * run (src/agent-host/autostart.js reconcile, forced past a launcher a later build wrote). When it cannot go, the
+ * reason is logged; the launcher then removes its lines itself at its next run, as no editor keeps a copy.
  * Each step is safe to run again.
  *
  * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:
  * codex or claude on PATH, or the program in that agent's VS Code extension. CODEX_HOME and CLAUDE_CONFIG_DIR
  * come from this process's environment.
  *
- *   run()   Resolves to { codex, claude }. Each value is 'removed', 'failed', or the reason the plugin was
+ *   run()   Resolves to { codex, claude, autostart }. Each value is 'removed', 'failed', or the reason it was
  *           left alone: 'no manifest', 'other copies', or 'not installed'; for Claude Code also 'no claude
  *           program', 'not writable' (a file of its folder the removal writes) or 'copy failed' (the plans).
  *   startIfUninstalling(extensionPath)
@@ -38,10 +42,11 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
   log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plugin = require('./engines/codex/plugin'),
   names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
   claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }),
+  autostart = (o) => require('./agent-host/autostart').reconcile(o),
   stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const id = idOf(extensionPath);
-  if (!id) return { codex: 'no manifest', claude: 'no manifest' };
-  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies' };
+  if (!id) return { codex: 'no manifest', claude: 'no manifest', autostart: 'no manifest' };
+  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies', autostart: 'other copies' };
 
   const fromCodex = async () => {
     const codexHome = names.codexHomeIn(env, home);
@@ -70,7 +75,26 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
       return 'failed';
     }
   };
-  return { codex: await fromCodex(), claude: fromClaude() };
+  /* The entry of the folder of the conversation host's files, found from this home as src/agent-host/dirs.js home()
+     finds it. */
+  const fromAutostart = async () => {
+    const base = agentTowerHome || (env.AGENT_TOWER_HOST_HOME ? path.resolve(env.AGENT_TOWER_HOST_HOME) : path.join(home, '.agent-tower'));
+    try {
+      const r = await autostart({ wanted: false, force: true, d: require('./agent-host/dirs').dirs(base), env });
+      if (r && r.state === 'absent') {
+        if (r.changed) log(`removed the entry that starts the conversation host with no window, and its launcher, from ${base}`);
+        return r.changed ? 'removed' : 'not installed';
+      }
+      log(`the entry that starts the conversation host with no window was not removed: ${(r && r.reason) || 'no answer'}`);
+      return 'failed';
+    } catch (e) {
+      log(`the entry that starts the conversation host with no window was not removed: ${(e && e.message) || e}`);
+      return 'failed';
+    }
+  };
+  const codex = await fromCodex();
+  const claude = fromClaude();
+  return { codex, claude, autostart: await fromAutostart() };
 }
 
 /* The extension's id from the manifest in its folder, '' without one. */
