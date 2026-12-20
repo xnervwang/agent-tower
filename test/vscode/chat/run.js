@@ -2357,20 +2357,6 @@ async function main() {
               await shot('04b10-plan-bar-waits-for', { features: ['plan bar', 'plan bar hover', 'what a row waits for'],
                 expect: `Above the plan bar, a small framed list: "1 list the files" on top, then "3 rows not done", then "1 list the files" with a blue triangle, "2 Ship it" with a grey clock and "3 Merge the docs" with a grey arrow leaving an open box. Under each waiting title, on its own line and aligned with the title, words in the link colour: under Ship it ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under Merge the docs ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
                 part: '#workbench\\.parts\\.editor' });
-              /* Each bubble lists its own waiting row: the clock the row waiting for another row, the arrow the row
-                 waiting for another conversation. */
-              const bubbleWaits = async (state) => {
-                await chat.hover('#input');
-                await chat.hover(`[data-agent-tower-plan-bar] .apb-b[data-state="${state}"]`);
-                return until(() => chat.evaluate(() => {
-                  const l = document.querySelector('[data-agent-tower-plan-bar-list]');
-                  const h = l && l.querySelector('.apb-head');
-                  return h ? { head: h.textContent, waits: [...l.querySelectorAll('.apb-wait')].map((e) => e.getAttribute('data-row') || e.getAttribute('data-session')) } : null;
-                }), 5000);
-              };
-              const onClock = await bubbleWaits('waiting'), onArrow = await bubbleWaits('handoff');
-              check(!!onClock && onClock.head === '1 waiting' && onClock.waits.join() === '1' && !!onArrow && onArrow.head === '1 row handed to another conversation'
-                && onArrow.waits.join() === waitedId, "the clock's list has the row waiting for another row, the arrow's the row waiting for the conversation", { onClock, onArrow });
               await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
               await until(() => page.evaluate(() => !/Work plan/i.test(document.getElementById('workbench.parts.sidebar').textContent)), 5000);
               await chat.click('[data-agent-tower-plan-bar-list] .apb-wait[data-row="1"]', { timeout: 5000 }).catch(() => {});
@@ -2389,6 +2375,20 @@ async function main() {
               const broughtUp = await until(async () => { const t = await tabOf(waitedId); return t && t.active ? t : null; }, 15000);
               check(!!broughtUp, "a click on the conversation's line brings its tab to the front", broughtUp || await tabOf(waitedId));
               await toFront(sessionId);
+              /* Each bubble lists its own waiting row: the clock the row waiting for another row, the arrow the row
+                 waiting for another conversation. */
+              const bubbleWaits = async (state) => {
+                await chat.hover('#input');
+                await chat.hover(`[data-agent-tower-plan-bar] .apb-b[data-state="${state}"]`);
+                return until(() => chat.evaluate(() => {
+                  const l = document.querySelector('[data-agent-tower-plan-bar-list]');
+                  const h = l && l.querySelector('.apb-head');
+                  return h ? { head: h.textContent, waits: [...l.querySelectorAll('.apb-wait')].map((e) => e.getAttribute('data-row') || e.getAttribute('data-session')) } : null;
+                }), 5000);
+              };
+              const onClock = await bubbleWaits('waiting'), onArrow = await bubbleWaits('handoff');
+              check(!!onClock && onClock.head === '1 waiting' && onClock.waits.join() === '1' && !!onArrow && onArrow.head === '1 row handed to another conversation'
+                && onArrow.waits.join() === waitedId, "the clock's list has the row waiting for another row, the arrow's the row waiting for the conversation", { onClock, onArrow });
               const LANG = 'supervisorBadgeLanguage';
               const langWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect(arg).globalValue;', LANG);
               const setLang = (value) => setting('agentTower.chat.supervisorBadgeLanguage', value);
