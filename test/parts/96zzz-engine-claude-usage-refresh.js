@@ -9,8 +9,8 @@
  * (src/engines/claude/account.js refresh()) asks again and resolves once the answer is kept, and the engine offers this
  * as refreshUsage() among its remoteCalls. The page's host (chat/src/host/claude-extras.js) answers 'claudeDialog' {
  * kind: 'usage' } with the figures only once the new answer has arrived, so that Elapsed time counts from the opening,
- * not from the end of the last turn. Until then it gives what it kept, with state 'loading', so the dialog can show the
- * account while it waits. The get_usage shapes are those of Claude Code 2.1.346, with made-up ids.
+ * not from the end of the last turn. Until then the host answers with the figures it kept, with state 'loading', so the
+ * dialog can show the account while it waits. The get_usage shapes are those of Claude Code 2.1.346, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');

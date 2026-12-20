@@ -122,7 +122,7 @@ const LIMITS = Object.freeze({
   /* The ceilings, by page, for the median key down to drawn of the grow case's keys after which the bottom bar's height
      changed. When a size container sat around the log, each such key laid the whole log out again: with the log of 600
      rows, Codex 127 to 129, Claude Code 173 to 176 and OpenCode 236 to 239 ms on Linux test machines (c7a.2xlarge), 91
-     to 99, 108 to 134 and 132 to 164 ms on a macOS virtual machine (6 cores), and 150, 204 and 281 ms on a Windows test
+     to 99, 108 to 134 and 132 to 164 ms on a macOS virtual machine (6 cores), 150, 204 and 281 ms on a Windows test
      machine (8 cores). Without it (chat.css #middle) the same Linux machine measured 23.5, 19.5 and 20.5 ms. The
      ceilings are about four times those, and lower than any machine's figures with the whole log laid out again. They
      also hold the grow case with a request open, which the same Linux machine measured at a median of 44 ms on Claude

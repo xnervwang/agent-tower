@@ -68,8 +68,8 @@ function programs(extra = () => ({})) {
  * A stand-in for a program that a conversation host hands over while it runs, kept the way a runner keeps one. say(m)
  * writes a line of its output, which is kept in `bytes` as the runner keeps it. spawn() gives the child the first host
  * starts, with checkpoint() and detach(). taken() gives the child a later host gets; its follow(from) writes the output
- * kept from `from` on, then what the program says after that. Each child answers the control requests written to it,
- * and its answer to initialize also carries the fields `extra()` returns.
+ * kept from `from` on and then what the program says after. Each child answers the control requests written to it, and
+ * its answer to initialize also carries the fields `extra()` returns.
  */
 function keptProgram(extra = () => ({})) {
   const st = { bytes: Buffer.alloc(0), kids: [], kept: [], detached: false };

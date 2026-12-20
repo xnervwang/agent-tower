@@ -507,9 +507,9 @@ function events(j) {
   return out.sort((a, b) => a.at - b.at).slice(0, 30);
 }
 
-/* Writes, under <dir>, the screencast frames of stretch [from, to] to frames/ (each named by its position and its
-   milliseconds after `from`), the record and its judgement to record.json, and the frames just before and after each
-   event to events.txt. Returns the number of frames written and the event lines. */
+/* Writes the screencast frames of stretch [from, to] to <dir>/frames/ (each named by its position and its milliseconds
+   after `from`), the record and its judgement to <dir>/record.json, and for each event the frames just before and after
+   it to <dir>/events.txt. Returns the number of frames written and the event lines. */
 function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
   fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
   const mine = frames.filter((f) => f.at >= from - 300 && f.at <= to + 300);

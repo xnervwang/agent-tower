@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Tests for the thinking rows a Claude Code or OpenCode page draws after a Ctrl+O, kept as the Claude Code panel's new
- * look keeps them for a conversation (useOpenThoughts). A row drawn later, while it comes in or when the page draws the
- * conversation again, is open or folded as the last Ctrl+O left every row, even when there was no row for it to set. A
- * row the user opened or folded since stays as they left it. Once they open the last row while its turn runs, the rows
- * after it come open too, until they fold it again or press the key. Rows on a Codex page do not follow Ctrl+O.
+ * Tests for the thinking rows a Claude Code or OpenCode page draws after a Ctrl+O, kept for each conversation as the
+ * Claude Code panel's new look keeps them (useOpenThoughts). A row drawn later, while it comes in or when the page
+ * draws the conversation again, is open or folded as the last Ctrl+O left every row, even when there was no row for it
+ * to set. A row the user opened or folded since stays as they left it. Once they open the last row while its turn runs,
+ * the rows after it come open too, until they fold it again or press the key. Rows on a Codex page do not follow
+ * Ctrl+O.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -6,10 +6,10 @@
 /*
  * These tests run extension.js with the window tests' fake backend and New Conversation set to start Claude Code. On
  * the empty sidebar's own page for a new conversation, the chat sidebar's + (agentTower.chat.sidebarNewSession) keeps
- * that page, as the Claude Code panel's + leaves its page where it is: no other conversation is made, no tab opens and
- * the page is not drawn again; the page is told to clear its message box and focus it. Once that conversation has had
- * its first message, the + starts another conversation in the sidebar. New Conversation in the Sidebar from the Command
- * Palette and Ctrl+N in the sidebar behave the same way.
+ * that page, as the Claude Code panel's + does: no other conversation is made, no tab opens and the page is not drawn
+ * again; the page is told to clear its message box and focus it. Once that conversation has had its first message, the
+ * + starts another conversation in the sidebar. New Conversation in the Sidebar from the Command Palette and Ctrl+N in
+ * the sidebar behave the same way.
  */
 const test = require('node:test');
 const assert = require('node:assert');

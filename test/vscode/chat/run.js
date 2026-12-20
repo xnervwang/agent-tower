@@ -3169,7 +3169,7 @@ async function main() {
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
-            // 3u. The MCP servers OpenCode 2's configuration sets, in an output channel, without their state.
+            // 3u. The MCP servers that OpenCode 2's configuration sets, listed in an output channel without their state.
             const mcp = await exec('agentTower.chat.showMcpServers');
             /* The output view draws spaces as no-break spaces. */
             const mcpShown = await until(() => page.evaluate(() => { const e = document.getElementById('workbench.parts.panel'); return !!e && /No MCP servers are configured/.test(e.textContent.replace(/\u00a0/g, ' ')); }), 20000);
@@ -5575,7 +5575,7 @@ async function main() {
     if (!real && step('claude-side-notes')) await require('./lib/claude-side-notes').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The usage banner's words and states as Claude Code's panel gives them: a credit offer's label, a grace period,
        the line saying that a window whose limit was reached has been reset, the Fable limit's warning, which changes
-       with the model picked, a warning closed in one conversation staying closed in another conversation of the
+       with the model picked, a warning closed in one conversation staying closed in another of the
        account, and the offer to ask the admin, on the stand-in claude program (lib/claude-limit-words.js). */
     if (!real && step('claude-limit-words')) await require('./lib/claude-limit-words').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The usage meter in the Claude Code block of Account & usage in Claude Code's session list: a bar for each of the

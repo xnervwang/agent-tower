@@ -316,7 +316,7 @@ async function run(t) {
       for (let i = 0; i < 8; i++) answers.push(await pidOf(a));
       const seen = helpersIn();
       check(!seen.others.length && answers.every((x) => x === pidA),
-        `${name}: while the window ${text.OPEN_NEW} opened is open, window A's calls are answered by A's extension host alone`,
+        `${name}: while the window that ${text.OPEN_NEW} opened is still open, window A's calls are answered by A's extension host alone, and no host on another folder takes them`,
         { pidA, answers: [...new Set(answers)], ...seen });
     }
     const inA = (await entries()).find((r) => r.pid === pidA) || null;

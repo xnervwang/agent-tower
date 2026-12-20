@@ -8,7 +8,7 @@
  * list's New bar, in the place where that way starts conversations. Until an agent is picked on the bar, the bar shows
  * the agent the settings choose. Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model,
  * which chooses no agent, so the bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex
- * then puts Codex on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on
+ * puts Codex on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on
  * the bar, each way is used once:
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
