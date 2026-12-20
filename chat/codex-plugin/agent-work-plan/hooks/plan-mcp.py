@@ -21,7 +21,8 @@ there).
 
 resources hands its call to resources.py's run(), so the rules for what may be registered live in one place: it records
 the files, folders and worktrees this conversation made, in Agent Tower's own folder, for Agent Tower to offer to remove
-with the conversation. It removes nothing.
+with the conversation. It removes nothing. tools/list leaves it out while the plugin's config.json switches registering
+off.
 
 set_title hands the new title to plan_common.request_retitle, which runs plan_common.check_title on it, puts a request
 in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
@@ -589,6 +590,15 @@ def call(name, args):
         raise Refused(str(e))
 
 
+def listed_tools():
+    """The tools tools/list gives: resources only while config.json switches registering on, as the extension writes it
+    from its token mode. Codex asks once, when it starts the server for a conversation, so a conversation started while
+    registering is off is not offered a tool that would refuse to register. A call of it is still answered."""
+    if plan_common.settings(PLAN_DIR).get("resources", True):
+        return TOOLS
+    return [t for t in TOOLS if t["name"] != "resources"]
+
+
 def respond(msg):
     method = msg.get("method")
     if method == "initialize":
@@ -598,7 +608,7 @@ def respond(msg):
                 "instructions": "Changes rows of this conversation's work plan and writes its brief; the plan file's "
                                 "path is in the work plan block at the start of each turn."}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        return {"tools": listed_tools()}
     if method == "tools/call":
         params = msg.get("params") or {}
         try:

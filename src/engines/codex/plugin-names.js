@@ -21,6 +21,8 @@ const MARKETPLACE = 'agent-tower';
 const PLUGIN = 'agent-work-plan';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 const DATA_DIR = `${PLUGIN}-${MARKETPLACE}`;
+/* The plugin's resources skill as Codex names it, the name a [[skills.config]] entry turns it off by (skill-settings.js). */
+const RESOURCES_SKILL = `${PLUGIN}:resources`;
 /* A plugin id of the same plugin from another marketplace: <plugin>@<marketplace>, the marketplace not this one. Its
    hooks are the same as this plugin's, so the two must not both be loaded. */
 const isOtherCopy = (id) => typeof id === 'string' && id.startsWith(`${PLUGIN}@`) && id.length > PLUGIN.length + 1 && id !== PLUGIN_ID;
@@ -36,5 +38,5 @@ const backupRoot = (agentTowerHome) => path.join(agentTowerDir(agentTowerHome), 
 /* The CODEX_HOME a codex program started with `env` uses: its CODEX_HOME, else ~/.codex. */
 const codexHomeIn = (env = process.env, home = os.homedir()) => (env && env.CODEX_HOME) || path.join(home, '.codex');
 
-module.exports = { MARKETPLACE, PLUGIN, PLUGIN_ID, DATA_DIR, isOtherCopy, dataRoot, planDir, cacheDir, agentTowerDir, stageDir,
+module.exports = { MARKETPLACE, PLUGIN, PLUGIN_ID, DATA_DIR, RESOURCES_SKILL, isOtherCopy, dataRoot, planDir, cacheDir, agentTowerDir, stageDir,
   backupRoot, codexHomeIn };

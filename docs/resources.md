@@ -105,17 +105,27 @@ In [Restricted Mode](known-limits.md#restricted-mode), both buttons say `Agent T
 
 ## Settings
 
-You can turn registration on or off in the [**Custom** token mode](token-costs.md#custom-each-features-own-setting). With registration off, the script and the Codex tool register nothing and say registration is switched off; OpenCode does not get the `resources` tool. Earlier registrations still appear in **Resources**, and you can still choose their items when you delete the conversation.
+In the [**Custom** token mode](token-costs.md#custom-each-features-own-setting), you can turn registration on or off with `agentTower.chat.resources`; **All features** turns it on, and **Essential features** and **Interface features** turn it off. When registration is off, new Claude Code and Codex conversations do not list the `resources` skill, and new Codex conversations do not get the `resources` tool; OpenCode conversations, including ones already open, do not get the `resources` tool from your next message onward. The script registers nothing and says registration is switched off. Earlier registrations still appear in **Resources**, and you can still choose their items when you delete the conversation.
+
+When registration is off, Agent Tower keeps the `resources` skill out of Codex's skill list by writing a `[[skills.config]]` entry with `name = "agent-work-plan:resources"` and `enabled = false` to Codex's `config.toml`. The entry applies to every Codex session that uses that `CODEX_HOME`, including sessions you start in a terminal or on Codex's own page. Agent Tower leaves Codex's copy of the plugin unchanged because Codex asks you to trust the plugin's hooks again whenever its files change.
+
+When you turn registration back on, Agent Tower removes the entry regardless of who wrote it. Removing the work plan plugin from Codex also removes the entry. To keep the skill off in every mode, add `agent-work-plan:resources` to `agentTower.chat.codex.disabledSkills`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.resources` | `true` | Lets Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine. Used only in the **Custom** token mode; **All features** turns it on, **Essential features** and **Interface features** off |
+| `agentTower.chat.resources` | `true` | Lets Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine, and gives them the `resources` skill or tool that does it. Used only in the **Custom** token mode; **All features** turns it on, **Essential features** and **Interface features** off |
 
 ## Limits
 
 If a conversation is deleted outside Agent Tower, for example in Codex's own app or by Claude Code's `cleanupPeriodDays` cleanup, its registration file stays in place. Nothing removes the items it registered.
 
 A conversation from another extension's source has no scratch folder in the list; that extension deletes the conversation's files as it did before. A conversation run by an earlier build of Agent Tower's conversation host, which does not recognize the option to keep the scratch folder, loses its scratch folder with the conversation whether or not you tick it.
+
+You can choose different token modes or `agentTower.chat.resources` values in editors on one machine, such as VS Code and VS Code Insiders, or on machines that share your home folder. Claude Code reads the work plan plugin from one copy that Agent Tower keeps for all editors on the machine. When you start a window or change its token mode or `agentTower.chat.resources` setting, the copy follows that window's settings. A window with an older choice leaves the copy unchanged.
+
+Editors that use the same `CODEX_HOME` share the `config.toml` entry, and the last editor to write it determines whether the skill is listed in new Codex conversations. Agent Tower writes the entry or removes it according to the editor's settings when it starts Codex for that editor's conversations and again when you change the setting in that editor.
+
+Editors also share the plugin's settings file, so the last window to write that file determines whether the plugin refuses a registration. If your editors have different settings, a conversation can have the `resources` skill or tool and still have its registrations refused, or lack them while registration is on.
 
 If several machines share your home folder, you can remove an item only on the machine that made it.
 
