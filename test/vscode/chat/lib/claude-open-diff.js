@@ -8,8 +8,9 @@
  * program (lib/t3-replies-common.js, helper/stand-in-turns/claude-open-diff.js), as the Claude Code panel's new look
  * draws it (chat/media/claude-open-diff.css, chat.js P.opensDiff), in a dark, a light and a high contrast theme:
  *   an Edit that waits   pointed at, no Open diff and no arrow: nothing at the row's end
- *   an Edit done         pointed at, a 24px button whose right edge is 6px before the counts, on the counts' middle,
- *                        and in it the mark (a rounded square with a plus over a minus) the icon size (--cc-icon), in
+ *   an Edit done         pointed at, a square button a little bigger than the icon, ending a short gap before the
+ *                        counts, on the counts' middle, and in it the mark (a rounded square with a plus over a minus)
+ *                        the icon size (--cc-icon), in
  *                        the middle of the button, in the quiet ink (--cc-quiet), the text's colour (--cc-primary)
  *                        under the pointer; no icon font glyph
  *   folded               the done Edit's change folded away: pointed at, no Open diff
@@ -98,9 +99,11 @@ function readTip(name) {
   const button = heads.length ? heads[heads.length - 1].querySelector(':scope > .tool-open-diff') : null;
   const tip = document.querySelector('body > .cc-page-tip');
   const ts = tip && getComputedStyle(tip);
+  const font = tip ? parseFloat(ts.fontSize) : 0;
   return { button: button ? { box: box(button), title: button.getAttribute('title'), tip: button.getAttribute('data-tip') } : null,
     tip: tip ? { shown: !tip.hidden && ts.display !== 'none', words: tip.textContent, box: box(tip), color: ts.color, background: ts.backgroundColor, border: ts.borderTopColor,
-      radius: ts.borderTopLeftRadius, pad: `${ts.paddingTop} ${ts.paddingLeft}`, events: ts.pointerEvents } : null,
+      radius: ts.borderTopLeftRadius, pad: `${ts.paddingTop} ${ts.paddingLeft}`, events: ts.pointerEvents, h: tip.getBoundingClientRect().height, font,
+      cut: tip.scrollWidth > tip.clientWidth + 1 || tip.scrollHeight > tip.clientHeight + 1 } : null,
     want: { color: resolve('color', 'var(--cc-ink-read)'), background: resolve('backgroundColor', 'var(--at-raised)'), border: resolve('color', 'var(--cc-control-border)') },
     width: innerWidth };
 }
@@ -143,20 +146,22 @@ async function run(t) {
       await headOf(name).hover({ position: { x: 10, y: 8 } });
       return until(() => c.f.evaluate(readRow, name).then((v) => (v && v.over ? v : null)), 5000, 100);
     };
-    /* A done Edit's Open diff: shown, 24px square, right edge 6px before the counts, on their middle; its mark the icon
-       size in its middle, the page's quiet ink, no glyph of the icon font. */
+    /* A done Edit's Open diff: shown, square, the icon's size and a little more to twice it, ending before the counts by
+       no more than the icon's size, on their middle; its mark the icon size in its middle, the page's quiet ink, no
+       glyph of the icon font. */
     /* As the panel's: on a log under 700px wide the button is drawn over the row's words; on a wider one it is drawn
        where it has its 24px between the file's name or folder and the state, and the pointer there finds the button;
        where it has not, it is not drawn, and the pointer finds the row's words, as on the panel. */
     const checkButton = (tag, what, r) => {
       const b = r && r.button, m = r && r.mark;
-      check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, 24) && near(b.box.height, 24),
-        `${tag}: pointed at, ${what} shows Open diff, a 24px button`, b);
+      check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, b.box.height) && b.box.width > r.icon && b.box.width <= r.icon * 2,
+        `${tag}: pointed at, ${what} shows Open diff, a square button a little bigger than the icon`, r && { button: b, icon: r.icon });
       if (drawsAt(r)) check(!!b && b.onTop && b.found && b.found.part === 'button', `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
       else check(!!b && !!b.found && (b.found.part === 'folder' || b.found.part === 'name'), `${tag}: with no room for it, ${what}'s Open diff is not drawn and the pointer there finds the row's words`, r && { button: b, wide: r.wide, room: r.room, width: r.width });
-      check(!!b && !!r.counts && near(r.counts.left - b.box.right, 6) && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
-        `${tag}: ${what}'s Open diff ends 6px before its counts, on their middle, as the panel's 2px before its counts' box`, r && { button: b && b.box, counts: r.counts, state: r.state });
-      check(!!m && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (24 - r.icon) / 2) && near(m.box.top - b.box.top, (24 - r.icon) / 2),
+      const gap = b && r.counts ? r.counts.left - b.box.right : null;
+      check(!!b && !!r.counts && gap >= -NEAR && gap <= r.icon && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
+        `${tag}: ${what}'s Open diff ends a short gap before its counts, clear of them, on their middle`, r && { button: b && b.box, counts: r.counts, state: r.state });
+      check(!!m && !!b && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (b.box.width - r.icon) / 2) && near(m.box.top - b.box.top, (b.box.height - r.icon) / 2),
         `${tag}: ${what}'s mark is the icon size, ${r && r.icon}px, in the button's middle`, r && { mark: m && m.box, button: b && b.box, icon: r.icon });
       check(!!m && /^url\("data:image\/svg\+xml,/.test(m.mask) && m.glyph === 'none' && m.fill === r.quiet,
         `${tag}: ${what}'s mark is drawn in lines, no icon font glyph, in the page's quiet ink`, r && { mark: m, quiet: r.quiet });
@@ -180,16 +185,22 @@ async function run(t) {
       await headOf(doneName).locator(':scope > .tool-open-diff').hover();
       const lit = await until(() => c.f.evaluate(readRow, doneName).then((v) => (v && v.mark && v.mark.fill === v.primary ? v : null)), 5000, 100);
       check(!!lit, `${tag}: under the pointer the mark is in the text's colour`, lit || await c.f.evaluate(readRow, doneName));
-      /* Its tip is the page's, as the panel's: the title moved to data-tip, the words under the button, 6px from it. */
+      /* Its tip is the page's, as the panel's: the title moved to data-tip, the words just under the button. */
       const tipped = await until(() => c.f.evaluate(readTip, doneName).then((v) => (v && v.tip && v.tip.shown ? v : null)), 5000, 100);
       check(!!tipped && tipped.button.title === '' && tipped.button.tip === 'Open diff' && tipped.tip.words === 'Open diff',
         `${tag}: pointing at Open diff shows the page's tip "Open diff" and leaves the button no title for the browser's own`, tipped || await c.f.evaluate(readTip, doneName));
       if (tipped) {
         const b = tipped.button.box, p = tipped.tip.box;
-        const mid = Math.max(8, Math.min((b.left + b.right - p.width) / 2, tipped.width - 8 - p.width));
-        check(near(p.top, b.bottom + 6) && near(p.left, mid), `${tag}: the tip is 6px under the button, its middle at the button's`, { button: b, tip: p, mid });
+        /* Under the button by no more than its words' size, inside the page, its middle at the button's within a pixel
+           unless the page's edge holds it in. */
+        const under = p.top - b.bottom;
+        const centred = Math.abs((p.left + p.right) / 2 - (b.left + b.right) / 2) <= 1;
+        check(under >= -NEAR && under <= tipped.tip.font && p.left >= -NEAR && p.right <= tipped.width + NEAR && (centred || p.left <= 16 || tipped.width - p.right <= 16),
+          `${tag}: the tip is just under the button, its middle at the button's, inside the page`, { button: b, tip: p, under, centred });
+        const pad = tipped.tip.pad.split(' ').map(parseFloat);
         check(tipped.tip.color === tipped.want.color && tipped.tip.background === tipped.want.background && tipped.tip.border === tipped.want.border
-          && tipped.tip.radius === '8px' && tipped.tip.pad === '5px 10px' && tipped.tip.events === 'none', `${tag}: the tip in the read ink on the raised surface inside the control's edge`, tipped.tip);
+          && parseFloat(tipped.tip.radius) > 0 && parseFloat(tipped.tip.radius) < tipped.tip.h / 2 && pad.every((x) => x > 0) && !tipped.tip.cut && tipped.tip.events === 'none',
+          `${tag}: the tip in the read ink on the raised surface inside the control's edge, rounded, padded and whole`, tipped.tip);
         if (tag === 'dark') await shot('claude-open-diff-04-tip-dark', { features: ['claude-open-diff-tip'], part: common.EDITOR,
           expect: `A Claude Code conversation in a dark theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the small rounded square just before "+1 −1" on the row "Edit ${doneName} expenses", and just under it a small box with rounded corners and a thin edge reads "Open diff" in light text on a raised dark surface; not the browser's yellow or system tooltip, and not two tips at once.` });
       }

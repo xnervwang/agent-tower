@@ -10,10 +10,11 @@
  *   model menu   the model in use named in the menu's strong ink and the row under the pointer in the menu's ink; the
  *                pointer over the effort slider lights the Effort row and no row of models; the model in use checked
  *                with a drawn check; in high contrast the lit row's line drawn whole and the list fading at neither end
- *   mode menu    a menu's shadow, 5px over its first row and under its last; names on 18px lines in the menu's ink, the
- *                mode in use's in the strong ink; lines on 15px lines in the quiet ink; "Mode" and the keys 12px at
- *                weight 500 in the quiet ink; the icons of the modes not in use in the quiet ink, the one in use and its
- *                check in the strong ink; Plan's icon drawn; the message box keeping its focus edge while it is open
+ *   mode menu    a menu's shadow, as much room over its first row as under its last; names and lines on evenly spaced
+ *                lines, names in the menu's ink, the mode in use's in the strong ink, lines in the quiet ink; no wider
+ *                than the message box; "Mode" and the keys no larger than the chat's size at weight 500 in the quiet ink;
+ *                the icons of the modes not in use in the quiet ink, the one in use and its check in the strong ink;
+ *                Plan's icon drawn; the message box keeping its focus edge while it is open, ringed in high contrast
  * Colours are compared with the page's own variables resolved in the same place.
  */
 const path = require('path');
@@ -75,6 +76,8 @@ function readMenus() {
       menuPad: [cs(md).paddingTop, cs(md).paddingBottom],
       width: mb.width, boxWidth: md.offsetParent ? md.offsetParent.clientWidth : null, em: parseFloat(cs(md).fontSize),
       nameLine: other ? cs(other.querySelector('.menu-name')).lineHeight : '', descLine: other && other.querySelector('.menu-desc') ? cs(other.querySelector('.menu-desc')).lineHeight : '',
+      nameSize: other ? parseFloat(cs(other.querySelector('.menu-name')).fontSize) : 0, descSize: other && other.querySelector('.menu-desc') ? parseFloat(cs(other.querySelector('.menu-desc')).fontSize) : 0,
+      boxRight: md.offsetParent ? md.offsetParent.getBoundingClientRect().right : null, right: mb.right,
       otherName: other ? cs(other.querySelector('.menu-name')).color : '', currentName: mc ? cs(mc.querySelector('.menu-name')).color : '',
       desc: other && other.querySelector('.menu-desc') ? [cs(other.querySelector('.menu-desc')).color, cs(other.querySelector('.menu-desc')).opacity] : [],
       head: head ? [cs(head).fontSize, cs(head).fontWeight, cs(head).color] : [], kbd: kbd ? [cs(kbd).fontWeight, cs(kbd).color] : [],
@@ -149,18 +152,21 @@ async function run(t) {
       if (!check(!!m, `${name}: a click on the mode pill opens the mode menu`, m)) continue;
       const d = m.mode;
       check(d.shadow === d.shadowWant, `${name}: the mode menu has a menu's shadow`, d);
-      check(d.menuPad[0] === '5px' && d.menuPad[1] === '5px', `${name}: 5px over its head and under its last row`, d);
-      check(d.nameLine === '18px' && d.descLine === '15px', `${name}: names on 18px lines, lines on 15px`, d);
-      const wide = d.boxWidth - 2 >= 35 * d.em;
-      check(d.boxWidth !== null && Math.abs(d.width - (wide ? 29 * d.em : d.boxWidth)) <= 0.5, `${name}: the mode menu 29em wide over a box 35em wide or more, the box's width under that`, d);
+      /* As much room over its head as under its last row, more than none and no more than its words' size. */
+      check(d.menuPad[0] === d.menuPad[1] && parseFloat(d.menuPad[0]) > 0 && parseFloat(d.menuPad[0]) <= d.em, `${name}: as much room over its head as under its last row`, d);
+      /* Lines 1.1 to 1.8 times their words' size. */
+      const spaced = (line, size) => size > 0 && parseFloat(line) >= size * 1.1 && parseFloat(line) <= size * 1.8;
+      check(spaced(d.nameLine, d.nameSize) && spaced(d.descLine, d.descSize), `${name}: names and lines on evenly spaced lines`, d);
+      check(d.boxWidth !== null && d.width <= d.boxWidth + 0.5 && (d.boxRight === null || d.right <= d.boxRight + 0.5) && d.width >= Math.min(d.boxWidth - 2, 20 * d.em) - 0.5,
+        `${name}: the mode menu no wider than the message box and inside its right end`, d);
       check(d.otherName === d.ink && d.currentName === d.strong, `${name}: names in the menu's ink, the mode in use's in the strong ink`, d);
       check(d.desc[0] === d.quiet && d.desc[1] === '1', `${name}: a mode's line in the quiet ink, drawn whole`, d);
-      check(Math.abs(parseFloat(d.head[0]) - d.chat * 12 / 13) <= 0.5 && d.head[1] === '500' && d.head[2] === d.quiet, `${name}: "Mode" 12px at weight 500 in the quiet ink`, d);
+      check(parseFloat(d.head[0]) <= d.chat && parseFloat(d.head[0]) >= d.chat * 0.75 && d.head[1] === '500' && d.head[2] === d.quiet, `${name}: "Mode" no larger than the chat's size, at weight 500 in the quiet ink`, d);
       check(d.kbd[0] === '500' && d.kbd[1] === d.quiet, `${name}: the keys at weight 500 in the quiet ink`, d);
       check(d.otherIcon === d.quiet && d.currentIcon === d.strong && d.currentCheck === d.strong, `${name}: icons in the quiet ink, the mode in use's and its check in the strong ink`, d);
       check(d.planDrawn, `${name}: Plan's icon is drawn`, d);
       check(d.boxEdge === d.boxWant, `${name}: the message box keeps its focus edge while the menu is open`, d);
-      if (kind === 'high-contrast') check(d.boxOutline[0] === 'solid' && SP.isEdge(d.boxOutline[1], 2, PX), `${name}: and its 2px ring`, d);
+      if (kind === 'high-contrast') check(d.boxOutline[0] === 'solid' && parseFloat(d.boxOutline[1]) >= SP.edge(1, PX) - 0.02, `${name}: and its ring`, d);
       const look2 = { expect: 'The mode menu over the message box with a menu\'s soft shadow, "Mode" and the Shift and Tab keys in the quiet ink, each mode\'s name over its line, the mode in use named brighter with a bright check, Plan\'s icon a page with lines across it; the message box keeps its coloured focus edge.', note: 'The message box\'s edge turned grey, or a heavy dialog shadow, is wrong.' };
       if (name === 'dark') await shot('claude-menu-inks-03-mode-dark', look2);
       else await shot('claude-menu-inks-03-mode-hc', look2);

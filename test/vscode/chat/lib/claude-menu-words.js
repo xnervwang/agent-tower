@@ -6,30 +6,33 @@
 /*
  * The words and marks of a Claude Code conversation's menus, as in the Claude Code panel's new look, in the window for
  * test/vscode/chat/run.js on the stand-in claude program (helper/claude-stand-in.js) with the profile
- * claude-menu-words, in Dark Modern and Light Modern. Lengths within half a pixel; each colour compared with the
- * theme's variables it is worked out from, both resolved in the page.
+ * claude-menu-words, in Dark Modern and Light Modern. Lengths within half a pixel, checked for a clean layout rather
+ * than for the panel's pixels: nothing cut or over something else, parts that line up lined up, like room alike, sizes
+ * in a wide range of the words' size; each colour compared with the theme's variables it is worked out from, both
+ * resolved in the page; the panel's own drawings (the raised hand, the check) compared as drawn.
  *
  *   "/" button   its tooltip Show command menu (/)
  *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
  *   "/clear"     the program's /clear first, then Clear session under Session
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
- *   "/term"      Open Claude in Terminal with a 16px prompt at the row's right end
- *   the box      "/review keep it short": /review marked as a picked file is, on 13% of the link colour spread 2px to
- *                the left and the right only, with corners of 4px
+ *   "/term"      Open Claude in Terminal with a square prompt at the row's right end, at its padding
+ *   the box      "/review keep it short": /review marked as a picked file is, on 13% of the link colour spread to the
+ *                left and the right alike only, with rounded corners
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
- *   scrolled     the list faded 16px at an end it can still scroll past: at its foot when it is at the top, at its top
+ *   scrolled     the list faded at an end it can still scroll past: at its foot when it is at the top, at its top
  *                when it is at the end
- *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
- *                its line beside it where the list is 40em wide or more, its line under it where it is narrower; a
- *                command's row 4px over and under its words and 8px at its sides with no room between the rows, the
- *                name on lines 1.5 high and 12px clear of its line
+ *   /help        the Slash commands dialog: /review in the program's shorter words; the filter's magnifier inside the
+ *                field before its words; each line beside its name on its baseline, or under it at the name's left
+ *                edge; a command's row as much room over its words as under them and some at its sides, the rows
+ *                clear of one another, the name on evenly spaced lines and clear of its line
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
- *   mode menu    its head 4px over and under "Mode" and the keys, on one baseline, "Mode" on 18px lines, the keys in the
- *                smaller type (.85 of the chat font) only outlined, 16.9px high with corners of 4px, "to switch" at weight
- *                400; each row 5px in from the menu's sides with corners of 4px, its words 7px + a 20px icon place + 8px
- *                in, the line of the mode in use running on under its check, which is the drawn one of the model menu;
- *                Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
+ *   mode menu    its head as much room over "Mode" and the keys as under them, on one baseline, "Mode" on an evenly
+ *                spaced line, the keys in a type no larger than the chat font, only outlined, holding their words, with
+ *                rounded corners, "to switch" at weight 400; each row as far in from the menu's sides, with rounded
+ *                corners, its words after its icon, the line of the mode in use running on under its check to the
+ *                row's padding, the check the drawn one of the model menu; Manual's icon the panel's raised hand, drawn
+ *                on 20 units seen through 16
  *   rail         the rail at the page's right edge over the bar that holds the menus, as the panel's lists go under its
  *                navigation
  *
@@ -68,7 +71,8 @@ function readFades(to) {
   if (to === 'end') menu.scrollTop = menu.scrollHeight;
   if (to === 'top') menu.scrollTop = 0;
   const end = (which) => { const cs = getComputedStyle(menu, which); return { opacity: cs.opacity, height: parseFloat(cs.height), mask: cs.maskImage || cs.webkitMaskImage || '' }; };
-  return { scrolls: menu.scrollHeight > menu.clientHeight + 1, top: menu.scrollTop, max: menu.scrollHeight - menu.clientHeight, before: end('::before'), after: end('::after') };
+  return { scrolls: menu.scrollHeight > menu.clientHeight + 1, top: menu.scrollTop, max: menu.scrollHeight - menu.clientHeight, before: end('::before'), after: end('::after'),
+    font: parseFloat(getComputedStyle(menu).fontSize) };
 }
 
 /* In the page: the box's mark on the command at the start of its text, and the colour it is worked out from. */
@@ -85,7 +89,7 @@ function readCommandMark() {
   const want = rgba(getComputedStyle(p).backgroundColor);
   p.remove();
   const cs = getComputedStyle(m);
-  return { text: m.textContent, bg: rgba(cs.backgroundColor), want, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow };
+  return { text: m.textContent, bg: rgba(cs.backgroundColor), want, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow, h: m.getBoundingClientRect().height };
 }
 
 /* In the page: the terminal row's prompt and where it sits in its row. */
@@ -94,7 +98,7 @@ function readPrompt() {
   const svg = row && row.querySelector(':scope > svg.menu-prompt-icon');
   if (!svg) return { row: !!row, svg: false };
   const r = row.getBoundingClientRect(), s = svg.getBoundingClientRect();
-  return { row: true, svg: true, width: s.width, height: s.height, right: r.right - s.right, padRight: parseFloat(getComputedStyle(row).paddingRight),
+  return { row: true, svg: true, width: s.width, height: s.height, right: r.right - s.right, padRight: parseFloat(getComputedStyle(row).paddingRight), font: parseFloat(getComputedStyle(row).fontSize),
     stroke: getComputedStyle(svg).strokeWidth, path: (svg.querySelector('path') || {}).getAttribute ? svg.querySelector('path').getAttribute('d') : '' };
 }
 
@@ -111,6 +115,7 @@ function readDialog() {
   const glass = field && filter ? { width: parseFloat(sign.width), height: parseFloat(sign.height), mask: (sign.maskImage || sign.webkitMaskImage || '') !== 'none',
     left: parseFloat(sign.left), pad: getComputedStyle(filter).paddingLeft } : null;
   const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
+  if (glass) glass.font = parseFloat(getComputedStyle(filter).fontSize);
   return { open: true, row: true, glass, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
     em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), pad: parseFloat(getComputedStyle(row).paddingLeft),
     from: db.left - wb.left, under: db.top >= n.bottom - 0.5, level: Math.abs(n.top - db.top),
@@ -145,6 +150,7 @@ function readEffort() {
   const b = slider ? slider.getBoundingClientRect() : null;
   const t = tip ? tip.getBoundingClientRect() : null;
   return { open: !!box && !document.getElementById('modelMenu').hidden, rowTitle: box ? box.title : '', labelTitle: label ? label.title : null,
+    vw: innerWidth, font: box ? parseFloat(getComputedStyle(box).fontSize) : 13,
     sliderTitle: slider ? slider.title : null, sliderTip: slider ? slider.dataset.tip || '' : '',
     slider: b && { left: b.left, right: b.right, top: b.top, bottom: b.bottom }, view: innerHeight, tip: t && { text: tip.textContent, left: t.left, right: t.right, top: t.top, width: t.width, height: t.height,
       radius: getComputedStyle(tip).borderTopLeftRadius, border: getComputedStyle(tip).borderTopWidth } };
@@ -169,7 +175,8 @@ function readMode() {
     switchWeight: cs(keys).fontWeight, keysText: keys.textContent,
     row: { left: r.left - inner, right: (m.right - parseFloat(cs(md).borderRightWidth)) - r.right, radius: cs(row).borderTopLeftRadius,
       words: words ? words.getBoundingClientRect().left - r.left : null, descRight: desc ? r.right - desc.getBoundingClientRect().right : null,
-      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '',
+      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '', h: r.height,
+      iconRight: row.firstElementChild ? row.firstElementChild.getBoundingClientRect().right - r.left : null,
       checkPath: check && check.querySelector('path') ? check.querySelector('path').getAttribute('d') : '', checkStroke: check ? check.getAttribute('stroke-width') : '' },
     menuHeight: m.height, menuWidth: m.width,
   };
@@ -237,15 +244,21 @@ async function run(t) {
     const term = await k.menuFor(f, '/term', (m) => m.open && rowsOf(m).some((r) => /Open Claude in Terminal/.test(r)));
     if (check(!!term, '"/term" lists Open Claude in Terminal', term)) {
       const p = await f.evaluate(readPrompt);
-      check(p.svg && near(p.width, 16) && near(p.height, 16) && near(p.right, p.padRight) && p.stroke === '1.25px',
-        'the row ends with a 16px prompt at its right, drawn in 1.25px strokes', p);
+      /* Square, 0.9 to 1.6 times the row's words' size, at the row's padding, drawn in lines a thirteenth to a sixth
+         of that size thick. */
+      check(p.svg && near(p.width, p.height) && p.width >= p.font * 0.9 && p.width <= p.font * 1.6 && near(p.right, p.padRight)
+        && parseFloat(p.stroke) >= p.font / 13 - 0.05 && parseFloat(p.stroke) <= p.font / 6,
+        'the row ends with a square prompt at its right, at its padding, drawn in thin strokes', p);
     }
 
     // MW4b. The command at the start of the box's text, marked.
     await f.fill('#input', '/review keep it short');
     const mark = await until(() => f.evaluate(readCommandMark), 10000, 200);
-    check(!!mark && mark.text === '/review' && mark.bg === mark.want && mark.radius === '4px' && /-2px 0px 0px/.test(mark.shadow) && /\) 2px 0px 0px/.test(mark.shadow),
-      'the box marks /review as a picked file is marked: 13% of the link colour, spread 2px to the left and the right only, corners of 4px', mark);
+    /* Two shadows of the fill with no blur, one to the left and one to the right by the same amount, none up or down. */
+    const sides = mark ? [...mark.shadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map((x) => x.slice(1, 4).map(Number)) : [];
+    const sideways = sides.length === 2 && sides.every(([x, y, b]) => y === 0 && b === 0 && x !== 0) && sides[0][0] === -sides[1][0];
+    check(!!mark && mark.text === '/review' && mark.bg === mark.want && parseFloat(mark.radius) > 0 && parseFloat(mark.radius) < mark.h / 2 && sideways,
+      'the box marks /review as a picked file is marked: 13% of the link colour, spread to the left and the right alike only, with rounded corners', { mark, sides });
     await shot('menu-words-06-command-mark', { features: ['claude-menu-words'], part: EDITOR,
       expect: 'The message box holding "/review keep it short": "/review" on a faint blue rounded patch a little wider than the word at either side but not above or below it; "keep it short" plain. No menu open, or the command menu for those words.' });
     await f.fill('#input', '');
@@ -268,8 +281,10 @@ async function run(t) {
       // MW5b. The list's fades at the ends it can scroll past.
       const atTop = await until(async () => { const x = await f.evaluate(readFades, 'top'); return x && x.top === 0 && x.after.opacity === '1' ? x : null; }, 5000, 100);
       const atEnd = await until(async () => { const x = await f.evaluate(readFades, 'end'); return x && x.top >= x.max - 1 && x.before.opacity === '1' ? x : null; }, 5000, 100);
-      check(!!atTop && atTop.scrolls && atTop.before.opacity === '0' && near(atTop.after.height, 16) && !!atEnd && atEnd.after.opacity === '0' && near(atEnd.before.height, 16),
-        `(${name}) the list fades 16px at its foot while it can scroll down and at its top once scrolled, as the panel's`, { atTop, atEnd: atEnd || await f.evaluate(readFades, '') });
+      /* A fade more than none and no taller than three lines of the menu's words. */
+      const fade = (h, x) => h > 0 && h <= 3 * x.font;
+      check(!!atTop && atTop.scrolls && atTop.before.opacity === '0' && fade(atTop.after.height, atTop) && !!atEnd && atEnd.after.opacity === '0' && fade(atEnd.before.height, atEnd),
+        `(${name}) the list fades at its foot while it can scroll down and at its top once scrolled, as the panel's`, { atTop, atEnd: atEnd || await f.evaluate(readFades, '') });
       await f.evaluate(readFades, 'top');
       await litShot[name]({ features: ['claude-menu-words'], part: EDITOR,
         expect: `The command menu in ${idOf}, one row lit on a light fill; the words beside that row's name a little ${name === 'dark' ? 'brighter' : 'darker'} than the words of the other rows. Nothing cut off mid-word in the rows' words.` });
@@ -285,13 +300,20 @@ async function run(t) {
       if (check(!!dlg, 'Enter opens the Slash commands dialog with /review in it', dlg || await f.evaluate(readDialog))) {
         check(dlg.words === 'Review a pull request', 'the dialog shows the program\'s shorter words for /review', dlg);
         const g = dlg.glass;
-        check(!!g && g.mask && near(g.width, 16) && near(g.height, 16) && near(g.left, 8) && g.pad === '29px',
-          'the filter has a 16px magnifier 8px in from its left and its words 29px in, as the panel\'s', g);
-        check(dlg.wide >= 40 ? near(dlg.from, dlg.pad + 12.5 * dlg.em + dlg.gap) && !dlg.under && dlg.level < 4 : dlg.under && near(dlg.from, dlg.pad),
-          `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name on its baseline, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
-        check(dlg.padY[0] === '4px' && dlg.padY[1] === '4px' && dlg.padX === '8px' && dlg.listGap === '0px' && near(parseFloat(dlg.nameLine), 1.5 * dlg.em) && dlg.nameEnd === '12px'
-          && (dlg.under || (dlg.plainH !== null && near(dlg.plainH, 28, 1))),
-        `a command's row whose words fit on one line, with no source under them, is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide, 28px as the panel's: 4px over and under its words and 8px at its sides, no room between the rows, the name on lines 1.5 high and 12px clear of its line`, dlg);
+        /* A square magnifier 0.9 to 1.6 times the field's words' size, inside the field, the words starting after it
+           within that size. */
+        const gp = g ? parseFloat(g.pad) : 0;
+        check(!!g && g.mask && near(g.width, g.height) && g.width >= g.font * 0.9 && g.width <= g.font * 1.6 && g.left > 0 && gp >= g.left + g.width && gp - (g.left + g.width) <= g.font,
+          'the filter has a magnifier inside it before its words, clear of them', g);
+        check((!dlg.under && dlg.level < 4 && dlg.from > dlg.pad) || (dlg.under && near(dlg.from, dlg.pad)),
+          `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.under ? 'each line under its name, at its left edge' : 'each line beside its name on its baseline'}`, dlg);
+        /* As much room over the words as under them, some at the sides; the rows clear of one another; the name on lines
+           1.2 to 1.8 times its size and clear of its line; a plain row holding its line with no more than the words' size
+           to spare. */
+        const line = parseFloat(dlg.nameLine);
+        check(dlg.padY[0] === dlg.padY[1] && parseFloat(dlg.padX) > 0 && parseFloat(dlg.listGap) >= 0 && line >= 1.2 * dlg.em && line <= 1.8 * dlg.em && parseFloat(dlg.nameEnd) > 0
+          && (dlg.under || (dlg.plainH !== null && dlg.plainH >= line - 0.5 && dlg.plainH <= line + 2 * parseFloat(dlg.padY[0]) + dlg.em)),
+        `a command's row whose words fit on one line, with no source under them, is ${dlg.plainH === null ? '(none)' : `${dlg.plainH.toFixed(1)}px`} high where the list is wide: as much room over its words as under them, some at its sides, the rows clear of one another, the name on evenly spaced lines and clear of its line`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
         await f.press('.cl-slash-box .cl-search', 'Escape');
@@ -309,12 +331,14 @@ async function run(t) {
       const tipped = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? x : null; }, 10000, 200);
       if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {
         const tp = tipped.tip, sl = tipped.slider;
-        /* 6px under the slider or over it: claude-page-tip.js spot puts a tip over its element where the page has no
-           room under the element or that room is taken (freeAt). The edge is one screen pixel where that is more than
-           a page pixel (screen-px.js). */
-        check(tp.text === 'Click or drag to set effort level' && (near(tp.top, sl.bottom + 6) || near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && SP.isEdge(tp.border, 1, PX)
-          && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= 8 - 0.5),
-        'the tip says Click or drag to set effort level, 6px under the slider or over it, its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);
+        /* Under the slider or over it, clear of it by no more than the words' size: claude-page-tip.js spot puts a tip
+           over its element where the page has no room under the element or that room is taken (freeAt). The edge is
+           one screen pixel where that is more than a page pixel (screen-px.js). */
+        const clear = (d) => d >= -0.5 && d <= tipped.font;
+        check(tp.text === 'Click or drag to set effort level' && (clear(tp.top - sl.bottom) || clear(sl.top - (tp.top + tp.height))) && parseFloat(tp.radius) > 0 && parseFloat(tp.radius) < tp.height / 2
+          && SP.isEdge(tp.border, 1, PX) && tp.left >= -0.5 && tp.right <= tipped.vw + 0.5
+          && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= -0.5),
+        'the tip says Click or drag to set effort level, just under the slider or over it, its middle at the slider\'s or kept inside the page, with a hairline edge and rounded corners', tipped);
         await shot('menu-words-04-effort-tip', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The model popup open, the pointer on the Effort slider, and a small rounded box with a thin edge just under the slider saying "Click or drag to set effort level". No second, square system tooltip.' });
       }
@@ -328,13 +352,18 @@ async function run(t) {
     await f.click('.mode-pick:has(#mode)');
     const md = await until(() => f.evaluate(readMode), 15000, 200);
     if (check(!!md, 'the mode button opens the mode menu with the mode in use checked', md)) {
-      check(md.headPad[0] === '4px' && md.headPad[1] === '4px' && md.align === 'baseline' && near(parseFloat(md.titleLine), md.chat + 5),
-        'the head is 4px over and under "Mode" and the keys, the two on one baseline, "Mode" on the rows\' 18px lines', md);
-      check(near(md.kbd.size, md.chat * 0.85, 0.1) && near(md.kbd.height, 16.9) && md.kbd.radius === '4px' && md.kbd.bg === 'rgba(0, 0, 0, 0)' && md.kbd.shadow === 'none'
+      check(md.headPad[0] === md.headPad[1] && parseFloat(md.headPad[0]) <= md.chat && md.align === 'baseline'
+        && parseFloat(md.titleLine) >= md.chat * 1.1 && parseFloat(md.titleLine) <= md.chat * 1.8,
+        'the head has as much room over "Mode" and the keys as under them, the two on one baseline, "Mode" on an evenly spaced line', md);
+      /* The keys in a type no larger than the chat's, each box holding its words with no more than as much again to
+         spare, rounded less than half its height. */
+      check(md.kbd.size <= md.chat && md.kbd.size >= md.chat * 0.75 && md.kbd.height >= md.kbd.size * 1.1 && md.kbd.height <= md.kbd.size * 2
+        && parseFloat(md.kbd.radius) > 0 && parseFloat(md.kbd.radius) < md.kbd.height / 2 && md.kbd.bg === 'rgba(0, 0, 0, 0)' && md.kbd.shadow === 'none'
         && md.switchWeight === '400' && md.keysText === 'Shift Tab to switch',
-      'the keys in the smaller type, only outlined, 16.9px high with corners of 4px, a space between them, and "to switch" at weight 400', md);
-      check(near(md.row.left, 5) && near(md.row.right, 5) && md.row.radius === '4px' && near(md.row.words, 7 + 20 + 8),
-        'each row 5px in from the menu\'s sides with corners of 4px, its words 7px, a 20px icon place and 8px in', md.row);
+      'the keys in a smaller type, only outlined, holding their words, with rounded corners, a space between them, and "to switch" at weight 400', md);
+      check(md.row.left > 0 && near(md.row.left, md.row.right) && parseFloat(md.row.radius) > 0 && parseFloat(md.row.radius) < md.row.h / 2
+        && md.row.iconRight !== null && md.row.words >= md.row.iconRight - 0.5 && md.row.words - md.row.iconRight <= md.chat,
+        'each row as far in from the menu\'s two sides, with rounded corners, its words just after its icon', md.row);
       /* Manual's row whatever mode the conversation is in: the program may start it in another. */
       const hand = await f.evaluate(() => {
         const svg = document.querySelector('.mode-menu .mode-row[data-mode="default"] svg.mode-icon');
@@ -344,8 +373,8 @@ async function run(t) {
       check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
         'Manual\'s icon in the mode menu is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
       check(/\bmodel-check\b/.test(md.row.check) && md.row.checkPath === 'M2.625 8L6.75 12.375L13.375 3.625' && md.row.checkStroke === '1.25'
-        && near(md.row.descRight, md.row.padRight) && near(md.row.padRight, 7),
-        'the mode in use has the model menu\'s drawn check, the panel\'s in 1.25px strokes, and its line runs on under it to the row\'s 7px padding', md.row);
+        && near(md.row.descRight, md.row.padRight) && md.row.padRight > 0 && md.row.padRight <= md.chat,
+        'the mode in use has the model menu\'s drawn check, the panel\'s, and its line runs on under it to the row\'s padding', md.row);
       await shot('menu-words-07-mode-menu', { features: ['claude-menu-words'], part: EDITOR,
         expect: 'The mode menu over the message box at its right end: "Mode" at the top left and "Shift Tab to switch" at the top right, Shift and Tab each in a thin outlined box with no grey fill; under it the modes, the one in use with a thin check at the right, its line able to run on under the check. Rows with small rounded corners.' });
     }

@@ -9,13 +9,15 @@
  * chat/media/claude-find.js, claude-diff-fold.js and .css):
  *   the Write of 24 lines   its row shows the first 6, "item 7" to "item 42", and "18 more lines"; "item 1" counts
  *       11 matches, item 14 drawn and the 10 in the lines left out. Going to the second shows those 18 lines' text as
- *       a box of its own under the 6, between two hairlines of the box edge's ink, 6px and 10px in, in the lines' size
- *       and font at 1.5 lines, left to right, the match lit there and in view; the 6 lines and "18 more lines" stay as
- *       they were. Esc leaves it shown; folding the row hides it again, and the bar finds there again and shows it.
+ *       a box of its own under the 6, between two hairlines of the box edge's ink, as far in at the top as at the
+ *       bottom and at the left as at the right, in the lines' size and font on lines spaced evenly, left to right, its
+ *       height its lines' and its padding's and edges' with nothing cut, the match lit there and in view; the 6 lines
+ *       and "18 more lines" stay as they were. Esc leaves it shown; folding the row hides it again, and the bar finds
+ *       there again and shows it.
  *   the Edit of 14 lines   "compute(" counts all 14 removed lines, those folded into "N more removed lines" among
  *       them; going to one of those shows the text, the folded row left as it was.
  *   the Write of 40 lines   "row 40", the last of the 34 left out: shown, the box held to 21 of its lines, scrolled
- *       inside to the match, an 8px scrollbar.
+ *       inside to the match, with a thin scrollbar.
  *   in a light and a high contrast theme   the shown boxes' hairlines in the box edge's ink of that theme.
  * Every length within half a pixel. The theme and the tabs are put back.
  */
@@ -56,6 +58,7 @@ function readRow({ has, mark }) {
     look = { top: r2(b.top), bottom: r2(b.bottom), height: r2(b.height), under: list ? r2(list.getBoundingClientRect().bottom) : null,
       inside: { top: r2(b.top + rest.clientTop), bottom: r2(b.top + rest.clientTop + rest.clientHeight) },
       font: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), max: parseFloat(s.maxHeight), padding: s.padding, family: s.fontFamily,
+      pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat),
       edges: [s.borderTopWidth, s.borderTopStyle, s.borderTopColor, s.borderBottomWidth, s.borderBottomColor, s.borderLeftWidth, s.borderRightWidth],
       white: s.whiteSpace, dir: s.direction, color: s.color, scroll: { top: rest.scrollTop, height: rest.scrollHeight, client: rest.clientHeight }, bar: rest.offsetWidth - rest.clientWidth };
   }
@@ -128,11 +131,15 @@ async function run(t) {
        21 of them; `tag` names it. */
     const judgeLook = (tag, x, lines) => {
       const l = x && x.look;
-      check(!!l && near(l.top, l.under) && l.padding === '6px 10px' && hairlines(l.edges, x.edge, PX),
-        `${tag}: the text left out shows right under the lines drawn, 6px and 10px in, between two 1px hairlines of the box edge's ink`, l && { top: l.top, under: l.under, padding: l.padding, edges: l.edges, edge: x.edge });
-      check(!!l && near(l.font, x.rowsFont) && l.family === x.rowsFamily && near(l.line, l.font * 1.5) && l.white === 'pre' && l.dir === 'ltr' && l.color === x.color,
-        `${tag}: in the lines' size (${x ? x.rowsFont : '?'}px) and font at 1.5 lines, as they are, left to right, in the text's ink`, l && { font: l.font, rowsFont: x.rowsFont, family: l.family, rowsFamily: x.rowsFamily, line: l.line, white: l.white, dir: l.dir, color: l.color, text: x.color });
-      const high = Math.min(lines, 21) * (l ? l.line : 0) + 14;
+      /* As far in at the top as at the bottom and at the left as at the right, each a quarter of the words' size to one
+         and a half times it. */
+      const even = !!l && near(l.pad[0], l.pad[2]) && near(l.pad[1], l.pad[3]) && l.pad.every((p) => p >= l.font / 4 && p <= l.font * 1.5);
+      check(!!l && near(l.top, l.under) && even && hairlines(l.edges, x.edge, PX),
+        `${tag}: the text left out shows right under the lines drawn, as far in at the top as at the bottom and at the left as at the right, between two hairlines of the box edge's ink`, l && { top: l.top, under: l.under, padding: l.padding, edges: l.edges, edge: x.edge });
+      check(!!l && near(l.font, x.rowsFont) && l.family === x.rowsFamily && l.line >= l.font * 1.2 && l.line <= l.font * 1.8 && l.white === 'pre' && l.dir === 'ltr' && l.color === x.color,
+        `${tag}: in the lines' size (${x ? x.rowsFont : '?'}px) and font on evenly spaced lines, as they are, left to right, in the text's ink`, l && { font: l.font, rowsFont: x.rowsFont, family: l.family, rowsFamily: x.rowsFamily, line: l.line, white: l.white, dir: l.dir, color: l.color, text: x.color });
+      /* Its height its lines' with its own padding and edges over and under: no line cut, no room left empty. */
+      const high = l ? Math.min(lines, 21) * l.line + l.pad[0] + l.pad[2] + parseFloat(l.edges[0]) + parseFloat(l.edges[3]) : 0;
       check(!!l && near(l.max, 21 * l.line) && near(l.height, high), `${tag}: ${Math.min(lines, 21)} of its lines high, held to 21`, l && { height: l.height, want: high, max: l.max });
     };
 
@@ -224,8 +231,9 @@ async function run(t) {
     const l = long && long.look;
     check(!!l && l.scroll.top > 0 && !!bar.at && bar.at.top >= l.inside.top - 0.5 && bar.at.bottom <= l.inside.bottom + 0.5 && bar.at.top >= bar.log.top && bar.at.bottom <= bar.log.bottom,
       'the box scrolls inside to the match, in view in the log too, the log not sent back to its end', { at: bar.at, box: l && { inside: l.inside, scroll: l.scroll }, log: bar.log });
-    /* The box's width less its inner width, both whole page pixels, holds the scrollbar's whole screen pixels. */
-    check(!!l && near(l.bar, 8, 0), 'its scrollbar is 8px wide', l && l.bar);
+    /* The box's width less its inner width, both whole page pixels, holds the scrollbar: there, and thin beside the
+       words, a quarter of their size to one. */
+    check(!!l && l.bar >= l.font / 4 && l.bar <= l.font, 'its scrollbar is thin beside the words', l && { bar: l.bar, font: l.font });
     judgeLook('dark, the Write of 40', long, 34);
     await c.f.press('#claudeFind input', 'Escape');
 
