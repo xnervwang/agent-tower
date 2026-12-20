@@ -26,7 +26,8 @@ Code conversation asks.
 For another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from
 Agent Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.
 The latest reply and --said come from <session id>.reply.json, which its agent writes beside that plan at the end of
-each turn: { format, at, lastUserAt, said: [{ text, at }], reply }.
+each turn: { format, at, lastUserAt, said: [{ text, at }], reply }. A conversation of another agent asking about itself,
+which no supervisor manages and so has no recorded plan, is read from its plan in its agent's plans folder (own_dir()).
 """
 
 import os
@@ -57,16 +58,29 @@ def data_of(given):
     return given if A.SOURCE_ID == steward_table.CLAUDE else None
 
 
+def own_dir():
+    """The folder of this agent's plans, for peek() to read the conversation asking about itself: None for a Claude
+    Code conversation, whose messages come from its transcript; else the folder its environment names
+    (plan_agent.DATA_ENV), else plan_agent.FALLBACK."""
+    if A.SOURCE_ID == steward_table.CLAUDE:
+        return None
+    for name in A.DATA_ENV:
+        value = os.environ.get(name, "")
+        if value and "$" not in value and os.path.isabs(value):
+            return value
+    return A.FALLBACK
+
+
 def main(argv):
     utf8_output()
     me = caller()
     if len(argv) in (3, 4) and argv[1] == "--said" and steward_table.managed_id(argv[2]):
-        print(peek(me, argv[2], said=True, data=data_of(argv[3] if len(argv) > 3 else None)))
+        print(peek(me, argv[2], said=True, data=data_of(argv[3] if len(argv) > 3 else None), own=own_dir()))
         return 0
     if len(argv) < 2 or not steward_table.managed_id(argv[1]):
         sys.stderr.write(USAGE)
         return 2
-    print(peek(me, argv[1], data=data_of(argv[2] if len(argv) > 2 else None)))
+    print(peek(me, argv[1], data=data_of(argv[2] if len(argv) > 2 else None), own=own_dir()))
     return 0
 
 

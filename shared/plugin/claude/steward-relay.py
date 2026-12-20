@@ -134,10 +134,11 @@ all were archived.
 
 --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower to move
 up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A here-document can
-supply one session id or key per line. Agent Tower accepts the command only if this steward is a Claude Code
-conversation and ran the command itself. A subagent cannot run it for this steward. Agent Tower refuses a move to a
-Codex or OpenCode conversation. To move conversations to a Codex or OpenCode steward, the user unticks them in this
-steward's Supervisor panel and ticks them in the target's Supervisor panel. Agent Tower moves the conversations on this
+supply one session id or key per line. Agent Tower accepts the command only if this steward ran it itself, from the
+shell tool of a Claude Code or an Antigravity conversation (src/supervisors/keys.js SCRIPT_SOURCES). A subagent cannot
+run it for this steward. Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. To move
+conversations to a steward of one of those, the user unticks them in this steward's Supervisor panel and ticks them in
+the target's Supervisor panel. Agent Tower moves the conversations on this
 steward's list that this steward leads or that have no lead. It skips the target itself, any steward, conversations off
 this steward's list and conversations being handed over to another steward. If another steward leads a conversation, the
 script prints which one and skips the conversation. When the target's list is full, Agent Tower unticks the

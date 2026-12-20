@@ -1,0 +1,300 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What an Antigravity supervisor gets done with steward-relay.py, each request followed the whole way. The Antigravity
+ * plugin's steward-relay.py, run with ANTIGRAVITY_CONVERSATION_ID set, writes the request; the Antigravity
+ * conversations' source (chat/src/host/engine-source.js) with the supervisor checks (chat/src/host/supervise.js), which
+ * see the same command line as agy's run_command call, confirms it through Agent Tower's confirmRequest()
+ * (src/confirm-request.js); and the supervisors service with its relay (src/supervisors/service.js, relay.js) carries
+ * it out. What a window would do is a stand-in, except a rename and a temporary conversation, which the session list
+ * (src/session-list.js) answers for the Antigravity source as it does in a window. The user's messages in the
+ * supervisor conversation reach the relay as its chat page's userMessage events (src/supervisors/typed.js), and the
+ * supervisor reads their times back with steward-peek.py --said from the reply file the chat page keeps beside its
+ * plan (chat/src/host/reply-file.js).
+ *
+ * Done: send, a rename of a Claude Code conversation (also one the user asked for), close, open, resume, archive, a move
+ * to a Claude Code conversation, a draft in the Answer view, a model change, and reading a conversation and its plan.
+ * Refused, with the reason pinned: a rename of an Antigravity conversation, a move to a conversation that is not a
+ * Claude Code one, and making a new Antigravity conversation temporary. Last, a Claude Code conversation that an
+ * Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const S = (n) => `${String(n).repeat(8)}-0000-4000-8000-${String(n).repeat(12)}`;
+const AGID = 'e5f6a7b8-2c3d-4e4f-8a5b-6c7d8e9f0a1b', AG = `antigravity:${AGID}`;
+const AGMID = 'f6a7b8c9-3d4e-4f5a-9b6c-7d8e9f0a1b2c', AGM = `antigravity:${AGMID}`;
+const NEWID = 'a7b8c9d0-4e5f-4a6b-8c7d-8e9f0a1b2c3d';
+const M = S(4), M2 = S(5), M3 = S(6), M4 = S(7), CLM = S(8), TARGET = S('b');
+const NAMES = { [M]: 'Fix the build', [M2]: 'Docs pass', [M3]: 'Release notes', [M4]: 'Old branch', [AGM]: 'Port the parser', [CLM]: 'Triage the logs' };
+const AGENV = 'ANTIGRAVITY_CONVERSATION_ID';
+
+module.exports = async ({ eq, note, tmp, root, claudeData }) => {
+  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  if (!python) { note('no Python 3.7 or later here, so an Antigravity supervisor\'s requests were not followed through'); return; }
+  const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+  const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+  const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
+  const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  const { createLastTyped } = require(path.join(root, 'src', 'supervisors', 'typed.js'));
+  const confirmRequest = require(path.join(root, 'src', 'confirm-request.js'));
+  const sessionList = require(path.join(root, 'src', 'session-list.js'));
+  const { createSuperviseChecks } = require(path.join(root, 'chat', 'src', 'host', 'supervise.js'));
+  const { createEngineSource, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
+  const lf = (s) => String(s).replace(/\r\n/g, '\n');
+
+  /* The plugins as installed: Antigravity's in <gemini>/config/plugins/, so that its plans folder is in <gemini>. */
+  const gemini = tmp('agy-scope-gemini');
+  const copy = (from, to) => { fs.cpSync(from, to, { recursive: true, filter: (p) => !/__pycache__|\.pyc$/.test(p) }); return to; };
+  const hooks = {
+    agy: copy(path.join(root, 'chat', 'antigravity-plugin', 'agent-work-plan', 'hooks'), path.join(gemini, 'config', 'plugins', 'agent-work-plan', 'hooks')),
+    claude: copy(path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks'), path.join(tmp('agy-scope-claude-plugin'), 'hooks')),
+  };
+  const agyPlans = path.join(gemini, 'plugins', 'data', 'agent-work-plan-agent-tower');
+  fs.mkdirSync(agyPlans, { recursive: true });
+  const config = tmp('agy-scope-config');
+  const plans = claudeData(config);
+  const sup = tmp('agy-scope-supervisors');
+  const folder = tmp('agy-scope-project');
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_TOWER_SUPERVISORS: sup,
+    CLAUDE_CODE_SESSION_ID: '', [AGENV]: '', CLAUDE_PLUGIN_DATA: '', PLUGIN_DATA: '' };
+
+  table.setManaged(AG, [M, M2, M3, M4, AGM, CLM], NAMES,
+    { dir: sup, title: 'Antigravity lead', now: Date.now() - 60000, paths: { [AGM]: path.join(agyPlans, `${AGMID}.json`) } });
+  const shown = [AG, M, M2, M4, AGM, CLM];
+  fs.mkdirSync(path.join(sup, 'windows'), { recursive: true });
+  fs.writeFileSync(path.join(sup, 'windows', `${process.pid}.json`),
+    JSON.stringify({ pid: process.pid, at: Date.now(), name: 'Main', folders: [folder], sessions: shown }));
+  fs.writeFileSync(path.join(plans, `${M}.json`), JSON.stringify({ nodes: [{ title: 'Fix the flaky test', state: 'doing' }] }));
+  fs.writeFileSync(path.join(agyPlans, `${AGMID}.json`), JSON.stringify({ nodes: [{ title: 'Port the lexer', state: 'doing' }] }));
+  const relayDir = path.join(sup, 'relay');
+  fs.mkdirSync(relayDir, { recursive: true });
+
+  /* ── The window: the Antigravity and Claude Code sources with their supervisor checks, and the session list ── */
+  const vs = { Uri: { file: (p) => ({ fsPath: p }) }, extensions: { getExtension: () => undefined }, workspace: { isTrusted: true },
+    window: { tabGroups: { activeTabGroup: { activeTab: null }, onDidChangeTabs: () => ({ dispose() {} }) } } };
+  const created = [];
+  const sourceOf = (engine) => {
+    const checks = createSuperviseChecks({ engineOf: () => engine, isOpen: () => true });
+    const listeners = new Set();
+    const s = createEngineSource(AGENTS.find((a) => a.engine === engine), {
+      vscode: vs, log: () => {}, isChatTab: () => false, sessionOfUri: () => '', folders: () => [folder],
+      backend: { listSessions: async () => [], onDidChangeSessions: () => ({ dispose() {} }), engineOf: () => engine },
+      manager: { has: () => false, snapshot: () => null, list: () => [], onDidChange: () => ({ dispose() {} }) },
+      supervise: checks, supervises: () => true, planOn: () => true,
+      create: async (e, where, how) => { created.push([e, where, how || null]); return NEWID; },
+    });
+    return { s, checks, emit: (ev) => { for (const fn of listeners) fn(ev); }, conversation: { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } } };
+  };
+  const agy = sourceOf('antigravity'), claude = sourceOf('claude');
+  const stopAgy = agy.checks.track(AGID, agy.conversation), stopClaude = claude.checks.track(CLM, claude.conversation);
+  const entries = [{ id: 'antigravity', source: agy.s.source }, { id: 'claude-code', source: claude.s.source }];
+  const registry = { entries, list: () => entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null,
+    entry: (id) => entries.find((e) => e.id === id) || null };
+  const { vscode } = fake.create({ trusted: true });
+  const list = sessionList.createSessionList({ vscode, registry, trusted: () => true, memento: fake.memento(), globalMemento: fake.memento(),
+    shared: (name) => path.join(tmp('agy-scope-list'), name), asksOf: () => false, open: async () => 'sent', settings: () => ({}) }, {});
+  const confirm = confirmRequest.create({ registry, trusted: () => true, closing: () => false });
+
+  /* The supervisor conversation's chat page: its userMessage events, and its reply file beside its plan. */
+  const typedListeners = new Set();
+  const typedLast = createLastTyped({ onEvent: (fn) => { typedListeners.add(fn); return { dispose: () => typedListeners.delete(fn) }; }, dir: sup });
+  const said = [];
+  const userTyped = (text) => {
+    const at = Date.now() - 1500;
+    for (const fn of typedListeners) fn({ key: AG, ev: { type: 'userMessage', text, at } });
+    said.push({ text, at });
+    fs.writeFileSync(path.join(agyPlans, `${AGID}.reply.json`), JSON.stringify({ format: 1, at, lastUserAt: at, said: said.slice(-5), reply: '' }));
+    sessions[0].lastUserAt = at;
+  };
+  for (const fn of typedListeners) fn({ key: AG, ev: { type: 'userMessage', text: 'Look after these for me.', at: Date.now() - 50000 } });
+
+  const sessions = [{ key: AG, sourceId: 'antigravity', sessionId: AGID, title: 'Antigravity lead', cwd: folder, activity: 'stopped', running: true, open: true, lastUserAt: 0 },
+    ...[M, M2, M3, M4, AGM, CLM, TARGET].map((k) => {
+      const p = keys.parse(k);
+      return { key: k, sourceId: p.sourceId, sessionId: p.sessionId, title: NAMES[k] || 'Night shift', cwd: folder, activity: 'stopped',
+        running: k !== M3, open: shown.includes(k) || k === TARGET, lastUserAt: 0 };
+    })];
+  const did = [];
+  const delivered = [];
+  const svc = service.create({ dir: sup, pid: process.pid, sessions: () => sessions, actsFor: () => true, confirm,
+    lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at),
+    knows: (k, at) => typedLast.knows(k, at),
+    deliver: async (k, text) => { delivered.push([k, text]); return { outcome: 'submitted', reason: '' }; },
+    rename: async (k, title, by) => { did.push(['rename', k, title]); const p = keys.parse(k); return p.sourceId === 'antigravity' ? list.renameFor(p.sourceId, p.sessionId, title, by) : { outcome: 'done', reason: '' }; },
+    close: async (k, confirmed) => { did.push(['close', k, confirmed]); return { outcome: 'closed', reason: '' }; },
+    resume: async (k, text, o) => { did.push(['resume', k, text, o.open]); return { outcome: 'opened', reason: '', opened: true }; },
+    /* As src/supervisors/window.js open(): a new conversation of the supervisor's own agent, then the first message,
+       and for --temp the session list's addTemporary(). */
+    open: async (asker, dir, text, o) => {
+      const p = keys.parse(asker), source = registry.get(p.sourceId);
+      const r = await source.runSessionAction('create', [], { where: 'tab', unshown: true });
+      const sid = r.results[0].sessionId;
+      did.push(['open', asker, dir, text]);
+      const out = { outcome: 'submitted', reason: '', sessionId: sid, sessionKey: keys.keyOf(p.sourceId, sid) };
+      if (o.temp) {
+        const t = list.addTemporary(p.sourceId, sid, { by: 'supervisor' });
+        out.temporary = t.ok === true;
+        if (!out.temporary) out.temporaryReason = t.reason;
+      }
+      return out;
+    },
+    setModel: async (k, a) => { did.push(['model', k, a.model, a.effort]); return { outcome: 'set', reason: '' }; },
+    draft: async (k, row, text) => { did.push(['draft', k, row, text]); return { outcome: 'drafted', reason: '' }; },
+    archive: async (asker, ks) => { did.push(['archive', ...ks]); return ks.map((k) => ({ sessionId: k, outcome: 'archived', reason: '' })); },
+  });
+
+  /* Runs `script` of plugin `agent` as the conversation `as` (its key) would from its shell tool: the command line the
+     source sees is the one the script runs with, and a here-document holds `input`. Each request the script writes is
+     carried out by one pass of the service once the call has reached the source. */
+  let calls = 0;
+  const run = async (agent, as, script, args, input = null) => {
+    const file = path.join(hooks[agent], script);
+    const line = ['python3', file, ...args].map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`)).join(' ')
+      + (input === null ? '' : ` <<'EOF'\n${input}\nEOF`);
+    const inputFile = path.join(tmp('agy-scope-input'), 'input.txt');
+    fs.writeFileSync(inputFile, input === null ? '' : `${input}\n`);
+    const fd = fs.openSync(inputFile, 'r');
+    const vars = agent === 'agy' ? { [AGENV]: keys.parse(as).sessionId } : { CLAUDE_CODE_SESSION_ID: as };
+    const kid = cp.spawn(python, ['-B', file, ...args], { env: { ...env, ...vars }, stdio: [fd, 'pipe', 'pipe'] });
+    fs.closeSync(fd);
+    let out = '', err = '';
+    kid.stdout.on('data', (d) => { out += d; });
+    kid.stderr.on('data', (d) => { err += d; });
+    let done = false, busy = false;
+    const seen = new Set();
+    const timer = setInterval(async () => {
+      if (busy || done) return;
+      busy = true;
+      try {
+        let names = [];
+        try { names = fs.readdirSync(relayDir); } catch (_) { names = []; }
+        const fresh = names.filter((n) => /^[0-9a-f-]{36}\.v4\.json$/.test(n) && !seen.has(n));
+        if (fresh.length) {
+          for (const n of fresh) seen.add(n);
+          const id = `call-${++calls}`;
+          if (agent === 'agy') agy.emit({ type: 'toolCall', name: 'run_command', id, input: { CommandLine: line } });
+          else claude.emit({ type: 'toolCall', name: 'Bash', id, input: { command: line } });
+          await svc.pass();
+        }
+      } finally { busy = false; }
+    }, 50);
+    const code = await new Promise((r) => kid.on('close', r));
+    done = true;
+    clearInterval(timer);
+    while (busy) await new Promise((r) => setTimeout(r, 20));
+    return { code, out: lf(out).trim(), err: lf(err).trim() };
+  };
+  const relay = (args, input) => run('agy', AG, 'steward-relay.py', args, input);
+  const peek = (args) => run('agy', AG, 'steward-peek.py', args);
+  const said1 = (r) => r.out.split('\n')[0];
+  /* The time steward-peek.py --said prints for the latest message, as --said-at takes it. */
+  const latestTime = async () => {
+    const r = await peek(['--said', AG]);
+    const times = r.out.split('\n').map((l) => /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC)/.exec(l)).filter(Boolean);
+    return { text: r.out, at: times.length ? times[times.length - 1][1] : '' };
+  };
+
+  try {
+    /* ── Send ── */
+    {
+      const r = await relay([M], 'Run the tests again.');
+      eq([r.code, said1(r), delivered.filter(([k]) => k === M).length], [0, 'Sent: it reached the conversation as the user\'s message.', 1],
+        'an Antigravity supervisor\'s message to a Claude Code conversation it leads is confirmed from its run_command call and delivered');
+    }
+
+    /* ── Rename ── */
+    {
+      const r = await relay(['--rename', M], 'Flaky build test');
+      eq([r.code, did.filter((d) => d[0] === 'rename' && d[1] === M).length], [0, 1], 'it renames a Claude Code conversation it leads');
+      userTyped('Call "Fix the build" "Build fixes" instead.');
+      const t = await latestTime();
+      eq([t.at !== '', t.text.includes('Call "Fix the build" "Build fixes" instead.')], [true, true],
+        'steward-peek.py --said with its own key prints the user\'s message to it, with the time --said-at takes');
+      const asked = await relay(['--rename', M, '--said-at', t.at], 'Build fixes');
+      eq([asked.code, did.filter((d) => d[0] === 'rename' && d[1] === M).pop()], [0, ['rename', M, 'Build fixes']],
+        'and renames it as the user asked, with --said-at set to that time');
+      const agyRename = await relay(['--rename', AGM], 'Parser port');
+      eq([agyRename.code, agyRename.out.split('\n').pop()], [1, 'Not done: Antigravity cannot rename conversations from here'],
+        'a rename of an Antigravity conversation is refused: the session list cannot rename one');
+    }
+
+    /* ── Close, resume, open ── */
+    {
+      const closed = await relay(['--close', M]);
+      eq([closed.code, closed.out, did.filter((d) => d[0] === 'close').pop()],
+        [0, 'Closed: the conversation\'s tab was closed; it is not deleted and can be opened again from the session list.', ['close', M, false]],
+        'it closes the tab of a conversation it leads');
+      const resumed = await relay(['--resume', M3], 'Pick the release notes up again.');
+      const back = did.filter((d) => d[0] === 'resume').pop() || [];
+      eq([resumed.code, said1(resumed).startsWith('Opened: the conversation was opened'), back[1], String(back[2]).endsWith('Pick the release notes up again.'), back[3]],
+        [0, true, M3, true, 'none'], 'it resumes a conversation that is not running, with no tab');
+      const opened = await relay(['--open', folder], 'Write the changelog.');
+      eq([opened.code, said1(opened).startsWith('Opened: a new conversation was started and its first message sent.'), opened.out.split('\n').pop(), created.pop()],
+        [0, true, `Session id: ${NEWID}`, ['antigravity', 'tab', { unshown: true }]],
+        'it opens a new conversation of its own agent, an Antigravity one, started through the Antigravity source');
+      const temp = await relay(['--open', folder, '--temp'], 'A one-off check.');
+      eq([temp.code, / It could not be made temporary \(.+\)\.$/.test(said1(temp))], [0, true],
+        'a new Antigravity conversation cannot be made temporary, and the script says so with the session list\'s reason');
+    }
+
+    /* ── Archive ── */
+    {
+      userTyped('Archive "Docs pass".');
+      const r = await relay(['--archive', M2]);
+      eq([r.code, r.out, did.filter((d) => d[0] === 'archive').pop()], [0, `Archived: "Docs pass" (${M2}).`, ['archive', M2]],
+        'it archives a conversation it leads when the user asked for it in the turn, the user\'s message read from its chat page');
+    }
+
+    /* ── Move to another supervisor ── */
+    {
+      userTyped('Give "Old branch" to the night shift conversation.');
+      const r = await relay(['--transfer', TARGET, M4]);
+      eq([r.code, r.out.includes(`Moved: "Old branch" (${M4}).`), table.state(sup).leads[M4] && table.state(sup).leads[M4].lead],
+        [0, true, TARGET], 'it moves a conversation it leads to a Claude Code conversation at the user\'s request');
+      const toAgy = await relay(['--transfer', AGM, M]);
+      eq([toAgy.code, toAgy.out], [1, `Not done: ${AGM} is not a Claude Code session id; only a Claude Code conversation can be a supervisor.`],
+        'a move to a conversation that is not a Claude Code one is refused before a request is written');
+    }
+
+    /* ── Draft, model ── */
+    {
+      const drafted = await relay(['--draft', M, '2'], 'Yes, ship it on Friday.');
+      eq([drafted.code, said1(drafted), did.filter((d) => d[0] === 'draft').pop()],
+        [0, 'Drafted: it is now the draft of that question in Agent Tower\'s Answer view, in the VS Code window that shows you. Nothing was sent; '
+          + 'the user may change it and send it as their own answer. Tell the user in one line that it is there.', ['draft', M, '2', 'Yes, ship it on Friday.']],
+        'it puts a suggested answer to a question of a conversation it leads in the Answer view');
+      userTyped('Use claude-sonnet-x for "Build fixes".');
+      const t = await latestTime();
+      const model = await relay(['--model', M, 'claude-sonnet-x', '--said-at', t.at]);
+      eq([model.code, did.filter((d) => d[0] === 'model').pop()], [0, ['model', M, 'claude-sonnet-x', '']],
+        'it changes a conversation\'s model as the user asked, --said-at read from steward-peek.py --said');
+    }
+
+    /* ── Reading ── */
+    {
+      const claudeOne = await peek([M]);
+      const agyOne = await peek([AGM]);
+      eq([claudeOne.code, claudeOne.out.includes('Fix the flaky test'), agyOne.code, agyOne.out.includes('Port the lexer')], [0, true, 0, true],
+        'it reads a Claude Code and an Antigravity conversation with their plans');
+    }
+
+    /* ── A handoff to it ── */
+    {
+      const r = await run('claude', CLM, 'steward-relay.py', ['--handoff'], 'The user asked here for a release note; that belongs to the release conversation.');
+      const got = delivered.filter(([k, text]) => k === AG && text.startsWith('Handoff from')).pop();
+      eq([r.code, said1(r).startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got && got[1].includes(`(${CLM})`)], [0, true, true],
+        'a Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor');
+    }
+  } finally {
+    stopAgy(); stopClaude();
+    svc.dispose();
+    typedLast.dispose();
+    agy.s.dispose(); claude.s.dispose();
+    if (typeof list.dispose === 'function') list.dispose();
+  }
+};

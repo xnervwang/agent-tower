@@ -9,7 +9,7 @@
  * (chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py, started as Codex starts it) and carries them out, confirmed by
  * the supervisor's own work_plan_supervise_* call in its events (src/agent-host/checks.js), as the supervisor skill of
  * that plugin says. A list change and a message are carried out; a message the supervisor made no call for is refused,
- * and so is a close request in its name, which only a Claude Code supervisor's steward-relay.py makes.
+ * and so is a close request in its name, which only steward-relay.py makes, run by a Claude Code or an Antigravity supervisor.
  * With the Codex engine in a host started in this process, the stand-in app-server of test/fake-codex-app-server.js
  * and its part test/fake-codex/supervise-call.js, which reports a turn's call of a work_plan tool.
  */
@@ -126,13 +126,13 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     let closed = null;
     try { closed = JSON.parse(fs.readFileSync(closeFile, 'utf8')); } catch (_) { closed = null; }
     eq([closed && closed.outcome, /Codex does not confirm that this conversation itself ran steward-relay\.py --close/.test((closed && closed.reason) || ''), !!api.record(kC)],
-      ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code supervisor closes a tab');
+      ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code or an Antigravity supervisor closes a tab');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */
     const skill = fs.readFileSync(path.join(plugin, 'skills', 'supervisor', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     eq(['`agentTower.chat.runInBackground` is on', 'Agent Tower\'s background process carries out these requests, also with every VS Code window closed',
-      'Only a Claude Code supervisor can open a new conversation', 'close a conversation\'s tab'].filter((w) => !skill.includes(w)), [],
-    'the Codex plugin\'s supervisor skill says that the background process carries the requests out with every window closed, and that only a Claude Code supervisor closes a tab');
+      'Only a Claude Code or an Antigravity supervisor can open a new conversation', 'close a conversation\'s tab'].filter((w) => !skill.includes(w)), [],
+    'the Codex plugin\'s supervisor skill says that the background process carries the requests out with every window closed, and that only a Claude Code or an Antigravity supervisor closes a tab');
   } finally {
     await chat.dispose().catch(() => {});
     await host.close({});

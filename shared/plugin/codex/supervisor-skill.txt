@@ -32,7 +32,7 @@ was done. Tell the user that this conversation has to be open in Agent Tower in 
 another way. If the request was taken but no answer came before the tool stopped waiting, the tool says it is unclear
 whether it was done; check with `supervise_list` or `supervise_peek` before you call the tool again.
 
-Only a Claude Code supervisor can open a new conversation, resume a conversation that is not running, close a
+Only a Claude Code or an Antigravity supervisor can open a new conversation, resume a conversation that is not running, close a
 conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
 conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so; the sections below say what the user can do instead. While the background process runs a
 conversation whose tab the user closed, your message still reaches it there, and no tab opens for it: the user sees the
@@ -101,7 +101,7 @@ reaches that conversation as their own message.
 === step7
 7. Tell the user in one line what you sent and to whom, without asking a question. If the tool says it was not sent,
    say why in the same line; do not send it another way. If it says no window shows the conversation, tell the user
-   that only a Claude Code supervisor can open it. When the tool cannot confirm whether it sent the message, read the
+   that only a Claude Code or an Antigravity supervisor can open it. When the tool cannot confirm whether it sent the message, read the
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.

@@ -75,6 +75,9 @@ TURN_FIELD = "turn_id"
 # Antigravity names the conversation running a shell command in this variable of the command's environment, which
 # message.py, retitle.py and the supervisor's scripts read.
 SELF_ENV = "ANTIGRAVITY_CONVERSATION_ID"
+# Antigravity offers no way to rename a conversation over ACP, so the plugin has no retitle skill and the injection does
+# not remind the conversation of its title (inject-work-plan.py title_due). The other agents' plan_agent.py do not set it.
+RENAMES = False
 NO_GROUPING = "its conversations are kept by id, not by project"
 
 # The MCP server in the plugin's mcp_config.json, and its name to the model: Antigravity puts the plugin's name in

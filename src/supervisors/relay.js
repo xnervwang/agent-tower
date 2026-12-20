@@ -213,9 +213,9 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
  *   latestOf(key, before), typedAt(key, at), knows(key, at)
- *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
- *                        message before it has to be one the user typed there, and the message --said-at names one
- *                        the user typed there in the 30 minutes before it, as its transcript shows
+ *                        optional, as typed.js createLastTyped gives them: for the request of a supervisor that runs
+ *                        steward-relay.py, the message before it has to be one the user typed there, and the message
+ *                        --said-at names one the user typed there in the 30 minutes before it
  *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
@@ -348,7 +348,8 @@ function create(deps) {
     return { at: last, why: '' };
   };
 
-  /* For a Claude Code supervisor, which asks with the script (via 'command'), read from its transcript.
+  /* For a supervisor that asks with the script (via 'command'), a Claude Code or an Antigravity one, read from the
+     messages this place has seen reach it (typed.js createLastTyped).
      typedBefore: '' when the latest message in conversation `asker` at or before the request's time `at` is one the
      user typed there, else why not (its typedBefore); '' as well when this place has seen no message there.
      saidBefore: '' when the message --said-at names (`saidAt`) is one the user typed there no more than SAID_MS before

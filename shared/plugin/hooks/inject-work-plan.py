@@ -39,11 +39,12 @@ shows the model the first 2,000, which for a long plan is a few of its rows.
 Silence is the normal case. A conversation that keeps no plan gets nothing, so installing this plugin costs nothing
 until something starts writing one.
 
-A conversation no supervisor manages is also reminded to keep its title up to date (TITLE_HINT), at two moments: the
-first injection after a compaction, and the first that finds a new top-level row (the count kept beside the plan with
-what was last shown) when the title record (plan_common.read_title) is a day old or there is none. A managed
-conversation is renamed by its supervisor, so it is not reminded. Whether one is managed comes from the supervisors'
-table where the plugin ships steward_table.py beside this file; without it, no conversation counts as managed.
+A conversation no supervisor manages, of an agent that can rename it, is also reminded to keep its title up to date
+(TITLE_HINT), at two moments: the first injection after a compaction, and the first that finds a new top-level row (the
+count kept beside the plan with what was last shown) when the title record (plan_common.read_title) is a day old or
+there is none. A managed conversation is renamed by its supervisor, so it is not reminded. Whether one is managed comes
+from the supervisors' table where the plugin ships steward_table.py beside this file; without it, no conversation counts
+as managed.
 
 It also leaves a mark beside the plan saying which turn this is and when it began, for the hooks that watch the turn:
 remind-work-plan.py after tool calls, and nudge-work-plan.py at its end, which takes the turn's start from
@@ -121,7 +122,11 @@ def managed(path, payload):
 
 
 def title_due(path, payload, nodes, last, compacted, now):
-    """Whether this injection reminds the conversation of its title (TITLE_HINT)."""
+    """Whether this injection reminds the conversation of its title (TITLE_HINT): never for an agent that cannot rename
+    its conversations (plan_agent.RENAMES false), which has no retitle skill for the reminder to name."""
+    import plan_agent
+    if not getattr(plan_agent, "RENAMES", True):
+        return False
     after_compaction = bool(compacted) and last.get("compacted") != compacted
     tops = last.get("tops")
     grew = isinstance(tops, int) and not isinstance(tops, bool) and len(nodes) > tops

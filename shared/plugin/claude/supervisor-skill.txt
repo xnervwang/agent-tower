@@ -364,7 +364,7 @@ user can tick or untick conversations in the Supervisor panel.
 === moving
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a
 supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.py --transfer` yourself.
-Only a Claude Code supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
+Only a Claude Code or an Antigravity supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
 target, the user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
 Agent Tower refuses a move to a Codex or OpenCode conversation. If the target is a Codex or OpenCode supervisor, ask

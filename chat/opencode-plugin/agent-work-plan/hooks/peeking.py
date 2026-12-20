@@ -23,7 +23,8 @@ another agent's conversation, whose key is "<source id>:<session id>" (steward_t
 Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json. The
 latest reply and the user's messages come from <session id>.reply.json, which its agent writes beside that plan at the
 end of each turn: { format, at, lastUserAt, said: [{ text, at }], reply }, cut to the limits below already. It is read
-there whether or not the plan has been written yet; only the recorded path counts.
+there whether or not the plan has been written yet; only the recorded path counts, except for the conversation asking
+about itself when its script names its agent's plans folder (peek()'s `own`).
 """
 
 import glob
@@ -327,9 +328,11 @@ def state_words(key):
     return agent_states.words(st) if st or not agent_states.shown(key) else "idle"
 
 
-def other_lines(key, directory, said):
+def other_lines(key, directory, said, own_plan=""):
+    """`own_plan` is the plan of the conversation asking, used when `key` is that conversation and the table records no
+    plan for it."""
     table = steward_table.read(directory)
-    plan = recorded_plan(directory, key, table)
+    plan = recorded_plan(directory, key, table) or own_plan
     fmt, body = reply_file(plan) if plan else (0, None)
     if said:
         found = [(utc(x.get("at")), x["text"].strip()) for x in listed(body.get("said"))
@@ -349,18 +352,22 @@ def other_lines(key, directory, said):
     return lines
 
 
-def peek(caller, key, said=False, data=None):
+def peek(caller, key, said=False, data=None, own=None):
     """The text a supervisor gets about conversation `key` (another agent's key or a Claude Code session id). `data` is
     the plugin data directory a Claude Code script was given. The table is read from steward_table.supervisors_dir(data)
     and a Claude Code conversation's plan is where the table recorded it, else in steward_table.claude_plans(data).
-    `caller` is the key of the conversation asking, "" when it is not known; what is shown does not depend on it."""
+    `caller` is the key of the conversation asking, "" when it is not known. `own` is the folder of its agent's plans,
+    given by a script that another agent's conversation runs: when `key` is that conversation itself, which the table
+    records no plan for because no supervisor manages a supervisor, its plan there is read instead. Nothing else
+    shown depends on `caller`."""
     k = steward_table.managed_id(key) if isinstance(key, str) else ""
     if not k:
         return 'Not done: %s is neither a Claude Code session id nor a key "<source id>:<session id>".' % (
             key if isinstance(key, str) and key else repr(key))
     directory = steward_table.supervisors_dir(data)
     if steward_table.is_other(k):
-        return "\n".join(other_lines(k, directory, said))
+        mine = own and isinstance(caller, str) and k == steward_table.managed_id(caller)
+        return "\n".join(other_lines(k, directory, said, os.path.join(own, steward_table.parse(k)[1] + ".json") if mine else ""))
     records = records_of(k)
     path = transcript(k, [cwd for _, _, cwd, _ in records])
     if said:

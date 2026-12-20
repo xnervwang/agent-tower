@@ -28,7 +28,9 @@ const OWN = Object.freeze([
   `${ROOT}/hooks/plan-mcp.py`,
   `${ROOT}/hooks/tell-supervisor.py`,
 ]);
-const SKILLS = Object.freeze(['maintain', 'messages', 'retitle', 'skill-search', 'supervisor']);
+/* No retitle skill: Antigravity cannot rename a conversation over ACP, and the chat pages take no rename request from one
+   (chat/src/host/retitle.js). */
+const SKILLS = Object.freeze(['maintain', 'messages', 'skill-search', 'supervisor']);
 /* The keys of plugin.json that Antigravity's schema allows (https://antigravity.google/schemas/v1/plugin.json). */
 const MANIFEST_KEYS = ['$schema', 'name', 'displayName', 'description', 'version', 'disabled', 'logo', 'suggestedPrompts', 'skills', 'author',
   'homepage', 'repository', 'license', 'keywords', 'extensions'];
@@ -44,6 +46,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([listed.filter((c) => !c.fill).length > 0, off], [true, []], 'each copy in the Antigravity plugin is what node build/copies.js makes from shared/');
   eq(listed.filter((c) => c.fill).map((c) => [c.path.split('/').slice(-2)[0], c.fill]), SKILLS.map((n) => [n, `shared/plugin/antigravity/${n}-skill.txt`]),
     'each of its skills is its shared template filled from shared/plugin/antigravity');
+  {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'shared', 'copies.json'), 'utf8')).plugins.antigravity;
+    eq([manifest.skills.includes('retitle'), fs.existsSync(path.join(root, 'shared', 'plugin', 'antigravity', 'retitle-skill.txt')),
+      fs.existsSync(path.join(root, ROOT, 'skills', 'retitle')), listed.some((c) => c.path.includes('/skills/retitle/'))], [false, false, false, false],
+    'it has no retitle skill: none in shared/copies.json, no fill for one, and no copy of one in the plugin');
+  }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
   eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'retitle.py', 'steward.py',
     'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'run-python.sh']
