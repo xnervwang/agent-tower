@@ -1,10 +1,10 @@
 # Chat pages
 
-You can start and reopen conversations with Claude Code, Codex and OpenCode on the same Agent Tower chat page.
+You can start and reopen conversations with Claude Code, Codex, Antigravity and OpenCode on the same Agent Tower chat page.
 
-Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`. OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode.
+Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`. Google's Antigravity runs through `agy acp`, its CLI's built-in Agent Client Protocol (ACP) server for editors. You can choose any model `agy` offers for the Google account or Gemini API key you sign in with. OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode.
 
-For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md).
+For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md) and [OpenCode](opencode.md).
 
 ![An OpenCode conversation in an editor tab; just above the message box, Agent Tower's plan bar shows its work plan](../images/shots/chat-tab.png)
 
@@ -18,7 +18,7 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 **New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
-Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the three programs; setting `agentTower.chat.engine` to `claude`, `codex` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
+Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
 
 Other ways to start a conversation use the same agent:
 
@@ -43,7 +43,7 @@ This is the same request the Codex extension sends from its own **Implement with
 
 ## Open a conversation
 
-Run **Open Conversation** to list conversations from all three agents in the window's first folder (the top folder in the **Explorer**) and its subfolders, most recently active first. If you have no folder open, the list includes all conversations. Pick one to open it in a chat tab.
+Run **Open Conversation** to list conversations from all four agents in the window's first folder (the top folder in the **Explorer**) and its subfolders, most recently active first. If you have no folder open, the list includes all conversations. Pick one to open it in a chat tab.
 
 You can also open a Claude Code or Codex conversation from the **Conversations** sidebar. If the conversation isn't open in this window, right-click its row and choose **Open in Agent Tower Chat**.
 
@@ -94,13 +94,13 @@ Agent Tower skips the conversation shown in the **Agent Tower Chat** view and co
 
 ### Links to a conversation
 
-You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing. When you follow a conversation link, Agent Tower brings the window showing it to the front or looks for its project's window, as described in [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
+You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex`, `antigravity` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing. When you follow a conversation link, Agent Tower brings the window showing it to the front or looks for its project's window, as described in [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 Older replies can contain links in the form that the extensions Agent Tower replaces wrote; these also open from a chat page ([Old conversation links](migrate.md#old-conversation-links)).
 
 ## Open a conversation in the sidebar
 
-You can open a conversation from any of the three agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
+You can open a conversation from any of the four agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
 
 ![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
@@ -178,6 +178,8 @@ In Codex, pasted text goes straight into the message box, as it does in Codex's 
 If you send a message during a Claude Code or OpenCode turn, it waits at the end of the conversation with the label `Queued`. When the agent takes it up, it stays in place as an ordinary message. Hover over a queued message to select **Remove from queue** or **Edit**, which puts its text back in the message box.
 
 On the last queued message, select **Send now** to stop the agent's current work and start on the message. If several messages are waiting, select **Send all now**. Stopping an OpenCode turn puts its queued messages back into the message box unsent.
+
+During an Antigravity turn, `agy` receives your message at once and adds it to the current turn. The message never waits as `Queued`, so the queue controls don't apply. After you stop the turn, a message you send while it is still ending waits and then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
 
 
 ### Attaching files
@@ -486,12 +488,12 @@ The plugin gives this instruction once per conversation, and again after a compa
 
 ## Settings
 
-These settings apply to the chat pages of all three agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#settings). Settings you changed in the extensions Agent Tower replaces carry over as described in [Your settings](migrate.md#your-settings).
+These settings apply to the chat pages of all four agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#settings) and [OpenCode](opencode.md#settings). Settings you changed in the extensions Agent Tower replaces carry over as described in [Your settings](migrate.md#your-settings).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `auto` | Sets the agent on the **New** bar until you pick one from its menu. The values are `auto`, `claude`, `codex` and `opencode`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | Sets the model for new conversations of the agent it names: `claude/<model>` for Claude Code, `codex/<model>` for Codex or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when `agentTower.chat.engine` is `opencode` |
+| `agentTower.chat.engine` | `auto` | Sets the agent on the **New** bar until you pick one from its menu. The values are `auto`, `claude`, `codex`, `antigravity` and `opencode`. See [Start a conversation](#start-a-conversation) |
+| `agentTower.chat.model` | empty | Sets the model for new conversations of the agent it names: `claude/<model>` for Claude Code, `codex/<model>` for Codex, `antigravity/<model>` for Antigravity or any other `provider/model`, such as `amazon-bedrock/<model>`, for OpenCode. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when `agentTower.chat.engine` is `opencode` |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see. A message waits at most 10 seconds for the save |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. When this setting is off, you can add your selection by clicking the pill that shows it under the message box or by pressing Alt+K. In a Codex conversation the selection is part of the IDE context |
@@ -564,7 +566,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Session History** (also the history button in the Agent Tower Chat view's title bar) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens there |
 | **Hide Session History** (the history button while the list is open) | Closes that list |
 | **Open Conversation** | Lists the folder's conversations and opens the one you pick: [Open a conversation](#open-a-conversation) |
-| **Rename Conversation** | Renames the conversation of the active chat tab |
+| **Rename Conversation** | Renames the conversation of the active chat tab, unless it is an [Antigravity](antigravity.md#limits) conversation |
 | **Fork Conversation** | Starts a copy of the conversation of the active chat tab |
 | **Add to Group...** | Puts the conversation in a group of the Conversations sidebar, one you pick or a new one you name |
 | **Copy Link** | Copies the link the page's right-click menu was opened on |

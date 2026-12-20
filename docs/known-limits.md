@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. You can't rename or delete an [Antigravity](antigravity.md#limits) conversation. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
@@ -82,4 +82,6 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
+- Antigravity conversations cannot be renamed, deleted or rewound, and the list shows only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
+- On Windows, Agent Tower finds the `agy` that Google's installer puts in `AppData\Local\agy\bin` only through `PATH`: [Antigravity](antigravity.md#install-antigravity-cli).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).
