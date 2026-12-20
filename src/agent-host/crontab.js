@@ -120,15 +120,27 @@ function accountHome() {
   try { return os.userInfo().homedir || ''; } catch (_) { return ''; }
 }
 
-const resolved = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* `p` as a folder is compared: its real path, and on Windows in lower case, as its file names are told apart there. */
+const resolved = (p, platform = process.platform) => {
+  const P = platform === 'win32' ? path.win32 : path;
+  let r;
+  try { r = fs.realpathSync(p); } catch (_) { r = P.resolve(p); }
+  return platform === 'win32' ? r.replace(/[\\/]+$/, '').toLowerCase() : r;
+};
 
-/* Why the real crontab may not be run for folder `base` in environment `env`, '' when it may (see the top). */
-function refusal({ base, env = process.env, home = accountHome() }) {
-  if (env.NODE_TEST_CONTEXT) return 'guarded: a test runner started this process (NODE_TEST_CONTEXT), and the crontab is the user\'s own';
+/*
+ * Why the real crontab may not be run for folder `base` in environment `env`, '' when it may (see the top). The same
+ * judgement keeps a test off the user's LaunchAgents (launchd.js) and scheduled tasks (schtasks.js): `platform` names
+ * the variable that holds the home folder there, USERPROFILE on Windows, where os.homedir() reads it, HOME elsewhere;
+ * os.userInfo() reads the account's home from the system on each of them.
+ */
+function refusal({ base, env = process.env, home = accountHome(), platform = process.platform, what = 'the crontab' }) {
+  if (env.NODE_TEST_CONTEXT) return `guarded: a test runner started this process (NODE_TEST_CONTEXT), and ${what} is the user's own`;
   if (env[TEST_MACHINE] === '1') return '';
+  const homeVar = platform === 'win32' ? 'USERPROFILE' : 'HOME';
   if (!home) return 'guarded: the account has no home folder';
-  if (!env.HOME || resolved(env.HOME) !== resolved(home)) return `guarded: HOME is not the account's home folder; ${TEST_MACHINE}=1 lets a test machine through`;
-  if (!base || resolved(base) !== resolved(path.join(home, '.agent-tower'))) return `guarded: ${base} is not ~/.agent-tower; ${TEST_MACHINE}=1 lets a test machine through`;
+  if (!env[homeVar] || resolved(env[homeVar], platform) !== resolved(home, platform)) return `guarded: ${homeVar} is not the account's home folder; ${TEST_MACHINE}=1 lets a test machine through`;
+  if (!base || resolved(base, platform) !== resolved((platform === 'win32' ? path.win32 : path).join(home, '.agent-tower'), platform)) return `guarded: ${base} is not ~/.agent-tower; ${TEST_MACHINE}=1 lets a test machine through`;
   return '';
 }
 
