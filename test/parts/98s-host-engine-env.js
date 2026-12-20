@@ -125,6 +125,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([K.claudeTranscriptIn(api, CL), K.claudeTranscriptIn({ engineEnvs: () => [{ CLAUDE_CONFIG_DIR: path.join(top, 'first') }] }, CL), K.codexHomeIn(api), K.codexHomeIn({})],
       [transcript, '', path.join(top, 'codex'), process.env.CODEX_HOME || path.join(os.homedir(), '.codex')],
       'a conversation the host does not run is looked for in the Claude Code folder of each channel, and Codex\'s home is that of its first channel; this process\'s own where the host gives none');
+    const asked = [];
+    const agyHome = require(path.join(root, 'src', 'engines', 'antigravity', 'plugin')).homeIn();
+    eq([K.antigravityHomeIn({ engineEnv: (...a) => { asked.push(a); return { HOME: top }; } }), asked, K.antigravityHomeIn({})], [agyHome, [['antigravity', '', '']], agyHome],
+      'Antigravity\'s folder is worked out from the environment of its first channel too, which its plugin reads no variable of');
   }
 
   /* The host gives the modules the environments main.js has from its contexts. */
