@@ -55,7 +55,7 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 const SEARCH_AUTO = 'skill search (auto)';
 /* How a Codex conversation's row and tab are marked in look expectations: the letter icon (chat/src/host/logo.js) that took
    the place of Codex's logo, filled while the conversation is open in a tab or runs in the background. */
-const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation open in a tab or running, a green X in a green outline for one that is not)";
+const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation that is started, open in a tab, in the chat sidebar or in another window, or running; a green X in a green outline for one that is not)";
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
@@ -7233,6 +7233,15 @@ exports.handle = (method, p, fake) => {
     const dropWakeup = (id) => { for (const s of [wakeups.SUFFIX, '.woke']) fs.rmSync(wakeupFile(id, s), { force: true }); };
     await chatTest('await t.registered; return true;').catch(() => false);
     await clearToasts();
+    /* The settings of the extension Agent Tower replaces are carried over as the chat pages start, and cx-old-settings
+       removes them once it has checked them. Where that step does not run, they are removed here once carried over, so
+       that the steps after it see the chat pages' defaults: the time of each message and the figures of a turn shown. */
+    if (picked && !picked.has('cx-old-settings')) {
+      const carried = await until(async () => (await userValue('agentTower.chat.timestamps')) === false && (await userValue('agentTower.chat.turnFigures')) === false, 15000, 300);
+      if (!carried) note('cx: the settings of the extension Agent Tower replaces were not carried over within 15 s; they are removed all the same');
+      await setting('agentTower.chat.timestamps', undefined);
+      await setting('agentTower.chat.turnFigures', undefined);
+    }
 
     await step('cx-old-settings', async () => {
       /* Taken as the chat pages start: once for each setting, and only where the user has not set it. */
@@ -7313,6 +7322,21 @@ exports.handle = (method, p, fake) => {
       const leaves = (x) => !!x && (x.pin === null || x.room - x.pin - 20 >= 4.5 * x.font + 50);
       const roomy = await until(async () => { const x = await pinRoom(); return leaves(x) ? x : null; }, 3000, 300) || await pinRoom();
       check(leaves(roomy), 'a message is pinned over the sidebar\'s log only where it leaves room for its turn', roomy);
+      /* The stand-in's turn ends with its plan, after its reply: its figures then have a row of their own at the end of
+         the log, under the plan (chat.js placeFigures), in the view of the log the page keeps at its end. */
+      const figuresRow = () => cxPage('side', '', 5000).then((p) => p && p.evaluate(() => {
+        const log = document.getElementById('log'), dock = document.getElementById('dock');
+        const off = document.body.dataset.off || '';
+        const row = [...log.querySelectorAll('.figures-row')].filter((r) => r.getClientRects().length && r.getBoundingClientRect().height > 0).pop();
+        if (!row) return { shown: false, off };
+        const r = row.getBoundingClientRect(), l = log.getBoundingClientRect();
+        const bottom = Math.min(l.bottom, dock ? dock.getBoundingClientRect().top : l.bottom);
+        return { shown: true, words: (row.innerText || '').replace(/\s+/g, ' ').trim(), row: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(l.top), Math.round(bottom)],
+          inView: r.top >= l.top - 0.5 && r.bottom <= bottom + 0.5, off };
+      })).catch((e) => ({ error: String(e) }));
+      const figures = await until(async () => { const x = await figuresRow(); return x && x.shown && x.inView && x.words ? x : null; }, 5000, 300) || await figuresRow();
+      check(!!figures && figures.shown && figures.inView && !!figures.words,
+        'the turn, which ends with its plan, has its figures in a row of their own under the plan, in view at the end of the sidebar\'s log', figures);
       await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
@@ -7392,7 +7416,11 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      /* notes.txt is the active editor: Agent Tower locks the group of a chat tab (agentTower.chat.lockEditorGroups), so
+         the file opens in a group of its own beside it, and the session list takes the conversation for one not in front. */
+      const active = await call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : null;').catch((e) => String(e));
+      check(typeof active === 'string' && path.basename(active) === 'notes.txt', 'notes.txt is the active editor when the picture is taken', active);
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
