@@ -9,12 +9,6 @@
  * says that its entry can go. Fixing the fault and removing the entry are one change.
  */
 const KNOWN = new Map([
-  ["antigravity supervisor: once the table names it, Agent Tower lists the Antigravity conversation with steward true",
-    "chat/src/host/supervisor-marks.js sessionOfAnyKey reads no antigravity:<id> key, so an Antigravity conversation the supervisors' table names is never taken for a supervisor"],
-  ["none, dark theme: as the OpenCode conversation's lead, the Antigravity tab has the stewardStopped icon",
-    "chat/src/host/supervisor-marks.js sessionOfAnyKey reads no antigravity:<id> key, so an Antigravity conversation the supervisors' table names is never taken for a supervisor"],
-  ["none, light theme: as the OpenCode conversation's lead, the Antigravity tab has the stewardStopped icon",
-    "chat/src/host/supervisor-marks.js sessionOfAnyKey reads no antigravity:<id> key, so an Antigravity conversation the supervisors' table names is never taken for a supervisor"],
 ]);
 
 module.exports = { KNOWN };
