@@ -865,13 +865,13 @@ test("a turn a Codex wake-up starts is not the user's, and gives no title", asyn
   const { manager, made } = setup();
   await manager.open(A);
   const c = made[0];
-  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nCheck the build.', at: 10 });
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nCheck the build.', at: 10 });
   c.fire({ type: 'turnStart', turnId: 't1', at: 11 });
   c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
   const s = manager.snapshot(A);
   assert.deepStrictEqual([s.lastTurnByUser, s.lastUserAt, s.named], [false, 0, false]);
   c.fire({ type: 'turnStart', turnId: 't2', at: 30 });
-  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything it said]\nAgain.', at: 31 });
+  c.fire({ type: 'userMessage', text: '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nAgain.', at: 31 });
   c.fire({ type: 'userMessage', text: 'And mine.', at: 32 });
   c.fire({ type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 40 });
   assert.deepStrictEqual(['lastTurnByUser' in manager.snapshot(A), manager.snapshot(A).lastUserAt], [false, 32], 'a turn in which the user also wrote is the user\'s');
