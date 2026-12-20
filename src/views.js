@@ -392,8 +392,12 @@ function create(host, opts = {}) {
     const source = registry.get(it.sourceId);
     return !!source && windowFocused() && sources.call(source, 'isFocused', [it.sessionId], false) === true;
   };
+  /* Whether a supervisor manages a conversation (host.stewardsOf, as the session list's hovers name them) and whether
+     the session list has it as temporary: a stop of such a conversation is not announced (src/attention.js). */
+  const ledOf = (it) => typeof host.stewardsOf === 'function' && host.stewardsOf(it.sourceId, it.sessionId).length > 0;
+  const temporaryOf = (it) => !!listed && typeof listed.isTemporary === 'function' && listed.isTemporary(it.sourceId, it.sessionId) === true;
   const needs = keep(attention.createAttention({ dir: shared(attention.ATTENTION_DIR), windowId, focused: windowFocused,
-    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), settings: notifySettings, canWrite: trusted, show: notify,
+    lookedAt, shownHere: (it) => showsHere(it.sourceId, it.sessionId), led: ledOf, temporary: temporaryOf, settings: notifySettings, canWrite: trusted, show: notify,
     paint: paintAttention, several: () => registry.size > 1, log: say,
     warmupMs: Number.isFinite(opts.attentionWarmupMs) ? opts.attentionWarmupMs : attention.WARMUP_MS,
     batchMs: Number.isFinite(opts.attentionBatchMs) ? opts.attentionBatchMs : attention.BATCH_MS }));

@@ -95,8 +95,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true, plan: supPlan }, row];
     let by = '';
     const sent = [];
+    /* batchMs 0: every notice goes out as it comes, so each of the 20 turns is told in a message of its own. */
     const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => by,
-      send: async (k, text) => { sent.push(text); return true; } });
+      batchMs: 0, send: async (k, text) => { sent.push(text); return true; } });
     const step = async (ms) => { clock += ms; await svc.pass(); };
     const turn = async () => {
       row.activity = 'working'; await step(3000);

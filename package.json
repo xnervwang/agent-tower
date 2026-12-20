@@ -1690,7 +1690,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify about conversations that stopped with a reply you have not read (an envelope). Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with an unread reply (an envelope), unless no VS Code window on this machine shows it in a tab or in the **Agent Tower Chat** sidebar, a supervisor manages it, the conversation is temporary, or a supervisor started the turn with a message for you and you wrote nothing in that turn. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",

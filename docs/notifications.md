@@ -61,7 +61,7 @@ You get a notification when a conversation starts waiting for you. You also get 
 
 ![A notification that a conversation is waiting for you, with its Open and Dismiss buttons](../images/shots/notification.png)
 
-Notifications cover conversations in any project in any VS Code window on this machine. They include conversations whose agents keep running in Agent Tower's background process after you close the chat tab. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](background.md).
+Notifications cover conversations in any project in any VS Code window on this machine. If you close a conversation's chat tab and its agent keeps running in Agent Tower's background process, you still get a notification when the conversation starts waiting for you. Agents keep running with `agentTower.chat.runInBackground` on, the default. See [Conversations in the background](background.md).
 
 When a conversation asks you a plan question, you get one notification with the question's text at the end of that turn. It comes only if the question is less than an hour old by then. You don't get another notification for the same question, even if later turns leave it unanswered or a timer runs the conversation again after each turn.
 
@@ -76,6 +76,17 @@ For an unread reply, you get a notification only if the turn counts as yours. Tu
 In Claude Code and Codex conversations, a sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
 
 When a background task ends, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
+
+### When you get no notification for a reply
+
+Agent Tower skips the `"<title>" finished.` notification in these cases:
+
+- No VS Code window on this machine shows the conversation in a tab or in the **Agent Tower Chat** sidebar.
+- A [supervisor](supervisor.md) manages it.
+- It's a [temporary conversation](temporary-conversations.md).
+- A supervisor sent the message that started the turn, and you didn't write anything before the turn ended.
+
+The reply still counts as unread, and its row in the [Conversations sidebar](conversations.md#read-a-row) keeps the unread envelope. These cases don't change the notification you get when a conversation starts waiting for you.
 
 ### What the notification says
 

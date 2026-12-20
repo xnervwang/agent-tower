@@ -649,6 +649,9 @@ function createHost(deps) {
     /* A turn a message from another conversation or a notice started, with nothing from the user, so that a window
        does not tell the user of its reply (src/attention.js). */
     if (rec.lastTurnByUser === false) row.lastTurnByUser = false;
+    /* A turn a supervisor's message for the user started, with nothing the user typed: no window tells the user of its
+       reply either. */
+    if (rec.lastTurnBySupervisor === true) row.lastTurnBySupervisor = true;
     const ended = unfinished.of(rec.key);
     if (ended.length) row.endedWork = ended;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
@@ -951,7 +954,7 @@ function createHost(deps) {
     if (!rec.spoke && SPOKE.has(ev.type)) rec.spoke = true;
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     noteMessage(rec, ev, rec.owner.event(ev), now());
-    if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
+    if (ev.type === 'turnEnd') { rec.lastTurnByUser = rec.owner.byUser(); rec.lastTurnBySupervisor = rec.owner.bySupervisor(); }
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
        is what the state row gave it (noteState) and what a quiet turn from here keeps. At that turn's end it may still
@@ -1048,6 +1051,7 @@ function createHost(deps) {
     const userAt = Number(conv.lastUserAt) || 0;
     if (userAt > rec.otherAt) rec.userAt = Math.max(rec.userAt, userAt);
     rec.lastTurnByUser = rec.owner.byUser();
+    rec.lastTurnBySupervisor = rec.owner.bySupervisor();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);

@@ -27,6 +27,15 @@
  * announced only within QUESTION_FRESH_MS of being asked; an older one, or one with no time, gets the note without a
  * notification.
  *
+ * A stop with an unread reply is not announced at all, whoever started the turn, when no window shows the conversation
+ * (it runs on with no tab, as in the conversation host), when a supervisor manages it, or when it is temporary; nor when
+ * a supervisor's message for the user started its latest turn and the user typed nothing in it
+ * (`lastTurnBySupervisor`), unless the reply of an earlier turn of the user's is still owed. Its reply still counts as
+ * unread. A wait is announced in every one of these cases. Each window marks the conversations it reports that it knows
+ * a supervisor manages (`led`) or knows to be temporary (`temp`), on those that have stopped, and a report marked so
+ * by any window counts. A window that writes no `needs` (below) is of a version from before windows marked `here`: a
+ * conversation it reports may be one it shows, so it does not count as shown by no window.
+ *
  * Only the window that has the focus shows notifications, so each conversation gets one on the screen however many
  * windows are open. Changes that come within BATCH_MS of each other are shown together, one notification for each
  * conversation. When a source reports why a conversation is waiting, the notification says so (src/wait-reason.js); a
@@ -57,7 +66,8 @@
  * Each window also writes the conversations its session list counts as needing the user (`needs`), the keys of those
  * it would count but hides (`quiet`), and its project's name (`project`), so that the status bar of every window counts
  * the conversations of every project open on this machine by that project's own rules. A window of an older version
- * writes none of them, and only its waits reach the other windows.
+ * writes none of them, and only its waits reach the other windows. A window of an older version writes no `led`, `temp`
+ * or `lastTurnBySupervisor` either: a conversation only such windows report is announced as that version announced it.
  *
  * A report also carries the background work the conversation started that ended without finishing (`endedWork`, as
  * that window's chat pages heard of it, src/views.js), which the window that carries the conversation's supervisor out
@@ -113,6 +123,11 @@ const clip = (s, n) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().sl
    of the setting for it and of its wording. */
 const kindOf = (it) => (it.activity === 'waiting' ? 'waiting' : it.activity === 'stopped' && it.unseen ? 'finished' : '');
 
+/* Whether a stop with an unread reply goes unannounced whoever started the turn: no window shows the conversation, a
+   supervisor manages it, or it is temporary. A conversation a window reports that does not mark what it shows
+   (`unmarked`) may be shown there. */
+const hushed = (it) => (!it.here && !it.unmarked) || it.led === true || it.temp === true;
+
 const askedOf = (it) => (it && it.kind === 'waiting' && it.waitingFor && it.waitingFor.kind === 'planQuestion'
   && Number.isFinite(it.waitingFor.asked) && it.waitingFor.asked > 0 ? it.waitingFor.asked : 0);
 
@@ -129,12 +144,14 @@ function reading(c) {
  * The running conversations of `lists` that other windows need to hear about: all but those stopped with no reply
  * unseen, unless this window shows them, for the reason given at the top of this file. `lists` is
  * [{ sourceId, label, conversations }]; `shown(item)` says whether this window shows that conversation, which marks
- * it `here`. Past MAX_ITEMS the ones that need the user are kept.
+ * it `here`. `led(item)` and `temporary(item)` say whether this window knows a supervisor manages it and whether it is
+ * temporary, which mark one that has stopped `led` and `temp`. Past MAX_ITEMS the ones that need the user are kept.
  */
 const activeAt = (c) => (Number.isFinite(c.lastReplyAt) && c.lastReplyAt > 0 ? c.lastReplyAt : Number.isFinite(c.lastActiveAt) ? c.lastActiveAt : 0);
 const unwritten = (activity, unseen) => !activity || (activity === 'stopped' && !unseen);
 
-function itemsOf(lists, shown = () => false) {
+function itemsOf(lists, shown = () => false, { led = () => false, temporary = () => false } = {}) {
+  const asks = (fn, it) => { try { return fn(it) === true; } catch (_) { return false; } };
   const out = [];
   for (const { sourceId, label, conversations } of lists || []) {
     for (const c of conversations || []) {
@@ -147,6 +164,7 @@ function itemsOf(lists, shown = () => false) {
         waitingFor: activity === 'waiting' ? waitReason.reasonOf(c.waitingFor, true) : null };
       // Written only when false, so a file without it, such as an older window's, reads as a turn the user started.
       if (c.lastTurnByUser === false) it.lastTurnByUser = false;
+      if (c.lastTurnBySupervisor === true) it.lastTurnBySupervisor = true;
       if (Number.isFinite(c.lastUserAt) && c.lastUserAt > 0) it.lastUserAt = c.lastUserAt;
       if (Number.isFinite(c.lastReplyAt) && c.lastReplyAt > 0) it.lastReplyAt = c.lastReplyAt;
       /* When its latest turn ended, when that turn answered with quiet replies only, which lastReplyAt leaves out: the
@@ -159,6 +177,9 @@ function itemsOf(lists, shown = () => false) {
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
       if (here) it.here = true;
+      /* Asked only of one that has stopped, whose end is what they change, and written only when true. */
+      if (activity === 'stopped' && asks(led, it)) it.led = true;
+      if (activity === 'stopped' && asks(temporary, it)) it.temp = true;
       out.push(it);
     }
   }
@@ -248,6 +269,9 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
     settled.set(n, notes);
     asked.set(n, questions);
     needed.set(n, needsOf(d));
+    /* Windows write `needs` since a version that already marked `here`: one with none may show a conversation it
+       reports without saying so. */
+    const unmarked = !Array.isArray(d.needs);
     for (const raw of d.items.slice(0, MAX_ITEMS)) {
       if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
       const { activity, unseen, legacy } = reading(raw);
@@ -261,8 +285,9 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
         lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,
         quietAt: Number.isFinite(raw.quietAt) && raw.quietAt > 0 ? raw.quietAt : 0,
-        lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
-        alarm: raw.alarm === true, endedWork: mergeEnded(raw.endedWork) };
+        lastTurnByUser: raw.lastTurnByUser !== false, lastTurnBySupervisor: raw.lastTurnBySupervisor === true,
+        waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
+        alarm: raw.alarm === true, endedWork: mergeEnded(raw.endedWork), led: raw.led === true, temp: raw.temp === true, unmarked };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -276,6 +301,12 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
          not write it. */
       win.lastTurnByUser = it.lastActiveAt > had.lastActiveAt ? it.lastTurnByUser
         : had.lastActiveAt > it.lastActiveAt ? had.lastTurnByUser : had.lastTurnByUser && it.lastTurnByUser;
+      /* The same for lastTurnBySupervisor, true winning between equally new reports. */
+      win.lastTurnBySupervisor = it.lastActiveAt > had.lastActiveAt ? it.lastTurnBySupervisor
+        : had.lastActiveAt > it.lastActiveAt ? had.lastTurnBySupervisor : had.lastTurnBySupervisor || it.lastTurnBySupervisor;
+      win.led = had.led || it.led;
+      win.temp = had.temp || it.temp;
+      win.unmarked = had.unmarked || it.unmarked;
       win.lastActiveAt = Math.max(had.lastActiveAt, it.lastActiveAt);
       win.lastUserAt = Math.max(had.lastUserAt, it.lastUserAt);
       win.lastReplyAt = Math.max(had.lastReplyAt, it.lastReplyAt);
@@ -303,11 +334,12 @@ function message(it, { several }) {
 
 /*
  * `lookedAt(item)` answers whether this window shows that conversation in front now, and `shownHere(item)` whether it
- * shows it in any tab or a side bar; `canWrite()` is false in Restricted Mode, where this window writes nothing;
- * `show(text, item)` puts up the notification for that conversation.
+ * shows it in any tab or a side bar; `led(item)` whether this window knows a supervisor manages it, and
+ * `temporary(item)` whether it is a temporary conversation; `canWrite()` is false in Restricted Mode, where this window
+ * writes nothing; `show(text, item)` puts up the notification for that conversation.
  */
 function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowId, now = Date.now, focused, lookedAt = () => false,
-  shownHere = () => false, settings, canWrite = () => true, show, paint = () => {}, several = () => false, log = () => {},
+  shownHere = () => false, led = () => false, temporary = () => false, settings, canWrite = () => true, show, paint = () => {}, several = () => false, log = () => {},
   batchMs = BATCH_MS, warmupMs = WARMUP_MS, stableMs = STABLE_MS, preciseMs = PRECISE_MS }) {
   const ownName = `${windowId}.json`;
   const own = path.join(dir, ownName);
@@ -388,7 +420,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
       }
     }
     if (!canWrite()) return;
-    ownItems = itemsOf(lists, here);
+    ownItems = itemsOf(lists, here, { led, temporary });
     write();
   }
 
@@ -445,7 +477,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const items = [], later = [], old = [];
     for (const it of pending.values()) {
       const cur = union && union.get(it.key);
-      if (!cur || cur.kind !== it.kind || s[it.kind] === false || known(cur)) continue;
+      if (!cur || cur.kind !== it.kind || s[it.kind] === false || known(cur) || (cur.kind === 'finished' && hushed(cur))) continue;
       if (stale(cur, t)) { old.push(cur); continue; }
       if (held(it.key)) { later.push(it); continue; }
       cur.queuedAt = it.queuedAt;
@@ -476,7 +508,7 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     const due = [], old = [], t = now();
     for (const [k, m] of kept) {
       const cur = union && union.get(k);
-      if (!cur || cur.kind !== m.kind || s[m.kind] === false || known(cur)) continue;
+      if (!cur || cur.kind !== m.kind || s[m.kind] === false || known(cur) || (cur.kind === 'finished' && hushed(cur))) continue;
       if (toldElsewhere.get(k) >= m.queuedAt - batchMs) continue;
       if (stale(cur, t)) { old.push(cur); continue; }
       due.push(Object.assign({}, cur, { queuedAt: m.queuedAt }));
@@ -552,10 +584,12 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
         const worked = (!!was && (was.activity === 'working' || (was.activity === 'background' && lately))) || it.lastActiveAt > seenActive;
         if (was && was.stoppedAt) rec.stoppedAt = was.stoppedAt;
         else if (warm && (!was || was.kind !== 'finished') && (worked || it.legacy)) rec.stoppedAt = t;
-        if (rec.stoppedAt) rec.byUser = it.lastTurnByUser !== false;
+        /* A turn a supervisor's message for the user started counts here as one the user did not start. */
+        const mine = it.lastTurnByUser !== false && it.lastTurnBySupervisor !== true;
+        if (rec.stoppedAt) rec.byUser = mine;
         if (rec.stoppedAt && t - rec.stoppedAt >= stableMs) {
           rec.stoppedAt = 0;
-          if (it.lastTurnByUser !== false || rec.owed) queue(k, it);
+          if ((mine || rec.owed) && !hushed(it)) queue(k, it);
           rec.owed = false;
         }
       } else if (it.activity === 'stopped') rec.owed = false;
@@ -599,5 +633,5 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
     all: () => (union ? [...union.values()] : []) };
 }
 
-module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,
+module.exports = { createAttention, itemsOf, readAll, message, keyOf, kindOf, hushed, ATTENTION_DIR, FORMAT, BEAT_MS, STALE_MS, DROP_MS, BATCH_MS, STABLE_MS,
   WARMUP_MS, REMEMBER_MS, SETTLED_MS, PRECISE_MS, HOLD_MS, QUESTION_FRESH_MS };

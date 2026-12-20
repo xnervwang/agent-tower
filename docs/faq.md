@@ -18,7 +18,7 @@ The **Conversations** sidebar leaves temporary conversations out of the list. Af
 
 ### Why did I get no notification?
 
-Only the focused window shows notifications, and it skips conversations you can already see in that window. A question in a plan gets at most one notification. The reply to a turn you did not start gets none. Check `agentTower.notifications.enabled`, `agentTower.notifications.finished` and `agentTower.notifications.waiting` as described in [Turn notifications off](notifications.md#turn-notifications-off).
+Only the focused window shows notifications, and it skips conversations you can already see in that window. A question in a plan gets at most one notification. The reply to a turn you did not start gets none. You also get no `"<title>" finished.` notification if no VS Code window on this machine shows the conversation in a tab or in the **Agent Tower Chat** sidebar, a supervisor manages it, the conversation is temporary, or a supervisor started the turn with a message for you and you wrote nothing in that turn. Check `agentTower.notifications.enabled`, `agentTower.notifications.finished` and `agentTower.notifications.waiting` as described in [Turn notifications off](notifications.md#turn-notifications-off).
 
 ### Why do the status bar and the sidebar's badge show different numbers?
 

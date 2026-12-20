@@ -7,10 +7,11 @@
  * A conversation whose tab was closed during its turn and that its source still lists itself, as the Codex source lists
  * one not open here while Codex counts it running (chat/src/host/codex-listed.js), with the agent's own unread mark,
  * which does not know of the reply (src/unshown-runs.js, src/views.js, src/attention.js). Its session list row, with a
- * reply newer than the one the user saw, is unread: once its turn ends, the focused window says it finished, as for a
- * conversation no source lists. Another the source lists the same way, whose reply the user has seen, gets no
- * notification.
+ * reply newer than the one the user saw, is unread: once its turn ends, the window reports it stopped with its reply
+ * unread, as for a conversation no source lists, and shown by no window, so it is not announced. Another the source
+ * lists the same way, whose reply the user has seen, is not reported unread.
  */
+const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
 
@@ -31,7 +32,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   ];
   /* What the source says of them itself: running, as Codex counts a conversation active lately, and nothing unseen. */
   const listed = () => rows.map((r) => ({ sessionId: r.sessionId, title: r.title, cwd: ws, state: 'idle', activity: r.activity, unseen: false, running: true,
-    lastActiveAt: r.lastActiveAt, lastReplyAt: r.lastReplyAt }));
+    lastActiveAt: r.lastActiveAt, lastReplyAt: r.lastReplyAt, ...(r.waitingFor ? { waitingFor: r.waitingFor } : {}) }));
   const changed = new vscode.EventEmitter();
   b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['sessions'], planPath: (id) => path.join(plans, id + '.json'),
     planDir: () => plans, listConversations: async () => listed(), onDidChangeConversations: changed.event,
@@ -53,8 +54,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const at = Date.now();
   rows = rows.map((r) => (r.sessionId === 'closed' ? { ...r, activity: 'stopped', lastReplyAt: at, lastActiveAt: at } : { ...r, lastActiveAt: at }));
   changed.fire();
-  await until(/finished/, 12000);
-  eq(said().filter((m) => /finished/.test(m)), ['"Closed tab reply" finished.'],
-    'a conversation whose source lists it with nothing unseen, while its row has a reply nobody read, is announced as finished once its turn ends with the tab closed; one whose reply was seen is not');
+  /* The window's own report of each, from its attention file. */
+  const attention = require(path.join(root, 'src', 'attention.js'));
+  const reportOf = (id) => {
+    const dir = path.join(b.home, attention.ATTENTION_DIR);
+    for (const n of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      try { const it = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')).items.find((x) => x.sessionId === id); if (it) return it; } catch (_) { /* being written */ }
+    }
+    return null;
+  };
+  let stop = null;
+  for (let t = 0; t < 5000 && !(stop && stop.activity === 'stopped'); t += 20) { stop = reportOf('closed'); await wait(20); }
+  const seen = reportOf('read');
+  eq([stop && [stop.activity, stop.unseen, stop.here === true], !!(seen && seen.unseen)], [['stopped', true, false], false],
+    'a conversation whose source lists it with nothing unseen, while its row has a reply nobody read, is reported with its reply unread once its turn ends with the tab closed; one whose reply was seen is not');
+  /* Past the stable period, the other conversation waits: by the time that wait is announced, the stop would have been. */
+  const due = Date.now() + attention.STABLE_MS + 500;
+  while (Date.now() < due) await wait(50);
+  rows = rows.map((r) => (r.sessionId === 'read' ? { ...r, activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' }, lastActiveAt: Date.now() } : r));
+  changed.fire();
+  await until(/Seen reply/);
+  eq(said(), ['"Seen reply" is waiting for you to approve Bash.'], 'the stop of one no window shows is not announced, while a wait is');
   b.close();
 };
