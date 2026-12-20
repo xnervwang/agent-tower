@@ -27,6 +27,8 @@ const COPIED = Object.freeze([
   'src/list-wanted.js',
   /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
   'src/build-order.js',
+  /* The build id the Antigravity copy of the work plan plugin names its build by (src/engines/antigravity/plugin.js). */
+  'src/build-id.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',

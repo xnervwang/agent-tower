@@ -8,5 +8,5 @@
   ],
   "commands": [],
   "views": [],
-  "notInWindow": "The window test has no Antigravity stand-in yet, so no step installs the plugin into Antigravity. chat/test/host/antigravity-work-plan.test.js covers installing it, what the token mode and agentTower.chat.tellAntigravityYourTimeZone write into its config.json, and the notice for that setting outside Custom; test/parts/96mb-antigravity-plugin-install.js covers the engine's methods."
+  "notInWindow": "The window test has no Antigravity stand-in yet: every window installs the plugin into its home's Antigravity folder as it starts, and version-side-by-side and version-side-by-side-builds watch that copy and config.json, but no step runs an Antigravity conversation on it. chat/test/host/antigravity-work-plan.test.js covers installing it, what the token mode and agentTower.chat.tellAntigravityYourTimeZone write into its config.json, the notice for that setting outside Custom and a newer build's copy left in place; test/parts/96mb-antigravity-plugin-install.js covers the engine's methods and two builds installing in turn."
 }

@@ -8,7 +8,9 @@
  * (src/engines/antigravity/plugin.js). A pass runs at activation and again when the token mode changes: Python is looked
  * for, the plugin is installed when Antigravity's copy is not this build's, and config.json and the reader's time zone are
  * written for the hooks. Antigravity finds a plugin folder by itself, so nothing is registered and no program is run.
- * Python is looked for again on each pass while none has been found.
+ * Python is looked for again on each pass while none has been found. A copy a newer build of Agent Tower put there, or
+ * one a build neither newer nor older put there while its window runs, is left in place (plugin.js install), and the log
+ * says so once for each such build.
  *
  * The token mode's Interface features turns the plugin off in its own plugin.json (setLoaded) and leaves UNLOADED_MARKER
  * beside the plans; the first pass in any other mode that finds the marker turns the plugin on again and removes it. A
@@ -45,6 +47,9 @@ const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationB
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone]);
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* A build as the copy's marker gives it (plugin.js builtBy), for the log. */
+const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
+  ...(b && b.id ? [`build ${b.id}`] : [])].join(', ');
 
 function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, env = process.env, userHome = os.homedir(),
   platform = process.platform, machine, everyMs } = {}) {
@@ -114,6 +119,11 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
         r = await plugin.install({ home, python, platform, ...machineOpts });
         if (r.skipped) tellOnce('foreign', `Antigravity work plan: ${r.path} is another plugin of the same name, so the work plan plugin was not installed`);
         else if (r.changed) log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.python})`);
+        else if (r.newer) tellOnce(`newer ${buildText(r.newer)}`, `Antigravity work plan: the copy a newer build of Agent Tower put in ${r.path} (${buildText(r.newer)}) is left in place`);
+        else if (r.tied) {
+          tellOnce(`tied ${buildText(r.tied)}`, `Antigravity work plan: the copy another build of Agent Tower put in ${r.path} (${buildText(r.tied)}) is left in place: `
+            + 'neither build is newer than the other, and the window that put it there is still running');
+        }
         if (!r.skipped && fs.existsSync(marker())) {
           plugin.setLoaded({ home, enabled: true });
           fs.rmSync(marker(), { force: true });
