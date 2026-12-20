@@ -93,10 +93,14 @@ function putBackLimit(appRoot, note, when) {
    `used.clock` times the steps, and `used.vscode` is the version the first window reported. */
 async function run(o) {
   const used = { appRoot: '', clock: shards.clock(), vscode: '' };
-  try { return await windows(o, used); } finally {
+  try { return await windows(o, used); } finally { putBackLimit(used.appRoot, o.note, 'when this run ended'); }
+}
+
+/* The windows (openWindows() below), and the step times written once more as they end, however that is. */
+async function windows(o, used) {
+  try { return await openWindows(o, used); } finally {
     used.clock.stop();
     saveTimes(o, used);
-    putBackLimit(used.appRoot, o.note, 'when this run ended');
   }
 }
 
@@ -111,7 +115,7 @@ function saveTimes({ out, note, look }, used) {
   } catch (e) { note(`the step times were not written: ${e.message}`); }
 }
 
-async function windows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
+async function openWindows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
