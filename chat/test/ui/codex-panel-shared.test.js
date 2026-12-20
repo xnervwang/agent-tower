@@ -75,7 +75,7 @@ for (const agent of ['Codex', 'Claude Code']) {
 test("the jump button's look is the panel's on every agent's page: 28px round, 8px over the message box, its dot ringed in the page's background", () => {
   assert.ok(!/CX_TO_BOTTOM|tb-dots?/.test(PAGE), 'chat.js gives no page a button of its own');
   const selectors = [...CSS.matchAll(/(^|\n)([^{}\n/][^{}]*)\{/g)].map((m) => m[2].trim());
-  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && /data-(?:agent|look)\b/.test(s)), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-look="codex"] #toBottom.has-new::after'],
+  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && /data-(?:agent|look)\b/.test(s)).sort(), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-look="codex"] #toBottom.has-new::after'],
     'no rule of one agent\'s page but the OpenCode page\'s blue dot and the Codex page\'s green one');
   const only = (sel) => resolve((new RegExp(`\\n${sel.replace(/[[\]().#:"]/g, '\\$&')} \\{\\n\\s*background: ([^;]+);\\n\\}`).exec(CSS) || [])[1]);
   assert.equal(only('body[data-look="codex"] #toBottom.has-new::after'), colour('codex', 'icon'));

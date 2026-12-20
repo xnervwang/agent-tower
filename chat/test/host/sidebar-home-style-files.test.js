@@ -48,7 +48,8 @@ test('a conversation\'s page loads each sheet next to the one it was part of, wh
   for (const f of [...PARTS, 'codex-composer.css', 'codex-chrome.css', 'chat.css']) assert.ok(at(f) >= 0, `STYLES lists ${f}`);
   assert.equal(at('codex-feedback-dialog.css'), at('codex-composer.css') - 1, 'the Share feedback dialog right before codex-composer.css, whose Chat memories box is built over the dialog\'s box');
   assert.equal(at('codex-model-popup.css'), at('codex-chrome.css') + 1, 'the model popup right after codex-chrome.css');
-  assert.equal(at('codex-accent.css'), at('chat.css') + 1, 'a Codex page\'s green right after chat.css, over its accent for a light or high contrast theme');
+  const chatLast = pageFiles.chatParts('style').slice(-1)[0][1];
+  assert.equal(at('codex-accent.css'), at(chatLast) + 1, 'a Codex page\'s green right after chat.css and the sheets cut from it, over its accent for a light or high contrast theme');
   assert.equal(at('palette.css'), at('chat.css') - 1, 'each agent\'s colours right before chat.css, whose rules take them');
 });
 

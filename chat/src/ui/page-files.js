@@ -49,6 +49,8 @@ const STYLES = Object.freeze([
   /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
   ['media', 'palette.css'],
   ['media', 'chat.css'],
+  /* An OpenCode page's own rules from chat.css, right after it, where they keep their place before every other sheet. */
+  ['media', 'opencode-chat.css'],
   /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
      chat.css: on a Codex page in a light or a high contrast theme they replace the accent chat.css gives the page. The
      sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
