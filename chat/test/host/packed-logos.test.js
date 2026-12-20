@@ -38,14 +38,18 @@ const PACKED = {
   claude: { light: path.join(IMAGES, 'logos', 'claude.svg'), dark: path.join(IMAGES, 'logos', 'claude.svg') },
   codex: { light: path.join(IMAGES, 'logos', 'codex.svg'), dark: path.join(IMAGES, 'logos', 'codex-dark.svg') },
   opencode: { light: path.join(IMAGES, 'logos', 'opencode-light.svg'), dark: path.join(IMAGES, 'logos', 'opencode-dark.svg') },
+  antigravity: { light: path.join(IMAGES, 'logos', 'antigravity.svg'), dark: path.join(IMAGES, 'logos', 'antigravity.svg') },
 };
 
-test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg and a white copy of it, Codex 26.1215.41732's resources/blossom-white.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg, and OpenCode's extension 1.0.1's images/button-dark.svg and button-light.svg", () => {
+test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg and a white copy of it, Codex 26.1215.41732's resources/blossom-white.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg, OpenCode's extension 1.0.1's images/button-dark.svg and button-light.svg, and Antigravity's extension 1.14.0's img/logo.svg in its magenta", () => {
   const LOGOS = path.join(IMAGES, 'logos');
   const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(LOGOS, f))).digest('hex');
-  assert.deepEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex-dark.svg', 'codex-white.svg', 'codex.svg', 'opencode-button-dark.svg', 'opencode-button-light.svg',
+  assert.deepEqual(fs.readdirSync(LOGOS).sort(), ['antigravity.svg', 'claude.svg', 'codex-dark.svg', 'codex-white.svg', 'codex.svg', 'opencode-button-dark.svg', 'opencode-button-light.svg',
     'opencode-dark.svg', 'opencode-light.svg'],
-  "one logo for Claude Code, Codex's in black and in white, Codex's own white one and OpenCode's extension's two for the terminals they open, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
+  "one logo for Claude Code, Codex's in black and in white, Codex's own white one and OpenCode's extension's two for the terminals they open, one for each theme for OpenCode, one for Antigravity, and none of the Claude Code panel's badged copies");
+  /* Antigravity's: the official file's path, on which its colour is written in place of the root's currentColor
+     (ThirdPartyNotices.txt). */
+  assert.equal(sha('antigravity.svg'), 'de4a2c40f20d7056f5e9a791530ab68e9f8d7f7f2821b6f45beb8d85a61cc96a');
   assert.equal(sha('claude.svg'), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
   assert.equal(sha('codex.svg'), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
   assert.equal(read(LOGOS, 'codex-dark.svg'), CODEX_WHITE);
@@ -57,6 +61,7 @@ test("the packed logos are the official files: Claude Code 2.1.347's resources/c
   for (const f of ['claude.svg', 'codex.svg', 'codex-dark.svg', 'codex-white.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 24 24"/);
   for (const f of ['opencode-button-dark.svg', 'opencode-button-light.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 512 512"/);
   for (const f of ['opencode-light.svg', 'opencode-dark.svg']) assert.match(read(LOGOS, f), /<svg\b[^>]*viewBox="0 0 240 300"/);
+  assert.match(read(LOGOS, 'antigravity.svg'), /<svg\b[^>]*viewBox="0 0 113 113"/);
 });
 
 /* Runs `fn` with every fs write recorded; gives [what fn gave, the paths written]. */
@@ -69,8 +74,8 @@ function writes(fn) {
 }
 
 test("logoFiles gives each agent's official logo packed with Agent Tower, by theme, and writes nothing", () => {
-  const [got, written] = writes(() => ['claude', 'codex', 'opencode'].map((e) => logoFiles(ROOT, e)));
-  assert.deepEqual(got, [PACKED.claude, PACKED.codex, PACKED.opencode]);
+  const [got, written] = writes(() => ['claude', 'codex', 'opencode', 'antigravity'].map((e) => logoFiles(ROOT, e)));
+  assert.deepEqual(got, [PACKED.claude, PACKED.codex, PACKED.opencode, PACKED.antigravity]);
   assert.deepEqual(written, [], 'no copy in the extension\'s storage');
   assert.deepEqual(logoFiles(ROOT), PACKED.opencode, 'OpenCode\'s when no agent is named');
   assert.equal(read(PACKED.codex.dark), CODEX_WHITE, "Codex's in a dark theme is its packed logo in white");
@@ -164,10 +169,12 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
       + `<svg class="mark-dark" width="24" height="24" viewBox="0 0 24 24" fill="none">${inside(PACKED.codex.dark)}</svg>`,
     opencode: `<svg class="mark-light" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside(PACKED.opencode.light)}</svg>`
       + `<svg class="mark-dark" width="24" height="24" viewBox="0 0 240 300" fill="none">${inside(PACKED.opencode.dark)}</svg>`,
+    antigravity: `<svg width="24" height="24" viewBox="0 0 113 113" fill="none">${inside(PACKED.antigravity.light)}</svg>`,
   };
   assert.ok(want.claude.includes('fill="#D97757"') && !want.claude.includes('<title'), "Claude Code's in Claude's orange, with no title of its own to show on hover");
   assert.ok(want.codex.includes('fill="black"') && want.codex.includes('fill="white"'));
-  const names = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+  assert.ok(want.antigravity.includes('fill="#E25FCF"'), "Antigravity's in its magenta, written on its path, which the page keeps");
+  const names = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
   for (const engine of Object.keys(want)) {
     const html = pageHtml(engine);
     assert.ok(!/\n/.test(want[engine]), `${engine}: the mark on one line`);
