@@ -21,6 +21,7 @@ const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const TAIL = fs.readFileSync(path.join(MEDIA, 'claude-reply-tail.css'), 'utf8');
+const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 
 /* Every rule of `css` as [selector list, declarations], comments left out. */
 function rules(css) {
@@ -79,10 +80,16 @@ test("Copy's icon is the panel's two squares, drawn in the button's ink", () => 
   assert.equal(value(sel, 'height'), '16px');
 });
 
-test("the time line is in the row of Copy and Bookmark, which other sheets lay out", () => {
+test("the time line is a line of its own over the words, and Copy and Bookmark keep their row under them", () => {
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(!/> \.meta\b/.test(text), 'no rule for the reply\'s time line, which chat.css and claude-reply-room.css lay out');
-  assert.ok(!/--meta-drop/.test(text), 'nor its drop onto a heading\'s baseline');
+  const LINE = 'body[data-agent="Claude Code"] .msg.reply.tl.tl:not(.remark) > .meta';
+  assert.equal(value(LINE, 'height'), '20px', 'one line 20px high, as chat.css has it');
+  assert.equal(value(LINE, 'line-height'), '20px');
+  assert.equal(value(LINE, 'margin'), '0 0 3px', '3px over the words, with no room at its end for the buttons');
+  assert.equal(value('body[data-agent="Claude Code"] .msg.reply.tl.tl:not(.remark) > .reply-acts', 'margin'),
+    'var(--acts-gap, 3px) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto', 'the buttons at the right end of the row under the words, where the reply\'s room puts it');
+  assert.match(PAGE, /if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);/, 'chat.js puts the line before the words');
+  assert.ok(!/--meta-drop/.test(text), 'nothing drops it onto a heading\'s baseline');
   assert.ok(!/@container/.test(text));
 });
 
