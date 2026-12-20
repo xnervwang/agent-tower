@@ -7524,8 +7524,12 @@ exports.handle = (method, p, fake) => {
       if (!check(!!id, 'a Codex conversation is started in a tab', await cxConvs())) return;
       const started = fs.readFileSync(CX_DEFAULT_MODE, 'utf8');
       if (!check(started === id, "the stand-in starts it in Codex's default mode, where Codex's panel counts the approvals given by hand toward its suggestion", { started, id })) return;
-      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion. */
+      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion: the tabs a
+         step before it left open close, those in other groups (cx-quiet-reply's notes.txt) and those in its own group
+         (cx-quiet-reply's conversation, in the group of chat tabs Agent Tower locks), as the tab strip's Close Others
+         closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       let f = null, nudged = false;
       for (let k = 1; k <= 3; k++) {
         if (k > 1) await cxSend(id, 'approve');
