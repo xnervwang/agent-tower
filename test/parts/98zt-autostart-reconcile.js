@@ -160,6 +160,20 @@ module.exports = async ({ eq, tmp, root }) => {
     const off = await A.reconcile({ wanted: false, backend: b, d, platform: 'darwin' });
     eq([off, fs.existsSync(plist), loaded.size, fs.existsSync(L.pathOf(d, 'darwin')), fs.existsSync(L.nodeFileOf(d))], [{ state: 'absent', reason: null, changed: true }, false, 0, false, false],
       'not wanted: the agent is unloaded and its file goes, then the launcher and the noted Node');
+    eq(fs.existsSync(path.dirname(L.pathOf(d, 'darwin'))), false, 'and bin/ with them: nothing the entry wrote there is left');
+
+    /* Turned off in Login Items & Extensions, which only unloads it. */
+    const b2 = A.backendFor({ d, env: { HOME: home, [C.TEST_MACHINE]: '1' }, platform: 'darwin', run, home, uid: 501, machine: 'platform-uuid:0123456789abcdef0123456789abcdef' });
+    const put = await A.reconcile({ wanted: true, backend: b2, d, platform: 'darwin', node });
+    loaded.clear();
+    const before = calls.filter((c) => c === 'bootstrap').length;
+    const kept = await A.reconcile({ wanted: true, backend: b2, d, platform: 'darwin', node });
+    eq([put.state, kept.state, String(kept.reason).split(':')[0], calls.filter((c) => c === 'bootstrap').length - before, fs.existsSync(plist), loaded.size],
+      ['installed', 'failed', 'disabled', 0, true, 0],
+      'wanted, once the user turned it off after it was loaded: the reason is disabled, and it is neither loaded again nor its file removed');
+    const gone = await A.reconcile({ wanted: false, backend: b2, d, platform: 'darwin' });
+    eq([gone.state, fs.existsSync(plist), fs.existsSync(LD.loadedFileOf(d)), fs.existsSync(path.dirname(L.pathOf(d, 'darwin')))], ['absent', false, false, false],
+      'not wanted then: its file, the note that it was loaded here and the launcher go, and bin/ with them');
   }
 
   {

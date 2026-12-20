@@ -10,7 +10,7 @@
  * in Agent Tower's session list unread within seconds; opened from the list and read, the row is read. A turn that
  * answers [[quiet]] with the tab closed leaves the row read and puts up no "finished" notification. Opened from the
  * list again, a reply that comes with its tab behind another marks the row unread within seconds, and the tab has the
- * envelope after its title. The settings go back as they were and the window reloads with the host off.
+ * bell after its title. The settings go back as they were and the window reloads with the host off.
  */
 const fs = require('fs');
 const path = require('path');
@@ -54,7 +54,7 @@ async function run(t) {
     return best;
   };
   const key = (id) => JSON.stringify(['claude-code', id]);
-  /* Whether the session list's row of `id`, outside Recently closed, has the envelope of an unread reply; null with no row. */
+  /* Whether the session list's row of `id`, outside Recently closed, has the bell of an unread reply; null with no row. */
   const unread = (id) => (!list.sl ? Promise.resolve(null) : list.sl.evaluate((k) => {
     const r = [...document.querySelectorAll('.sl-row')].find((x) => x.dataset.key === k && !x.closest('.sl-section[data-key="closed"]'));
     return r ? !!r.querySelector('.sl-unread') : null;
@@ -166,10 +166,10 @@ async function run(t) {
     check(!!markedBehind, 'after a quiet turn with its tab closed, a reply that comes with its tab behind another marks its row unread within seconds, as without that turn',
       { ms: Date.now() - charlieAt, trail });
     const tab = await tabOf(id);
-    check(!!tab && tab.label.includes('\u{1F4E9}'), 'its tab has the envelope after its title', tab);
+    check(!!tab && tab.label.includes('\u{1F514}'), 'its tab has the bell after its title', tab);
     await list.away();
     await shot('qc1-reply-after-quiet', { features: ['quiet reply with tab closed'], part: '#workbench\\.parts\\.sidebar',
-      expect: `Agent Tower's session list in the side bar. The row "${ask('ALPHA')}" (cut at the list's width) has the envelope of an unread reply at its right end and the blue stripe of a conversation open here. No notification is on the screen, and none says that conversation finished.` });
+      expect: `Agent Tower's session list in the side bar. The row "${ask('ALPHA')}" (cut at the list's width) has the bell of an unread reply at its right end and the blue stripe of a conversation open here. No notification is on the screen, and none says that conversation finished.` });
   } finally {
     if (id) await closeTab(id);
     if (dummy) await closeTab(dummy);

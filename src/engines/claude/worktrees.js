@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { realPath } = require('../../folders');
-const { inside } = require('./sessions');
+const { inside, folderKey } = require('./sessions');
 
 const TREES_MS = 10000;
 /* At most this many linked trees read per repository, folders checked for a .git on the way up, and folders of a
@@ -69,12 +69,16 @@ function treesBeside(folders, { trees: readTrees = treesOf, commonDir = commonDi
   const real = [...new Set((Array.isArray(folders) ? folders : []).filter((f) => typeof f === 'string' && f).map(realPath))].slice(0, MAX_FOLDERS);
   const out = [];
   const commons = new Set();
+  /* The trees taken, by folderKey(): a tree reached twice is the same folder. */
+  const taken = new Set();
   for (const f of real) {
     const common = commonDir(f);
     if (!common || commons.has(common)) continue;
     commons.add(common);
     for (const dir of readTrees(common)) {
-      if (real.some((x) => inside(x, dir, platform)) || out.some((t) => inside(t.dir, dir, platform) && inside(dir, t.dir, platform))) continue;
+      const key = folderKey(dir, platform);
+      if (taken.has(key) || real.some((x) => inside(x, dir, platform))) continue;
+      taken.add(key);
       out.push({ dir, name: path.basename(dir).slice(0, 100) });
     }
   }

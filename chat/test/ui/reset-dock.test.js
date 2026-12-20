@@ -297,7 +297,9 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'chat.js does not take cards out of the dock with a selector of its own');
-  assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/);
+  assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO \|\| \(CT && CT\.rail\) \|\| null, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/,
+    'the rail measured is the page\'s, or on a Codex page its timeline\'s (codex-timeline.js rail)');
+  assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CT = '), 'made after the Codex timeline');
   assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CS = ') && PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const PERCH = '), 'made after the parts it clears');
   assert.match(PAGE, /else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);/,
     'a dialog card (an MCP server\'s form, Continue or Stop) keeps the rail off it as a request\'s does');

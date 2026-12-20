@@ -22,13 +22,13 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
+Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold-framed letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
-A conversation without a plan shows `no work plan` after its state in place of the open count. An envelope at the end of the row means there's a reply you haven't read.
+A conversation without a plan shows `no work plan` after its state in place of the open count. A bell at the end of the row means there's a reply you haven't read.
 
 Hover over a conversation to see its title, agent, state, and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`. You'll also see `Folder: <path>` and, if there's an unread reply, `Has a reply you have not read`.
 

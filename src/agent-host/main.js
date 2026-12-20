@@ -180,6 +180,10 @@ function main(argv = process.argv.slice(2)) {
     noWindowConfigure: noWindow.createNoWindowConfigure({ d }),
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
+    /* Where a conversation's engine and the work plan keep its files follows from these, not from this process's own
+       environment, which has neither CLAUDE_CONFIG_DIR nor CODEX_HOME when the launcher started the host. */
+    engineEnv: (engine, id, channel) => contexts.engineEnv(engine, id, channel),
+    engineEnvs: (engine, id) => contexts.engineEnvs(engine, id),
     onRestart: (o) => contexts.setOpenCode(o),
     modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log }),
       /* The scheduled tasks, whose files carry this build in their writer stamps: they send their prompts to the

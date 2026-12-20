@@ -33,7 +33,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 | Part | Languages |
 | --- | --- |
 | The Conversations panel and its Answer view, the status bar count, the waiting words on plan rows (`waiting for ...`), and the pen's text and title | Simplified Chinese when VS Code's display language is Simplified Chinese |
-| The [plan bar](plan-bar.md)'s supervisor label, `to decide` and its waiting words | Simplified or Traditional Chinese, set by `agentTower.chat.supervisorBadgeLanguage`, which follows VS Code's display language at `auto` |
+| The [plan bar](plan-bar.md)'s supervisor label, `to decide`, its waiting words and its count of rows handed to other conversations | Simplified or Traditional Chinese, set by `agentTower.chat.supervisorBadgeLanguage`, which follows VS Code's display language at `auto` |
 | The supervisors line in a row's details in the Conversations sidebar | Simplified or Traditional Chinese, following VS Code's display language |
 
 ## What depends on the agent's extension
@@ -61,7 +61,7 @@ Agent Tower lists work the agent itself keeps running in the background on every
 
 ## Marks drawn as text
 
-- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the envelope (📩) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
+- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the bell (🔔) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
 - The Supervisor panel, the Agent map and the Conversations sidebar draw these marks without a font.
 
 ## VS Code versions
@@ -75,6 +75,7 @@ When your scheduled tasks can run depends on your operating system, and some lim
 - On Linux, scheduled tasks can run as soon as your machine starts, even if no one is logged in. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
 - On macOS, tasks can run once you log in, with VS Code open or closed; if you missed several scheduled runs before login, only the latest runs. Running tasks before login requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
 - On Windows, the same limits apply: tasks can run once you sign in, with VS Code open or closed, and only the latest missed run catches up. Running tasks before sign-in requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+- On macOS, a task whose folder is in your Documents, Desktop or Downloads folder or in iCloud Drive can run while VS Code is closed only after you allow access: when it runs, macOS can ask whether the background host's program, such as node, may access that folder, and if no one chooses **Allow**, the run fails. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
 - If a run fails or a task pauses itself while no VS Code window is open, you'll see the notification in the next window you open. See [When a window opens again](scheduled-tasks.md#when-a-window-opens-again).
 - If you revoke trust for a folder while no VS Code window has it open, its tasks keep running until you open the folder in a window again. See [Limits](scheduled-tasks.md#limits).
 - When no VS Code window is open, runs use the settings saved by a window and your login shell's environment. They don't receive the keys and tokens from your Agent Tower channel settings. See [With no window open](scheduled-tasks.md#with-no-window-open).
@@ -82,7 +83,7 @@ When your scheduled tasks can run depends on your operating system, and some lim
 
 ## Limits in other chapters
 
-- The envelope in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).
+- The bell in the Conversations panel is hidden while `explorer.decorations.badges` is off: [Conversations panel](conversations-panel.md#limits).
 - A remote window changes the request limit only when VS Code is installed in one of the standard folders: [Remote windows](request-limit.md#remote-windows).
 - Over Remote-SSH, OpenCode and its provider credentials are on the remote machine: [OpenCode](opencode.md#limits).
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).

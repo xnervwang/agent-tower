@@ -91,7 +91,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-marks > * { flex: none; margin-left: 4px; }
 .sl-marks > :first-child { margin-left: 6px; }
 .sl-steward, .sl-unread { display: inline-flex; line-height: 1; }
-/* An unread reply is an envelope in the colour of the text, as the Supervisor panel and the agent map draw one, the
+/* An unread reply is a bell in the colour of the text, as the Supervisor panel and the agent map draw one, the
    size of the window and terminal icons beside it. */
 .sl-unread svg.sl-icon { width: 14px; height: 14px; color: var(--vscode-foreground); }
 /* A supervisor's icon after the title of a row that draws its logo: the size of the row's own icon, the size it is

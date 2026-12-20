@@ -25,7 +25,7 @@
  * picked with @ and an editor selection go with a message, a subagent's progress shows on its card, and the question
  * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
  * is renamed from its tab's menu, a delivery through the source is refused while a request waits, and a reply in a tab
- * not in front puts an envelope after its title. The chat tab's icon is checked for its state dot. Then a permission
+ * not in front puts a bell after its title. The chat tab's icon is checked for its state dot. Then a permission
  * request is answered from its diff's title bar, the conversation is rewound (cancelled first, which puts the files
  * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
  * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
@@ -49,7 +49,7 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
- * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: each tab with Agent
+ * of them Claude Code's tab in each of its states, an unread reply as a bell after its title: each tab with Agent
  * Tower's icon's three blocks in its agent's colour, the same icons in a window with stand-ins of Claude Code's and
  * Codex's official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -109,7 +109,7 @@
  * conversation's context ring, the box over it and its Context usage dialog say one share of the window
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
  * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
- * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
+ * that answers only a dash or [[quiet]] leaves its session list row without the bell (lib/t4-context-quiet.js).
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
@@ -219,9 +219,10 @@ const PLAN = has('--plan');
 const WITHIN = flag('--within');
 const RERUNS = flag('--reruns', '10');
 /* --no-shots, or AGENT_TOWER_CHAT_UI_SHOTS=off: a run whose pictures nobody looks at, such as a full run that keeps
-   only its failures. shot() still waits its `settle`, clears VS Code's notice and puts a scrolled frame back, as the
-   checks after it may count on that, but takes no picture and writes no look.json. A failed check keeps its own
-   picture in <out>/failures either way. */
+   only its failures. shot() then does not wait its `settle`, which is for a picture's steady look, and takes no
+   picture and writes no look.json; it still clears VS Code's notice and puts a scrolled frame back. A step that needs
+   a state before its next action waits for that state itself. A failed check keeps its own picture in <out>/failures
+   either way. */
 const NO_SHOTS = has('--no-shots') || /^(off|0|false|no)$/i.test(process.env.AGENT_TOWER_CHAT_UI_SHOTS || '');
 /* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
    AGENT_TOWER_TEST_CORPUS. */
@@ -297,6 +298,7 @@ const shards = require('./lib/shards');
 const reruns = require('./lib/reruns');
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
+const { pickMenuItem } = require('./lib/menu-pick');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 const palette = require('../../../chat/test/ui/palette');
@@ -878,11 +880,11 @@ async function main() {
   let previous = null;
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
-     one before. `settle` is the wait before it, for a state that lasts only a moment; `on`, the page of another window
-     a step opened, to shoot that one. */
+     one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
+     without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. */
   const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null } = {}) => {
     const pg = on || page;
-    await sleep(settle);
+    if (!NO_SHOTS) await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
     /* The webview's frame put back where VS Code draws it, and the part cut out even where the element's own screenshot
        misses it (lib/shot-place.js); either one is said in the step's note. */
@@ -959,7 +961,7 @@ async function main() {
     const items = await tabMenu(label);
     if (!items.includes('Rename Conversation')) { await page.keyboard.press('Escape'); return { items, renamed: false }; }
     if (picture) await picture();
-    await page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first().click();
+    await pickMenuItem(page, page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first(), { what: 'Rename Conversation' });
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 });
     await page.fill('.quick-input-widget input', title);
     await page.keyboard.press('Enter');
@@ -2145,7 +2147,8 @@ async function main() {
             await setting('agentTower.chat.planBar', undefined);
             const barBack = await until(barNow, 15000);
             check(!!barGone && !!barBack, 'with agentTower.chat.planBar off the plan bar goes, and it comes back when the setting is reset', { barGone, barBack });
-            /* Rows in every state the bar counts, two of them waiting for the user's answer. The bar is shot in each kind
+            /* Rows in every state the bar counts, two of them waiting for the user's answer and one handed to another
+               conversation, which has a bubble of its own before the clock. The bar is shot in each kind
                of theme, at a narrow width and with a bubble's list open; Agent Tower's status bar entry, which then says a
                conversation needs the user, is shot on a dark, a light and a blue status bar. */
             if (!real) {
@@ -2153,6 +2156,7 @@ async function main() {
               const asked = new Date().toISOString();
               gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' },
                 { title: 'Wait for the build', state: 'waiting', waitingOn: 'build' },
+                { title: 'Hand the docs over', state: 'waiting', waitingOn: 'session' },
                 { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name should the export command take?', asked },
                 { title: 'Which month to default to', state: 'discussing' },
                 { title: 'Colours', state: 'discussing', waitingOn: 'user', question: 'Amber or yellow for the warnings?', asked },
@@ -2163,9 +2167,9 @@ async function main() {
                 return b ? { compact: b.getAttribute('data-compact'), plan: !!b.querySelector('.apb-name'), chevron: !!b.querySelector('.apb-chev'),
                   bubbles: [...b.querySelectorAll('.apb-b')].map((x) => `${x.dataset.state} ${x.textContent}`), ask: q ? q.textContent : '' } : null;
               });
-              const counted = await until(async () => { const p = await parts(); return p && p.ask === '2 to decide' && p.bubbles.length === 4 ? p : null; }, 20000);
-              check(!!counted && counted.bubbles.join() === 'doing 1,waiting 1,discussing 1,todo 2' && counted.plan && counted.chevron,
-                'the plan bar counts the two rows waiting for the answer only in "2 to decide", and the other doing, waiting, discussing and todo rows in a bubble per state', counted);
+              const counted = await until(async () => { const p = await parts(); return p && p.ask === '2 to decide' && p.bubbles.length === 5 ? p : null; }, 20000);
+              check(!!counted && counted.bubbles.join() === 'doing 1,handoff 1,waiting 1,discussing 1,todo 2' && counted.plan && counted.chevron,
+                'the plan bar counts the two rows waiting for the answer only in "2 to decide", the row handed to another conversation in a bubble of its own before the clock, and the other doing, waiting, discussing and todo rows in a bubble per state', counted);
               const tabIcon = async (re) => (await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return re.test(i) ? i : null; }, 10000))
                 || `not ${re}: ${await iconOf((await tabOf(sessionId) || {}).label || '')}`;
               const askIcon = await tabIcon(/tab-waiting-dark-/);
@@ -2187,7 +2191,7 @@ async function main() {
                 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round(((x + 0.05) / (y + 0.05)) * 10) / 10; };
                 const bar = document.querySelector('[data-agent-tower-plan-bar]');
                 const under = parse(getComputedStyle(bar).backgroundColor);
-                const theme = { doing: 'charts-blue', waiting: 'descriptionForeground', discussing: 'charts-yellow', todo: 'charts-purple' };
+                const theme = { doing: 'charts-blue', handoff: 'descriptionForeground', waiting: 'descriptionForeground', discussing: 'charts-yellow', todo: 'charts-purple' };
                 const bubbles = {};
                 for (const x of bar.querySelectorAll('.apb-b')) {
                   const s = x.dataset.state;
@@ -2242,7 +2246,7 @@ async function main() {
                 if (name) {
                   const hc = /High Contrast/.test(theme);
                   await shot(name, { features: ['plan bar', 'plan bar bubbles', ...(hc ? ['context ring in high contrast'] : [])],
-                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then four small rounded bubbles, each with a state's icon and a number on a light tint of the icon's colour: a blue triangle 1, a grey clock 1, an amber speech bubble 1 and a purple circle 2; the grey clock's tint is the palest of the four. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The four bubbles must be easy to tell apart, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
+                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then five small rounded bubbles, each with an icon and a number on a light tint of the icon's colour: a blue triangle 1, a grey arrow leaving an open box 1, a grey clock 1, an amber speech bubble 1 and a purple circle 2; the two grey bubbles have the same tint, the palest of the five. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The five bubbles must be easy to tell apart, the two grey ones by their icons, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
                     part: '#workbench\\.parts\\.editor' });
                 }
                 if (status) {
@@ -2253,10 +2257,10 @@ async function main() {
               }
               await setTheme('Default Dark Modern', 'vs-dark');
               const good = (l) => l.themed && l.colours && Object.values(l.colours.bubbles).every((b) => b.off <= 2 && b.apart >= 12)
-                && l.colours.bubbles.waiting.grey && !l.colours.bubbles.doing.grey && !l.colours.bubbles.discussing.grey
+                && l.colours.bubbles.waiting.grey && l.colours.bubbles.handoff.grey && !l.colours.bubbles.doing.grey && !l.colours.bubbles.discussing.grey
                 && l.colours.ask.off <= 2 && l.colours.ask.words >= 4.5;
               check(looks.every((l) => !/High Contrast/.test(l.theme) || good(l)) && looks.filter((l) => !/High Contrast/.test(l.theme)).every(good),
-                "each bubble's icon has its state's theme colour, darkened by the plan bar's share of black in a light theme (waiting's is a neutral grey), and its tint stands out from the bar, and \"to decide\" is the amber of discussing with text at a contrast of 4.5:1 or more, in every theme", looks.map((l) => [l.theme, l.colours]));
+                "each bubble's icon has its state's theme colour, darkened by the plan bar's share of black in a light theme (waiting's and the handed-off rows' a neutral grey), and its tint stands out from the bar, and \"to decide\" is the amber of discussing with text at a contrast of 4.5:1 or more, in every theme", looks.map((l) => [l.theme, l.colours]));
               check(looks.filter((l) => /High Contrast/.test(l.theme)).every((l) => parseFloat(l.send.width) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(l.send.colour)),
                 'in the high contrast themes the send button has an outline, like VS Code\'s own buttons', looks.map((l) => [l.theme, l.send]));
               /* rgb() has channels of 0 to 255; color(srgb …), which color-mix() resolves to, has them from 0 to 1. */
@@ -2285,19 +2289,27 @@ async function main() {
                 "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
-              check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
+              check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 5 && narrow.ask === '2',
                 'narrower than 400 pixels the bar drops Plan and the arrow, keeps its bubbles, and "to decide" keeps only its number', narrow);
               await shot('04b8-plan-bar-bubbles-narrow', { features: ['plan bar', 'plan bar bubbles'],
-                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the four bubbles (blue 1, grey 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
+                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the five bubbles (blue 1, grey arrow 1, grey clock 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
                 part: '#workbench\\.parts\\.editor' });
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; });
               await until(async () => { const p = await parts(); return p && p.compact === '0' ? p : null; }, 10000);
               await chat.hover('[data-agent-tower-plan-bar] .apb-b[data-state="waiting"]');
               const hovered = await until(() => chat.evaluate(() => { const l = document.querySelector('[data-agent-tower-plan-bar-list]'); return l ? l.textContent : null; }), 5000);
-              check(!!hovered && /1 waiting/.test(hovered) && /Wait for the build/.test(hovered) && !/Pick a name/.test(hovered),
-                "hovering a bubble lists that state's rows, without those waiting for the answer", hovered);
+              check(!!hovered && /1 waiting/.test(hovered) && /Wait for the build/.test(hovered) && !/Pick a name/.test(hovered) && !/Hand the docs over/.test(hovered),
+                "hovering a bubble lists that state's rows, without those waiting for the answer or handed to another conversation", hovered);
               await shot('04b9-plan-bar-bubble-hover', { features: ['plan bar', 'plan bar hover'],
                 expect: 'Above the plan bar, a small framed list with "1 waiting" and under it one row, a grey clock and "2 Wait for the build"; while the pointer is on the bar, the bar\'s outline is in the focus colour (the picture does not show the pointer itself).',
+                part: '#workbench\\.parts\\.editor' });
+              await chat.hover('#input');
+              await chat.hover('[data-agent-tower-plan-bar] .apb-b[data-state="handoff"]');
+              const handed = await until(() => chat.evaluate(() => { const l = document.querySelector('[data-agent-tower-plan-bar-list]'); return l ? l.textContent : null; }), 5000);
+              check(!!handed && /1 row handed to another conversation/.test(handed) && /Hand the docs over/.test(handed) && !/Wait for the build/.test(handed),
+                "hovering the bubble of rows handed to another conversation lists those rows only", handed);
+              await shot('04b9b-plan-bar-handoff-hover', { features: ['plan bar', 'plan bar hover'],
+                expect: 'Above the plan bar, a small framed list with "1 row handed to another conversation" and under it one row, a grey arrow leaving an open box and "3 Hand the docs over"; the bubble under the pointer is the grey one with the same arrow, just left of the grey clock.',
                 part: '#workbench\\.parts\\.editor' });
               /* Only the list icon and Plan open the list of every open row: off the bubble onto the space between the
                  parts the list goes, and none opens there. */
@@ -2308,8 +2320,8 @@ async function main() {
               await sleep(800);
               const offAfter = await listHead();
               await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
-              const onPlan = await until(async () => { const h = await listHead(); return h === '8 rows not done' ? h : null; }, 5000);
-              check(!!room && !!offGone && offAfter === null && onPlan === '8 rows not done',
+              const onPlan = await until(async () => { const h = await listHead(); return h === '9 rows not done' ? h : null; }, 5000);
+              check(!!room && !!offGone && offAfter === null && onPlan === '9 rows not done',
                 "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { room, offGone, offAfter, onPlan });
               await chat.hover('#input');
 
@@ -2327,11 +2339,13 @@ async function main() {
               gapCi.writePlan(planFile, [{ title: 'list the files', state: 'doing' },
                 { title: 'Ship it', state: 'waiting', waitingOn: 'other', awaits: { row: '1' } },
                 { title: 'Merge the docs', state: 'waiting', waitingOn: 'session', awaits: { session: `opencode:${waitedId}`, title: 'Keeps a brief' } }]);
-              await until(async () => { const p = await parts(); return p && p.bubbles.join() === 'doing 1,waiting 2' ? p : null; }, 20000);
-              /* The page gets no event when the pointer leaves it, so the pointer moves to the input box first. */
+              const split = await until(async () => { const p = await parts(); return p && p.bubbles.join() === 'doing 1,handoff 1,waiting 1' ? p : null; }, 20000);
+              check(!!split, 'the row waiting for another conversation is counted in its own bubble, the row waiting for another row under the clock', split || await parts());
+              /* The page gets no event when the pointer leaves it, so the pointer moves to the input box first. The list
+                 icon's part lists both waiting rows. */
               const waitWords = async () => {
                 await chat.hover('#input');
-                await chat.hover('[data-agent-tower-plan-bar] .apb-b[data-state="waiting"]');
+                await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
                 return until(() => chat.evaluate(() => {
                   const ws = [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')];
                   return ws.length === 2 ? ws.map((e) => ({ text: e.textContent, role: e.getAttribute('role'), row: e.getAttribute('data-row'), session: e.getAttribute('data-session'), lang: e.lang })) : null;
@@ -2341,9 +2355,9 @@ async function main() {
               const toRow = en && en.find((w) => w.row), toConv = en && en.find((w) => w.session);
               check(!!toRow && toRow.text === 'waiting for row 1 "list the files"' && toRow.role === 'link' && toRow.row === '1'
                 && !!toConv && toConv.session === waitedId && /^waiting for ".+"$/.test(toConv.text) && toConv.role === 'link',
-                "the waiting bubble's list links what each row waits for", en);
+                "the list of open rows links what each waiting row waits for", en);
               await shot('04b10-plan-bar-waits-for', { features: ['plan bar', 'plan bar hover', 'what a row waits for'],
-                expect: `Above the plan bar, a small framed list with "2 waiting", then "2 Ship it" and "3 Merge the docs", each with a grey clock. Under each title, on its own line and aligned with the title, words in the link colour: under the first ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under the second ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
+                expect: `Above the plan bar, a small framed list: "1 list the files" on top, then "3 rows not done", then "1 list the files" with a blue triangle, "2 Ship it" with a grey clock and "3 Merge the docs" with a grey arrow leaving an open box. Under each waiting title, on its own line and aligned with the title, words in the link colour: under Ship it ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under Merge the docs ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
                 part: '#workbench\\.parts\\.editor' });
               await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
               await until(() => page.evaluate(() => !/Work plan/i.test(document.getElementById('workbench.parts.sidebar').textContent)), 5000);
@@ -2363,6 +2377,20 @@ async function main() {
               const broughtUp = await until(async () => { const t = await tabOf(waitedId); return t && t.active ? t : null; }, 15000);
               check(!!broughtUp, "a click on the conversation's line brings its tab to the front", broughtUp || await tabOf(waitedId));
               await toFront(sessionId);
+              /* Each bubble lists its own waiting row: the clock the row waiting for another row, the arrow the row
+                 waiting for another conversation. */
+              const bubbleWaits = async (state) => {
+                await chat.hover('#input');
+                await chat.hover(`[data-agent-tower-plan-bar] .apb-b[data-state="${state}"]`);
+                return until(() => chat.evaluate(() => {
+                  const l = document.querySelector('[data-agent-tower-plan-bar-list]');
+                  const h = l && l.querySelector('.apb-head');
+                  return h ? { head: h.textContent, waits: [...l.querySelectorAll('.apb-wait')].map((e) => e.getAttribute('data-row') || e.getAttribute('data-session')) } : null;
+                }), 5000);
+              };
+              const onClock = await bubbleWaits('waiting'), onArrow = await bubbleWaits('handoff');
+              check(!!onClock && onClock.head === '1 waiting' && onClock.waits.join() === '1' && !!onArrow && onArrow.head === '1 row handed to another conversation'
+                && onArrow.waits.join() === waitedId, "the clock's list has the row waiting for another row, the arrow's the row waiting for the conversation", { onClock, onArrow });
               const LANG = 'supervisorBadgeLanguage';
               const langWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect(arg).globalValue;', LANG);
               const setLang = (value) => setting('agentTower.chat.supervisorBadgeLanguage', value);
@@ -2373,8 +2401,10 @@ async function main() {
                 && !!zhConv && /^在等「.+」$/.test(zhConv.text) && zhConv.role === 'link',
                 'with supervisorBadgeLanguage set to chinese, the lines under the waiting rows are in Chinese', zh);
               await shot('04b12-plan-bar-waits-for-zh', { features: ['plan bar', 'plan bar hover', 'what a row waits for'],
-                expect: `The same list in Chinese, in a CJK font: "2 waiting" and the two rows as before, and under them, in the link colour, ${zhRow ? zhRow.text : '在等第 1 行「list the files」'} and ${zhConv ? zhConv.text : '在等「<the other conversation>」'}. The count above the rows stays in English.`,
+                expect: `The same list in Chinese, in a CJK font: "3 rows not done" and the three rows as before, and under the two waiting ones, in the link colour, ${zhRow ? zhRow.text : '在等第 1 行「list the files」'} and ${zhConv ? zhConv.text : '在等「<the other conversation>」'}. The count above the rows stays in English.`,
                 part: '#workbench\\.parts\\.editor' });
+              const zhArrow = await bubbleWaits('handoff');
+              check(!!zhArrow && zhArrow.head === '交给别的对话 1 行', "in Chinese the arrow's list is headed 交给别的对话 1 行", zhArrow);
               await chat.hover('#input');
               await setLang(langWas);
               await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
@@ -3052,7 +3082,7 @@ async function main() {
               'a message delivered through the source while the user has typed something runs as its own turn and leaves the message box as it was', { withDraft, kept });
             await chat.fill('#input', '');
 
-            // 3n. A reply in a tab not in front: an envelope after its title, gone once the tab comes to the front.
+            // 3n. A reply in a tab not in front: a bell after its title, gone once the tab comes to the front.
             await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
             const secondId = await until(async () => {
               const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
@@ -3062,13 +3092,13 @@ async function main() {
             const unread = await until(async () => {
               const sn = await ext('return api.test.snapshot(arg);', sessionId);
               const t = await tabOf(sessionId);
-              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label.endsWith('\u{1F4E9}') ? { label: t.label, active: t.active } : null;
+              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label.endsWith('\u{1F514}') ? { label: t.label, active: t.active } : null;
             }, 180000);
             const apUnseen = ((await ext('return api.test.source.listConversations();')) || []).find((x) => x.sessionId === sessionId);
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
-              'a reply in a tab not in front puts an envelope after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
+              'a reply in a tab not in front puts a bell after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
-              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
+              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 🔔", the bell after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
             const all = (await ext('return api.test.source.listAllConversations();')) || [];
             let windowFile = null;
@@ -3078,13 +3108,13 @@ async function main() {
               { all: all.map((c) => c.sessionId), file: windowFile && windowFile.conversations.map((c) => c.sessionId) });
             await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
             const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TAB ? t : null; }, 15000);
-            check(!!seen, 'once that tab comes to the front, the envelope is gone', seen || await tabOf(sessionId));
+            check(!!seen, 'once that tab comes to the front, the bell is gone', seen || await tabOf(sessionId));
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
               await vscode.window.tabGroups.close(tabs); return true;`, secondId).catch(() => {});
             await sleep(1000);
             chat = await frameWith(page, '#input', 30000);
             await shot('15b-envelope-gone', { features: ['unread envelope'],
-              expect: `One chat tab, "${NEW_TAB}", in front with no envelope; its page ends with the reply "five".`,
+              expect: `One chat tab, "${NEW_TAB}", in front with no bell; its page ends with the reply "five".`,
               part: '#workbench\\.parts\\.editor' });
           }
 
@@ -3835,7 +3865,7 @@ async function main() {
       check(!!mark, "the editor title bar has Agent Tower's button that opens the chat tab used last");
       await page.mouse.move(800, 600);
       await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
-        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it, its lines as sharp as theirs, and it is not three circles beside long lines like a list.',
+        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it and the same shape as the Conversations icon in the activity bar, only smaller: the top panel wider than it is tall, the two below it about square, each with a slanted cut corner; it is not three circles beside long lines like a list.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);

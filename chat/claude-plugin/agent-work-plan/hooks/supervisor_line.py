@@ -29,7 +29,7 @@ CLAUDE = "claude-code"
 UUID = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
 KEY = re.compile(r"^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$")
 # The marks the extensions draw with a title, each with an optional variation selector (as in messaging.py).
-MARKS = re.compile(u"(?:\U0001F451|\U0001F6CE|\U0001F4E9|\u2709|\u23F3)[\uFE0E\uFE0F]?")
+MARKS = re.compile(u"(?:\U0001F451|\U0001F6CE|\U0001F514|\U0001F4E9|\u2709|\u23F3)[\uFE0E\uFE0F]?")
 # What sender_of() skips before the first line.
 LEADING = " \t\n\r\x0b\x0c"
 

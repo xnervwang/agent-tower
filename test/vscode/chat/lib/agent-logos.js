@@ -75,6 +75,15 @@ const LOOK_SLACK = 4;
    log (400px wide or narrower, chat/media/rail-peek.js RAIL_NARROW); a page LOOK_WIDTH pixels wide matches it. */
 const { RAIL_NARROW } = require(path.join(CHAT_ROOT, 'media', 'rail-peek.js'));
 const AGENTS = ['claude', 'codex', 'opencode'];
+/* The agents a window lists, in the order every list of them gives (src/engines/registry.js: the engines package.json
+   declares, in listing order). The lists the order checks read hold each of these; the conversations this step opens
+   are AGENTS', the agents it has stand-ins for. */
+const REG = require(path.join(ROOT, 'src', 'engines', 'registry.js'));
+const LISTED = REG.ids((d) => d.settingsDeclared);
+const LISTED_NAMES = LISTED.map((a) => REG.labelOf(a));
+/* Antigravity's letter icon: a magenta A, its colour being one no block of Agent Tower's icon has. */
+const ANTIGRAVITY_ICON = Object.freeze({ colour: '#E25FCF', letter: 'A' });
+const { LETTERS } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
 const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 const TITLES = { claude: 'Claude Code chat', codex: 'Codex chat', opencode: 'OpenCode chat' };
 /* Each conversation's first message; the stand-ins answer any message. */
@@ -98,10 +107,19 @@ const WANT_TAB = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CH
 /* And the framed icon of a conversation not started, as the New bar's agent button and its menu draw it. */
 const WANT_FRAME = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).closed; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
-/* Antigravity's, drawn as the three agents' are, and its packed logo's mark (chat/images/logos/antigravity.svg). */
+/* The listed agent a source id is of: the registry's engine of that source. */
+const listedOf = (source) => (LISTED.includes(REG.engineOfSource(source)) ? REG.engineOfSource(source) : '');
+/* Antigravity's framed letter icon, as the New bar's agent menu draws it, by theme. */
+const ANTIGRAVITY_FRAME = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity').closed; return { light: svgUri(d.light), dark: svgUri(d.dark) }; })();
+/* Whether the data: URI `src` draws a letter icon in `colour` holding `letter` (LETTERS' path data). */
+const drawsLetter = (src, { colour, letter }) => {
+  const m = /^data:image\/svg\+xml;base64,(.+)$/.exec(String(src || ''));
+  const svg = m ? Buffer.from(m[1], 'base64').toString('utf8') : '';
+  return svg.toLowerCase().includes(colour.toLowerCase()) && svg.includes(LETTERS[letter]);
+};
+/* Antigravity's stand-in, its stopped tab icon as the lists draw it, and its packed logo's mark (chat/images/logos/antigravity.svg). */
 const AGY_STAND_IN = path.join(ROOT, 'test', 'fake-agy.js');
 const AGY_TAB = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity'); return { light: svgUri(d.stopped.light), dark: svgUri(d.stopped.dark) }; })();
-const AGY_FRAME = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity'); return { light: svgUri(d.closed.light), dark: svgUri(d.closed.dark) }; })();
 const AGY_PATH = /<path[^>]*\sd="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'antigravity.svg'), 'utf8'))[1];
 const AGY_TITLE = 'text Antigravity logos';
 
@@ -495,13 +513,19 @@ async function run(t) {
         const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
       }), 5000);
-      const byAgent = (a) => (menu || []).find((x) => x.label.startsWith(NAMES[a]) || (a === 'opencode' && /OpenCode|Agent Tower/.test(x.label)));
+      const byAgent = (a) => (menu || []).find((x) => x.label.startsWith(REG.labelOf(a)) || (a === 'opencode' && /OpenCode|Agent Tower/.test(x.label)));
       check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_FRAME[a][which]; }),
         `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its framed letter icon`,
         (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      if (LISTED.includes('antigravity')) {
+        const ag = byAgent('antigravity');
+        check(!!ag && ag.src === ANTIGRAVITY_FRAME[which] && drawsLetter(ag.src, ANTIGRAVITY_ICON),
+          `logos, ${which} theme: the New bar's agent menu lists Antigravity with its framed letter icon, a magenta A`,
+          ag ? { label: ag.label, drawn: ag.src === ANTIGRAVITY_FRAME[which] ? 'its framed icon' : ag.src ? 'another image' : 'none', magentaA: drawsLetter(ag.src, ANTIGRAVITY_ICON) } : menu);
+      }
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex, a magenta A in a magenta one for Antigravity and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all four the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
+          expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${LISTED_NAMES.join(', ')} from the top, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex${LISTED.includes('antigravity') ? ', a magenta A in a magenta one for Antigravity' : ''} and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.` });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
           expect: 'The same menu in a dark theme: the orange C, green X, magenta A and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
@@ -510,15 +534,14 @@ async function run(t) {
       await away();
     }
 
-    // AL2b. Claude Code, Codex, Antigravity, OpenCode, in that order, in every list that names the agents: the New
-    // bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations,
-    // agentTower.chat.engine's values in the Settings editor, and Show Status's sources and its token mode line, whatever
-    // order the agents registered in (the chat pages register OpenCode first). The lists of every agent name Antigravity
-    // too, with no conversation of it yet; Account & usage and the models only the agents that have them.
+    // AL2b. The agents a window lists (LISTED), in the registry's listing order, in every list that names them: the
+    // New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations,
+    // agentTower.chat.engine's values in the Settings editor, and Show Status's sources and its token mode line,
+    // whatever order the agents registered in (the chat pages register OpenCode first).
     {
-      const EVERY = ['claude', 'codex', 'antigravity', 'opencode'];
-      const ORDER = EVERY.join();
-      const kindOf = (label) => (/^Claude Code/.test(label) ? 'claude' : /^Codex/.test(label) ? 'codex' : /^Antigravity/.test(label) ? 'antigravity' : /^(OpenCode|Agent Tower)/.test(label) ? 'opencode' : label);
+      const ORDER = LISTED.join();
+      /* The listed agent a label names: by its display name, OpenCode also by Agent Tower's (the chat's own source). */
+      const kindOf = (label) => LISTED.find((a) => label.startsWith(REG.labelOf(a))) || (/^Agent Tower/.test(label) ? 'opencode' : label);
       const menuLabels = () => until(() => sl.evaluate(() => {
         const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => x.textContent.trim()) : null;
@@ -527,17 +550,17 @@ async function run(t) {
       await theme('light');
       await sl.locator('.sl-new-agent').click();
       const newMenu = await menuLabels();
-      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, Antigravity, OpenCode, top to bottom", newMenu);
+      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, `order: the New bar's agent menu lists ${LISTED_NAMES.join(', ')}, top to bottom`, newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the New bar's agent menu open under its agent button, with four rows from top to bottom: Claude Code, Codex, Antigravity and OpenCode, each after its letter frame: an orange C, a green X, a magenta A, a blue O." });
+        expect: `The session list with the New bar's agent menu open under its agent button, with ${LISTED.length} rows from top to bottom: ${LISTED_NAMES.join(', ')}, each after its letter frame (${LISTED.map((a) => ({ claude: 'an orange C', codex: 'a green X', antigravity: 'a magenta A', opencode: 'a blue O' })[a] || 'its letter').join(', ')}).` });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
-      check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, "order: the title bar filter's menu lists Claude Code, Codex, Antigravity, OpenCode, top to bottom", filterMenu);
+      check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, `order: the title bar filter's menu lists ${LISTED_NAMES.join(', ')}, top to bottom`, filterMenu);
       await away();
       await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the title bar filter's menu open at its top right: Claude Code, Codex, Antigravity and OpenCode, each with its logo and a tick, in that order from the top." });
+        expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with its logo and a tick, in that order from the top.` });
       await closeMenu();
       const accountNames = () => sl.evaluate(() => [...document.querySelectorAll('.sl-accounts .sl-acct-name')].map((x) => x.textContent.trim()));
       if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-open'); })) {
@@ -545,8 +568,8 @@ async function run(t) {
       }
       const accounts = await until(async () => { const n = await accountNames().catch(() => []); return n.length >= 2 ? n : null; }, 15000) || await accountNames().catch(() => []);
       const kinds = accounts.map(kindOf);
-      check(kinds.length >= 2 && kinds.every((k) => EVERY.includes(k)) && kinds.join() === EVERY.filter((a) => kinds.includes(a)).join(),
-        'order: Account & usage has a block for two or more agents, Claude Code\'s, Codex\'s and OpenCode\'s in that order', accounts);
+      check(kinds.length >= 2 && kinds.every((k) => LISTED.includes(k)) && kinds.join() === LISTED.filter((a) => kinds.includes(a)).join(),
+        `order: Account & usage has a block for two or more agents, in the order ${LISTED_NAMES.join(', ')}`, accounts);
       await away();
       await shot('agent-order-03-account', { on: page, part: SIDEBAR, features: ['agent order'],
         expect: `The session list with ACCOUNT & USAGE open at its top: a block for each of ${accounts.join(', ')}, each headed by its logo and name, in that order from the top.` });
@@ -561,10 +584,10 @@ async function run(t) {
           description: ((r.querySelector('.label-description') || {}).textContent || '').trim(), separator: ((r.querySelector('.quick-input-list-separator') || {}).textContent || '').trim() }));
         return rows.some((r) => r.description) ? rows : null;
       }), 15000);
-      const engines = (picked || []).filter((r) => r.description).map((r) => (/^claude\//.test(r.description) ? 'claude' : /^codex\//.test(r.description) ? 'codex' : 'opencode'));
+      const engines = (picked || []).filter((r) => r.description).map((r) => REG.ofModel(r.description));
       const seenEngines = [...new Set(engines)];
-      check(seenEngines.length >= 2 && engines.every((e, i) => i === 0 || AGENTS.indexOf(e) >= AGENTS.indexOf(engines[i - 1])),
-        "order: Choose Model for New Conversations lists Claude Code's models first, then Codex's, then OpenCode's", picked);
+      check(seenEngines.length >= 2 && engines.every((e, i) => i === 0 || LISTED.indexOf(e) >= LISTED.indexOf(engines[i - 1])),
+        `order: Choose Model for New Conversations lists each agent's models together, in the order ${LISTED_NAMES.join(', ')}`, picked);
       await shot('agent-order-04-models', { on: page, features: ['agent order'],
         expect: "The model picker at the top of the window, titled Choose a model: Claude Code's models (claude/...) first, under their group's heading, then Codex's (codex/...), then OpenCode's, as far as the list shows." });
       await page.keyboard.press('Escape');
@@ -573,16 +596,18 @@ async function run(t) {
         const o = [...document.querySelectorAll('.settings-editor .setting-item select option')].map((x) => x.textContent.trim());
         return o.length ? o : null;
       }), 15000);
-      check(JSON.stringify(values) === JSON.stringify(['auto', ...EVERY]), 'order: the Settings editor offers agentTower.chat.engine as auto, claude, codex, antigravity, opencode', values);
+      check(JSON.stringify(values) === JSON.stringify(['auto', ...LISTED]), `order: the Settings editor offers agentTower.chat.engine as auto, ${LISTED.join(', ')}`, values);
       await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
       await setting('agentTower.tokenMode', 'custom');
       await setting('agentTower.chat.tellClaudeYourTimeZone', false);
       const lines = await call('return await vscode.commands.executeCommand("agentTower.showStatus");', null, 90000).catch(() => null);
-      const sourceKinds = (Array.isArray(lines) ? lines : []).filter((l) => /^Source /.test(l)).map((l) => { const id = l.split(/[ :]/)[1]; return id === 'antigravity' ? id : agentOf(id) || l; });
-      check(sourceKinds.join() === ORDER, 'order: Show Status names the sources Claude Code, Codex, Antigravity, OpenCode', lines);
+      const sourceKinds = (Array.isArray(lines) ? lines : []).filter((l) => /^Source /.test(l)).map((l) => listedOf(l.split(/[ :]/)[1]) || l);
+      check(sourceKinds.join() === ORDER, `order: Show Status names the sources ${LISTED_NAMES.join(', ')}`, lines);
       const tokenLine = (Array.isArray(lines) ? lines : []).find((l) => /^Token mode/.test(l)) || '';
-      check(/time-zone note \(Agent Tower for Codex, Agent Tower for Antigravity, Agent Tower for OpenCode\)/.test(tokenLine),
-        "order: in Custom with Claude Code's time-zone setting off, the token mode line of Show Status names the agents of the time-zone note: Codex, Antigravity, then OpenCode", tokenLine);
+      /* Every listed agent has a time-zone setting; with Claude Code's off the note names the others, in listing order. */
+      const zoned = LISTED.filter((a) => a !== 'claude').map((a) => `Agent Tower for ${REG.labelOf(a)}`).join(', ');
+      check(tokenLine.includes(`time-zone note (${zoned})`),
+        `order: in Custom with Claude Code's time-zone setting off, the token mode line of Show Status names the agents of the time-zone note: ${LISTED.filter((a) => a !== 'claude').map((a) => REG.labelOf(a)).join(', then ')}`, tokenLine);
       await setting('agentTower.chat.tellClaudeYourTimeZone', undefined);
       await setting('agentTower.tokenMode', undefined);
       await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
@@ -1076,8 +1101,8 @@ async function run(t) {
               return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
             }), 5000);
             const item = (menu || []).find((x) => x.label.startsWith('Antigravity'));
-            check(!!item && item.src === AGY_FRAME[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its A in a magenta frame`,
-              (menu || []).map((x) => ({ label: x.label, framedA: x.src === AGY_FRAME[which] })));
+            check(!!item && item.src === ANTIGRAVITY_FRAME[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its A in a magenta frame`,
+              (menu || []).map((x) => ({ label: x.label, framedA: x.src === ANTIGRAVITY_FRAME[which] })));
             await away();
             await clear();
             if (which === 'light') {

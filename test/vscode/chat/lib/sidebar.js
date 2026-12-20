@@ -119,20 +119,20 @@ async function run(t) {
     await f.press('#input', 'Enter');
     check(!!await until(async () => ((await replies()) > had) || null, 30000), 'a turn runs in the view while the text editor is in front', { had, now: await replies() });
     await sleep(2500);
-    check((await unread()) === false && await textInFront(), "its reply is read: the session list's row has no envelope, the text editor still in front", { unread: await unread(), front: await textInFront() });
+    check((await unread()) === false && await textInFront(), "its reply is read: the session list's row has no bell, the text editor still in front", { unread: await unread(), front: await textInFront() });
     await sl.away();
     await shot('sidebar-01b-read-beside-a-tab', { features: ['sidebar chat', 'unread envelope'],
-      expect: 'The primary side bar shows Agent Tower\'s session list, the editor area the extension\'s package.json, and the secondary side bar the chat view of the conversation "Reply with only the word sidebar.", ending with the message "Reply with only the word beside." and its reply, in which the fake model reads out the package.json that went with the message as the open file. The list\'s row of that conversation, with the solid blue stripe of one open here, has no envelope. Rows from earlier steps may be listed too. No error notice.' });
+      expect: 'The primary side bar shows Agent Tower\'s session list, the editor area the extension\'s package.json, and the secondary side bar the chat view of the conversation "Reply with only the word sidebar.", ending with the message "Reply with only the word beside." and its reply, in which the fake model reads out the package.json that went with the message as the open file. The list\'s row of that conversation, with the solid blue stripe of one open here, has no bell. Rows from earlier steps may be listed too. No error notice.' });
     const before = ((await snapshot(id)) || {}).lastReplyAt || 0;
     await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
     await sleep(500);
     await ext('return api.test.send(arg[0], arg[1]);', [id, 'Reply with only the word hidden.']);
     const replied = await until(async () => { const sn = await snapshot(id); return sn && sn.activity === 'stopped' && sn.lastReplyAt > before ? sn : null; }, 30000);
     check(!!replied, 'a turn runs while the view is hidden', await snapshot(id));
-    check(!!await until(async () => ((await unread()) === true ? true : null), 15000), 'and its reply is unread: the row has the envelope', await unread());
+    check(!!await until(async () => ((await unread()) === true ? true : null), 15000), 'and its reply is unread: the row has the bell', await unread());
     await sl.away();
     await shot('sidebar-01c-unread-while-hidden', { features: ['sidebar chat', 'unread envelope'],
-      expect: 'The primary side bar shows Agent Tower\'s session list and the editor area the extension\'s package.json; there is no secondary side bar. The list\'s row of the conversation "Reply with only the word sidebar.", with the solid blue stripe, ends with an envelope. No error notice.' });
+      expect: 'The primary side bar shows Agent Tower\'s session list and the editor area the extension\'s package.json; there is no secondary side bar. The list\'s row of the conversation "Reply with only the word sidebar.", with the solid blue stripe, ends with a bell. No error notice.' });
     await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
     check(!!await until(async () => ((await unread()) === false ? true : null), 15000), 'once the view shows it again for a moment, the reply is read', await unread());
     await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === arg); await vscode.window.tabGroups.close(tabs); return true;', file).catch(() => {});
@@ -158,6 +158,8 @@ async function run(t) {
   // out of its … menu; the empty view has two, both shown.
   const button = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`);
   const listOpen = () => (empty ? empty.evaluate(() => { const b = document.querySelector('.hl-root'); return !!b && !b.hidden; }).catch(() => null) : null);
+  /* VS Code redraws the title bar from the context the extension sets as the conversation closes, apart from the page. */
+  await until(async () => ((await button('Session History').count()) === 1 && (await button('Hide Session History').count()) === 0) || null, 10000);
   check((await button('Session History').count()) === 1 && (await button('Hide Session History').count()) === 0,
     "the view's title bar has Session History", { show: await button('Session History').count(), hide: await button('Hide Session History').count() });
   if (await button('Session History').count()) {
