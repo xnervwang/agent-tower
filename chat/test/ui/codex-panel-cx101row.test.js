@@ -242,7 +242,7 @@ test("the information, Focus view and sound buttons go into the … button's men
 test("codex-chrome.css: IDE context's words depend on the row's own width, with no rule keyed to the window's width", () => {
   assert.doesNotMatch(CHROME, /@media \(max-width: 302px\)/);
   assert.doesNotMatch(CHROME, /@media[^{]*\{\n\s*body\.cx-chrome #ideCtx/);
-  assert.equal(value(rule(atRule(CHROME, '@container tools (max-width: 325px)'), 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
+  assert.doesNotMatch(CHROME, /@container tools \(max-width: \d+px\) \{\n\s*body\.cx-chrome #tools #ideCtx/, 'nor keyed to the row\'s width: the room Codex\'s footer would leave them decides (codex-chrome.js footerFits)');
 });
 
 /* ---- Work locally ---- */

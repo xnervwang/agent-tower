@@ -10,8 +10,8 @@
  * the approval mode keeps its words where they fit, then Plan, then IDE context in the room left, as Codex's footer
  * keeps the words of its permissions and of its Plan down to a fixed width and shows IDE context's by the room it has
  * after them. Where the row is no wider than 440px, the approval mode and Plan show their icons alone, as Codex's
- * footer does at that width; IDE context shows its icon alone where the row is no wider than 325px, matching Codex's
- * footer on a page 393 pixels wide. The words give way on one line before the information, Focus view and sound
+ * footer does at that width; in the narrow box IDE context shows its icon alone where Codex's footer would have no room
+ * for its words after its other parts (footerWordsFit). The words give way on one line before the information, Focus view and sound
  * buttons and the context ring would go to a line under the row (rowLayout, codex-panel-cx101bar.test.js). The window
  * step cx-tl-plan reads the row of a Codex conversation in an editor tab 346 to 786 pixels wide.
  */
@@ -109,18 +109,17 @@ test('codex-chrome.css: a button whose words are hidden shows its icon alone, th
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');
 });
 
-test('codex-chrome.css: the approval mode and Plan show their icons alone where the row is no wider than 440px, as in Codex\'s footer, and IDE context at 325px', () => {
+test('codex-chrome.css: the approval mode and Plan show their icons alone where the row is no wider than 440px, as in Codex\'s footer, and IDE context at no width', () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, MODE), 'display'), 'none', 'the approval mode');
   assert.equal(value(rule(narrow, PLAN), 'display'), 'none', 'Plan');
-  const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
-  assert.equal(value(rule(narrower, IDE), 'display'), 'none', 'IDE context');
+  assert.doesNotMatch(CHROME, /@container tools \(max-width: \d+px\) \{\n\s*body\.cx-chrome #tools #ideCtx/, 'IDE context by the room Codex\'s footer would leave its words');
   assert.equal(rule(narrow, 'body.cx-chrome #tools .cx-mode'), null, 'the button keeps its own padding there');
   assert.ok(!atRule(CHROME, '@container tools (max-width: 460px)'), 'no wider width of its own for the approval mode');
   /* Wider, nothing but the words given up hides them. */
   const at = CHROME.indexOf(GIVEN);
-  const rest = CHROME.replace(narrow, '').replace(narrower, '').replace(at < 0 ? '' : CHROME.slice(at, CHROME.indexOf('}', at) + 1), '');
+  const rest = CHROME.replace(narrow, '').replace(at < 0 ? '' : CHROME.slice(at, CHROME.indexOf('}', at) + 1), '');
   assert.doesNotMatch(rest, /\.cx-mode-words[^{]*\{[^}]*display:\s*none/);
   assert.doesNotMatch(rest, /\n\s*body\.cx-chrome #tools(?:\[[^\]]*\])? #(?:planToggle|ideCtx) > span[^{]*\{[^}]*display:\s*none/);
 });
@@ -130,7 +129,7 @@ test('codex-chrome.js: the row is fitted again from none whenever its width or i
   assert.match(OWN, /row\.dataset\.cxIcons = v;/);
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
-  assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
+  assert.match(OWN, /const was = row\.dataset\.cxIcons \|\| '';\n\s*mark\(\[\]\);\n\s*markLine\(false\);\n(\s*(\/\*|\*|[A-Za-z(]).*\n)*?\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) \{\n\s*mark\(footerFits\(\) \? \[\] : \['ide'\]\);\n\s*const fit = window\.ComposerFit;\n\s*if \(\(row\.dataset\.cxIcons \|\| ''\) !== was && fit && typeof fit\.fitNow === 'function'\) fit\.fitNow\(\);\n\s*return;\n\s*\}/, 'from none; in the narrow box only IDE context\'s words, by the room Codex\'s footer would leave them, composer-fit.js laying the lines out after them where they changed');
   assert.match(OWN, /new ResizeObserver\(\(\) => \{\n\s*if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);\n\s*\}\)\.observe\(row\);/);
   assert.match(OWN, /new MutationObserver\(fitWords\)\.observe\(row, \{ subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: \['hidden', 'class', 'style'\] \}\);/,
     'at once, in the observer\'s microtask; not on data-cx-icons, which it sets');

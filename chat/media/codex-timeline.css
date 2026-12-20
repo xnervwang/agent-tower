@@ -320,6 +320,29 @@ body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.
     --acts-out: 3px;
   }
 }
+/* In a narrow log a turn's figures on a row of their own wrap between their parts (chat-box.css). A line they wrap at
+   ends with a whole part, and the separator goes with the part after it: each separator keeps its spaces
+   (white-space: pre), so that the line breaks before it rather than after it, and the row cuts off the separator that a
+   wrapped line then starts with. For that the figures start 3ch left of the row, the width of " · " in their monospaced
+   font, the first line indented back by as much, and each part is 3ch narrower than the room, so that a part longer
+   than a line still breaks inside the row. */
+@container (max-width: 480px) {
+  body[data-look="codex"] .figures-row {
+    overflow: hidden;
+  }
+  body[data-look="codex"] .figures-row .figures {
+    display: block;
+    margin-left: -3ch;
+    text-indent: 3ch;
+  }
+  body[data-look="codex"] .figures-row .figures > :is(.fig, .dur) {
+    max-width: calc(100% - 3ch);
+    text-indent: 0;
+  }
+  body[data-look="codex"] .figures-row .figures > :is(.fig-sep, .dur-sep) {
+    white-space: pre;
+  }
+}
 /* The time line keeps the 3px it had from the words, now under it, and its height of one line whether or not the
    buttons have come, so that the words under it stay put: the values the Claude Code page's line over its reply takes
    (claude-reply-tail.css). */
@@ -1714,6 +1737,15 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   overflow: hidden;
   overflow-wrap: normal;
   text-overflow: ellipsis;
+}
+/* A row's state with nothing in it (a plan's row, a command that ran) takes no place in the row, nor the gap before it,
+   so that the words before it have that room too before they are cut short; the arrow then keeps the row's right end
+   (chat-look.css gives the state margin-left: auto for that), unless Copy command shows and keeps it there itself. */
+body.cx-tl #log .tool-head > .tool-state:empty {
+  display: none;
+}
+body.cx-tl #log .tool-head:has(> .tool-state:empty):not(:has(> .tool-act.tool-copy:not([hidden]))) > .chev {
+  margin-left: auto;
 }
 /* A file's row shows the file name whole before its folder: where the row is too narrow for both,
    the folder shrinks to nothing before the name is cut. */

@@ -119,13 +119,12 @@ test('the round × shows in the icon\'s place only while the button is hovered o
   assert.equal(value(show, 'visibility'), 'visible');
 });
 
-test('IDE context with its icon alone is 28px wide, as Codex\'s, both when the row\'s fitting hides its words and where the row is no wider than 325px', () => {
+test('IDE context with its icon alone is 28px wide, as Codex\'s, whenever the row\'s fitting hides its words, in the narrow box too', () => {
   const marked = rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx');
   assert.equal(value(marked, 'width'), '28px');
   assert.equal(value(marked, 'padding'), '0');
-  /* A separate @container block after the one that hides IDE context's words at that width;
-     codex-panel-narrowfoot.test.js checks that the earlier block holds only the rule that hides the words. */
-  assert.match(CHROME, /\n@container tools \(max-width: 325px\) \{\n {2}body\.cx-chrome #tools #ideCtx \{\n {4}justify-content: center;\n {4}padding: 0;\n {4}width: 28px;\n {2}\}\n\}\n/);
+  /* The same mark in the narrow box (codex-chrome.js footerFits), with no rule of its own by the row's width. */
+  assert.doesNotMatch(CHROME, /@container tools \(max-width: \d+px\) \{\n\s*body\.cx-chrome #tools #ideCtx \{/);
 });
 
 test('Goal is one Clear goal button, whose words are hidden along with Plan\'s', () => {
