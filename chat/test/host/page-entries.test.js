@@ -54,6 +54,6 @@ test('the three commands are on every page, Agent Tower\'s settings too, and run
 });
 
 test("a Claude Code conversation's /instructions is its Memory dialog's, which takes the folder's file's place", () => {
-  assert.match(HOST, /if \(instructionsFile\(engine, instructionsFolder\(\)\) && !\(clExtras && clExtras\.runs\('instructions'\)\)\) \{/);
+  assert.match(HOST, /if \(instructionsFile\(engine, instructionsFolder\(\)\) && !\(clExtras && clExtras\.runs\('instructions'\)\) && !\(ocStore && ocStore\.runs\('instructions'\)\)\) \{/);
   assert.doesNotMatch(HOST, /Open a Claude Code settings file/, 'no picker of settings files for /hooks and /permissions');
 });

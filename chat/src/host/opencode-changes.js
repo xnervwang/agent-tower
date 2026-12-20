@@ -139,7 +139,7 @@ function createOpenCodeChanges({ vscode, conversation, id: given = '', post, tit
       reading = false;
       tell();
       log(`reading the changes of ${id} failed: ${messageOf(e)}`);
-      Promise.resolve(vscode.window.showWarningMessage(`The conversation’s changes could not be read: ${messageOf(e)}`)).catch(() => {});
+      Promise.resolve(noticeTime.warning(vscode, `The conversation’s changes could not be read: ${messageOf(e)}`)).catch(() => {});
       return 'failed';
     }
     reading = false;
