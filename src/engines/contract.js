@@ -859,7 +859,9 @@
  *                    another reply than that row's, or with no such row, changes nothing. Text that comes after it for
  *                    the same row goes on it, and is held back again until the next textEnd. Only live: a replay's text
  *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
- *                    model calls whose words streamed, not a subagent's.
+ *                    model calls whose words streamed, not a subagent's. The Codex engine gives one, after the item's
+ *                    text, as an agentMessage item of a live turn completes, whether its words streamed or came whole
+ *                    with item/completed; none for a message that only lists questions, nor for reasoning.
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
