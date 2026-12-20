@@ -16,11 +16,20 @@
  *   FAKE_AGY_TURN=<kind>   what a prompt does when its first word names no kind (text when not set)
  *   FAKE_AGY_STATE=<file>  the conversations, kept in the file after each change, for a stand-in started again
  *   FAKE_AGY_LOG=<file>    each line it reads, appended to the file
+ *   FAKE_AGY_COMMANDS=<json>  the commands it lists once a conversation opens (available_commands_update), a JSON list
+ *                         of { name, description }; [] lists none and sends no update (COMMANDS when not set)
+ *   FAKE_AGY_FIRST=<n>     the number of the first conversation it makes, in its id (idOf), so that stand-ins started
+ *                         one after another with no state file make no id twice (1 when not set)
+ *   FAKE_AGY_PID=<file>    its process id, written to the file as it starts (`node test/fake-agy.js acp` only)
  *
  * A prompt's first word names what its turn does:
  *   text        replies "you said <text>"
  *   tools       a thought, a read of a file and a reply, then the turn's usage
- *   permission  asks permission to run a command, then says "allowed" or "denied" as answered
+ *   permission  asks permission to run a command, then says "allowed" or "denied" as answered; once denied it waits
+ *               a second for a prompt to join the turn, as one the user sends with the answer does
+ *   edit        asks permission to edit a.js in the conversation's folder (a call of kind edit with its diff), then
+ *               says "edited" or "not edited" as answered, waiting a second once denied as permission does
+ *   write       the same for a new file, new.txt (its diff has no old text), saying "written" or "not written"
  *   form        asks for a colour with a form (elicitation/create), then says the colour, or "no answer" when the form
  *               is declined; a cancelled form ends the turn as cancelled
  *   steer       says "working." and waits for the conversation's next prompt
@@ -56,7 +65,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'permission', 'form', 'steer', 'hold']);
+const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* The made-up conversations are dated a minute apart from here, the newest last. */
 const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
@@ -80,15 +89,18 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
   const signedIn = env.FAKE_AGY_SIGNED_IN !== '0';
   const pageSize = Math.max(1, Number(env.FAKE_AGY_PAGE) || 50);
   const defaultKind = KINDS.has(env.FAKE_AGY_TURN) ? env.FAKE_AGY_TURN : 'text';
+  let commands = COMMANDS;
+  if (env.FAKE_AGY_COMMANDS) { try { const c = JSON.parse(env.FAKE_AGY_COMMANDS); if (Array.isArray(c)) commands = c; } catch (_) { /* COMMANDS */ } }
   const received = [];
   const sessions = store instanceof Map ? store : new Map();
   if (stateFile) {
     try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(stateFile, 'utf8')))) sessions.set(k, v); } catch (_) { /* none yet */ }
   }
   let made = sessions.size;
+  const first = Math.max(1, Math.floor(Number(env.FAKE_AGY_FIRST)) || 1);
   const newSession = (cwd, dirs, title = '') => {
     made += 1;
-    const s = { id: idOf(made), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'agent', turns: [] };
+    const s = { id: idOf(made + first - 1), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'agent', turns: [] };
     sessions.set(s.id, s);
     return s;
   };
@@ -153,6 +165,20 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       update(s, { sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: yes ? 'completed' : 'failed',
         content: [{ type: 'content', content: { type: 'text', text: yes ? 'hi' : 'The user rejected the command' } }] }, t);
       if (!run.cancelled) say(yes ? 'allowed' : 'denied');
+      if (!yes && !run.cancelled) await Promise.race([until(run, () => run.joined.length > 0 || run.cancelled), new Promise((r) => setTimeout(r, 1000))]);
+    } else if (kind === 'edit' || kind === 'write') {
+      const file = `${s.cwd}/${kind === 'edit' ? 'a.js' : 'new.txt'}`;
+      const diff = kind === 'edit' ? { type: 'diff', path: file, oldText: 'const a = 1;\n', newText: 'const a = 2;\n' } : { type: 'diff', path: file, oldText: null, newText: 'new words\n' };
+      const toolCall = { toolCallId: `call_${s.turns.length}_${kind}`, title: `${kind === 'edit' ? 'Edit' : 'Write'} ${file}`, kind: 'edit', status: 'pending',
+        locations: [{ path: file }], rawInput: { path: file }, content: [diff] };
+      update(s, { sessionUpdate: 'tool_call', ...toolCall }, t);
+      const r = await ask('session/request_permission', { sessionId: s.id, toolCall,
+        options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'always', kind: 'allow_always', name: 'Always allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }] });
+      const yes = !!(r && r.outcome && r.outcome.outcome === 'selected' && (r.outcome.optionId === 'once' || r.outcome.optionId === 'always'));
+      update(s, { sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: yes ? 'completed' : 'failed' }, t);
+      const said = kind === 'edit' ? ['edited', 'not edited'] : ['written', 'not written'];
+      if (!run.cancelled) say(yes ? said[0] : said[1]);
+      if (!yes && !run.cancelled) await Promise.race([until(run, () => run.joined.length > 0 || run.cancelled), new Promise((r) => setTimeout(r, 1000))]);
     } else if (kind === 'form') {
       const r = await ask('elicitation/create', { sessionId: s.id, mode: 'form', message: 'Which colour?',
         requestedSchema: { type: 'object', properties: { colour: { type: 'string', title: 'Colour', enum: ['red', 'blue'] } }, required: ['colour'] } });
@@ -186,7 +212,8 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     });
   }
   const loaded = (s) => {
-    send({ method: 'session/update', params: { sessionId: s.id, update: { sessionUpdate: 'available_commands_update', availableCommands: COMMANDS } } });
+    if (!commands.length) return;
+    send({ method: 'session/update', params: { sessionId: s.id, update: { sessionUpdate: 'available_commands_update', availableCommands: commands } } });
   };
 
   function onMessage(msg) {
@@ -288,6 +315,7 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   if (args[0] === '--version') { process.stdout.write(`${VERSION}\n`); process.exit(0); }
   if (args[0] !== 'acp') { process.stderr.write(`fake agy: ${args.join(' ')} is not here\n`); process.exit(1); }
+  if (process.env.FAKE_AGY_PID) { try { fs.writeFileSync(process.env.FAKE_AGY_PID, String(process.pid)); } catch (_) { /* not written */ } }
   serve({ input: process.stdin, output: process.stdout, env: process.env, onEnd: () => process.exit(0) });
 }
 
