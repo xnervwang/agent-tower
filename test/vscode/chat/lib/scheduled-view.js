@@ -43,10 +43,13 @@ async function run(t) {
     const offRows = await k.palette('Scheduled Task');
     check(!!offRows && k.listed(offRows).length === 0, `${NAME}: and the command palette lists none of its three commands`, offRows);
     check(store.enabled() === null, `${NAME}: and no schedules/enabled.json is written for a setting that was never on`, store.enabled());
-    await k.exec('agentTower.showScheduledTasks');
+    /* With the setting off the command answers with its notification's promise (window.js offNotice), which VS Code
+       settles only once the notification closes: it is started here and waited for after Clear All closes it. */
+    const offShow = k.exec('agentTower.showScheduledTasks').then(() => true, () => false);
     const told = await k.notice(OFF_WORDS, 10000);
     check(!!told, `${NAME}: Show Scheduled Tasks run while the setting is off says the tasks are off`, await k.notices());
     await k.exec('notifications.clearAll');
+    check(await offShow, `${NAME}: and the command is done once its notification is closed`);
 
     // V2. On.
     await k.setting('agentTower.chat.scheduledTasks', true);
