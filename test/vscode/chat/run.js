@@ -4556,6 +4556,37 @@ async function main() {
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
+    if (!real && step('scheduled-map')) {
+      /* lib/scheduled-map.js gets a window of its own, as host-wake does, with its conversations in the conversation host,
+         which keeps the scheduled tasks, its own home and chat home, agentTower.chat.scheduledTasks on, and OpenCode on
+         the fake backend with no demo turns. */
+      const q = { exts: path.join(root, 'exts-schedmap'), user: path.join(root, 'user-schedmap'), folder: p.folder, control: path.join(root, 'ctl-schedmap') };
+      const homeS = path.join(root, 'home-schedmap');
+      const homes = cleanEnv(homeS, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-schedmap'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the scheduled-map window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true, 'agentTower.chat.scheduledTasks': true });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-schedmap-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/scheduled-map').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow, home: homeS });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-schedmap'), { recursive: true }); } catch (e) { console.log(`  note  the scheduled-map window's logs were not copied: ${e.message}`); }
+      }
+    }
     if (!real && step('temp-close')) {
       /* lib/temp-close.js gets a window of its own, with its conversations in the conversation host and its own home,
          chat home and Codex home; Claude Code runs on the stand-in claude program, Codex on the stand-in app-server and
