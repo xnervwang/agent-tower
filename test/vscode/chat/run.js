@@ -4513,6 +4513,12 @@ async function main() {
         await require('./lib/temp-mark').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
       } finally {
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempmark'), { recursive: true }); } catch (e) { console.log(`  note  the temp-mark window's logs were not copied: ${e.message}`); }
+        /* The conversation hosts' own logs and state (each instance's host.log, the lock's instance.json), which say
+           which host ran when the window opened again and why a host it started did or did not take over. */
+        try {
+          fs.cpSync(path.join(homeT, '.agent-tower', 'run'), path.join(OUT, 'host-run-tempmark'), { recursive: true,
+            filter: (src) => { try { return fs.statSync(src).isDirectory() || /\.(log|json)$/.test(src); } catch (_) { return false; } } });
+        } catch (e) { console.log(`  note  the temp-mark window's conversation host logs were not copied: ${e.message}`); }
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }

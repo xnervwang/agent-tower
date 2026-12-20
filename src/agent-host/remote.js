@@ -209,6 +209,8 @@ function connectHost(options = {}) {
   const userActs = () => { if (relay) return; stoppedByUser = false; stoppedMark.clear(d); };
   /* How many hosts this window started. */
   let starts = 0;
+  /* How many times this window connected to a host. */
+  let connected = 0;
   let disposed = false;
   const build = options.build !== undefined ? String(options.build || '') : windowBuild();
   const loadedAt = Number(options.loadedAt) || LOADED_AT;
@@ -230,6 +232,9 @@ function connectHost(options = {}) {
   const sendingPages = new Map();
   /* Set once the connected host said it is stopping. */
   let leaving = false;
+  /* Set when a listing of the conversations failed, as one does while the host this window started is not up yet;
+     cleared once a host answers and the window has said that the conversations changed. */
+  let listMissed = false;
 
   const start = options.start || (() => {
     const { launch } = require('./launch');
@@ -275,6 +280,13 @@ function connectHost(options = {}) {
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
       await direct('configure', configuration());
       considerHandover(hello, direct);
+      /* A listing that failed before this connection stands as an empty one until the session list reads its sources
+         again; a later connection says the conversations changed in any case (onReconnect), the first one does here. */
+      if (listMissed) {
+        listMissed = false;
+        if (connected === 0) setTimeout(() => fireSessions({}), 0);
+      }
+      connected += 1;
     },
   });
 
@@ -972,6 +984,7 @@ function connectHost(options = {}) {
       if (lastAnswers.size > ANSWERS_KEPT) lastAnswers.delete(lastAnswers.keys().next().value);
       return r;
     }, (e) => {
+      if (method === 'listSessions') listMissed = true;
       /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
          the session list had as running stopped, as they are, and none live, as no program of the host runs. A window
          opened or reloaded since lists what the windows that saw the stop last listed (keepLists()). */

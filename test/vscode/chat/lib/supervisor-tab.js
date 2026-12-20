@@ -57,8 +57,12 @@ const CODEX_INPUT = 'body[data-agent="Codex"] #input';
 /* t: { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, openWindow, root, chatHome } = t;
-  /* How many times this run's Agent Tower log says it brought the window on `folder` to the front. */
+  /* How many times this run's Agent Tower log says it brought the window on `folder` to the front. The log names the
+     folder as VS Code gives it, with the drive letter in lower case on Windows ("c:\..."), while `folder` has Node's
+     upper-case one ("C:\..."), so there the comparison ignores case. */
   const frontCount = (folder) => {
+    const win = process.platform === 'win32';
+    const want = win ? String(folder).toLowerCase() : String(folder);
     let n = 0;
     const walk = (d, depth) => {
       let names = [];
@@ -69,7 +73,7 @@ async function run(t) {
         else if (/Agent Tower\.log$/.test(e.name)) {
           let text = '';
           try { text = fs.readFileSync(p, 'utf8'); } catch (_) { continue; }
-          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && l.includes(folder)) n++;
+          for (const l of text.split('\n')) if (l.includes('open: bringing this window to the front: ') && (win ? l.toLowerCase() : l).includes(want)) n++;
         }
       }
     };
