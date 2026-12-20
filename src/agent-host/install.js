@@ -47,6 +47,9 @@ const COPIED = Object.freeze([
   'chat/src/paths.js',
   'chat/src/brand.js',
   'chat/src/notices.js',
+  /* The first line of a message a wake-up or a scheduled task sends, which the host's readers of messages leave out of
+     the user's. */
+  'chat/src/timer-line.js',
   'chat/src/host/source-id.js',
   /* A record's history without the events that come while it is read (host.js makeRecord). */
   'chat/src/host/history-from.js',
