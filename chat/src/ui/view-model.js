@@ -132,9 +132,10 @@
  * { kind: 'subagent', title, toolId? } naming the call that started it where that is known (the engine's `agentId`), and what a `claude --bg` session handed back in a notice of Agent Tower's (jobResults), its
  * sender { kind: 'job', title, job }; neither names a conversation. head().byMessage is true while the latest turn has
  * such a message or a supervisor's notice or hand-off (src/notices.js) and nothing the user typed; the page then plays no
- * chime when the turn ends, except a Codex conversation's turn that only a notice began (head().byNotice). A turn the agent started by itself after background work carries on what it was asked to
- * do, so it ends with a chime for every agent; one a scheduled prompt, another conversation's message or a subagent's
- * report started (turnStart's `origin`, QUIET_ORIGINS) does not. head().quietEnd is true
+ * chime when the turn ends, except a Codex conversation's turn that only a notice began (head().byNotice). A subagent's
+ * report is not such a message. A turn the agent started by itself after background work or a subagent's report carries
+ * on what it was asked to do, so it ends with a chime for every agent; one a scheduled prompt, another conversation's
+ * message or what a subagent sent while it ran started (turnStart's `origin`, QUIET_ORIGINS) does not. head().quietEnd is true
  * once the latest turn answered with quiet replies only (QUIET), which the page hides and does not chime for. A message
  * that comes before its turnStart, as Codex sends it, belongs to the turn that starts next, and a turn it starts gets no
  * line saying the agent started it.
@@ -228,11 +229,11 @@ const ORIGIN_NOTES = Object.freeze({
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
   event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
-/* The origins of a turn the agent began that end without a chime: a scheduled prompt, another conversation's message, a
-   subagent's report or what it sent while it ran, an event from outside the conversation (a channel's message, a timer
-   or a check-in Claude Code tells the model of) and a notice Agent Tower sent ('notice', NOTICE_HEAD), whose turn has
-   no line of its own: the notice's folded row says what began it. One a background task's end began chimes. */
-const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'subagent-message', 'event', 'notice']);
+/* The origins of a turn the agent began that end without a chime: a scheduled prompt, another conversation's message,
+   what a subagent sent while it ran, an event from outside the conversation (a channel's message, a timer or a check-in
+   Claude Code tells the model of) and a notice Agent Tower sent ('notice', NOTICE_HEAD), whose turn has no line of its
+   own: the notice's folded row says what began it. One a background task's end or a subagent's report began chimes. */
+const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-message', 'event', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
 /* What fired a scheduled prompt, by its `wakeup`, in the Claude Code panel's words: the wake-up a ScheduleWakeup call
@@ -2381,10 +2382,12 @@ function agentTowerNotice(s, text, at) {
 
 /* Appends a message of `sender`'s, not the user's, to the turn in progress or, before any, to what the next turn takes,
    which is then not the user's unless the user also wrote in it. */
-function addSpeech(s, sender, text, at, more = {}) {
+/* `keeps` leaves whose turn it is as it was: a subagent's report, which carries on the user's work. */
+function addSpeech(s, sender, text, at, more = {}, keeps = false) {
   const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sender, ...more });
-  if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
-  return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: s.loose && s.loose.by === 'user' ? 'user' : 'message' } };
+  if (s.turn) return keeps ? r.s : { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
+  const by = s.loose ? s.loose.by : '';
+  return { ...r.s, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: keeps ? by : by === 'user' ? 'user' : 'message' } };
 }
 
 /* A notice Agent Tower sent the agent (NOTICE_HEAD) began the turn (origin 'notice'): the turn's own line, which says
@@ -2648,7 +2651,7 @@ function originMessage(s, ev, at) {
   /* A subagent's report, or what it sent this conversation while it ran, is a message of the subagent's; `agentId`,
      where the engine gives it, is the call that started the subagent, the subagent's childId on the agent map. */
   const agent = typeof ev.agentId === 'string' && ev.agentId ? ev.agentId : ev.fromTool;
-  if (ev.origin === 'subagent-report') return addSpeech(s, subagentSender(from, agent), clip(text.trim()), at, { origin: ev.origin });
+  if (ev.origin === 'subagent-report') return addSpeech(s, subagentSender(from, agent), clip(text.trim()), at, { origin: ev.origin }, true);
   if (ev.origin === 'subagent-message') return addSpeech(s, subagentSender(from, agent), clip(agentMessageOf(text).trim()), at, { origin: ev.origin });
   const messageId = typeof ev.messageId === 'string' && ev.messageId ? { messageId: ev.messageId } : {};
   if (ev.origin === 'scheduled') {
