@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readMenu, sectionOf } = require('./t1-menu');
+const { samePath } = require('./file-path-match');
 
 const QUICK = '.quick-input-widget';
 /* The quick pick on show: its title and its rows' words. */
@@ -117,8 +118,10 @@ async function run(t) {
     await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", every folder, none yet.' });
     await page.keyboard.press('Enter');
     const tabNow = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => '');
-    const tab = (await until(async () => ((await tabNow()) === claude ? claude : null), 10000, 100)) || await tabNow();
-    check(tab === claude && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
+    /* The tab's path is VS Code's, whose drive letter on Windows is in lower case ("c:\..."), while the folder's is
+       Node's ("C:\..."): the two are the same file when samePath says so. */
+    const tab = (await until(async () => { const t = await tabNow(); return samePath(t, claude) ? t : null; }, 10000, 100)) || await tabNow();
+    check(samePath(tab, claude) && !fs.existsSync(agents), 'Enter opens that CLAUDE.md, and no AGENTS.md is made', { tab, agents: fs.existsSync(agents) });
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
