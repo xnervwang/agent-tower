@@ -745,8 +745,9 @@ async function boxOf(frame, side) {
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } gives each page its own
  *   { allowing: true }     from here on, each wait clicks a button whose words begin with Allow once as soon as it
- *                          shows: for a case that runs a command, which Codex asks about first (on Windows, until
- *                          its sandbox is set up), on both pages
+ *                          shows, before it reads the page: for a case that runs a command, which Codex asks about
+ *                          first (on Windows, until its sandbox is set up; on Linux, where the case runs it outside
+ *                          the sandbox), on both pages
  *   { click: text }        clicks the button, menu item, radio or option (or the element with the role of one) whose
  *                          words, or else aria-label, begin with `text`, the last such on the page; { label } the
  *                          element of that aria-label, the pointer moved onto it first (an icon shown on its row's
@@ -790,15 +791,16 @@ async function live(t, frame, side, steps, dir, got) {
     /* No click into the box first: it would undo what the key before did (the first Esc that arms the stop). */
     if (s.press) await t.page.keyboard.press(s.press);
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
+    /* An approval that shows is answered before the page's words are read, and the words are read once it is gone:
+       Codex's own page shows "Running command" over the approval of the command it asks about, and is then pictured
+       with the command running, as Agent Tower's is. */
     if (waitFor && !(await until(async () => {
-      if ((await textOf(frame)).includes(waitFor)) return true;
-      if (allowing) {
-        await frame.evaluate(() => {
-          const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
-          if (b) b.click();
-        });
-      }
-      return false;
+      const answered = allowing && await frame.evaluate(() => {
+        const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
+        if (b) b.click();
+        return !!b;
+      }).catch(() => false);
+      return !answered && (await textOf(frame)).includes(waitFor);
     }, 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
     const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
     if (every) {
