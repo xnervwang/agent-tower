@@ -135,11 +135,11 @@ function sessionListRules() {
 }
 function sessionListPage(theme) {
   const fill = el('div', { classes: ['sl-fill', 'sl-high'] });
-  const dot = el('span', { classes: ['sl-unread-dot'] });
+  const envelope = el('svg', { classes: ['sl-icon'] });
   const loading = el('div', { classes: ['sl-usage-loading'] });
-  const body = el('body', { classes: THEMES[theme] }, [el('div', { id: 'root', classes: ['sl-root'] }, [fill, dot, loading])]);
+  const body = el('body', { classes: THEMES[theme] }, [el('div', { id: 'root', classes: ['sl-root'] }, [fill, el('span', { classes: ['sl-unread'] }, [envelope]), loading])]);
   el('html', {}, [body]);
-  return [['usage bar at its high share', fill, PAINT], ['unread dot', dot, PAINT], ['usage loading', loading, ['--sl-usage-ring-ink']],
+  return [['usage bar at its high share', fill, PAINT], ['unread envelope', envelope, PAINT], ['usage loading', loading, ['--sl-usage-ring-ink']],
     ['usage loading ::before', pseudo(loading, 'before'), PAINT]];
 }
 
@@ -151,10 +151,11 @@ function homeRules() {
   return [...rulesOf(style, 'home page'), ...linked(html).flatMap(sheetRules)];
 }
 function homePage(look, theme) {
-  const dot = el('span', { classes: ['sl-unread-dot'] });
-  const body = el('body', { classes: THEMES[theme], attrs: { 'data-look': look } }, [el('div', { id: 'recent' }, [dot])]);
+  const envelope = el('svg', { classes: ['sl-icon'] });
+  const list = el('div', { classes: ['hl-root'] }, [el('span', { classes: ['sl-unread'] }, [envelope])]);
+  const body = el('body', { classes: THEMES[theme], attrs: { 'data-look': look } }, [el('div', { id: 'recent' }, [list])]);
   el('html', {}, [body]);
-  return [['body', body, BODY_VARS], ['history unread dot', dot, PAINT]];
+  return [['body', body, BODY_VARS], ['history unread envelope', envelope, PAINT]];
 }
 
 function previewRules() {
