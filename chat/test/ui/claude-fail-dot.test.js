@@ -41,7 +41,7 @@ test("on a Claude Code page that red is the panel's error mark, set on every row
   const setters = [...CHAT, ...LOOK, ...ROW].filter((r) => '--fail-dot' in r.decl).map((r) => r.selector);
   assert.deepEqual(setters, [CC, HCL], 'neither a Codex nor an OpenCode page');
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
-    assert.equal((read(f).match(/--fail-dot\s*:/g) || []).length, f === 'chat.css' ? 2 : 0, f);
+    assert.equal((read(f).match(/--fail-dot\s*:/g) || []).length, f === 'claude-chat.css' ? 2 : 0, f);
   }
   /* In a light high contrast theme the panel's error mark is its error text's colour. */
   assert.deepEqual(of(CHAT, HCL), { '--fail-dot': 'var(--cc-error-text)' });

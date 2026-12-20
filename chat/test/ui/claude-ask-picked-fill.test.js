@@ -21,7 +21,7 @@ const chatText = require('./page-text');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
-const SHEETS = ['chat.css', 'claude-look.css'].map((f) => [f, fs.readFileSync(path.join(ROOT, 'media', f), 'utf8')]);
+const SHEETS = [['chat.css', chatText.style()], ['claude-look.css', fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8')]];
 
 /* The rules of `css` outside @ blocks, one { selector, decl, at } for each selector of each rule, `at` its place. */
 function rulesOf(css) {
