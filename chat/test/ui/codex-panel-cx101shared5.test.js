@@ -112,7 +112,7 @@ test('chat.js fills a command\'s lines, caps its box and draws a failed command\
   assert.match(js, /\n\s*if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   /* ClaudeFailedOut (FO) draws it on the other pages, and is null on a Codex page. */
   assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !ended && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
-  assert.doesNotMatch(js, /AGENT !== 'Codex' && window\.(CommandLines|ClaudeCommandCap|ClaudeShellFailure)\b/);
+  assert.doesNotMatch(js, /LOOK === 'panel' && window\.(CommandLines|ClaudeCommandCap|ClaudeShellFailure)\b/);
 });
 
 test('the rest of claude-call-marks.css reaches a Codex page, with the exit code\'s pill only in its shell call\'s row', () => {

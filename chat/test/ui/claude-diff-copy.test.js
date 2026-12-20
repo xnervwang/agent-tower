@@ -89,6 +89,6 @@ test("a copy of a Write's whole box: its lines hidden for that copy, the text in
 
 test('the page follows it and keeps the text of each row, loading it before chat.js', () => {
   assert.ok(at('claude-diff-copy.js') > at('claude-diff-fold.js') && at('claude-diff-copy.js') < at('chat.js'));
-  assert.match(PAGE, /const DCP = AGENT !== 'Codex' && window\.ClaudeDiffCopy \? window\.ClaudeDiffCopy\.follow\(window\) : null;/);
+  assert.match(PAGE, /const DCP = LOOK === 'panel' && window\.ClaudeDiffCopy \? window\.ClaudeDiffCopy\.follow\(window\) : null;/);
   assert.match(PAGE, /if \(DN\) DN\.nameRow\(entry\.diffBox, change, item, [^\n]*\n\s*if \(DCP\) DCP\.keep\(entry\.diffBox, window\.ClaudeDiffCopy\.copyOf\(item, change, WF\)\);/);
 });

@@ -43,7 +43,7 @@
   }
 
   function watch(doc = document, measure = canvasMeasure()) {
-    if (!doc || !doc.body || doc.body.dataset.agent === 'Codex') return null;
+    if (!doc || !doc.body || doc.body.dataset.look === 'codex') return null;
     const sels = [...doc.querySelectorAll(SELECTS)];
     /* Sets the room of `sel` from the choices it can show, each counted no wider than the select's max-width. */
     const fit = (sel) => {

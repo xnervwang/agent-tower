@@ -103,7 +103,7 @@ test('words selected in a reply as the right button went down are in the context
   const reply = { nodeType: 1, closest: (s) => (s === '.msg.reply' ? {} : null) };
   let words = '';
   const window = { getSelection: () => ({ rangeCount: words ? 1 : 0, getRangeAt: () => ({ commonAncestorContainer: reply }), toString: () => words }) };
-  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', PAGE.slice(from, to))(document, window, P, Element, 's', () => false);
+  new Function('document', 'window', 'P', 'Element', 'menuSession', 'asksAside', 'LOOK', PAGE.slice(from, to))(document, window, P, Element, 's', () => false, 'panel');
   const context = () => JSON.parse(document.body.dataset.vscodeContext);
   words = 'describes the project';
   fire('pointerdown', { button: 2 });

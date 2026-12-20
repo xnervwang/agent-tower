@@ -137,7 +137,7 @@ test("on a Codex page a reply that ends its turn keeps, at rest, the room the li
   }
   /* The page marks the log's end on every agent's page, Codex's included, from the same rows. */
   const at = PAGE.indexOf("const figuresOff = String(document.body.dataset.off || '').split(' ').includes('turnFigures');");
-  const gate = PAGE.lastIndexOf("if (AGENT !== 'Codex') {", at);
+  const gate = PAGE.lastIndexOf("if (LOOK === 'panel') {", at);
   const closed = PAGE.lastIndexOf('    }\n    {\n', at);
   assert.ok(at > 0 && closed > gate, 'the log-end marks are set on Codex\'s page too');
 });

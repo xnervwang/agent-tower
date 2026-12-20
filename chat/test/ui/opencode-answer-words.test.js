@@ -59,15 +59,15 @@ test('the box under Deny is the fourth answer on an OpenCode card: "Tell OpenCod
   assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   /* The box gets the number after the three answers on every page except Codex's old look (NEW_LOOK), an OpenCode
      page included. */
-  assert.match(PAGE, /if \(NEW_LOOK \|\| AGENT === 'Codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
+  assert.match(PAGE, /if \(NEW_LOOK \|\| LOOK === 'codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /const NEW_LOOK = !CH;/);
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && /);
+  assert.match(PAGE, /const CH = LOOK === 'codex' && /);
 });
 
 test('Deny shows Esc on its right on an OpenCode page, as No does on a Claude Code page', () => {
   const fn = /function paintDeny\(entry\) \{[\s\S]*?\n {2}\}/.exec(PAGE);
   assert.ok(fn);
-  assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);
+  assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/);
 });
 
 /* ---------- what each answer gives OpenCode ---------- */

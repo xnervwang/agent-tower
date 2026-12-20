@@ -267,7 +267,7 @@ test('a Read that failed shows only why: the sentence with the words folded unde
 });
 
 test('the page paints a call row with it after claude-row-waits.js and before the failure line, on a Claude Code or OpenCode page', () => {
-  assert.match(PAGE, /const RR = AGENT !== 'Codex' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code or OpenCode page, not on Codex\'s');
+  assert.match(PAGE, /const RR = LOOK === 'panel' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code or OpenCode page, not on Codex\'s');
   const paintAt = PAGE.indexOf('if (RR) RR.paint(entry, item, AGENT);');
   assert.ok(paintAt > 0, "a call's row is painted");
   const hrAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');

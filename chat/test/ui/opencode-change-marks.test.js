@@ -34,14 +34,14 @@ function slice(from, to) {
 function marksOn(agent) {
   const line = PAGE.split('\n').find((l) => l.startsWith('  const MARKS = '));
   assert.ok(line, 'the page has MARKS');
-  return new Function('AGENT', 'window', `${line}\nreturn MARKS;`)(agent, { ClaudeRequestCard: RC });
+  return new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line}\nreturn MARKS;`)(agent, { ClaudeRequestCard: RC });
 }
 
 const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
 /* chat.js's diffCell, fileHead, splitRows, drawChange and changeLabel, on a page of `agent`. */
 function pageOf(agent) {
   const code = slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list');
-  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', `${code}\nreturn { drawChange, changeLabel };`)(document, el, (t) => t, agent, marksOn(agent));
+  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { drawChange, changeLabel };`)(document, el, (t) => t, agent, marksOn(agent));
 }
 const OPENCODE = pageOf('OpenCode');
 const CODEX = pageOf('Codex');

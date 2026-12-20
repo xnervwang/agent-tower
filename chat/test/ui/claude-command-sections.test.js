@@ -175,23 +175,23 @@ test('the version row\'s words are "v" and the version, for a version the progra
 });
 
 test('the version row is drawn for the command menu of a Claude Code or OpenCode page with nothing after the slash, once the version is known', () => {
-  const row = VR.rowFor({ kind: 'slash', query: '', agent: 'Claude Code', version: '2.1.347' }, el);
+  const row = VR.rowFor({ kind: 'slash', query: '', look: 'panel', version: '2.1.347' }, el);
   assert.equal(row.className, 'menu-version');
   assert.deepEqual(row.children.map((c) => [c.className, c.textContent]), [['menu-version-text', 'v2.1.347']]);
   assert.equal(row.textContent, 'v2.1.347', 'no Report a problem beside it, as in the panel\'s new look');
-  assert.ok(VR.rowFor({ kind: 'slash', query: '', agent: 'OpenCode', version: '1.14.25' }, el), 'an OpenCode page too, with its program\'s version');
-  for (const [why, args] of [['words after the slash', { query: 'm' }], ['a Codex page', { agent: 'Codex' }], ['the @ list', { kind: 'at' }],
+  assert.ok(VR.rowFor({ kind: 'slash', query: '', look: 'panel', version: '1.14.25' }, el), 'an OpenCode page too, with its program\'s version');
+  for (const [why, args] of [['words after the slash', { query: 'm' }], ['a Codex page', { look: 'codex' }], ['the @ list', { kind: 'at' }],
     ['no version yet', { version: '' }], ['no element maker', { el: null }]]) {
-    const o = { kind: 'slash', query: '', agent: 'Claude Code', version: '2.1.347', ...args };
+    const o = { kind: 'slash', query: '', look: 'panel', version: '2.1.347', ...args };
     assert.equal(VR.rowFor(o, 'el' in args ? args.el : el), null, why);
   }
 });
 
 test('the page keeps the version the commands message gives and puts the row after the menu\'s other rows', () => {
-  assert.match(PAGE, /let programVersion = '';\n\s*const VR = AGENT !== 'Codex' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
+  assert.match(PAGE, /let programVersion = '';\n\s*const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
   assert.match(PAGE, /hostCommands = Array\.isArray\(m\.page\)[^\n]*\n\s*programVersion = typeof m\.version === 'string' \? m\.version : '';/);
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
-  const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, agent: AGENT, version: programVersion }, el) : null;");
+  const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, look: LOOK, version: programVersion }, el) : null;");
   assert.ok(foot > 0, 'renderMenu draws the foot');
   assert.ok(foot > render.indexOf("rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'))"), 'after the rows and the words for no rows');
   assert.ok(foot < render.indexOf('menuEl.replaceChildren(...rows);'), 'before the rows go in the menu');

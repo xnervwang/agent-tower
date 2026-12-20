@@ -60,9 +60,9 @@ test('the list is asked for once, an Up pressed while it is on its way is acted 
 });
 
 test('only a Claude Code or OpenCode page goes on to them; Up past the oldest message asks for them, and the Codex page is as it was', () => {
-  assert.match(PAGE, /const PR = \(AGENT === 'Claude Code' \|\| AGENT === 'OpenCode'\) && window\.PromptRecall \? window\.PromptRecall\.create\(\{ post: \(m\) => api\.postMessage\(m\) \}\) : null;/);
+  assert.match(PAGE, /const PR = LOOK === 'panel' && window\.PromptRecall \? window\.PromptRecall\.create\(\{ post: \(m\) => api\.postMessage\(m\) \}\) : null;/);
   assert.match(PAGE, /function sentTexts\(\) \{\n\s*if \(PR\) return window\.PromptRecall\.history\(ownTexts\(\), PR\.list\(\) \|\| \[\], slashKnown\);/);
-  assert.match(PAGE, /const before = none && AGENT === 'Codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
+  assert.match(PAGE, /const before = none && LOOK === 'codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
   assert.match(PAGE, /if \(recallStep\(e\.key === 'ArrowUp' \? -1 : 1\)\) \{\n\s*e\.preventDefault\(\);\n\s*return;\n\s*\}/);
   assert.match(PAGE, /if \(e\.key === 'ArrowUp' && PR && !PR\.list\(\) && recallGoesOn\(\)\) \{/);
   assert.match(PAGE, /if \(recall\.at >= 0\) recall\.at \+= sentTexts\(\)\.length - was\.count;\n\s*recallStep\(-1\);/,

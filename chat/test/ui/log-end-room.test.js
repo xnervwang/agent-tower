@@ -52,7 +52,7 @@ function marker(agent, rows, { status, queued, off = '' } = {}) {
   const document = { body: el('body', '') };
   if (off) document.body.dataset.off = off;
   const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `${body}\nreturn markLines;`)(document, log, null, statusEl, queuedEl, agent, P, new WeakMap(), () => new Set());
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, statusEl, queuedEl, agent, P, new WeakMap(), () => new Set());
   return { mark: fn, log, statusEl, queuedEl };
 }
 const row = (cls, id) => { const r = el('div', cls); r.dataset.id = id; return r; };

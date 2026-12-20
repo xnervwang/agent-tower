@@ -322,8 +322,8 @@ test('the dialogs\' boxes of several lines take Alt+Enter first: Report a proble
 test('the page keeps a taken Ctrl+J or Ctrl+O from VS Code after its own listener takes them, and a Mac\'s Ctrl+F and Ctrl+P but on a Codex page', () => {
   const own = PAGE.indexOf("  document.addEventListener('keydown', (e) => {\n    if (e.defaultPrevented || e.isComposing) return;\n    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {");
   const kept = PAGE.indexOf("  document.addEventListener('keydown', (e) => { if (EK.takenStaysHere(e, MAC_PAGE, chordSecond)) e.stopPropagation(); });");
-  const field = PAGE.indexOf("  if (AGENT !== 'Codex') document.addEventListener('keydown', (e) => { if (EK.macFieldKey(e, MAC_PAGE, document.activeElement)) e.stopPropagation(); });");
-  const thoughts = PAGE.indexOf('const thoughtsAnywhere = AGENT !== \'Codex\';');
+  const field = PAGE.indexOf("  if (LOOK === 'panel') document.addEventListener('keydown', (e) => { if (EK.macFieldKey(e, MAC_PAGE, document.activeElement)) e.stopPropagation(); });");
+  const thoughts = PAGE.indexOf('const thoughtsAnywhere = LOOK === \'panel\';');
   assert.ok(own > 0 && thoughts > own, 'Ctrl+O is taken in the page\'s own listener');
   assert.ok(kept > thoughts, 'which comes first, so that the one keeping it from VS Code sees it taken');
   assert.ok(field > kept);
@@ -339,7 +339,7 @@ function home({ codex = false, mac = false } = {}) {
   const end = html.indexOf("\nconst recent = document.getElementById('recent')", at);
   assert.ok(at > 0 && end > at, 'the home page\'s box keys');
   const d = page();
-  if (codex) d.body.dataset.agent = 'Codex';
+  if (codex) { d.body.dataset.agent = 'Codex'; d.body.dataset.look = 'codex'; }
   const box = typed(new El(d, 'textarea'), 'one two');
   const win = { listeners: [], addEventListener(type, fn) { this.listeners.push({ type, fn }); } };
   new Function('window', 'document', 'box', 'C', 'EK', 'MAC', 'CX', 'go', html.slice(at, end))(win, d, box, C, EK, mac, { menuOpen: () => false }, () => {});

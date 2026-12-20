@@ -158,7 +158,7 @@ function page() {
   const nodes = new Map([['req-a1', entry]]);
   let now = 1000;
   const back = new Function('document', 'window', 'performance', 'setTimeout', 'input', 'nodes', 'AGENT', 'RC', 'NEW_LOOK',
-    `${slice("  const lastFocus = { place: '', el: null };", "  /* The user's message before (`dir` -1) or after (1)")}\nreturn { focusBack, lastFocus };`)(
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${slice("  const lastFocus = { place: '', el: null };", "  /* The user's message before (`dir` -1) or after (1)")}\nreturn { focusBack, lastFocus };`)(
     doc, view, { now: () => now }, (fn) => fn(), input, nodes, 'Claude Code', RC, true);
   /* VS Code's focus going to another part of the window, the page's focused element losing it, then the page given it
      back with nothing focused. */
@@ -261,8 +261,8 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);
   }
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
-  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(LOOK === 'codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
+  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/,
     "with the new look, a Claude Code card's No and an OpenCode card's Deny say Esc");
 });
 

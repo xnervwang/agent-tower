@@ -99,7 +99,7 @@ test('a Claude Code conversation redrawn from its transcript has only the typed 
 });
 
 test('the Claude Code page asks the outline for typed messages only; the rail still counts every message', () => {
-  assert.match(PAGE, /AGENT === 'Codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
+  assert.match(PAGE, /LOOK === 'codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
   assert.match(PAGE, /const users = entries\.filter\(\(e\) => e\.item && e\.item\.kind === 'user' && e\.item\.hidden !== true\)\.length;\n\s*rail\.hidden = !users;/);
 });
 

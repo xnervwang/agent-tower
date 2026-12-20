@@ -163,7 +163,7 @@ test('the page has the rows after the last one come open once the user opens it 
 });
 
 test('on a Claude Code or OpenCode page each thinking row is drawn from the state, Ctrl+O sets it, and earlier turns move it; a Codex page keeps its own rows', () => {
-  assert.match(PAGE, /entry\.el\.append\(summary, entry\.body\);\n\s*if \(AGENT !== 'Codex'\) followThoughts\(entry, item\);\n\s*break;/,
+  assert.match(PAGE, /entry\.el\.append\(summary, entry\.body\);\n\s*if \(LOOK === 'panel'\) followThoughts\(entry, item\);\n\s*break;/,
     'a reasoning row of a page other than Codex\'s is drawn from the state as it is made, replayed or live');
   assert.match(PAGE, /if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}\n\s*return;/,
     'Ctrl+O sets the state on a Claude Code or OpenCode page; a Codex page opens or folds the rows it has');

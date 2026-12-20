@@ -593,9 +593,9 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
   assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
-  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
+  assert.match(PAGE, /const at = LOOK === 'codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
     'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row puts that row clear of the pin');
-  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = LOOK === 'panel' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
     'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'scrolls back by the overlap, adding a screen pixel each time that is not enough');
@@ -768,9 +768,9 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   /* A Codex page's ring, which keeps these; a Claude Code or OpenCode page's is the panel's (claude-composer-ring.test.js). */
   assert.match(CSS, /body\.vscode-high-contrast \.ring \.fill \{\s*stroke: var\(--vscode-foreground\);/, 'the arc is the text colour');
   assert.match(PAGE, /const RING_CAPS = 2\.5;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
+  assert.match(PAGE, /if \(LOOK === 'codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| AGENT !== 'Codex' \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| LOOK === 'panel' \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
     "the supervisor's sentences keep a purple fill with pale purple words");
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
@@ -988,10 +988,10 @@ test('after a jump, the row stays where the jump put it for about a second, unti
 
 test('on Codex\'s page only a reply links the conversations it names, and only once it is written', () => {
   assert.match(PAGE, /if \(convLinksHere\) linkConversations\(target\);/, 'renderMarkdown links only where it is told to');
-  assert.match(PAGE, /let convLinksHere = AGENT !== 'Codex';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
+  assert.match(PAGE, /let convLinksHere = LOOK === 'panel';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
   const draw = PAGE.slice(PAGE.indexOf('  function drawEntry(e) {'), PAGE.indexOf('  function scheduleRender(entry) {'));
-  assert.match(draw, /convLinksHere = AGENT !== 'Codex' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
-  assert.match(draw, /if \(AGENT === 'Codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
+  assert.match(draw, /convLinksHere = LOOK === 'panel' \|\| \(!!e\.item && e\.item\.kind === 'text' && !writing\);/, 'a reasoning, plan or summary row links nothing there, nor a reply being written');
+  assert.match(draw, /if \(LOOK === 'codex' && e\.item && e\.item\.kind === 'text' && writing\) unlinked\.add\(e\); else unlinked\.delete\(e\);/);
   assert.match(draw, /for \(const u of unlinked\) if \(u !== e && !streaming\(u\)\) \{ unlinked\.delete\(u\); scheduleRender\(u\); \}/, 'drawn again once the next entry comes');
   assert.match(PAGE, /function turnEnded\(\) \{[\s\S]{0,200}for \(const e of unlinked\) scheduleRender\(e\);/, 'or once the turn ends');
 });

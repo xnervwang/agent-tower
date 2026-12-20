@@ -111,7 +111,7 @@ test('any other change is drawn as before, and so is every change on a page with
 });
 
 test('the page takes the module on a Claude Code or OpenCode page, not on a Codex one, and loads it before chat.js', () => {
-  assert.match(PAGE, /const WF = AGENT !== 'Codex' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/);
+  assert.match(PAGE, /const WF = LOOK === 'panel' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/);
   assert.ok(at('claude-whole-file.js') >= 0 && at('claude-whole-file.js') < at('chat.js'));
   assert.ok(at('claude-whole-file.css') > at('chat.css') && at('claude-whole-file.css') > at('claude-card-diff.css'),
     'its sheet comes after those whose rules for the lines it replaces');

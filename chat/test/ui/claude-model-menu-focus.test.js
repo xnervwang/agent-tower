@@ -233,7 +233,7 @@ test('wired, Tab moves the keys only while the menu is open, and the focus leavi
 /* ---------- the page's wiring ---------- */
 
 test('on a Claude Code page the model button keeps the keys as a combobox named as the panel\'s; on an OpenCode page the filter box; a Codex page as it was', () => {
-  assert.match(PAGE, /const MF = AGENT !== 'Codex' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/);
+  assert.match(PAGE, /const MF = LOOK === 'panel' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/);
   assert.match(PAGE, /const keyHolder = \(\) => \(modelFilter\.hidden \? modelSel : modelFilter\);/);
   const init = partOf('  if (MF) {\n    modelMenu.removeAttribute(\'role\');', '  /* "Model" over the list;');
   assert.match(init, /modelMenu\.removeAttribute\('aria-label'\);/, 'the menu no dialog of its own');
@@ -254,7 +254,7 @@ test('the keys go on from the models to the Effort row and the switches, which a
   assert.match(PAGE, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); nameLit\(\); \}/, 'a row the pointer lit named too');
   assert.match(partOf('  function closeModels(refocus) {', '    if (refocus) input.focus();'), /if \(MF\) markModel\(\);/, 'shut, the button names none');
   assert.match(partOf('  function renderEffort() {', '    effortBox.title = '), /if \(ES\) label\.setAttribute\('role', 'option'\);/);
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on the pages MF wires, not on a Codex page');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on the pages MF wires, not on a Codex page');
   assert.match(partOf('  function renderSwitches() {', '  function flipSwitch(row) {'), /if \(MF\) \{ row\.setAttribute\('role', 'option'\); row\.tabIndex = -1; \}\n\s*row\.setAttribute\('aria-checked', on \? 'true' : 'false'\);/);
   assert.match(PAGE, /if \(!MF\) \{\n\s*effortBox\.setAttribute\('role', 'group'\);/, 'no group round the slider but on a Codex page');
   assert.match(PAGE, /if \(!MF\) \{\n\s*switchBox\.setAttribute\('role', 'group'\);/);

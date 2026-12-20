@@ -167,7 +167,7 @@ test('paint marks the line and puts the note last, and takes them away with the 
 test('the page paints its working line with it on a Claude Code or OpenCode page, and no longer writes the old line', () => {
   assert.ok(at('retry-note.js') >= 0 && at('retry-note.js') < at('chat.js'), 'loaded before chat.js');
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
-  assert.match(CHAT, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
+  assert.match(CHAT, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);

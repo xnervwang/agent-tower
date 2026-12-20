@@ -231,7 +231,7 @@ test('a Claude Code or OpenCode page folds a command that did not fail with fold
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
-  assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
+  assert.match(body, /const OL = LOOK === 'panel' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
   assert.match(body, /const CF = OL;/, 'the page that draws the lines folds them');
   assert.match(body, /if \(CF\) result = CF\.trimmed\(result\);/);
   assert.match(body, /const foldOf = \(text\) => \{\n\s*if \(!CF\) return P\.headFold\(text\);\n\s*const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);\n\s*return diffKinds \? OD\.fold\(command, text, base\) : base;\n\s*\};/, 'any other page keeps its own fold; on a Claude Code or OpenCode page git status\'s advice and a diff\'s head are folded too (claude-out-hints.js, claude-out-diff.js)');
@@ -264,7 +264,7 @@ function shown(agent, text, state = 'done') {
   const setText = (entry, key, node, value) => { node.text = value; };
   /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not; OF: the Show less of a whole output that no
      fold here draws (claude-out-less.js), left out. */
-  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'OF', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, null, put, setText);
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'OF', 'put', 'setText', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, null, put, setText);
   const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
   run(entry, text);
   return { calls, entry };

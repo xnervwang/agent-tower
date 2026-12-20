@@ -76,7 +76,7 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `${PAGER}\nreturn pageQuestions;`)(
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
     mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent);
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   entry.values = () => ({});
@@ -113,7 +113,7 @@ function card(agent = 'Claude Code') {
 test('the pager and the answer read from the page turn the questions with the focus', () => {
   assert.ok(PAGER.includes('    entry.showQuestion = (n) => { cancelPick(); turnTo(n); };\n'), 'Next question shows its question through turnTo');
   assert.ok(/e\.stopPropagation\(\);\n {6}turnTo\(n\);\n {4}\}\);/.test(PAGER), 'Left and Right show theirs through turnTo');
-  assert.ok(PAGER.includes('if (entry.qPage === from || !doc || AGENT === \'Codex\' || !doc.hasFocus()) return;'), PAGER.slice(0, 200));
+  assert.ok(PAGER.includes('if (entry.qPage === from || !doc || LOOK === \'codex\' || !doc.hasFocus()) return;'), PAGER.slice(0, 200));
   assert.ok(ANSWER.includes('{ entry.showQuestion(entry.nextQuestion()); return; }'), ANSWER.slice(0, 200));
 });
 

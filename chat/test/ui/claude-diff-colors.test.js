@@ -227,7 +227,7 @@ function labelOf(agent, change) {
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
-  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);
+  const changeLabel = new Function('document', 'el', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, agent, agent !== 'Codex' ? RC : null);
   const target = el('span', 'tool-state');
   changeLabel(target, change);
   return { text: target.textContent, parts: target.children.filter((c) => c.tagName !== '#TEXT').map((c) => [c.className, c.textContent]) };

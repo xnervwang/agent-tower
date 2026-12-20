@@ -100,7 +100,7 @@ function el(tag, cls, text) {
 const listed = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 function page({ agent = 'Claude Code', head = null, model = 'Opus 5.5' } = {}) {
   const ctx = {
-    AGENT: agent, KIT, head, el,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', KIT, head, el,
     icon: (name) => el('i', `codicon codicon-${name}`),
     hoverOn: (node, text) => { node.title = text || ''; },
     cardTitle: () => '', fillMeta: () => {},
@@ -194,8 +194,8 @@ test('a Codex conversation keeps a map of its own: its row under its heading, no
   assert.deepEqual(partsOf(c.querySelector('.map-meta')), ['gpt-5.5']);
   assert.equal(c.querySelector('.map-go'), null);
   assert.equal(c.dataset.detail, undefined);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s+body\.append\(mapSection\('map-me', 'This conversation', null, '', \[meItem\(m\)\]\)\);\n\s+if \(subs\.length\) body\.append\(mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)\);\n\s+\} else body\.append\(\.\.\.mapTree\(m, subs\)\);/);
-  assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,700}?body\.append\(meDetail\(m\)\);/, 'only the other two pages show this conversation\'s details');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s+body\.append\(mapSection\('map-me', 'This conversation', null, '', \[meItem\(m\)\]\)\);\n\s+if \(subs\.length\) body\.append\(mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)\);\n\s+\} else body\.append\(\.\.\.mapTree\(m, subs\)\);/);
+  assert.match(PAGE, /if \(LOOK === 'panel' && mapDetail === ME_KEY\) \{[\s\S]{0,700}?body\.append\(meDetail\(m\)\);/, 'only the other two pages show this conversation\'s details');
 });
 
 /* The declarations of the rule in agent-map-detail.css whose selector is `sel` exactly, by property; `indent` for one
@@ -236,7 +236,7 @@ test("the line under the title and the rows' second lines are in the dialog's qu
 test("on an OpenCode page, the background tasks under Work left running line up with this conversation's row", () => {
   /* The page draws them as rows (taskRow) in a section of its own with its heading, which the Claude Code page's line
      (plainHead, map-tasks) does not replace. */
-  assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/);
+  assert.match(PAGE, /if \(e\.kind === 'command' && MX && LOOK === 'panel'\) return taskRow\(e, title, notes\);/);
   assert.match(PAGE, /if \(work\.length\) body\.append\(mapSection\('map-work', 'Work left running', work\.length, WORK_NOTE, work\.map\(workItem\)\)\);/);
   const ITEM = '.map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row)';
   assert.deepEqual(rule(`${NOT_CODEX} ${ITEM}`), { 'align-self': 'stretch', 'align-items': 'stretch', 'max-width': 'none', margin: '0 -8px' });

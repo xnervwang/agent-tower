@@ -25,7 +25,7 @@ const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has 
    is given to paintMark rather than held by the entry, as a failed row's is while its entry is made (fillTurnError). */
 function hover(MP, on, agent = 'Codex', named = false, given = false) {
   const run = new Function('MP', 'marked', 'AGENT', 'named', 'given',
-    `${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host, item = host\.item\) \{[\s\S]*?\n {2}\}\n/)}
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host, item = host\.item\) \{[\s\S]*?\n {2}\}\n/)}
      const attrs = {};
      const btn = { title: '', classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = v; } };
      const host = given ? { markBtn: btn } : { item: { id: 'i3' }, markBtn: btn };
@@ -37,7 +37,7 @@ function hover(MP, on, agent = 'Codex', named = false, given = false) {
 /* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */
 function listed(items, marked, MP, agent) {
   const run = new Function('C', 'entries', 'marked', 'MP', 'AGENT', 'KIT', 'stamp',
-    `${grab(/\n {4}const rows = C\.outlineRows\([\s\S]*?\);\n/)} return rows;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${grab(/\n {4}const rows = C\.outlineRows\([\s\S]*?\);\n/)} return rows;`);
   return run(C, items.map((item) => ({ item })), marked, MP, agent, null, () => '10:00');
 }
 

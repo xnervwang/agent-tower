@@ -36,9 +36,9 @@ test('a Codex conversation lists a completed compaction as a rule to the next of
   assert.deepEqual(C.outlineRows(items, new Set(['t1'])).map((r) => [r.kind, r.label]), [['user', 'first'], ['compaction', 'Compacted'],
     ['compaction', 'Compacting…'], ['bookmark', 'Why it failed'], ['user', 'second'], ['compaction', 'Compacted']], 'other agents as before');
   const JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  assert.match(JS, /AGENT === 'Codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
+  assert.match(JS, /LOOK === 'codex' \? \{ rules: true, clock: \(ms\) => \(KIT \? KIT\.stamp\(ms, false\)/);
   assert.match(JS, /if \(row\.classList\.contains\('outline-rule'\)\) \{\n\s*if \(row\.dataset\.target\) jumpTo\(nodes\.get\(row\.dataset\.target\)\);\n\s*else \{ scrollEnd\(\);/);
-  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', AGENT !== 'Codex' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(AGENT === 'Codex'\) \{/,
+  assert.match(JS, /host\.markBtn = actButton\('reply-mark', 'bookmark', LOOK === 'panel' \? 'Bookmark response' : 'Bookmark the reply'\);\n\s*host\.acts\.append\(host\.markBtn\);\n\s*if \(LOOK === 'codex'\) \{/,
     'a Codex reply has Bookmark too');
   assert.match(CSS, /\.outline-rule \.outline-line \{[^}]*height: 1px;/);
 });
@@ -70,13 +70,13 @@ test('on Codex\'s page the rail\'s buttons and its list rows show their hover te
   const long = C.railRowTip('10:02', 'x'.repeat(300))[1][1];
   assert.equal(long, 'x'.repeat(220), 'the first 220 characters, with no ellipsis after them');
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  const part = PAGE.slice(PAGE.indexOf("if (AGENT === 'Codex') {\n    let tipBox = null"), PAGE.indexOf("outlineList.addEventListener('scroll', hideTip);"));
+  const part = PAGE.slice(PAGE.indexOf("if (LOOK === 'codex') {\n    let tipBox = null"), PAGE.indexOf("outlineList.addEventListener('scroll', hideTip);"));
   assert.ok(part.length > 0, 'the page has that part');
   assert.match(part, /b\.removeAttribute\('title'\);\n\s+b\.setAttribute\('aria-label', C\.CODEX_RAIL_WORDS\[id\]\);/, 'no title of the browser\'s own');
   assert.match(part, /list\.left - b\.width - 4 >= 8 \? \{ left: list\.left - b\.width - 4, top: r\.top \} : \{ left: list\.left \+ 4, top: r\.bottom \+ 2 \}/,
     'a row\'s box left of the list at its height, else over the list under the row');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) row\._tip = C\.railRowTip\(r\.at \? stamp\(r\.at\) : '', said\);\n\s+else row\.title = /, 'a row of the list has no title there');
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) navBtn\.title = /);
+  assert.match(PAGE, /if \(LOOK === 'codex'\) row\._tip = C\.railRowTip\(r\.at \? stamp\(r\.at\) : '', said\);\n\s+else row\.title = /, 'a row of the list has no title there');
+  assert.match(PAGE, /if \(LOOK === 'panel'\) navBtn\.title = /);
   assert.match(CSS, /\.rail-tip \.cx-tip-main \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/);
 });
 

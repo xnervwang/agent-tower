@@ -50,7 +50,7 @@ module.exports = async ({ eq, root }) => {
   const start = page.indexOf('  function fillTurnError(entry, item) {');
   const body = start >= 0 ? page.slice(start, page.indexOf('\n  }\n', start)) : '';
   eq([
-    /ways\.append\(copy\);\s+if \(AGENT !== 'Codex'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again\);/.test(body),
+    /ways\.append\(copy\);\s+if \(LOOK === 'panel'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again\);/.test(body),
     /if \(entry\.markBtn\) paintMark\(entry, item\);/.test(body),
     /function paintMark\(host, item = host\.item\) \{\s+const on = marked\.has\(item\.id\);/.test(page),
   ], [true, true, true],

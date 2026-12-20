@@ -78,7 +78,7 @@
   function follow(win) {
     const doc = win.document;
     const kept = new WeakMap();
-    const ours = () => !(doc.body && doc.body.dataset && doc.body.dataset.agent === 'Codex');
+    const ours = () => !(doc.body && doc.body.dataset && doc.body.dataset.look === 'codex');
     const later = typeof win.requestAnimationFrame === 'function' ? (fn) => win.requestAnimationFrame(fn) : (fn) => win.setTimeout(fn, 0);
     /* Marks `box` as taking the text before the change (`on`) or after it, clearing the selection when that changes;
        marked, it is unmarked once the selection is anchored outside its lines before the change. */

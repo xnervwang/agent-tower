@@ -99,7 +99,7 @@ test('a report drawn again as written starts as written', () => {
 });
 
 test("a subagent's details draw its report so on a Claude Code or OpenCode page, keeping which way across redraws", () => {
-  assert.match(DETAIL, /const RVW = AGENT !== 'Codex' \? window\.ClaudeReportView : null;/, 'not on a Codex page');
+  assert.match(DETAIL, /const RVW = LOOK === 'panel' \? window\.ClaudeReportView : null;/, 'not on a Codex page');
   assert.match(DETAIL, /RVW\.report\(document, String\(e\.summary\), \{ written: unfolded\.has\(writtenKey\), render: \(t, s\) => renderMarkdown\(t, s\),/);
   assert.match(DETAIL, /toggled: \(w\) => \{ if \(w\) unfolded\.add\(writtenKey\); else unfolded\.delete\(writtenKey\); \}/);
   assert.match(DETAIL, /\} else if \(e\.ended && e\.summary\) out\.push\(el\('pre', 'map-full', String\(e\.summary\)\)\);/, 'a Codex page keeps its box');

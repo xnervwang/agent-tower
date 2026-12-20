@@ -144,6 +144,6 @@ test('the window records each Codex conversation\'s messages in the same list an
   assert.equal(fs.existsSync(path.join(__dirname, '..', '..', 'src', 'host', 'codex-prompt-history.js')), false);
   /* The page: Up in a conversation with no message of its own goes through the list, then its own (as before). */
   const page = src('media', 'chat.js');
-  assert.match(page, /const before = none && AGENT === 'Codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
+  assert.match(page, /const before = none && LOOK === 'codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
   assert.match(src('media', 'codex-chrome.js'), /else if \(m\.type === 'cxChromePrompts'\) prompts = \(Array\.isArray\(m\.texts\) \? m\.texts : \[\]\)\.filter\(\(t\) => typeof t === 'string'\)\.slice\(-100\)\.map\(\(t\) => t\.slice\(0, 20000\)\);/);
 });

@@ -97,11 +97,11 @@ test("a file's name marks the letters one by one where they do not stand togethe
   assert.match(PAGE, /const at = C\.matchIn\(n, q, apart\);/);
   assert.match(PAGE, /box\.append\(`\$\{i \? '' : lead\}\$\{n\.slice\(from, at\[i\]\)\}`, el\('b', 'menu-match', n\.slice\(at\[i\], at\[j\] \+ 1\)\)\);/, 'a run each together');
   assert.match(PAGE, /const typed = String\(menu\.token\.query \|\| ''\)\.replace\(\/\^\.\*\[\/\\\\:\]\/, ''\);/, 'the words after a folder typed');
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s*const at = q \? n\.toLowerCase\(\)\.indexOf\(q\) : -1;/, "a Codex page's rows as before");
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s*const at = q \? n\.toLowerCase\(\)\.indexOf\(q\) : -1;/, "a Codex page's rows as before");
 });
 
 test('a Claude Code or OpenCode page asks for that order, which the panel passes on', () => {
-  assert.match(PAGE, /api\.postMessage\(\{ type: 'findFiles', query: at\.query, seq, \.\.\.\(AGENT !== 'Codex' \? \{ order: 'claude' \} : \{\}\) \}\)/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'findFiles', query: at\.query, seq, \.\.\.\(LOOK === 'panel' \? \{ order: 'claude' \} : \{\}\) \}\)/);
   assert.match(PANEL, /const how = msg\.order === 'claude' \? \{ order: 'claude' \} : \{\};\n\s*Promise\.resolve\(\)\.then\(\(\) => this\.findFiles\(query, how\)\)/);
   assert.match(INDEX, /\(query, how\) => files\.search\(query, undefined, how\)/);
 });

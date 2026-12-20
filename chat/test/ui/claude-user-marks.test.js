@@ -95,7 +95,7 @@ function page(agent, reader = false) {
   const document = { createElement: (t) => new FakeElement(t), createTextNode: textNode,
     body: { classList: { contains: (c) => reader && c === 'vscode-using-screen-reader' } } };
   const make = new Function('document', 'AGENT', 'P', 'X', 'UM', 'commands', 'hostCommands',
-    `${fn('el')}${fn('userWords')}${fn('blankLinesApart')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fn('el')}${fn('userWords')}${fn('blankLinesApart')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
   return make(document, agent, P, X, UM, [{ name: 'compact' }], []);
 }
 /* Each node as tag.class(words), its children inside []. */

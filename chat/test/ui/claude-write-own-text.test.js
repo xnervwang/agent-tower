@@ -116,7 +116,7 @@ test('the count a write\'s row shows before its result: its lines, as the panel 
 });
 
 test('the page writes that count at the row\'s right while the call runs, in the quiet ink at 12/13 of the chat\'s text', () => {
-  assert.match(PAGE, /const WF = AGENT !== 'Codex' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/, 'on a Claude Code or OpenCode page');
+  assert.match(PAGE, /const WF = LOOK === 'panel' && window\.ClaudeWholeFile \? window\.ClaudeWholeFile : null;/, 'on a Claude Code or OpenCode page');
   assert.match(PAGE, /const lines = WF && item\.state === 'running' && !declined \? WF\.linesWord\(item\.change\) : '';\n\s*entry\.state\.classList\.toggle\('write-lines', !!lines\);/,
     'only while the call has no result');
   const said = PAGE.indexOf("else if (lines) entry.state.textContent = lines;");

@@ -108,7 +108,7 @@ function emptyPage(welcome) {
   const statusEl = el('status');
   const queuedEl = el('queued');
   log.append(statusEl, queuedEl);
-  const sandbox = { welcomeEl: welcome, log, statusEl, queuedEl, AGENT: 'OpenCode', window: {}, $: () => null, Math, Array, Set };
+  const sandbox = { welcomeEl: welcome, log, statusEl, queuedEl, AGENT: 'OpenCode', LOOK: 'panel', window: {}, $: () => null, Math, Array, Set };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintWelcome = paintWelcome; this.letWelcomeShow = letWelcomeShow;`, sandbox);
   const row = () => { const r = el(); log.children.splice(log.children.indexOf(statusEl), 0, r); r.parent = log; return r; };
   const shown = () => !welcome.hidden && !welcome.classList.contains('log-has-rows');

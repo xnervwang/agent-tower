@@ -269,7 +269,7 @@ test('chat.js draws a Codex page\'s popup as every agent\'s: Model over the list
     "a row of Codex's list picked as on Codex's page");
   assert.match(PAGE_JS, /\n {4}\(MF \? keyHolder\(\) : modelFilter\.hidden \? modelMenu : modelFilter\)\.focus\(\);\n {2}\}/,
     'the menu takes the focus on a Codex page; another page\'s model button or filter box keeps it (model-menu-focus.js)');
-  assert.match(PAGE_JS, /const MF = AGENT !== 'Codex' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/, 'none of that on a Codex page');
+  assert.match(PAGE_JS, /const MF = LOOK === 'panel' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/, 'none of that on a Codex page');
   assert.doesNotMatch(PAGE_JS, /CH\.paintModels|CH\.paintEffort|CH\.modelsOpened|CX\.speedRows/, "no popup of Codex's own on a conversation's page");
   const own = read('media', 'codex-chrome.js');
   assert.doesNotMatch(own, /pickerShell\(menuEl|const shell = /, "codex-chrome.js builds Codex's two views for the home page alone");

@@ -320,7 +320,7 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
   assert.match(SCRIPT, /if \(!shown\(e\) \|\| \(whole && e\.id === 'subBtn'\)\) continue;/, 'and not counted in that line\'s room, so that coming and going it moves nothing');
   assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
-  assert.match(SCRIPT, /const whole = document\.body\.dataset\.agent !== 'Codex';/, 'a Codex page keeps its own footer');
+  assert.match(SCRIPT, /const whole = document\.body\.dataset\.look !== 'codex';/, 'a Codex page keeps its own footer');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
   assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');

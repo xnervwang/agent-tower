@@ -49,7 +49,7 @@ test('Open in editor is offered for a PNG, JPEG, GIF or WebP given as base64, as
 
 test("on a Claude Code or OpenCode page the view is a box like the panel's, with the name as its header and Open in editor and Close preview", () => {
   const build = PAGE.slice(PAGE.indexOf('function buildImageView() {'), PAGE.indexOf('function opensLarger(img) {'));
-  assert.match(build, /if \(AGENT === 'Codex'\) box\.append\(stage, tools, prev, next, foot\);/, "a Codex page's view as it was");
+  assert.match(build, /if \(LOOK === 'codex'\) box\.append\(stage, tools, prev, next, foot\);/, "a Codex page's view as it was");
   assert.match(build, /open = ivButton\('iv-open', 'screen-full', 'Open in editor', \(\) => openShownPicture\(\)\);/);
   assert.match(build, /close = ivButton\('iv-close', 'close', 'Close preview \(Esc\)', \(\) => closeImage\(\)\);/);
   assert.match(build, /head\.append\(title, open, close\);\n\s*card\.append\(head, stage\);/, 'the name, then the two buttons, the image under them');

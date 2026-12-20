@@ -42,7 +42,7 @@ test("the plan's tab lifts the 360px hold on its plan, over the chat page's rule
 
 test("the tab's page grows with its plan and scrolls over it: the plan in .plan-md under a body of class plan-preview", () => {
   const html = page();
-  assert.match(html, /<body class="plan-preview">/);
+  assert.match(html, /<body class="plan-preview" data-look="panel">/);
   assert.match(html, /<div id="holder"><div id="content" class="md plan-md"><\/div><\/div>/);
   assert.ok(html.indexOf('chat.css') < html.indexOf('plan-preview.css'), "the tab's sheet after the chat page's");
   assert.equal(of(TAB, 'html').height, 'auto', 'the root as tall as the page');

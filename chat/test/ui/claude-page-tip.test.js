@@ -70,6 +70,7 @@ function page(agent = 'Claude Code', { classes = [] } = {}) {
   }
   const body = node('body');
   body.dataset.agent = agent;
+  body.dataset.look = agent === 'Codex' ? 'codex' : 'panel';
   class MO {
     constructor(f) { this.f = f; this.on = new Map(); this.queue = []; observers.push(this); }
     observe(t, o) { this.on.set(t, o); }

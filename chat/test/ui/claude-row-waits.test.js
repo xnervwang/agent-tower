@@ -126,7 +126,7 @@ test('held, the head is no button, takes no focus, says nothing of opening and h
 });
 
 test('the page holds a change row while its card is open, draws it again as the card changes, and a click on a held head opens nothing', () => {
-  assert.match(PAGE, /const HR = AGENT !== 'Codex' && window\.ClaudeRowWaits \? window\.ClaudeRowWaits : null;/, "on a Claude Code or OpenCode page, not on Codex's");
+  assert.match(PAGE, /const HR = LOOK === 'panel' && window\.ClaudeRowWaits \? window\.ClaudeRowWaits : null;/, "on a Claude Code or OpenCode page, not on Codex's");
   const fillAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');
   assert.ok(fillAt > 0, "a call's row is painted with the facts of the card it waits on");
   const headAria = PAGE.lastIndexOf("else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');", fillAt);

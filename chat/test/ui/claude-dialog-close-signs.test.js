@@ -316,7 +316,7 @@ test('the dialogs that draw it are on a Claude Code or OpenCode page only, and a
   assert.match(chat, /const CR = AGENT === 'Claude Code' && window\.ClaudeChrome \? window\.ClaudeChrome\.create\(/);
   assert.match(chat, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);
   assert.match(chat, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(/);
-  assert.match(chat, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(/);
+  assert.match(chat, /const usage = LOOK === 'panel' && CU \? CU\.create\(/);
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.js$/.test(n))) {
     assert.doesNotMatch(read(f), /ClaudeSigns|claude-signs/, `${f} draws its own marks`);
   }

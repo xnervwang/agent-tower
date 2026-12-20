@@ -56,7 +56,7 @@ const cardIn = (s, folded) => HR.cardOf(callOf(s), nodesOf(s), folded ? ['p-583'
 
 /* What fill sets the row's Open diff hidden to, run as the page's own line. */
 const HIDDEN = /if \(entry\.diffAct\) entry\.diffAct\.hidden = ([^;\n]+);/.exec(PAGE);
-const hiddenOf = HIDDEN ? new Function('P', 'HR', 'item', 'card', 'AGENT', `return ${HIDDEN[1]};`) : null;
+const hiddenOf = HIDDEN ? new Function('P', 'HR', 'item', 'card', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nreturn ${HIDDEN[1]};`) : null;
 
 test('opensDiff: a Claude Code page\'s row of an edit or a write, freed by its folded card, has Open diff', () => {
   for (const [tool, input] of [['Edit', { file_path: '/w/a.py', ...EDIT }], ['Write', { file_path: '/w/b.py', content: 'X = 1\nY = 2\n' }],
@@ -66,20 +66,20 @@ test('opensDiff: a Claude Code page\'s row of an edit or a write, freed by its f
     });
     const call = callOf(asked);
     assert.ok(call.permissionItem && call.state === 'running' && call.change, `${tool}: the call waits with its change`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'Claude Code'), false, `${tool}: not with the card open, which holds the row`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'Claude Code'), true, `${tool}: with the card folded to its title`);
-    assert.equal(HR.opensDiff(call, null, 'Claude Code'), false, `${tool}: not before the page has drawn the card`);
-    assert.equal(HR.opensDiff(call, { decided: true, folded: true }, 'Claude Code'), false, `${tool}: not once the card is answered`);
-    assert.equal(HR.opensDiff(callOf(made), cardIn(made, true), 'Claude Code'), false, `${tool}: not before the request comes`);
-    assert.equal(HR.opensDiff(callOf(settled), cardIn(settled, true), 'Claude Code'), false, `${tool}: nor once answered, which P.opensDiff then has`);
-    assert.equal(HR.opensDiff(callOf(done), cardIn(done, true), 'Claude Code'), false, `${tool}: nor once run`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'OpenCode'), true, `${tool}: an OpenCode page's row too`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'OpenCode'), false, `${tool}: there not with the card open either`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'Codex'), false, `${tool}: and a Codex page's`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'panel'), false, `${tool}: not with the card open, which holds the row`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'panel'), true, `${tool}: with the card folded to its title`);
+    assert.equal(HR.opensDiff(call, null, 'panel'), false, `${tool}: not before the page has drawn the card`);
+    assert.equal(HR.opensDiff(call, { decided: true, folded: true }, 'panel'), false, `${tool}: not once the card is answered`);
+    assert.equal(HR.opensDiff(callOf(made), cardIn(made, true), 'panel'), false, `${tool}: not before the request comes`);
+    assert.equal(HR.opensDiff(callOf(settled), cardIn(settled, true), 'panel'), false, `${tool}: nor once answered, which P.opensDiff then has`);
+    assert.equal(HR.opensDiff(callOf(done), cardIn(done, true), 'panel'), false, `${tool}: nor once run`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'panel'), true, `${tool}: an OpenCode page's row too`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'panel'), false, `${tool}: there not with the card open either`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'codex'), false, `${tool}: and a Codex page's`);
   }
   const [, bash] = steps('claude', 'Bash', { command: 'ls' });
-  assert.equal(HR.opensDiff(callOf(bash), cardIn(bash, true), 'Claude Code'), false, 'a command has no change to open');
-  assert.equal(HR.opensDiff(null, null, 'Claude Code'), false);
+  assert.equal(HR.opensDiff(callOf(bash), cardIn(bash, true), 'panel'), false, 'a command has no change to open');
+  assert.equal(HR.opensDiff(null, null, 'panel'), false);
 });
 
 test('fill hides Open diff on a waiting row only while its card is open, on a Claude Code or OpenCode page', () => {
@@ -177,10 +177,10 @@ test('an OpenCode edit or write waiting with its card folded has Open diff, whic
     const [, asked] = steps('opencode', tool, input, { diff: whole });
     const call = callOf(asked);
     assert.equal(call.change && call.change.kind, kind, `${tool}: the call has its change`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'OpenCode'), true, `${tool}: Open diff with the card folded`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'OpenCode'), false, `${tool}: none with the card open`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'panel'), true, `${tool}: Open diff with the card folded`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, false), 'panel'), false, `${tool}: none with the card open`);
     assert.equal(hiddenOf(P, HR, call, cardIn(asked, true), 'OpenCode'), false, `${tool}: fill shows it`);
-    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'Codex'), false, `${tool}: a Codex page's row has none`);
+    assert.equal(HR.opensDiff(call, cardIn(asked, true), 'codex'), false, `${tool}: a Codex page's row has none`);
     /* OpenCode's request gives the whole file before and after, which is what opens. */
     assert.deepEqual(toolDiffSides(call, NOW, whole), { before: whole.before, after: whole.after, whole: true }, `${tool}: the request's whole file`);
   }

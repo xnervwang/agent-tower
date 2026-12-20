@@ -88,7 +88,7 @@ test('an action\'s words show whole or not at all', () => {
 });
 
 test('an empty list of files says No files found on a Claude Code or OpenCode page, Codex keeping its words', () => {
-  assert.match(PAGE, /'Unable to search files' : \(AGENT === 'Codex' \? 'No file matches' : 'No files found'\)/);
+  assert.match(PAGE, /'Unable to search files' : \(LOOK === 'codex' \? 'No file matches' : 'No files found'\)/);
 });
 
 test('the lit command\'s words are shown whole, under its name when they do not fit beside it', () => {

@@ -99,7 +99,7 @@ test('the box marks the whole slash command its text starts with, as the panel\'
   assert.equal(C.commandRange('/compa keep', names), null, 'not a command it does not know');
   assert.equal(C.commandRange(' /compact x', names), null, 'only at the start');
   assert.equal(C.commandRange('/plugin:review x', names), null);
-  assert.match(PAGE, /const command = AGENT !== 'Codex' \? C\.commandRange\(text, \[\.\.\.commands, \.\.\.hostCommands\]\.map\(\(c\) => c && c\.name\)\) : null;/, 'a Codex page keeps its box as it is');
+  assert.match(PAGE, /const command = LOOK === 'panel' \? C\.commandRange\(text, \[\.\.\.commands, \.\.\.hostCommands\]\.map\(\(c\) => c && c\.name\)\) : null;/, 'a Codex page keeps its box as it is');
   assert.match(PAGE, /parts\.push\(el\('span', r === command \? 'mention command-mark' : 'mention', text\.slice\(r\.start, r\.end\)\)\);/, 'in the look of a picked file');
 });
 

@@ -219,7 +219,7 @@ test('the view model gives a call\'s row the engine\'s fileRefusal and inputChan
 });
 
 test('chat.js says Failed and places the words before the line folds them; the page loads the part in its place', () => {
-  assert.match(PAGE, /const EF = AGENT !== 'Codex' && window\.ClaudeEditFailure \? window\.ClaudeEditFailure : null;/);
+  assert.match(PAGE, /const EF = LOOK === 'panel' && window\.ClaudeEditFailure \? window\.ClaudeEditFailure : null;/);
   const failedAt = PAGE.indexOf("const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';");
   const wordAt = PAGE.indexOf('else if (failedWord) entry.state.textContent = failedWord;');
   const emptyAt = PAGE.indexOf("else if (item.state === 'error' || waiting) entry.state.textContent = '';");

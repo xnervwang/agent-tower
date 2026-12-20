@@ -124,7 +124,7 @@ test('the Interrupted row of a turn you stopped does not end the reply before it
   assert.deepEqual(P.replyRooms([user, R, stopped, user, R, stopped]), ['', 'in-turn', '', '', 'last-later', ''], 'an earlier reply keeps the in-turn room, as its turn goes on after it');
   /* In markLines a step ends the replies before it, except the Interrupted row; on a Codex page, a step kept out of
      sight does not end them either. */
-  assert.match(PAGE, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| /);
+  assert.match(PAGE, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(LOOK === 'codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| /);
   const marks = PAGE.slice(PAGE.indexOf('const ends = (c, n) =>'), PAGE.indexOf("if (line !== n.hasAttribute('data-acts-line'))"));
   assert.match(marks, /P\.lastReplies\(kids\.map\([\s\S]*?ends: ends\(c, n\)/);
   assert.match(marks, /P\.replyRooms\(kids\.map\([\s\S]*?ends: ends\(c, n\)/);
