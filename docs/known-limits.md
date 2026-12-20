@@ -93,7 +93,7 @@ When your scheduled tasks can run depends on your operating system, and some lim
 - OpenCode 1 conversations lack the work plan, messages, supervising and several other features: [OpenCode](opencode.md#opencode-versions).
 - A conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#reopening-an-opencode-conversation).
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
-- A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
+- A supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
 - Antigravity conversations cannot be renamed, deleted or rewound, and the list shows only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).

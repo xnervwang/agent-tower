@@ -74,7 +74,7 @@ As soon as the chat tab opens, you see the agent logo in the middle of the page.
 
 The placeholder uses your VS Code theme colors in light, dark and high contrast themes. The logo slowly fades in and out; with reduced motion turned on in your operating system or VS Code, it stays still.
 
-Claude Code, Codex and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link, and when VS Code restores a tab after you reload the window; the **Agent Tower Chat** view in the sidebar shows it too.
+Claude Code, Codex, Antigravity and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link, and when VS Code restores a tab after you reload the window; the **Agent Tower Chat** view in the sidebar shows it too.
 
 After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took.
 
@@ -211,15 +211,15 @@ The banner stays until you select its **x**, add files again or send the message
 
 ### Draw a sketch
 
-You can draw on a canvas that opens over the chat page and attach your sketch to your message as an image on Claude Code, Codex and OpenCode pages.
+You can draw on a canvas that opens over the chat page and attach your sketch to your message as an image on Claude Code, Codex, Antigravity and OpenCode pages.
 
 #### Open the editor
 
 The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. You can also draw a sketch from the message box under [**Chats**](#pictures-and-sketches-under-chats).
 
-Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
+Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code, Antigravity and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
 
-Type `@` in the message box. On Claude Code and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, you can find **Sketch** by typing any part of those words in the `@` menu, which has the same rows as **+**. Choosing **Sketch** on any of the three pages removes the `@` and the text you typed after it.
+Type `@` in the message box. On Claude Code, Antigravity and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, you can find **Sketch** by typing any part of those words in the `@` menu, which has the same rows as **+**. Choosing **Sketch** on any of these pages removes the `@` and the text you typed after it.
 
 Type `/` in the message box to open the menu. Choose `/sketch`, or type `draw` or `drawing` to find it.
 
@@ -402,7 +402,7 @@ A long command output shows some of its lines and a count of the others, such as
 
 If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. The tab is named as in Claude Code's panel, after the tool and the part: `Bash output`, `Bash input`, `Web fetch output`, `Agent prompt` for a subagent's prompt, or `Command` for a folded command.
 
-On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
+On a Codex, Antigravity or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
 
 In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
@@ -568,7 +568,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 
 ## Commands
 
-In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the three agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Host**.
+In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the four agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#commands) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Host**.
 
 | Command | What it does |
 | --- | --- |
@@ -592,7 +592,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Reveal in Explorer View** | Shows the file that link names in the Explorer |
 | **Quote Reply Text** | Puts the words selected in a reply into the message box, each line after `> ` |
 | **Archive Conversation** | Archives the conversation of the active chat tab; the tab stays open. A Codex conversation that is running a turn or has a wake-up asks first, then stops the turn and removes the wake-up |
-| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
+| **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then Antigravity's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
 | **Choose How Replies Stream** (also the item at the right end of the status bar) | Lists the three values for `agentTower.chat.replyStreaming` with their descriptions from the Settings editor. The one you use is marked **current**. Picking another value saves it in your user settings, and the status bar label changes to match |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
@@ -607,7 +607,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Fix with Agent Tower** | Puts "Fix this problem in" and the file's lines in the message box of the chat tab you used last, with the problem in a card above the box. On a failed test, puts "Fix this test failure in" and the test's lines, with the failure in the card |
 | **Agent Tower: Add Cell to Chat** | In a notebook cell's title bar: puts a reference to the notebook in the message box, and the cell's source and output in a card above it; for a cell that failed, asks to fix it |
 | **Resolve Merge Conflicts** | In the title bar of a file with merge conflicts, and on the Merge Changes group of the Source Control view. Close an open merge editor first; the command then puts "Resolve the merge conflicts in" and the files in the message box of the chat tab you used last, without sending |
-| **Allow Once**, **Allow in This Project**, **Deny** | Answer an OpenCode or Codex request to edit a file, from the title bar of its diff |
+| **Allow Once**, **Allow in This Project**, **Deny** | Answer an OpenCode, Antigravity or Codex request to edit a file, from the title bar of its diff |
 
 ## Limits
 
