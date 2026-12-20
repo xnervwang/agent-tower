@@ -9,9 +9,10 @@
  * notices' lines, "Message from <name>: <its first words>" and a chevron; a click shows the whole message under the
  * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover)
  * except on a Claude Code page, and so do a message from another conversation, one a subagent of this conversation
- * sent, and the report a subagent handed back. Your messages, those a supervisor passed on for you among them, and the
- * messages Agent Tower passes on (from a group chat's members or a background session) keep their box. The page loads
- * it as window.LineMsg before chat.js; the tests require it.
+ * sent, and the report a subagent handed back. Your messages, those a supervisor passed on for you among them, the
+ * messages Agent Tower passes on (from a group chat's members or a background session) and a hand-off, the one Agent
+ * Tower brings and one another conversation passed on alike, keep their box. The page loads it as window.LineMsg before
+ * chat.js; the tests require it.
  *
  * lineOf(item, zh, mark) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that
  * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page) a scheduled prompt keeps
@@ -45,7 +46,7 @@
       return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : WAKE.en, preview, tip };
     }
     const s = item.sender && typeof item.sender === 'object' ? item.sender : null;
-    if (!s || item.supervisor || !FROM_PROGRAM.has(item.origin)) return null;
+    if (!s || item.supervisor || s.handoff === true || !FROM_PROGRAM.has(item.origin)) return null;
     const sub = s.kind === 'subagent';
     const name = oneLine(s.title) || (sub ? 'Subagent' : 'another conversation');
     const report = item.origin === 'subagent-report';

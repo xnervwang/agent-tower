@@ -11,9 +11,10 @@
  * Light Modern and Dark High Contrast:
  * - folded, the notice's line says what it is about;
  * - a click on that line opens it in place to one block, a line for the conversation it tells of without the notice's
- *   opening words or the conversation's key: no line left that holds what the folded line said, one box in the block,
- *   Agent Tower's mark beside the block as when it was folded, and the chevron that folds it at the block's top right
- *   corner, on the text's first line; a click on that chevron folds it back to its line;
+ *   opening words or the conversation's key: no line left that holds what the folded line said, one box in the block
+ *   besides the conversation's round letter mark, Agent Tower's mark beside the block as when it was folded, and the
+ *   chevron that folds it at the block's top right corner, on the text's first line; a click on that chevron folds it
+ *   back to its line;
  * - each hand-off, the one the supervisor got and the one another conversation passed on, is a message of the
  *   conversation that handed it on, its words in one bubble, with no folded line over them and none of the hand-off's
  *   first line;
@@ -113,8 +114,10 @@ function readFold() {
     && (typeof n.checkVisibility !== 'function' || n.checkVisibility({ checkVisibilityCSS: true }));
   const clear = (c) => !c || c === 'transparent' || /rgba\(\d+, \d+, \d+, 0\)/.test(c);
   const said = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  /* The elements of `root` drawn as a box: a fill, or an edge that shows. */
-  const boxes = (root) => [root, ...root.querySelectorAll('*')].filter(shown).filter((n) => {
+  /* The elements of `root` drawn as a box: a fill, or an edge that shows. The round letter mark before each
+     conversation's title in an opened notice (chat.js noticeRowEl) is that conversation's mark, not a box of the
+     notice's. */
+  const boxes = (root) => [root, ...root.querySelectorAll('*')].filter(shown).filter((n) => !n.matches('.tn-row .peer-mark')).filter((n) => {
     const cs = getComputedStyle(n);
     const edge = ['Top', 'Right', 'Bottom', 'Left'].some((s) => cs[`border${s}Style`] !== 'none' && parseFloat(cs[`border${s}Width`]) > 0 && !clear(cs[`border${s}Color`]));
     return !clear(cs.backgroundColor) || edge;
