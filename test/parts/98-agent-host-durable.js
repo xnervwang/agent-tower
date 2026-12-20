@@ -20,8 +20,9 @@
  * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout. Then new
  * settings start the program again under the host that took it on, and its reply reaches the window and the history.
  * Then the same for Codex, its engine on the stand-in app-server of test/fake-codex-app-server.js: a host killed while
- * a turn waits on an approval, one killed in the middle of a reply, and the restart command, the app-server the same
- * throughout and its approval answered once.
+ * a turn waits on an approval, one killed in the middle of a reply, the restart command, and a host killed between turns
+ * after Codex sent a token count its last checkpoint is from before, the next host cutting its journal at that
+ * checkpoint's mark so that the count shows once; the app-server the same throughout and its approval answered once.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -883,6 +884,56 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
         bad(`the reply after the restart is ${JSON.stringify(told3)}, its turn ${turn3 || '(none seen)'} ${ended3() ? 'ended' : 'not ended'} after ${waited} ms, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest())}`);
         for (const line of evidence(c.id)) ok(line);
       }
+
+      /* Between turns, after the host's last checkpoint, Codex sends a token count: an event the host logs and the engine
+         writes no checkpoint for. The host is killed then. The next host is given the mark of that checkpoint
+         (resumesAt), cuts its journal there, and the engine tells the count again as it reads the output on: it shows
+         once, and nothing else is lost. */
+      resets.length = 0;
+      seen = [];
+      const checkpointNow = () => {
+        for (const id of fs.existsSync(rd.runners) ? fs.readdirSync(rd.runners) : []) {
+          try { const k = JSON.parse(fs.readFileSync(path.join(rd.runners, id, 'checkpoint.json'), 'utf8')); if (k && k.state && k.state.engine === 'codex') return k; } catch (_) { /* none */ }
+        }
+        return null;
+      };
+      const TOKENS = 4242;
+      const counts = (evs) => evs.filter((e) => e.type === 'usage' && e.lastTotal === TOKENS).length;
+      const h4 = await until(() => { const x = holder(); return x && x !== h3 ? x : 0; });
+      /* The number the host's journal of conversation `id` gives the token count, 0 before it has it. */
+      const countSeq = (id) => {
+        try {
+          const folder = fs.readdirSync(rd.conversations).map((f) => path.join(rd.conversations, f))
+            .find((f) => { try { return JSON.parse(fs.readFileSync(path.join(f, 'meta.json'), 'utf8')).key === `codex:${id}`; } catch (_) { return false; } });
+          const file = fs.readdirSync(folder).filter((f) => /^events-.*\.jsonl$/.test(f)).map((f) => path.join(folder, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+          const row = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.e && l.e.type === 'usage' && l.e.lastTotal === TOKENS);
+          return row ? row.s : 0;
+        } catch (_) { return 0; }
+      };
+      const fourth = await c.send(`tokens ${TOKENS} after 1500`);
+      await until(() => counts(seen) === 1);
+      const atCount = checkpointNow();
+      /* Past the half second in which the engine writes again what changes between turns. */
+      await wait(700);
+      const last = checkpointNow();
+      const t4 = last && last.state.threads && last.state.threads[c.id];
+      const at4 = countSeq(c.id);
+      eq([fourth && fourth.reason, textOf(seen), counts(seen), !!atCount && !!last && last.at === atCount.at && !!t4 && !t4.turn, at4 > 0 && (!t4 || !t4.mark || t4.mark.seq < at4)],
+        ['endTurn', 'counted', 1, true, true],
+        `a turn ends, and the token count Codex sends after it is logged (number ${at4}) with no checkpoint written after it: the last one, of no turn running, has ${t4 && t4.mark ? `the mark ${t4.mark.seq}` : 'no mark'} of the journal`);
+      const logAt = (() => { try { return fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').length; } catch (_) { return 0; } })();
+      process.kill(h4, 'SIGKILL');
+      await until(() => !alive(h4));
+      const redrawn4 = await until(() => resets.find((r) => r.id === c.id));
+      const latest4 = () => { const r = resets.filter((x) => x.id === c.id).pop(); return r ? nowOf(r) : seen; };
+      await until(() => counts(latest4()) >= 1);
+      await until(() => { try { return /read up to where the earlier host left it/.test(fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').slice(logAt)); } catch (_) { return false; } });
+      await wait(1000);
+      const after4 = latest4();
+      const cutLogged = (() => { try { return /logged events after its program was last checkpointed; they are dropped/.test(fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').slice(logAt)); } catch (_) { return false; } })();
+      eq([!!redrawn4, counts(after4), textOf(after4), after4.filter((e) => e.type === 'turnEnd').length >= 1, cutLogged, agents()], [true, 1, 'counted', true, true, program],
+        `after the kill the count shows once and the turn before it is whole, the next host having cut its journal at the checkpoint's mark, the same app-server running on (${shape(after4)})`);
+      if (counts(after4) !== 1 || !cutLogged) for (const line of evidence(c.id)) ok(line);
     } catch (e) {
       ok(`(the real hosts check with Codex stopped: ${(e && e.stack) || e})`);
       eq(true, false, 'the real hosts check with Codex ran to its end');
