@@ -103,16 +103,16 @@ umask 077
 
 case $0 in
   /*/bin/start-host) ;;
-  *) echo "start-host: run it by its full path, as its crontab lines do" >&2; exit 64 ;;
+  *) echo "start-host: run it by its full path, as its entry does" >&2; exit 64 ;;
 esac
 via=$1
 id=$2
 case $id in
   ????????????????) ;;
-  *) echo "start-host: the second argument is the id its crontab lines end in" >&2; exit 64 ;;
+  *) echo "start-host: the second argument is the id its entry names" >&2; exit 64 ;;
 esac
 case $id in
-  *[!0-9a-f]*) echo "start-host: the second argument is the id its crontab lines end in" >&2; exit 64 ;;
+  *[!0-9a-f]*) echo "start-host: the second argument is the id its entry names" >&2; exit 64 ;;
 esac
 
 bin=\${0%/*}

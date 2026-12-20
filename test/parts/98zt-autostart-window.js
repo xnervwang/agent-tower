@@ -1,0 +1,78 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The window's side of the entry that starts the host with VS Code closed (src/scheduled-tasks/window.js, view.js,
+ * summary.js) on macOS and Windows, as on Linux: the first task that runs with VS Code closed asks once, the question
+ * naming that system's entry and saying that tasks there run only once the user has logged in; an answer is kept and
+ * the entry made as it says; the view and the summary name the entry and when it starts the host as they are on that
+ * system. The entry is the stand-in table of autostart.js fake(); the editor is test/fake-vscode.js.
+ */
+const path = require('path');
+
+module.exports = async ({ eq, tmp, root, wait }) => {
+  const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+  const W = require(path.join(root, 'src', 'scheduled-tasks', 'window.js'));
+  const V = require(path.join(root, 'src', 'scheduled-tasks', 'view.js'));
+  const S = require(path.join(root, 'src', 'scheduled-tasks', 'summary.js'));
+  const A = require(path.join(root, 'src', 'agent-host', 'autostart.js'));
+  const dirsOf = require(path.join(root, 'src', 'agent-host', 'dirs.js'));
+  const until = async (f, ms = 5000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
+  const settle = () => wait(40);
+
+  eq([W.askTextOf('linux'), W.askTextOf('freebsd')], [W.ASK_TEXT, W.ASK_TEXT], 'on Linux and the other Unix systems the question is the crontab one');
+  eq(W.askTextOf('darwin'), 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background host '
+    + 'when you log in and every minute; it goes once no task needs it or Agent Tower is uninstalled. On macOS tasks run only once '
+    + 'you have logged in, with or without VS Code open. Without it, tasks run only while VS Code is open.', 'on macOS it names the LaunchAgent and says tasks run only once the user has logged in');
+  eq(W.askTextOf('win32'), 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a scheduled task to Windows that starts its '
+    + 'background host when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
+    + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.', 'on Windows it names the scheduled task and says tasks run only once the user has signed in');
+
+  const placed = { state: 'installed', needed: true, consent: true };
+  eq([V.entryLine(placed, 'linux').text, V.entryLine(placed, 'darwin').text, V.entryLine(placed, 'win32').text],
+    ['Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.',
+      'Tasks run while VS Code is closed too, once you have logged in: the system starts the background host at login and every minute.',
+      'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background host at sign-in and every 5 minutes.'],
+    'the view says when the system starts the background host, as it is on each system');
+  const news = { problems: [{ at: 1, word: 'remove-failed', detail: 'denied: no' }], started: 0, latest: 1 };
+  eq(['linux', 'darwin', 'win32'].map((p) => S.launcherText(news, p).replace(/^While VS Code was closed, the launcher that starts the background host /, '').replace(/ \(denied: no\).*$/, '')),
+    ['could not remove its crontab lines', 'could not remove its LaunchAgent', 'could not remove its scheduled task'], 'the summary names the entry the launcher could not remove, as it is on each system');
+
+  /* A window over a stand-in host whose list has `tasks`. */
+  const hostTask = (id) => ({ task: { format: 1, id, revision: 1, name: 'Triage', machine: 'm-here', tz: 'UTC', schedule: { type: 'cron', cron: '3 9 * * 1-5' }, whenClosed: true,
+    approval: { state: 'approved', revision: 1, at: 1 }, target: { kind: 'conversation', key: 'claude:a-c', engine: 'claude', sessionId: 'a-c', cwd: '/w/budget' }, prompt: 'p' },
+  state: { status: 'active' }, lastRuns: [], unseen: 0, readOnly: null });
+  for (const platform of ['darwin', 'win32']) {
+    fake.fresh(root);
+    const { vscode, control } = fake.create();
+    const undo = fake.install(vscode);
+    control.state.config['agentTower.chat.scheduledTasks'] = true;
+    const base = tmp(`window-entry-${platform}`);
+    const memo = fake.memento();
+    const tasks = [];
+    const notes = new Set();
+    const link = () => ({ running: async () => true,
+      module: async (name) => (name === 'schedules.list' ? { tasks: JSON.parse(JSON.stringify(tasks)), on: true, machine: 'm-here' } : name === 'schedules.entry' ? { state: 'installed' } : {}),
+      onConnect: () => ({ dispose() {} }), onModuleEvent: (fn) => { notes.add(fn); return { dispose: () => notes.delete(fn) }; }, dispose() {} });
+    const table = A.fake({ d: dirsOf.dirs(base) });
+    const calls = [];
+    const as = { reconcile: (o) => { calls.push(o.wanted); return A.reconcile(o); }, backend: table };
+    const w = W.create({ vscode, context: { globalState: memo, extensionPath: '/x/exts/xnervwang.agent-tower-9.9.9' }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'],
+      rows: () => [], others: () => [], front: () => ({}), link, base, now: () => Date.UTC(2026, 11, 19, 20, 0), machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: as, platform });
+    try {
+      await settle();
+      control.answer('Scheduled tasks can run while VS Code is closed', W.ALLOW);
+      tasks.push(hostTask('aaaaaaaaaaa1'));
+      for (const fn of [...notes]) fn('schedules.changed', { id: '' });
+      await until(() => memo.get(W.CONSENT_KEY) === true, 3000);
+      await until(() => calls.includes(true), 3000);
+      await settle();
+      const asks = control.state.said.filter((m) => /^Scheduled tasks can run while VS Code is closed/.test(m.message));
+      eq([asks.length, asks[0] && asks[0].message === W.askTextOf(platform), calls.includes(true), (await table.state()).state, w.model().entry && w.model().entry.text],
+        [1, true, true, 'installed', V.entryLine(placed, platform).text],
+        `on ${platform === 'darwin' ? 'macOS' : 'Windows'} the first task that runs with VS Code closed asks once, in that system's words; allowed, the entry is made and the view says when it runs`);
+    } finally { w.dispose(); undo(); }
+  }
+};
