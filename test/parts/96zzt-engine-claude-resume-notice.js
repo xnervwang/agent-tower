@@ -10,8 +10,8 @@
  * takes it up with a result of no turns marked as a task notification's, before it starts on the message, and only then
  * writes the message into the transcript. That result does not end the user's turn, which ends with the reply; the
  * message the conversation wrote is not another process's when it shows up in the transcript; and the notice comes in
- * the turn, marked so that the page draws no line of it, as Claude Code's panel draws none while the conversation runs.
- * The same holds for a turn of the program's own that it runs to its result before it starts on the message.
+ * the turn, marked so that the page draws no line for it, as Claude Code's panel shows none while the conversation
+ * runs. The same holds when the program first runs a turn of its own to its result and then starts on the message.
  * The messages are shaped like those of Claude Code 2.1.347 run as the engine runs it, with made-up ids; the program is
  * a stand-in in this process.
  */
@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const reply = items.find((it) => it.kind === 'text' && /OK1/.test(it.text || ''));
     const told = evs.find((e) => e.type === 'userMessage' && e.origin === 'task-notification');
     eq([!!turn, notice || null, !!reply && !!turn && reply.turn === turn.turn, !!told && told.noLine],
-      [true, null, true, true], 'the page shows the message and the reply in one turn, and no line of the notice, which the engine marks noLine: Claude Code\'s panel draws none of a task\'s end while the conversation runs');
+      [true, null, true, true], 'the page shows the message and the reply in one turn and draws no line for the notice, which the engine marks noLine, as Claude Code\'s panel draws none for a task\'s end while the conversation runs');
     c.dispose();
   }
 

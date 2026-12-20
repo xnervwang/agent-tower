@@ -6,13 +6,13 @@
 /*
  * What a chat page shows while it opens: the agent's official logo, the drawing beside its conversations
  * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
- * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
- * slowly, its opacity going up and down, and stays still where motion is reduced.
+ * the editor's background in a tab or the side bar's background in the sidebar, in the theme's own colours. The logo
+ * breathes slowly, its opacity going up and down, and stays still where motion is reduced.
  *
  * It is plain HTML and CSS, the logo's SVG written into the HTML, so that it is there from the page's first frame,
  * before any of the page's files has loaded. A tab or the sidebar shows the block as a page by itself (page()) from the
- * moment its conversation starts to open until the chat page is made (src/host/chat-editor.js), and once the opening
- * has taken a while that page has a line under it saying what the opening waits for (`why`). The chat page has it as
+ * moment its conversation starts to open until the chat page is made (src/host/chat-editor.js), and once opening
+ * has taken a while, a line under that page says what it is waiting for (`why`). The chat page has it as
  * the first thing in its body (markup(), src/ui/chat-panel.js html), covering the page until media/chat.js has drawn
  * the conversation the host sent it first and takes it away. If that takes a while too, a line shows under it
  * (`pageLate`): first about the page's files, then, once the page's script runs, about drawing the conversation
@@ -34,7 +34,7 @@ const LATE_MS = 3000;
    (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
-/* The line of a tab whose conversation takes a while to open: the stage the opening waits on (chat/index.js
+/* The line under a tab that is slow to open: the stage it is waiting at (chat/index.js
    openingStages), or, when that is not known, that it is slow. */
 const SLOW = 'Taking longer than usual';
 const whyOf = (stage) => { const s = String(stage || '').trim(); return s ? `Waiting for ${s}` : SLOW; };

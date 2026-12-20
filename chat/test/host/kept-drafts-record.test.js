@@ -143,7 +143,9 @@ test("after a restart an OpenCode tab's box gets back what it held when the host
 
 test('the window follows each page with the record in the global state, and hands the closing page what it kept', () => {
   assert.match(INDEX, /const draftRecord = createDraftRecord\(\{ memo: context\.globalState \}\);/);
-  assert.match(INDEX, /chats\.add\(chat\);\n\s+const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);/);
+  const added = INDEX.indexOf('chats.add(chat);');
+  const follow = INDEX.indexOf('const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });');
+  assert.ok(added > 0 && follow > added && follow - added < 400, 'the page is followed once it is among the window\'s pages');
   const at = INDEX.indexOf('panel.onDidDispose(() => { off();');
   const dispose = INDEX.slice(at, at + 400);
   assert.match(dispose, /keptDraft\.close\(keepClosedDraft\(\{ chat, chats, drafts, engine: conv\.engine \}\)\);/);

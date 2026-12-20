@@ -61,7 +61,7 @@ async function run(t) {
     const agent = await until(() => f.evaluate(() => document.body.dataset.agent || '').catch(() => ''), 15000, 100);
     check(agent === 'OpenCode', 'the page is an OpenCode page', { agent });
 
-    // The menu: Customize holds the three, as on a Claude Code page.
+    // The menu: Customize holds the three.
     await f.fill('#input', '/');
     const menu = await until(async () => { const m = await f.evaluate(readMenu).catch(() => null); return m && m.open && sectionOf(m, 'Customize').length ? m : null; }, 10000, 100);
     const custom = sectionOf(menu, 'Customize').map((r) => [r.name, r.note]);
@@ -79,7 +79,7 @@ async function run(t) {
     await typeCommand(f, '/permissions');
     const perms = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 2);
     check(!!perms && [folder, folder.replace(require('os').homedir(), '~')].some((x) => perms.title.endsWith(x)) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
-      '/permissions lists the rules Allow in this project saved, titled with the project', perms);
+      '/permissions lists the rules saved with Allow in this project, under the project\'s name', perms);
     await shot('oc-store-2-permissions', { features: ['OpenCode saved data'], expect: 'A quick pick at the top of the window titled "Permission rules saved for the project at …" with the rows "shell: echo *" and "webfetch: https://opencode.ai/*", each "allowed", and a trash button on the row under the pointer.' });
     const row = page.locator(`${QUICK} .quick-input-list .monaco-list-row`, { hasText: 'shell: echo *' }).first();
     await row.hover().catch(() => {});

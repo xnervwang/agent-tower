@@ -249,7 +249,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const told = await until(() => events.some((ev) => ev.sessionId === H1 && ev.released === true));
       eq(told, true, 'once nothing else holds it, the engine tells its listeners the conversation is released');
     }
-    /* While another window has it, a turn there writes its rollout: each change is told, for a tab's history page. */
+    /* While another window has it, a turn there writes its rollout: each change brings an event, for a tab's history
+       page. */
     {
       const H2 = '01a2eeee-0000-7000-8000-0000000000a6';
       const rollout = path.join(tmp('eh-rollout'), `rollout-${H2}.jsonl`);
@@ -266,7 +267,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       fs.appendFileSync(rollout, '{"type":"response_item"}\n');
       const told = await until(() => events.some((ev) => ev.sessionId === H2 && !ev.released));
       eq([refused && refused.code, quiet, told, events.some((ev) => ev.sessionId === H2 && ev.released === true)], ['elsewhere', 0, true, false],
-        'while another window has a conversation, nothing is told while its rollout stays as it was, and a change to it there is told, not as released');
+        'while another window has a conversation, no event comes while its rollout is unchanged, and a change to it there brings an event that does not say released');
       locks();
       await until(() => events.some((ev) => ev.sessionId === H2 && ev.released === true));
     }
@@ -378,7 +379,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const freed = await until(() => ev4.some((ev) => ev.sessionId === H3 && ev.released === true));
       eq([refused4 && refused4.code, early, freed], ['elsewhere', false, true],
         'with no lock list, a holder nothing names is followed by the conversation\'s lock file: not released while it is there, released once Codex removes it');
-      /* One whose lock file is not there at the first look cannot be followed, and is not told released. */
+      /* One whose lock file is not there at the first look cannot be followed, and no released event comes for it. */
       const H4 = '01a2eeee-0000-7000-8000-0000000000a8';
       const e5 = use(make({ FAKE_CODEX_HELD: H4 }, { proc: procOff, alive: () => false }));
       const ev5 = [];
@@ -387,7 +388,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const gaveUp = await until(() => lines.some((l) => l.includes(H4) && /cannot be followed on this system/.test(l)));
       await wait(150);
       eq([gaveUp, ev5.some((ev) => ev.sessionId === H4 && ev.released === true)], [true, false],
-        'and one with no lock file to follow is let be: not told released');
+        'and one with no lock file to follow is left alone and not reported as released');
       const e2 = use(make({ FAKE_CODEX_HELD: H1, FAKE_CODEX_RELEASING: R1 }, { proc: procOff, alive: (pid) => pid === FP(4700) || pid === FP(4600) }));
       record({ pid: FP(4700), open: [H1] });
       record({ pid: FP(4600), open: [], closed: { [R1]: Date.now() } });

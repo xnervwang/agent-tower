@@ -8,11 +8,12 @@
  * a turn, the session list's source says the sidebar shows it, opening it again brings the sidebar forward instead of
  * opening a tab, and closing it leaves the view's empty page; a draft stays with its conversation when the sidebar goes
  * to another one and comes back to it from the home page; while New Conversation starts Claude Code, the empty view is a
- * new Claude Code conversation's page with no Close button. A reply that lands while the view shows its conversation is
- * read, also with a text editor as the tab in front, and one that lands while the view is hidden is unread until the
- * view shows it again; the view's history button is Session History, and Hide Session History while its list is open,
- * as Claude Code's. VS Code 1.106 and later show the view in the secondary side bar ('agentTower.chat.sidebarSecondary');
- * earlier ones in its own activity bar container ('agentTower.chat.sidebar').
+ * new Claude Code conversation's page with no Close button, which neither Agent Tower's list of every conversation nor
+ * the session list has while it has no message, though both list a new one opened in a tab. A reply that lands while
+ * the view shows its conversation is read, also with a text editor as the tab in front, and one that lands while the
+ * view is hidden is unread until the view shows it again; the view's history button is Session History, and Hide
+ * Session History while its list is open, as Claude Code's. VS Code 1.106 and later show the view in the secondary side
+ * bar ('agentTower.chat.sidebarSecondary'); earlier ones in its own activity bar container ('agentTower.chat.sidebar').
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const sessionList = require('./session-list');
@@ -243,6 +244,41 @@ async function run(t) {
       await shot('sidebar-03-standby', { features: ['sidebar chat'], part,
         expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page (the step put it away with its Cancel). On top of the message box, joined to it, an amber line may say the folder is not trusted, with a Review trust button and a close button: the step answered Cancel to Claude Code\'s question about the folder, or an earlier step did. No modal box over the window. The title bar has a plus button and no close button.' });
     }
+    // S5b. The view's conversation is made ahead of one the user has not started: while it has no message, neither
+    // Agent Tower's list of every conversation (the Conversations view and the Supervisor panel) nor the session list
+    // has it. A new Claude Code conversation opened in a tab, also with no message, is listed in both; once it is, both
+    // have been made again since the view's was made.
+    const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+    /* Agent Tower keeps allConversations() current only while something listens. */
+    await call(`${CORE} const g = globalThis.__agentTowerSidebarStandbyTest = globalThis.__agentTowerSidebarStandbyTest || {};
+      if (!g.sub) g.sub = ap.onDidChangeAllConversations(() => {}); return true;`).catch(() => false);
+    const everyone = () => call(`${CORE} return ap.allConversations().map((c) => c.sessionId);`).catch(() => null);
+    const sl = sessionList.create({ page, call, until, sleep });
+    const before = await sl.frontId();
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    const tab = await until(async () => { const x = await sl.frontId(); return x && x !== before && x !== standby ? x : null; }, 30000);
+    check(!!tab && ((await state()) || {}).standby === standby, "a new Claude Code conversation opens in a tab, the view keeping its own", { tab, sidebar: await state() });
+    if (tab) {
+      const tf = await until(async () => {
+        for (const fr of page.frames()) {
+          if (await fr.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.body.dataset.status, tab).catch(() => false)) return fr;
+        }
+        return null;
+      }, 30000);
+      if (tf) await settle(t, tf, folder);
+      const all = await until(async () => { const l = await everyone(); return l && l.includes(tab) ? l : null; }, 20000);
+      check(!!all && !all.includes(standby), "Agent Tower's list of every conversation has the one in the tab and not the view's",
+        { tab, standby, all: all || await everyone() });
+      if (where.viewId === 'agentTower.chat.sidebarSecondary' && await sl.show()) {
+        const rows = await sl.wait((r) => r.some((x) => x.id === tab), 20000);
+        check(!!rows && !rows.some((x) => x.id === standby), "the session list lists the one in the tab and not the view's",
+          { tab, standby, rows: (rows || await sl.rows().catch(() => [])).filter((x) => x.id === tab || x.id === standby) });
+        await sl.away();
+      }
+      await sl.close(tab);
+      await until(async () => !(await snapshot(tab)) || null, 10000);
+    }
+    await call('const g = globalThis.__agentTowerSidebarStandbyTest; if (g && g.sub) { g.sub.dispose(); g.sub = null; } return true;').catch(() => {});
   }
   await setEngine('opencode');
   const homeAgain = await until(async () => { const s = (await state()) || {}; return (s.current === '' && !s.standby) || null; }, 15000);

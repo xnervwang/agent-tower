@@ -82,7 +82,6 @@ const RUNNER_PROTOCOL = 1;
 const SEGMENT = 16 * 1024 * 1024;
 const SEGMENTS_KEPT = 4;
 const SEGMENTS_MAX = 64;
-/* How many segments the program of `spec` keeps. */
 const segmentsKept = (spec) => (spec && Number.isInteger(spec.keepSegments) && spec.keepSegments > 0 ? Math.min(spec.keepSegments, SEGMENTS_MAX) : SEGMENTS_KEPT);
 const KEEP_MS = 10 * 60 * 1000;
 const CHUNK = 1024 * 1024;

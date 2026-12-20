@@ -156,9 +156,9 @@ To pass something on to a conversation you lead:
    conversation's latest messages with `supervise_peek` and `said` set to true, and resend the message only if it is
    missing. Follow "Leading and observing" below when the tool reports that another
    supervisor leads the conversation or that it has no lead.
-8. Record it in your own work plan as a row waiting on that conversation. Close the row when the conversation hands the
-   work back: once it has done what you asked, it sends you one message through Agent Tower saying what it did and what
-   came of it.
+8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
+   it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
+   message.
 
 When the user has a message for several or all conversations, check the list at the start of this turn first. Pass the
 message only to conversations that still have work. A conversation has work if:
@@ -493,9 +493,10 @@ Agent Tower passed it on.
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
 approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
-ended with no turn run since to look at it, including a background session or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes the first turn after a
-message you sent it, once per message. Later turns, such as one its own background work's end started, are not
-reported, and a row of your own plan that names the conversation brings no notice.
+ended and that no turn has looked at since, including a background session or `claude -p` worker of its own that ended
+without finishing. You also get a notice when the conversation finishes the first turn after a message you sent it, once
+per message. Later turns, such as a turn that starts when its own background work ends, are not reported, and a row of
+your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -509,8 +510,8 @@ user's own words in this conversation, including any approval it gives.
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
 
-A "finished its turn." line is followed by one of two lines: "Its plan says:" when the conversation wrote its plan's
-status during that turn, and otherwise "Its reply began:", the first lines of what it wrote in that turn. For a Codex or
+After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
+Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or
 OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.
 
 The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
@@ -540,9 +541,9 @@ restart or close the conversation because of this notice.
 In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
 turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
 after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
-conversation has gone 5 minutes without starting a turn of its own, which it usually does to look at how its work
-ended. When some of that work ended without finishing, the line goes on with "Of that work, its" and names each such
-job and how it ended. If one of the conversation's plan rows is in progress or waits on that work, send the conversation
+conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result. If some
+of that work did not finish, the line goes on with "Of that work, its" and names each such job and how it ended. If one
+of the conversation's plan rows is in progress or waits on that work, send the conversation
 a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
 
 ### Two conversations messaging each other too often
@@ -661,9 +662,7 @@ title.
 
 ## Alarms
 
-Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, closes a top-level row of its plan, or finishes the first turn after a message you sent it
-(see Notices).
+Notices normally wake you (see Notices).
 
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.
@@ -690,17 +689,16 @@ conversation while Agent Tower has it open in a VS Code window or in its backgro
 `agentTower.chat.runInBackground` on, the background process keeps a conversation with a wake-up open after its tab
 closes. The wake-up expires seven days after it was set.
 
-Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
-you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time
-it fires, it starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
+Use a wake-up only when no command that wakes you can check what one of your `build` or `other` rows waits for, or while
+the user is away (below) and you need to check the conversations you lead at regular intervals. Each time it fires, it
+starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
 
-While a `build` or `other` row that no command can check is open, keep a wake-up every 15 to 30 minutes. When it fires,
-check each of those rows and move it forward if you can. When the last one closes, remove it with `clear_wakeup`.
+While such a row is open, keep a wake-up every 15 to 30 minutes. When it fires, check each of those rows and move it
+forward if you can. When the last one closes, remove it with `clear_wakeup`.
 
 When the user says they are leaving or going to sleep, set a wake-up for every 5 minutes. Each time it fires, check the
 conversations you lead and any rows waiting on `build` or `other`. Remove it when the user tells you to stop. If any of
-those rows are still open then and you cannot check them with a command that wakes you, set the 15-to-30-minute wake-up
-again. Nothing tells you when the 5-minute wake-up expires, seven days after you set it, so if the user is away longer,
-set it again before then.
+those rows are still open then, set the 15-to-30-minute wake-up again. You get no notice when the 5-minute wake-up
+expires, so if the user will still be away, set it again before then.
 
 In the prompt, say what to check.

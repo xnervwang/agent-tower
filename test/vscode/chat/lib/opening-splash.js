@@ -7,7 +7,7 @@
  * The block a chat page shows while it opens (chat/src/ui/opening-splash.js), for test/vscode/chat/run.js (step
  * opening-splash) on the fake backend, a Claude Code conversation on the stand-in claude program and a Codex one on the
  * stand-in app-server. While the file named by AGENT_TOWER_CHAT_TEST_HOLD_OPEN exists, the window holds each opening at
- * its first stage (chat/index.js), so that the step can read what a tab shows meanwhile.
+ * its first stage (chat/index.js), so that the step can read what a tab shows while it waits.
  *
  *   OS1  New Claude Code, Codex and OpenCode Conversation: the tab shows the block over the whole page from the start:
  *        its agent's official logo at 40 by 40 px, the agent's name and Opening…, on the editor's background in the
@@ -220,7 +220,7 @@ async function run(t) {
       hold(true);
       await t.reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* Brings the restored tab of the Claude Code conversation to the front, in case another tab is in front. */
+      /* Brings the restored Claude Code tab to the front. */
       await call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
         if (x) vscode.commands.executeCommand("vscode.openWith", x.input.uri, "${VIEW}", { viewColumn: x.group.viewColumn, preview: false }).then(() => {}, () => {}); return !!x;`, ids.claude).catch(() => {});
       const s = await splashWhen('tab', ids.claude, () => true, 60000);

@@ -3,14 +3,14 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js), built on cc-probe.js, for the probe of the model
-   menu's order, its More models row and its locked rows (test/vscode/chat/lib/cc-probe.js moremodels). The program
-   lists MODELS as Claude Code's protocol lists them for a claude.ai account, a shape the real program gives neither on
-   Bedrock nor with an API key. The list has an alias's row early on and three older models marked overflow, one of
-   them disabled. The initialize answer's unavailable_models is LOCKED: two models the account cannot use, one of them
-   also marked overflow. Each takes the three usual efforts with Medium applied. set_model switches to the picked
-   row, or to Default for a model not in the list; from then on model() reports that row's model in each turn's init
-   and each answer, and get_settings reports it as applied. */
+/* A profile of the stand-in claude program (../claude-stand-in.js), built on cc-probe.js. The probe of the model menu's
+   order, its More models row and its locked rows (test/vscode/chat/lib/cc-probe.js moremodels) runs with it. The
+   program lists MODELS as Claude Code's protocol lists them for a claude.ai account, a shape the real program gives
+   neither on Bedrock nor with an API key. The list has an alias's row early on and three older models marked overflow,
+   one of them disabled. The initialize answer gives LOCKED as unavailable_models: two models the account cannot use,
+   one of them also marked overflow. Each model offers the low, medium and high efforts, with Medium applied. set_model
+   switches to the picked row, or to Default for a model not in the list; from then on model() reports that row's model
+   in each turn's init and each answer, and get_settings reports it as applied. */
 const base = require('./cc-probe');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high']);

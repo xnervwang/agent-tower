@@ -4,39 +4,40 @@
 
 'use strict';
 /*
- * The usage meter of Claude Code's session list in Agent Tower's: the Claude Code block of Account & usage has a bar for
- * each of the plan's 5-hour, weekly and Fable windows, as Claude Code 2.1.352's session list has at its foot, graded
- * against the program's warning share, and a bar near or at its limit shows while the section is folded.
- *   windows   the windows held for the editor (program-notes.js heldWindows()), merged as the panel merges each
- *             rate_limit_event's, and those of a get_usage answer (windowsOfUsage())
+ * Agent Tower's copy of the usage meter in Claude Code's session list: the Claude Code block of Account & usage has a
+ * bar for each of the plan's 5-hour, weekly and Fable windows, like the bars at the foot of Claude Code 2.1.352's list,
+ * graded against the program's warning share, and a bar near or at its limit shows while the section is folded.
+ *   windows   the windows held for the editor (program-notes.js heldWindows()), merged as Claude Code's panel merges
+ *             each rate_limit_event's, and those of a get_usage answer (windowsOfUsage())
  *   bars      the meter's bars (account.js meterBars()): names, whole percents, reset times and levels
- *   account   the engine's accountInfo() gives them for the channel shown, from any of its conversations, with or
- *             without one in front, none for a cloud provider, none after a sign-in or sign-out
- *   list      the session list keeps a bar's level only for the levels the page draws, and a bar without one as before
+ *   account   the engine's accountInfo() gives them for the channel shown, from any of its conversations, whether or
+ *             not one is in front; it gives none for a cloud provider, and none after a sign-in or sign-out
+ *   list      the session list keeps a bar's level only when the page draws that level, and leaves a bar without one
+ *             as it was
  *   details   View details there opens the Account and usage dialog over the list, with the figures of the Claude Code
  *             engine itself
  *   page      the page colours a graded bar by its level, not at 80%, and shows the bars near their limit while the
  *             section is folded, alone
  *   dialog    the Account and usage dialog lists the plan's windows as Claude Code 2.1.352's new look names them, from
  *             the same table as the meter (account.js LIMIT_NAMES, limitsOf()), graded by the program's warning share,
- *             which a rate_limit_event's windows carry along (program-notes.js withWindows()); the page says when each
- *             resets, with the day for all but the 5-hour window, and how long until then (claude-extras.js usageView(),
- *             timeLeft()); drawn over the list, a bar carries its level and the time left too
- *   credits   under the bars the dialog lists the usage credits row of get_usage's `extra_usage` as Claude Code
- *             2.1.352's new look writes it, for the plans it gives it to (account.js creditsOf()): a bar of the share
+ *             which a rate_limit_event's windows carry along (program-notes.js withWindows()); the chat page says when
+ *             each resets, with the day for all but the 5-hour window, and how long until then (claude-extras.js
+ *             usageView(), timeLeft()); drawn over the list, a bar carries its level and the time left too
+ *   credits   under the bars the dialog lists the usage credits row of get_usage's `extra_usage` as that new look
+ *             writes it, for the plans that get it (account.js creditsOf()): a bar of the share
  *             spent with "$12.34 / $50.00 spent", "Unlimited" or what was spent, and the words that no more can be
  *             spent after a warning sign, on the chat page and over the list alike
  *   waiting   opened over the list, the dialog shows at once the meter's 5-hour and weekly windows with Loading usage
- *             data… at its foot, as the panel's draws its known windows while get_usage is awaited (account.js
- *             knownLimitsOf(), claude-extras.js waitingUsageView()), and its figures then fill it in place: the view
- *             command asked with `waiting`, the list's accountWaiting(), the view's two messages and the page's
- *             usageDialog()
- *   spacing   drawn over the list, the dialog's bars stand 16px apart, as the panel's dialog spaces them
+ *             data… at its foot, as the panel's dialog draws its known windows while get_usage is awaited (account.js
+ *             knownLimitsOf(), claude-extras.js waitingUsageView()), and the figures then fill the dialog in place:
+ *             the view command called with `waiting`, the list's accountWaiting(), the view's two messages and the
+ *             page's usageDialog()
+ *   spacing   drawn over the list, the dialog's bars are 16px apart, as in the panel's dialog
  *   opening   on the chat page, while get_usage is awaited, the dialog shows the account the engine already knows and
  *             Loading usage data… after a turning ring, as Claude Code 2.1.352's chat panel draws its Account section
  *             from the sign-in it holds: the host's 'claudeDialog' answer with state 'loading' before its program
- *             answers (chat/src/host/claude-extras.js), which Learn Claude Code's gate goes by too, as the panel shows
- *             its checklist once it knows the sign-in (test/parts/96oi-claude-loading-rings.js)
+ *             answers (chat/src/host/claude-extras.js). Learn Claude Code's gate waits for the same answer, as the
+ *             panel shows its checklist once it knows the sign-in (test/parts/96oi-claude-loading-rings.js)
  * The windows are shaped like those of Claude Code 2.1.352's rate_limit_event and get_usage, with made-up times and
  * amounts.
  */
@@ -76,13 +77,13 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       let h = heldWindows(null, windowsOf({ five_hour: { utilization: 0.3, resetsAt: sec(2) }, meter: { warning: 80 } }));
       eq(h, { five_hour: { utilization: 0.3, resetsAt: sec(2) }, meter: { warning: 80 } }, 'windows: an event\'s windows and its warning share are held');
       h = heldWindows(h, windowsOf({ seven_day: { utilization: 0.12, resetsAt: sec(72) } }));
-      eq(Object.keys(h).sort(), ['five_hour', 'meter', 'seven_day'], 'windows: a window an event leaves out stays');
+      eq(Object.keys(h).sort(), ['five_hour', 'meter', 'seven_day'], 'windows: a window that an event leaves out is kept');
       const same = heldWindows(h, windowsOf({ five_hour: { utilization: 0.5 } }));
       eq(same, h, 'windows: a window given without a reset time does not replace one that has one');
       eq(heldWindows(h, { meter: { warning: 80 } }), h, 'windows: the same warning share again changes nothing');
       h = heldWindows(h, windowsOf({ five_hour: null }));
-      eq(Object.keys(h).sort(), ['meter', 'seven_day'], 'windows: a window an event says is gone leaves');
-      eq(heldWindows(h, windowsOf({ seven_day: null })), null, 'windows: with no window left, none are held, the warning share with them');
+      eq(Object.keys(h).sort(), ['meter', 'seven_day'], 'windows: a window that an event reports gone is dropped');
+      eq(heldWindows(h, windowsOf({ seven_day: null })), null, 'windows: when no window is left, none are held, and neither is the warning share');
 
       const iso = (hours) => new Date(NOW + hours * 3600e3).toISOString();
       eq(windowsOfUsage({ five_hour: { utilization: 30, resets_at: iso(2) }, seven_day: { utilization: 12.5, resets_at: iso(72) }, meter: { warning: 75 } }, NOW),
@@ -95,7 +96,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       eq([windowsOfUsage({ model_scoped: [{ utilization: 80, resets_at: iso(50) }] }, NOW), windowsOfUsage({ model_scoped: [] }, NOW),
         windowsOfUsage({ model_scoped: [{ utilization: 1, resets_at: iso(1) }, { utilization: 2, resets_at: iso(1) }] }, NOW), windowsOfUsage(null, NOW)],
       [{ seven_day_overage_included: { utilization: 0.8, resetsAt: sec(50) } }, { seven_day_overage_included: null }, null, null],
-      'windows: a plan\'s one model window is the Fable limit, none says it is gone, two or none at all give nothing');
+      'windows: a plan\'s one model window is the Fable limit, an empty list says it is gone, and two windows or no answer give nothing');
     }
   }
 
@@ -109,12 +110,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         { label: '5-hour limit', percent: 79, resetsAt: sec(2) * 1000, level: 'normal' },
         { label: 'Weekly limit', percent: 80, resetsAt: sec(72) * 1000, level: 'high' },
         { label: 'Fable limit', percent: 100, resetsAt: sec(50) * 1000, level: 'full' },
-      ], 'bars: the three windows by the names of the meter, in its order, to the whole percent below, graded against the program\'s warning share');
+      ], 'bars: the three windows under the meter\'s names and in its order, rounded down to whole percents, graded against the program\'s warning share');
       eq(A.meterBars({ five_hour: { utilization: 0.995, resetsAt: sec(1) } }, NOW).map((b) => [b.percent, b.level]), [[99, 'normal']],
-        'bars: with no warning share from the program, only a window at its limit is graded so');
+        'bars: with no warning share from the program, only a window at its limit is graded');
       eq(A.meterBars({ five_hour: { utilization: 1, resetsAt: sec(-1) }, seven_day: { utilization: 0.4 } }, NOW),
         [{ label: '5-hour limit', percent: 0, resetsAt: 0, level: 'normal' }, { label: 'Weekly limit', percent: 40, resetsAt: 0, level: 'normal' }],
-        'bars: a window already reset is at 0% with no reset time, as the meter shows it, and one with none has none');
+        'bars: a window already reset is at 0% with no reset time, as the meter shows it, and a window with no reset time gets none');
       eq([A.meterBars(null, NOW), A.meterBars({ meter: { warning: 50 } }, NOW)], [[], []], 'bars: none without windows');
     }
   }
@@ -130,14 +131,14 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     c.info = claudeAi();
     a.track(c);
     c.emit({ type: 'options', options: [] });
-    eq(a.accountInfo(ID).bars, [], 'account: no bars before the program says a window');
+    eq(a.accountInfo(ID).bars, [], 'account: no bars until the program reports a window');
     const ev = (w) => ({ type: 'rateLimit', info: { status: 'allowed' }, windows: notes.windowsOf(w), at: NOW });
     const before = fired;
     c.emit(ev({ five_hour: { utilization: 0.3, resetsAt: sec(2) }, seven_day: { utilization: 0.12, resetsAt: sec(72) }, meter: { warning: 80 } }));
     eq(a.accountInfo(ID).bars, [{ label: '5-hour limit', percent: 30, resetsAt: sec(2) * 1000, level: 'normal' }, { label: 'Weekly limit', percent: 12, resetsAt: sec(72) * 1000, level: 'normal' }],
       'account: a rate_limit_event\'s windows are the Claude Code block\'s bars');
     if (fired > before) ok('account: a rate_limit_event\'s windows fire a change, so that the block is drawn again'); else bad('account: a rate_limit_event\'s windows fire a change');
-    eq(a.accountInfo(ID).rows.map((r) => r.value), ['No figures yet'], 'account: they come before the conversation has figures');
+    eq(a.accountInfo(ID).rows.map((r) => r.value), ['No figures yet'], 'account: the bars come before the conversation has figures');
     const c2 = fakeConv({ id: ID2, channel: 'Work' });
     c2.info = claudeAi();
     a.track(c2);
@@ -167,7 +168,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq(!!a.accountInfo(ID).conversation, true, 'account: and the bars come with the conversation\'s figures');
 
     a.accountChanged();
-    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a window signing the program in or out empties the meter');
+    eq([a.accountInfo(ID).bars, a.accountInfo(other.id).bars], [[], []], 'account: a sign-in or sign-out in any VS Code window empties the meter');
     u.emit(ev({ five_hour: { utilization: 0.5, resetsAt: sec(2) } }));
     const bedrock = fakeConv({ id: ID2, channel: 'Work' });
     bedrock.info = { account: { apiProvider: 'bedrock' }, pid: 0, models: [] };
@@ -204,7 +205,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const acc = s.list.model().accounts;
     const of = (id) => ((acc.find((x) => x.id === id) || {}).info || { bars: [] }).bars;
     eq(of('claude-code').map((b) => [b.label, 'level' in b ? b.level : null]), [['5-hour limit', 'high'], ['Weekly limit', 'normal'], ['Fable limit', 'full'], ['Odd', null]],
-      'list: a bar keeps the level its source grades it at, for the levels the page draws');
+      'list: a bar keeps the level its source gives it, if the page draws that level');
     eq(of('codex'), [{ label: '5h', percent: 90, resetsAt: NOW + 3600e3, tooltip: '' }], 'list: a bar with no level is kept as before (Codex\'s)');
   }
 
@@ -220,9 +221,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const ca = CA.createClaudeAccount({ vscode, engines: () => listed, engine: () => own, openUsage: async () => true });
     const r = await Promise.resolve(ca.detailsView({ sessionId: ID }));
     eq([!!r && !!r.view, r && r.view && r.view.usage && r.view.usage.kind], [true, 'limits'],
-      'details: View details in the list gets the dialog\'s figures from the Claude Code engine itself, which the engines it lists for signing in do not carry');
+      'details: View details in the list gets the dialog\'s figures from the Claude Code engine itself, not from the sign-in engines the list shows');
     const wiring = fs.readFileSync(path.join(root, 'chat', 'index.js'), 'utf8');
-    if (/createClaudeAccount\(\{ vscode, log, engines: \(\) => backend\.engines\(\), engine: \(\) => backend\.engine\('claude'\),/.test(wiring)) ok('details: the extension gives it the Claude Code engine itself');
+    if (/createClaudeAccount\(\{ vscode, log, engines: \(\) => backend\.engines\(\), engine: \(\) => backend\.engine\('claude'\),/.test(wiring)) ok('details: the extension gives createClaudeAccount() the Claude Code engine itself');
     else bad('details: chat/index.js gives createClaudeAccount() engine: () => backend.engine(\'claude\')');
   }
 
@@ -232,7 +233,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
     const draw = (/function drawAccounts\(list\) \{[\s\S]*?\n  \}\n/.exec(page) || [''])[0];
     if (/account\.classList\.toggle\('sl-near', list\.some\(\(a\) => \(a\.info\.bars \|\| \[\]\)\.some\(nearLimit\)\)\);/.test(draw)
-      && draw.indexOf("'sl-near'") < draw.indexOf('if (account._sig === sig) return;')) ok('page: the section is marked as holding a bar near its limit on every drawing, before it may skip the rest');
+      && draw.indexOf("'sl-near'") < draw.indexOf('if (account._sig === sig) return;')) ok('page: every drawing marks the section as holding a bar near its limit before it can skip the rest');
     else bad('page: drawAccounts() marks the section sl-near from the bars\' levels before its signature check');
     if (/const nearLimit = \(b\) => b\.level === 'high' \|\| b\.level === 'full';/.test(page) && /el\('div', !b\.level && b\.percent >= 80 \? 'sl-fill sl-high' : 'sl-fill'\)/.test(draw)
       && /if \(nearLimit\(b\)\) u\.dataset\.level = b\.level;/.test(draw) && /if \(info\.bars\.some\(nearLimit\)\) block\.classList\.add\('sl-acct-near'\);/.test(draw)) {
@@ -264,11 +265,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       { label: 'Weekly Sonnet limit', window: 'seven_day_sonnet', percent: 3, resetsAt: 0, level: 'normal' },
       { label: 'Opus limit', window: 'model_scoped', percent: 12, resetsAt: NOW + 50 * 3600e3, level: 'normal' },
       { label: 'Claude Code', window: 'limits', percent: 40, resetsAt: NOW + 30 * 3600e3, level: 'normal' },
-    ], 'dialog: the windows by the names of the panel\'s new look, a model\'s as "<model> limit", then a team\'s own limit by its surface\'s name, each with its key and graded against the program\'s warning share');
+    ], 'dialog: the windows by the names of the panel\'s new look, a model\'s as "<model> limit", then a team\'s own limit by its surface\'s name, each with its window key and graded against the program\'s warning share');
     eq(A.limitsOf({ five_hour: { utilization: 99.5, resets_at: iso(1) }, seven_day: { utilization: 100, resets_at: iso(9) } }, 'pro').map((l) => l.level), ['normal', 'full'],
-      'dialog: with no warning share from the program, only a window at its limit is graded so');
+      'dialog: with no warning share from the program, only a window at its limit is graded');
     eq(['pro', undefined, null, 'team', 'max'].map((p) => A.limitsOf({ seven_day_sonnet: { utilization: 3, resets_at: null } }, p).length), [0, 0, 1, 1, 1],
-      'dialog: the weekly Sonnet window is listed for a Max or Team plan and for an answer that names no plan, as the panel lists it');
+      'dialog: the weekly Sonnet window is listed for a Max or Team plan and for an answer that names no plan, as in the panel');
     const names = typeof A.meterBars === 'function' ? A.meterBars({ five_hour: { utilization: 0.1, resetsAt: sec(2) }, seven_day: { utilization: 0.1, resetsAt: sec(9) } }, NOW).map((b) => b.label) : [];
     eq([listed.slice(0, 2).map((l) => l.label), A.LIMIT_NAMES && A.LIMIT_NAMES.seven_day_overage_included], [names, 'Fable limit'], 'dialog: the dialog and the meter name the windows from one table');
     const acct = fs.readFileSync(path.join(root, 'src', 'engines', 'claude', 'account.js'), 'utf8');
@@ -293,12 +294,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     else {
       const m = 60000;
       eq([130 * m, 45 * m, 3 * 1440 * m, (1440 + 60) * m, (1440 + 5) * m, 59 * 1000, -m].map((d) => X.timeLeft(NOW + 30000 + d, NOW + 30000)).concat([X.timeLeft(0, NOW)]),
-        ['2h 10m', '45m', '3d', '1d 1h', '1d', '', '', ''], 'dialog: how long until a window resets, in the two largest of days, hours and minutes, those at 0 left out');
+        ['2h 10m', '45m', '3d', '1d 1h', '1d', '', '', ''], 'dialog: how long until a window resets, in its two largest units of days, hours and minutes that are not 0');
     }
     const bars = X.usageView({ signIn: { method: 'claudeAi' }, account: {}, limits: listed }, NOW).usage.bars || [];
     eq(bars.map((b) => [b.label, /^at /.test(b.reset) ? 'time' : / at /.test(b.reset) ? 'day' : b.reset, b.left, b.level]), [
       ['5-hour limit', 'time', '2h', 'high'], ['Weekly limit', 'day', '3d', 'full'], ['Weekly Sonnet limit', '', '', ''], ['Opus limit', 'day', '2d 2h', ''], ['Claude Code', 'day', '1d 6h', ''],
-    ], 'dialog: the page says when each window resets, the day for all but the 5-hour one by its key, and how long until then, and keeps a bar\'s level near or at its limit');
+    ], 'dialog: the page says when each window resets, with the day for every window but the 5-hour one (told apart by its window key), and how long until then, and keeps a bar\'s level near or at its limit');
 
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
@@ -311,7 +312,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/font-weight: 600; color: var\(--sl-meter-ink\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-value')), /background: var\(--sl-meter-bar\);/.test(rule('.sl-usage-bar[data-level] .sl-usage-fill')),
       css.includes('.sl-usage-bar[data-level="high"], .sl-bar[data-level="high"] {'), css.includes('.sl-usage-bar[data-level="full"], .sl-bar[data-level="full"] {'),
       /display: flex; flex-wrap: wrap; column-gap: 1em;/.test(rule('.sl-usage-reset')), /content: "\\00B7" \/ ""; position: absolute; right: 100%;/.test(rule('.sl-usage-left::before'))],
-    [true, true, true, true, true, true], 'dialog: drawn over the list, a graded bar takes the meter\'s colours, and a dot a screen reader skips stands before the time left');
+    [true, true, true, true, true, true], 'dialog: drawn over the list, a graded bar takes the meter\'s colours, and the time left comes after a dot that screen readers skip');
   }
 
   /* ── credits ── */
@@ -330,9 +331,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       eq([of({ ...cap, monthly_limit: null }, 'pro'), of({ ...cap, monthly_limit: null, used_credits: 1250, currency: 'eur' }, 'team'),
         of({ ...cap, monthly_limit: null, used_credits: 100, shows_credits: true }, 'enterprise'), of({ ...cap, used_credits: 1250, shows_credits: true }, 'enterprise').notes[0].text],
       [row({ value: 'Unlimited' }), row({ value: '\u20ac12.50 spent' }), row({ value: '1 credit spent' }), '12.5 / 50 credits spent'],
-      'credits: with no monthly limit, "Unlimited" on a Pro or Max plan and what was spent on a Team or Enterprise one, in credits where the answer counts in them');
+      'credits: with no monthly limit, "Unlimited" on a Pro or Max plan and what was spent on a Team or Enterprise one, in credits when the answer counts in credits');
       eq([of({ ...cap, currency: 'JPY' }, 'max').notes[0].text, of({ ...cap, currency: 'chf' }, 'max').notes[0].text, of({ ...cap, currency: 'US$' }, 'max'), of({ ...cap, used_credits: '12' }, 'max')],
-        ['\u00a51,234 / \u00a55,000 spent', 'CHF 12.34 / CHF 50.00 spent', null, null], 'credits: a currency in whole units, one without a sign of its own by its code, and none for an odd currency or amount');
+        ['\u00a51,234 / \u00a55,000 spent', 'CHF 12.34 / CHF 50.00 spent', null, null], 'credits: a currency in whole units, one with no symbol of its own shown by its code, and no row for an odd currency or amount');
       const hit = of({ is_enabled: false, spend_limit_reached: true, monthly_limit: 5000, used_credits: 5000 }, 'pro', { warning: 80 });
       eq([hit, of({ is_enabled: false, spend_limit_reached: true, monthly_limit: null }, 'max'), of({ is_enabled: false, disabled_reason: 'out_of_credits' }, 'pro'),
         of({ is_enabled: false, disabled_reason: 'org_spend_cap_reached', monthly_limit: 0 }, 'max')], [
@@ -340,9 +341,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         row({ notes: [{ text: 'You\u2019ve hit your monthly spend limit', stop: true }] }),
         row({ notes: [{ text: 'You\u2019re out of usage credits', stop: true }] }),
         row({ notes: [{ text: 'You\u2019ve hit your monthly spend limit', stop: true }] }),
-      ], 'credits: on a Pro or Max plan, the monthly spend limit hit, or no credits left, said after the bar or alone, as the words that stop it');
+      ], 'credits: on a Pro or Max plan, the monthly spend limit hit, or no credits left, said after the bar or alone, as the note that no more can be spent');
       eq([of({ is_enabled: false, disabled_reason: 'out_of_credits' }, 'team'), of(cap, 'free'), of(cap, null), of(cap, undefined), A.creditsOf({}, 'pro'), A.creditsOf(null, 'pro')],
-        [null, null, null, null, null, null], 'credits: none on a Team plan with them turned off, on a plan the panel gives none, or without them in the answer');
+        [null, null, null, null, null, null], 'credits: no credits row on a Team plan with credits turned off, on a plan the panel shows none for, or when the answer has none');
 
       const report = (available) => ({ session: { total_cost_usd: 0, total_api_duration_ms: 0, total_duration_ms: 1000, total_lines_added: 0, total_lines_removed: 0, model_usage: {} },
         subscription_type: 'pro', rate_limits_available: available, rate_limits: { extra_usage: cap }, at: NOW });
@@ -363,12 +364,12 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/if \(v\.usage\.credits\) use\.append\(creditsRow\(v\.usage\.credits\)\);/.test(extras), /el\('div', 'cl-usage-bar cl-usage-credits'\)/.test(row),
       /c\.percent === null \? c\.value : `\$\{Math\.floor\(c\.percent\)\}%`/.test(row), /if \(c\.percent !== null\) \{/.test(row),
       /n\.stop \? 'cl-usage-reset cl-usage-stop' : 'cl-usage-reset'/.test(row)], [true, true, true, true, true],
-    'credits: the chat page\'s dialog draws the row under the bars, its share or its words beside its name, a bar only with a share, and its notes, the stopping ones marked');
+    'credits: the chat page\'s dialog draws the row under the bars, its share or its text beside its name, a bar only when it has a share, and its notes, with those that stop spending marked');
     const rule = (sel) => { const i = look.indexOf(`${sel} {`); return i < 0 ? '' : look.slice(i, look.indexOf('}', i) + 1); };
     const stop = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop'), sign = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before');
     eq([/color: var\(--at-ink-strong\);/.test(stop), /font-weight: 500;/.test(stop), /column-gap: 6px;/.test(stop), /flex-wrap: nowrap;/.test(stop),
       /background: var\(--cc-warning-mark\);/.test(sign), /mask: var\(--cc-sign-warning\) center \/ contain no-repeat;/.test(sign)], [true, true, true, true, true, true],
-    'credits: its words that no more can be spent are in the strong ink, a step heavier, after the panel\'s warning sign in the caution\'s colour, on one line beside it');
+    'credits: the note that no more can be spent is in the strong text colour and one weight heavier, after the panel\'s warning sign in the warning colour, on one line beside it');
 
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
@@ -376,7 +377,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const listRow = (/function creditsRow\(c\) \{[\s\S]*?\n  \}\n/.exec(page) || [''])[0];
     eq([/bars\.append\(creditsRow\(u\.credits\)\);/.test(fill), /n\.stop \? 'sl-usage-note sl-usage-stop' : 'sl-usage-note'/.test(listRow),
       /usageBar\(c\.label, c\.percent, c\.level, 'sl-usage-bar sl-usage-credits'\)/.test(listRow), /\.sl-usage-stop::before \{[^}]*mask: url\("data:image\/svg\+xml/.test(css)],
-    [true, true, true, true], 'credits: drawn over the list, the dialog has the same row, its stopping words after the same warning sign');
+    [true, true, true, true], 'credits: drawn over the list, the dialog has the same row, with that note after the same warning sign');
   }
 
   /* ── waiting ── */
@@ -391,7 +392,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       ], 'waiting: the meter\'s 5-hour and weekly windows, not its Fable one, to two decimal places, graded against the program\'s warning share');
       eq([A.knownLimitsOf({ five_hour: { utilization: 1, resetsAt: sec(-1) } }, NOW), A.knownLimitsOf({ seven_day: { utilization: 0.5, resetsAt: sec(5) } }, NOW), A.knownLimitsOf(null, NOW)],
         [[{ label: '5-hour limit', window: 'five_hour', percent: 0, resetsAt: 0, level: 'normal' }], [], []],
-        'waiting: a window already reset at 0% with no reset time, and none without a 5-hour window');
+        'waiting: a window already reset at 0% with no reset time, and no windows at all without a 5-hour window');
 
       const a = A.createAccount({ channels: () => [{ name: 'Work', program: '', args: [], env: {} }], env: {}, home: tmp('waiting-home'), managed: '', transcriptOf: () => '', now: () => NOW });
       const c = fakeConv({ channel: 'Work' });
@@ -428,7 +429,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       const ca = CA.createClaudeAccount({ vscode, engines: () => [], engine: () => own, openUsage: async () => true });
       const r = ca.detailsView({ sessionId: ID, waiting: true }, NOW);
       eq([!!r && typeof r.then, r && r.view && r.view.usage.bars.map((x) => x.percent), r && r.view && r.view.loading, refreshed], ['undefined', [30], 'Loading usage data\u2026', 0],
-        'waiting: asked with waiting, the view command gives at once, without asking the program, the dialog to wait with');
+        'waiting: asked with `waiting`, the view command returns the waiting dialog at once, without asking the program');
     }
 
     const H = require(path.join(root, 'src', 'session-list-host.js'));
@@ -452,7 +453,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       if (typeof s.list.accountWaiting !== 'function') bad('waiting: the session list gives accountWaiting()');
       else {
         eq([await s.list.accountWaiting('claude-code', 0), await s.list.accountWaiting('codex', 0), asked], [{ usageDialog: { waited: true } }, undefined, [{ sessionId: 's1', waiting: true }]],
-          'waiting: View details asks the view command for the dialog to wait with, and no other link does');
+          'waiting: View details asks the view command for the waiting dialog, and no other link does');
       }
     }
     {
@@ -475,7 +476,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       eq([await run({ usageDialog: 'figures' }), await run(undefined)], [
         [{ type: 'usageDialog', view: 'waiting', seq: 1, waiting: true }, { type: 'usageDialog', view: 'figures', seq: 1 }],
         [{ type: 'usageDialog', view: 'waiting', seq: 1, waiting: true }, { type: 'usageDialog', seq: 1, close: true }],
-      ], 'waiting: the page is told to open the dialog at once to wait, then to fill it with the figures, or to close it when they do not come; nothing for another link');
+      ], 'waiting: the page is told to open the waiting dialog at once, then to fill in the figures or, if none come, to close it; another link gets nothing');
     }
     {
       const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
@@ -501,7 +502,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
         p.usageDialog({ seq: 3, close: true });
         p.usageDialog({ seq: 4, view: 'f4' });
         eq(log, ['open w1', 'fill f1', 'close', 'open w2', 'close', 'open w3', 'close', 'open f4'],
-          'waiting: the figures fill the dialog opened to wait for them, and are dropped once it was closed or another View details came; one that gives none closes it');
+          'waiting: the figures fill the dialog opened to wait for them, and are dropped once it was closed or another View details came; an answer with no figures closes it');
       }
       const fill = (/function fillUsage\(view\) \{[\s\S]*?\n  \}\n/.exec(page) || [''])[0];
       const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
@@ -520,7 +521,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const fill = (/function fillUsage\(view\) \{[\s\S]*?\n  \}\n/.exec(page) || [''])[0];
     eq([/const bars = el\('div', 'sl-usage-bars'\);/.test(fill), /bars\.append\(bar\);/.test(fill), /parts\.push\(bars\);/.test(fill),
       css.includes('.sl-usage-bars { display: flex; flex-direction: column; gap: 16px; }'), css.includes('.sl-usage-bar { display: flex; flex-direction: column; gap: 4px; }')],
-    [true, true, true, true, true], 'spacing: drawn over the list, the dialog\'s bars stand 16px apart, as the panel\'s dialog spaces them, each one\'s name, track and words 4px apart');
+    [true, true, true, true, true], 'spacing: drawn over the list, the dialog\'s bars are 16px apart, as in the panel\'s dialog, with each one\'s name, track and words 4px apart');
   }
 
   /* ── opening ── */
@@ -549,10 +550,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 3 });
       await tick();
       eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid']],
-        'opening: while the program is asked again, the host gives the dialog at once the account the engine already knows, as what it shows while it waits');
+        'opening: while the program is asked again, the host at once gives the dialog the account the engine already knows, to show while it waits');
       e.release();
       await tick();
-      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid'], [3, 'ready', 1, 'meter@example.invalid']], 'opening: the answer\'s figures follow, to take its place');
+      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid'], [3, 'ready', 1, 'meter@example.invalid']], 'opening: the answer\'s figures follow, to take the place of the loading view');
       h.x.dispose();
     }
     {
@@ -596,7 +597,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'ready', data: { onboarding: true } });
       const answered = g.now();
       say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'loading', data: { onboarding: false } });
-      eq([waiting, answered, g.now()], [true, true, false], 'opening: Learn Claude Code shows by the account the host gives while the answer is awaited, then by the answer, the later deciding');
+      eq([waiting, answered, g.now()], [true, true, false], 'opening: Learn Claude Code shows by the account the host gives while the answer is awaited, then by the answer once it comes');
     }
     {
       const e = held();

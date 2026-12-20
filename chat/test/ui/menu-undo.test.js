@@ -6,10 +6,11 @@
 /*
  * Undo and Redo from VS Code's Edit menu and the Command Palette while a chat tab is in front (src/host/menu-undo.js,
  * media/edit-history.js). VS Code gives the undo and redo commands to the active custom editor's own history ahead of
- * the focused webview, and a chat tab's holds nothing; so while one is in front the extension's own commands undo and
- * redo go first, tell the pages shown, and run VS Code's own command too (default:undo, default:redo). The page the
- * focus is in, or comes to as the menu or the palette closes, carries the command out as VS Code does in a webview
- * with the focus; with the focus left in VS Code's frame that holds the page, it does nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
+ * the focused webview, and a chat tab's history holds nothing; so while one is in front the extension's own commands
+ * undo and redo go first, pass the command to the pages shown, and run VS Code's own command too (default:undo,
+ * default:redo). The command is carried out by the page that has the focus, or gets it as the menu or the palette
+ * closes, as VS Code does in a webview with the focus; when the focus stays in the VS Code frame around the page, the
+ * page does nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
  * The window step menu-undo runs Undo and Redo from the Command Palette and the Edit menu on a Claude Code, a Codex and
  * an OpenCode page.
  */
@@ -56,7 +57,7 @@ function fakeVscode({ refuse = false } = {}) {
   return { vscode, front, ours, executed, tabs, groups, chat: () => new TabInputCustom(VIEW), other: () => new TabInputCustom('some.otherEditor'), text: () => new TabInputText() };
 }
 
-/* A chat page as menu-undo.js sees it: what it was posted. */
+/* A chat page as menu-undo.js sees it: the messages posted to it. */
 function fakePage({ visible = true } = {}) {
   const posted = [];
   return { posted, panel: { visible }, post: (m) => posted.push(m) };
@@ -84,7 +85,7 @@ test('while a chat tab is in front, undo and redo are the extension\'s own; with
   assert.equal(f.tabs.size() + f.groups.size(), 0);
 });
 
-test('a chat tab in front when the window opens has them from the start', () => {
+test('a chat tab in front when the window opens has the extension\'s Undo and Redo from the start', () => {
   const f = fakeVscode();
   f.vscode.window.tabGroups.activeTabGroup.activeTab = { input: f.chat() };
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
@@ -92,7 +93,7 @@ test('a chat tab in front when the window opens has them from the start', () => 
   mu.dispose();
 });
 
-test('Undo and Redo tell every page shown, and run VS Code\'s own command with the arguments they came with', async () => {
+test('Undo and Redo pass the command to every page shown, and run VS Code\'s own command with the arguments they came with', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   const a = fakePage(), b = fakePage();
@@ -108,7 +109,7 @@ test('Undo and Redo tell every page shown, and run VS Code\'s own command with t
   mu.dispose();
 });
 
-test('a page behind another tab is not told, nor a closed one', async () => {
+test('a page behind another tab, or a closed one, gets no command', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   const hidden = fakePage({ visible: false });
@@ -127,7 +128,7 @@ test('a page behind another tab is not told, nor a closed one', async () => {
   mu.dispose();
 });
 
-test('a page that cannot be told leaves the others and VS Code\'s own command to run', async () => {
+test('a page the command cannot reach leaves the other pages and VS Code\'s own command to run', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   mu.page({ post: () => { throw new Error('disposed'); }, panel: { visible: true } });
@@ -201,11 +202,12 @@ function fakeWindow({ focused = false, held = false, parentThrows = false, colla
   else win.parent = parent;
   const element = (tag, events) => ({ tagName: tag, isConnected: true, ownerDocument: doc, focus(o) { events.push(['focus', tag, o]); doc.activeElement = this; } });
   const fire = (type, data) => { for (const f of [...(listeners[type] || [])]) f({ data }); };
-  /* The frame that holds the page taking the focus as VS Code gives it, or letting it go, as its events say. */
+  /* The frame that holds the page: it takes the focus when VS Code gives it and lets it go when the frame's events say
+     so. */
   const hold = (type) => { for (const f of [...(upListeners[type] || [])]) f({}); };
   return { win, doc, parent, listeners, upListeners, focusCalls, commands, element, fire, hold, send: (data) => fire('message', data), focusIn: (el) => { doc.activeElement = el; fire('focusin'); } };
 }
-/* Attaches the page's side to `w`, and resolves with what came of the next command: [command, ran]. */
+/* Attaches the page's side to the fake window `w`, and resolves with the result of the next command: [command, ran]. */
 const attached = (w, waitMs = 200) => {
   let heard = null;
   const next = () => new Promise((r) => { heard = r; });
@@ -213,7 +215,7 @@ const attached = (w, waitMs = 200) => {
   return next;
 };
 
-test('the focus is the page\'s while its frame has it; VS Code keeps the frame that holds the page out of its reach', () => {
+test('the focus is the page\'s while its frame has it; VS Code keeps the frame that holds the page out of the page\'s reach', () => {
   assert.equal(EH.focusedHere(fakeWindow({ focused: true }).win), true);
   assert.equal(EH.focusedHere(fakeWindow({ held: true }).win), false, 'the holding frame alone: from the page, the same as another part of VS Code');
   assert.equal(EH.focusedHere(fakeWindow({}).win), false, 'somewhere else in VS Code');
@@ -236,7 +238,7 @@ test('the element that had the focus last takes it again only where nothing has 
   assert.equal(EH.refocusOf(w.doc, { ...box, ownerDocument: {} }), null, 'another document\'s');
 });
 
-test('told while the focus is its own, the page undoes and redoes in its box, in the order told', async () => {
+test('given the commands while it has the focus, the page undoes and redoes in its box, in the order given', async () => {
   const w = fakeWindow({ focused: true });
   const next = attached(w);
   const events = [];
@@ -251,7 +253,7 @@ test('told while the focus is its own, the page undoes and redoes in its box, in
   assert.deepEqual(events, [], 'the box had the focus already');
 });
 
-test('the focus coming back as the menu or the palette closes: the page carries the command out then', async () => {
+test('the page carries the command out when the focus comes back as the menu or the palette closes', async () => {
   for (const how of ['frame']) {
     const w = fakeWindow({});
     const next = attached(w, 1000);
@@ -269,7 +271,7 @@ test('the focus coming back as the menu or the palette closes: the page carries 
   }
 });
 
-test('the focus staying elsewhere in VS Code, or a press on the page meanwhile, and the page does nothing', async () => {
+test('the page does nothing while the focus stays elsewhere in VS Code, or when the focus comes from a press on the page', async () => {
   const w = fakeWindow({});
   const next = attached(w, 60);
   w.focusIn(w.element('TEXTAREA', []));
@@ -285,7 +287,7 @@ test('the focus staying elsewhere in VS Code, or a press on the page meanwhile, 
   assert.deepEqual(w.commands, []);
 });
 
-test('the page runs undo and redo alone', async () => {
+test('the page runs only undo and redo', async () => {
   const w = fakeWindow({ focused: true });
   const next = attached(w);
   const got = next();
@@ -312,7 +314,7 @@ test('with nothing focused on the page, the element focused last takes the focus
   assert.deepEqual(order, [['focus', { preventScroll: true }], ['run', 'undo']]);
 });
 
-test('with the focus left in VS Code\'s frame that holds the page, never moved on into the page, the page does nothing', async () => {
+test('the page does nothing while the focus stays in VS Code\'s frame around it and never moves into the page', async () => {
   const w = fakeWindow({ held: true });
   const next = attached(w, 60);
   const events = [];
@@ -320,7 +322,7 @@ test('with the focus left in VS Code\'s frame that holds the page, never moved o
   const got = next();
   w.send({ type: 'editHistory', command: 'undo' });
   assert.deepEqual(await got, ['undo', false]);
-  assert.deepEqual(w.commands, [], 'no Undo in the box while the keys could be another box\'s');
+  assert.deepEqual(w.commands, [], 'no Undo in the box while the keyboard could be in another box');
   assert.deepEqual([events, w.focusCalls], [[], []], 'and no focus taken');
 });
 
@@ -331,12 +333,12 @@ test('every chat page loads edit-history.js before chat.js, which attaches it', 
   const at = names.indexOf('media/edit-history.js');
   assert.ok(at >= 0, 'listed');
   assert.ok(at < names.indexOf('media/chat.js'), 'before chat.js');
-  assert.ok(at < names.indexOf('media/kit.js'), 'out of the run from kit.js to chat.js, which other checks read as one');
+  assert.ok(at < names.indexOf('media/kit.js'), 'outside the files from kit.js to chat.js, which other checks read as one run');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /if \(window\.EditHistory\) window\.EditHistory\.attach\(\{ win: window, doc: document \}\);/);
 });
 
-test('the window\'s chat pages are told of the menus\' Undo and Redo while they are open', () => {
+test('the window\'s chat pages are told of the menus\' Undo and Redo while the pages are open', () => {
   const host = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(host, /require\('\.\/src\/host\/menu-undo'\)\.create\(\{ vscode, viewType: ap\.VIEW_TYPE, log \}\)/);
   assert.match(host, /subs\.push\(menuUndo\)/);

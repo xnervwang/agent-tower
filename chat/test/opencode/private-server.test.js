@@ -54,7 +54,7 @@ test('a server that exits before it listens is started once more', async (t) => 
   assert.equal(lines().filter((x) => x.argv).length, 1, 'the second start listened');
 });
 
-test('one that exits before it listens twice is an error that says what it printed', async (t) => {
+test('one that exits twice before it listens is an error that says what it printed', async (t) => {
   const { env, spawn } = setup(t, () => ({}));
   const never = (bin, args, opts) => childProcess.spawn(process.execPath, ['-e', 'process.stderr.write("SQLiteError: database is locked"); process.exit(1)'], opts);
   await assert.rejects(ps.withServer({ bin: 'opencode', env, cwd: os.tmpdir(), spawn: never, retryMs: 50 }, async () => 'x'),

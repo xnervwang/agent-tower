@@ -200,7 +200,7 @@ When you ask to archive conversations, Agent Tower skips any that are working, w
 
 ### Model and effort changes
 
-When you ask a supervisor to change a Claude Code conversation's model or effort, Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off and the effort change if `agentTower.chat.rememberEffortPerConversation` is off. A supervisor's model change applies only to that conversation, so it leaves Claude Code's user settings and the starting model for new conversations unchanged. With `agentTower.chat.rememberModelPerConversation` off, the conversation would lose the supervisor's model choice when its `claude` program starts again. With `agentTower.chat.rememberEffortPerConversation` off, Agent Tower would save the effort choice in Claude Code's user settings as the default effort for every conversation.
+When you ask a supervisor to change a Claude Code conversation's model, the change applies only to that conversation and leaves Claude Code's user settings and the starting model for new conversations unchanged. Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off because the conversation would lose the supervisor's model choice when its `claude` program starts again. If `agentTower.chat.rememberEffortPerConversation` is off, Agent Tower refuses a supervisor's request to change the conversation's effort because it would save that choice in Claude Code's user settings as the default effort for every conversation.
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 
@@ -220,19 +220,19 @@ You can still use the **Supervisor** panel while the background process handles 
 
 ### What needs an open window
 
-To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. The new conversation belongs to that window: it opens there with no tab unless the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)), and it is temporary only if the supervisor asked for that. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
+To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. The new conversation belongs to that window and opens there. It gets a tab only if the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)) and is temporary only on request. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
 
 Closing a tab, putting a suggested answer on a plan row and archiving a conversation also need an open VS Code window; without one, the background process skips the request and tells the supervisor why.
 
-A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The message goes to the conversation there as your message, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as one the supervisor passed on: your message's box with a purple bar, and `Sent by <supervisor>` under it. A request to resume a conversation, or to start one, opens no tab either.
+A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The conversation gets the message as if you had sent it, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as one the supervisor passed on: your message's box with a purple bar, and `Sent by <supervisor>` under it.
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or with no page in the VS Code window whose first folder is its folder, takes the message as yours, and the supervisor peeks it and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
 The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
 
-- `--tab` opens the tab in the background, in a window with the conversation's folder as its first folder: behind the tab in front of its editor group, with your keyboard focus, the window in front and the tab you're looking at left as they are. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
+- `--tab` opens a background tab in a window whose first folder is the conversation's folder. The tab in front of that editor group stays in front, and your keyboard focus and the window in front do not change. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
 - `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
 
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.
@@ -241,9 +241,9 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
-When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. A single quiet turn, a notice the supervisor answered in words, or any message in between is shown as before and starts a new group.
+When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
 
-If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so a supervisor isn't told the same thing twice when one takes over from the other.
+If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 
 When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
@@ -251,19 +251,19 @@ Only the lead gets notices about questions for you in the conversation's plan. A
 
 ### When a turn ends
 
-When a supervisor sends a conversation a message, it gets one notice when the first turn after that message ends. Later turns, such as one the conversation starts when its background work ends, don't bring another notice; the supervisor's next message does. If you type in the conversation after that message, the turn no longer counts as the supervisor's, and no notice is sent. A supervisor's own work plan that waits on or names the conversation brings no notices.
+After sending a message to a conversation, the supervisor gets one notice at the end of the first turn that follows the message. Later turns, such as one the conversation starts when its background work ends, don't bring another notice; the supervisor's next message does. If you type in the conversation after that message, the turn no longer counts as the supervisor's, and no notice is sent. No notice is sent if a supervisor's own work plan waits on or names the conversation.
 
-A notice that a turn ended gives the conversation's brief status, when the conversation wrote it during that turn, or the first lines of what it wrote in that turn.
+If the conversation wrote a brief status during the turn, the end-of-turn notice shows it. Otherwise, the notice shows the first lines of the conversation's output from that turn.
 
-When a conversation has done what its lead asked, it sends the lead one message between conversations saying what it did and what came of it. That message hands the work back. The conversation sends its lead no other progress messages; questions for you go in its plan.
+When a conversation has done what its lead asked, it sends the lead one message between conversations describing its work and the result, and that message hands the work back. The conversation sends its lead no other progress messages; questions for you go in its plan.
 
-Background work can keep running after a turn. When that work ends and the conversation doesn't start a turn of its own within 5 minutes, its lead gets a notice that the conversation hasn't seen how the work ended. If a `claude --bg` session or `claude -p` worker started by the conversation ended without finishing, the same notice names it. When the conversation starts a turn within those 5 minutes, as it usually does to look at the result, no notice is sent.
+Background work can keep running after a turn. When that work ends and the conversation doesn't start a turn of its own within 5 minutes, its lead gets a notice that the conversation hasn't looked at the result. If a `claude --bg` session or `claude -p` worker started by the conversation ended without finishing, the same notice names it. The conversation usually starts a turn to check the result before the 5 minutes are up. In that case, its lead gets no notice.
 
 ### When a conversation stops
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-When a conversation closes a top-level row of its plan, as done or dropped, the lead hears about it once, whoever started the turn. Rows inside a row aren't reported.
+When a conversation closes a top-level row of its plan, as done or dropped, the lead hears about it once, whoever started the turn. Nested rows aren't reported.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 

@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* Checks the words by which the corpus-switch steps know that the uninstalls Agent Tower's notice started are over
+/* Checks the words the corpus-switch steps use to tell that the uninstalls Agent Tower's notice started are over
    (lib/corpus-switch.js UNINSTALLED), against the notices src/old-extensions.js uninstall() gives, and against VS Code's
    own notice that extensions changed on disk, which the other window shows as soon as the first of them is gone. */
 const test = require('node:test');
@@ -26,13 +26,13 @@ async function noticesOf(fails = []) {
   return said;
 }
 
-test('Agent Tower\'s notice after all four are uninstalled is known for the end', async () => {
+test('Agent Tower\'s notice after all four are uninstalled is recognized as the end', async () => {
   const said = await noticesOf();
   assert.strictEqual(said.length, 1);
   assert.match(said[0], UNINSTALLED, said[0]);
 });
 
-test('its warning when one of them could not be uninstalled is known for the end too', async () => {
+test('its warning when one of them could not be uninstalled is recognized as the end too', async () => {
   const said = await noticesOf(['xnervwang.agent-plus']);
   assert.strictEqual(said.length, 1);
   assert.match(said[0], UNINSTALLED, said[0]);

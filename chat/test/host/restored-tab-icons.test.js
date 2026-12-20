@@ -10,7 +10,7 @@
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
  * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
  * the same before its page is made as after: the three blocks of Agent Tower's icon in that agent's colour, with no dot.
- * Its file name pattern is one on the path that only the session ids of that agent match, and no ordinary file's path.
+ * Its file name pattern matches only paths that hold a session id of that agent, never an ordinary file's path.
  */
 const test = require('node:test');
 const assert = require('node:assert');

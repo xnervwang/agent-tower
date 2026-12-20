@@ -77,7 +77,7 @@ function runView(engine) {
   return vm.toView(vm.reduceAll(ev, vm.initialState(), t0 + 115000));
 }
 
-/* In the page: the run's line, the notices and which of them show, and the replies that show. */
+/* In the page: the run's line, the notices, which of them show, and the replies shown. */
 function readRun() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden'
     && (typeof n.checkVisibility !== 'function' || n.checkVisibility({ checkVisibilityCSS: true }));
@@ -166,7 +166,7 @@ function click({ which, on }) {
   return true;
 }
 
-/* Checks an opened block `b` (of the message `what` names) against the raw message `raw` it holds. */
+/* Checks the opened block `b` against `raw`, the raw message it holds; `what` names the message. */
 function openChecks(check, b, what, raw, tag) {
   const near = (a, z, by) => Math.abs(a - z) <= by;
   check(!!b && b.open && b.bodyShown && !b.lineShown && !b.lineLeft,
@@ -246,7 +246,7 @@ async function run(t) {
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), runView(p.engine));
         const readR = () => chat.evaluate(readRun).catch(() => null);
         const whenR = (ok, ms = 10000) => until(async () => { const v = await readR(); return v && ok(v) ? v : null; }, ms, 200);
-        /* Only the user's turn's reply and the loud one show: no quiet reply. */
+        /* Only the reply to the user's turn and the loud one show; no quiet reply does. */
         const quietShown = (v) => v.replies.length !== 2 || v.replies.some((r) => r === '-' || r === '[[quiet]]');
         const r0 = (await whenR((v) => v.notices === 4 && !!v.head, 20000)) || await readR();
         check(!!r0 && r0.heads === 1 && r0.head.shown && r0.head.words === '3 updates' && r0.head.mark && r0.head.beforeFirst && !r0.head.open && r0.head.expanded === 'false',
@@ -257,7 +257,7 @@ async function run(t) {
         const r1 = (await whenR((v) => !!v.head && v.head.open && v.shownNotices.length === 4)) || await readR();
         check(!!r1 && r1.head.open && r1.head.expanded === 'true' && r1.shownNotices.length === 4 && /"Docs 1" finished its turn/.test(r1.shownNotices[0])
           && /"Docs 3" is waiting for the user/.test(r1.shownNotices[2]) && !quietShown(r1),
-        `notice run, ${p.agent}: a click opens the run in place to its three notices, each drawn as alone, its quiet replies still hidden`, r1);
+        `notice run, ${p.agent}: a click opens the run in place to its three notices, its quiet replies still hidden`, r1);
         await page.mouse.move(2, 450);
         const runShot = { features: ['notice-fold'], part: EDITOR,
           expect: `A ${p.agent} page in a dark theme: the user's "Watch the release work for me." and the reply "Watching it.", then a line with Agent Tower's mark (a dark rounded square with three coloured parts) at the left and a grey bubble saying "3 updates" with a chevron pointing down, and under it three of Agent Tower's notices, each with the mark, "Agent Tower" and a time over a grey bubble: '"Docs 1" finished its turn', '"Docs 2" finished its turn', '"Docs 3" is waiting for the user'. Then a fourth notice '"Docs 4" has a question for the user in its plan' and the reply "Docs 4 needs the user: it asks which flag to ship.". Not: a dash or [[quiet]] shown as a reply, the "3 updates" line under the notices, or two such lines.` };

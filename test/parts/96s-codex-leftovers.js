@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * What a Codex conversation tells the page beyond its turns, against the stand-in app-server with
- * test/fake-codex/leftovers.js: the approval policy and sandbox it runs with, a model or effort picked here kept in the
- * conversation's own settings and one changed elsewhere followed, the four answers of a file change, how a question
- * waits (one Codex answers by itself, an MCP tool's call to approve), a sub-agent's request shown in the conversation
- * that started it, a conversation unarchived elsewhere, a rename Codex cannot keep, a replay read a page of turns at a
- * time, and a listed row's goal once its row is on the screen.
+ * What a Codex conversation tells the page besides its turns, tested against the stand-in app-server with
+ * test/fake-codex/leftovers.js: the approval policy and sandbox it runs with; a model or effort picked here, which is
+ * kept in the conversation's own settings, and one changed elsewhere, which the page follows; the four answers to a
+ * file change; how a question waits (one Codex answers by itself, an MCP tool's call waiting for approval); a
+ * sub-agent's request, shown in the conversation that started it; a conversation unarchived elsewhere; a rename Codex
+ * cannot keep; a replay that reads a page of turns at a time; and a listed row's goal, read once the row is on the
+ * screen.
  */
 const fs = require('fs');
 const path = require('path');
@@ -408,7 +409,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await withGoals._goalReads();
       const row = (await withGoals.listSessions()).find((r) => r.id === listedId);
       eq([!!first && 'goal' in first, row && row.goal && [row.goal.status, row.goal.objective]], [false, ['paused', 'Keep the build green']],
-        'a row listed before it is on the screen carries no goal; once its row is on the screen its goal is read, and the next listing carries it');
+        'a row listed before it is on the screen has no goal; once the row is on the screen its goal is read, and the next listing includes it');
     } finally { await withGoals.dispose(); }
   });
 };

@@ -171,7 +171,7 @@ async function run(t) {
   r = await drawn(11);
   if (!check(!!r, 'the page draws the Claude Code conversation', await chat.evaluate(readPage))) return;
   check(kinds(r) === 'user tool agent member agent program agent member agent member program agent',
-    "the subagent's message, its end, Release desk's message and the session's result are each a member's or the program's; the report its end's notice brings is no message, as Claude Code's panel draws a notice as its line alone", r.rows.map((x) => `${x.kind}: ${x.name || ''} ${x.words}`));
+    "the subagent's message, its end, Release desk's message and the session's result are each a member's or the program's; the report that comes with the subagent's end notice is not a message, since Claude Code's panel draws such a notice as a line on its own", r.rows.map((x) => `${x.kind}: ${x.name || ''} ${x.words}`));
   const members = r.rows.filter((x) => x.kind === 'member');
   check(members[0].name === 'Count files' && members[0].tag === 'subagent' && members[0].mark === 'C' && members[0].link && !members.some((x) => x.words === '17 files in src, 4 of them tests.'),
     'the subagent speaks under its name, with subagent beside it, and its report is not a message of its own', members);

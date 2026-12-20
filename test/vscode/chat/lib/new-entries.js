@@ -5,11 +5,11 @@
 'use strict';
 /*
  * Step new-entries: each way of starting a conversation without naming an agent starts the agent shown on the session
- * list's New bar, in that way's own place. Until an agent is picked on the bar, the bar shows the agent the settings
- * choose. Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model, which chooses no
- * agent, so the bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex then puts Codex
- * on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on the bar, each
- * way is used once:
+ * list's New bar, in the place where that way starts conversations. Until an agent is picked on the bar, the bar shows
+ * the agent the settings choose. Here agentTower.chat.engine is auto and agentTower.chat.model holds an OpenCode model,
+ * which chooses no agent, so the bar shows Claude Code, the first agent found. Setting agentTower.chat.engine to Codex
+ * puts Codex on the bar, and every way starts Codex. Then, with each of Claude Code, Codex and OpenCode picked on
+ * the bar, each way is used once:
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
  *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
@@ -22,11 +22,11 @@
  *
  * The entries that start a conversation in the Agent Tower Chat view (the bar's New in sidebar and the list's + after
  * it, New Conversation in the Sidebar, the view's +) keep the empty view's own page for a new Claude Code or Codex
- * conversation, its box given the keyboard, while the view shows that page; the step waits for it first.
+ * conversation, with the focus in its box, while the view shows that page; the step waits for it first.
  *
- * and a command that names its agent still starts that agent. Last, the list's + run right after a reload, with the
- * list in front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code
- * and Codex as their channels (the settings lib/agent-logos.js gives) and the fake OpenCode backend.
+ * A command that names its agent still starts that agent. Last, the list's + run right after a reload, with the list in
+ * front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code and
+ * Codex as their channels (the settings lib/agent-logos.js gives) and the fake OpenCode backend.
  */
 const fs = require('fs');
 const path = require('path');
@@ -114,7 +114,7 @@ async function run(t) {
     await exec(command)();
     return 'command';
   };
-  /* Returns a function that clicks the + in `part` that runs `command`. */
+  /* Returns a function that clicks the + in `part` whose command is `command`. */
   const viaUi = (command, part) => () => titlePlus(part, command);
   const chatSide = async () => {
     const side = await sidebarNow();
@@ -160,10 +160,10 @@ async function run(t) {
   };
   /* The side bar the Agent Tower Chat view is in, once it has been shown. */
   let plusPart = AUX;
-  /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open: also while the empty
-     Agent Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or
-     Codex on the bar once the view has made that page. That page stays: the same conversation, still waiting for its
-     first message. */
+  /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open. It does so even while
+     the empty Agent Tower Chat view holds its page for a new conversation of the bar's agent, as the view does with
+     Claude Code or Codex on the bar once it has made that page. That page stays as it was: the same conversation, still
+     waiting for its first message. */
   const noStandby = async (name, ctx, act, { agent }) => {
     const standby = agent === 'opencode' ? '' : await until(async () => (await sidebarNow()).standby || null, 15000, 300);
     if (!standby) return tryEntry(name, ctx, act, { agent, where: 'tab' });
@@ -184,10 +184,10 @@ async function run(t) {
     await sleep(400);
     return null;
   };
-  /* An entry that starts a conversation in the Agent Tower Chat view, `act` (by default the view's +): with Claude Code
-     or Codex on the bar the empty view holds its own page for a new conversation of that agent once it has made one,
-     and the entry keeps that page (lib/side-plus.js): the same conversation, no tab, its box given the keyboard.
-     Otherwise it starts the bar's agent in the view. */
+  /* Uses `act`, an entry that starts a conversation in the Agent Tower Chat view (by default the view's +). With Claude
+     Code or Codex on the bar, the empty view holds its own page for a new conversation of that agent once it has made
+     one, and the entry keeps that page (lib/side-plus.js): the same conversation, no tab, and the focus in its box.
+     Otherwise the entry starts the bar's agent in the view. */
   const viewPlus = async (ctx, agent, name = "the Agent Tower Chat view's +", act = null) => {
     const go = act || viaUi('agentTower.chat.sidebarNewSession', plusPart);
     const own = agent === 'opencode' ? '' : (await until(async () => { const s = await sidebarNow(); return s && s.standby && s.current === s.standby ? s.standby : null; }, 15000, 300)) || '';
@@ -197,7 +197,7 @@ async function run(t) {
     const beforeTabs = (await tabIds()).length;
     let how = '', err = '';
     try { how = (await go()) || ''; } catch (e) { err = String((e && e.message) || e).slice(0, 200); }
-    /* Done once the page's box has the keyboard, which the + gives it. */
+    /* Done once the page's box has the focus, which the + gives it. */
     const boxed = await until(async () => {
       for (const f of page.frames()) {
         try {
@@ -210,7 +210,7 @@ async function run(t) {
     const side = await sidebarNow();
     const seen = boxed ? agentOfName(await boxed.evaluate(() => document.body.dataset.agent || '').catch(() => '')) : '';
     check(!!boxed && seen === agent && side.current === own && side.standby === own && (await tabIds()).length === beforeTabs,
-      `new entries, ${ctx.bar}: ${name} keeps the empty Agent Tower Chat view's own page for a new ${NAMES[agent]} conversation, its box given the keyboard`,
+      `new entries, ${ctx.bar}: ${name} keeps the empty Agent Tower Chat view's own page for a new ${NAMES[agent]} conversation, with the focus in its box`,
       { entry: name, ...ctx, how, err, own, agent: seen, sidebarAfter: side, dialogs: await dismiss() });
     await sleep(400);
     return null;

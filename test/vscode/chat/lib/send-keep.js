@@ -7,13 +7,13 @@
  * The window's side of sending a message, the part the three chat pages share, tested on a Codex page (step
  * cx-send-keep) and an OpenCode page (step send-keep) whose conversations run in the conversation host, for
  * test/vscode/chat/run.js: the message kept by the window until the host has it (src/agent-host/remote.js outbox), and
- * the save of the edited files before it goes, for which the window waits SAVE_MS at most (chat/src/ui/chat-panel.js
- * saveFirst()). Each step runs in a window of its own on the run's home, with agentTower.chat.runInBackground on;
+ * the save of the edited files before it is sent, which the window waits for at most SAVE_MS
+ * (chat/src/ui/chat-panel.js saveFirst()). Each step runs in a window of its own on the run's home, with agentTower.chat.runInBackground on;
  * Codex runs on the stand-in app-server (test/fake-codex/conv.js, with release-file.js letting the step release its
  * held turn through a file), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
- *   SK2  a turn starts and keeps running (Codex's held until the step releases it, OpenCode's waiting a while), and a
+ *   SK2  a turn starts and keeps running (Codex's is held until the step releases it; OpenCode's waits a while), and a
  *        message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
  *   SK4  once the turn ends the message is answered exactly once;
@@ -22,10 +22,10 @@
  *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and the conversation's tab
  *        closed at once: the window keeps it, and once the tab opens again it is answered exactly once;
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
- *        saves under way, so this one ends): the reloaded window sends the message the window kept, the old window's
- *        send may still reach the host while it closes, and the message is answered exactly once.
- * A message counts as answered once when the page shows it once with a reply after it: what the reply says depends on
- * what went with the message, such as the file the user's editor has open.
+ *        saves under way, so this one ends): the reloaded window sends the kept message, the old window's send may
+ *        still reach the host while it closes, and the message is answered exactly once.
+ * A message counts as answered exactly once when the page shows it a single time with a reply after it: what the reply
+ * says depends on what went with the message, such as the file the user's editor has open.
  *
  * The window, its host and the file system are gone at the end, the edited file put back. Words are made up.
  */
@@ -182,7 +182,7 @@ async function run(t, engine) {
        conversation's id (lib/cx-firstsend.js). */
     id = f0 ? (engine === 'codex' ? await until(async () => { const x = await f0.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return x && x !== start ? x : null; }, 30000) || start : start) : '';
     const working = !!id && !!(await until(async () => { const s = await look(id, W.queued); return s && s.status === 'working' ? s : null; }, 30000, 300));
-    if (!check(working, `${label}: a conversation has a turn running that has not ended`, { start, id })) return;
+    if (!check(working, `${label}: a conversation has a turn running`, { start, id })) return;
     await say(id, MESSAGE[engine](W.queued));
     check(!!await until(() => queuedNow(id), 20000, 300), `${label}: a message sent while the turn runs shows Queued`, await look(id, W.queued));
 
@@ -213,7 +213,7 @@ async function run(t, engine) {
     await say(id, MESSAGE[engine](W.saved));
     const s5 = await answeredOnce(id, W.saved, 45000);
     check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered exactly once`, { ms: Date.now() - at5, page: s5.page });
-    check(labelled() === label5, `${label}: the window's log does not say a message the page sent was kept by an earlier tab or window`, { lines: labelled() - label5 });
+    check(labelled() === label5, `${label}: the window's log has no line saying an earlier tab or window kept a message from this page`, { lines: labelled() - label5 });
 
     // SK6. Sent with the save hanging, its tab closed at once and opened again.
     const kept6 = resent();

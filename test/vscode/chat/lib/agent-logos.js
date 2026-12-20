@@ -803,9 +803,9 @@ async function run(t) {
         check(!place.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vh : '?'} pixels high: the wordmark's top where the Claude Code panel puts its own`,
           { place, seen: seen && { vh: seen.vh, headBottom: seen.headBottom, above: seen.above, late: seen.late, welcome: seen.welcome, wordmark: seen.wordmark, chatFs: seen.chatFs } });
         if (th === LOOK_THEMES[0]) {
-          /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
-             OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             when off, has its glyph at 0.6 opacity on those two pages and the button itself, with its focus ring, at
+          /* The ring of a conversation with nothing used yet: 6% of it drawn at its top on a Claude Code or OpenCode
+             page, as the Claude Code panel draws a new conversation's ring, and none on a Codex page. Focus view, when
+             off, has its glyph at 0.6 opacity on those two pages and the button itself, with its focus ring, at
              full opacity like the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
