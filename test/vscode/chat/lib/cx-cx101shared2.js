@@ -14,7 +14,7 @@
  *                    strong ink and its time at the start of its first line in a narrow tab; and, for the record, a
  *                    read row's file name, a command row's box and a small table's width; a turn's change card right
  *                    under the reply's words, and the reply's Copy and the buttons after it under the card, as Codex's
- *                    own page closes a turn
+ *                    own page closes a turn, the reply's time line over its words
  */
 const fs = require('fs');
 const os = require('os');
@@ -125,7 +125,7 @@ function readCard() {
   const acts = reply ? reply.querySelector(':scope > .reply-acts') : null;
   const meta = reply ? reply.querySelector(':scope > .meta') : null;
   const r = (n) => { if (!n) return null; const b = n.getBoundingClientRect(); return { top: Math.round(b.top * 10) / 10, bottom: Math.round(b.bottom * 10) / 10, left: Math.round(b.left), width: Math.round(b.width) }; };
-  return { inReply: !!reply && card.parentElement === reply, beforeLine: !!meta && card.nextElementSibling === meta, words: r(words), card: r(card), box: r(box), acts: r(acts), meta: r(meta),
+  return { inReply: !!reply && card.parentElement === reply, beforeActs: !!acts && card.nextElementSibling === acts, words: r(words), card: r(card), box: r(box), acts: r(acts), meta: r(meta),
     dot: getComputedStyle(card, '::before').display };
 }
 
@@ -219,14 +219,14 @@ async function run(t) {
     ], Date.now()));
     await cx.pointerAway(chat);
     const card = await until(async () => { const c = await chat.evaluate(readCard); return c && c.acts && c.box ? c : null; }, 8000) || await chat.evaluate(readCard);
-    check(!!card && card.inReply && card.beforeLine && !!card.meta && card.meta.top >= card.card.bottom - 0.5 && card.acts.top >= card.card.bottom - 0.5,
-      "a turn's change card sits right under the reply's words, and the reply's time line, with Copy and the other buttons on it, comes after the card, as on Codex's own page", card);
+    check(!!card && card.inReply && card.beforeActs && !!card.meta && !!card.words && card.meta.bottom <= card.words.top + 0.5 && card.acts.top >= card.card.bottom - 0.5,
+      "a turn's change card sits right under the reply's words, and the reply's Copy and the other buttons come after the card, as on Codex's own page; the reply's time line is over its words", card);
     check(!!card && !!card.words && card.box.top >= card.words.bottom + 0.5 && card.dot === 'none',
       "the card's box starts below the reply's words, with no dot of its own", card);
     const relReads = await until(async () => { const r = await chat.evaluate(readReads); return r.length && r[0].link ? r : null; }, 5000) || await chat.evaluate(readReads);
     console.log(`  note  Codex read row of a path from the folder ${JSON.stringify(relReads)}; card ${JSON.stringify(card)}`);
     await shot('cxs2-4-card-under-reply', { features: ['codex change card order'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation, "Round the total, then read the report.", a row "Read report.py", the reply "The total is rounded." and right under its words a card with an icon, "Edited budget.py" or the file\'s name and "+1 -0", Undo and View changes; under the card one line with small grey buttons (copy, bookmark, three dots) at its left and the time and figures in small grey type after them. Neither the buttons nor the time are between the reply\'s words and the card.' });
+      expect: 'The editor area split in two: on the left a Codex conversation, "Round the total, then read the report.", a row "Read report.py", the reply "The total is rounded." and right under its words a card with an icon, "Edited budget.py" or the file\'s name and "+1 -0", Undo and View changes; under the card one line with small grey buttons (copy, bookmark, three dots) at its left; the time and figures in small grey type on a line of their own right over the reply\'s words. Neither the buttons nor the time are between the reply\'s words and the card.' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
