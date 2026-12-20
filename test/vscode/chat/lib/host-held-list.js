@@ -13,6 +13,12 @@
  * it runs in the Agent Tower background process, the host going on with its turn, and once that turn has run to its end
  * the tab opens it here by itself with the turn's reply. No notice says to close it there first, or that it is open in
  * another VS Code window. The setting stays off, as the run has it.
+ *
+ * Listed busy's turn waits on the fake backend's release file (chat/test/vscode/fake-backend.js
+ * AGENT_TOWER_CHAT_FAKE_RELEASE): the step ends it once its tab has shown the turn running there, and its 40 seconds
+ * remain the longest it waits. The variable goes into OpenCode's environment once the window runs its conversations in
+ * the host, so that the change restarts the host's OpenCode with it, whether the host started now or an earlier step
+ * left it running.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,9 +30,9 @@ const BUSY_TEXT = 'Wait 40 seconds, then reply with only the word listlate.';
 const RUNS_THERE = 'Running in the Agent Tower background process';
 const REFUSED = /Close it there first|another VS Code window/;
 
-/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front, root } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, root } = t;
   const { setting } = require('./window').helpers(call);
   const list = require('./session-list').create({ page, call, until, sleep });
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
@@ -75,12 +81,14 @@ async function run(t) {
     await list.row(id).click();
     return true;
   };
+  const releaseFile = path.join(root, 'listed-release');
   const ids = [];
   try {
     // HL1. The setting on, after a reload: the conversations run in the host.
     await setting('agentTower.chat.runInBackground', true);
     await reloaded();
     check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
+    await setting('agentTower.chat.opencode.environment', { AGENT_TOWER_CHAT_FAKE_RELEASE: releaseFile });
 
     // HL2. Listed idle, its turn over, and Listed busy, a turn running in the host; their tabs closed, the host keeping both.
     const idle = await fresh('Listed idle');
@@ -126,6 +134,8 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await shot('hl1-list-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'session list'],
       expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
+    /* The tab has shown the turn running in the host; what follows needs it over. */
+    try { fs.writeFileSync(releaseFile, '1'); } catch (_) { /* the turn waits all its seconds */ }
 
     // HL6. Once its turn has run to its end in the host, Listed busy's tab opens it here by itself.
     const done = await settled(busy.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /listlate/.test(s.log.replace(BUSY_TEXT, '')), 90000);
@@ -141,6 +151,8 @@ async function run(t) {
   } finally {
     for (const id of ids.filter(Boolean)) await closeTabs(id);
     if (await ext('return api.test.usesHost();').catch(() => false)) { await setting('agentTower.chat.runInBackground', false); await reloaded(); }
+    /* With the window running its conversations here, so that the change restarts only this window's OpenCode. */
+    await setting('agentTower.chat.opencode.environment', undefined).catch(() => {});
   }
 }
 

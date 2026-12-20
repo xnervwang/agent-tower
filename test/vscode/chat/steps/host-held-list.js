@@ -9,5 +9,5 @@ module.exports = {
   order: 1850,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, ext, check, shot, until, sleep, frameWith, w, p, chatUris, front }) => require('../lib/host-held-list').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front }),
+  run: ({ page, call, ext, check, shot, until, sleep, frameWith, w, p, chatUris, front, root }) => require('../lib/host-held-list').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front, root }),
 };
