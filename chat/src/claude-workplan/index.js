@@ -28,7 +28,9 @@
  * The resources skill (RESOURCES_SKILL) is in the copy only while resource registration runs: Claude Code lists the
  * skills of this copy in each conversation it starts. Windows of editors whose settings differ would stage it in turn,
  * so STAGED_BY notes the choice the copy was staged for, with when the window took it up, and a window whose choice is
- * older and the other way leaves the copy as that choice has it (resourcesChoice()).
+ * older and the other way leaves the copy as that choice has it (resourcesChoice()). The schedules skill
+ * (SCHEDULES_SKILL), which tells the model how to ask for a scheduled task, is in the copy the same way only while the
+ * scheduled-task tools are offered, its choice noted beside the other (schedulesChoice(), off when not given).
  *
  * Beside each conversation's plan, <id>.json, the plugin's hooks and the extension keep files of their own named
  * <id><suffix> (SIDE_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last note about its lead supervisor in
@@ -218,6 +220,9 @@ function digest(dir) {
 /* The skill that tells the model to register what the conversation makes (shared/plugin/hooks/resources.py), staged only
    while resource registration runs (src/token-mode.js FEATURES). */
 const RESOURCES_SKILL = 'resources';
+/* The skill of the scheduled-task tools (shared/plugin/claude/schedule-task.py), staged only while they are offered:
+   scheduled tasks on and src/token-mode.js FEATURES scheduleTools running. */
+const SCHEDULES_SKILL = 'schedules';
 
 /* A hook as the plugin ships it: python3 and its arguments, each quoted. */
 const HOOK_COMMAND = /^python3((?: "[^"]+")+)$/;
@@ -252,13 +257,15 @@ function rewriteHooks(file, fit) {
  * copy keeps neither hooks nor skills: hooks that cannot start would put an error in every turn.
  *
  * With `resources` false the copy leaves out skills/resources, whatever the Python: Claude Code lists a plugin's skills
- * from this copy in each conversation it starts, and registering is refused while the feature is off.
+ * from this copy in each conversation it starts, and registering is refused while the feature is off. With `schedules`
+ * anything but true it leaves out skills/schedules, as the scheduled-task tools refuse then.
  */
-function fitHooks(dir, python, { platform = process.platform, othersHavePython = false, resources = true } = {}) {
+function fitHooks(dir, python, { platform = process.platform, othersHavePython = false, resources = true, schedules = false } = {}) {
   const plugin = path.join(dir, PLUGIN);
   const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
   const windows = platform === 'win32';
   if (resources === false) fs.rmSync(path.join(plugin, 'skills', RESOURCES_SKILL), { recursive: true, force: true });
+  if (schedules !== true) fs.rmSync(path.join(plugin, 'skills', SCHEDULES_SKILL), { recursive: true, force: true });
   if (!python && (windows || !othersHavePython)) {
     fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
     fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
@@ -318,9 +325,16 @@ const sameFolder = (a, b) => !!a && !!b && typeof a === 'object' && typeof b ===
  * way and older than the one noted, and not its own, stages for the noted one rather than take turns with that window;
  * the user's next change in any window is the latest choice again. Returns { on, at, writer }.
  */
-function resourcesChoice(mine, had) {
-  if (!mine || typeof mine !== 'object') return { on: mine !== false, at: 0, writer: '' };
-  const m = { on: mine.on !== false, at: Number(mine.at) || 0, writer: String(mine.writer || '') };
+function resourcesChoice(mine, had) { return choiceOf(mine, had, true); }
+
+/* The same for the scheduled-task tools, which are off when the window gives no choice. */
+function schedulesChoice(mine, had) { return choiceOf(mine, had, false); }
+
+/* A window's choice `mine` against the one noted, `had`, as resourcesChoice() says; `fallback` when `mine` names none. */
+function choiceOf(mine, had, fallback) {
+  if (mine === undefined || mine === null) return { on: fallback, at: 0, writer: '' };
+  if (typeof mine !== 'object') return { on: fallback ? mine !== false : mine === true, at: 0, writer: '' };
+  const m = { on: fallback ? mine.on !== false : mine.on === true, at: Number(mine.at) || 0, writer: String(mine.writer || '') };
   const h = had && typeof had === 'object' && typeof had.on === 'boolean' && Number.isFinite(had.at) ? had : null;
   if (h && h.on !== m.on && h.at > m.at && !(m.writer && h.writer === m.writer)) return { on: h.on, at: h.at, writer: String(h.writer || '') };
   return m;
@@ -335,11 +349,12 @@ function resourcesChoice(mine, had) {
  * Python files of the one it replaces, and this machine's file, named `machine` (pythons.js machineName()), is then
  * written in whichever copy is in place. `resources` is the window's choice of resource registration (resourcesChoice();
  * on when not given): the copy keeps skills/resources only for a choice that has it on, and STAGED_BY notes a window's
- * choice the copy was staged for. Returns { changed }, with `resources`, given a choice, whether the copy suits
- * registration on (not said for a copy left to another build), `newer`, the build whose copy was left in place because
- * it is newer, or `tie`, the build whose copy was left because neither is newer.
+ * choice the copy was staged for. `schedules` is the same for the scheduled-task tools (schedulesChoice(); off when not
+ * given), noted beside it. Returns { changed }, with `resources`, given a choice, whether the copy suits
+ * registration on (not said for a copy left to another build), `schedules` the same for the tools, `newer`, the build
+ * whose copy was left in place because it is newer, or `tie`, the build whose copy was left because neither is newer.
  */
-function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName(), resources }) {
+function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName(), resources, schedules }) {
   const to = marketDir(home);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${tag}.new`, old = `${tag}.old`;
@@ -352,20 +367,22 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
   try {
     const staged = readJson(path.join(to, STAGED_BY));
     const choice = resourcesChoice(resources, staged && typeof staged === 'object' ? staged.resources : null);
-    /* What the answer says of the choice, for a caller that gave one; a window's choice (one with a writer) is noted. */
-    const said = resources === undefined ? {} : { resources: choice.on };
+    const sChoice = schedulesChoice(schedules, staged && typeof staged === 'object' ? staged.schedules : null);
+    /* What the answer says of the choices, for a caller that gave them; a window's choice (one with a writer) is noted. */
+    const said = Object.assign(resources === undefined ? {} : { resources: choice.on }, schedules === undefined ? {} : { schedules: sChoice.on });
+    const notes = Object.assign(choice.writer ? { resources: choice } : {}, sChoice.writer ? { schedules: sChoice } : {});
     fs.cpSync(from, next, { recursive: true });
-    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine), resources: choice.on });
+    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine), resources: choice.on, schedules: sChoice.on });
     const want = digest(next);
     if (want && digest(to) === want) {
-      noteChoice(to, staged, choice, build);
+      noteChoice(to, staged, notes, build);
       return own({ changed: false, ...said });
     }
     if (newerBuild(staged, build)) return own({ changed: false, newer: staged });
     if (staged && typeof staged === 'object' && !Array.isArray(staged) && !newerBuild(build, staged) && !sameBuild(staged, build) && !sameFolder(staged, build)) {
       return own({ changed: false, tie: staged });
     }
-    fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(choice.writer ? { ...build, resources: choice } : build) + '\n');
+    fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify({ ...build, ...notes }) + '\n');
     pythons.carry(hooksOf(to), hooksOf(next));
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
@@ -379,17 +396,21 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
   }
 }
 
-/* Notes in STAGED_BY of the copy in place, `staged`, the later choice `choice` the copy already suits, when `build`
-   staged that copy itself (or one from its folder): otherwise a window whose choice is older than this one and the other
-   way would go by the earlier choice noted there and stage its own. The note is replaced whole, as a hook may read it. */
-function noteChoice(to, staged, choice, build) {
-  if (!choice.writer || !staged || typeof staged !== 'object' || Array.isArray(staged) || !(sameBuild(staged, build) || sameFolder(staged, build))) return;
-  const had = staged.resources && typeof staged.resources === 'object' ? staged.resources : null;
-  if (had && had.on === choice.on && (Number(had.at) || 0) >= choice.at) return;
+/* Notes in STAGED_BY of the copy in place, `staged`, the later choices `notes` ({ resources?, schedules? }, each a
+   window's) the copy already suits, when `build` staged that copy itself (or one from its folder): otherwise a window
+   whose choice is older than this one and the other way would go by the earlier choice noted there and stage its own.
+   The note is replaced whole, as a hook may read it. */
+function noteChoice(to, staged, notes, build) {
+  if (!Object.keys(notes).length || !staged || typeof staged !== 'object' || Array.isArray(staged) || !(sameBuild(staged, build) || sameFolder(staged, build))) return;
+  const later = Object.entries(notes).filter(([k, c]) => {
+    const had = staged[k] && typeof staged[k] === 'object' ? staged[k] : null;
+    return !(had && had.on === c.on && (Number(had.at) || 0) >= c.at);
+  });
+  if (!later.length) return;
   const file = path.join(to, STAGED_BY);
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
   try {
-    fs.writeFileSync(tmp, JSON.stringify({ ...staged, resources: choice }) + '\n');
+    fs.writeFileSync(tmp, JSON.stringify({ ...staged, ...Object.fromEntries(later) }) + '\n');
     fs.renameSync(tmp, file);
   } catch (_) { try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ } }
 }
@@ -506,14 +527,14 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
  * place and not registered again. Once it is registered, the plans Claude Code Plus's uninstall copied out are taken
  * in (takeCopies()).
- * `claude` is the program's path; `resources` is the window's choice of resource registration, as stage() takes it.
+ * `claude` is the program's path; `resources` and `schedules` are the window's choices, as stage() takes them.
  * Resolves to { ok, step?, said, changed, newer?, tie?, took? }, `newer` or `tie` the
  * build whose copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when
  * that failed.
  */
-async function register({ claude, env = process.env, config = configDir(env), home, python, from, build, resources }) {
+async function register({ claude, env = process.env, config = configDir(env), home, python, from, build, resources, schedules }) {
   let staged;
-  try { staged = stage({ from, home, python, resources, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
+  try { staged = stage({ from, home, python, resources, schedules, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
   const more = staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {};
   const withCopies = (r) => {
     let t;
@@ -1019,7 +1040,7 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
   STAGED_BY, buildOf, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
-  RESOURCES_SKILL, resourcesChoice,
+  RESOURCES_SKILL, resourcesChoice, SCHEDULES_SKILL, schedulesChoice,
   RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
   follow, followTokenMode, LOADING_FILE, LOADING_FORMAT, UNDONE_TIMES, loadingFile, loadingRecord, loadingChoice, unnoted,

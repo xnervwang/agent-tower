@@ -113,6 +113,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.resources` | `true` | User | [Resources](resources.md#settings), [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.scheduleTools` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |

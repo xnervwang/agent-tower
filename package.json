@@ -2491,6 +2491,12 @@
           "scope": "application",
           "markdownDescription": "Let Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine, so that deleting a conversation offers to remove them. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.scheduleTools": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Give Claude Code, Codex and OpenCode conversations the tools that ask for a scheduled task for themselves, which waits for your approval in the Scheduled tasks view, while `#agentTower.chat.scheduledTasks#` is on. Used only while `#agentTower.tokenMode#` is Custom."
+        },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
