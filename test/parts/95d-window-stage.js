@@ -5,7 +5,8 @@
 'use strict';
 /*
  * How test/vscode/run.js ends: its window stage, run as a child (test/vscode/lib/stage.js), fails the run when it ends
- * before its summary line, whatever its exit status, and names the step it was in; a step pattern that picks none of
+ * before its summary line, whatever its exit status, and names the step it was in; it counts the FAIL lines of each
+ * step, that one among them, for run.js to run those steps alone; a step pattern that picks none of
  * ui.js's steps runs nothing and passes, with its summary line. Also that ui.js's run does not end the window stage's
  * Node before that line, by waiting on nothing but an unreferenced timer once its last window has closed (lib/window.js
  * every()), and that it puts VS Code's request limit back when first-start left it raised.
@@ -47,6 +48,21 @@ module.exports = ({ eq, tmp, root }) => {
   const done = [...steps, 'VS Code window: 2 passed, 0 failed, 1 notes; screenshots in /x'];
   eq([stage('passed', SAY(done)), stage('failed', `${SAY(done)} process.exitCode = 1;`)], [{ status: 0, lines: done }, { status: 1, lines: done }],
     'a window stage that prints its summary line ends the run with its own verdict, and nothing is added');
+
+  /* The failed checks of each step, as windowStage() fills a Map it is given. */
+  const counted = (name, body) => {
+    const child = path.join(dir, `${name}.js`);
+    fs.writeFileSync(child, body);
+    const r = node(['-e', `const failed = new Map(); require(${JSON.stringify(path.join(vscode, 'lib', 'stage.js'))}).windowStage(${JSON.stringify(child)}, [], { label: 'VS Code window', shots: '/s', failed })
+      .then((code) => { console.log('failed ' + JSON.stringify([...failed])); process.exitCode = code; });`]);
+    return [r.status, (r.stdout.split('\n').find((l) => l.startsWith('failed ')) || '').slice(7)];
+  };
+  const failing = ['  FAIL  early', '── a', '  ok    one', '  FAIL  two', '── b', '  FAIL  three', '  note  four', '  FAIL  five', '── c', '  ok    six'];
+  eq(counted('counted', `${SAY([...failing, 'VS Code window: 2 passed, 4 failed, 1 notes; x'])} process.exitCode = 1;`), [1, JSON.stringify([['start', 1], ['a', 1], ['b', 2]])],
+    'each FAIL line is counted under the step it came in, one before the first step under start, in the order the steps first failed');
+  eq(counted('counted-cut', SAY(failing.slice(1))), [1, JSON.stringify([['a', 1], ['b', 2], ['c', 1]])],
+    'and the FAIL line added for a window stage that stopped short is counted under the step it stopped in');
+  eq(counted('counted-none', SAY(done)), [0, '[]'], 'a run with no FAIL line leaves the Map empty');
 
   /* run.js itself, with a pattern that picks none of ui.js's steps: no window, and no VS Code fetched. */
   const env = { ...process.env, AGENT_TOWER_UI_STEPS: '^(no-such-step)$', HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9' };

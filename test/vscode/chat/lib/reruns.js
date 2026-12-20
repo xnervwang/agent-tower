@@ -90,10 +90,11 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /**
  * Runs alone each step of `failed` (a Map of step name to its failed checks, in the order they failed), up to `limit`
  * of them, with `spawnOne(step, n, dir)`, which resolves to { status, text, file } of run.js run with the step alone,
- * its results in `dir` (<out>/rerun/<n>-<step>). `say(line)` hears each one start. Resolves to
- * { passedAlone, failsAlone, notRerun }.
+ * its results in `dir` (<out>/rerun/<n>-<step>). `say(line)` hears each one start, and `read(text)` gives the counts of
+ * the summary line in what a step alone printed (summaryOf() by default; the core window test's lib/reruns.js reads its
+ * own). Resolves to { passedAlone, failsAlone, notRerun }.
  */
-async function rerunAll({ failed, limit, out, spawnOne, say = () => {} }) {
+async function rerunAll({ failed, limit, out, spawnOne, say = () => {}, read = summaryOf }) {
   const got = { passedAlone: [], failsAlone: [], notRerun: [] };
   const steps = [...failed.keys()].filter((s) => s !== 'start');
   if (failed.has('start')) got.notRerun.push({ step: 'start', failedInRun: failed.get('start'), why: 'it failed before the first step, which cannot run alone' });
@@ -109,7 +110,7 @@ async function rerunAll({ failed, limit, out, spawnOne, say = () => {} }) {
       got.failsAlone.push({ step, failedInRun, why: `it could not be started: ${e && e.message || e}`, file: '' });
       continue;
     }
-    const alone = summaryOf(r.text);
+    const alone = read(r.text);
     const file = r.file || `${dir}.txt`;
     if (!alone) got.failsAlone.push({ step, failedInRun, why: 'it ended before its summary line', file });
     else if (alone.failed > 0) {
@@ -127,8 +128,8 @@ function exitCode(got) {
   return got.failsAlone.length || got.notRerun.length ? 1 : 0;
 }
 
-/** The lines that report `got`, ending with one that counts each kind. */
-function lines(got, { out }) {
+/** The lines that report `got`, ending with one that counts each kind and starts with `label`. */
+function lines(got, { out, label = 'VS Code window' }) {
   const at = (r) => (r.file ? `, ${r.file}` : '');
   return [
     `  rerun  each step with a failed check ran again alone, with the steps it needs, in a window of its own (${path.join(out, 'rerun')})`,
@@ -136,7 +137,7 @@ function lines(got, { out }) {
     ...got.failsAlone.map((r) => `  rerun  fails alone: ${r.step} (${r.why})${at(r)}`),
     ...got.notRerun.map((r) => `  rerun  not run alone: ${r.step} (${r.why})${at(r)}`),
     '',
-    `VS Code window after the reruns: ${got.passedAlone.length} passed alone, ${got.failsAlone.length} fails alone, ${got.notRerun.length} not run alone`,
+    `${label} after the reruns: ${got.passedAlone.length} passed alone, ${got.failsAlone.length} fails alone, ${got.notRerun.length} not run alone`,
   ];
 }
 
