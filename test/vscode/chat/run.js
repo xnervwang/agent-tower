@@ -4111,7 +4111,7 @@ async function main() {
           },
         };
       };
-      if (process.platform === 'win32' || process.platform === 'darwin') await require('./lib/host-detach').run({ check, until, sleep, frameWith, home: p.home, chatHome: p.agentHome, window: ownWindow });
+      if (process.platform === 'win32' || process.platform === 'darwin') await require('./lib/host-detach').run({ check, until, sleep, frameWith, home: p.home, chatHome: p.agentHome, root, window: ownWindow });
       else console.log('  note  host-detach runs on Windows and macOS; agent-host checks with its reloads that the host outlives the extension host here');
     }
     await stepFiles.before('tab-icons');

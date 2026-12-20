@@ -343,3 +343,106 @@ test('the page demos play background commands that end each way, replies that na
   assert.deepEqual(sub.map((e) => [e.status, !!e.event, e.summary || '']), [['running', false, ''], ['done', false, 'notes.txt has one line.']]);
   await oc.dispose();
 });
+
+/* "Wait <n> seconds, then reply with only the word <w>." with AGENT_TOWER_CHAT_FAKE_RELEASE in the environment OpenCode
+   starts with (agentTower.chat.opencode.environment): a window test ends the wait by changing that file. */
+const RELEASE = 'AGENT_TOWER_CHAT_FAKE_RELEASE';
+const turnEnds = (c, from = 0) => c.events.slice(from).filter((e) => e.type === 'turnEnd');
+
+test('with AGENT_TOWER_CHAT_FAKE_RELEASE in its environment, a "Wait <n> seconds" turn ends once that file changes, long before n seconds, and replies with the word', async () => {
+  const file = path.join(HOME, 'release-change');
+  const oc = createOpenCode({ env: { [RELEASE]: file } });
+  const c = await oc.createSession(folder());
+  try {
+    const sent = Date.now();
+    await c.send('Wait 15 seconds, then reply with only the word freed.');
+    assert.ok(await until(() => c.events.some((e) => e.type === 'turnStart')), 'the turn starts');
+    assert.equal(turnEnds(c).length, 0, 'and waits');
+    fs.writeFileSync(file, 'one');
+    const at = Date.now();
+    const end = await until(() => turnEnds(c)[0], 5000);
+    assert.ok(end, 'the turn ends once the file changes');
+    assert.equal(end.reason, 'endTurn');
+    assert.ok(Date.now() - at < 3000 && Date.now() - sent < 10000, `${Date.now() - at} ms after the change, ${Date.now() - sent} ms after it was sent`);
+    assert.equal(texts(c), 'freed');
+    /* The next wait starts from what the file says then, and the next change ends it. */
+    const from = c.events.length;
+    await c.send('Wait 15 seconds, then reply with only the word again.');
+    assert.ok(await until(() => c.events.slice(from).some((e) => e.type === 'turnStart')), 'the next turn starts');
+    assert.equal(turnEnds(c, from).length, 0, 'and waits');
+    fs.writeFileSync(file, 'two');
+    const next = await until(() => turnEnds(c, from)[0], 5000);
+    assert.ok(next && next.reason === 'endTurn', 'the next change ends it');
+    assert.match(texts(c), /^freedagain$/);
+  } finally {
+    c.abort();
+    await oc.dispose();
+  }
+});
+
+test('restart() with that variable in its environment names the file the next waits watch, as a change of the setting restarts OpenCode', async () => {
+  const file = path.join(HOME, 'release-restart');
+  const oc = createOpenCode();
+  await oc.restart({ binaryPath: '', env: { [RELEASE]: file } });
+  const c = await oc.createSession(folder());
+  try {
+    await c.send('Wait 15 seconds, then reply with only the word restarted.');
+    assert.ok(await until(() => c.events.some((e) => e.type === 'turnStart')), 'the turn starts');
+    fs.writeFileSync(file, 'one');
+    const end = await until(() => turnEnds(c)[0], 5000);
+    assert.ok(end && end.reason === 'endTurn', 'the change ends the wait');
+    assert.equal(texts(c), 'restarted');
+  } finally {
+    c.abort();
+    await oc.dispose();
+  }
+});
+
+test('without that file, or with one that does not change, a "Wait <n> seconds" turn waits all n seconds, then replies with the word', async () => {
+  for (const opts of [{}, { env: {} }, { env: { [RELEASE]: path.join(HOME, 'release-never') } }]) {
+    const oc = createOpenCode(opts);
+    const c = await oc.createSession(folder());
+    const sent = Date.now();
+    await c.send('Wait 1 seconds, then reply with only the word full.');
+    await c.idle();
+    const took = Date.now() - sent;
+    assert.ok(took >= 1000, `${JSON.stringify(opts)}: ${took} ms`);
+    assert.deepEqual(turnEnds(c).map((e) => e.reason), ['endTurn']);
+    assert.equal(texts(c), 'full');
+    await oc.dispose();
+  }
+});
+
+test('a stop ends a wait that waits for that file at once, as it ends any wait of the turn', async () => {
+  const oc = createOpenCode({ env: { [RELEASE]: path.join(HOME, 'release-stop') } });
+  const c = await oc.createSession(folder());
+  await c.send('Wait 15 seconds, then reply with only the word stopped.');
+  assert.ok(await until(() => c.events.some((e) => e.type === 'turnStart')), 'the turn starts');
+  const at = Date.now();
+  c.abort();
+  const end = await until(() => turnEnds(c)[0], 3000);
+  assert.ok(end && end.reason === 'aborted' && Date.now() - at < 2000, JSON.stringify(end));
+  assert.equal(texts(c), '');
+  await oc.dispose();
+});
+
+test('Send now on a message held behind a wait for that file stops the turn at once and plays the message, as it does behind any wait', async () => {
+  const oc = createOpenCode({ env: { [RELEASE]: path.join(HOME, 'release-send-now') } });
+  const c = await oc.createSession(folder());
+  try {
+    await c.send('Wait 15 seconds, then reply with only the word waited.');
+    assert.ok(await until(() => c.events.some((e) => e.type === 'turnStart')), 'the turn starts');
+    await c.send('Reply with only the word next.');
+    const held = await until(() => c.queued()[0]);
+    assert.ok(held, 'the message is held behind the turn');
+    const at = Date.now();
+    assert.equal(await c.sendNow(held.messageId), true);
+    const ends = await until(() => (turnEnds(c).length === 2 ? turnEnds(c) : null), 5000);
+    assert.ok(ends && Date.now() - at < 3000, `${Date.now() - at} ms`);
+    assert.deepEqual(ends.map((e) => e.reason), ['aborted', 'endTurn']);
+    assert.equal(texts(c), 'next');
+  } finally {
+    c.abort();
+    await oc.dispose();
+  }
+});

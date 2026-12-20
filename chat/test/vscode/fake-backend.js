@@ -33,6 +33,12 @@
  * its own, never with the script's next turn. A supervisor's notice or hand-off, and a notice Agent Tower sends the
  * conversation itself, gets a short reply too.
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
+ * AGENT_TOWER_CHAT_FAKE_RELEASE in the environment OpenCode is started with (agentTower.chat.opencode.environment,
+ * which a window test sets for a window of its own) names a file, for a step that holds a turn only until it has done
+ * what it needs the turn for: a "Wait <n> seconds, then reply with only the word <w>." turn then ends its wait the
+ * first time that file says something other than it did when the wait began, and replies with <w>. The file is read
+ * every RELEASE_POLL_MS, the same on every system; n seconds remain the longest wait. Without the variable the turn
+ * waits all n seconds.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
  * in a new conversation, as Claude Code's panel does, 'slow' for a staging of the code that takes a second. Its staging only works out what goes back and answers as Claude
@@ -76,6 +82,17 @@ const REWIND_MODES = REWIND_LIST.filter((m) => ['both', 'conversation', 'code'].
 const REWIND_FORKS = REWIND_LIST.includes('forks');
 const REWIND_SLOW_MS = REWIND_LIST.includes('slow') ? 1000 : 0;
 const SLOW_MS = 400;
+/* The time between two steps of a session's turn (fake-conversation.js stepMs). */
+const STEP_MS = 60;
+/* The variable of OpenCode's environment that names the release file, and how often a wait reads it: each read is
+   followed by a { wait } step of the rest, after the step gap. */
+const RELEASE_VAR = 'AGENT_TOWER_CHAT_FAKE_RELEASE';
+const RELEASE_POLL_MS = 100;
+/* What the release file says now: '' when it is not there, null when it cannot be read just now (Windows refuses a read
+   for a moment while another process, such as a virus scanner, has the file open). */
+function releaseText(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch (e) { return e && e.code === 'ENOENT' ? '' : null; }
+}
 const COMMANDS = [
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
   { name: 'init', description: 'Write an AGENTS.md for this project' },
@@ -649,7 +666,7 @@ const PROMPTS = [
   ]],
   [/^Reply with exactly (?:the following line and nothing else, and do not use any tool|this line and nothing else): ([\s\S]+)$/, (m) => streamText(m[1], 24)],
   [/^Reply with only the word (\w+)\.$/, (m) => streamText(m[1], 12)],
-  [/^Wait (\d{1,2}) seconds, then reply with only the word (\w+)\.$/, (m) => [{ wait: Number(m[1]) * 1000 }, ...streamText(m[2], 12)]],
+  [/^Wait (\d{1,2}) seconds, then reply with only the word (\w+)\.$/, (m, t) => [t.wait(Number(m[1]) * 1000), ...streamText(m[2], 12)]],
   [/^\/compact$/, () => [
     { type: 'compaction', status: 'running' },
     { wait: 300 },
@@ -729,6 +746,9 @@ function createOpenCode(opts = {}) {
   const inHost = typeof (opts && opts.spawn) === 'function';
   /* The program agentTower.chat.opencode.path names, as the extension starts it and restart() changes it. */
   let binaryPath = opts && typeof opts.binaryPath === 'string' ? opts.binaryPath : '';
+  /* The release file the environment names (RELEASE_VAR), as OpenCode is started with it and restart() changes it. */
+  const releaseOf = (env) => String((env && typeof env === 'object' && env[RELEASE_VAR]) || '');
+  let releaseFile = releaseOf(opts && opts.env);
   const file = path.join(chatHome(), 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
   const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
@@ -857,7 +877,7 @@ function createOpenCode(opts = {}) {
     const messageId = () => `msg_${crypto.randomBytes(8).toString('hex')}`;
     const plain = process.env.AGENT_TOWER_CHAT_FAKE_PLAIN === '1';
     /* A message sent during a turn is held as OpenCode's engine holds one. */
-    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: 60, messageId, holds: true,
+    const c = createFakeConversation({ turns: saved.events.length || plain ? [] : demoTurns(), stepMs: STEP_MS, messageId, holds: true,
       turnStart: () => ({ ...(picked.effort !== 'default' ? { effort: picked.effort } : {}), mode: picked.mode }) });
     let model = saved.model || MODELS[0].id;
     let asking = 0;
@@ -865,12 +885,30 @@ function createOpenCode(opts = {}) {
     let current = '';
     /* The calls running in the foreground that runInBackground() can move, by id: each ends its wait, true once moved. */
     const movable = new Map();
+    /* A wait of `ms` that ends early the first time `release` says something other than it did when the wait began: a
+       step that reads the file, then a short { wait } step and itself again until the time is up. The waits are the
+       conversation's own, so a stop, Send now and closing end it as they end any wait of the turn. */
+    const releasedWait = (ms, release) => () => {
+      /* What it says as the wait begins, read again while Windows refuses the read for a moment. */
+      let seen = '';
+      try { seen = retried(() => fs.readFileSync(release, 'utf8')); } catch (_) { seen = ''; }
+      const end = Date.now() + ms;
+      const look = () => {
+        const now = releaseText(release);
+        const left = end - Date.now();
+        if ((now !== null && now !== seen) || left <= 0) return null;
+        return [{ wait: Math.min(left, Math.max(1, RELEASE_POLL_MS - STEP_MS)) }, look];
+      };
+      return look();
+    };
     let seq = 0;
     const t = {
       session: saved.id,
       cwd: saved.cwd,
       option: (id) => picked[id] || '',
       id: (kind) => `ci-${kind}-${++seq}`,
+      /* A step that waits `ms`: with a release file, one that ends sooner once the file changes (releasedWait). */
+      wait: (ms) => (releaseFile ? releasedWait(ms, releaseFile) : { wait: ms }),
       write: (file, text) => writeFile(saved.id, current, file, text),
       child: (title) => addChild(saved, title),
       later: (ms, steps) => { setTimeout(() => { if (!c.disposed) c.start(steps); }, ms); },
@@ -1235,7 +1273,10 @@ function createOpenCode(opts = {}) {
     listModels: () => MODELS,
     defaultModel: () => MODELS[0],
     bedrockStatus: () => ({ state: 'notListed', models: 0, opencodeMajor: 1, help: 'The fake backend has no Bedrock.' }),
-    restart: async (o) => { if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath; },
+    restart: async (o) => {
+      if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath;
+      if (o && o.env && typeof o.env === 'object') releaseFile = releaseOf(o.env);
+    },
     async dispose() { for (const c of [...live.values()]) c.dispose(); listeners.clear(); },
   };
 }

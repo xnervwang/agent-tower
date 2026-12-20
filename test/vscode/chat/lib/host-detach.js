@@ -13,6 +13,12 @@
  * window closes, the host and its runners stay, and a window opened again in the same VS Code lists the conversation
  * once and shows that reply once. Linux checks this through agent-host's reloads, where the host's parent becomes
  * process 1.
+ *
+ * Each of those turns waits on the fake backend's release file (chat/test/vscode/fake-backend.js
+ * AGENT_TOWER_CHAT_FAKE_RELEASE): the step ends it once the window is gone and the host still has it, so that it ends
+ * with no window, and its seconds remain the longest it waits. The variable goes into the window's OpenCode environment
+ * once the window runs its conversations in the host, so that the change restarts the host's OpenCode with it, whether
+ * the host started now or an earlier step left it running.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,10 +37,10 @@ function runnerProcesses(base) {
 }
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-/* t: { check, until, sleep, frameWith, home, chatHome, window(settings) } where window(settings) gives { open() }, and
-   open() a window of its own on the same home, as lib/window.js open() returns it with ext() for the chat's handle. */
+/* t: { check, until, sleep, frameWith, home, chatHome, root, window(settings) } where window(settings) gives { open() },
+   and open() a window of its own on the same home, as lib/window.js open() returns it with ext() for the chat's handle. */
 async function run(t) {
-  const { check, until, frameWith, home, chatHome } = t;
+  const { check, until, frameWith, home, chatHome, root } = t;
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const base = path.join(home, '.agent-tower');
@@ -47,12 +53,17 @@ async function run(t) {
       return JSON.stringify(((db.sessions || {})[id] || {}).events || []);
     } catch (_) { return ''; }
   };
+  /* Ends the turn under way: each call writes the release file something it did not say before. */
+  const releaseFile = path.join(root, 'detach-release');
+  let releases = 0;
+  const release = () => { try { fs.writeFileSync(releaseFile, String(++releases)); } catch (_) { /* the turn waits all its seconds */ } };
   const other = t.window({ 'agentTower.chat.runInBackground': true });
   let b = null;
   try {
     // D1. A turn that waits a minute, in the host.
     b = await other.open();
     check(await b.ext('return api.test.usesHost();') === true, 'a window with agentTower.chat.runInBackground on runs its conversations in the host');
+    await require('./window').helpers(b.call).setting('agentTower.chat.opencode.environment', { AGENT_TOWER_CHAT_FAKE_RELEASE: releaseFile }).catch(() => {});
     await b.call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
     const f = await frameWith(b.page, '#input', 30000);
     const id = f ? await until(async () => (await b.call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";')) || null, 10000) : '';
@@ -83,6 +94,7 @@ async function run(t) {
     const answered = await held(id);
     check(still.some((h) => h.pid === hosts[0].pid) && answered.length === 1,
       'with the window closed the host process is still there and still holds the conversation', { before: hosts, after: still, held: answered });
+    release();
 
     // D4. The turn ends with no window.
     const done = await until(async () => { const h = await held(id); return h.length === 1 && h[0].state !== 'working' && said(id).includes(WORD) ? h : null; }, 90000, 1000);
@@ -97,7 +109,7 @@ async function run(t) {
     const reply = g ? await until(() => g.evaluate((w) => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.textContent.includes(w)) || null, WORD), 30000) : null;
     check(!!reply, 'and its page has the reply the host got while no window was open');
 
-    if (process.platform === 'darwin' && g && reply) await onlyTheWindow({ ...t, b, g, id, base, held, said, host: hosts[0].pid });
+    if (process.platform === 'darwin' && g && reply) await onlyTheWindow({ ...t, b, g, id, base, held, said, host: hosts[0].pid, release });
   } finally {
     if (b) await b.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
@@ -107,7 +119,7 @@ async function run(t) {
 
 /* macOS: only the window closes, while a turn runs; VS Code goes on with no window and no extension host. */
 async function onlyTheWindow(t) {
-  const { check, until, frameWith, b, g, id, base, held, said, host } = t;
+  const { check, until, frameWith, b, g, id, base, held, said, host, release } = t;
   // D6. Another turn, under way when the window closes.
   await g.fill('#input', ASK_AGAIN);
   await g.press('#input', 'Enter');
@@ -124,6 +136,7 @@ async function onlyTheWindow(t) {
   check(!!away && away[0].state === 'working' && hostProcesses(base).some((h) => h.pid === host) && runners.every((r) => alive(r.pid)),
     'macOS: with only the window closed the same host still runs the turn, every runner it had still there, and no window shows it',
     { away: away || await held(id), hosts: hostProcesses(base), runners, left: runners.filter((r) => !alive(r.pid)) });
+  release();
 
   // D7. The turn ends with no window; a window opened again in the same VS Code lists it once and shows the reply once.
   const done = await until(async () => { const h = await held(id); return h.length === 1 && h[0].state !== 'working' && said(id).includes(AGAIN) ? h : null; }, 60000, 1000);
