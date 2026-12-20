@@ -677,3 +677,40 @@ test('the last words of a reply and its text block\'s end in one update are draw
     }
   }
 });
+
+test('a reset that comes while the page shows a running turn shows the reply its view ends, drawn whole once its rows go into the log', () => {
+  for (const mode of ['paragraphs', 'lines']) {
+    for (const [agent, engine] of AGENTS) {
+      const { ctx, c } = pagePart(agent, mode);
+      /* The page shows a turn waiting on a request when a reset comes with a view whose turn has ended: its rows are
+         made as staged rows (makeRows) under the head the page had, and the new head comes once they all are made. */
+      const staged = new Set();
+      ctx.staged = { contains: (el) => staged.has(el) };
+      ctx.scheduleRender = (e) => { ctx.toRender.add(e); };
+      ctx.head = { status: 'waiting' };
+      ctx.resetting = true;
+      ctx.makingRows = true;
+      const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'userMessage', text: 'Check the build.', at: 1000 }, { type: 'turnStart', turnId: 'rv1', at: 1000 },
+        { type: 'text', delta: 'The build passes.', at: 2000 }, { type: 'turnEnd', turnId: 'rv1', reason: 'endTurn', at: 3000 }], vm.initialState(), 4000);
+      const item = vm.toView(s).items.find((it) => it.kind === 'text');
+      const entry = { el: { hidden: false }, item };
+      staged.add(entry.el);
+      ctx.ordered.push(entry);
+      entry.full = item.text;
+      ctx.textGrew(entry);
+      /* The turn's figures come after it. */
+      ctx.ordered.push({ el: { hidden: false }, item: { kind: 'figures' } });
+      ctx.resetting = false;
+      ctx.makingRows = false;
+      ctx.head = { status: 'idle' };
+      ctx.turnEnded();
+      /* The staged rows go into the log, each drawn as it goes in (showStaged). */
+      staged.clear();
+      for (const e of [...ctx.toRender]) { ctx.drawEntry(e); ctx.toRender.delete(e); }
+      c.run(10000);
+      assert.equal(entry.rendered, 'The build passes.', `${agent}, ${mode}: the reply is drawn whole`);
+      assert.equal(entry.el.hidden, false, `${agent}, ${mode}: and its row shows`);
+      assert.equal(ctx.heldReply.waiting, 0, `${agent}, ${mode}: nothing waits after`);
+    }
+  }
+});
