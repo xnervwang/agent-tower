@@ -193,6 +193,38 @@ body:not([data-agent="Codex"]) .md .code > .copy {
   right: 6px;
 }
 
+/* A thought the model wrote as narration (chat.js createNarration), as the Claude Code panel's new look draws one: its
+   words as a reply's, its last paragraph on one line with " · summary" after it; after a last block that is not a
+   paragraph (a list, a code block, a table) the hint takes a line of its own under it, without the dot. */
+body:not([data-agent="Codex"]) .msg.reply.narration > .md {
+  display: inline;
+}
+body:not([data-agent="Codex"]) .msg.reply.narration > .md > p:last-child {
+  display: inline;
+}
+/* The room over that paragraph, which a paragraph on a line with the hint no longer keeps in its margin. The panel
+   leaves it out after a rule (hr), which a rule here would have to find by its tag, styling every paragraph of the log
+   again as a row goes in (sibling-rules.test.js). */
+body:not([data-agent="Codex"]) .msg.reply.narration > .md > p:last-child:not(:first-child)::before {
+  content: "";
+  display: block;
+  height: .65em;
+}
+body:not([data-agent="Codex"]) .msg.reply.narration > .md:has(> :not(p):last-child) + .narration-hint {
+  display: block;
+  margin-top: .25em;
+}
+body:not([data-agent="Codex"]) .msg.reply.narration > .md:has(> :not(p):last-child) + .narration-hint > .narration-dot {
+  display: none;
+}
+/* The hint in the panel's quiet ink at its secondary size, left out of what a selection copies. */
+body:not([data-agent="Codex"]) .narration-hint {
+  color: var(--cc-quiet, var(--vscode-descriptionForeground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* On a page no wider than 500px a table's cells keep 5px at their sides, inside the 10px at the table's own sides. */
 @media (max-width: 500px) {
   body:not([data-agent="Codex"]) .md :is(th, td):not(:first-child) {

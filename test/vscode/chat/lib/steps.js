@@ -598,6 +598,7 @@ const NEEDS = {
   'claude-durable-reload': [],
   'claude-focus-text': [],
   'claude-focus-steps': [],
+  'claude-narration-words': [],
   'claude-midturn-messages': [],
   'claude-wake-line': [],
   'claude-own-outline': [],

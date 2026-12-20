@@ -3668,6 +3668,13 @@
   const META_OVER = AGENT === 'Claude Code' || AGENT === 'OpenCode' || AGENT === 'Codex';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
+  /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
+     (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
+     reads the mark only on a thinking block with words. */
+  const narrationSaid = (it) => P.thoughtSaid(it) && it.narration === true;
+  /* What the panel writes after a narration's words, " · summary", for the hint its extension gives the narration of a
+     conversation it reads back ('faint'); Claude Code's engine gives the page none. */
+  const NARRATION_HINT = 'summary';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
@@ -5049,6 +5056,8 @@
      (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
      writes them (callFiguresInto). */
   function thoughtModelInto(entry, item) {
+    /* A narration has no thinking row's words to put it before (createNarration). */
+    if (!entry.label) return;
     const text = String(item.rowModel || '');
     if (!entry.rowModel) {
       if (!text) return;
@@ -5266,8 +5275,9 @@
        under the reply it follows as under the resting turn's last one. */
     const kids = [...log.children];
     const ends = (c, n) => (c.contains('tl') && (AGENT === 'Codex' ? shown(n) : !c.contains('interrupted-row'))) || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg'));
-    /* A command's answer with its Copy (claude-command-note.js `said-note`) is a reply here, as the panel's is. */
-    const said = (c) => (c.contains('msg') && c.contains('reply')) || c.contains('said-note');
+    /* A command's answer with its Copy (claude-command-note.js `said-note`) is a reply here, as the panel's is; a
+       narration, which has no Copy or Bookmark (createNarration), is not. */
+    const said = (c) => (c.contains('msg') && c.contains('reply') && !c.contains('narration')) || c.contains('said-note');
     const last = new Set(P.lastReplies(kids.map((n) => {
       const c = n.classList;
       return { reply: said(c), ends: ends(c, n) };
@@ -5647,7 +5657,8 @@
      with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel),
      written after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
-    const text = String((item && (item.kind === 'text' ? item.rowModel : item.callFigures)) || '');
+    const says = !!item && (item.kind === 'text' || narrationSaid(item));
+    const text = String((item && (says ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
       if (!text || !entry.time || !entry.time.parentNode) return;
       entry.callFigures = el('span', 'call-figures');
@@ -5656,7 +5667,7 @@
     P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
     /* A reply's figures, on its single time line, carry their full text in their hover: in a narrow log the line leaves
        out the cost and the model (chat.css). */
-    const tip = item && item.kind === 'text' ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
+    const tip = says ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
     if (entry.callFigures.title !== tip) entry.callFigures.title = tip;
   }
 
@@ -8943,6 +8954,24 @@
     api.postMessage({ type: 'send', text });
   }
 
+  /* The row of a thought the model wrote as narration (narrationSaid), as the Claude Code panel's new look draws one:
+     the row of the model's words, as a reply's (its dot on the turn's line, its time line over its words, the words in
+     the reply's ink and size), with no Thinking, no caret and no fold, and with no Copy or Bookmark, which the panel puts
+     only under a message with text; after its words, in the panel's quiet ink, " · summary" (claude-reply-prose.css). */
+  function createNarration(entry) {
+    entry.el = el('div', 'msg reply tl narration');
+    const { meta, time, stamp } = metaRow('', true);
+    entry.meta = meta;
+    entry.time = time;
+    entry.stamp = stamp || null;
+    entry.body = el('div', 'md');
+    entry.hint = el('span', 'narration-hint');
+    entry.hint.append(el('span', 'narration-dot', '\u00a0\u00b7\u00a0'), document.createTextNode(NARRATION_HINT));
+    if (META_OVER) entry.el.append(meta, entry.body, entry.hint);
+    else entry.el.append(entry.body, entry.hint, meta);
+    entry.narration = true;
+  }
+
   function create(item) {
     const entry = { item: null, text: null, rendered: null };
     switch (item.kind) {
@@ -9031,6 +9060,7 @@
         break;
       }
       case 'reasoning': {
+        if (narrationSaid(item)) { createNarration(entry); break; }
         entry.el = el('details', 'reasoning tl');
         const summary = el('summary');
         entry.time = el('span', 'time');
@@ -10276,7 +10306,8 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
-        if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
+        /* A narration's time line carries the model as a reply's does (createNarration). */
+        if ((item.kind === 'text' || entry.narration === true) && AGENT !== 'Codex') callFiguresInto(entry, item);
         /* On a Claude Code or OpenCode page each block of a reply has Copy and Bookmark, as the Claude Code panel has
            them under each of its messages, not only the turn's last; a Codex page has them under a turn's reply. */
         if (item.kind === 'text' && AGENT !== 'Codex') replyActions(entry);
@@ -12249,6 +12280,12 @@
       return;
     }
     let entry = nodes.get(item.id);
+    /* A thought whose words streamed into a thinking row and that the engine marks as narration once its block is whole
+       is drawn again in its place as the model's words (createNarration), so that it stays one row. */
+    if (entry && item.kind === 'reasoning' && entry.item && entry.item.kind === 'reasoning' && (entry.narration === true) !== narrationSaid(item)) {
+      relook(item);
+      return;
+    }
     try {
       if (!entry) {
         entry = create(item);
@@ -12347,6 +12384,13 @@
     for (const e of ordered) if (e.item && brokenKey(e.item) === key) e.el.classList.remove('turn-hidden');
     for (const item of broken.failed.values()) redrawRow(item);
     for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
+  }
+  /* A row drawn anew in another look (upsert), in its place: the last row of its turn stays the one it was. */
+  function relook(item) {
+    const old = nodes.get(item.id);
+    const last = turnLast.get(item.turn);
+    redrawRow(item);
+    if (last && last !== old) turnLast.set(item.turn, last);
   }
   /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows; if it throws again, its
      card goes back in that place with it. */
@@ -12523,13 +12567,15 @@
     if (line) api.postMessage({ type: 'focusFoldToggled', ...FF.toggled(line, focusOpen.has(key), focusSubOf(key) || []) });
   }
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
-     row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
+     row is a thought other than a narration, or while Claude Code estimates the tokens of one it does not show; null
+     for none. */
   function focusThinkingTurn() {
     if (!head || head.status === 'idle' || head.status === 'waiting') return null;
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it || it.subagent || it.turn == null) continue;
-      return it.kind === 'reasoning' || Number.isInteger(head.thinkingTokens) ? it.turn : null;
+      /* A narration is the model's words, not its thinking (narrationSaid). */
+      return (it.kind === 'reasoning' && !narrationSaid(it)) || Number.isInteger(head.thinkingTokens) ? it.turn : null;
     }
     return null;
   }
