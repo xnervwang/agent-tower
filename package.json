@@ -2701,5 +2701,8 @@
     "@vscode/codicons": "0.0.45",
     "markdown-it": "15.0.3",
     "polygon-clipping": "0.15.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

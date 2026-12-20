@@ -88,7 +88,7 @@ test('the bundle holds the scripts and the style sheets in the order the page lo
   assert.deepEqual(bundle.listed(made.script), page.files.filter((f) => f.endsWith('.js')), 'the scripts');
   assert.deepEqual(bundle.listed(made.style), page.files.filter((f) => f.endsWith('.css')), 'the style sheets');
   assert.deepEqual([bundle.listed(made.script), bundle.listed(made.style)], [made.scripts, made.styles]);
-  const parts = made.script.split(/^\/\* page file: \S+ \*\/\n/m).slice(1);
+  const parts = made.script.split(/^\/\*! page file: \S+ \*\/\n/m).slice(1);
   const own = (rel) => fs.readFileSync(path.join(EXT, ...rel.split('/')), 'utf8');
   for (const [i, rel] of made.scripts.entries()) {
     const text = own(rel).replace(/^\/\/# sourceMappingURL=.*$/gm, '');
@@ -180,7 +180,7 @@ test('a place in the bundle\'s script, as a page\'s error names it, is named in 
   const lines = made.script.split('\n');
   for (const [rel, words] of [['chat/media/chat.js', '  function tellBroke(item, err) {'], ['chat/media/kit.js', 'var agentTowerKit = (function () {'], ['src/page/session-row.js', '(function (root, factory) {']]) {
     const own = fs.readFileSync(path.join(EXT, ...rel.split('/')), 'utf8').split('\n').indexOf(words) + 1;
-    const at = lines.indexOf(words, lines.indexOf(`/* page file: ${rel} */`)) + 1;
+    const at = lines.indexOf(words, lines.indexOf(`/*! page file: ${rel} */`)) + 1;
     assert.ok(own > 0 && at > 0, rel);
     assert.equal(pageFiles.placeIn(made.script, `page.js:${at}:7`), `${rel.split('/').pop()}:${own}:7`, `${rel}, run in a function of its own or not`);
   }

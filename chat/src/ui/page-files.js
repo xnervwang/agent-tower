@@ -838,10 +838,10 @@ function inExtension(folder, file) {
   return path.posix.normalize(['chat', ...FOLDERS[folder], file].join('/'));
 }
 
-/* Where each file's text starts in the bundle's script `text`: [[line, file name]], lines counted from 1. Each file
-   follows a comment line naming it ("page file: <path>"), and a file run in a function of its own a line more
-   (build/pack-stage.js). */
-const MARK = /^\/\* page file: (\S+) \*\/$/;
+/* Where each file's text starts in the bundle's script `text`, the files joined as they are: [[line, file name]], lines
+   counted from 1. Each file follows a comment line naming it ("page file: <path>"), and a file run in a function of its
+   own a line more (build/pack-stage.js). */
+const MARK = /^\/\*! page file: (\S+) \*\/$/;
 function starts(text) {
   const lines = String(text).split('\n');
   const out = [];
@@ -863,17 +863,82 @@ function placed(list, at) {
 }
 const placeIn = (text, at) => placed(starts(text), at);
 
-/* The same for the bundle in the chat folder `chatDir`, read once. */
-const startsOf = new Map();
-function place(chatDir, at) {
-  if (!AT.test(String(at || '')) || typeof chatDir !== 'string' || !chatDir) return at;
-  const file = path.join(chatDir, ...FOLDERS.bundle, BUNDLE.script);
-  if (!startsOf.has(file)) {
-    let list = [];
-    try { list = starts(fs.readFileSync(file, 'utf8')); } catch (_) { list = []; }
-    startsOf.set(file, list);
+/*
+ * A source map, read for finding places (build/pack-stage.js writes one beside each of the package's scripts):
+ * { sources, lines, from, asIs }, `lines` each line's segments as written, `from` the source, line and column each line
+ * starts counting from, since a segment's numbers count from the segment before, across lines, and `asIs` the sources
+ * put in the script as they are (x_asIs), a line of which is the file's line, column for column.
+ */
+const B64_OF = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]));
+function unvlq(text) {
+  const out = [];
+  let v = 0, shift = 0;
+  for (const c of text) {
+    const digit = B64_OF.get(c);
+    if (digit === undefined) return [];
+    v += (digit & 31) << shift;
+    if (digit & 32) shift += 5;
+    else { out.push(v & 1 ? -(v >>> 1) : v >>> 1); v = 0; shift = 0; }
   }
-  return placed(startsOf.get(file), at);
+  return out;
+}
+function mapOf(text) {
+  const map = JSON.parse(text);
+  if (!map || map.version !== 3 || !Array.isArray(map.sources) || typeof map.mappings !== 'string') return null;
+  const lines = map.mappings.split(';');
+  const from = [];
+  let source = 0, line = 0, column = 0;
+  for (const l of lines) {
+    from.push([source, line, column]);
+    for (const seg of l.split(',')) {
+      const f = seg ? unvlq(seg) : [];
+      if (f.length >= 4) { source += f[1]; line += f[2]; column += f[3]; }
+    }
+  }
+  return { sources: map.sources, lines, from, asIs: new Set(Array.isArray(map.x_asIs) ? map.x_asIs : []) };
+}
+/* Where the column `column` of the line `line` (both from 0) came from: [source, line, column], from the segment that
+   starts there or the last one before it, or in a file put in as it is, the same column of its line. null where no
+   segment names a place. */
+function sourceOf(map, line, column) {
+  if (!map || line < 0 || line >= map.lines.length) return null;
+  let [source, l, c] = map.from[line];
+  const segs = map.lines[line].split(',').filter(Boolean);
+  let at = 0, found = null;
+  for (const seg of segs) {
+    const f = unvlq(seg);
+    if (!f.length) return null;
+    at += f[0];
+    if (f.length >= 4) { source += f[1]; l += f[2]; c += f[3]; }
+    if (at > column) break;
+    found = f.length >= 4 ? [source, l, c, at] : null;
+  }
+  if (!found) return null;
+  return [found[0], found[1], map.asIs.has(found[0]) ? found[2] + column - found[3] : found[2]];
+}
+
+/* The same for the bundle in the chat folder `chatDir`, read once: by the source map beside the script, the page's or
+   the Sketch editor's, where there is one, and else by the page's script's file marks. */
+const AT_BUNDLE = new RegExp(`^(${[BUNDLE.script, SKETCH.bundle.script].map((f) => f.replace(/\./g, '\\.')).join('|')}):(\\d+):(\\d+)$`);
+const readOf = new Map();
+function place(chatDir, at) {
+  const m = AT_BUNDLE.exec(String(at || ''));
+  if (!m || typeof chatDir !== 'string' || !chatDir) return at;
+  const file = path.join(chatDir, ...FOLDERS.bundle, m[1]);
+  if (!readOf.has(file)) {
+    let map = null;
+    try { map = mapOf(fs.readFileSync(`${file}.map`, 'utf8')); } catch (_) { map = null; }
+    let list = [];
+    if (!map && m[1] === BUNDLE.script) {
+      try { list = starts(fs.readFileSync(file, 'utf8')); } catch (_) { list = []; }
+    }
+    readOf.set(file, { map, list });
+  }
+  const { map, list } = readOf.get(file);
+  if (!map) return m[1] === BUNDLE.script ? placed(list, at) : at;
+  const from = sourceOf(map, Number(m[2]) - 1, Number(m[3]) - 1);
+  if (!from || typeof map.sources[from[0]] !== 'string') return at;
+  return `${map.sources[from[0]].split('/').pop()}:${from[1] + 1}:${from[2] + 1}`;
 }
 
 module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn, place };
