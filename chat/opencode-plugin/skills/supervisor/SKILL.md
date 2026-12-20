@@ -495,9 +495,9 @@ Agent Tower passed it on.
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
 approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
-ended with no turn run since to look at it. You also get a notice when the conversation finishes the first turn after a
-message you sent it, once per message. Later turns, such as one its own background work's end started, are not
-reported, and a row of your own plan that names the conversation brings no notice.
+ended and that no turn has looked at since. You also get a notice when the conversation finishes the first turn after a
+message you sent it, once per message. Later turns, such as a turn that starts when its own background work ends, are
+not reported, and a row of your own plan that names the conversation brings no notice.
 
 Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
 if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
@@ -665,9 +665,7 @@ title.
 
 ## Alarms
 
-Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, closes a top-level row of its plan, or finishes the first turn after a message you sent it
-(see Notices).
+Notices normally wake you (see Notices).
 
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,
 a point in time, or a long task elsewhere.
@@ -681,8 +679,8 @@ and you take no turns. Give the loop a time limit, such as 30 minutes, and start
 is in.
 
 On Linux, a command you start detached, with `nohup` or `setsid`, also wakes you: when it stops, Agent Tower queues a
-notice in this conversation, and the notice starts a turn when the conversation is idle. These notices come only in
-Agent Tower's All features token mode, or in Custom mode with `agentTower.chat.opencode.detachedEndNotices` on.
+notice in this conversation, which starts a turn once the conversation is idle. These notices come only in Agent Tower's
+All features token mode, or in Custom mode with `agentTower.chat.opencode.detachedEndNotices` on.
 
 ### Wake-ups
 
@@ -694,18 +692,17 @@ two tools are there only in Agent Tower's All features token mode, or in Custom 
 `agentTower.chat.opencode.wakeUps` on; without them nothing wakes you on a schedule, and rows that no command can check
 wait until a notice or the user's next message starts a turn.
 
-Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
-you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time
-it fires, it starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
+Use a wake-up only when no command that wakes you can check what one of your `build` or `other` rows waits for, or while
+the user is away (below) and you need to check the conversations you lead at regular intervals. Each time it fires, it
+starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
 
-While a `build` or `other` row that no command can check is open, keep a wake-up every 15 to 30 minutes. When it fires,
-check each of those rows and move it forward if you can. When the last one closes, remove it with `clear_wakeup`.
+While such a row is open, keep a wake-up every 15 to 30 minutes. When it fires, check each of those rows and move it
+forward if you can. When the last one closes, remove it with `clear_wakeup`.
 
 When the user says they are leaving or going to sleep, set a wake-up for every 5 minutes. Each time it fires, check the
 conversations you lead and any rows waiting on `build` or `other`. Remove it when the user tells you to stop. If any of
-those rows are still open then and you cannot check them with a command that wakes you, set the 15-to-30-minute wake-up
-again. Nothing tells you when the 5-minute wake-up expires, seven days after you set it, so if the user is away longer,
-set it again before then. Without the wake-up tools, tell the user in one line that while they are away, only notices
-and the end of a background command start your turns.
+those rows are still open then, set the 15-to-30-minute wake-up again. You get no notice when the 5-minute wake-up
+expires, so if the user will still be away, set it again before then. Without the wake-up tools, tell the user in one
+line that while they are away, only notices and the end of a background command start your turns.
 
 In the prompt, say what to check.

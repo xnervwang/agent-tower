@@ -122,7 +122,7 @@
   }
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */
   const SHOWN = 5;
-  /* What the dialog says while the agent's account of its context is read. */
+  /* The dialog's text while the agent's context report loads. */
   const LOADING_WORDS = 'Loading context usage…';
   const homeShort = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=[\\/]|$)/, '~');
   /* A model's id without its provider prefix ("claude/") or the mark of the window it is offered with ("[1m]"). */
@@ -382,7 +382,7 @@
         else cur.box.focus();
       };
       if (v.message) {
-        /* Loading context usage… is marked as working: a Claude Code page writes it after a turning ring, as the
+        /* Loading context usage… is marked as working: a Claude Code page writes it after a spinner, as the
            panel's new look does (media/claude-look.css); an OpenCode page writes it as before. */
         const m = el('p', 'cu-message', v.message);
         if (v.message === LOADING_WORDS) m.setAttribute('data-working', '');
