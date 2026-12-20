@@ -14,7 +14,7 @@ Send a message when the work needs another conversation to know or do something.
 
 ## Find the conversation
 
-The plugin's folder is `~/.gemini/config/plugins/agent-work-plan`. With the run_command tool, run its `hooks/message.py list` with the Python interpreter from the row command in the injected work plan block.
+In `run_command`, start `hooks/message.py list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
 
 The list gives the title, agent and key for every other conversation on this machine that is running or shown in a VS Code window. For each conversation, it tells you how to send a message or why you cannot. When it gives Agent Tower as the way to send, it also says whether a VS Code window shows the conversation. Use the full key, `<source id>:<session id>`, for example `codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61`. The source IDs are `claude-code`, `codex` and `opencode`; a key with `opencode-plus`, OpenCode's earlier ID, names the same conversation.
 
@@ -26,7 +26,7 @@ If a conversation's tab is closed and its agent is still running in Agent Tower'
 
 Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
 
-Use the same interpreter and script. Replace `python3` with that interpreter, use the script path under the plugin folder, and put the message in a here-document in the command itself:
+In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
 
 ```sh
 python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key> <<'EOF'
@@ -34,7 +34,7 @@ python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key
 EOF
 ```
 
-The window checks the request against this command among the conversation's tool calls. It refuses a message redirected from a file.
+Agent Tower refuses a message redirected from a file.
 
 The call waits up to about a minute for Agent Tower to report what happened to the message. Agent Tower types the message into the other conversation as input, after this first line: `Message from "<this conversation's title>" (<this conversation's key>), not from the user:`.
 

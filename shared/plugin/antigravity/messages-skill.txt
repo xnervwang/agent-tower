@@ -3,10 +3,10 @@
 # line to the blank line before the next one.
 
 === list
-The plugin's folder is `~/.gemini/config/plugins/agent-work-plan`. With the run_command tool, run its `hooks/message.py list` with the Python interpreter from the row command in the injected work plan block.
+In `run_command`, start `hooks/message.py list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
 
 === send
-Use the same interpreter and script. Replace `python3` with that interpreter, use the script path under the plugin folder, and put the message in a here-document in the command itself:
+In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
 
 ```sh
 python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key> <<'EOF'
@@ -14,4 +14,4 @@ python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key
 EOF
 ```
 
-The window checks the request against this command among the conversation's tool calls. It refuses a message redirected from a file.
+Agent Tower refuses a message redirected from a file.
