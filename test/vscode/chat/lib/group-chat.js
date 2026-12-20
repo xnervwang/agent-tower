@@ -12,7 +12,8 @@
  * grey bubble; a task's end is the program's line, small and centred, which opens to the message as it came; Agent
  * Tower's notice is its card, its mark, its name Agent Tower notice and the time over one line of what happened, which
  * opens to a line for each conversation it tells of, without the notice's opening words or the conversation's key. A
- * click on a subagent's name shows its card. Pictured in English, then in Chinese.
+ * click on a subagent's name shows its card. The message pinned over the top of the log is the user's, never one folded
+ * to a line. Pictured in English, then in Chinese.
  */
 const path = require('path');
 const CHAT = path.join(__dirname, '..', '..', '..', '..', 'chat');
@@ -82,7 +83,8 @@ function views(now) {
   return { opencode, claude, codex };
 }
 
-/* What the page drew, each row of the log in order. */
+/* What the page drew, each row of the log in order; the message pinned over the top of the log, and the id of the
+   user's first message. */
 function readPage() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const style = (n, pseudo) => (n ? getComputedStyle(n, pseudo || null) : null);
@@ -125,7 +127,10 @@ function readPage() {
     if (r.matches('.msg.reply')) return { kind: 'agent', words: text(r.querySelector('.md')) };
     return { kind: r.classList.contains('tool') ? 'tool' : r.className.split(' ')[0], words: text(r) };
   });
-  return { rows, flash: [...log.querySelectorAll('.tool.flash')].length, width: log.clientWidth };
+  const pin = document.getElementById('pinned');
+  const mine = log.querySelector(':scope > .msg.user:not(.peer):not(.supervisor)');
+  return { rows, flash: [...log.querySelectorAll('.tool.flash')].length, width: log.clientWidth,
+    pin: pin && !pin.hidden ? { id: pin.dataset.item || '', words: text(pin.querySelector('.pinned-text')) } : null, own: mine ? mine.dataset.id || '' : '' };
 }
 const kinds = (r) => r.rows.map((x) => x.kind).join(' ');
 
@@ -188,11 +193,19 @@ async function run(t) {
     && lines[1].tower && lines[1].mark && lines[1].name === 'Agent Tower notice' && !lines[1].open && /"Deploy check" is waiting for an answer/.test(lines[1].words),
   "the subagent's end is the program's line, small and centred, and the session notice is Agent Tower's card", lines);
   await top();
+  /* The pin takes the user's messages only: the lines of the subagent's and Release desk's messages are not pinned over
+     the log, as the Claude Code panel pins only a prompt the user typed (chat.js pinTakes). */
+  await sleep(300);
+  const atTop = await chat.evaluate(readPage);
+  check(!atTop.pin, "with the log at its top no message is pinned: the user's message is in sight, and neither line's message is pinned over it", atTop.pin);
   await picture('gc2-group-claude', { features: ['group chat', 'subagent message', 'background job message'],
-    expect: 'The top of the made-up Claude Code conversation as a group chat: the user\'s blue box, the Agent call\'s row "Agent Count files" and "Started a subagent."; then the subagent\'s message folded to one line of small grey words in the log, as the Claude Code panel draws a message a subagent sent: a robot icon, a small time, "Message from Count files: Halfway: 9 files so far." and a chevron pointing right, with no round mark and no bubble; "Waiting for the rest."; then, centred in small grey, the line of the subagent\'s end ("Agent “Count files” Finished", with its time in front); "17 files in all."; SendMessage\'s message folded the same way, with a speech bubble icon: "Message from Release desk: Ship it once the soak is green." (the name may read @Release desk), again with no round mark or bubble; and the rows after it, as far as the log shows above the message box. No "<agent-message" or "Another Claude session" text anywhere, and no message "17 files in src, 4 of them tests.".' });
+    expect: 'The top of the made-up Claude Code conversation as a group chat: the user\'s blue box, the Agent call\'s row "Agent Count files" and "Started a subagent."; then the subagent\'s message folded to one line of small grey words in the log, as the Claude Code panel draws a message a subagent sent: a robot icon, a small time, "Message from Count files: Halfway: 9 files so far." and a chevron pointing right, with no round mark and no bubble; "Waiting for the rest."; then, centred in small grey, the line of the subagent\'s end ("Agent “Count files” Finished", with its time in front); "17 files in all."; SendMessage\'s message folded the same way, with a speech bubble icon: "Message from Release desk: Ship it once the soak is green." (the name may read @Release desk), again with no round mark or bubble; and the rows after it, as far as the log shows above the message box. Nothing is pinned over the top of the log: the user\'s blue box shows whole at the top, with no copy of "Ship it once the soak is green." or of any other message over it. No "<agent-message" or "Another Claude session" text anywhere, and no message "17 files in src, 4 of them tests.".' });
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
-  await picture('gc2b-group-claude-end', { features: ['group chat', 'background job message'],
-    expect: 'The end of the same conversation: "Will do."; a round "N" mark with "Nightly soak" and "background job" in grey after it over a grey bubble "All 40 runs passed; the slowest took 12 minutes."; then Agent Tower\'s notice of the sessions: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "\\"Nightly soak\\" finished at 2026-12-14 20:00 UTC · \\"Deploy check\\" is waiting for an answer", with a chevron; the last reply "The soak passed; the deploy check waits for a permission.".' });
+  const end = await until(async () => { const x = await chat.evaluate(readPage); return x.pin ? x : null; }, 3000) || await chat.evaluate(readPage);
+  check(!!end.pin && !!end.own && end.pin.id === end.own && /^Count the files with a subagent/.test(end.pin.words),
+    "at the log's end the user's message is pinned over the turn it began, not Release desk's or the subagent's message after it", { pin: end.pin, own: end.own });
+  await picture('gc2b-group-claude-end', { features: ['group chat', 'background job message', 'pinned prompt'],
+    expect: 'Pinned over the top of the log, a copy of the user\'s message "Count the files with a subagent while you read the logs." with its time, not "Ship it once the soak is green." or "Halfway: 9 files so far.". Under it, the end of the same conversation: "Will do."; a round "N" mark with "Nightly soak" and "background job" in grey after it over a grey bubble "All 40 runs passed; the slowest took 12 minutes."; then Agent Tower\'s notice of the sessions: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "\\"Nightly soak\\" finished at 2026-12-14 20:00 UTC · \\"Deploy check\\" is waiting for an answer", with a chevron; the last reply "The soak passed; the deploy check waits for a permission.".' });
   await chat.evaluate(() => { const a = [...document.querySelectorAll('#log a.peer-name')].find((x) => x.dataset.kind === 'subagent'); if (a) a.click(); });
   const lit = await until(async () => { const x = await chat.evaluate(readPage); return x.flash ? x : null; }, 3000);
   check(!!lit, "a click on the subagent's name shows its card, lit for a moment", lit || await chat.evaluate(readPage));
