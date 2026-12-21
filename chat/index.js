@@ -115,6 +115,7 @@ const OFFICIAL_TABS_KNOWN_TRIES = 40;
 /* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
 const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
+const nodeLauncher = require('../src/node-launcher');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
@@ -305,6 +306,11 @@ function start(context, log, gate, channel, core) {
 
   /* Before the source registers and OpenCode starts: readers in other processes learn the source id from the file. */
   log(`source id ${ownId.decide({ log })}`);
+
+  /* The launcher the work plan plugin's scripts run through, pointed at the Node running this window
+     (src/node-launcher.js): hooks, MCP servers and the model's commands name it rather than a Node whose folder changes
+     with each VS Code update. */
+  try { log(`node launcher ${nodeLauncher.write()}`); } catch (e) { log(`writing the node launcher failed: ${(e && e.message) || e}`); }
 
   /* Edited files are saved before a message goes and before a request is allowed (agentTower.chat.autosave):
      OpenCode reads and writes the files on disk, not what the editor holds. */
