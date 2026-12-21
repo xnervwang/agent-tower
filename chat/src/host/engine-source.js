@@ -103,6 +103,8 @@
  *                           it shows the conversation
  *   create(engine, where)   Promise of the new conversation's id, or ''; it opens in a tab or the sidebar
  *   shownIn(id)             optional: 'sidebar' for the conversation the sidebar shows, else 'tab'
+ *   programRuns(id)         optional: whether the program of a conversation open in this window runs now, or null
+ *                           when that is not known (chat/index.js programRunsHere): its row's `alive`
  *   noted(rows)             optional: called with the engine's rows of this agent each time they are read for the
  *                           list, as session-source.js calls its noted() with OpenCode's records
  *   restored(id), load(id)  optional: whether a chat tab of this window holds the conversation without having shown it
@@ -374,7 +376,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, whose row the list draws with the supervisor's icon. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false, alive = null } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
@@ -405,6 +407,8 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
      conversation the host keeps (hostRuns `kept`) counts as live, as in OpenCode's source (session-source.js
      hostRuns). */
   if (row.live === true || (keptIsLive && host && host.kept === true)) out.live = true;
+  /* For one open here, whether its program runs now (`alive`, docs/protocol.md Session), which its row's icon shows. */
+  if (here && typeof alive === 'boolean') out.alive = alive;
   /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
   const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
   if (hover.length) out.hover = hover;
@@ -570,7 +574,10 @@ function createEngineSource(agent, deps) {
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
   /* A Codex conversation open here that has no name yet has no title. */
   const unnamed = (s) => agent.engine === 'codex' && s && s.named === false;
-  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
+  /* `alive: false` for one whose program has stopped though its page is open (programRuns), whose row the
+     Conversations view draws with the framed icon. */
+  const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true;
+    if (programRuns(s.sessionId) === false) c.alive = false; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
   const activeTab = () => {
     try { const g = vscode.window.tabGroups.activeTabGroup; return g ? g.activeTab : undefined; } catch (_) { return undefined; }
@@ -636,6 +643,7 @@ function createEngineSource(agent, deps) {
   const keepsPlan = (id) => planOn() && exists(planFile(id));
   /* Whether the conversation is a supervisor (deps.steward, from src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
+  const programRuns = (id) => { try { const v = deps.programRuns ? deps.programRuns(id) : null; return typeof v === 'boolean' ? v : null; } catch (_) { return null; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
   /* Whether its agent can supervise now (deps.supervises): true when it does not say. */
@@ -912,7 +920,7 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex' }); });
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex', alive: here ? programRuns(r.id) : null }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message, and
        a conversation from another project whose page is in this window, which the list gets with that project's name
        (`project`) so that a tab open here is found in it. */

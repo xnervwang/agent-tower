@@ -68,10 +68,14 @@ function unread(row) {
    (`live`) counts as open too, for the Open filter, unless the list counts it closed. */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
 
-/* Whether the conversation's program runs, which the row's icon says, filled while it does and a frame otherwise: a
-   tab of it is open here, another VS Code window, a terminal or another program has it (each of those runs it), or its
-   agent runs it with no tab open (`live`), even once the list counts it closed because the agent keeps it idle. */
-const programRuns = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || !!row.live);
+/* Whether the conversation's program runs, which the row's icon says, filled while it does and a frame otherwise,
+   whether or not a tab shows it (the stripe says that): its source says so for one open here (`alive`), its agent runs
+   it with no tab open (`live`), even once the list counts it closed because the agent keeps it idle, a turn or its
+   background work runs or waits, or another VS Code window, a terminal or another program has it. One open here whose
+   source does not say counts as running; one whose source says its program stopped, with its tab still open, does
+   not. */
+const programRuns = (row) => !!row && (row.alive === true || !!row.live || busy(row) || !!(row.elsewhere && row.elsewhere.length)
+  || (!!row.here && row.alive !== false));
 
 /* Where a row goes in a group or Ungrouped: 0 when open here; 1 when open only somewhere else, or run by its agent
    with no tab (`live`) and not counted closed; 2 for the rest. The page reads the same from a row's stripe

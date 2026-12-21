@@ -66,6 +66,10 @@ module.exports = async ({ eq, root }) => {
     eq([pick(lead({})), pick(lead({ dot: 'green' })), pick(lead({ running: false })), pick(lead({ running: false, dot: 'red' }))],
       ['uri:/i/stewardStopped-d', 'uri:/i/stewardWorking-d', 'uri:/i/stewardClosed-d', 'uri:/i/stewardClosedWaiting-d'],
       "a supervisor's row has the supervisor's icon of its state, the dot kept when it is not running");
+    const openStopped = entry({ sessionId: 'p', title: 'P', cwd: '/w', running: true, state: 'idle', activity: 'stopped', alive: false }, null);
+    eq([openStopped.alive, pick(openStopped), pick(lead({ alive: false })), pick(lead({ alive: false, dot: 'green' }))],
+      [false, 'uri:/i/closed-d', 'uri:/i/stewardClosed-d', 'uri:/i/stewardClosedWorking-d'],
+      'one whose page is open but whose program has stopped (alive false) has the framed icon, a supervisor its framed crown');
     eq(pick(lead({ dot: 'red' }), plainIcons), 'uri:/i/waiting-d', "a supervisor of a source with no supervisor icons has the plain icon of its state");
     eq([cv.rowIcon(null, { running: true, dot: '' }, (f) => f), cv.rowIcon(icons, null, (f) => f), cv.rowIcon({}, { running: true, dot: '' }, (f) => f)],
       [undefined, undefined, undefined], 'none for a source with no row icons, or no row');

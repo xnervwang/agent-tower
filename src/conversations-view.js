@@ -44,7 +44,8 @@ const UNSEEN_SCHEME = 'agent-tower-unseen';
 const DOT_STATE = { '': 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
 const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
 /*
- * Row `c`'s icon: its source's icon (`icons`, src/sources.js rowIconsOf) of the state its dot and whether it runs give,
+ * Row `c`'s icon: its source's icon (`icons`, src/sources.js rowIconsOf) of the state its dot and whether it runs give
+ * (`running`, and `alive` false for one whose program has stopped though its page is open),
  * the letter icon its chat tab and its session list row have, as { light, dark } of uri(file); a supervisor's row the
  * supervisor's icon of that state, or the plain one when the source gives no supervisor icons. Undefined for a source
  * with no such icons. A tree row's label is text, so this icon is the one place on the row where the supervisor's
@@ -53,7 +54,7 @@ const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: '
 function rowIcon(icons, c, uri) {
   if (!icons || !c) return undefined;
   const lit = DOT_STATE[c.dot] || 'stopped';
-  const state = c.running === false ? NOT_RUNNING[lit] : lit;
+  const state = c.running === false || c.alive === false ? NOT_RUNNING[lit] : lit;
   const files = (c.steward === true && icons[stewardIconOf(state)]) || icons[state];
   return files ? { light: uri(files.light), dark: uri(files.dark) } : undefined;
 }

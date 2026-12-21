@@ -67,6 +67,15 @@ module.exports = async ({ eq, tmp, root }) => {
   'the heading names the supervisor with its gold crown icon and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([gold('codex') === logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardStopped.light, new RegExp(`<path d="${logo.TAB_STEWARD.crown}" fill="#FFD84A"`).test(gold('codex')), /<circle/.test(gold('codex'))], [true, true, false],
     "the icon is the one of a started conversation with no dot, the same in both themes, in gold");
+  /* Its page open, its program stopped (window.js programStopped): the framed supervisor icon, filled again once it
+     runs. */
+  {
+    const stoppedList = list.map((c) => (c.key === 'codex:S1' ? { ...c, programStopped: true } : c));
+    const h = view.body(view.model({ ...svc({ 'codex:S1': sup(['codex:C1']) }), sessions: () => stoppedList }, front, { windows }));
+    const framed = logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardClosed;
+    eq([h.includes(framed.dark) || h.includes(`<span class="dk">${framed.dark}</span>`), h.includes(gold('codex')), h0.includes(gold('codex'))], [true, false, true],
+      "a supervisor whose page is open but whose program has stopped has its framed crown icon; running, the filled one");
+  }
   const CLAUDE_LEAD = 'c1a0de00-0000-4000-8000-000000000009';
   const claudeFront = view.body(view.model({ ...svc({ [CLAUDE_LEAD]: sup(['codex:A1']) }), sessions: () => [
     { key: CLAUDE_LEAD, sourceId: 'claude-code', sessionId: CLAUDE_LEAD, label: 'Claude Code', title: 'Claude lead', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },

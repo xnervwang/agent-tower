@@ -101,5 +101,17 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([R.stripeOf({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true }),
     R.programRuns({ title: 'x', live: true, closedAt: 5 })], ['closed', false, true, true],
     'a row the list counts closed is ordered and filtered as closed though its agent keeps it, and its icon still says its program runs');
+  /* Open in a tab here: its icon says what its source says of its program, filled while it runs and framed once it has
+     stopped, the tab still open and the row still placed and striped as open here. */
+  const tabbed = async (o) => {
+    codex.sessions[1] = conv('b', { title: 'Beta', ...o });
+    control.setTabs([{ label: 'Beta', input: { source: 'codex', sid: 'b' } }], 0);
+    control.fireTabs();
+    await list.refresh({ relist: true });
+    const r = list.model().sections.find((x) => x.key === 'ungrouped').rows.find((x) => x.title === 'Beta') || {};
+    return [r.stripe, r.alive];
+  };
+  eq([await tabbed({ alive: true }), await tabbed({ alive: false }), await tabbed({})], [['here', true], ['here', false], ['here', true]],
+    'a tab of it open here: filled while its program runs, framed once its source says the program stopped, filled when the source does not say');
   list.dispose();
 };

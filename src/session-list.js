@@ -205,6 +205,9 @@ function sessionOf(raw) {
     /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
        only when true. */
     ...(g('live') === true ? { live: true } : {}),
+    /* For one open in this window, whether its program runs now, as its source says (true or false); kept only when
+       given, which the row's icon reads (session-rules.js programRuns). */
+    ...(typeof g('alive') === 'boolean' ? { alive: g('alive') } : {}),
     /* Open with no message yet, as a new conversation's page before its first one: Next and Previous Conversation pass
        over it unless it is in front. Kept only when true. */
     ...(g('blank') === true ? { blank: true } : {}),

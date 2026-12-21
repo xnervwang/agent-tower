@@ -924,7 +924,7 @@ function create(host, opts = {}) {
      when its source lists 'supervise' in the features read on that pass. One taken from another window's report has no
      `supervises`: whether its agent can supervise is that window's to say (its work plan plugin, src/host/engine-source.js),
      not what this window's source says. Listeners hear of a change only when a conversation comes, goes, or changes its
-     title, folder, colour or `supervises`. */
+     title, folder, colour, `supervises` or `alive` (false for one whose page is open with its program stopped). */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
   /* The lists from the last pass, and the key of the other windows' reports those lists were built from, so that a
@@ -960,7 +960,7 @@ function create(host, opts = {}) {
       seen.add(key);
       const color = colors.get(sessionStore.storeKey(entry.id, c.sessionId));
       out.push(Object.assign({ sourceId: entry.id, label, sessionId: c.sessionId, title: c.title, steward: c.steward, cwd: c.cwd,
-        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}));
+        lastActiveAt: c.lastActiveAt }, color ? { color } : {}, supervises ? { supervises: true } : {}, c.alive === false ? { alive: false } : {}));
     };
     for (const { entry, list, all } of gathered) {
       const label = sources.labelOf(entry.source);
@@ -970,7 +970,7 @@ function create(host, opts = {}) {
     for (const { entry, c } of away) {
       if (registry.has(entry)) put(entry, c, sources.labelOf(entry.source), false);
     }
-    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true]));
+    const key = JSON.stringify(out.map((c) => [c.sourceId, c.sessionId, c.title, c.cwd, c.color || '', c.supervises === true, c.alive === false]));
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };

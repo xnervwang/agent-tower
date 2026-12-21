@@ -6,9 +6,10 @@
 /*
  * What a row's icon and stripe say. A supervisor's icon is the state's square or frame in its agent's colour with a
  * crown filled in bright gold in place of the letter, nothing round it in another colour (chat/src/host/logo.js
- * TAB_STEWARD). A row's icon is filled exactly while its conversation's program runs (src/session-rules.js
- * programRuns): open in a tab here, held by another window or program, or run by its agent with no tab open, also once
- * the list counts it closed because the agent keeps it idle. Its stripe is drawn only where a tab of it is open: solid
+ * TAB_STEWARD). A row's icon is filled exactly while its conversation's program runs, whether or not a tab shows it
+ * (src/session-rules.js programRuns): its source says so for one open here (`alive`), held by another window or program,
+ * a turn runs, or run by its agent with no tab open, also once the list counts it closed because the agent keeps it
+ * idle; one whose tab is open with its program stopped is framed. Its stripe is drawn only where a tab of it is open: solid
  * for this window, an outline for another place (src/page/session-row.js barOf). Where the rows go in their sections
  * is left as it was: it still reads the row's place (stripeOf, layerOf), which tells the background and closed rows
  * apart though neither has a stripe drawn.
@@ -61,18 +62,23 @@ module.exports = async ({ eq, root }) => {
     [true, true, true, true, true, true], 'the crown is centred across the icon, at least 15 units wide, and a unit clear of a frame\'s line all round');
   }
 
-  /* ── A row's icon: filled while its program runs ── */
+  /* ── A row's icon: filled while its program runs, whether or not a tab shows it ── */
   {
     const combos = [];
-    for (const here of [false, true]) for (const elsewhere of [[], [{ label: 'x' }]]) for (const live of [false, true]) for (const closedAt of [0, 5]) {
-      combos.push({ here, elsewhere, live, closedAt });
-    }
-    const wrong = combos.filter((r) => R.programRuns(r) !== (r.here || r.elsewhere.length > 0 || r.live));
-    eq(wrong, [], 'filled exactly when a tab of it is open here, another window or program has it, or its agent runs it with no tab open');
-    const differs = combos.filter((r) => R.programRuns(r) !== R.isOpen(r));
-    eq(differs, [{ here: false, elsewhere: [], live: true, closedAt: 5 }],
-      'the one place where that differs from being open: its agent keeps it idle with its tab closed, so the list counts it closed, yet its program runs and its icon is filled');
-    eq([R.programRuns(null), R.programRuns({}), R.programRuns({ live: 'yes' })], [false, false, true], 'nothing runs a row with none of these');
+    for (const here of [false, true]) for (const alive of [undefined, true, false]) for (const live of [false, true]) for (const activity of ['stopped', 'working'])
+      for (const elsewhere of [[], [{ label: 'x' }]]) for (const closedAt of [0, 5]) combos.push({ here, alive, live, activity, elsewhere, closedAt });
+    const want = (r) => r.alive === true || r.live || r.activity === 'working' || r.elsewhere.length > 0 || (r.here && r.alive !== false);
+    eq(combos.filter((r) => R.programRuns(r) !== want(r)), [],
+      'filled when its source says its program runs, its agent runs it with no tab open, a turn runs, another window or program has it, or a tab here shows it and its source does not say otherwise');
+    const tabStopped = { here: true, alive: false, live: false, activity: 'stopped', elsewhere: [], closedAt: 0 };
+    eq([R.programRuns(tabStopped), R.isOpen(tabStopped), R.stripeOf(tabStopped)], [false, true, 'here'],
+      'open in a tab here with its program stopped: the framed icon, though it is open and keeps the solid stripe of a tab here');
+    const backgroundOnly = { here: false, live: true, activity: 'stopped', elsewhere: [], closedAt: 0 };
+    eq([R.programRuns(backgroundOnly), R.stripeOf(backgroundOnly)], [true, 'live'], 'no tab, run in the background: the filled icon and no stripe drawn (barOf)');
+    eq([R.programRuns({ live: true, closedAt: 5 }), R.isOpen({ live: true, closedAt: 5 })], [true, false],
+      'kept idle by its agent with its tab closed: counted closed, yet its program runs and its icon is filled');
+    eq([R.programRuns(null), R.programRuns({}), R.programRuns({ here: true }), R.programRuns({ here: true, alive: false, activity: 'waiting' })], [false, false, true, true],
+      'nothing runs a row with none of these; a tab here whose source does not say counts as running; a wait keeps it running');
   }
 
   /* ── The stripe: drawn only where a tab of it is open ── */
