@@ -66,6 +66,9 @@ test("a chat tab's icon for a conversation this window's router has not listed i
   assert.match(fileOf(iconFor('background', { sessionId: UNLISTED, engine: 'codex' })), /^codex-tab-background-light-/, "work in the background: Codex's with the green ring");
   assert.match(fileOf(iconFor('waiting', { sessionId: UNLISTED, engine: 'opencode' })), /^tab-waiting-light-/, "OpenCode's, whose files have no agent's name before them");
   assert.match(fileOf(iconFor('stopped', { sessionId: UNLISTED, engine: 'antigravity' })), /^antigravity-tab-stopped-light-/);
+  assert.match(fileOf(iconFor('stopped', { sessionId: UNLISTED, engine: 'codex', running: false })), /^codex-tab-closed-light-/,
+    'a tab whose conversation does not run, as one whose resume failed: the framed icon');
+  assert.match(fileOf(iconFor('waiting', { sessionId: UNLISTED, engine: 'claude', running: false })), /^claude-tab-closedWaiting-light-/, 'framed, with the dot it has');
   assert.strictEqual(iconFor('working', { sessionId: UNLISTED }), undefined, 'no agent named: no icon');
   assert.strictEqual(iconFor('working', { sessionId: UNLISTED, engine: '' }), undefined);
   assert.strictEqual(iconFor('working', { sessionId: UNLISTED, engine: 'nosuch' }), undefined, 'an agent not known: no icon');

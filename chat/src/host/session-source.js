@@ -148,6 +148,8 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
  *                    for a window where no OpenCode conversation has been started or opened
  *   commands         { download, logs }: the commands the notice's buttons run
+ *   programRuns(id)  optional: whether the program of a conversation open in this window runs now, or null when that
+ *                    is not known (chat/index.js programRunsHere): its row's `alive`
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
  *   steward(id)      optional: true for a supervisor, whose row then has `steward: true`
  *   onPoll()         optional: called before each poll of OpenCode's database, every DB_POLL_MS once the list has
@@ -477,6 +479,12 @@ function createSessionSource(deps) {
     }
     if (places.length) row.elsewhere = places;
     if (host && host.kept) row.live = true;
+    /* For one open here, whether its program runs now (`alive`, docs/protocol.md Session), which its row's icon shows. */
+    if (here && typeof deps.programRuns === 'function') {
+      let alive = null;
+      try { alive = deps.programRuns(r.id); } catch (_) { alive = null; }
+      if (typeof alive === 'boolean') row.alive = alive;
+    }
     const processes = (here ? 1 : 0) + (locked && !locked.has(r.id) ? 0 : deps.holder(r.id) ? 1 : 0) + places.length;
     if (processes > 1) row.processes = processes;
     const hover = backgroundLines(here && here.background);

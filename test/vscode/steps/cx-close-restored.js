@@ -105,7 +105,7 @@ module.exports = {
       await sleep(400);
       await bashToTop();
       await sleep(300);
-      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a white C outlined in gold in a gold frame, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
+      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a bright gold crown on it in place of the letter, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
 
       /* The host carries the requests out once it has started again (src/agent-host/owner.js). */
       const hostCarries = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");

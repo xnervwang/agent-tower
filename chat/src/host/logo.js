@@ -24,8 +24,9 @@
  * top and right edges, whose edges go on past it on both sides, in a thin black ring of its own that parts it from the
  * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
  * icon: the window puts a bell after the tab's title (../src/title-marks.js).
- * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter outlined
- * in gold and a gold frame round the square, which its tab, its rows and the Supervisor panel draw.
+ * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's square or frame in the
+ * agent's colour and its dot, with a crown filled in a bright gold in place of the letter, no other colour round it,
+ * which its tab, its rows, the Conversations view's rows and the Supervisor panel draw.
  * An agent whose program this machine does not have has one more (MISSING, missingIconSets): the square filled with the
  * grey of the session list's letter for a source with no icon (src/page/session-row.js letterLogo) and the letter white,
  * the same for every agent, which the New bar's agent button and its menu draw for that agent while its program is not
@@ -101,12 +102,12 @@ const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 
    wide, in the 24-unit box: its colour about 5.9px across at 16px in a ring 0.8px wide, reaching 5.6 from its centre, to
    the box's top and right edges and no further (its centre is 24 less r and half the ring's width from each). */
 const TAB_DOT = Object.freeze({ cx: 18.4, cy: 5.6, r: 5, edge: 1.2, edgeColour: '#000000' });
-/* A supervisor's colours, in the 24-unit box. Its letter, white on the filled square and the agent's colour in a frame
-   as anyone's, is drawn over the same letter in `gold` `edge` wider on each side, 0.8px at 16px, so that a gold outline
-   shows round it. Its frame (`ring`) is a line 1.8 wide, 1.2px at 16px, along the box's edge, its corners round the
-   square's own centres, drawn over the square's outer 1.8 units; the letter keeps its size. The dot lies over the
-   frame's corner as it does over the square's. */
-const TAB_STEWARD = Object.freeze({ gold: '#FFC83D', edge: 1.2, ring: Object.freeze({ x: 0.9, size: 22.2, r: 3.1, width: 1.8 }) });
+/* A supervisor's crown, which takes the letter's place on the filled square and in the frame alike: `crown`, a band
+   with three points in a 24-unit figure of its own, filled with `gold` and its corners rounded by a stroke of the same
+   gold `join` wide, so that no other colour edges it; drawn `scale` times its size from (`x`, `y`) of the icon's box,
+   centred across it a little below its middle, about 17 units wide and 12.5 tall with that stroke, 11.5px by 8px at
+   16px, clear of a frame's line by 1.2 units, the dot covering only the tip of its right point. */
+const TAB_STEWARD = Object.freeze({ gold: '#FFD84A', crown: 'M2 18 L2 7 L7 11.5 L12 4 L17 11.5 L22 7 L22 18 Z', join: 2, x: 2.64, y: 3.92, scale: 0.78 });
 /* The icon of an agent whose program is not found, named `state` among the session list's row icons (src/sources.js
    rowIconsOf): the filled square in `fill`, the letter white, no dot, in both themes. */
 const MISSING = Object.freeze({ state: 'missing', fill: '#808080' });
@@ -183,18 +184,15 @@ function towerBlocks(extensionPath) {
 /* A letter icon in `fill`, a frame's line `frame` wide: with `solid`, the filled square with `letter` (LETTERS) on it in
    white, and otherwise a frame with the letter in `fill`, the letter drawn large (TAB_LETTER); with a `dot` colour, the
    dot in its black ring on the square's top right corner, over the square and the letter. A `steward`'s has the gold
-   frame round the square and the letter outlined in gold (TAB_STEWARD). */
+   crown in place of the letter (TAB_STEWARD). */
 function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', steward = false) {
   const { x, y, size, r: corner } = TAB_SQUARE;
   const square = solid ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${corner}" fill="${fill}"/>`
     : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
   const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${letterStroke(width)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const { gold, ring } = TAB_STEWARD;
-  const own = stroke(solid ? TAB_LETTER.colour : fill, letterWidth(letter));
-  const drawn = (strokes) => `<g transform="${letterTransform()}">${strokes}</g>`;
-  const figure = !steward ? square + drawn(own)
-    : square + `<rect x="${ring.x}" y="${ring.x}" width="${ring.size}" height="${ring.size}" rx="${ring.r}" fill="none" stroke="${gold}" stroke-width="${ring.width}"/>`
-      + drawn(stroke(gold, letterWidth(letter) + 2 * TAB_STEWARD.edge) + own);
+  const { gold, crown, join, x: cx0, y: cy0, scale } = TAB_STEWARD;
+  const figure = !steward ? `${square}<g transform="${letterTransform()}">${stroke(solid ? TAB_LETTER.colour : fill, letterWidth(letter))}</g>`
+    : `${square}<g transform="translate(${cx0} ${cy0}) scale(${scale})"><path d="${crown}" fill="${gold}" stroke="${gold}" stroke-width="${join}" stroke-linejoin="round"/></g>`;
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
   if (!dot) return `${open}${figure}</svg>`;
   const { cx, cy, r, edge, edgeColour } = TAB_DOT;

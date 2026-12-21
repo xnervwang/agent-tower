@@ -66,7 +66,7 @@ const brand = require('../../../chat/src/brand');
 
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
-const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
+const REMOTE_FIELDS = Object.freeze(['runsNow', 'runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
@@ -1256,6 +1256,9 @@ function createEngine(ctx = {}) {
       },
     });
     conv.engine = ID;
+    /* Whether the conversation's program runs now (src/engines/contract.js runsNow): the app-server it is loaded in has
+       not exited. */
+    conv.runsNow = () => !!conv._server && !conv._server.exited;
     const added = [];
     for (const more of each('conversation', conv)) {
       for (const [k, v] of Object.entries(more || {})) if (!(k in conv)) { conv[k] = v; added.push(k); }

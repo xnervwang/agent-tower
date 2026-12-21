@@ -35,8 +35,8 @@ module.exports = async ({ eq, root }) => {
     const PAGE = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const calls = (fn) => [...PAGE.matchAll(new RegExp(`\\b${fn}\\(([^,()]+), ([^()]+)\\)`, 'g'))].map((m) => `${m[1]}, ${m[2]}`);
     eq(calls('setLogo'), ['img, sourceId'], "the session list draws an agent's logo only for a source that gives no row icons (newLogo's fallback) and on its rows (the painter's setLogo)");
-    eq(['img, a.id', 'img, n.id', 'img, it.logo'].map((c) => calls('newLogo').includes(c)), [true, true, true],
-      "an Account & usage block's head, a notice's line and an agent in a menu draw the New bar's icon");
+    eq(['img, a.id', 'img, n.id', 'img, it.logo, !!it.solid'].map((c) => calls('newLogo').includes(c)), [true, true, true],
+      "an Account & usage block's head, a notice's line and an agent in a menu draw the New bar's icon, a menu's filled where its item says");
     eq(/const sig = JSON\.stringify\(\[list, light\(\), Object\.keys\(model\.logos \|\| \{\}\)\.length, icons\]\);/.test(PAGE)
       && /const icons = Object\.entries\(model\.rowIcons \|\| \{\}\)\.map\(\(\[id, set\]\) => \[id, !!set, !!\(set && set\.missing\)\]\);/.test(PAGE), true,
       'Account & usage is drawn again when an agent gains or loses its row icons or its grey one, so that a head follows the New bar');
@@ -66,6 +66,10 @@ module.exports = async ({ eq, root }) => {
     eq([pick(lead({})), pick(lead({ dot: 'green' })), pick(lead({ running: false })), pick(lead({ running: false, dot: 'red' }))],
       ['uri:/i/stewardStopped-d', 'uri:/i/stewardWorking-d', 'uri:/i/stewardClosed-d', 'uri:/i/stewardClosedWaiting-d'],
       "a supervisor's row has the supervisor's icon of its state, the dot kept when it is not running");
+    const openStopped = entry({ sessionId: 'p', title: 'P', cwd: '/w', running: true, state: 'idle', activity: 'stopped', alive: false }, null);
+    eq([openStopped.alive, pick(openStopped), pick(lead({ alive: false })), pick(lead({ alive: false, dot: 'green' }))],
+      [false, 'uri:/i/closed-d', 'uri:/i/stewardClosed-d', 'uri:/i/stewardClosedWorking-d'],
+      'one whose page is open but whose program has stopped (alive false) has the framed icon, a supervisor its framed crown');
     eq(pick(lead({ dot: 'red' }), plainIcons), 'uri:/i/waiting-d', "a supervisor of a source with no supervisor icons has the plain icon of its state");
     eq([cv.rowIcon(null, { running: true, dot: '' }, (f) => f), cv.rowIcon(icons, null, (f) => f), cv.rowIcon({}, { running: true, dot: '' }, (f) => f)],
       [undefined, undefined, undefined], 'none for a source with no row icons, or no row');

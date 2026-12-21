@@ -3448,7 +3448,7 @@ async function main() {
             if (forked) {
               await slh.show();
               check(!!slh.sl && !!await slh.wait((r) => slh.find(r, forked, 'closed') && (slh.find(r, forked, 'ungrouped') || {}).stripe === 'closed', 15000),
-                "after its tab closes, the fork is in Agent Tower's Recently closed section and has the grey stripe in Ungrouped", slh.sl && await slh.rows());
+                "after its tab closes, the fork is in Agent Tower's Recently closed section and is placed as closed in Ungrouped", slh.sl && await slh.rows());
             }
           }
 

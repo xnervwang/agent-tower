@@ -4,9 +4,10 @@
 
 /*
  * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
- * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
- * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, or its icon
- * for its state, a supervisor's gold one for a supervisor, the title with its marks, and at its end a window or
+ * list (chat/media/history-list.js) draw it: the stripe at its start, solid for a row open in this window and an
+ * outline for one open somewhere else, none for the others (barOf), the agent's logo with the status dot at its top
+ * right, or its icon for its state, filled while its program runs and a frame otherwise, a supervisor's gold one for
+ * a supervisor, the title with its marks, and at its end a window or
  * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
@@ -39,10 +40,14 @@
   const STEWARD_WORDS = 'A supervisor: it looks after other conversations';
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
-  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', live: 'Running in the background, no tab open', closed: 'Closed here lately' };
-  /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
-     work is still running says so. */
-  const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
+  /* The stripe drawn at a row's start, from where the row is (src/session-rules.js stripeOf): only where a tab of it is
+     open, 'here' for this window and 'elsewhere' for another place, '' for a row run in the background with no tab open
+     and for one not open anywhere, whose `stripe` still places it among the rows (layerOfRow). */
+  const BARS = ['here', 'elsewhere'];
+  const barOf = (row) => (row && BARS.includes(row.stripe) ? row.stripe : '');
+  const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else' };
+  /* The stripe's hover, none where no stripe is drawn. */
+  const stripeWords = (row) => STRIPE_WORDS[barOf(row)] || '';
   /* Where else a row is open, by the icon at its end (src/session-list.js awayOf); the background process's has the
      terminal drawing. AWAY_WORDS is that icon's hover. */
   const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process',
@@ -100,8 +105,8 @@
    *   el, icon, button, setText   the page's building blocks (kit())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
-   *   rowLogo(img, sourceId, dot, open, steward)  optional: puts the row's icon for its dot and whether its
-   *                               conversation is started in the row's image, which shows both, and returns true, or
+   *   rowLogo(img, sourceId, dot, alive, steward)  optional: puts the row's icon for its dot and whether its
+   *                               conversation's program runs (`alive`, src/session-rules.js programRuns) in the row's image, which shows both, and returns true, or
    *                               'steward' when it put a supervisor's icon there for a `steward` row; false when the
    *                               source has none, and the row draws its logo and dot
    *   stewardMark(img, sourceId)  optional: puts the source's supervisor icon in `img` and returns true, for a
@@ -172,9 +177,9 @@
       r.dataset.away = row.away || '';
       const name = rowName(row);
       if (r.getAttribute('aria-label') !== name) r.setAttribute('aria-label', name);
-      r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
+      r._p.stripe.className = `sl-stripe s-${barOf(row) || 'none'}`;
       r._p.stripe.title = stripeWords(row);
-      const drawn = typeof o.rowLogo === 'function' ? o.rowLogo(r._p.img, row.s, row.dot || '', !!row.open, !!row.steward) : false;
+      const drawn = typeof o.rowLogo === 'function' ? o.rowLogo(r._p.img, row.s, row.dot || '', !!row.alive, !!row.steward) : false;
       const dotted = drawn === true || drawn === 'steward';
       if (!dotted) o.setLogo(r._p.img, row.s);
       if (drawn === 'steward') r._p.img.title = STEWARD_WORDS; else r._p.img.removeAttribute('title');
@@ -259,5 +264,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, awayWords, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ACTS, BARS, STRIPE_WORDS, AWAY_WORDS, awayWords, barOf, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
 }));

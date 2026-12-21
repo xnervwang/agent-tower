@@ -356,6 +356,8 @@ function conversation(raw) {
     hasPlan: hasPlan === true,
     /* Closing its page ends none of its work (docs/protocol.md, Conversations); kept only when true. */
     ...(get(raw, 'outlivesPage') === true ? { outlivesPage: true } : {}),
+    /* Its program has stopped though its page is open (docs/protocol.md, Conversations); kept only when false. */
+    ...(get(raw, 'alive') === false ? { alive: false } : {}),
     /* When its latest turn ended, when that turn answered with quiet replies only, which lastReplyAt leaves out; kept only
        when given. */
     ...(moment(get(raw, 'quietAt')) > 0 ? { quietAt: moment(get(raw, 'quietAt')) } : {}),

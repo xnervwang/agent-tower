@@ -41,15 +41,15 @@ module.exports = async ({ eq, root }) => {
   const drawn = [];
   const paint = R.createRowPainter({ ...R.kit(document), themeColor: () => '', term: () => '', restricted: () => false, sig: () => '',
     setLogo: (img, s) => { img.setAttribute('src', `logo:${s}`); drawn.push(['logo', s]); },
-    rowLogo: (img, s, dot, open, steward) => {
+    rowLogo: (img, s, dot, alive, steward) => {
       if (s !== 'tower') return false;
-      img.setAttribute('src', `tab:${steward ? 'steward:' : ''}${STATE[dot]}${open ? '' : ':closed'}`);
+      img.setAttribute('src', `tab:${steward ? 'steward:' : ''}${STATE[dot]}${alive ? '' : ':closed'}`);
       drawn.push(['tab', dot]);
       return steward ? 'steward' : true;
     } });
-  const fill = (s, dot, open = true, steward = false, painter = paint) => {
+  const fill = (s, dot, alive = true, steward = false, painter = paint) => {
     const r = painter.makeRow();
-    painter.fillRow(r, { key: `${s}${dot}${open}${steward}`, s, id: 'a', title: 'A', time: '1m', dot, open, badges: [], steward }, 'ungrouped');
+    painter.fillRow(r, { key: `${s}${dot}${alive}${steward}`, s, id: 'a', title: 'A', time: '1m', dot, alive, badges: [], steward }, 'ungrouped');
     const logo = r.children.find((c) => c.className === 'sl-logo');
     const img = logo.children.find((c) => c.className === 'sl-logo-img');
     const dotEl = logo.children.find((c) => /^sl-dot/.test(c.className));
@@ -58,7 +58,7 @@ module.exports = async ({ eq, root }) => {
   eq(['', 'green', 'red', 'greenRing'].map((d) => fill('tower', d)),
     [['tab:stopped', 'sl-dot d-none', 'none'], ['tab:working', 'sl-dot d-none', 'green'], ['tab:waiting', 'sl-dot d-none', 'red'], ['tab:background', 'sl-dot d-none', 'greenRing']],
     'a row of a source with an icon for each state draws the icon of its state and no dot of its own; the row still says its state');
-  eq(['', 'red'].map((d) => fill('tower', d, false)[0]), ['tab:stopped:closed', 'tab:waiting:closed'], 'and is told whether its conversation is started');
+  eq(['', 'red'].map((d) => fill('tower', d, false)[0]), ['tab:stopped:closed', 'tab:waiting:closed'], 'and is told whether its conversation\'s program runs');
   eq(['', 'green', 'red'].map((d) => fill('plain', d)),
     [['logo:plain', 'sl-dot d-none', 'none'], ['logo:plain', 'sl-dot d-green', 'green'], ['logo:plain', 'sl-dot d-red', 'red']],
     'a row of a source with none draws its logo and its dot');
@@ -67,9 +67,9 @@ module.exports = async ({ eq, root }) => {
   /* The marks after a row's title, as [class, src of its image]. */
   const marksOf = (r) => r.children.find((c) => c.className === 'sl-name').children.find((c) => c.className === 'sl-marks').children
     .map((m) => [m.className, ((m.children || []).find((c) => c.tagName === 'img') || { getAttribute: () => '' }).getAttribute('src') || '']);
-  const row = (s, dot, open, steward, painter = paint) => {
+  const row = (s, dot, alive, steward, painter = paint) => {
     const r = painter.makeRow();
-    painter.fillRow(r, { key: `m${s}${dot}${open}${steward}`, s, id: 'a', title: 'A', time: '1m', dot, open, badges: [], steward }, 'ungrouped');
+    painter.fillRow(r, { key: `m${s}${dot}${alive}${steward}`, s, id: 'a', title: 'A', time: '1m', dot, alive, badges: [], steward }, 'ungrouped');
     return r;
   };
   eq([fill('tower', '', true, true)[0], fill('tower', 'green', true, true)[0], fill('tower', 'red', false, true)[0]],
