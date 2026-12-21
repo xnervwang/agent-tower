@@ -680,8 +680,13 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
+ *   { kind: 'notInstalled', message: string, notInstalled: true, engine: string } |
  *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
  * )} ProviderError
+ * 'notInstalled' ends a turn whose program could not start because the agent's own program is not installed: none was
+ * found, or the one found cannot be run (Claude Code's, launch.js notInstalledError). Its message is the start's, as
+ * a 'notStarted' one's is; `engine` names the agent, which a page offers to install by. An engine whose error of another
+ * kind says so carries `notInstalled: true` and `engine` with it as well: the page goes by those two.
  * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
  * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
  * Codex's error of a turn that failed in a way its panel offers to resume carries `resumable: true`, live and replayed.
@@ -1671,7 +1676,7 @@
 /* The engines, in the order the router loads them (src/engines/registry.js). */
 const { ENGINE_IDS } = require('./registry');
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
-const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
+const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'notInstalled', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);
 /* What a rewind takes back (rewindModes()), in the order Claude Code's panel lists them. */
 const REWIND_MODES = Object.freeze(['both', 'conversation', 'code']);
@@ -1684,7 +1689,9 @@ class EngineError extends Error {
      that holds the conversation lets go of it some time, and the page opens it then) and `where`, the phrase
      runningElsewhere() gave. Codex's own refusal to open one carries the same three, `where` '' when it cannot name the
      holder; its refusal to rename or delete one carries `engine`, `where` when it can name the holder, and `retryable`
-     only while the holder lets go of it. */
+     only while the holder lets go of it. A start or an opening that fails because the agent's own program is not
+     installed carries `notInstalled: true` and `engine`, whatever its code ('notFound' for Claude Code's), which a page
+     offers to install it by; the window gets both as they are (src/agent-host/wire.js). */
   constructor(code, message) {
     super(message);
     this.name = 'EngineError';

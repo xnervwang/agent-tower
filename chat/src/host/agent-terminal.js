@@ -24,12 +24,14 @@
  * needs quoting, cmd's "...", POSIX quoting for bash-like shells.
  *
  *   vscode
- *   agent         { label, name, icon, rerun, pickTitle, noChannel, notFound, cannotStart(command), launch? }: the
- *                 agent's name in notices and log lines (`label`), the terminal's name, its icon (a path under the
+ *   agent         { label, name, icon, rerun, pickTitle, noChannel, notFound, cannotStart(command), launch?, install? }:
+ *                 the agent's name in notices and log lines (`label`), the terminal's name, its icon (a path under the
  *                 chat pages' folder as a list of names, or { light, dark } of two), the word a later run of the
  *                 program starts with, the title of the channel picker and the notices; `launch(channel, engine)`
  *                 gives { command, args, env } or null, the channel's program, arguments and environment where
- *                 there is none (launchOf, with the engine's program)
+ *                 there is none (launchOf, with the engine's program); `install`, an engine id: the notice that no
+ *                 program was found (`notFound`) then has an Install <label> button, which runs
+ *                 agentTower.installAgent with that id
  *   engine()      { channels(), program() } of the agent, or null where it is not available
  *   extensionPath the chat pages' folder, where images/ is; without it the tab has VS Code's own terminal icon
  *   log(line)     optional
@@ -46,6 +48,8 @@ const { pick, launchOf } = require('../../../src/engines/channels');
 const PANEL = 1;
 const folderOf = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 const SEND_AFTER_MS = 3000;
+/* The command that installs an agent's program, given the engine's id. */
+const INSTALL_COMMAND = 'agentTower.installAgent';
 
 /* The kind of shell a terminal of this window runs: 'posix', 'powershell' or 'cmd'. */
 function shellKind(platform, shell) {
@@ -86,6 +90,17 @@ function iconOf(vscode, extensionPath, icon) {
 
 function createAgentTerminal({ vscode, agent, engine, extensionPath = '', log = () => {}, isFolder = folderOf, platform = process.platform, sendAfterMs = SEND_AFTER_MS }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
+  /* The notice that no program was found, with Install <label> where the agent names the engine to install; the button
+     runs the install, which then goes on by itself. */
+  const notFound = () => {
+    const install = typeof agent.install === 'string' ? agent.install : '';
+    if (!install) return warn(agent.notFound);
+    const button = `Install ${agent.label}`;
+    Promise.resolve(noticeTime.warning(vscode, agent.notFound, button))
+      .then((picked) => (picked === button ? vscode.commands.executeCommand(INSTALL_COMMAND, install) : undefined))
+      .catch((err) => log(`${agent.label} in a terminal: installing it failed: ${err && err.message ? err.message : err}`));
+    return false;
+  };
   const iconPath = iconOf(vscode, extensionPath, agent.icon);
   const label = agent.label;
   const launch = typeof agent.launch === 'function' ? agent.launch
@@ -114,7 +129,7 @@ function createAgentTerminal({ vscode, agent, engine, extensionPath = '', log = 
         log(`${label} in a terminal: ${err && err.message ? err.message : err}`);
         l = null;
       }
-      if (!l) return warn(agent.notFound);
+      if (!l) return notFound();
       const folder = typeof cwd === 'string' && path.isAbsolute(cwd) && isFolder(cwd) ? cwd : undefined;
       const where = location === 'bottom' ? (vscode.TerminalLocation ? vscode.TerminalLocation.Panel : PANEL) : { viewColumn: vscode.ViewColumn.Beside };
       const line = commandLine(shellKind(platform, vscode.env && vscode.env.shell), l.command, l.args);
@@ -150,4 +165,4 @@ function createAgentTerminal({ vscode, agent, engine, extensionPath = '', log = 
   };
 }
 
-module.exports = { createAgentTerminal, shellKind, commandLine, closesOn, SEND_AFTER_MS, PANEL };
+module.exports = { createAgentTerminal, shellKind, commandLine, closesOn, SEND_AFTER_MS, PANEL, INSTALL_COMMAND };
