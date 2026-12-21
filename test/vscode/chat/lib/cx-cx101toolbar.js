@@ -197,8 +197,9 @@ async function run(t) {
     const settled = (r) => !!r.goal && (!r.ide || !r.ide.words) && !!r.lines && r.lines.length === 1;
     const mid = await until(async () => { const r = await readRow(); return settled(r) ? r : null; }, 3000) || await readRow();
     const g = mid.goal;
+    /* One device pixel, in CSS pixels: a window zoomed out lays the 34px button out on its own pixel grid. */
     const gd = Math.max(1, (g && g.px) || 1);
-    const bareGoal = !!g && !g.words && g.codicons === 0 && Math.abs(g.width - 34) < 0.5 && !!g.cell && inside(g.cell, g.at)
+    const bareGoal = !!g && !g.words && g.codicons === 0 && Math.abs(g.width - 34) <= gd && !!g.cell && inside(g.cell, g.at)
       && Math.abs((g.cell.left - g.at.left) - (g.at.right - g.cell.right)) <= gd && Math.abs(g.cell.mid - g.at.mid) <= gd && (g.level === null || g.level <= gd);
     check(settled(mid) && ((plain(g) && g.words === 'Goal') || (bareGoal && mid.modeWords)),
       'on a page 541 pixels wide in goal mode the row stays on one line, IDE context giving up its words first, and Goal has "Goal" whole or, where the approval mode keeps its words, its icon alone in the middle of its 34px button', mid);

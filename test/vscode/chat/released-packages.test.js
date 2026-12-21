@@ -22,6 +22,7 @@ const zlib = require('zlib');
 const hostMix = require('./lib/host-mix');
 const oldExt = require('./lib/old-extensions');
 const shells = require('./lib/shells-upgrade');
+const big = require('./lib/host-handover-big');
 const askLive = require('./lib/cx-ask-live');
 const latest = require('../../codex-against-latest');
 const prefetch = require('./prefetch-packages');
@@ -171,25 +172,26 @@ test('prefetch-packages.js puts the packages in a folder under the names the ste
   const spec = `${askLive.VERSION}-darwin-arm64`;
   const manifest = `https://registry.npmjs.org/@openai%2Fcodex/${spec}`;
   const tarball = `https://registry.npmjs.org/@openai/codex/-/codex-${spec}.tgz`;
-  const routes = { [MARKET('1.1.0')]: () => VSIX, [manifest]: () => ({ version: spec, dist: { tarball, integrity } }), [tarball]: () => fs.readFileSync(tgz) };
+  const routes = { [MARKET('1.1.0')]: () => VSIX, [MARKET(big.OLD_VERSION)]: () => VSIX, [manifest]: () => ({ version: spec, dist: { tarball, integrity } }), [tarball]: () => fs.readFileSync(tgz) };
   const lines = [];
   const first = standInFetch(routes);
   const got = await prefetch.prefetch(dir, { platform: 'darwin-arm64', env: {}, fetch: first.fn, log: (l) => lines.push(l) });
-  const names = [`${TOWER}-1.1.0.vsix`, `codex-${spec}.tgz`];
+  const names = [`${TOWER}-1.1.0.vsix`, `${TOWER}-${big.OLD_VERSION}.vsix`, `codex-${spec}.tgz`];
   assert.deepEqual(got.map((x) => path.basename(x.file)), names);
-  assert.deepEqual(fs.readdirSync(dir).sort(), [...names].sort(), 'only the two packages are left in the folder');
+  assert.deepEqual(fs.readdirSync(dir).sort(), [...names].sort(), 'only the three packages are left in the folder');
   for (const x of got) {
     assert.equal(x.sha256, crypto.createHash('sha256').update(fs.readFileSync(x.file)).digest('hex'));
     assert.ok(lines.some((l) => l.includes(x.file) && l.includes(x.sha256)), `a line names ${path.basename(x.file)} and its sha256`);
   }
-  assert.deepEqual(first.asked, [MARKET('1.1.0'), manifest, tarball], 'the Visual Studio Marketplace for Agent Tower, npm for codex');
+  assert.deepEqual(first.asked, [MARKET('1.1.0'), MARKET(big.OLD_VERSION), manifest, tarball], 'the Visual Studio Marketplace for Agent Tower, npm for codex');
   const second = standInFetch(routes);
   await prefetch.prefetch(dir, { platform: 'darwin-arm64', env: {}, fetch: second.fn, log: () => {} });
   assert.deepEqual(second.asked, [manifest], 'a second run downloads neither again; it only reads npm\'s sha512 for the package it has');
   /* The folder the script filled, put beside the repository, is what the steps take on the platform it was filled for. */
   assert.equal(await hostMix.oldPackage(tmp('run'), { beside: dir, env: {} }), path.join(dir, names[0]));
   assert.equal(await oldExt.fetchVsix(TOWER, shells.FROM, tmp('run'), { beside: dir }), path.join(dir, names[0]));
-  const unpacked = await latest.fromTarball(path.join(dir, names[1]), tmp('work'), 'darwin-arm64');
+  assert.equal(await oldExt.fetchVsix(TOWER, big.OLD_VERSION, tmp('run'), { beside: dir }), path.join(dir, names[1]), 'and host-handover-big takes the release it installs');
+  const unpacked = await latest.fromTarball(path.join(dir, names[2]), tmp('work'), 'darwin-arm64');
   assert.ok(fs.readFileSync(unpacked.program).equals(program));
 });
 
@@ -207,11 +209,11 @@ test('prefetch-packages.js keeps no package whose sha512 is not the one npm reco
   assert.deepEqual(fs.readdirSync(dir), [], 'neither is written');
 });
 
-test('prefetch-packages.js asks for what the steps pin: the version host-mix and shells-upgrade install and the codex cx-ask-live runs', () => {
+test('prefetch-packages.js asks for what the steps pin: the version host-mix and shells-upgrade install, the one host-handover-big installs and the codex cx-ask-live runs', () => {
   assert.deepEqual(prefetch.wanted({ platform: 'darwin-arm64', env: {} }).map((x) => x.name),
-    [`${TOWER}-${hostMix.OLD_VERSION}.vsix`, `codex-${askLive.VERSION}-darwin-arm64.tgz`]);
+    [`${TOWER}-${hostMix.OLD_VERSION}.vsix`, `${TOWER}-${big.OLD_VERSION}.vsix`, `codex-${askLive.VERSION}-darwin-arm64.tgz`]);
   assert.equal(shells.FROM, hostMix.OLD_VERSION, 'shells-upgrade starts from the release host-mix installs, so one file serves all five');
-  assert.deepEqual(prefetch.wanted({ platform: 'darwin-arm64', env: { AGENT_TOWER_OLD_VERSION: '1.0.0' } }).map((x) => x.name),
-    [`${TOWER}-1.0.0.vsix`, `${TOWER}-${shells.FROM}.vsix`, `codex-${askLive.VERSION}-darwin-arm64.tgz`]);
+  assert.deepEqual(prefetch.wanted({ platform: 'darwin-arm64', env: { AGENT_TOWER_OLD_VERSION: '1.0.0', AGENT_TOWER_BIG_OLD_VERSION: '1.5.0' } }).map((x) => x.name),
+    [`${TOWER}-1.0.0.vsix`, `${TOWER}-${shells.FROM}.vsix`, `${TOWER}-1.5.0.vsix`, `codex-${askLive.VERSION}-darwin-arm64.tgz`]);
   assert.throws(() => prefetch.wanted({ platform: 'darwin-riscv', env: {} }), /darwin-riscv/);
 });

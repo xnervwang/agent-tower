@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * The package under test installed over the released Agent Tower 1.6.0 (from the Visual Studio Marketplace only) whose
+ * The package under test installed over the released Agent Tower 1.6.0 (beside the repository when it is there, else from
+ * the Visual Studio Marketplace: lib/old-extensions.js fetchVsix()) whose
  * host has busy Claude Code conversations with long records, for test/vscode/chat/run.js (step host-handover-big) on
  * the stand-in claude program. A window of its own, with agentTower.chat.runInBackground on, has the released package.
  * In its host four conversations: two run a command that has not ended, one of them with a message queued behind it,
@@ -31,29 +32,24 @@ const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { HOLD } = require('../helper/stand-in-turns/host-mix');
 const { BIG } = require('../helper/stand-in-turns/host-big');
+const { fetchVsix } = require('./old-extensions');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
-const OLD = process.env.AGENT_TOWER_BIG_OLD_VERSION || '1.6.0';
+const TOWER = 'xnervwang.agent-tower';
+/* The release installed first; AGENT_TOWER_BIG_OLD_VERSION names another. */
+const OLD_VERSION = '1.6.0';
+const OLD = process.env.AGENT_TOWER_BIG_OLD_VERSION || OLD_VERSION;
 /* Replies of BIG.chunk (4 MB) each conversation gets, by its tag. */
 const REPLIES = Object.freeze({ run: 9, bg: 9, run2: 9, idle: 2 });
 const MOVE_MS = 120000;
 
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
-/* The released package OLD, downloaded into `dir` once, from the Visual Studio Marketplace. */
-async function released(dir) {
-  const file = path.join(dir, `agent-tower-${OLD}.vsix`);
-  if (fs.existsSync(file)) return file;
-  fs.mkdirSync(dir, { recursive: true });
-  const url = `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/xnervwang/vsextensions/agent-tower/${OLD}/vspackage`;
-  const r = await fetch(url, { redirect: 'follow' });
-  const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-  if (!b || b.subarray(0, 2).toString() !== 'PK') throw new Error(`downloading Agent Tower ${OLD} from the Marketplace: ${b ? 'not a .vsix' : `HTTP ${r.status}`}`);
-  fs.writeFileSync(`${file}.part`, b);
-  fs.renameSync(`${file}.part`, file);
-  return file;
+/* The released package OLD, beside the repository or downloaded into `dir` once (fetchVsix()). */
+function released(dir) {
+  return fetchVsix(TOWER, OLD, dir);
 }
 
 /* In a chat page, for frame.evaluate(repliesWith, text): how many times `text` is in its replies once it is idle, -1
@@ -86,7 +82,7 @@ async function run(t) {
   const marks = [];
   const mark = (what) => { marks.push({ at: Date.now(), what }); };
   let older = '';
-  try { older = await released(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: Agent Tower ${OLD} is available from the Marketplace`, e.message); return null; }
+  try { older = await released(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: Agent Tower ${OLD} is available, beside the repository or from the Marketplace`, e.message); return null; }
   const name = 'hb';
   const exts = path.join(t.root, `exts-${name}`);
   const user = path.join(t.root, `user-${name}`);
@@ -237,4 +233,4 @@ async function run(t) {
   return out;
 }
 
-module.exports = { run };
+module.exports = { run, OLD_VERSION };
