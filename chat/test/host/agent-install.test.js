@@ -212,3 +212,42 @@ test('a look at one agent before a new conversation is not the first look: the s
   assert.deepEqual(asked, ['claude', 'claude', 'codex', 'antigravity', 'opencode'], 'every agent is looked for');
   assert.equal(installs.missing('antigravity'), true, 'so an agent never started here is drawn grey too');
 });
+
+/* An engine whose program is looked for in the conversation host (src/agent-host/remote.js program), where the answer
+   waits for a host that is still starting: each look not answered at once is held in `held` until the step answers
+   it with answer(false), while `named` (a channel that names a program) answers at once. */
+function slowHost() {
+  const held = [];
+  const state = { named: false };
+  const fake = fakeVscode();
+  const installs = createAgentInstall({ vscode: fake.vscode, engines: () => [{ id: 'claude' }], platform: 'linux',
+    programHere: () => (state.named ? Promise.resolve(true) : new Promise((r) => held.push(r))) });
+  return { installs, fake, state, answer: (v) => { for (const r of held.splice(0)) r(v); } };
+}
+
+test('a new conversation started while an earlier look still waits for its answer looks again: a channel named since is found and no dialog asks', async () => {
+  const s = slowHost();
+  const first = s.installs.look(['claude']);
+  s.state.named = true;
+  const going = s.installs.ready('claude');
+  s.answer(false);
+  await first;
+  assert.equal(await going, true, 'the conversation goes on');
+  assert.equal(s.fake.shown.length, 0, 'with no dialog saying Claude Code is not installed');
+  assert.equal(s.installs.missing('claude'), false);
+});
+
+test('a look started later is the one that counts: the answer of an earlier one that comes after it changes nothing', async () => {
+  const s = slowHost();
+  const first = s.installs.look(['claude']);
+  s.state.named = true;
+  const second = s.installs.look(['claude']);
+  s.answer(false);
+  await Promise.all([first, second]);
+  assert.equal(s.installs.missing('claude'), false, 'the earlier look, answered last, does not draw the agent grey');
+  s.state.named = false;
+  const third = s.installs.look(['claude']);
+  s.answer(false);
+  await third;
+  assert.equal(s.installs.missing('claude'), true, 'a look after the channel is gone finds no program');
+});

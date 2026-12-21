@@ -107,7 +107,13 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
   let all = false;
   const isStopped = () => { try { return stopped() === true; } catch (_) { return false; } };
   let wasStopped = isStopped();
-  const looking = new Map();
+  /* Each look reads the channels and asks for the program anew, and does not wait on one already under way: that one
+     may have read the channels before a setting named a program, or asked before the program was installed, and in
+     the conversation host its answer waits for a host that is still starting. What decides is the newest look started
+     that has answered (`kept`, by engine id, holds the number of the one `found` has), so an earlier look that
+     answers later changes nothing. */
+  let looks = 0;
+  const kept = new Map();
 
   const missing = (engine) => found.get(engine) === false && !isStopped();
   const shown = () => order.filter(missing).join(',');
@@ -119,22 +125,21 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
     for (const fn of [...listeners]) { try { fn(); } catch (_) { /* the other listeners still run */ } }
   };
 
-  const lookOne = (id) => {
-    if (looking.has(id)) return looking.get(id);
-    const p = (async () => {
-      let list = [];
-      try { list = engines() || []; } catch (_) { list = []; }
-      const engine = (Array.isArray(list) ? list : []).find((e) => e && e.id === id);
-      if (!engine) { found.delete(id); unloaded.add(id); return; }
-      unloaded.delete(id);
-      let here = false;
-      try { here = (await programHere(engine)) === true; } catch (_) { here = false; }
-      /* The host was stopped while it looked: what it found says nothing. */
-      if (isStopped()) { skipped = true; return; }
-      found.set(id, here);
-    })().finally(() => looking.delete(id));
-    looking.set(id, p);
-    return p;
+  const lookOne = async (id) => {
+    const n = ++looks;
+    const newest = () => (kept.get(id) || 0) < n;
+    let list = [];
+    try { list = engines() || []; } catch (_) { list = []; }
+    const engine = (Array.isArray(list) ? list : []).find((e) => e && e.id === id);
+    if (!engine) { kept.set(id, n); found.delete(id); unloaded.add(id); return; }
+    unloaded.delete(id);
+    let here = false;
+    try { here = (await programHere(engine)) === true; } catch (_) { here = false; }
+    /* The host was stopped while it looked: what it found says nothing. */
+    if (isStopped()) { skipped = true; return; }
+    if (!newest()) return;
+    kept.set(id, n);
+    found.set(id, here);
   };
 
   async function look(ids = order) {
