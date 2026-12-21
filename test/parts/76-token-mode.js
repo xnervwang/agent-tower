@@ -115,8 +115,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
     eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'an earlier install is checked for the thirteen settings of the chat pages');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');
-    /* The core window test (test/vscode/ui.js token-mode-custom) lists the settings Custom opens, and the token chapter
-       counts them, so both have to follow a setting added here. */
+    /* The core window test (test/vscode/steps/token-mode-custom.js, by CHAT_SWITCHES of ui.js) lists the settings Custom
+       opens, and the token chapter counts them, so both have to follow a setting added here. */
     const uiText = fs.readFileSync(path.join(root, 'test', 'vscode', 'ui.js'), 'utf8');
     const listed = /^const CHAT_SWITCHES = \[([\s\S]*?)\];$/m.exec(uiText);
     eq([listed ? [...listed[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : null, choice.settingsQuery()],

@@ -1,0 +1,47 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+module.exports = {
+  order: 190,
+  window: 'main',
+  needs: ['question-rows'],
+  run: (context) => { with (context) return (async () => { 'use strict';
+    needs('question-rows');
+    writePlan('asks-stopped', { nodes: [{ title: 'Decide on the importer', state: 'waiting', waitingOn: 'user', question: Q3,
+      asked: iso(Date.now() - 60e3), since: iso(Date.now() - 60e3) }] });
+    await conversations(QCONVS().concat([conv('asks-stopped', 'Stopped with a question', 'idle', 'stopped', false, { running: false })]));
+    await src('return src.close("asks-stopped");');
+    await src('return src.configure({ canDeliver: "tabs", outcome: { outcome: "submitted" } });');
+    await viaUi('agentTower.answerQuestionOf', () => exec('agentTower.answerQuestionOf', { sourceId: 'codex', sessionId: 'asks-stopped' }));
+    const f = await answerFrame({ title: 'Stopped with a question' });
+    check(!!f, 'the question of a conversation that is not running shows in the Answer view');
+    if (!f) return;
+    const idle = await answerSays(f);
+    check(idle.question === Q3 && idle.box && !idle.send && idle.status === 'Not running. Send opens the conversation first, then sends the answer.',
+      'its box takes an answer, Send waits for text, and the view says that Send opens the conversation first', idle);
+    await showConversations();
+    await look('answer-not-running', { expect: 'The Answer view: Stopped with a question in bold, Row 1: Decide on the importer, the question Keep the old importer for one more release?, an empty box with its placeholder, Not running. Send opens the conversation first, then sends the answer. in grey beside or above the buttons, and Send greyed out.' },
+      pane('agentTower.answer'));
+    /* The session list reads the new conversation within a second of the change. */
+    await sleep(1500);
+    const before = (await answers()).length;
+    await f.locator('#text').fill('Keep it one more release.');
+    await f.locator('#send').click();
+    const got = await until(async () => { const a = await answers(); return a.length > before && a[a.length - 1]; }, 30000, 300);
+    check(!!got && got.sessionId === 'asks-stopped' && got.text === `My answer to row 1 ("${Q3}"):\nKeep it one more release.`,
+      'Send opens the conversation and then hands it the answer, with the text as it was in the box', got);
+    const opened = ((await src('return src.state.calls;')) || []).filter((c) => c[0] === 'open' && c[1].includes('asks-stopped'));
+    check(opened.length === 1 && opened[0][2].where === 'tab' && (await src('return src.tabs();')).includes('asks-stopped'),
+      'it is opened once, in a tab of this window, as a click on its row in the session list opens it', opened);
+    const sent = await until(async () => { const s = await answerSays(f); return /^Sent at \d\d:\d\d\.$/.test(s.status) && s; }, 15000, 300);
+    check(!!sent && sent.text === '', 'and the view says when it was sent and empties the box', sent || await answerSays(f));
+    await showConversations();
+    await look('answer-not-running-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them. No error text.' },
+      pane('agentTower.answer'));
+    await src('return src.configure({ canDeliver: true });');
+    await src('return src.close("asks-stopped");');
+    await conversations(QCONVS());
+    await openNotes();
+  })(); },
+};

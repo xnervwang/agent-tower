@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * Splits the steps of the core window test (ui.js) over shards, one run of run.js each, which run.js takes with --shard
- * <index>/<count>. ui.js times each step from its start to its end and writes the times into <out>/step-times.json as
- * each step ends: a record of test/lib/shards.js's core kind, which also keeps `outside`, the time of the window stage
- * that no step had (opening and closing its windows, mostly). --shard-times names the files or folders to read records
- * from, searched as the chat window test's are (test/vscode/chat/lib/shards.js), and a record of the chat window test
- * found there is passed over. A record of this system is taken before one of another, and one of a --look run only for a
- * --look run, unless there is no other; of those, the latest last, so each step has the time it took most lately. A step
- * no record has counts at the median of those it has. The steps go in from the longest with the steps it needs
- * (lib/steps.js needsIn(), followed through) into the shard that ends soonest (test/lib/shards.js), so a step needed in
- * two shards runs in both. With no record every step counts the same, and the steps are split by their number. The same
- * records and steps always give the same split, on every machine of a run.
+ * Splits the steps of the core window test (their files in steps/) over shards, one run of run.js each, which run.js
+ * takes with --shard <index>/<count>. ui.js times each step from its start to its end and writes the times into
+ * <out>/step-times.json as each step ends: a record of test/lib/shards.js's core kind, which also keeps `outside`, the
+ * time of the window stage that no step had (opening and closing its windows, mostly). --shard-times names the files or
+ * folders to read records from, searched as the chat window test's are (test/vscode/chat/lib/shards.js), and a record
+ * of the chat window test found there is passed over. A record of this system is taken before one of another, and one
+ * of a --look run only for a --look run, unless there is no other; of those, the latest last, so each step has the time
+ * it took most lately. A step no record has counts at the median of those it has. The steps go in from the longest with
+ * the steps it needs (the needs of its file, lib/steps.js table(), followed through) into the shard that ends soonest
+ * (test/lib/shards.js), so a step needed in two shards runs in both. With no record every step counts the same, and the
+ * steps are split by their number. The same records and steps always give the same split, on every machine of a run.
  */
 const path = require('path');
 const common = require('../../lib/shards');
@@ -26,9 +26,9 @@ const UI = path.join(__dirname, '..', 'ui.js');
 /* Folders of a results folder that hold no record of the run's own steps. */
 const SKIP = new Set(['rerun', 'node_modules', '.git', 'shots', 'failures', 'state', 'logs', 'vscode-logs', 'xdg']);
 
-/** The steps of the window test at `file` (ui.js), in their order, and the steps each names in needs(): { names, needs }. */
-function table(file = UI) {
-  return { names: steps.namesIn(file), needs: steps.needsIn(file) };
+/** The steps of the window test whose files are in `dir` (steps/), in their order, and the steps each needs: { names, needs }. */
+function table(dir = steps.DIR) {
+  return steps.table(dir);
 }
 
 /** A record of the times in `steps` (seconds by step name) and of `outside`, as ui.js writes it; `look` for a --look run. */
