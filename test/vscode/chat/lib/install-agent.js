@@ -83,6 +83,9 @@ async function run(t) {
       return b ? { text: b.innerText, buttons: [...b.querySelectorAll('.monaco-button')].map((x) => x.textContent.trim()).filter(Boolean) } : null;
     }).catch(() => null);
     const press = (label) => w.page.locator('.monaco-dialog-box .monaco-button', { hasText: label }).first().click().catch(() => {});
+    /* Whether dialog `d` has each of `labels` among its buttons: VS Code orders them by the system, the first given last
+       on Linux, and adds Cancel. */
+    const offers = (d, labels) => !!d && labels.every((l) => d.buttons.includes(l));
     const dialogSaying = (re, ms = 30000) => until(async () => { const d = await dialog(); return d && re.test(d.text) ? d : null; }, ms, 250);
     const chatTabs = () => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => x.input.uri.path.split("/")[1]);').catch(() => []);
     const terminals = () => w.call('return vscode.window.terminals.map((x) => x.name);').catch(() => []);
@@ -97,8 +100,8 @@ async function run(t) {
         console.log(`  note  ${NAME}: a codex is on this machine where Agent Tower looks, so the install from the dialog is not shown`);
       } else {
         check(!!asked && asked.text.includes('curl -fsSL https://chatgpt.com/codex/install.sh | sh')
-          && JSON.stringify(asked.buttons.slice(0, 4)) === JSON.stringify(['Install Codex', 'Installed, Check Again', 'Copy Install Command', 'How to Install']),
-        `${NAME}: a new Codex conversation with no codex says in a dialog that Codex is not installed, with OpenAI's install command and Install Codex first`, asked);
+          && offers(asked, ['Install Codex', 'Installed, Check Again', 'Copy Install Command', 'How to Install']),
+        `${NAME}: a new Codex conversation with no codex says in a dialog that Codex is not installed, with OpenAI's install command, Install Codex, Installed, Check Again, Copy Install Command and How to Install`, asked);
         if (asked) await shot('install-agent-01-dialog', { on: w.page, features: ['install-agent'],
           expect: 'A modal dialog over the window: "Codex is not installed." Under it "Choose Install Codex to run this in a terminal here, or run it yourself, then choose Installed, Check Again:" and the command curl -fsSL https://chatgpt.com/codex/install.sh | sh. Buttons Install Codex, Installed, Check Again, Copy Install Command, How to Install and Cancel. No error.' });
         await press('Install Codex');
@@ -126,8 +129,11 @@ async function run(t) {
       }).catch(() => null);
       return r && r.length === 4 && !r.some((x) => /can't tell/.test(x)) ? r : null;
     }, 30000, 250);
-    check(!!rows && /^Claude Code/.test(rows[0]) && /^Codex/.test(rows[1]) && /^Antigravity Not installed/.test(rows[2]) && /^OpenCode/.test(rows[3])
-      && (WIN || /^Codex Installed/.test(rows[1])), `${NAME}: Install an Agent lists the four agents, each saying whether it is installed`, rows);
+    /* A row's words are its label, then its description: Installed or Not installed. */
+    const says = (row, label) => new RegExp(`^${label}\\s*(Installed|Not installed)$`).exec(String(row || ''));
+    const states = rows ? rows.map((r, i) => (says(r, ['Claude Code', 'Codex', 'Antigravity', 'OpenCode'][i]) || [])[1] || '') : [];
+    check(states.length === 4 && states.every(Boolean) && states[2] === 'Not installed' && (WIN || states[1] === 'Installed'),
+      `${NAME}: Install an Agent lists the four agents in order, each saying whether it is installed${WIN ? '' : ', Codex installed now'} and Antigravity not`, rows);
     if (rows) await shot('install-agent-03-pick', { on: w.page, features: ['install-agent'],
       expect: `The Command Palette's pick titled Install an Agent, with four rows: Claude Code, Codex, Antigravity and OpenCode, each followed by Installed or Not installed; ${WIN ? '' : 'Codex says Installed, '}Antigravity says Not installed, with a download button at the right end of its row. No error.` });
     await w.page.keyboard.press('Escape').catch(() => {});
@@ -138,7 +144,7 @@ async function run(t) {
     const name = WIN ? 'Codex' : 'Antigravity CLI';
     await w.call('vscode.commands.executeCommand("agentTower.installAgent", arg); return true;', failing);
     const first = await dialogSaying(new RegExp(`${WIN ? 'Codex' : 'Antigravity'} is not installed\\.`));
-    check(!!first && first.buttons[0] === `Install ${name}`, `${NAME}: Install an Agent for ${failing} brings up its dialog, with Install ${name} first`, first);
+    check(offers(first, [`Install ${name}`, 'Installed, Check Again', 'Copy Install Command', 'How to Install']), `${NAME}: Install an Agent for ${failing} brings up its dialog, with Install ${name}`, first);
     await press(`Install ${name}`);
     let failed = await dialogSaying(/The install command did not finish \(exit code \d+\)\./, 60000);
     if (!failed) {
@@ -150,7 +156,7 @@ async function run(t) {
       check(!!failed && /VS Code may need a restart to find it/.test(failed.text), `${NAME}: a terminal closed before its command was known to end says the agent is still not found, and that VS Code may need a restart`, failed);
     } else {
       check(/Its output is in the Install .+ terminal\./.test(failed.text) && /Run this in .+ to install it, then choose Installed, Check Again:/.test(failed.text)
-        && JSON.stringify(failed.buttons.slice(0, 3)) === JSON.stringify(['Installed, Check Again', 'Copy Install Command', 'How to Install']),
+        && offers(failed, ['Installed, Check Again', 'Copy Install Command', 'How to Install']) && !failed.buttons.includes(`Install ${name}`),
       `${NAME}: a command that fails says so with its exit code, the terminal its output is in and the steps by hand`, failed);
       await shot('install-agent-04-failed', { on: w.page, features: ['install-agent'],
         expect: `A modal dialog: "The install command did not finish (exit code 3)." Under it "Its output is in the Install ${name} terminal.", then "Run this in a terminal to install it, then choose Installed, Check Again:" and the install command${WIN ? ', then a line about the Codex extension' : ''}. Buttons Installed, Check Again, Copy Install Command, How to Install and Cancel. Behind it the Install ${name} terminal ends with "stand-in: the download failed". No error notice.` });
