@@ -9,7 +9,10 @@
  * would not take into the turn, wait in the conversation. waiting() lists them, oldest first, with the words and what
  * went with them, and takeBackWaiting() takes one back before its turn starts, its send() resolving with null, as a
  * newer conversation host takes them over as it stops the one they wait in (src/agent-host/host.js takeBackQueued()).
- * With a stand-in app-server that starts turns and never ends them.
+ * Where the app-server has a queue that would not take a message, the message waits in the conversation too, and
+ * waiting() says how many of the messages in Codex's queue were sent before it (ahead): those the conversation queued
+ * before it, and those it did not queue itself, there before it opened; not those it queued after. With stand-in
+ * app-servers that start turns and never end them.
  */
 const path = require('path');
 
@@ -55,4 +58,43 @@ module.exports = async ({ eq, root, wait }) => {
   eq(asked.filter((m) => m === 'turn/start').length, 1, 'no turn starts for a message taken back');
   conv.dispose();
   void first;
+
+  {
+    /* Codex's queue takes the first and third messages queued and not the second and fourth (an error other than having
+       no queue); it lists one more, queued before the conversation opened. */
+    const takes = [true, false, true, false];
+    const added = [{ id: 'qs-0', clientUserMessageId: '01a2dddd-0000-7000-8000-0000000000f0', input: [{ type: 'text', text: 'there before' }] }];
+    const server2 = {
+      pid: 2,
+      request: async (method, params) => {
+        if (method === 'turn/start') return { turn: { id: 'turn-2', status: 'inProgress' } };
+        if (method === 'thread/queue/add') {
+          if (!takes.shift()) throw new Error('the queue is busy');
+          added.push({ id: `qs-${added.length}`, clientUserMessageId: params.clientUserMessageId, input: params.input });
+          return {};
+        }
+        if (method === 'thread/queue/list') return { data: added.map((x) => ({ ...x })) };
+        return {};
+      },
+    };
+    const two = createConversation({ server: server2, thread: { id: '01a2dddd-0000-7000-8000-000000000003', cwd: '/w' }, channel: 'Test', channels: () => ['Test'] });
+    two.send('running');
+    for (let i = 0; i < 100 && two.turnRunning !== true; i++) await wait(10);
+    const tried = () => 4 - takes.length;
+    const sent = [];
+    for (const words of ['queued first', 'waits after one queued', 'queued second', 'waits after two queued']) {
+      const n = tried();
+      sent.push(two.send(words));
+      for (let i = 0; i < 100 && tried() === n; i++) await wait(10);
+      await wait(20);
+    }
+    for (let i = 0; i < 100 && two.queued().items.length < 3; i++) await wait(10);
+    eq(two.queued().items.map((q) => q.text), ['there before', 'queued first', 'queued second'], 'Codex\'s queue has the two it took, after the one there before');
+    eq((two.waiting() || []).map((m) => [m.text, m.ahead]), [['waits after one queued', 2], ['waits after two queued', 3]],
+      'the two it did not take wait in the conversation, each with how many in Codex\'s queue were sent before it');
+    await two.abort();
+    await wait(50);
+    two.dispose();
+    void sent;
+  }
 };
