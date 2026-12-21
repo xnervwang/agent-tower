@@ -352,6 +352,16 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     program = '/usr/local/bin/codex';
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 4], 'and goes once Codex is found on PATH or in Codex\'s extension');
+    /* The engines of a conversation host that does not answer (src/agent-host/remote.js): program() gives '' and
+       askProgram() says no host answered. */
+    const found2 = found.length;
+    const asking = engines;
+    const away = () => Promise.reject(Object.assign(new Error('the conversation host went away'), { code: 'disconnected' }));
+    engines = [{ ...asking[0], program: async () => '', askProgram: away }, asking[1]];
+    await cx.listSessions({ folders: ['/w'] });
+    eq([cx.sessionsNotice(), told, found.length], [null, 4, found2],
+      'while no conversation host answers, Codex found before is not said to be missing, and the window is told nothing of it');
+    engines = asking;
     program = '';
     engines = [];
     await cx.listSessions({ folders: ['/w'] });

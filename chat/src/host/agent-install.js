@@ -11,14 +11,18 @@
  * picks the agent changes, when the window gets the focus back, when the core asks as a list of the agents for a new
  * conversation opens (chat/index.js), and before each new conversation of that agent the user starts. Nothing watches
  * the folders in between. An engine not loaded at a look, as before the conversation host
- * has said which engines it runs, is looked for at the next change of the host's state.
+ * has said which engines it runs, is looked for at the next change of the host's state, and so is one that could not
+ * say where its program is (programHere() null), as while no conversation host answers: none could start, its
+ * connection dropped, or it did not answer in time.
  *
  * An agent is missing once a look found no program for it, and the New bar's agent button draws its grey icon
  * (src/host/logo.js MISSING) while it is; the lists of agents for a new conversation leave it out then
  * (src/session-list.js newListOf). Not while the user has the conversation host stopped: the engines are
  * there, and until a host runs none can say where its program is, so a look then finds nothing for every agent. A look
  * then changes nothing, and the next change of the host's state looks again. An engine that did not load is not missing
- * either: nothing is known of its program.
+ * either: nothing is known of its program. A look at an engine that could not say changes nothing for it: what the last
+ * look that had an answer found stays, and a new conversation of an agent no answer has said is missing goes on, to say
+ * what keeps the conversation host from starting it rather than that the agent is not installed.
  *
  * A new conversation of a missing agent that the user starts asks, each time, in a modal dialog: the agent is not
  * installed, the command its makers give to install it (STEPS) and buttons to look again (Installed, Check Again), to
@@ -100,7 +104,8 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
   const found = new Map();
   const listeners = new Set();
   /* Whether a look was left undone because the host was stopped, and whether it was stopped at the last change; the
-     engines that had not loaded at their last look; whether any look has started, and one at every agent. */
+     engines whose last look learnt nothing of their program, as they had not loaded or could not say; whether any look
+     has started, and one at every agent. */
   let skipped = false;
   const unloaded = new Set();
   let started = false;
@@ -133,11 +138,13 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
     const engine = (Array.isArray(list) ? list : []).find((e) => e && e.id === id);
     if (!engine) { kept.set(id, n); found.delete(id); unloaded.add(id); return; }
     unloaded.delete(id);
-    let here = false;
-    try { here = (await programHere(engine)) === true; } catch (_) { here = false; }
+    let here = null;
+    try { const r = await programHere(engine); here = r === true || r === false ? r : null; } catch (_) { here = null; }
     /* The host was stopped while it looked: what it found says nothing. */
     if (isStopped()) { skipped = true; return; }
     if (!newest()) return;
+    /* The engine could not say: what an earlier answer found stays. */
+    if (here === null) { unloaded.add(id); return; }
     kept.set(id, n);
     found.set(id, here);
   };

@@ -1249,7 +1249,10 @@ function connectHost(options = {}) {
       id: eid,
       label: LABELS[eid] || eid,
       get loginArgs() { const e = (meta.engines || []).find((x) => x.id === eid); return e && Array.isArray(e.loginArgs) ? e.loginArgs.slice() : []; },
-      program: () => request('program', { engine: eid }).catch(() => ''),
+      /* Rejected when no host answered, as when none could start or the connection dropped: nothing is known of the
+         program then. The router gives that as '' to what starts the program, and passes it on to what tells whether
+         the program is there (src/engines/index.js engines()). */
+      program: () => request('program', { engine: eid }).then((p) => String(p || '')),
       async owns(id) {
         if (owner.has(id)) return owner.get(id) === eid;
         const e = await request('ownerOf', { id }).catch(() => '');
