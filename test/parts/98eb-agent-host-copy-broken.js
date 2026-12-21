@@ -23,6 +23,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const { dirs } = H('dirs.js');
   const main = H('main.js');
   const V = '9.9.9';
+  /* pruneHosts with no copy too young to remove. A copy made a moment ago can be younger than 0 ms: its time comes from
+     the file system and Date.now() from the process, and on a virtual machine the two can disagree by a little. */
+  const EVERY_AGE = { young: -Infinity };
 
   /* A stand-in extension with a few files of the places install.js copies. */
   const ext = tmp('copy-ext');
@@ -169,10 +172,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       'a broken copy Windows does not let move stays as it is, and the copy goes beside it to <version>.<random>-<hash>, a name main.js reads the build from');
       const t2 = withFs('renameSync', held, () => tried(() => installAt(hostDir)));
       eq([t2.r && t2.r.dir, left(hostDir)], [t.r.dir, [name, beside].sort()], 'while the broken one stays, the next install() returns that copy and makes no other');
-      main.pruneHosts(d, beside, () => {}, { young: 0 });
+      main.pruneHosts(d, beside, () => {}, EVERY_AGE);
       const t3 = tried(() => installAt(hostDir));
       eq([left(hostDir), t3.r && t3.r.dir], [[beside], t.r.dir], 'a host that runs from it removes the broken one, and install() goes on returning it');
-      main.pruneHosts(d, `${V}-000000000000`, () => {}, { young: 0 });
+      main.pruneHosts(d, `${V}-000000000000`, () => {}, EVERY_AGE);
       eq(left(hostDir), [], 'and a host that runs from another copy removes it as it removes any copy');
     }
   } catch (e) { bad(`a broken copy that cannot be moved: ${(e && e.stack) || e}`); }
@@ -203,7 +206,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const there = left(hostDir);
     eq(t.r ? [t.r.dir, wholeAt(t.r.dir, build), there.length, there[0], /^\.stale-[0-9a-f]{8}$/.test((there[1] || '').slice(name.length))] : t,
       [first.dir, true, 2, name, true], 'a broken copy moved aside that cannot be removed is left there, and install() returns the new copy all the same');
-    main.pruneHosts(d, name, () => {}, { young: 0 });
+    main.pruneHosts(d, name, () => {}, EVERY_AGE);
     eq(left(hostDir), [name], 'a host that starts removes what was left aside');
   } catch (e) { bad(`the broken copy left aside: ${(e && e.stack) || e}`); }
 
@@ -217,12 +220,12 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     withFs('rmSync', (real) => (p, o) => {
       if (String(p).startsWith(hostDir + path.sep) && path.basename(String(p)) !== own) { real(path.join(String(p), 'src', 'agent-host', 'main.js'), { force: true }); throw refused('EBUSY'); }
       return real(p, o);
-    }, () => main.pruneHosts(d, own, () => {}, { young: 0 }));
+    }, () => main.pruneHosts(d, own, () => {}, EVERY_AGE));
     const under = left(hostDir).includes(name);
     const t = tried(() => installAt(hostDir));
     eq([under, t.r ? wholeAt(t.r.dir, build) : t], [false, true],
       'a copy whose removal stops part way is no longer under its own name, and the next install() makes a whole copy there');
-    main.pruneHosts(d, name, () => {}, { young: 0 });
+    main.pruneHosts(d, name, () => {}, EVERY_AGE);
     eq(left(hostDir), [name], 'and the next host that starts removes what that removal left');
   } catch (e) { bad(`a removal that stops part way: ${(e && e.stack) || e}`); }
 };
