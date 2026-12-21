@@ -1,0 +1,8 @@
+{
+  "module": "scheduling",
+  "env": {"AGENT_TOWER_HOST_HOME":"","HOME":"{ROOT}/home///"},
+  "calls": [
+    {"function":"base_dir","args":[]},
+    {"function":"requests_dir","args":[]}
+  ]
+}
