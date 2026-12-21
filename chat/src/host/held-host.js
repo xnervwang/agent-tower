@@ -74,8 +74,8 @@ function actionFor(deps, id, r) {
     label: LABEL,
     text: textOf(held.pid),
     async run() {
-      const pick = await vscode.window.showWarningMessage(`End the earlier Agent Tower background process (process ${held.pid})?`,
-        { modal: true, detail: detailOf(held, id, deps.titleOf) }, END);
+      const ask = `End the earlier Agent Tower background process (process ${held.pid})?`;
+      const pick = await vscode.window.showWarningMessage(ask, { modal: true, detail: detailOf(held, id, deps.titleOf) }, END);
       if (pick !== END) return;
       log(`ending the earlier background process ${held.pid}, which has ${id} open, as the user confirmed`);
       let out = null;
