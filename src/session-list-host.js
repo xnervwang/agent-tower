@@ -74,9 +74,9 @@ function stepped(model, dir, { front = model ? model.front : '', skip = null } =
 
 /*
  * `host` is { vscode, context, registry, say, trusted(), shared(name), planOf(sourceId, sessionId), waits(),
- * openElsewhere(target), sendHome(target), newDefault(), resources } from src/views.js; `planOf` gives { plan }, and
- * `waits`, `openElsewhere`, `sendHome` and `newDefault` become the list's `waits`, `open`, `sendHome` and `newDefault`
- * (src/session-list.js), and `resources` (src/resources.js) its own.
+ * openElsewhere(target), sendHome(target), newDefault(), lookForAgents(), resources } from src/views.js; `planOf` gives
+ * { plan }, and `waits`, `openElsewhere`, `sendHome`, `newDefault` and `lookForAgents` become the list's `waits`, `open`,
+ * `sendHome`, `newDefault` and `lookForAgents` (src/session-list.js), and `resources` (src/resources.js) its own.
  */
 function startSessionList(host, opts = {}) {
   const { vscode, context, registry, say } = host;
@@ -110,7 +110,7 @@ function startSessionList(host, opts = {}) {
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
     storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
     asksOf, waits: host.waits, open: host.openElsewhere, sendHome: host.sendHome, shared: host.shared, closed: () => setClosed(true),
-    stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault, resources: host.resources,
+    stewards: host.stewards, language: () => vscode.env.language, newDefault: host.newDefault, lookForAgents: host.lookForAgents, resources: host.resources,
   }, opts.list || {});
   /* A conversation in the agent and place the New bar would use, started here rather than by the page (newSession
      below). Temporary while the bar's hourglass is on, as from the page. */

@@ -54,7 +54,7 @@ For any other error reading OpenCode's conversations, you see `Couldn't list Ope
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu you open by clicking the icon.
+At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the bar moves to an agent whose program it finds (see [Choose which agents are offered](#choose-which-agents-are-offered)). When it finds none, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu you open by clicking the icon.
 
 Choose where to start the conversation with the split button next to the icon:
 
@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations, except those you turn off in `agentTower.sessions.newConversationAgents` (see [Choose which agents are offered](#choose-which-agents-are-offered)). Each appears with its icon, in this order: Claude Code, Codex, Antigravity, OpenCode. A tick marks the current agent.
+Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations, except those you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](#choose-which-agents-are-offered)). Each appears with its icon, in this order: Claude Code, Codex, Antigravity, OpenCode. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
@@ -95,9 +95,15 @@ In VS Code's **Settings** editor, `agentTower.sessions.newConversationAgents` ha
 - The agent list for **New Conversation in This Group** in a group's menu.
 - The **Agent** list for a [scheduled task that starts a new conversation](scheduled-tasks-new-conversations.md).
 
-If you turn off the agent shown on the **New** bar, the bar switches to the first agent still on. It checks the agent you picked in its menu first, then the agent selected by `agentTower.chat.engine`, then Claude Code, Codex, Antigravity and OpenCode in that order. The bar remembers your pick and shows it again when you turn it back on. If you turn off all four agents, the bar keeps its current agent and the three lists offer only that agent.
+If you turn off the agent shown on the **New** bar, the bar switches to the first agent still on. It checks the agent you picked in its menu first, then the agent selected by `agentTower.chat.engine`, then Claude Code, Codex, Antigravity and OpenCode in that order. The bar remembers your pick and shows it again when you turn it back on.
 
-When you edit a scheduled task whose agent is turned off, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. Commands that name an agent still work as before: **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation**.
+Agent Tower leaves an agent out of all three lists if it can't find the agent's program on your machine, even if its check box is on. For example, Antigravity stays off the lists while `agy` is missing. In **Settings**, the check box stays as you set it. You can still turn it on or off, and your choice takes effect when you install the agent.
+
+If the agent shown on the **New** bar isn't installed, the bar switches to the first installed agent that's on, in the same order as when you turn an agent off. The bar shows the original agent again once you install it. Agent Tower checks for programs when you return to the VS Code window, when you open the agent menu on the **New** bar or open a group's menu, and before a scheduled task's form opens. If you install an agent whose check box is on, it appears without a window reload, even in a menu that's already open when Agent Tower finds it.
+
+If no installed agent is on, the three lists offer only the agent shown on the **New** bar: the bar keeps its current agent if it's installed, switches to the first installed agent in the same order if it can, or, if none is installed, keeps its current agent with a grey icon and shows the install command in a dialog when you try to start a conversation with it.
+
+When you edit a scheduled task whose agent is turned off or not installed, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. Commands that name an agent still work as before: **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation**.
 
 ## Sections of the list
 

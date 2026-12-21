@@ -866,7 +866,9 @@ function create(host, opts = {}) {
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
-    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : ''),
+    /* The chat pages' look for the agents' programs, as a menu of the agents opens (src/host.js newAgent.onDidWantAgents). */
+    lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined) }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   /* The Resources view: what the conversation in front registered (src/resources-view.js). */
@@ -2028,6 +2030,8 @@ function create(host, opts = {}) {
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
         newAgent: () => sessionList.list.newAgent(),
+        lookForAgents: () => (typeof host.lookForAgents === 'function' ? host.lookForAgents() : undefined),
+        missingAgents: () => sessionList.list.missingAgents(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }

@@ -8,12 +8,14 @@
  * says. An agent's program is there as src/host/new-engine.js programHere() reads it: a channel names one, or its
  * engine's program() finds one. It is looked for the first time the session list draws the agents' icons, by when the
  * list has read their conversations and their engines are made (lookOnce), again when a setting that names a program or
- * picks the agent changes (chat/index.js), and before each new conversation of that agent the user starts. An engine not
- * loaded at a look, as before the conversation host has said which engines it runs, is looked for at the next change of
- * the host's state.
+ * picks the agent changes, when the window gets the focus back, when the core asks as a list of the agents for a new
+ * conversation opens (chat/index.js), and before each new conversation of that agent the user starts. Nothing watches
+ * the folders in between. An engine not loaded at a look, as before the conversation host
+ * has said which engines it runs, is looked for at the next change of the host's state.
  *
- * An agent is missing once a look found no program for it, and the New bar's agent button and its menu draw its grey
- * icon (src/host/logo.js MISSING) while it is. Not while the user has the conversation host stopped: the engines are
+ * An agent is missing once a look found no program for it, and the New bar's agent button draws its grey icon
+ * (src/host/logo.js MISSING) while it is; the lists of agents for a new conversation leave it out then
+ * (src/session-list.js newListOf). Not while the user has the conversation host stopped: the engines are
  * there, and until a host runs none can say where its program is, so a look then finds nothing for every agent. A look
  * then changes nothing, and the next change of the host's state looks again. An engine that did not load is not missing
  * either: nothing is known of its program.

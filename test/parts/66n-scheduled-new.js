@@ -163,6 +163,50 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     forms.dispose();
   }
 
+  /* ── An agent whose program is not installed here is not offered, whatever the setting says ── */
+  {
+    const ids = (list) => list.map((a) => a.engine);
+    const allOff = { claude: false, codex: false, antigravity: false, opencode: false };
+    const every = ['claude', 'codex', 'antigravity', 'opencode'];
+    eq([ids(F.newAgents({ value: {}, missing: ['codex', 'antigravity'] })), ids(F.newAgents({ value: {}, missing: ['codex', 'antigravity'], keep: 'codex' })),
+      ids(F.newAgents({ value: { codex: false }, missing: ['claude', 'antigravity', 'opencode'], fallback: 'codex' })),
+      ids(F.newAgents({ value: { claude: false }, missing: ['codex', 'antigravity', 'opencode'], fallback: 'claude' })),
+      ids(F.newAgents({ value: {}, missing: every, fallback: 'antigravity' })), ids(F.newAgents({ value: allOff, missing: ['claude'], fallback: 'zeta' }))],
+    [['claude', 'opencode'], ['claude', 'codex', 'opencode'], ['codex'], ['claude'], ['antigravity'], ['codex']],
+    'an agent not installed is left out though the setting leaves it on, but a task being changed keeps its own; with none left, the New bar\'s agent, else the first installed');
+    const panels = [];
+    const vscode = { ViewColumn: { Active: -1 }, window: { createWebviewPanel: (type, title) => {
+      const said = [], got = [];
+      const panel = { type, title, said, disposed: false, webview: { html: '', cspSource: 'x', postMessage: (m) => { said.push(m); return true; }, onDidReceiveMessage: (fn) => { got.push(fn); } },
+        reveal() {}, onDidDispose() {}, dispose() { panel.disposed = true; }, send: async (m) => { for (const fn of got) fn(m); await wait(10); } };
+      panels.push(panel);
+      return panel;
+    } } };
+    const made = [], asked = [];
+    const client = { create: async (t) => { made.push(t); return { id: 'aaaaaaaaaab7' }; }, update: async () => ({ revision: 4 }) };
+    let missing = ['antigravity'];
+    const forms = F.createForms({ vscode, client, choices: () => [], readerZone: () => LA, now: () => NOW, newOn: () => true, folders: () => folders,
+      newChoices: async (engine) => { asked.push(engine); return {}; }, newAgentsValue: () => ({}), newBarAgent: () => 'claude', missingAgents: () => missing });
+    const optionsOf = (html) => [...html.matchAll(/<option value="([a-z]+)"[^>]*>(?:Claude Code|Codex|Antigravity|OpenCode)<\/option>/g)].map((m) => m[1]);
+    forms.open(null);
+    const fresh = panels[panels.length - 1];
+    await fresh.send({ type: 'save', draft: d({ engine: 'antigravity' }) });
+    eq([optionsOf(fresh.webview.html), made.length, fresh.said[fresh.said.length - 1]], [['claude', 'codex', 'opencode'], 0, { type: 'error', text: 'Choose the agent of the new conversation.' }],
+      'a new task\'s form leaves out an agent not installed, and a task of it cannot be saved');
+    forms.dispose();
+    const old = { id: 'aaaaaaaaaab8', revision: 2, name: 'Old start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: false,
+      target: { kind: 'new', engine: 'antigravity', cwd: '/w/budget', settings: {} } };
+    forms.open({ task: old });
+    const edit = panels[panels.length - 1];
+    eq([optionsOf(edit.webview.html), /<option value="antigravity" selected[^>]*>Antigravity<\/option>/.test(edit.webview.html)], [every, true],
+      'changing a task whose agent is not installed, the form still lists that agent, chosen');
+    forms.dispose();
+    missing = every;
+    forms.open(null);
+    eq(optionsOf(panels[panels.length - 1].webview.html), ['claude'], 'with no agent installed, the form offers the New bar\'s agent');
+    forms.dispose();
+  }
+
   /* ── The page ── */
   {
     const script = F.formShell('<form id="form"></form>', 'n0nce', 'x').match(/<script nonce="n0nce">([\s\S]*?)<\/script>/)[1];
@@ -275,6 +319,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       delete control.state.config['agentTower.sessions.newConversationAgents'];
       const views = fs.readFileSync(path.join(root, 'src', 'views.js'), 'utf8');
       eq(/newAgent: \(\) => sessionList\.list\.newAgent\(\)/.test(views), true, 'the window is given the New bar\'s agent from the session list');
+      /* Before the form opens, the window looks for the agents' programs again, and the form leaves out those not found. */
+      let missing = [], looked = 0;
+      const w4 = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'], rows: () => [], others: () => [],
+        front: () => ({}), link, base, now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null, trustedFolders: () => [], newAgent: () => 'claude-code',
+        lookForAgents: async () => { looked++; await wait(20); missing = ['codex']; }, missingAgents: () => missing });
+      await w4.newTask();
+      eq([looked, engines()], [1, ['claude', 'antigravity', 'opencode']],
+        'New Scheduled Task has the agents\' programs looked for again first, and its form leaves out the agent the look did not find');
+      w4.dispose();
+      eq([/lookForAgents: \(\) => \(typeof host\.lookForAgents === 'function' \? host\.lookForAgents\(\) : undefined\)/.test(views), /missingAgents: \(\) => sessionList\.list\.missingAgents\(\)/.test(views)], [true, true],
+        'the window is given the look and the agents not installed from the session list\'s side');
     }
     undo();
   }

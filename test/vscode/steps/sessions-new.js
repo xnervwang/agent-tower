@@ -146,6 +146,27 @@ module.exports = {
       'with every agent turned off, the bar keeps Codex, the agent it showed, and its menu lists only Codex', { bar: keptAll, menu: only });
     await setting('agentTower.sessions.newConversationAgents', undefined);
     await barIs('Codex');
+    /* An agent whose program is not installed here, as its source says by giving the New bar's grey icon (docs/protocol.md
+       rowIcons `missing`), is left out of the bar's menu whatever the setting says, and the bar moves off it. Opening the
+       menu has the agents' programs looked for again; once the look finds Codex's, the menu, still open, lists it again
+       and the bar is back on it. */
+    await src('return src.configure({ notInstalled: true });');
+    const gone = await barIs('Claude Code') || await barSays();
+    const without = await menuIs(['Claude Code', 'OpenCode']) || await menuNow();
+    check(/starts? in Claude Code\b/.test(gone || '') && sameList(without || [], ['Claude Code', 'OpenCode']),
+      'with Codex\'s program not installed, the New bar\'s menu leaves Codex out though the setting leaves it on, and the bar moves to Claude Code', { bar: gone, menu: without });
+    const looksBefore = await src('return src.state.looks;');
+    await src('return src.configure({ foundOnLook: true });');
+    await page.mouse.move(5, 5);
+    await sl.locator('.sl-new-agent').click();
+    const found = await until(async () => { const got = await slMenu(); return !!got && sameList(got, ['Claude Code', 'Codex', 'OpenCode']) && got; }, 10000, 200) || await slMenu();
+    const looksAfter = await src('return src.state.looks;');
+    await slClose();
+    check(!!found && sameList(found, ['Claude Code', 'Codex', 'OpenCode']) && looksAfter > looksBefore,
+      'opening the menu has the agents\' programs looked for again, and once the look finds Codex\'s the menu, still open, lists Codex again', { menu: found, looks: [looksBefore, looksAfter] });
+    const home = await barIs('Codex') || await barSays();
+    check(/starts? in Codex\b/.test(home || ''), 'and the bar is back on Codex, the agent picked', home);
+    await src('return src.configure({ notInstalled: false, foundOnLook: false });');
     /* Back at auto, the agent picked in the bar stays. */
     await setting('agentTower.chat.engine', undefined);
   })(); },
