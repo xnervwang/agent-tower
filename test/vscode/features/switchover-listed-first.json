@@ -1,0 +1,13 @@
+{
+  "id": "switchover-listed-first",
+  "what": "On the first start where the extensions Agent Tower replaces left their data, the window lists the conversations before the gather begins and writes a title record of each into Agent Tower's plan folders, newer than the old plans; the gather still copies each OpenCode and Codex conversation's plan in beside it, and the notice says where the old list opens conversations: the Claude Code panel for Claude Code Plus, the Codex panel for Codex Plus, its own chat tabs for OpenCode Agent Plus",
+  "steps": [
+    "switchover"
+  ],
+  "looks": [
+    "switchover-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * node test/vscode/convert-steps.js [--base <commit>] [--dry-run]
+ * node test/vscode/convert-steps.js [--base <commit>] [--theirs <commit>] [--dry-run]
  *
  * Moves the steps of the core window test that are written the older way into files of their own. Each
  * `await step('<name>', async () => { … });` of ui.js, at the top of openWindows() or of an if there that opens a
@@ -37,10 +37,22 @@
  * of each step's file it left, from which test/parts/95x-window-step-split.js checks that the files run the same steps
  * with the same code. Run it again and it changes nothing; --dry-run says what it would do and writes nothing. It
  * exits 1 when something is left for the person merging.
+ *
+ * The features go the same way: each feature of ui-features.json, the feature list kept the older way, goes into
+ * features/<id>.json (lib/features.js), and ui-features.json goes once none of its features is left in it. A feature
+ * that has its file already is compared with it key by key, and with the merge base's ui-features.json: a key the
+ * same on both, or unchanged on one since the base, takes the other's value, and the feature's entry goes; a key
+ * changed on both leaves the entry in ui-features.json, named for the person merging. A feature of the merge base
+ * whose file is gone was taken out on the side of the files, and its entry goes when unchanged from the base. One of
+ * the base that the side keeping the features the older way no longer lists was taken out there, and its file goes
+ * when unchanged from the base; that side's list is its own ui-features.json, read from git: the other side's
+ * (MERGE_HEAD, or --theirs <commit>) when it has one, else HEAD's, and this is done only when the base and the other
+ * side are known. Either changed since is left.
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const util = require('util');
 const S = require('./chat/lib/step-source');
 const C = require('./lib/step-code');
 const { WINDOWS } = require('./lib/steps');
@@ -242,6 +254,13 @@ function mergeBase(root, given) {
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
+/* The other side of a merge under way (MERGE_HEAD), or `given`, or ''. */
+function otherSide(root, given) {
+  if (given) return given;
+  const head = cp.spawnSync('git', ['-C', root, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { encoding: 'utf8' });
+  return head.status === 0 ? head.stdout.trim() : '';
+}
+
 /* ---- the context ------------------------------------------------------------------------------------------------ */
 
 /* Where `name` is declared for a step of `block` (null at the top): 'block', 'run' (openWindows()), 'module', or ''
@@ -274,13 +293,102 @@ function contextText(name, entries, indent, over = '') {
   return lines;
 }
 
+/* ---- the features ----------------------------------------------------------------------------------------------- */
+
+const FEATURES_FILE = 'ui-features.json';
+const FEATURE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const featureText = (f) => `${JSON.stringify(f, null, 2)}\n`;
+/* A key of a feature as threeWay() compares it: { v } when the feature has the key, {} when it has not. */
+const keyOf = (f, k) => (Object.prototype.hasOwnProperty.call(f, k) ? { v: f[k] } : {});
+
+/* The features of ui-features.json in `dir` moved into features/<id>.json, against `baseText`, the merge base's
+   ui-features.json, and `sideText`, the ui-features.json of the side of the merge that keeps the features the older way
+   (each null when not known): { writes, gone, left, moved, updated, dropped, keep, rewrite }, `keep` the features that
+   stay in ui-features.json (null when there is no ui-features.json) and `rewrite` whether that differs from what it
+   lists now. */
+function moveFeatures(dir, baseText, sideText) {
+  const out = { writes: new Map(), gone: [], left: [], moved: [], updated: [], dropped: [], keep: null, rewrite: false };
+  const listFile = path.join(dir, FEATURES_FILE);
+  if (!fs.existsSync(listFile)) return out;
+  let listed;
+  try { listed = JSON.parse(fs.readFileSync(listFile, 'utf8')); } catch (e) { out.left.push(`${FEATURES_FILE} is not JSON: ${e.message}`); return out; }
+  if (!Array.isArray(listed)) { out.left.push(`${FEATURES_FILE} is not a list of features`); return out; }
+  const before = baseText ? JSON.parse(baseText) : null;
+  const base = Array.isArray(before) ? new Map(before.filter((f) => f && FEATURE_ID.test(f.id)).map((f) => [f.id, f])) : null;
+  const fileOf = (id) => path.join(dir, 'features', `${id}.json`);
+  const readFile = (id) => (fs.existsSync(fileOf(id)) ? JSON.parse(fs.readFileSync(fileOf(id), 'utf8')) : null);
+  const count = new Map();
+  for (const f of listed) count.set(f && f.id, (count.get(f && f.id) || 0) + 1);
+  out.keep = [];
+  for (const f of listed) {
+    const id = f && f.id;
+    if (typeof id !== 'string' || !FEATURE_ID.test(id)) {
+      out.keep.push(f);
+      out.left.push(`feature ${JSON.stringify(id)}: its id is not lower-case words and digits joined by hyphens`);
+      continue;
+    }
+    if (count.get(id) > 1) {
+      out.keep.push(f);
+      if (!out.left.some((l) => l.startsWith(`feature ${id}: `))) out.left.push(`feature ${id}: ${FEATURES_FILE} lists it ${count.get(id)} times`);
+      continue;
+    }
+    const ours = readFile(id);
+    const b = base ? base.get(id) : undefined;
+    if (!ours) {
+      if (b && util.isDeepStrictEqual(b, f)) { out.dropped.push(`feature ${id} (taken out on the side of the files since the merge base)`); continue; }
+      if (b) { out.keep.push(f); out.left.push(`feature ${id}: taken out on the side of the files since the merge base, and changed in ${FEATURES_FILE}`); continue; }
+      out.writes.set(`features/${id}.json`, featureText(f));
+      out.moved.push(id);
+      continue;
+    }
+    const merged = {};
+    let conflict = false;
+    for (const k of [...new Set([...Object.keys(ours), ...Object.keys(f)])]) {
+      const got = threeWay(keyOf(ours, k), keyOf(f, k), b ? keyOf(b, k) : undefined);
+      if (got.conflict) conflict = true; else if ('v' in got.value) merged[k] = got.value.v;
+    }
+    if (conflict) { out.keep.push(f); out.left.push(`feature ${id}: ${FEATURES_FILE} and features/${id}.json differ`); continue; }
+    if (util.isDeepStrictEqual(merged, ours)) out.dropped.push(`feature ${id}`);
+    else { out.writes.set(`features/${id}.json`, featureText(merged)); out.updated.push(`feature ${id} (from ${FEATURES_FILE})`); }
+  }
+  /* Features of the merge base that the side keeping them the older way no longer lists: taken out there. Its own
+     ui-features.json is read, as the one in `dir` loses the features moved out of it. */
+  const side = sideText ? JSON.parse(sideText) : null;
+  if (base && Array.isArray(side)) {
+    const sideIds = new Set(side.map((f) => f && f.id));
+    for (const [id, b] of base) {
+      if (sideIds.has(id) || count.has(id)) continue;
+      const ours = readFile(id);
+      if (!ours) continue;
+      if (util.isDeepStrictEqual(ours, b)) { out.gone.push(`features/${id}.json`); out.dropped.push(`feature ${id} (taken out in ${FEATURES_FILE} since the merge base)`); } else {
+        out.left.push(`feature ${id}: taken out in ${FEATURES_FILE} since the merge base, and features/${id}.json changed since`);
+      }
+    }
+  }
+  out.rewrite = !out.keep.length || !util.isDeepStrictEqual(out.keep, listed);
+  return out;
+}
+
+/* ui-features.json in `dir` as moveFeatures() leaves it, and the files it moved and took out. */
+function writeFeatures(dir, F) {
+  for (const [rel, text] of F.writes) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); }
+  for (const rel of F.gone) fs.rmSync(path.join(dir, rel), { force: true });
+  if (!F.keep || !F.rewrite) return;
+  if (F.keep.length) fs.writeFileSync(path.join(dir, FEATURES_FILE), `${JSON.stringify(F.keep, null, 2)}\n`);
+  else fs.rmSync(path.join(dir, FEATURES_FILE));
+}
+
 /* ---- the conversion --------------------------------------------------------------------------------------------- */
 
-/* `readBase`, given, reads the merge base's files in place of git: (a path under test/vscode) -> its text or null. */
-function convert(dir = HERE, { base: given = '', dryRun = false, log = console.log, readBase = null } = {}) {
+/* `readBase`, `readTheirs` and `readOurs`, given, read the files of the merge base, of the other side and of this
+   side (HEAD) in place of git: (a path under test/vscode) -> its text or null. */
+function convert(dir = HERE, { base: given = '', theirs: givenTheirs = '', dryRun = false, log = console.log, readBase = null, readTheirs = null, readOurs = null } = {}) {
   const root = path.resolve(dir, '..', '..');
   const base = readBase ? 'given' : mergeBase(root, given);
   const fromBase = readBase || ((rel) => gitShow(root, base, `${REL}/${rel}`));
+  const other = readTheirs ? 'given' : otherSide(root, givenTheirs);
+  const fromTheirs = readTheirs || ((rel) => gitShow(root, other, `${REL}/${rel}`));
+  const fromOurs = readOurs || ((rel) => gitShow(root, 'HEAD', `${REL}/${rel}`));
   const uiFile = path.join(dir, 'ui.js');
   const read = fs.readFileSync(uiFile, 'utf8');
   const L = layout(read);
@@ -515,21 +623,32 @@ function convert(dir = HERE, { base: given = '', dryRun = false, log = console.l
   const record = L.older ? `${JSON.stringify({ kind: RECORD_KIND, from: C.blobId(read), files: Object.fromEntries(Object.entries(final).map(([n]) => n).filter((n) => writes.has(`steps/${n}.js`) || kept[n]).sort((a, b) => ((orders[a] ?? (kept[a] || {}).order) - (orders[b] ?? (kept[b] || {}).order)))
     .map((n) => [n, C.blobId(writes.get(`steps/${n}.js`) || kept[n].text)])) }, null, 2)}\n` : null;
 
+  /* The features, and the side that keeps them the older way: the other side when it has ui-features.json, else this
+     one. */
+  const side = base && other && fs.existsSync(path.join(dir, FEATURES_FILE)) ? fromTheirs(FEATURES_FILE) || fromOurs(FEATURES_FILE) : null;
+  const F = moveFeatures(dir, base ? fromBase(FEATURES_FILE) : null, side);
+
   if (dryRun) log('dry run: nothing written');
   else {
     for (const [rel, text] of writes) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); }
     for (const rel of gone) fs.rmSync(path.join(dir, rel), { force: true });
     if (ui !== read) fs.writeFileSync(uiFile, ui);
     if (record && !left.length && (said.moved.length || said.updated.length || gone.length || said.dropped.length)) fs.writeFileSync(path.join(dir, RECORD), record);
+    writeFeatures(dir, F);
   }
+  said.dropped.push(...F.dropped);
+  said.updated.push(...F.updated);
+  gone.push(...F.gone);
+  left.push(...F.left);
   log(`moved into steps/: ${said.moved.length}; ui.js ${ui === read ? 'unchanged' : `${read.split('\n').length} -> ${ui.split('\n').length} lines`}`);
+  if (F.keep) log(`features into features/: ${F.moved.length}; ${FEATURES_FILE} ${F.keep.length ? `keeps ${F.keep.length}` : 'taken out'}`);
   for (const x of said.placed) log(`  placed: ${x}`);
   if (said.dropped.length) log(`older copies taken out: ${said.dropped.length}`);
   for (const x of said.updated) log(`  updated: ${x}`);
   for (const x of gone) log(`  gone: ${x}`);
   if (base) log(`compared with the merge base ${base}`);
   for (const x of left) log(`  LEFT  ${x}`);
-  return { ...said, left, writes: [...writes.keys()], gone, ui, changed: ui !== read };
+  return { ...said, features: F.moved, left, writes: [...writes.keys(), ...F.writes.keys()], gone, ui, changed: ui !== read };
 }
 
 /* What of the older way is left in `dir`: one line each, for the checks. */
@@ -539,13 +658,15 @@ function olderWay(dir = HERE) {
   const out = L.steps.map((s) => `ui.js:${s.line + 1} starts ${s.name} the older way`);
   if (L.older) out.push('ui.js picks its steps with steps.namesIn(__filename), not from the steps\' files');
   if (!L.stepContext) out.push('ui.js has no stepContext');
+  if (fs.existsSync(path.join(dir, FEATURES_FILE))) out.push(`${FEATURES_FILE} is there`);
   return out;
 }
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--base');
-  const r = convert(HERE, { base: i >= 0 ? args[i + 1] : '', dryRun: args.includes('--dry-run') });
+  const j = args.indexOf('--theirs');
+  const r = convert(HERE, { base: i >= 0 ? args[i + 1] : '', theirs: j >= 0 ? args[j + 1] : '', dryRun: args.includes('--dry-run') });
   process.exitCode = r.left.length ? 1 : 0;
 }
 

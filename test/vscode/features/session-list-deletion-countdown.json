@@ -1,0 +1,23 @@
+{
+  "id": "session-list-deletion-countdown",
+  "what": "The countdown to deletion in Archived: the time left at the row's end (days; hours in the last day, minutes in the last hour), in the theme's warning colour at 7d left or less, and a line in the row's details with the deletion date and the rule behind it; none while the conversation is open or running, and one the user writes in leaves Archived",
+  "steps": [
+    "sessions-actions",
+    "sessions-rules",
+    "sessions-archived-in-use"
+  ],
+  "looks": [
+    "sessions-archived",
+    "sessions-archived-countdown",
+    "sessions-archived-hover",
+    "sessions-archived-in-use"
+  ],
+  "settings": [
+    "agentTower.sessions.deleteAfterDays",
+    "agentTower.sessions.deleteArchived"
+  ],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

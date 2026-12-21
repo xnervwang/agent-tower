@@ -5,10 +5,11 @@
 'use strict';
 /*
  * The core window test's steps as files of their own (test/vscode/steps/, lib/steps.js): nothing of them is left in
- * ui.js the older way, and convert-steps.js run again would change nothing; each file is of the shape that script
- * writes, its needs are the steps its needs('…') calls name, and the steps follow the windows in the order ui.js opens
- * them, which ui.js runs once each with stepFiles.window(). Every name a step's body uses that ui.js declares comes to it
- * through the context ui.js gives its window, and every other name is one of JavaScript, Node or the page, found
+ * ui.js the older way, nor a feature list ui-features.json beside the features' files (test/vscode/features/), and
+ * convert-steps.js run again would change nothing; each file is of the shape that script writes, its needs are the
+ * steps its needs('…') calls name, and the steps follow the windows in the order ui.js opens them, which ui.js runs
+ * once each with stepFiles.window(). Every name a step's body uses that ui.js declares comes to it through the context
+ * ui.js gives its window, and every other name is one of JavaScript, Node or the page, found
  * statically (lib/step-code.js freeNames(), through esbuild), so that no step meets a ReferenceError only in a window.
  * And how a step's file runs: its body reads and sets the names of its context as they are when it reads them, and
  * stepFiles.window() runs a window's steps in their order through ui.js's step(), the picked ones only.
@@ -31,7 +32,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const list = Object.values(all);
   const text = Object.fromEntries(list.map((s) => [s.name, fs.readFileSync(path.join(steps.DIR, `${s.name}.js`), 'utf8')]));
 
-  eq(convert.olderWay(vscode), [], 'ui.js starts no step the older way, picks its steps from their files and has its stepContext (node test/vscode/convert-steps.js moves them)');
+  eq(convert.olderWay(vscode), [], 'ui.js starts no step the older way, picks its steps from their files and has its stepContext, and no ui-features.json is there '
+    + 'beside features/ (node test/vscode/convert-steps.js moves them)');
   const said = [];
   const again = convert.convert(vscode, { dryRun: true, log: (l) => said.push(l) });
   eq([again.writes, again.gone, again.changed, again.left], [[], [], false, []], 'convert-steps.js run again changes nothing: no file, and not ui.js', said);

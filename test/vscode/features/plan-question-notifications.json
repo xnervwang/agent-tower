@@ -1,0 +1,13 @@
+{
+  "id": "plan-question-notifications",
+  "what": "A notification quoting a question in a conversation's plan, shown once, and again only for a newer question",
+  "steps": [
+    "notify-plan-question"
+  ],
+  "looks": [
+    "notify-plan-question"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

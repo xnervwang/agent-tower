@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The window stage of run.js: real VS Code windows with this extension installed from its .vsix, driven through
- * Playwright. ui-features.json lists the features and the steps that reach them; test/parts/77-ui-features.js checks the
- * two against each other and against package.json. Three windows, one after another, on one profile:
+ * Playwright. features/ lists the features, a file for each (lib/features.js), and the steps that reach them;
+ * test/parts/77-ui-features.js checks the two against each other and against package.json. Three windows, one after
+ * another, on one profile:
  *
  *   alone        the helper only, so nothing uses Agent Tower: no view, no status bar entry, one notice
  *   main         the helper and the stand-in source in source/, through which each step makes the conversations it
@@ -45,7 +46,7 @@ const deadline = require('./chat/lib/run-deadline');
 
 const { sleep, until } = win;
 const SOURCE = path.join(__dirname, 'source');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-features.json'), 'utf8'));
+const FEATURES = require('./lib/features').load();
 const LOOK_SETTINGS = {};
 const SCALE = 2;
 /* src/envelope.js: the bell 🔔 in every theme. */
