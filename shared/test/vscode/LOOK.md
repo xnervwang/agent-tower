@@ -86,6 +86,20 @@ passes, judge the drawing itself against the page's own look, and call it **wron
 - cards of one column not lined up on one left edge, or cut off at the edge of the page;
 - the light theme less clean than the dark one: faint lines that disappear, or colours that glare.
 
+## Pictures of drawings: the dependency graph tab
+
+The pictures named `dep-graph-*` show the Conversation dependencies tab, cards in a ring around the window's own
+conversations. Judge them by the same list as the agent map's, and call them **wrong** also for any of these:
+
+- the graph not filling the tab after Fit: a small drawing in a corner, or cards cut off at the tab's edges;
+- the popover covering a card other than the one it belongs to, or its buttons cut or wrapped;
+- after a drag, a card lying on another, a count on a line drawn over a card, or a guide line left behind once the
+  card is dropped;
+- in `dep-graph-guides`, no guide line along the edge or middle the two cards share.
+
+Cards a picture says were dragged by hand may sit anywhere; their lines may cross where the places chosen make it
+unavoidable, and that alone is not wrong.
+
 ## REVIEW.md
 
 ```markdown
