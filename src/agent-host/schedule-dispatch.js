@@ -312,7 +312,10 @@ function create(opts = {}) {
       const e = end.error || {};
       const msg = String(e.message || e.kind || 'the turn ended in an error').replace(/\s+/g, ' ').slice(0, 200);
       const fenced = alone ? fencedWhy(task, rec, e, clock() - sentAt) : '';
-      if (fenced) return out('failed', `protected-folder: ${fenced}; ${msg}`, { ...base, summary: reply });
+      /* Refused, what the program printed as it ended (the tail of a crash) says nothing a reader can follow: the
+         reason says it in a sentence. Timed out, the agent's own words say what it waited for. */
+      const detail = REFUSED.test(String(e.message || '')) ? 'macOS did not let the agent\'s program use the folder (EPERM)' : msg;
+      if (fenced) return out('failed', `protected-folder: ${fenced}; ${detail}`, { ...base, summary: reply });
       return out('failed', `turn-failed: ${msg}`, { ...base, summary: reply });
     }
     if (widened) return out('done', widened.reason, { ...base, summary: reply });
