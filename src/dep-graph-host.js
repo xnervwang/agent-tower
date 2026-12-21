@@ -439,12 +439,14 @@ function createDepGraph(host, opts = {}) {
     graph = next;
     graph.here = new Set([...where.entries()].filter(([, p]) => p.where.kind === 'here').map(([k]) => k));
     graph.at = at;
-    const nodes = [...graph.nodes.values()];
-    const counts = JSON.stringify(nodes.map((n) => [n.key, n.waitsUser, n.waitsOthers + n.waitsUnknown, n.waitedBy]).sort());
+    /* Sorted by key, each key once: comparing arrays as the default sort does would turn each into a string per comparison. */
+    const nodes = [...graph.nodes.values()].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+    const line = (...parts) => JSON.stringify(parts);
+    const counts = JSON.stringify(nodes.map((n) => [n.key, n.waitsUser, n.waitsOthers + n.waitsUnknown, n.waitedBy]));
     const meaning = JSON.stringify([[...graph.here].sort(), nodes.map((n) => [n.key, n.title, n.where.kind, n.where.label, n.doing, n.waitsUser,
-      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn])]).sort(),
-    graph.edges.map((e) => [e.kind, e.from, e.to, e.count, e.lead]).sort(),
-    relays(at).map((r) => [r.from, r.to, r.at]).sort(), talks(at).map((t) => [t.a, t.b, t.count]).sort()]);
+      n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.dot || '', n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn])]),
+    graph.edges.map((e) => line(e.kind, e.from, e.to, e.count, e.lead)).sort(),
+    relays(at).map((r) => line(r.from, r.to, r.at)).sort(), talks(at).map((t) => line(t.a, t.b, t.count)).sort()]);
     const countsChanged = counts !== countSig;
     countSig = counts;
     if (countsChanged) for (const fn of [...countListeners]) { try { fn(); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); } }
