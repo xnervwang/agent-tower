@@ -585,14 +585,14 @@ function shellCommand(engine, name, input) {
 /*
  * How the shell that runs call `name` of a conversation of `engine` reads its command, on `platform` (process.platform's
  * values): 'powershell' for Claude Code's PowerShell tool, for agy's run_command on Windows, where agy runs commands in
- * PowerShell, and for Codex's exec_command on Windows, whose command string runs in the user's default shell, which
- * Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash
- * there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell it names
- * (programDialect()).
+ * PowerShell, and for Codex's exec_command and shell_command on Windows, whose command string runs in the user's default
+ * shell, which Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which
+ * runs bash there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell
+ * it names (programDialect()).
  */
 function shellDialect(engine, name, platform = process.platform) {
   if (engine === 'claude') return name === 'PowerShell' ? 'powershell' : 'posix';
-  if (engine === 'codex') return platform === 'win32' && name === 'exec_command' ? 'powershell' : 'posix';
+  if (engine === 'codex') return platform === 'win32' && (name === 'exec_command' || name === 'shell_command') ? 'powershell' : 'posix';
   return engine === 'antigravity' && platform === 'win32' ? 'powershell' : 'posix';
 }
 
@@ -682,6 +682,10 @@ function listScript(words) {
  * command's shell with (derive_exec_args() in its core crate), which its app-server joins into the line it reports
  * (shlex_join()). Any other line is run as it is by a POSIX shell. null for a line that starts PowerShell in another
  * way.
+ *
+ * A Codex page shows a command by the same reading (chat/media/codex-timeline.js unwrapShell()), in a copy of this,
+ * posixWords() and programDialect() of its own, since the page cannot load this file: a change to one is to be made in
+ * the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same script.
  */
 function lineScript(line) {
   const s = String(line);

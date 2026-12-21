@@ -192,8 +192,8 @@ test('a short command, or one of three short lines, is left as it was, and a fol
 
 test('chat.js folds a shell call\'s command on a Claude Code or OpenCode page after writing it, and a folded box opens the command', () => {
   assert.match(PAGE, /const CFD = LOOK === 'panel' && window\.ClaudeCommandFold \? window\.ClaudeCommandFold : null;/);
-  const sw = PAGE.indexOf("if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');");
-  const fold = PAGE.indexOf("if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });");
+  const sw = PAGE.indexOf("if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), !!monitorCmd || posixCall(item));");
+  const fold = PAGE.indexOf("if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: posixCall(item), open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });");
   assert.ok(sw > 0 && fold > sw, 'after the command is written');
   assert.match(PAGE, /else if \(CFD\) CFD\.clear\(entry\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: part === 'input' && CFD && CFD\.folds\(entry\) \? 'command' : part \}\);/);

@@ -276,6 +276,12 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = T0 + B.DEAD_AFTER_MS + 61000;
     eq(of(dead.check(), 'background').map((e) => [e.status, e.outcome]), [['done', 'died']], 'a session whose record has not changed for a while and that has no process has died');
     clock = T0;
+    job('6a7b8c9d', { state: 'working', intent: 'Check the links', updatedAt: new Date(T0).toISOString() });
+    const ps = mapper({ jobs: B.createJobs({ dir: home, now, isAlive: () => true }) });
+    ps.startTurn('t3');
+    const fromPs = feedAll(ps, [call('bp1', 'PowerShell', { command: "claude --bg 'Check the links'" }), answer('bp1', 'backgrounded · 6a7b8c9d'), result()]);
+    eq(of(fromPs, 'background').map((e) => [e.id, e.kind, e.toolId, e.status]), [['6a7b8c9d', 'session', 'bp1', 'running']],
+      'a session a PowerShell call started runs under its job id, as one a Bash call started does');
   }
 
   /* A launch written to a background command's output */

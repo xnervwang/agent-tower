@@ -44,10 +44,13 @@ test('which shell reads a command: PowerShell for agy on Windows and for Claude 
   assert.equal(shellCommand('claude', 'Read', { command: 'py x' }), null);
 });
 
-test('Codex on Windows runs exec_command\'s command string in PowerShell, and a shell a call names is told apart by its name', () => {
+test('Codex on Windows runs exec_command\'s and shell_command\'s command string in PowerShell, and a shell a call names is told apart by its name', () => {
   assert.equal(shellDialect('codex', 'exec_command', 'win32'), PS, 'the user\'s default shell, which Codex makes PowerShell on Windows');
   assert.equal(shellDialect('codex', 'exec_command', 'linux'), 'posix');
   assert.equal(shellDialect('codex', 'exec_command', 'darwin'), 'posix');
+  assert.equal(shellDialect('codex', 'shell_command', 'win32'), PS, 'shell_command runs its command string in the user\'s default shell too');
+  assert.equal(shellDialect('codex', 'shell_command', 'linux'), 'posix');
+  assert.equal(shellDialect('codex', 'shell_command', 'darwin'), 'posix');
   for (const w of ['pwsh', 'powershell', 'powershell.exe', 'PowerShell.exe', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', '/usr/local/bin/pwsh']) assert.equal(programDialect(w), PS, w);
   for (const w of ['bash', 'zsh', 'sh', '/bin/bash', 'C:\\Program Files\\Git\\bin\\bash.exe']) assert.equal(programDialect(w), 'posix', w);
   for (const w of ['cmd', 'cmd.exe', 'fish', 'python3', 'pwsh-preview', '']) assert.equal(programDialect(w), '', w);

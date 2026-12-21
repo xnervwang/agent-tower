@@ -146,7 +146,7 @@ def fixture_tool_call():
 # A call to one of CHANGING_TOOLS always counts as a change; a call to SHELL_TOOLS counts when its command does
 # (changes.py).
 CHANGING_TOOLS = ("Write", "Edit", "NotebookEdit")
-SHELL_TOOLS = ("Bash",)
+SHELL_TOOLS = ("Bash", "PowerShell")
 
 
 """The user's time zone (tell-time-zone.py). Claude Code itself never tells the model the reader's zone."""

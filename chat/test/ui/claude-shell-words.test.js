@@ -120,13 +120,13 @@ test('paint() writes the command in its box once, its programs and odd character
 
 test('chat.js paints a shell call\'s command with ClaudeShellWords on every page, the same on an OpenCode page as on a Claude Code page, and a PowerShell call\'s without marking programs', () => {
   assert.match(PAGE, /const SW = window\.ClaudeShellWords \|\| null;/);
-  assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), item\.name !== 'PowerShell'\);/,
+  assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), !!monitorCmd \|\| posixCall\(item\)\);/,
     'after the row writes its input as it is');
   assert.match(PAGE, /const shellBox = ccShell \|\| !!monitorCmd;/);
   /* On a Codex page codex-timeline.js also shows the command without its shell's wrapper and paints it with
      ClaudeShellWords, so the marks stay. */
   const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n\s*if \(words\) words\.paint\(entry\.inPre, line, true\);\n\s*else entry\.inPre\.textContent = line;/);
+  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(words\) words\.paint\(entry\.inPre, line, line === shellCommand\(item\.input\) \? commandDialect\(item\.input\) !== 'powershell' : true\);\n\s*else entry\.inPre\.textContent = line;/);
   assert.doesNotMatch(timeline, /entry\.inShown = line; entry\.inPre\.textContent = line;/);
 });
 

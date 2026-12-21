@@ -333,7 +333,7 @@ test('the rows are made from what the page wrote, its program words kept, and pu
 });
 
 test('chat.js folds by lines with the shell named, and a folded command\'s box opens whatever it shows', () => {
-  assert.match(PAGE, /CFD\.paint\(entry, shownInput\(entry, item\.input\), \{ win: window, bash: item\.name !== 'PowerShell', open: /);
+  assert.match(PAGE, /CFD\.paint\(entry, shownInput\(entry, item\.input\), \{ win: window, bash: posixCall\(item\), open: /);
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\], \(part === 'input' && !!CFD && CFD\.folds\(entry\)\)\n(?:\s*\|\| \(part === 'output' && typeof WS !== 'undefined'[^\n]*\n)?(?:\s*\|\| \(part === 'output' && typeof TN !== 'undefined'[^\n]*\n)?\s*\|\| part === 'output' && /,
     'the cases for a web search\'s box (claude-web-search.js) and an EnterWorktree box (claude-tool-names.js) may come between');
 });

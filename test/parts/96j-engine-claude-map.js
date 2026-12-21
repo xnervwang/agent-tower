@@ -343,6 +343,11 @@ module.exports = async ({ eq, tmp, root }) => {
       await run(70000);
       eq(sent, [], `a session the conversation removed itself, or stopped in a loop over the ids, is not news: ${command}`);
     }
+    emit({ type: 'background', kind: 'session', id: '9a9a9a9a', title: 'own', status: 'running', state: 'working' });
+    emit({ type: 'toolCall', id: 'z', name: 'PowerShell', input: { command: 'claude stop 9a9a9a9a' } });
+    emit({ type: 'background', kind: 'session', id: '9a9a9a9a', title: 'own', status: 'done', outcome: 'stopped', endedAt: clock });
+    await run(70000);
+    eq(sent, [], 'a session the conversation stopped itself from its PowerShell tool is not news either');
     on = false;
     emit({ type: 'background', kind: 'session', id: '3a3a3a3a', title: 'quiet', status: 'running', state: 'working' });
     emit({ type: 'background', kind: 'session', id: '3a3a3a3a', title: 'quiet', status: 'done', outcome: 'failed', endedAt: clock });

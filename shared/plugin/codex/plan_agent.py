@@ -165,7 +165,7 @@ def fixture_tool_call():
 # (changes.py). apply_patch is Codex's file editor; its matcher aliases are Write and Edit, which a hook may also be
 # handed. A hook's input names a shell call Bash, and a rollout names it by the tool that ran it.
 CHANGING_TOOLS = ("apply_patch", "Write", "Edit")
-SHELL_TOOLS = ("Bash", "exec_command", "shell", "local_shell")
+SHELL_TOOLS = ("Bash", "exec_command", "shell_command", "shell", "local_shell")
 
 
 """The user's time zone (tell-time-zone.py).

@@ -235,6 +235,18 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
       else bad(`${hook} --selftest with ${agent}: ${(r.stdout + r.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).slice(0, 3).join(' | ') || r.status}`);
     }
   }
+  /* build/plan-injection-stats.js ports changes.py: it counts Claude Code's PowerShell calls and PowerShell's cmdlets as
+     changes.py does, and a plan-row.py command run from PowerShell as a row written. */
+  {
+    const stats = require(path.join(root, 'build', 'plan-injection-stats.js'));
+    const plan = "& 'C:\\Python\\python.exe' 'C:\\u\\plan-row.py' 'C:\\Users\\u\\.claude\\plugins\\data\\agent-work-plan-agent-tower\\c1a0d000-2222-4333-8444-5555666677aa.json' set 3 done";
+    eq([stats.changes('PowerShell', { command: 'Remove-Item -Recurse build' }), stats.changes('PowerShell', { command: 'Get-Content a.txt' }),
+      stats.changes('exec_command', JSON.stringify({ cmd: "Set-Content notes.txt 'x'" })), stats.changes('Bash', { command: "Select-String -Pattern 'Remove-Item' x.ps1" }),
+      stats.planCall('PowerShell', { command: plan })],
+    [true, false, true, false, 'row'], 'the injection statistics read PowerShell calls and cmdlets as changes.py does');
+    eq([stats.changes('shell_command', JSON.stringify({ command: 'git commit -m x', workdir: '/w' })), stats.changes('shell_command', JSON.stringify({ command: 'git status --short' }))],
+      [true, false], 'and Codex\'s shell_command calls, as changes.py reads them for Codex');
+  }
   for (const agent of AGENTS) {
     const lines = imageTests[agent] || [];
     eq(['PASS with the setting on, in the panel, the first message is told', "PASS   naming the conversation's own folder"]
