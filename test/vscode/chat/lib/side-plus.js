@@ -26,6 +26,15 @@ const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const WORDS = 'side plus words';
 /* How long the page has, after the +, to give its box the keyboard. */
 const SETTLE_MS = 15000;
+/* Readings of the keyboard taken sooner than this after the + do not count: the click on the title bar takes the
+   focus from the page, the view asks for it again 400 ms after the + (chat-sidebar.js showView, FOCUS_AGAIN_MS), and
+   VS Code's webview reads whether it has the focus only every 250 ms. A box that had the keyboard before the click can
+   still show it a few ms after, before the click's blur reaches the page. */
+const REFOCUS_MS = 400 + 250;
+/* From REFOCUS_MS on, the box counts as having the keyboard once every reading for this long finds it there: the
+   view's second ask for the focus can itself take the focus from the page for a moment (on Windows about 450 ms after
+   the +, back by about 760 ms), and on a slower machine that moment can come after REFOCUS_MS. */
+const STEADY_MS = 500;
 
 /* In a page: marks its document and its message box with `mark`. */
 function markPage(mark) {
@@ -119,17 +128,23 @@ async function run(t) {
     /* The box that held the keyboard before the click lets it go to the +; the page gives it back once the + is done
        with it, the words left as Codex's own New chat leaves them, or the box emptied on a Claude Code page. */
     const left = agent === 'Claude Code' ? '' : typed;
+    let lostMs = null;
+    let heldFrom = null;
     const settled = await until(async () => {
       if (f.isDetached()) return { gone: true };
       const r = await f.evaluate(readPage, n).catch(() => null);
-      return r && r.keyboard === 'its box' && r.box === left ? r : null;
+      const at = Date.now() - plusAt;
+      if (r && r.keyboard !== 'its box' && lostMs === null) lostMs = at;
+      if (!r || r.keyboard !== 'its box' || r.box !== left || at < REFOCUS_MS) { heldFrom = null; return null; }
+      if (heldFrom === null) heldFrom = at;
+      return at - heldFrom >= STEADY_MS ? r : null;
     }, SETTLE_MS, 150);
-    /* How long after the + the box had the keyboard: the view is asked for the focus again 400 ms after the + (the
-       sidebar's showView), so a round past that is one that needed it. */
+    /* How long after the + the box had held the keyboard for STEADY_MS, and how long after the + a reading first found
+       the keyboard elsewhere (null when none did). */
     const settledMs = settled && !settled.gone ? Date.now() - plusAt : null;
     const seen = f.isDetached() ? null : await f.evaluate(readPage, n).catch((e) => ({ error: String(e.message).slice(0, 80) }));
     const sb = await sidebarNow();
-    const after = { gone: f.isDetached(), seen, sidebar: { current: sb.current, standby: sb.standby }, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0, settled: !!settled && !settled.gone, settledMs };
+    const after = { gone: f.isDetached(), seen, sidebar: { current: sb.current, standby: sb.standby }, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0, settled: !!settled && !settled.gone, settledMs, lostMs };
     console.log(`  note  ${label} (${how}): before ${JSON.stringify(before)}; after ${JSON.stringify(after)}`);
     const r = { agent, round: n, typed, how, before, after };
     fs.writeFileSync(path.join(dir, `${agent.replace(/\s+/g, '-').toLowerCase()}-${n}.json`), JSON.stringify(r, null, 1));
