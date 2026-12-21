@@ -99,7 +99,7 @@
  *   - the sign-in page over the conversation while Claude Code finds no sign-in, or after a turn it ended for want of
  *     one ('claudeSignIn' { needed, failed, forced }, `forced` the way in a forceLoginMethod of the managed settings
  *     leaves, the engine's accountInfo() forcedLogin), never while the variables say the sign-in is left to something else
- *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to an Agent in a
  *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's
  *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
  *     none opened or the account was read again after it, and its Cancel ('claudeSignInClose') puts it away until a turn
@@ -803,8 +803,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
      keeps them): the ones Restart Claude saves first. */
   const openedMemory = new Map();
-  /* A file as the panel tells one from another: a plain file of one link, by its device and inode. */
-  const identityOf = (p) => { try { const s = fs.lstatSync(p); return s.isFile() && s.nlink === 1 ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
+  /* A file as the panel tells one from another: a plain file of one link, by its device and inode, read as bigints as
+     the panel reads them. An NTFS file id passes 2^53 once its record has been reused often, and as Numbers two
+     neighbouring ids are equal. */
+  const identityOf = (p) => { try { const s = fs.lstatSync(p, { bigint: true }); return s.isFile() && s.nlink === 1n ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
   async function openMemory(p) {
     if (typeof p !== 'string' || !path.isAbsolute(p)) throw Object.assign(new Error(`${p} is not an absolute memory file path`), { code: 'invalid' });
     const id = identityOf(p);
@@ -1011,7 +1013,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
     try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { accountRead(); followRows(); } }); } catch (_) { accountSub = null; }
   }
-  /* The page's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+  /* The page's Claude.ai subscription signs in as Sign In to an Agent does; its Anthropic Console asks that command
      for Console's sign-in (`method`). The page hears whether a terminal opened for it ('claudeSignInState'): 'pending'
      while it runs there, 'idle' when none opened. */
   function signIn(method) {

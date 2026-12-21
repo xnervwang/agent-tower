@@ -20,13 +20,13 @@ A Claude Code conversation's session-only scheduled prompts stay on its [Agent m
 
 ## After you update Agent Tower
 
-Reload the VS Code window. The new version's background process starts, your windows connect to it, and new conversations start there. The earlier background process runs until its conversations have moved, then exits. The status bar says "Agent Tower: background conversations move to this version one by one, each once its turn is over." If the earlier version cannot move conversations individually, it moves them all together as soon as none is busy. The status bar tells you when this applies.
+Reload the VS Code window or restart VS Code. Your VS Code windows connect to the new version's background process once it starts. Conversations you start from then on run in that process. If you reload the window without an update, turns keep running in the background process.
 
-An idle conversation moves right away. A turn already under way finishes in the earlier background process, even if it's waiting for your approval or your answer to a question. Messages queued behind that turn are answered there too. You can keep using your chat tabs. If you send a message during the move, the conversation receives it exactly once. When the move finishes, the open chat tab reloads and shows the whole conversation again.
+As soon as the new background process starts, it tells the earlier process to stop all its conversations. You don't need to click anything. Any turn in progress stops, and so does any command or subagent the conversation left running in the background. If a permission request or question in the stopped turn is still waiting for your answer, the earlier process responds with a denial. It then exits.
 
-If a turn ends with a command, subagent or scheduled prompt still running in the background, the conversation stays in the earlier background process. When only conversations waiting on background work remain, the earlier background process moves them together and exits. Their background work keeps running during the move. An OpenCode conversation with a command running in the background is the exception: it stays in the earlier background process until the command ends.
+The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: the background conversations of the earlier version stop and start again in this version."
 
-Codex keeps a conversation locked for about a minute after it closes. If a Codex conversation moves while the earlier background process is still running other Codex conversations, it can take up to that long to open. While both background processes are active, each runs a separate copy of OpenCode.
+Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. A Codex queue that you paused yourself before the update stays paused. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
 
 ### Slow opening and restart
 
@@ -46,7 +46,7 @@ If Agent Tower's background process crashes or is killed without handing over yo
 
 If the background process still runs but stops answering for about 30 seconds, the next window that needs it starts a new background process. This can happen if your machine is overloaded or the process is suspended. The new process skips conversations still open in the earlier one. In each affected tab, you see "This conversation could not be opened: it is still open in an earlier Agent Tower background process (process <number>), which has stopped answering."
 
-If the earlier process answers again, it hands over its conversations one at a time, as it does [after you update Agent Tower](#after-you-update-agent-tower). A turn in progress finishes in the earlier process, and the tab opens the conversation on its own after handover. The earlier process exits once it hands over its last conversation.
+If the earlier process answers again, it hands over its conversations one at a time. A turn in progress finishes in the earlier process, and the tab opens the conversation on its own after handover. The earlier process exits once it hands over its last conversation.
 
 While the earlier process remains unresponsive, select **End the Earlier Background Process** below the message to see its process number and open conversations. Agent Tower ends the earlier process only after you confirm with **End Process**. On Windows, it also checks that the process's command line identifies it as Agent Tower's background process. If Agent Tower cannot tell, it leaves the process running and shows you its number so you can end it in Task Manager.
 

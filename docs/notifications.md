@@ -139,7 +139,7 @@ If your current window is the project's window, the conversation opens here. If 
 
 ### If no window of the project is open
 
-Nothing opens until you choose a button. You see `"<title>" belongs to <project>, which has no VS Code window open.`, where `<project>` is the name of the conversation's working folder. This applies to Claude Code, Codex and OpenCode whether or not the agent still runs in the background process.
+Nothing opens until you choose a button. You see `"<title>" belongs to <project>, which has no VS Code window open.`, where `<project>` is the name of the conversation's working folder. This applies to Claude Code, Codex, Antigravity and OpenCode whether or not the agent still runs in the background process.
 
 **Open Here** opens the conversation in your current window, even for a Claude Code or Codex conversation this window has never listed. If it can't open here, you see `"<title>" could not be opened in this window.`
 

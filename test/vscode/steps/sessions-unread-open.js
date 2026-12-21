@@ -20,6 +20,8 @@ module.exports = {
     };
     await slRowLoc(SLT.quiet).click();
     check(!!await frontIs(SLT.quiet), 'a conversation opened from the list is in front');
+    /* Its row moves up into the rows open here once the list hears it is open, which can come after the tab is in front. */
+    await slWait((r) => (slFind(r, SLT.quiet) || {}).stripe === 'here');
     await slAct(SLT.quiet, 'archive');
     await slWait((r) => slFind(r, SLT.quiet, 'archived'));
     await slOpen('Archived sessions');

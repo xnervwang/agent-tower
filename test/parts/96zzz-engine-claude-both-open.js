@@ -172,7 +172,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     t.add = (...recs) => { for (const r of recs) fs.appendFileSync(file, `${JSON.stringify({ cwd, ...r })}\n`); return recs[recs.length - 1]; };
     t.conv = C.createConversation({
       ctx: { env, log: () => {}, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], claudeSettings: () => ({}) },
-      cwd, sessionId: SID, unsent: true, spawn: t.prog.spawn, program: async () => '/fake/claude', elsewhere: () => t.open,
+      cwd, sessionId: SID, unsent: true, spawn: t.prog.spawn, program: async () => '/fake/claude', elsewhere: () => t.open, staleSettleMs: 0,
       exitWaitMs: 200, relaunchSettleMs: 50, switchWaitMs: 400, elsewhereLookMs: 50,
     });
     t.conv.on((ev) => t.events.push(ev));

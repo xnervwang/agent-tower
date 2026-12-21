@@ -33,7 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows, hostLines } = require('./agent-host');
 const { oldPackage, OLD_VERSION, idleCount } = require('./host-mix');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 
@@ -94,13 +94,6 @@ function tracedPackage(pkg, dir) {
 /* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
    its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
-
-/* The lines of the host's log from byte `from` on, each { at, pid, text }. */
-function hostLines(file, from) {
-  let s = '';
-  try { const b = fs.readFileSync(file); s = b.subarray(Math.min(from, b.length)).toString('utf8'); } catch (_) { s = ''; }
-  return s.split('\n').map((l) => /^(\S+Z) \[(\d+)\] (.*)$/.exec(l)).filter(Boolean).map((m) => ({ at: Date.parse(m[1]), pid: Number(m[2]), text: m[3] }));
-}
 
 /* What the host's log says of the hand-over: when, the programs left running and those stopped. */
 function handover(lines) {

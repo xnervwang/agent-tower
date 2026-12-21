@@ -1,6 +1,6 @@
 {
   "id": "host-handover-queued",
-  "what": "A message queued behind a running Codex turn as a newer build claims the conversation host: the earlier host keeps the conversation while its turn and then the queued message's turn run on the same app-server, the queued message is answered once, on its page and in Codex's record, and then the conversation goes to the newer host and the earlier host exits",
+  "what": "A message queued behind a running Codex turn as an update is installed: the earlier host stops the turn on its app-server and exits, and with nothing done the queued message starts one turn of its own in the newer host and is answered once, on its page and in Codex's record",
   "steps": [
     "host-handover-queued"
   ],

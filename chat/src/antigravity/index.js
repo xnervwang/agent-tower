@@ -172,7 +172,7 @@ function createAntigravity(opts = {}) {
     } catch (e) { program = `Antigravity program: ${(e && e.message) || e}`; }
     const p = api.info();
     const rows = [program, p ? `Antigravity agy acp: running as process ${p.pid}, channel ${p.channel}` : 'Antigravity agy acp: not running in this window'];
-    if (api.needsSignIn()) rows.push('Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity');
+    if (api.needsSignIn()) rows.push('Antigravity sign-in: agy asks for one; run Sign In to an Agent and pick Antigravity');
     return rows;
   };
 

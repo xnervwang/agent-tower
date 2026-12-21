@@ -46,7 +46,7 @@ const reply = require('../helper/stand-in-turns/t5-signin-reply');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Stand-in';
-/* The terminal Sign In to Claude Code opens for the channel (chat/src/host/sign-in.js). */
+/* The terminal Sign In to an Agent opens for the Claude Code channel (chat/src/host/sign-in.js). */
 const TERMINAL = `Claude Code: Sign In (${CHANNEL})`;
 /* The variables of a channel with no sign-in: none of the providers, keys or tokens the program would sign in with,
    whatever the window's own environment holds. */

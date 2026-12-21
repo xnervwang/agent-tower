@@ -543,7 +543,7 @@ If your managed settings use `forceLoginMethod` to require one way to sign in, t
 
 ### Sign in and out
 
-To sign in from the Command Palette, choose **Sign In to Claude Code or Codex**. If you have more than one agent or channel, the command asks which one to use. For Claude Code, it then runs `claude auth login` in a terminal with the chosen channel's program, arguments and environment. Claude Code saves the account in its usual location without exposing its tokens to Agent Tower.
+To sign in from the Command Palette, choose **Sign In to an Agent**. If you have more than one agent or channel, the command asks which one to use. For Claude Code, it then runs `claude auth login` in a terminal with the chosen channel's program, arguments and environment. Claude Code saves the account in its usual location without exposing its tokens to Agent Tower.
 
 You see the `Sign in to Claude Code` card above the message box if Claude Code can't find a sign-in or a missing sign-in causes a turn to end. Choose **Sign in** to run the same login command. If Claude Code signs in another way, such as through a cloud provider, you can set `agentTower.chat.claude.disableLoginPrompt` to hide the card. If you leave it unset, Agent Tower uses the Claude Code extension's `claudeCode.disableLoginPrompt` setting.
 
@@ -611,7 +611,7 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | Design-system sign-in for Claude Design (`/design-login`) | `claude design-login` in a terminal |
 | Voice calls | Not available |
 | The switch between the panel's old and new look, **Turn off new look** in the `/` menu | One look, the new one |
-| **Sign in to your organization** and Cloud gateway sign-in | **Sign In to Claude Code or Codex** |
+| **Sign in to your organization** and Cloud gateway sign-in | **Sign In to an Agent** |
 | `claudeCode.continueAfterReload` | With `agentTower.chat.runInBackground` on (the default), conversations run in Agent Tower's background process and go on across a reload: [Background work](#background-work) |
 | Suggested tasks on a new session's page | Not available |
 | The list of open browser tabs under **Browse the web** | `@browser` connects Claude in Chrome, and Claude opens or uses the tabs itself |
@@ -665,7 +665,7 @@ In the Command Palette, each title starts with `Agent Tower: `.
 | Command | What it does |
 | --- | --- |
 | **New Claude Code Conversation** | Starts a Claude Code conversation in a chat tab |
-| **Sign In to Claude Code or Codex** | Runs `claude auth login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
+| **Sign In to an Agent** | Runs `claude auth login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Log Out of Claude Code** | Runs `claude auth logout`, for the channel you pick, with a claude.ai account or a Console sign-in: [Sign in](#sign-in) |
 | **Claude Code Account and Usage** | Opens Claude Code's Account and usage dialog for the conversation in front |
 | **Open Claude Code in Terminal** | Starts a new `claude` in a terminal beside the editor, with the channel you pick when there are several |

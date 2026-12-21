@@ -72,7 +72,7 @@ function watch(cfg) {
   if (cfg.until && Date.now() > cfg.until) return false;
   let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
-  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], lasts: [], cap: cfg.cap || 200000 };
+  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], lasts: [], floats: {}, cap: cfg.cap || 200000 };
   window.__jw = st;
   const r2 = (v) => Math.round(v * 100) / 100;
   /* Shown: laid out and not hidden, by display or by visibility, as a page holds its row of buttons back while it
@@ -166,6 +166,10 @@ function watch(cfg) {
         if (p.height < 0.5) continue;
         const n = `over>${nameOf(e)}`;
         put(`${n}.top`, p.top); put(`${n}.height`, p.height);
+        /* What floats over the box (placed absolutely, as the context ring's box and the menus are) takes no room in
+           the page's flow; shapes() leaves it out. */
+        const pos = getComputedStyle(e).position;
+        if (pos === 'absolute' || pos === 'fixed') st.floats[n] = true;
       }
     }
     if (foot && shown(foot)) { const b = foot.getBoundingClientRect(); put('foot.top', b.top); put('foot.height', b.height); }
@@ -300,13 +304,13 @@ function frames() {
 }
 /* Stops the watch and returns its record: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
    status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), lasts: [{ f, name }] (from
-   frame f on, the row log.lastGap is read from), t0, px }. */
+   frame f on, the row log.lastGap is read from), floats: [names of the parts over the box placed absolutely], t0, px }. */
 function stop() {
   const st = window.__jw;
   if (!st) return null;
   st.on = false;
   window.__jw = null;
-  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, sizes: st.sizes, lasts: st.lasts, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, sizes: st.sizes, lasts: st.lasts, floats: Object.keys(st.floats), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* When each frame of this frame (VS Code's page for a webview) was shown or hidden: [{ at, n, id, shown }]. */
 function framesSeen() {
@@ -316,7 +320,7 @@ function framesSeen() {
 function peek() {
   const st = window.__jw;
   if (!st) return null;
-  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), sizes: st.sizes.slice(), lasts: st.lasts.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), sizes: st.sizes.slice(), lasts: st.lasts.slice(), floats: Object.keys(st.floats), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 
 /* ---- in the test ---- */
@@ -480,15 +484,17 @@ function turned(got, names, only, eps = EPS) {
 }
 /* The parts of a frame that make up its shape (shapes): the box's height, its distance from the page's bottom and the
    room under its row, the row's height and each part's place in it (its left and width from the row's left, its top
-   from the row's top), the text's height, and the heights of the bottom bar and of what is over the box. All of it is
-   measured from the box or the page's bottom, so that a page made taller or shorter at its top, as VS Code's tab bar
-   takes a second line, changes none of it. */
+   from the row's top), the text's height, and the heights of the bottom bar and of what is over the box in the page's
+   flow. All of it is measured from the box or the page's bottom, so that a page made taller or shorter at its top, as
+   VS Code's tab bar takes a second line, changes none of it. What floats over the box (`floats`, the watch's record)
+   takes no room in the box or its row and opens by the pointer or the keyboard, as the context ring's box opens once
+   the pointer rests on the ring, so it is no part of the shape. */
 const r2n = (v) => Math.round(v * 100) / 100;
 const SHAPE_KEYS = (k) => k === 'box.below' || k === 'box.under' || k === 'row.height' || k === 'text.height' || k === 'foot.height'
   || /^row>.*\.(left|width)$/.test(k) || /^over>.*\.height$/.test(k);
-function shapeOf(cur) {
+function shapeOf(cur, floats = new Set()) {
   const out = {};
-  for (const [k, v] of Object.entries(cur)) if (SHAPE_KEYS(k)) out[k] = v;
+  for (const [k, v] of Object.entries(cur)) if (SHAPE_KEYS(k) && !floats.has(k.replace(/\.height$/, ''))) out[k] = v;
   if (cur['row.top'] !== undefined) for (const [k, v] of Object.entries(cur)) if (/^row>.*\.top$/.test(k)) out[k] = r2n(v - cur['row.top']);
   if (cur['box.top'] !== undefined && cur['box.bottom'] !== undefined) out['box.height'] = r2n(cur['box.bottom'] - cur['box.top']);
   return out;
@@ -507,13 +513,14 @@ function shapes(got, names = null, { eps = EPS } = {}) {
   if (!span) return [];
   const at = new Map();
   for (const m of got.moves) { if (!at.has(m.f)) at.set(m.f, []); at.get(m.f).push(m); }
+  const floats = new Set(Array.isArray(got.floats) ? got.floats : []);
   const cur = {};
   const rows = [];
   let si = 0, w = null;
   for (let f = 1; f <= span[1]; f++) {
     while (si < got.sizes.length && got.sizes[si].f <= f) { w = got.sizes[si].w; si++; }
     for (const m of at.get(f) || []) { if (m.v === null) delete cur[m.k]; else cur[m.k] = m.v; }
-    if (f >= span[0] && w !== null) rows.push({ f, w, shape: shapeOf(cur) });
+    if (f >= span[0] && w !== null) rows.push({ f, w, shape: shapeOf(cur, floats) });
   }
   const settled = new Map();
   for (const r of rows) settled.set(r.w, r.shape);

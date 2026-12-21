@@ -6,8 +6,8 @@
 /*
  * Tests for linking files in a reply that is already drawn (media/chat.js relinkFiles): a file the panel confirms only
  * after the reply was last drawn is linked in place. The word breaks the page adds to long words after linking
- * (media/claude-word-breaks.js) cut a path before its dot, so they are taken out while the files are linked and put
- * back after.
+ * (media/claude-word-breaks.js) cut a long path at its slashes, so they are taken out while the files are linked and
+ * put back after.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,7 +82,7 @@ function fakeDocument() {
   return doc;
 }
 /* The reply the window test step asks for, as markdown-it draws it: one path in inline code and three in its words,
-   one of them a file that does not exist. */
+   one of them a file that does not exist; and one sentence more, with a path in it long enough to get breaks. */
 function reply() {
   const doc = fakeDocument();
   const body = doc.createElement('div');
@@ -90,7 +90,8 @@ function reply() {
   p.appendChild(doc.createTextNode('The sum is in '));
   const code = p.appendChild(doc.createElement('code'));
   code.appendChild(doc.createTextNode('src/sum.js:1'));
-  p.appendChild(doc.createTextNode(', and README.md describes the project. notes.txt holds notes; src/missing.js does not exist.'));
+  p.appendChild(doc.createTextNode(', and README.md describes the project. notes.txt holds notes; src/missing.js does not exist. '
+    + 'The engine is in src/host/engine-source.js.'));
   return body;
 }
 /* The paths found in each text node of `body` separately, the way linkFiles finds them (P.pathRefs). */
@@ -107,12 +108,13 @@ function page(agent, wb) {
   return { relink, seen };
 }
 
-test('once a reply\'s long words get breaks, the paths in its words are cut before their dots and no text node holds them whole', () => {
+test('once a reply\'s long words get breaks, the long path in its words is cut and no text node holds it whole, while its short paths stay whole', () => {
   const body = reply();
   assert.ok(WB.apply(body) > 0, 'the reply gets breaks');
   const found = pathsInTexts(body);
   assert.ok(found.includes('src/sum.js'), 'the path in inline code is short and stays whole');
-  assert.ok(!found.includes('README.md') && !found.includes('notes.txt'), `the paths in its words are cut: ${JSON.stringify(found)}`);
+  assert.ok(!found.includes('src/host/engine-source.js'), `the long path in its words is cut: ${JSON.stringify(found)}`);
+  assert.ok(found.includes('README.md') && found.includes('notes.txt'), `the short paths in its words stay whole: ${JSON.stringify(found)}`);
 });
 
 test('for a file confirmed after the reply was drawn, the breaks are taken out, the reply\'s words are searched, and the breaks are put back', () => {
@@ -123,7 +125,7 @@ test('for a file confirmed after the reply was drawn, the breaks are taken out, 
     const e = { body, paths: new Set() };
     relink(e);
     assert.equal(seen.length, 1, agent);
-    assert.ok(seen[0].paths.includes('README.md') && seen[0].paths.includes('notes.txt') && seen[0].paths.includes('src/sum.js'),
+    assert.ok(['README.md', 'notes.txt', 'src/sum.js', 'src/host/engine-source.js'].every((x) => seen[0].paths.includes(x)),
       `${agent}: ${JSON.stringify(seen[0].paths)}`);
     assert.equal(seen[0].into, e.paths, `${agent}: the paths it finds go into the reply's own set`);
     assert.equal(breaks(body), before, `${agent}: the reply has its breaks again`);

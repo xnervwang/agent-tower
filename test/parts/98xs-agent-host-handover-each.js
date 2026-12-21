@@ -113,7 +113,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const release = () => { for (const end of holds.splice(0)) end(); };
     const makeHost = (build, installed) => {
       const engine = engineFor(build);
-      const h = createHost({ d, version: 't', build, installed, log: (l) => logs.push(`${build}: ${l}`), idleConversationMs: 600000, idleHostMs: 600000, letGoSettleMs: 100,
+      /* stopsEarlier off: the hand-over one conversation at a time that these checks follow, which on an update now has
+         the newer host stop the earlier host's conversations instead (host.js stopEarlier(), 98xt-agent-host-relay-upgrade.js). */
+      const h = createHost({ d, version: 't', build, installed, log: (l) => logs.push(`${build}: ${l}`), idleConversationMs: 600000, idleHostMs: 600000, letGoSettleMs: 100, stopsEarlier: false,
         makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => engine }) }),
         onExit: () => { h.exited = true; } });
       h.build = build;

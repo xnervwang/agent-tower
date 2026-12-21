@@ -14,7 +14,7 @@ From left to right, you'll see a list icon and `Plan`, a bubble for each state t
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it; rows that wait for your answer are counted in `to decide` instead | The state and count (such as `3 doing`), up to 30 rows in that state from anywhere in the plan, and `and N more` at the end | Shows the plan in the Work plan view |
 | A bubble with an arrow out of a box | How many waiting rows wait for another conversation; the clock bubble counts the other waiting rows | `N rows handed to other conversations` (`交给别的对话 N 行` in Chinese), then up to 30 of those rows, each with the conversation it waits for | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
-| `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
+| `N to decide`, with a question mark, in a solid yellow capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor's own conversation what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor's conversation; with no lead, shows the plan in the Work plan view. In a supervisor's own conversation, opens the [Supervisor panel](supervisor.md) |
 | The arrow | | | Shows the plan in the Work plan view |
 
@@ -90,9 +90,9 @@ You'll see the same theme colours on the bubbles as on rows in the **Work plan**
 | --- | --- | --- |
 | doing bubble | Blue icon (`charts.blue`) | A light tint of the icon's colour |
 | waiting bubble | Grey icon (`descriptionForeground`) | A tint half as strong as the other bubbles' |
-| discussing bubble | Amber icon (`charts.yellow`) | A light tint of the icon's colour |
+| discussing bubble | Yellow icon (`charts.yellow`) | A light tint of the icon's colour |
 | to do bubble | Purple icon (`charts.purple`) | A light tint of the icon's colour |
-| `N to decide` | Dark text; white in the light high contrast theme | Solid amber (`charts.yellow`) |
+| `N to decide` | Dark text; white in the light high contrast theme | Solid yellow (`charts.yellow`) |
 | `All rows done` | Green check (`charts.green`) and grey text | |
 | The supervisor label, when it names a lead | Compass and text in the colour of the lead's agent, with `not open` in grey | A light tint of the same colour, with a stronger tint at its edge |
 | Any other supervisor label | Grey compass and text colour | A faint grey capsule |
