@@ -97,6 +97,24 @@ function ReadJson([string]$file) {
   if ($null -eq $t) { return $null }
   try { return ($t | ConvertFrom-Json) } catch { return $null }
 }
+# Whether $file, the main.js of a copy of the host (install.js), is that of a whole copy, as install.js wholeCopy() judges
+# one: its MANIFEST.json names the build its folder is named after (<version>-<hash>), and every file it lists is there.
+# A copy whose removal stopped part way can keep its main.js and lose files its host loads, and a host started from it
+# fails as it loads them.
+function WholeCopy([string]$file) {
+  if (-not [IO.File]::Exists($file)) { return $false }
+  $dir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $file))
+  if (-not ((Split-Path -Leaf $dir) -cmatch '-([0-9a-f]{12})$')) { return $false }
+  $hash = $Matches[1]
+  $m = ReadJson (Join-Path $dir 'MANIFEST.json')
+  if ($null -eq $m -or [string]$m.hash -cne $hash -or $null -eq $m.files) { return $false }
+  foreach ($f in @($m.files)) {
+    $f = [string]$f
+    if (-not $f -or $f.StartsWith('/') -or $f.Contains('..')) { return $false }
+    if (-not [IO.File]::Exists((Join-Path $dir ($f -replace '/', '\')))) { return $false }
+  }
+  return $true
+}
 
 $conf = ReadJson (Join-Path $bin 'start-host.json')
 if ($null -eq $conf -or -not $conf.run -or -not $conf.task -or -not $conf.extension) { Write-Output 'start-host: start-host.json beside it cannot be read'; exit 65 }
@@ -263,7 +281,7 @@ $main = ''
 $b = ReadJson (Join-Path $run 'build.json')
 if ($null -ne $b -and $b.main) { $main = [string]$b.main }
 $copy = ''
-if ($main -match '[\\/]src[\\/]agent-host[\\/]main\.js$' -and [IO.File]::Exists($main)) { $copy = $main }
+if ($main -match '[\\/]src[\\/]agent-host[\\/]main\.js$' -and (WholeCopy $main)) { $copy = $main }
 
 $electron = $false
 $node = FromRuntime (Join-Path $run 'runtime')
@@ -289,6 +307,7 @@ if (-not $node) {
 
 if (-not $copy -and -not $node) { Tell 'nothing-to-start' ("neither the host's copy nor a Node is left in " + $run); exit 0 }
 if (-not $main) { Tell 'no-build' ($run + '\build.json names no host to start'); exit 0 }
+if (-not $copy -and [IO.File]::Exists($main)) { Tell 'no-copy' ((Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $main))) + ' is not a whole copy: a file its MANIFEST.json lists is gone'); exit 0 }
 if (-not $copy) { Tell 'no-copy' ($main + ' is not there'); exit 0 }
 if (-not $node) { Tell 'no-node' ('no Node under ' + $run + '\runtime or ' + $base + '\runtime, none noted in ' + $run + '\host-node, nor a Node 20 or later on PATH'); exit 0 }
 
