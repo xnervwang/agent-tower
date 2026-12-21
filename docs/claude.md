@@ -12,7 +12,7 @@ In Agent Tower, `claude` uses the same settings and files as it does when you wo
 
 Agent Tower first looks in the Claude Code extension for the `claude` program its panel runs. Without that extension, Agent Tower uses the first `claude` it finds on `PATH`. If it finds none there, it checks the locations where Claude Code's installers put the program. You can name another program in a channel; see [Choose how claude starts](#choose-how-claude-starts).
 
-Agent Tower does not install Claude Code. If it cannot find `claude`, you see an error when you start a Claude Code conversation.
+If Agent Tower cannot find `claude`, starting a Claude Code conversation opens a dialog that offers to install it. **Install Claude Code** runs Anthropic's install script in a VS Code terminal. To install it yourself, see [Install Claude Code](install-agents.md#claude-code).
 
 ### Version check
 
