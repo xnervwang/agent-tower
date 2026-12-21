@@ -289,8 +289,8 @@ ${newFields}
 <div class="field"><label for="preset">When</label><div class="when">${when}${subs}</div></div>
 <div class="field"><label for="tz">Time zone</label><input id="tz" name="tz" type="text" list="zones" value="${esc(s.tz)}" spellcheck="false">
 <datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
-<div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background host was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
-${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.', !!closedWhy)}
+<div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background process was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
+${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background process runs the task also while no VS Code window is open.', !!closedWhy)}
 <p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p>
 <p class="hint why" id="protected-why"${fencedWhy ? '' : ' hidden'}>${esc(fencedWhy)}</p></div>
 <div class="field preview" id="preview">${previewHtml(m.preview)}</div>
@@ -501,9 +501,9 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
           + 'Open it again to see what it is now; what you typed here is not kept.' });
         return;
       }
-      post({ type: 'error', text: r && r.refused ? `Not saved: ${words.reasonText(r.refused)}.` : r && r.gone ? 'Not saved: the background host is not running. It starts when a conversation opens.'
-        : r && r.unsupported ? 'Not saved: the background host runs an earlier build of Agent Tower, which has no scheduled tasks.'
-          : `Not saved: ${(r && r.failed) || 'the background host gave no answer'}.` });
+      post({ type: 'error', text: r && r.refused ? `Not saved: ${words.reasonText(r.refused)}.` : r && r.gone ? 'Not saved: the background process is not running. It starts when a conversation opens.'
+        : r && r.unsupported ? 'Not saved: the background process runs an earlier build of Agent Tower, which has no scheduled tasks.'
+          : `Not saved: ${(r && r.failed) || 'the background process gave no answer'}.` });
     };
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg !== 'object') return;

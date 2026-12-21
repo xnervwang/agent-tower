@@ -19,9 +19,9 @@ const { windowFor, storeOf, kit, PANEL, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-host';
 const TASK = 'Host check';
-const OFF_WORDS = 'Scheduled tasks do not run. Background running is off (agentTower.chat.runInBackground), and only the background host runs them.';
+const OFF_WORDS = 'Scheduled tasks do not run. Background running is off (agentTower.chat.runInBackground), and only the background process runs them.';
 const STOPPED_WORDS = 'The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read.';
-const LOCKED = 'The background host does not answer, so the task cannot be changed now';
+const LOCKED = 'The background process does not answer, so the task cannot be changed now';
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
 async function run(t) {
@@ -57,7 +57,7 @@ async function run(t) {
     check(rough.length === 0, `${NAME}: nothing of the box or the list is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-host-00-background-off', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task and Pause All, then a yellow-edged box "Scheduled tasks do not run. Background running is off '
-        + '(agentTower.chat.runInBackground), and only the background host runs them." with an Open the Setting button, the setting\'s name in the editor\'s font, then '
+        + '(agentTower.chat.runInBackground), and only the background process runs them." with an Open the Setting button, the setting\'s name in the editor\'s font, then '
         + 'the task "Host check" under "ws". The box\'s words wrap inside it; nothing is cut off or overlaps.' });
     await f.locator('.banner button[data-act="openBackground"]').first().click({ timeout: 5000 }).catch(() => {});
     const settingsTab = await until(async () => ((await k.tabs()).includes('Settings') ? true : null), 15000);
@@ -81,7 +81,7 @@ async function run(t) {
     await k.away();
     await shot('scheduled-host-01-stopped', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, the view across it: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs '
-        + 'and the list cannot be read. The background host starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
+        + 'and the list cannot be read. The background process starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
         + 'off or overlaps.' });
 
     // H3. A conversation starts the host again.

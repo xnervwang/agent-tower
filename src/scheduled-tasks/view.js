@@ -85,8 +85,8 @@ function dueOf(item, now) {
 /* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
 /* When the system starts the background host, on each system (src/agent-host/autostart.js). */
 const STARTS = Object.freeze({
-  darwin: 'Tasks run while VS Code is closed too, once you have logged in: the system starts the background host at login and every minute.',
-  win32: 'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background host at sign-in and every 5 minutes.',
+  darwin: 'Tasks run while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute.',
+  win32: 'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes.',
 });
 
 /*
@@ -100,11 +100,11 @@ function entryLine(e, platform = process.platform) {
   const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
   const word = (why.includes(':') ? why.slice(0, why.indexOf(':')) : why).trim();
   const detail = why.includes(':') ? said : '';
-  if (e.state === 'failed' && word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background host is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
-  if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background host could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
+  if (e.state === 'failed' && word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background process is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
+  if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
   if (e.consent === false) return { tone: 'warn', text: 'Tasks run only while VS Code is open, as you chose.', act: 'allowClosed', label: 'Run While Closed' };
-  if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.', act: 'allowClosed', label: 'Allow' };
-  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: 'onlyOpen', label: 'Only While Open' };
+  if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background process by itself.', act: 'allowClosed', label: 'Allow' };
+  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.', act: 'onlyOpen', label: 'Only While Open' };
   return null;
 }
 
@@ -208,24 +208,24 @@ const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', r
 const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
 const lockWhy = (m) => (!m.trusted ? 'Trust this workspace to change scheduled tasks'
-  : m.host.state === 'ok' ? '' : 'The background host does not answer, so the task cannot be changed now');
+  : m.host.state === 'ok' ? '' : 'The background process does not answer, so the task cannot be changed now');
 
 function banners(m) {
   const out = [];
   if (!m.background) {
     out.push('<div class="banner warn"><b>Scheduled tasks do not run.</b> Background running is off (<code>agentTower.chat.runInBackground</code>), '
-      + 'and only the background host runs them. <button data-act="openBackground">Open the Setting</button></div>');
+      + 'and only the background process runs them. <button data-act="openBackground">Open the Setting</button></div>');
   }
   const h = m.host;
   if (h.state === 'stopped') {
     out.push('<div class="banner warn">The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read. '
-      + 'The background host starts again when you open a conversation.</div>');
+      + 'The background process starts again when you open a conversation.</div>');
   } else if (h.state === 'gone') {
-    out.push('<div class="banner warn">The background host is not running, so no task runs and the list cannot be read. It starts when a conversation opens. '
+    out.push('<div class="banner warn">The background process is not running, so no task runs and the list cannot be read. It starts when a conversation opens. '
       + '<button data-act="retry">Try Again</button></div>');
   } else if (h.state === 'unsupported') {
-    out.push('<div class="banner warn">The background host runs an earlier build of Agent Tower, which has no scheduled tasks. '
-      + '<button data-act="restartHost">Restart Background Host</button></div>');
+    out.push('<div class="banner warn">The background process runs an earlier build of Agent Tower, which has no scheduled tasks. '
+      + '<button data-act="restartHost">Restart Background Process</button></div>');
   } else if (h.state === 'failed') {
     out.push(`<div class="banner bad">The scheduled tasks could not be read: ${esc(h.reason || 'no reason given')}. <button data-act="retry">Try Again</button></div>`);
   }

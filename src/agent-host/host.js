@@ -1857,7 +1857,7 @@ function createHost(deps) {
       if (prev && prev.relay) rec = await swapRecord(prev, conv, { saved }); else rec = await makeRecord(eid, conv, { saved });
       /* A turn the journal shows begun that the engine does not run: its message never reached the program. */
       const open = saved && !tells && turnOver(conv) ? openTurnOf(saved.events) : '';
-      if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background host stopped before this message reached the agent. Send it again.' } });
+      if (open) onEvent(rec, { type: 'turnEnd', turnId: open, reason: 'error', at: now(), error: { kind: 'unavailable', message: 'The background process stopped before this message reached the agent. Send it again.' } });
       n += 1;
     }
     log(`${eid} took on ${n} conversation(s) and ${children.length} program(s) an earlier host left`);

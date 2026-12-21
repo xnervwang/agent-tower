@@ -2,7 +2,7 @@
 
 Use a scheduled task to send your prompt to a conversation at the times you set.
 
-Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
+Agent Tower's background process runs your tasks (see [Conversations in the background](background.md)). Tasks for Antigravity conversations run only while VS Code is open.
 
 ## Where scheduled tasks appear
 
@@ -10,14 +10,14 @@ Scheduled tasks are on by default. Open the **Scheduled tasks** tab in VS Code's
 
 To disable scheduled tasks, set the user setting `agentTower.chat.scheduledTasks` to `false`. This hides the tab and all three commands, and no task runs until you turn the setting on again.
 
-Only Agent Tower's background host runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If tasks won't run or you can't read or change the list, check the message at the top of the **Scheduled tasks** view.
+Only Agent Tower's background process runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If tasks won't run or you can't read or change the list, check the message at the top of the **Scheduled tasks** view.
 
 | What the top of the view says | What does not work | What to do |
 | --- | --- | --- |
 | `Scheduled tasks do not run.` Background running is off | No task runs | Choose **Open the Setting** and turn on `agentTower.chat.runInBackground` |
-| The background conversations are stopped (**Stop Background Conversations**) | No task runs, and the list cannot be read | Open a conversation: the background host starts again |
-| The background host is not running | No task runs, and the list cannot be read | Open a conversation, then choose **Try Again** |
-| The background host runs an earlier build of Agent Tower, which has no scheduled tasks | No task runs | Choose **Restart Background Host** |
+| The background conversations are stopped (**Stop Background Conversations**) | No task runs, and the list cannot be read | Open a conversation: the background process starts again |
+| The background process is not running | No task runs, and the list cannot be read | Open a conversation, then choose **Try Again** |
+| The background process runs an earlier build of Agent Tower, which has no scheduled tasks | No task runs | Choose **Restart Background Process** |
 | This workspace is not trusted | The tasks are listed, but you cannot make, change or pause them from this window, and **Agent Tower: New Scheduled Task** and **Agent Tower: Pause All Scheduled Tasks** are not in the Command Palette | Trust the workspace |
 
 ## Make a task
@@ -77,9 +77,9 @@ In the **New Scheduled Task** form, open the **Conversation** list. Choose **Sta
 - **Agent**: Choose Claude Code, Codex, Antigravity or OpenCode.
 - **Model**, **Effort** and **Mode**: An empty box says `The agent's default` and uses that default in the new conversation. For **Mode**, use the value shown in the box's suggestions, such as `acceptEdits` for Claude Code or `ask` for Codex; menu labels such as **Edit automatically** aren't valid values.
 
-**Model** suggests models for the selected agent. The suggestions for **Effort** and **Mode** come from a conversation with that agent, if the background host has one open. You can type any value in these three boxes. An unsupported **Effort** or **Mode** value causes the run to fail with `the new conversation does not offer the effort or mode the task names`.
+**Model** suggests models for the selected agent. The suggestions for **Effort** and **Mode** come from a conversation with that agent, if the background process has one open. You can type any value in these three boxes. An unsupported **Effort** or **Mode** value causes the run to fail with `the new conversation does not offer the effort or mode the task names`.
 
-Set the rest of the form as described in [Make a task](#make-a-task). **Run while VS Code is closed** is on by default for Claude Code, Codex and OpenCode because the background host can start a conversation with any of them when no VS Code window is open. For Antigravity, the option is off and greyed out, and the form says `Antigravity cannot start a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
+Set the rest of the form as described in [Make a task](#make-a-task). **Run while VS Code is closed** is on by default for Claude Code, Codex and OpenCode because the background process can start a conversation with any of them when no VS Code window is open. For Antigravity, the option is off and greyed out, and the form says `Antigravity cannot start a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
 
 You can save the task only if VS Code trusts the folder you chose. Otherwise, the form shows `Not saved: its folder is not trusted` followed by the folder.
 
@@ -97,7 +97,7 @@ In both cases, the task shows `the conversation now runs with wider permissions 
 
 ### What each run does
 
-On each run, the background host starts a new conversation in the selected folder with the agent, model, effort and mode set for the task. It sends the task's prompt below the first line described in [The message the conversation gets](#the-message-the-conversation-gets).
+On each run, the background process starts a new conversation in the selected folder with the agent, model, effort and mode set for the task. It sends the task's prompt below the first line described in [The message the conversation gets](#the-message-the-conversation-gets).
 
 No tab opens for the new conversation. You can find it in the **Conversations** list in a window that has the task's folder open. When the turn ends, Agent Tower names the conversation after the task and the run's date, in the task's time zone, for example `Morning triage 2026-12-21`.
 
@@ -105,7 +105,7 @@ In the **Scheduled tasks** view, the task's row shows `New conversation in <fold
 
 Agent Tower skips a run if the conversation from the task's previous run is still in a turn, is waiting for you to approve or answer something, or has work running in the background. The result is **Skipped**: `the conversation its last run started was still running`.
 
-If no VS Code window is open, the background host must have loaded the agents before the task can run. See [With no window open](#with-no-window-open).
+If no VS Code window is open, the background process must have loaded the agents before the task can run. See [With no window open](#with-no-window-open).
 
 ### Kept and archived conversations
 
@@ -169,7 +169,7 @@ The view's badge counts run results you have not seen. A bar in the theme's warn
 
 Each task starts a few seconds after its scheduled time so tasks set for the same minute don't all start at once. The delay varies between tasks, but each task has the same delay on every run, always under 45 seconds.
 
-Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background host was stopped at the scheduled time, see [Missed times](#missed-times). Runs you start with **Run now** follow the same rules as scheduled runs.
+Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Runs you start with **Run now** follow the same rules as scheduled runs.
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
@@ -184,19 +184,19 @@ Up to three runs can be under way across all tasks, with only one per conversati
 | A VS Code window shows the Claude Code conversation, and Claude Code does not trust its folder yet ([Folder trust](claude.md#folder-trust)) | The prompt waits in the message box for you to send | **Failed**: the message waits in the conversation's message box in VS Code |
 | The turn ends in an error | | **Failed**: the turn ended in an error |
 | The run takes longer than its time limit, two hours unless a model set another | Agent Tower stops waiting for it; the turn itself goes on | **Timed out** |
-| The background host stops after it sent the prompt | The prompt is not sent again | **Result unknown**: look at the conversation to see what happened |
+| The background process stops after it sent the prompt | The prompt is not sent again | **Result unknown**: look at the conversation to see what happened |
 
 The scheduler does not retry a skipped run.
 
 ## Missed times
 
-A task misses its scheduled time if your machine is off or asleep, or if the background host is stopped. For details on when your system starts the host on its own, see [When each system runs tasks](#when-each-system-runs-tasks).
+A task misses its scheduled time if your machine is off or asleep, or if the background process is stopped. For details on when your system starts the background process on its own, see [When each system runs tasks](#when-each-system-runs-tasks).
 
-When the host runs again, it checks the latest missed time. With **Catch up on a missed time** on, the host runs the task once if the latest missed time was more than 2 minutes ago and no more than 7 days ago. The run is marked **caught up** and covers any earlier missed times.
+When the background process runs again, it checks the latest missed time. With **Catch up on a missed time** on, the background process runs the task once if the latest missed time was more than 2 minutes ago and no more than 7 days ago. The run is marked **caught up** and covers any earlier missed times.
 
 A missed time that is not caught up is recorded as **Not run**. A one-time task then ends as **Missed: too late to catch up**.
 
-Turn off **Catch up on a missed time** if your prompt makes sense only at its scheduled time, such as a morning summary. Even with this option on, the host ignores scheduled times that pass while you have the task paused or while either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off.
+Turn off **Catch up on a missed time** if your prompt makes sense only at its scheduled time, such as a morning summary. Even with this option on, the background process ignores scheduled times that pass while you have the task paused or while either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off.
 
 ## When a task pauses itself
 
@@ -232,7 +232,7 @@ If you ask the model to check something again tomorrow morning, it can ask Agent
 
 With scheduled tasks on, the default token mode, **All features**, gives the model the scheduled-task tools. In **Custom** mode, the model has the tools when scheduled tasks and `agentTower.chat.scheduleTools` are both on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`. An Antigravity conversation has none of these tools, so its model can't ask for a task.
 
-In Claude Code and Codex, a conversation that started before you turned on the tools doesn't get them; start a new one. Only a conversation that Agent Tower's background host runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
+In Claude Code and Codex, a conversation that started before you turned on the tools doesn't get them; start a new one. Only a conversation that Agent Tower's background process runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
 
 A task the model creates is held to these limits:
 
@@ -274,15 +274,15 @@ Choose **Approve** or **Reject** for the version shown on the card. See [Approve
 
 ## Run tasks while VS Code is closed
 
-**Run while VS Code is closed** is on by default for each task. If the agent needs a VS Code window to continue the conversation, the option stays off and the host does not keep running for that task.
+**Run while VS Code is closed** is on by default for each task. If the agent needs a VS Code window to continue the conversation, the option stays off and the background process does not keep running for that task.
 
-As long as a task with this option on is active and approved, the background host keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, that task runs only when the host is up for another reason, such as an open VS Code window.
+As long as a task with this option on is active and approved, the background process keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, that task runs only when the background process is up for another reason, such as an open VS Code window.
 
-### Allow the background host to start by itself
+### Allow the background process to start by itself
 
-The first time you have an active task set to run while VS Code is closed, Agent Tower asks to add an entry that lets your system start the background host. See [When each system runs tasks](#when-each-system-runs-tasks) for the entry your system uses.
+The first time you have an active task set to run while VS Code is closed, Agent Tower asks to add an entry that lets your system start the background process. See [When each system runs tasks](#when-each-system-runs-tasks) for the entry your system uses.
 
-On Linux, the question reads: `Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its background host when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. Without them, tasks run only while VS Code is open.`
+On Linux, the question reads: `Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its background process when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. Without them, tasks run only while VS Code is open.`
 
 The question names the LaunchAgent on macOS or the scheduled task on Windows. It explains that once you log in to macOS or sign in to Windows, tasks can run with or without VS Code open.
 
@@ -292,29 +292,29 @@ The top of the **Scheduled tasks** view says whether tasks can run while VS Code
 
 | Your answer, or what happened | The top of the view says | To change it |
 | --- | --- | --- |
-| You chose **Allow** and Agent Tower added the entry | On Linux, `Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.` On macOS and Windows, that tasks can run once you have logged in or signed in, and how often the system starts the host | Choose **Only While Open**: Agent Tower removes the entry |
+| You chose **Allow** and Agent Tower added the entry | On Linux, `Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.` On macOS and Windows, that tasks can run once you have logged in or signed in, and how often the system starts the background process | Choose **Only While Open**: Agent Tower removes the entry |
 | You chose **Only While VS Code Is Open** | `Tasks run only while VS Code is open, as you chose.` | Choose **Run While Closed** |
-| You have not answered | `Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.` | Choose **Allow** to add the entry |
-| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background host could not be written`, followed by the reason | Address the problem, then choose **Try Again** |
+| You have not answered | `Tasks run only while VS Code is open until you allow Agent Tower to start its background process by itself.` | Choose **Allow** to add the entry |
+| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background process could not be written`, followed by the reason | Address the problem, then choose **Try Again** |
 | You turned the entry off in **Login Items** on macOS or in **Task Scheduler** on Windows | `Tasks run only while VS Code is open:`, followed by which entry is off | Agent Tower leaves it off. Turn it back on there, then choose **Try Again** |
 
 ### With no window open
 
-If no VS Code window connects within 30 seconds after the background host starts, the host loads the agents itself. Each time a window sets up the host, Agent Tower saves that window's settings under `~/.agent-tower/run/<machine name>/engines-config/`. With no window connected, the host uses the most recent copy.
+If no VS Code window connects within 30 seconds after the background process starts, it loads the agents itself. Each time a window sets up the background process, Agent Tower saves that window's settings under `~/.agent-tower/run/<machine name>/engines-config/`. With no window connected, the background process uses the most recent copy.
 
-On Linux and macOS, Agent Tower reads the environment from the login shell named in your account settings, regardless of the value of `$SHELL`. It starts that shell once as an interactive login shell and waits up to 15 seconds. Your startup files run as they do when you open a terminal. If Agent Tower cannot read the environment, runs fail with `the login shell's environment could not be read`. On Windows, the host uses its own environment.
+On Linux and macOS, Agent Tower reads the environment from the login shell named in your account settings, regardless of the value of `$SHELL`. It starts that shell once as an interactive login shell and waits up to 15 seconds. Your startup files run as they do when you open a terminal. If Agent Tower cannot read the environment, runs fail with `the login shell's environment could not be read`. On Windows, the background process uses its own environment.
 
 Agent Tower saves only channel environment variables that select a provider, region, endpoint, model, proxy, certificate bundle or configuration folder. Examples include `CLAUDE_CODE_USE_BEDROCK`, `AWS_PROFILE`, `AWS_REGION`, `ANTHROPIC_BASE_URL`, `HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
 
 It excludes any variable whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `AUTH`. It also excludes OpenCode's environment, which holds the key you stored with **Set Amazon Bedrock API Key**.
 
-A run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the host restarts. Or keep a window open. The first window that connects gives the host its own settings, which replace the saved settings.
+A run fails when the agent needs an excluded value that the environment does not supply. The error, `with no VS Code window, the agent lacks part of its settings`, names the missing setting. On Linux and macOS, you can put the value in your login shell's startup files; it reaches your tasks once the background process restarts. Or keep a window open. The first window that connects gives the background process its own settings, which replace the saved settings.
 
 ### When a window opens again
 
 Agent Tower uses the next window you open to notify you of unsuccessful runs you haven't seen and tasks that paused themselves. For example: `While you were away, scheduled tasks ran 4 times and 1 did not succeed. "Morning triage" paused itself.` **Show Scheduled Tasks** in the notification opens the view.
 
-Once you get a notification about a result or pause, Agent Tower doesn't report it again. If the launcher (see [What the launcher does](#what-the-launcher-does)) could not start the host while VS Code was closed, the same notification tells you what went wrong.
+Once you get a notification about a result or pause, Agent Tower doesn't report it again. If the launcher (see [What the launcher does](#what-the-launcher-does)) could not start the background process while VS Code was closed, the same notification tells you what went wrong.
 
 ## When each system runs tasks
 
@@ -326,7 +326,7 @@ On Linux, tasks can run from the moment the machine starts, before anyone logs i
 | macOS | The LaunchAgent `~/Library/LaunchAgents/io.github.xnervwang.agent-tower.autostart.<id>.plist` | When you log in, and every minute |
 | Windows | The scheduled task `AgentTower-autostart-<id>` of your user, in the root folder of Task Scheduler | When you sign in, and every 5 minutes |
 
-On macOS, the system asks before a program uses the files in your Documents, Desktop or Downloads folder or in iCloud Drive. If a task's folder is in one of these locations and the task runs with VS Code closed, macOS may ask for permission to access the folder. The request names the program that runs the background host, such as node. Choose **Allow**.
+On macOS, the system asks before a program uses the files in your Documents, Desktop or Downloads folder or in iCloud Drive. If a task's folder is in one of these locations and the task runs with VS Code closed, macOS may ask for permission to access the folder. The request names the program that runs the background process, such as node. Choose **Allow**.
 
 If you choose **Don't Allow**, or leave the request unanswered until the agent's start times out, the run fails with `macOS may be waiting for you to allow access to its folder, or access to it was not allowed`. For tasks with folders in these locations, the form explains the permission request under **Run while VS Code is closed**. To change your answer later, go to **System Settings > Privacy & Security**.
 
@@ -334,11 +334,11 @@ If you choose **Don't Allow**, or leave the request unanswered until the agent's
 
 Each system's entry runs Agent Tower's launcher, `~/.agent-tower/bin/start-host`. On Windows, the entry runs `~\.agent-tower\bin\start-host.ps1` with Windows PowerShell. Agent Tower runs the launcher once before it creates the Windows scheduled task. If a policy blocks PowerShell from running the launcher, Agent Tower does not create the task and shows why in the **Scheduled tasks** view.
 
-The launcher does nothing while the background host is running. If the host stops, the launcher starts it again within a minute on Linux and macOS or within 5 minutes on Windows. After you choose **Agent Tower: Stop Background Conversations**, the launcher won't restart the host until a window uses the host again.
+The launcher does nothing while the background process is running. If the background process stops, the launcher starts it again within a minute on Linux and macOS or within 5 minutes on Windows. After you choose **Agent Tower: Stop Background Conversations**, the launcher won't restart the background process until a window uses it again.
 
-If a scheduled time passes before the host starts, such as while the machine is off or waiting at the login screen, the rules in [Missed times](#missed-times) apply.
+If a scheduled time passes before the background process starts, such as while the machine is off or waiting at the login screen, the rules in [Missed times](#missed-times) apply.
 
-The launcher records what it does in `~/.agent-tower/run/<machine name>/launcher.log`. The launcher cannot start the host if it finds no Agent Tower build, the build it would use is gone, or Node.js is missing. The next window you open shows the reason.
+The launcher records what it does in `~/.agent-tower/run/<machine name>/launcher.log`. The launcher cannot start the background process if it finds no Agent Tower build, the build it would use is gone, or Node.js is missing. The next window you open shows the reason.
 
 ### Turn it off
 
@@ -354,7 +354,7 @@ Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uni
 | --- | --- | --- |
 | `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledNewConversations` | `false` | Lets a task start a new conversation each time it runs: [Tasks that start a new conversation](#tasks-that-start-a-new-conversation) |
-| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
+| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](#tasks-a-model-asks-for) |
 
 ## Commands
@@ -371,7 +371,7 @@ Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uni
 - [With no window open](#with-no-window-open), runs cannot use keys or tokens from Agent Tower's channel settings or OpenCode's Amazon Bedrock API key.
 - On macOS and Windows, tasks run only after you log in: [When each system runs tasks](#when-each-system-runs-tasks).
 - VS Code windows tell Agent Tower whether a folder is trusted when they start and when you grant trust. If you revoke trust while no window has the folder open, its tasks keep running until you open the folder in a window again.
-- The background host reads your login shell's environment once, when it loads the agents with no window open. Changes to your shell's startup files reach your tasks only after the host restarts.
+- The background process reads your login shell's environment once, when it loads the agents with no window open. Changes to your shell's startup files reach your tasks only after the background process restarts.
 - Agent Tower checks the permission mode before it sends the prompt. A wider mode chosen during a run applies from the next run.
 - If a task starts a new conversation each time, a VS Code window must have the folder containing its older conversations open to archive them. See [Kept and archived conversations](#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.

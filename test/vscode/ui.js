@@ -7923,7 +7923,7 @@ exports.handle = (method, p, fake) => {
         await start('agentTower.chat.restartBackgroundHost');
         const restarting = await until(async () => {
           if (await dialog()) { await dialogPress('Restart').catch(() => {}); return null; }
-          return (await toasts()).find((x) => x.text.includes('The background host is restarting')) || null;
+          return (await toasts()).find((x) => x.text.includes('The background process is restarting')) || null;
         }, 30000, 250);
         if (!check(!!restarting, 'set up: Restart Background Process restarts the conversation host', { toasts: await toasts() })) return;
         await sleep(3000);

@@ -84,18 +84,18 @@ const LAUNCHER_SEEN_KEY = 'agentTower.scheduledTasks.launcherSeen';
 const ALLOW = 'Allow';
 const ONLY_OPEN = 'Only While VS Code Is Open';
 const ASK_TEXT = 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its '
-  + 'background host when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. '
+  + 'background process when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. '
   + 'Without them, tasks run only while VS Code is open.';
 /* What the question says on each system (src/agent-host/autostart.js): on macOS and Windows the host starts only once
    the user has logged in, which it says, as starting it before that takes a system service Agent Tower does not
    install. */
 const ASK_TEXTS = Object.freeze({
   linux: ASK_TEXT,
-  darwin: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background host '
+  darwin: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background process '
     + 'when you log in and every minute; it goes once no task needs it or Agent Tower is uninstalled. On macOS tasks run only once '
     + 'you have logged in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
   win32: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a scheduled task to Windows that starts its '
-    + 'background host when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
+    + 'background process when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
     + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
 });
 const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
@@ -292,7 +292,7 @@ function create(deps) {
       let r;
       try { r = await autostart.reconcile({ wanted, d: dirsHere(), extensionDirs: extensionDirs(), log: say, ...(autostart.backend ? { backend: autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
       entry = { state: r.state, reason: r.reason || null, wanted, needed: need, consent, at: now() };
-      if (r.state === 'failed') say(`scheduled tasks: the entry that starts the background host was not made: ${r.reason}`);
+      if (r.state === 'failed') say(`scheduled tasks: the entry that starts the background process was not made: ${r.reason}`);
       /* The host's own reading of the entry is made again once this one changed it or the user answered. */
       if (r.changed || (answered && consent !== null)) await Promise.resolve(ask().entry ? ask().entry() : null).catch(() => null);
       paint();
@@ -385,8 +385,8 @@ function create(deps) {
       r = await ask().resume(item.task.id);
     }
     else return;
-    const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
-      : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+    const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+      : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
     if (failed) noticeTime.warning(vscode, `"${name}" was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
     await refresh();
   }
@@ -410,8 +410,8 @@ function create(deps) {
     if (pick !== yes) return;
     const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
     const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
-      : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
-        : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+      : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+        : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || '';
     if (failed) noticeTime.warning(vscode, `"${name}" was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
     await refresh();
   }
@@ -429,7 +429,7 @@ function create(deps) {
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to pause the scheduled tasks.');
     const r = await ask().pauseAll();
     if (r && Number.isInteger(r.paused)) noticeTime.info(vscode, r.paused ? `Paused ${r.paused} scheduled task${r.paused === 1 ? '' : 's'}.` : 'No scheduled task was active.');
-    else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${r && r.gone ? 'the background host is not running' : r && r.unsupported ? 'the background host runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer'}.`);
+    else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${r && r.gone ? 'the background process is not running' : r && r.unsupported ? 'the background process runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer'}.`);
     await refresh();
     return r;
   }
@@ -449,8 +449,8 @@ function create(deps) {
       const done = !!r && !!r.state && typeof r.state === 'object';
       if (!done) {
         const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'
-          : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
-            : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || 'no answer';
+          : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background process is not running'
+            : r.unsupported ? 'the background process runs an earlier build of Agent Tower' : r.failed || 'no answer';
         noticeTime.warning(vscode, `"${name}" was not ${ANSWERED[action]}: ${why}.`);
       }
       await refresh();

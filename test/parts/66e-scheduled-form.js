@@ -132,7 +132,7 @@ module.exports = async ({ eq, root }) => {
   eq([tab.said[tab.said.length - 1], tab.disposed], [{ type: 'error', text: 'Not saved: its folder is not trusted.' }, false], 'a task the scheduler refuses stays in the form with why');
   answer = { gone: true };
   await tab.send({ type: 'save', draft: d({}) });
-  eq(tab.said[tab.said.length - 1].text, 'Not saved: the background host is not running. It starts when a conversation opens.', 'and with no host answering');
+  eq(tab.said[tab.said.length - 1].text, 'Not saved: the background process is not running. It starts when a conversation opens.', 'and with no host answering');
   answer = { id: 'aaaaaaaaaaa9' };
   await tab.send({ type: 'save', draft: d({}) });
   eq([calls[calls.length - 1][0], calls[calls.length - 1][1].name, tab.disposed, saved], ['create', 'Morning triage', true, ['aaaaaaaaaaa9']], 'Create sends the task and closes the tab');

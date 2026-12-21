@@ -11,7 +11,7 @@
  * not this window uses the host, and starts none; afterwards no window of the machine starts one by itself until the
  * user does something that needs it (src/agent-host/stopped.js).
  *
- * Agent Tower: Restart Background Host. The host leaves at once (src/agent-host/handoff.js), leaving the programs of
+ * Agent Tower: Restart Background Process. The host leaves at once (src/agent-host/handoff.js), leaving the programs of
  * the engines that can be taken on running, and the next one starts, with the newest build installed, as soon as a
  * window needs it: a window showing a conversation connects again within seconds, and the conversations go on. When a
  * conversation whose engine cannot be taken on is working, waiting or running something in the background, it asks
@@ -68,15 +68,15 @@ async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, 
 function restartConfirmation(busy) {
   const lines = busy.slice(0, 10).map((c) => `• ${c.title || c.id}: ${STATES[c.state]}`);
   if (busy.length > 10) lines.push(`• and ${busy.length - 10} more`);
-  return { message: `Restart the background host while ${busy.length} conversation${busy.length === 1 ? ' is' : 's are'} busy?`,
+  return { message: `Restart the background process while ${busy.length} conversation${busy.length === 1 ? ' is' : 's are'} busy?`,
     detail: `${lines.join('\n')}\n\nWhat they are doing stops. Each opens again from its record when you open it.` };
 }
 
 /* deps as stopBackground's, with askHost(method, params) and confirm's button RESTART. */
 async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   let list;
-  try { list = await askHost('conversations'); } catch (e) { tell(`The background host could not be reached: ${(e && e.message) || e}`); return false; }
-  if (!Array.isArray(list)) { tell('No background host runs. One starts when a conversation needs it.'); return false; }
+  try { list = await askHost('conversations'); } catch (e) { tell(`The background process could not be reached: ${(e && e.message) || e}`); return false; }
+  if (!Array.isArray(list)) { tell('No background process runs. One starts when a conversation needs it.'); return false; }
   const busy = list.filter((c) => STATES[c.state]);
   /* A host from before `keeps` stops everything it runs. */
   const stops = busy.filter((c) => c.keeps !== true);
@@ -87,13 +87,13 @@ async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   try {
     await askHost('yield', { now: true });
   } catch (e) {
-    if (!e || e.code !== 'unsupported') { tell(`The background host could not be restarted: ${(e && e.message) || e}`); return false; }
+    if (!e || e.code !== 'unsupported') { tell(`The background process could not be restarted: ${(e && e.message) || e}`); return false; }
     const all = busy.filter((c) => !stops.includes(c));
     if (all.length) { const c = restartConfirmation(all); if (!(await confirm(c.message, c.detail))) return false; }
-    try { await askHost('stop'); } catch (err) { tell(`The background host could not be restarted: ${(err && err.message) || err}`); return false; }
+    try { await askHost('stop'); } catch (err) { tell(`The background process could not be restarted: ${(err && err.message) || err}`); return false; }
   }
   log(`restarted the conversation host (${list.length} conversation(s) open, ${busy.length} busy)`);
-  tell('The background host is restarting. Conversations go on, and open chat tabs connect to the new one by themselves.');
+  tell('The background process is restarting. Conversations go on, and open chat tabs connect to the new one by themselves.');
   return true;
 }
 

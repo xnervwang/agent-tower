@@ -36,7 +36,7 @@ const { windowFor, storeOf, blockHost, kit, PANEL, ROOT } = require('./scheduled
 const NAME = 'scheduled-view';
 const SETTING = 'agentTower.chat.scheduledTasks';
 const OFF_WORDS = 'Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.';
-const GONE_WORDS = 'The background host is not running, so no task runs and the list cannot be read.';
+const GONE_WORDS = 'The background process is not running, so no task runs and the list cannot be read.';
 const scheduled = (x) => /^scheduled tasks$/i.test(x);
 const tabbed = (x) => /^scheduled tasks\b/i.test(x);
 
@@ -114,7 +114,7 @@ async function run(t) {
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled) and a greyed Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a '
+        + '(filled) and a greyed Pause All, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 
