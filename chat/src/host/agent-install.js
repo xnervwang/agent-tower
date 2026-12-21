@@ -108,6 +108,7 @@ const TEXT = {
     how: 'How to Install',
     download: (label) => `Download ${label}`,
     installed: (label) => `${label} is installed.`,
+    installing: (name) => `Installing ${name} in the Install ${name} terminal…`,
     pickTitle: 'Install an Agent',
     pickHint: 'Choose an agent to install',
     found: 'Installed',
@@ -130,6 +131,7 @@ const TEXT = {
     how: '怎么安装',
     download: (label) => `下载 ${label}`,
     installed: (label) => `${label} 已经装好了。`,
+    installing: (name) => `正在「Install ${name}」终端里安装 ${name}…`,
     pickTitle: '安装 Agent',
     pickHint: '选择要安装的 agent',
     found: '已安装',
@@ -147,7 +149,7 @@ const wordsOf = (lang) => TEXT[lang] || TEXT.en;
  *   download        optional, for OpenCode: { available(), run() }, src/host/opencode-download.js's; run() resolves to
  *                   whether it was downloaded
  *   onAsked(engine) optional: a conversation of `engine` was asked for while it is missing
- *   runInstall({ engine, name, command, shell, found })  optional: runs the install command, resolving { how, code }
+ *   runInstall({ engine, name, command, shell, found, title })  optional: runs the install command, resolving { how, code }
  *                   as src/host/install-terminal.js run() does; that module's terminal by default
  *   setup(engine, command)  optional: runs install.setup's command for `engine` (Sign In to an Agent, Connect a Model
  *                   Provider), resolving once it is over; the command itself by default
@@ -297,7 +299,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
         continue;
       }
       if (offers && installs && pick === t.install(step.name)) {
-        const r = await install({ engine, name: step.name, command: step.command, shell: step.shell,
+        const r = await install({ engine, name: step.name, command: step.command, shell: step.shell, title: t.installing(step.name),
           found: async () => { await look([engine]); return found.get(engine) === true; } });
         if (r && r.how === 'stopped') return false;
         await look([engine]);

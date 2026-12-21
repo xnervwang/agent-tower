@@ -394,3 +394,13 @@ test('a look started later is the one that counts: the answer of an earlier one 
   await third;
   assert.equal(s.installs.missing('claude'), true, 'a look after the channel is gone finds no program');
 });
+
+test("the notification while the command runs is in the dialog's language", async () => {
+  const titles = [];
+  for (const language of ['en', 'zh-cn']) {
+    const s = setUp({ language, install: async (o) => { titles.push(o.title); return { how: 'stopped', code: null }; } });
+    s.fake.answers.push(language === 'en' ? 'Install Codex' : '安装 Codex');
+    await s.installs.offer('codex');
+  }
+  assert.deepEqual(titles, ['Installing Codex in the Install Codex terminal…', '正在「Install Codex」终端里安装 Codex…']);
+});

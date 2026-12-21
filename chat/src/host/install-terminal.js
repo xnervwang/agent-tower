@@ -16,14 +16,14 @@
  * command printed.
  *
  *   createInstallTerminal({ vscode, platform, log, sendAfterMs, pollMs, waitMs })
- *     run({ name, command, shell, found }) Promise, never rejected, of { code, how }:
+ *     run({ name, command, shell, found, title }) Promise, never rejected, of { code, how }:
  *       'ended'    the shell said the command ended; `code` its exit code, null when the shell could not tell it
  *       'found'    the command was typed, and found() said the program is there
  *       'waited'   the command was typed, and found() had not found the program within waitMs
  *       'closed'   the terminal closed before the command was known to end; `code` the terminal's exit code, or null
  *       'stopped'  the user chose Cancel on the notification
  *     `shell` is 'powershell' for a command only PowerShell runs (agent-install.js stepOf), `found()` a Promise of
- *     whether the program is there now.
+ *     whether the program is there now, `title` the notification's words (English by default).
  */
 const SEND_AFTER_MS = 4000;
 const POLL_MS = 3000;
@@ -35,7 +35,7 @@ const terminalName = (name) => `Install ${name}`;
 
 function createInstallTerminal({ vscode, platform = process.platform, log = () => {}, sendAfterMs = SEND_AFTER_MS, pollMs = POLL_MS, waitMs = WAIT_MS } = {}) {
   return {
-    run({ name, command, shell = 'terminal', found = async () => false } = {}) {
+    run({ name, command, shell = 'terminal', found = async () => false, title = '' } = {}) {
       return new Promise((resolve) => {
         const label = terminalName(name);
         const subs = [];
@@ -104,7 +104,7 @@ function createInstallTerminal({ vscode, platform = process.platform, log = () =
         /* The notification lasts until the command is known to have ended; its Cancel stops waiting, not the command. */
         if (typeof vscode.window.withProgress === 'function') {
           const where = vscode.ProgressLocation ? vscode.ProgressLocation.Notification : NOTIFICATION;
-          Promise.resolve(vscode.window.withProgress({ location: where, title: `Installing ${name} in the ${label} terminal…`, cancellable: true }, (_progress, token) => new Promise((stop) => {
+          Promise.resolve(vscode.window.withProgress({ location: where, title: title || `Installing ${name} in the ${label} terminal…`, cancellable: true }, (_progress, token) => new Promise((stop) => {
             if (settled) { stop(); return; }
             endNotice = () => stop();
             if (token && typeof token.onCancellationRequested === 'function') {
