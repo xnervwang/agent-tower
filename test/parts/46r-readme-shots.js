@@ -12,7 +12,13 @@
  *     faces their text is drawn in, regular and bold, each at its own weight, or the pages are drawn thin and without
  *     bold;
  *   - the stand-in's models (chat/helper/stand-in-profiles/readme-shots.js) run auto mode, so that the mode menu of
- *     Claude Code's page lists Auto.
+ *     Claude Code's page lists Auto;
+ *   - which processes a run stops as it ends, and before it starts those an earlier run left (demoProcess()): the ones
+ *     whose HOME is the demo HOME, as Agent Tower's background process (src/agent-host/main.js) that the demo window
+ *     started in a session of its own, and the ones that carry the run's mark whatever their HOME, never one of another
+ *     HOME, such as the user's own background process; how they are stopped (stopDemo()): asked, then killed, and one
+ *     that turns up as the others end stopped in the next round, with what will not stop named by pid and command line
+ *     (leftReport()); and the lock that keeps two runs off one demo folder (lockHolder(), statStart()).
  */
 const path = require('path');
 
@@ -72,5 +78,94 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const D = require(path.join(root, 'src', 'engines', 'claude', 'program-dialogs.js'));
     const of = (model) => D.autoModeOf({ models: MODELS }, { model }).available;
     eq([of('default'), of('sonnet')], ['available', 'available'], 'Default and Sonnet run auto mode, so the mode menu lists Auto');
+  }
+
+  /* ---------- demoProcess(): the processes a run stops ---------- */
+  const demoRoot = '/tmp/agent-tower-demo-shots';
+  const home = `${demoRoot}/home`;
+  const environ = (...vars) => `${vars.join('\0')}\0`;
+  if (has('demoProcess')) {
+    const mark = S.RUN_MARK;
+    is(typeof mark === 'string' && /^[A-Z][A-Z0-9_]+$/.test(mark), 'the run marks its processes with a variable of its own', mark);
+    const of = (text) => S.demoProcess(text, { home, root: demoRoot });
+    /* Agent Tower's background process as a run left it, its parent process 1 and its session its own: it was started
+       with the window's environment, which has the demo HOME. */
+    const host = environ(`PATH=${demoRoot}/bin:/usr/bin`, `HOME=${home}`, `USERPROFILE=${home}`, `XDG_RUNTIME_DIR=${demoRoot}/run`, 'TZ=Etc/GMT-5');
+    is(of(host), 'the background process the demo window started, by its HOME');
+    is(of(environ('PATH=/usr/bin', `HOME=${home}/`)), 'a HOME written with a slash at its end');
+    is(of(environ('PATH=/usr/bin', `${mark}=${demoRoot}`, 'HOME=/tmp/elsewhere')), 'a process of the run given another HOME, by the run\'s mark');
+    is(!of(environ('PATH=/usr/bin', 'HOME=/home/someone', `XDG_RUNTIME_DIR=${demoRoot}/run`)), 'not one of another HOME, such as the user\'s own background process, whatever else names the demo folder');
+    is(!of(environ(`HOME=${demoRoot}/home-2`)), 'not one whose HOME only begins as the demo HOME does');
+    is(!of(environ(`${mark}=/tmp/other-demo`, 'HOME=/home/someone')), 'not one marked by a run of another demo folder');
+    is(!of(environ('HOME=/home/someone', `NOTE=HOME=${home}`)), 'not one with the demo HOME only inside another variable');
+    is(!of(environ('HOME=/home/someone', `HOME=${home}`)), 'the first HOME counts, as getenv() reads it');
+    is(!of('') && !of(null), 'nothing to read (a process gone, or a zombie): not one');
+  }
+
+  /* ---------- stopDemo(): asked, then killed, and the ones that turn up meanwhile ---------- */
+  if (has('stopDemo')) {
+    /* Processes by pid as a list, each ending on the signals in its `ends`, and `later` ones that turn up once the first
+       of `after` has gone. */
+    const world = (procs, later = [], after = []) => {
+      const alive = new Map(procs.map((p) => [p.pid, p]));
+      const sent = [];
+      let spawned = false;
+      return {
+        sent,
+        list: () => [...alive.values()].map(({ pid, command }) => ({ pid, command })),
+        kill: (pid, sig) => {
+          sent.push([pid, sig]);
+          const p = alive.get(pid);
+          if (!p) throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
+          if (p.ends.includes(sig)) alive.delete(pid);
+          if (!spawned && after.some((a) => !alive.has(a))) { spawned = true; for (const l of later) alive.set(l.pid, l); }
+        },
+      };
+    };
+    const opts = (w) => ({ list: w.list, kill: w.kill, wait: 30, settle: 20, every: 5 });
+    const meek = (pid, command = `node main-${pid}.js`) => ({ pid, command, ends: ['SIGTERM', 'SIGKILL'] });
+    const stubborn = (pid) => ({ pid, command: `node runner-${pid}.js`, ends: ['SIGKILL'] });
+    const deaf = (pid) => ({ pid, command: `node stuck-${pid}.js`, ends: [] });
+
+    let w = world([meek(11), meek(12)]);
+    eq(await S.stopDemo({ home, root: demoRoot }, opts(w)), { stopped: 2, killed: 0, left: [] }, 'two that end when asked: stopped, none killed');
+    eq(w.sent, [[11, 'SIGTERM'], [12, 'SIGTERM']], 'each asked once, by its pid');
+
+    w = world([meek(11), stubborn(12)]);
+    eq(await S.stopDemo({ home, root: demoRoot }, opts(w)), { stopped: 2, killed: 1, left: [] }, 'one that does not end when asked is killed');
+
+    w = world([meek(11)], [meek(21, 'node main.js (started again)')], [11]);
+    const again = await S.stopDemo({ home, root: demoRoot }, opts(w));
+    eq(again, { stopped: 2, killed: 0, left: [] }, 'one started as another ended, under a new pid, is stopped in the next round');
+    is(w.sent.some(([pid, sig]) => pid === 21 && sig === 'SIGTERM'), 'the new pid is asked to end as well', w.sent);
+
+    w = world([meek(11), deaf(13)]);
+    const left = await S.stopDemo({ home, root: demoRoot }, opts(w));
+    eq(left.left, [{ pid: 13, command: 'node stuck-13.js' }], 'one that will not end, even killed, is given back with its command line');
+    is(w.sent.every(([pid]) => pid === 11 || pid === 13), 'no pid the list did not name is sent a signal', w.sent);
+
+    w = world([]);
+    eq(await S.stopDemo({ home, root: demoRoot }, opts(w)), { stopped: 0, killed: 0, left: [] }, 'none to stop: nothing sent');
+    eq(w.sent, [], 'not a signal sent');
+  }
+
+  /* ---------- leftReport(): what will not stop, by pid and command line ---------- */
+  if (has('leftReport')) {
+    const text = S.leftReport('still running with the demo HOME', [{ pid: 13, command: '/tmp/agent-tower-demo-shots/bin/node main.js --home x' }, { pid: 14, command: '' }]);
+    is(/still running with the demo HOME/.test(text) && /\b13\b.*main\.js --home x/.test(text) && /\b14\b/.test(text), 'each process named by its pid and command line', text);
+    eq(text.split('\n').length, 3, 'a line for what is said and one for each process');
+  }
+
+  /* ---------- the lock on the demo folder ---------- */
+  if (has('statStart') && has('lockHolder')) {
+    eq(S.statStart('4242 (node) S 1 4242 4242 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 11 0 8295 1234 56 18446744073709551615'), '8295', 'the start of a process, field 22 of its stat');
+    eq(S.statStart('4242 (a) (b) c) S 1 4242 4242 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 11 0 8295 1234'), '8295', 'a program name with brackets and spaces in it');
+    eq(S.statStart(''), '', 'no stat: no start');
+    const alive = (pid, start) => pid === 7 && (!start || start === '100');
+    eq(S.lockHolder(JSON.stringify({ pid: 7, start: '100' }), alive), { pid: 7, start: '100' }, 'a run that is still going holds the lock');
+    eq(S.lockHolder(JSON.stringify({ pid: 7, start: '99' }), alive), null, 'not a process that took the pid of a run that ended');
+    eq(S.lockHolder(JSON.stringify({ pid: 8, start: '100' }), alive), null, 'not a run that ended');
+    eq(S.lockHolder('{"pid":', alive), null, 'nor a lock half written');
+    eq(S.lockHolder('', alive), null, 'nor an empty one');
   }
 };
