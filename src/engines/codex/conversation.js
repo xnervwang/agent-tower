@@ -1188,7 +1188,12 @@ function createConversation(opts) {
       const title = String(t.command || (known && known.title) || '');
       let pid = posMs(t.osPid) || (known ? known.pid : 0);
       if (!pid && typeof opts.commandProcesses === 'function') {
-        if (!procs) { try { procs = (await opts.commandProcesses()) || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); } }
+        if (!procs) {
+          try { procs = (await opts.commandProcesses()) || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); }
+          /* The processes are read in a child process (background.js commandProcessesAway): the conversation may have
+             closed meanwhile. */
+          if (disposed) return;
+        }
         pid = pidOfCommand(title, procs, taken);
       }
       if (pid) taken.add(pid);
