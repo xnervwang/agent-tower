@@ -198,9 +198,11 @@ function pinCut() {
   return { cut: cut.map((r) => r.what), down, up, room, near };
 }
 
-/* The chat page every agent's conversation shows, whose atBottom says how far from the end of its log the log may be
-   and still be at its end. */
-const PAGE_SCRIPT = path.join(REPO, 'chat', 'media', 'chat.js');
+/* The script of the chat page every agent's conversation shows, whose atBottom says how far from the end of its log the
+   log may be and still be at its end: chat.js and the files cut from it, in the order the page loads them
+   (chat/src/ui/page-files.js chatParts). */
+const pageScript = () => require(path.join(REPO, 'chat', 'src', 'ui', 'page-files.js')).chatParts('script')
+  .map((e) => fs.readFileSync(path.join(REPO, 'chat', 'media', e[1]), 'utf8')).join('');
 const AT_BOTTOM = /const atBottom = \(\) => log\.scrollHeight - log\.scrollTop - log\.clientHeight < (\d+);/;
 /* The page's end line, read from its script `source`: a log scrolled back from its end by that many px or more is one
    the user left, which the page marks with its Jump to bottom button and stops following the end of. */
@@ -530,7 +532,7 @@ async function main() {
   const unknown = opt.only.filter((w) => !shots.some((s) => wanted([w], s.name)));
   if (unknown.length) throw new Error(`no such shot: ${unknown.join(', ')} (--list names them)`);
   const todo = shots.filter((s) => wanted(opt.only, s.name));
-  const endAt = endLine(fs.readFileSync(PAGE_SCRIPT, 'utf8'));
+  const endAt = endLine(pageScript());
   const manifest = JSON.parse(fs.readFileSync(path.join(opt.pack, 'pack.json'), 'utf8'));
   const te = require('@vscode/test-electron');
   const playwright = require('playwright-core');

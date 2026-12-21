@@ -14,7 +14,6 @@
  *   - the stand-in's models (chat/helper/stand-in-profiles/readme-shots.js) run auto mode, so that the mode menu of
  *     Claude Code's page lists Auto.
  */
-const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, ok, bad, root }) => {
@@ -25,7 +24,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
   /* ---------- endLine(): the page's own line for being at the end of its log ---------- */
   let line = 0;
   if (has('endLine')) {
-    const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+    const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
     line = S.endLine(page);
     is(Number.isInteger(line) && line > 0, 'the end line is read from the chat page\'s atBottom', line);
     eq(S.endLine('const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 55;'), 55, 'whatever number the page has there');
