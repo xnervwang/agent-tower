@@ -35,7 +35,7 @@ test('a Codex tab has /settings and /mcp, the extension registers the commands, 
     '/settings opens the tab for this conversation, at Plugins for a plugin a message names');
   assert.match(INDEX, /if \(name === 'mcp'\) return showMcp\(entry\.id\);/);
   assert.match(INDEX, /subs\.push\(\.\.\.codexCommands\.register\(\)\);/);
-  assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'codex'\) \{\n\s*const listed = await codexCommands\.mcpText\(of\);/);
+  assert.match(INDEX, /codexText: \(id\) => codexCommands\.mcpText\(id\),/, 'a Codex conversation gets its own list (src/host/mcp-servers.js picks it by the engine)');
   assert.match(SOURCE, /return agent\.engine === 'codex' \? require\('\.\/codex-commands'\)\.accountLinks\(r\) : r;/, 'Account & usage gets the links for Codex only');
 });
 

@@ -59,12 +59,14 @@ import plan_agent  # noqa: E402
 
 HOST = "antigravity"
 # The shared scripts' event for each of Antigravity's, and the seconds each script may take. Each event's sum stays
-# within its handler's timeout in hooks.json, less MARGIN.
+# within its handler's timeout in hooks.json, less MARGIN. tell-skill-search.py is not among them: agy loads skills by
+# their descriptions itself, and the extension writes no skill list for an Antigravity conversation, so a search the
+# note offered could find nothing.
 EVENTS = {"SessionStart": "SessionStart", "PreInvocation": "UserPromptSubmit", "PostToolUse": "PostToolUse", "Stop": "Stop"}
 TABLE = {
-    "SessionStart": [("tell-time-zone.py", 5), ("tell-reply-images.py", 5), ("tell-skill-search.py", 5)],
+    "SessionStart": [("tell-time-zone.py", 5), ("tell-reply-images.py", 5)],
     "UserPromptSubmit": [("inject-work-plan.py", 10), ("tell-supervisor.py", 10), ("tell-time-zone.py", 5), ("tell-reply-images.py", 5),
-                         ("tell-skill-search.py", 5), ("tell-message-from.py", 5)],
+                         ("tell-message-from.py", 5)],
     "PostToolUse": [("remind-work-plan.py", 15)],
     "Stop": [("nudge-work-plan.py", 30)],
 }

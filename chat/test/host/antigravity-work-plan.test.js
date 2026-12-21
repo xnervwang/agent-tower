@@ -8,7 +8,8 @@
  * trusted workspace, the plugin is installed into ~/.gemini/config/plugins and its hooks' config.json and the reader's
  * time zone are written; the token mode's Interface features turns the plugin off in its own plugin.json, and the next
  * mode turns it on again; a plugin the user turned off in Antigravity's config.json stays off. Another plugin's folder
- * of the same name is left alone. In Custom, agentTower.chat.tellAntigravityYourTimeZone decides the time-zone note,
+ * of the same name is left alone. Skill search is off in the plugin's settings whatever agentTower.skillSearch says.
+ * In Custom, agentTower.chat.tellAntigravityYourTimeZone decides the time-zone note,
  * and a change of it in another mode says once that it has no effect there. A copy a newer build of Agent Tower put in
  * place is left there by this window's passes, and the log says so once.
  */
@@ -44,6 +45,21 @@ test('at activation the plugin is installed and its settings and the reader\'s z
       fs.readdirSync(plugin.planDir(home)).some((n) => /time-zone/.test(n)), plan.planOn(true)],
     [true, true, true, false, true, true]);
     assert.equal(fs.existsSync(plugin.configFile(home)), false, 'Antigravity\'s own config.json is not written');
+  } finally { plan.dispose(); }
+});
+
+test('skill search stays off in its settings, whatever agentTower.skillSearch says: agy loads its skills itself', async () => {
+  const { control, home, plan } = setUp();
+  try {
+    const read = () => json(path.join(plugin.planDir(home), 'config.json')).skillSearch;
+    await plan.start();
+    const at = [read()];
+    for (const value of ['on', 'auto']) {
+      control.setConfig('agentTower.skillSearch', value);
+      await plan.sync();
+      at.push(read());
+    }
+    assert.deepEqual(at, ['off', 'off', 'off']);
   } finally { plan.dispose(); }
 });
 

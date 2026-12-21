@@ -520,8 +520,9 @@ test('the window\'s conversation, behind the model choice, has the settings dial
 });
 
 test('Show MCP Servers lists a Claude Code conversation\'s own servers, worded as its Status dialog words them', async () => {
-  assert.match(INDEX, /if \(of && backend\.engineOf\(of\) === 'claude'\) \{\n\s*const e = manager\.get\(of\);\n\s*const listed = await require\('\.\/src\/host\/claude-extras'\)\.mcpText\(e && e\.conversation,/,
-    'a Claude Code conversation in front, or the one named, gets its own list, not OpenCode\'s');
+  assert.match(INDEX, /claudeText: \(id\) => \{\n\s*const e = manager\.get\(id\);\n\s*return require\('\.\/src\/host\/claude-extras'\)\.mcpText\(e && e\.conversation,/,
+    'a Claude Code conversation in front, or the one named, gets its own list, not OpenCode\'s (src/host/mcp-servers.js picks it by the engine)');
+  assert.match(INDEX, /const \{ lines, value \} = await mcpServers\.shown\(of\);/);
   const calls = [];
   const running = {
     mcpStatus: async () => { calls.push('mcpStatus'); return { mcpServers: [{ name: 'github', status: 'connected', scope: 'user', tools: 3 }, { name: 'db', status: 'failed', error: 'spawn ENOENT' }] }; },

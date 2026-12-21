@@ -6,6 +6,8 @@ With skill search, the model can look up your skills by keyword and load one tha
 
 In Claude Code and Codex, the work plan plugin that Agent Tower sets up for you always includes the `skill-search` skill. In OpenCode, Agent Tower adds `skill-search` to OpenCode's skills only while `agentTower.skillSearch` is `on`. The skill tells the model when to search, how to choose keywords, and how to read the results.
 
+Antigravity conversations don't use skill search. Agent Tower keeps no skill list for them, so the Antigravity plugin has no `skill-search` skill and the model never gets the search note; `agy` lists its skills for the model and loads them itself.
+
 While search is on, the model gets a note with the full search command. The command names the Python executable that runs the work plan plugin, the plugin's search script, and your conversation's session ID. The note asks the model to run the command for a new task or before a procedure it doesn't know well, then load the skill that fits.
 
 ### Which skills it searches
@@ -77,7 +79,7 @@ Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns ski
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` gives the model the search command in every conversation; it finds skills where Agent Tower keeps a skill list for the conversation, which in Claude Code and Codex needs the work plan on. `off` disables it in every conversation. |
+| `agentTower.skillSearch` | `auto` | `auto` turns search on when the agent's list omits skills or cuts descriptions short. `on` gives the model the search command in every conversation; it finds skills where Agent Tower keeps a skill list for the conversation, which in Claude Code and Codex needs the work plan on. `off` disables it in every conversation. Antigravity conversations never get the search command, whatever the value. |
 
 ## Limits
 
