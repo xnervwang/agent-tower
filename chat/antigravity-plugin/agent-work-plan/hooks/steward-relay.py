@@ -90,7 +90,9 @@ closed only with --confirmed. --open starts a new conversation in the VS Code wi
 sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
 conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
 closed Agent Tower deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
-made temporary from here.
+made temporary from here. The new conversation is one of this steward's own agent, so when that agent's conversations
+cannot be temporary (plan_agent.TEMPORARY false, as for Antigravity, whose agy cannot delete one), the script refuses
+--temp before it writes a request, and nothing is opened.
 --windows prints the open windows and their folders.
 
 --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
@@ -268,6 +270,9 @@ BARE_HINT = (" %s was read as a Claude Code session id; name a Codex conversatio
              "antigravity:<session id> and an OpenCode one opencode:<session id>.")
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
+# For --open --temp from a steward whose agent's conversations cannot be temporary (plan_agent.TEMPORARY).
+NO_TEMPORARY = ("Not done: %s conversations cannot be temporary, and the conversation you open would be one, so nothing "
+                "was opened. Tell the user, and open it without --temp only if they want an ordinary conversation.")
 # How the tab of a conversation --open or --resume opened came up (the answer's "shown").
 SHOWN = {
     "none": " No tab was opened for it: it runs in the background, and the user sees it when they open it.",
@@ -855,6 +860,9 @@ def main(argv):
             or len(rest) > 2 or (switching and valued.get(action) not in ("on", "off")) or (drafting and not ROW.match(row)):
         print(USAGE)
         return 2
+    if temporary and not getattr(A, "TEMPORARY", True):
+        print(NO_TEMPORARY % A.AGENT)
+        return 1
     other = not opening and not handing and not switching and not naming and steward_table.is_other(steward_table.managed_id(target))
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))

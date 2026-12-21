@@ -79,6 +79,9 @@ SELF_ENV = "ANTIGRAVITY_CONVERSATION_ID"
 # (shared/copies.json), and the injection does not remind the conversation of its title (inject-work-plan.py
 # title_due). The other agents' plan_agent.py do not set it.
 RENAMES = False
+# agy cannot delete a conversation (src/engines/registry.js deletes), so none can be temporary: steward-relay.py refuses
+# --open --temp, since a supervisor opens a conversation of its own agent. The other agents' plan_agent.py do not set it.
+TEMPORARY = False
 NO_GROUPING = "its conversations are kept by id, not by project"
 
 # The MCP server in the plugin's mcp_config.json, and its name to the model: Antigravity puts the plugin's name in
