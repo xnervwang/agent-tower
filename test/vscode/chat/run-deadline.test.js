@@ -127,3 +127,81 @@ deadline.exitWithin({ ms: 800, stop: () => deadline.stopRun({ root: ${JSON.strin
     assert.ok(done.ms < 10000, `a process with nothing left is not held for the limit: ${done.ms} ms`);
   } finally { cleanUp(s); }
 });
+
+/* A process of a run as the run's VS Code windows give it on each system, by what its command line names. */
+test('a process of the run is found by the run\'s temporary folder in its command line, on Windows in either case and with either slash', () => {
+  const root = 'C:\\a\\_temp\\agent-tower-chat-ui-FULo4q';
+  const list = () => [
+    { pid: 4588, ppid: 9072, command: 'c:\\runner\\vscode\\Code.exe --user-data-dir c:\\a\\_temp\\agent-tower-chat-ui-FULo4q\\user c:\\a\\_temp\\agent-tower-chat-ui-FULo4q\\route-b-JGHVHC' },
+    { pid: 3148, ppid: 4588, command: '"c:\\runner\\vscode\\Code.exe" --type=utility --user-data-dir="c:\\a\\_temp\\agent-tower-chat-ui-FULo4q\\user" --lang=en-US' },
+    { pid: 77, ppid: 1, command: 'node C:/a/_temp/agent-tower-chat-ui-FULo4q/home/.agent-tower/runner.js' },
+    { pid: 12, ppid: 1, command: 'C:\\a\\_temp\\agent-tower-chat-ui-FULo4qX\\user' },
+    { pid: 13, ppid: 1, command: 'node test/vscode/chat/run.js --out C:\\runner\\j\\abc\\out' },
+    { pid: process.pid, ppid: 1, command: `node ${root}\\self.js` },
+  ];
+  assert.deepStrictEqual(deadline.runProcesses(root, { platform: 'win32', list }).sort((a, b) => a - b), [77, 3148, 4588],
+    'by its root, not another root that starts the same way, nor the run itself');
+  const got = deadline.runProcessList(root, { platform: 'win32', list });
+  assert.strictEqual(got.find((p) => p.pid === 4588).ppid, 9072);
+  assert.strictEqual(deadline.namesRoot('--user-data-dir=/tmp/agent-tower-chat-ui-ab12CD/user', '/tmp/agent-tower-chat-ui-ab12CD', 'darwin'), true);
+  assert.strictEqual(deadline.namesRoot('/tmp/agent-tower-chat-ui-AB12cd/user', '/tmp/agent-tower-chat-ui-ab12CD', 'linux'), false, 'case counts outside Windows');
+  assert.strictEqual(deadline.namesRoot('/tmp/agent-tower-chat-ui-ab12CD', '/tmp/agent-tower-chat-ui-ab12CD/', 'linux'), true, 'the folder itself, given with a slash at its end');
+  assert.deepStrictEqual(deadline.runProcesses('', { platform: 'win32', list }), []);
+});
+
+/* `p` with its drive letter in the other case (c: for C:), as VS Code gives the path to an extension; other paths as
+   they are. */
+const otherCase = (p) => p.replace(/^([A-Za-z]):/, (m, d) => `${d === d.toUpperCase() ? d.toLowerCase() : d.toUpperCase()}:`);
+/* A process outside this one's process tree whose command line names `named`, as a VS Code that a step's command line
+   started through VS Code's own command line, which ends once it has started it. Resolves to its pid. */
+function outsider(named, dir) {
+  const pidFile = path.join(dir, `outsider-${Date.now()}-${Math.random().toString(36).slice(2)}.pid`);
+  const launch = `const s = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', ${JSON.stringify(named)}],
+  { detached: true, stdio: 'ignore', windowsHide: true });
+require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(s.pid)); s.unref();`;
+  cp.spawnSync(process.execPath, ['-e', launch], { stdio: 'ignore', windowsHide: true, timeout: 30000 });
+  return Number(fs.readFileSync(pidFile, 'utf8'));
+}
+const end = (pid) => { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } };
+
+test('once the window has closed, a process the run started outside the window\'s processes is ended, and the run is told what it ran; another run\'s is left alone', async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'at-run-left-')));
+  const other = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'at-run-left-')));
+  const pids = [];
+  try {
+    const user = otherCase(path.join(root, 'user'));
+    pids.push(outsider(user, root), outsider(path.join(other, 'user'), other));
+    const [mine, theirs] = pids;
+    assert.ok(alive(mine) && alive(theirs), 'both started');
+    assert.deepStrictEqual(deadline.runProcesses(root), [mine], 'the run\'s, found by its folder in the command line');
+    const said = [];
+    const r = await deadline.stopLeft({ root, wait: 500, say: (l) => said.push(l) });
+    assert.deepStrictEqual(r.asked, [mine]);
+    assert.ok(await until(() => !alive(mine), 5000), 'it is gone');
+    assert.ok(alive(theirs), 'the other run\'s goes on');
+    assert.strictEqual(said.length, 1);
+    assert.match(said[0], /^ {2}note {2}1 process this run started was still running after its window closed, outside the window's own processes; it is ended: /);
+    assert.ok(said[0].includes(`${mine} `) && said[0].includes(user), said[0]);
+    const quiet = [];
+    assert.deepStrictEqual((await deadline.stopLeft({ root, wait: 500, say: (l) => quiet.push(l) })).asked, []);
+    assert.deepStrictEqual(quiet, [], 'nothing said when nothing is left');
+  } finally {
+    for (const pid of pids) end(pid);
+    for (const d of [root, other]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('a run past its time limit also ends a process it started outside the window\'s processes, on every system', async () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'at-run-left-')));
+  let pid = 0;
+  try {
+    pid = outsider(otherCase(path.join(root, 'user', 'route-b')), root);
+    assert.ok(alive(pid));
+    const r = await deadline.stopRun({ root, wait: 500 });
+    assert.ok(r.asked.includes(pid), JSON.stringify(r));
+    assert.ok(await until(() => !alive(pid), 5000), 'it is gone');
+  } finally {
+    end(pid);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

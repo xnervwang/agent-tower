@@ -169,7 +169,10 @@
  * saying so; a run that has not finished its steps within --time-limit minutes (or AGENT_TOWER_CHAT_UI_TIME_LIMIT; by
  * default 90 and 5 for each step it takes; off for none) says which step was under way, ends its window and those
  * processes, and exits with 1; and a process still kept alive CLOSE_MS after the run ended stops what it started and
- * exits with the status the run gave. Needs playwright-core
+ * exits with the status the run gave. Once the window has closed, what the run started and is still running, found by
+ * the temporary root in its command line or its environment, is ended with a line saying so: a VS Code that a step's
+ * command line started outside the window's processes holds files in that root, which could not be removed while it
+ * ran, and would outlive the run. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
  * VSCODE_VERSION is downloaded with @vscode/test-electron (found the same way) into --cache, by default a folder under
@@ -914,6 +917,11 @@ async function main() {
     await deadline.closeOrStop({ closing, window: w, root, say: (line) => console.log(line) });
     try { fs.cpSync(path.join(p.user, 'logs'), path.join(OUT, 'vscode-logs'), { recursive: true }); } catch (e) { console.log(`  note  VS Code's logs were not copied: ${e.message}`); }
   };
+  /* Once the window has closed and the run's own helpers are stopped: ends what the run started that still runs, such as
+     a second VS Code that a step's command line started on the run's profile outside the window's processes
+     (lib/run-deadline.js stopLeft). */
+  const stopLeft = () => deadline.stopLeft({ root, say: (line) => console.log(line) })
+    .catch((e) => console.log(`  note  the processes left by this run were not looked for: ${(e && e.message) || e}`));
   const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
     .catch(() => ({ size: 'of unknown size' }));
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
@@ -1163,6 +1171,7 @@ async function main() {
       await closeWindow();
       finishNetGuard();
       if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -1180,6 +1189,7 @@ async function main() {
     } finally {
       await closeWindow();
       finishNetGuard();
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -1198,6 +1208,7 @@ async function main() {
       await closeWindow();
       finishNetGuard();
       console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+      await stopLeft();
     }
     console.log(`\nVS Code window: ${passed} passed, ${failed} failed, ${skipped} skipped; screenshots in ${shots}`);
     process.exitCode = failed ? 1 : 0;
@@ -4879,6 +4890,7 @@ async function main() {
     finishNetGuard();
     if (compared) compared.stop();
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
+    await stopLeft();
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);
     else { try { fs.rmSync(root, { recursive: true, force: true }); } catch (e) { console.log(`  note  the temporary root was not removed: ${e.message}`); } }
