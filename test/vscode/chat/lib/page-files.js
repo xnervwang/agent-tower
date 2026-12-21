@@ -76,7 +76,7 @@ async function steps(t) {
         const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
         if (await until(async () => ((await trustBox.count()) > 0) || null, 10000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});
         await shot('pf1-claude-page', { features: ['page files'], part: '#workbench\\.parts\\.editor',
-          expect: 'A new Claude Code conversation\'s tab with its page drawn and styled from the package\'s one style sheet: with no Claude Code account in this run, the sign-in page, "Claude Code" and "How do you want to sign in?" over three choices, the first, Claude.ai subscription, filled in the accent colour, and a Cancel button under them.' });
+          expect: 'A new Claude Code conversation\'s tab with its page drawn and styled from the package\'s one style sheet: the empty page of a new conversation, Claude Code\'s wordmark (an orange starburst and "Claude Code") in its middle and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No sign-in page covers it: Claude Code\'s channel is the stand-in program, which decides the sign-in itself. On top of the message box, joined to it, an amber line may say the folder is not trusted, with a Review trust button and a close button: the step answered Cancel to Claude Code\'s question about the folder, or an earlier step did.' });
       }
     }
   } finally {
