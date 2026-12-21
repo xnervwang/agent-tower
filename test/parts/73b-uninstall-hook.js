@@ -203,6 +203,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'a removal that throws is logged as failed, not thrown');
     }
 
+    /* This copy in an extensions folder of its own outside the home folder, as VS Code started with --extensions-dir or
+       a portable VS Code keeps it, marked for deletion, with no agent's extension anywhere yet. */
+    const ownFolder = (name) => {
+      const base = tmp(name);
+      const home = path.join(base, 'home');
+      const exts = path.join(base, 'portable', 'data', 'extensions');
+      const ext = path.join(exts, `${ID}-1.27.0`);
+      fs.mkdirSync(ext, { recursive: true });
+      fs.mkdirSync(home, { recursive: true });
+      fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ publisher: 'xnervwang', name: 'agent-tower', version: '1.27.0' }));
+      fs.writeFileSync(path.join(exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true }));
+      return { base, home, exts, ext, agentTowerHome: path.join(home, '.agent-tower'), env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
+    };
+
     /* The claude program the hook finds by itself (no findClaude given), seen by a stand-in removal: the one in Claude
        Code's extension beside this copy, in the editor's own extensions folder, which VS Code started with
        --extensions-dir or a portable VS Code keeps outside the home folder's; else, as before, the newest under the home
@@ -214,19 +228,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
         fs.mkdirSync(bin, { recursive: true });
         fs.writeFileSync(path.join(bin, exe), '');
         return path.join(bin, exe);
-      };
-      /* This copy in an extensions folder of its own outside the home folder, marked for deletion, with no Claude Code
-         extension anywhere yet. */
-      const ownFolder = (name) => {
-        const base = tmp(name);
-        const home = path.join(base, 'home');
-        const exts = path.join(base, 'portable', 'data', 'extensions');
-        const ext = path.join(exts, `${ID}-1.27.0`);
-        fs.mkdirSync(ext, { recursive: true });
-        fs.mkdirSync(home, { recursive: true });
-        fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ publisher: 'xnervwang', name: 'agent-tower', version: '1.27.0' }));
-        fs.writeFileSync(path.join(exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true }));
-        return { base, home, exts, ext, agentTowerHome: path.join(home, '.agent-tower'), env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
       };
       const found = async (u) => {
         let got = null;
@@ -254,6 +255,59 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const none = ownFolder('uninstall-claude-none-beside');
       const home = claudeCode(path.join(none.home, '.vscode', 'extensions'), '2.1.300');
       eq(await found(none), ['not installed', home], 'with none beside it, the newest under the home folder\'s extension folders, as before');
+    }
+
+    /* The codex program the hook starts by itself (the window's own opener, no opener given), seen by a stand-in for
+       starting it: the one in Codex's extension beside this copy, for the same reason; else, as before, the one in the
+       newest Codex extension under the home folder's extension folders. That search reads the home folder of this
+       process, so the check's own home stands in for it during the call. */
+    {
+      const { localOpener } = require(path.join(root, 'chat', 'src', 'host', 'codex-work-plan.js'));
+      const plat = { linux: 'linux', darwin: 'macos', win32: 'windows' }[process.platform] || process.platform;
+      const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch] || process.arch;
+      const exe = process.platform === 'win32' ? 'codex.exe' : 'codex';
+      const codexExt = (dir, version) => {
+        const bin = path.join(dir, `openai.chatgpt-${version}-linux-x64`, 'bin', `${plat}-${arch}`);
+        fs.mkdirSync(bin, { recursive: true });
+        fs.writeFileSync(path.join(bin, exe), '');
+        return path.join(bin, exe);
+      };
+      const set = (k, v) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+      const started = async (u) => {
+        let got = null;
+        const was = [process.env.HOME, process.env.USERPROFILE];
+        set('HOME', u.home);
+        set('USERPROFILE', u.home);
+        try {
+          const r = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, autostart: noEntry, log: () => {}, stamp: STAMP,
+            plugin: { installedVersions: () => ['1.0.0'] }, findClaude: () => '', claudePlan: { removeSync: () => ({ outcome: 'not registered', said: '' }) },
+            opener: (o) => localOpener({ ...o, start: async (spec) => { got = spec.program; throw new Error('not started'); } }) });
+          return [r.codex, got];
+        } finally {
+          set('HOME', was[0]);
+          set('USERPROFILE', was[1]);
+        }
+      };
+
+      const beside = ownFolder('uninstall-codex-beside');
+      const program = codexExt(beside.exts, '26.1215.41732');
+      eq(await started(beside), ['failed', program],
+        "Codex's extension beside this copy, in an extensions folder outside the home folder's, gives the codex program the hook starts to take the plugin out");
+
+      const two = ownFolder('uninstall-codex-beside-two');
+      codexExt(two.exts, '26.1209.30000');
+      const newer = codexExt(two.exts, '26.1215.41732');
+      eq(await started(two), ['failed', newer], 'of two versions of Codex\'s extension beside it, the newer one');
+
+      const marked = ownFolder('uninstall-codex-beside-marked');
+      codexExt(marked.exts, '26.1215.41732');
+      fs.writeFileSync(path.join(marked.exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true, 'openai.chatgpt-26.1215.41732-linux-x64': true }));
+      const atHome = codexExt(path.join(marked.home, '.vscode', 'extensions'), '26.1209.30000');
+      eq(await started(marked), ['failed', atHome], 'a Codex extension beside it that the editor marked for deletion is passed over, for the one under the home folder');
+
+      const none = ownFolder('uninstall-codex-none-beside');
+      const home = codexExt(path.join(none.home, '.vscode', 'extensions'), '26.1209.30000');
+      eq(await started(none), ['failed', home], 'with no Codex extension beside it, the one under the home folder\'s extension folders, as before');
     }
 
     /* Through the window's own opener, with the codex on PATH a stand-in app-server: the plugin installed as the
