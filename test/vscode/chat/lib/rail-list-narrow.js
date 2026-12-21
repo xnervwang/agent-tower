@@ -31,6 +31,9 @@
  *   RN6 the row being read (the first row that reaches below the log's top) keeps its distance from the top, within
  *       a pixel. The step also notes how far the first line of your message and of the block of code moved.
  *
+ * In a window zoomed out (lib/screen-px.js), as a macOS runner's is, a page's width is a whole number of screen
+ * pixels, so the side bar is dragged until the page is the widest it can be at each of the WIDTHS or under (fits()).
+ *
  * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
  * conversations, the stand-in claude program's channel and the rail's setting.
  */
@@ -40,12 +43,23 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const { sideLeftAsFound } = require('./editor-room');
+const SP = require('./screen-px');
 
 const STAND_IN = path.join(ROOT, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 /* The pages' widths: the side bar's usual width and narrower, and the widest a page can be and keep no room for the
    rail (rail-peek.js RAIL_NARROW) and a pixel short of it. */
 const WIDTHS = [300, 360, 399, 400];
+
+/* Whether a page `width` pixels wide, its width unrounded as its media queries read it, is the widest it can be at
+   `want` pixels or under, where a screen pixel is `px` of its pixels (lib/screen-px.js screenPx): no wider than `want`
+   and less than a screen pixel narrower. Where a screen pixel is a page pixel that is `want` itself. In a window zoomed
+   out to level -2 a page is a whole number of 1.44px wide: 299.52 for 300, and 398.88 for both 399 and 400, where
+   400.32 is wider than RAIL_NARROW. */
+function fits(width, want, px = 1) {
+  return typeof width === 'number' && width <= want + 0.01 && want - width < px - 0.01;
+}
+
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
 const MINE = 'Check these rows one by one:';
 const REPLY = 'Each row holds one letter:';
@@ -259,8 +273,9 @@ async function run(t) {
   const claudeWas = await was('agentTower.chat.claude.channels');
   const navWas = await was('agentTower.chat.conversationNavigation');
   const bar = PART.includes('auxiliarybar') ? 'auxiliarybar' : 'sidebar';
-  const barWidth = () => page.evaluate((id) => { const e = document.getElementById(`workbench.parts.${id}`); return e ? Math.round(e.getBoundingClientRect().width) : 0; }, bar);
-  /* Drags the side bar by its inner edge until it is `want` pixels wide, and resolves to its width. */
+  const barWidth = () => page.evaluate((id) => { const e = document.getElementById(`workbench.parts.${id}`); return e ? Math.round(e.getBoundingClientRect().width * 100) / 100 : 0; }, bar);
+  /* Drags the side bar by its inner edge until it is within half a pixel of `want` pixels wide, and resolves to its
+     width. */
   const barTo = async (want) => {
     for (let i = 0; i < 4; i++) {
       const edge = await page.evaluate((id) => {
@@ -273,7 +288,7 @@ async function run(t) {
         return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width, sign: id === 'auxiliarybar' ? -1 : 1 };
       }, bar);
       if (!edge) return 0;
-      if (Math.abs(edge.width - want) < 1) break;
+      if (Math.abs(edge.width - want) < 0.5) break;
       await page.mouse.move(edge.x, edge.y);
       await page.mouse.down();
       await page.mouse.move(edge.x + edge.sign * (want - edge.width), edge.y, { steps: 10 });
@@ -298,10 +313,11 @@ async function run(t) {
     }
     return null;
   }, ms);
-  /* The page's width once two reads 300 ms apart agree. */
+  /* The page's width once two reads 300 ms apart agree: its root's box, which keeps the part of a pixel that its
+     clientWidth drops. */
   const pageWidth = async (fr) => {
     let last = 0;
-    return await until(async () => { const v = await fr.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 10000, 300) || last;
+    return await until(async () => { const v = await fr.evaluate(() => Math.round(document.documentElement.getBoundingClientRect().width * 100) / 100).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 10000, 300) || last;
   };
   const closeSide = () => call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => false);
   const picture = (key, opts) => {
@@ -346,16 +362,18 @@ async function run(t) {
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         let posted = false;
         for (const want of WIDTHS) {
-          /* The frame is narrower than the side bar by the same amount at every width. */
+          /* The frame is narrower than the side bar by the same amount at every width. Where a screen pixel is more
+             than a page pixel the drag aims half of one under `want`, the middle of the widths fits() takes. */
+          const px = await SP.screenPx(chat);
           let got = await pageWidth(chat);
-          for (let i = 0; i < 4 && got !== want; i++) {
+          for (let i = 0; i < 4 && !fits(got, want, px); i++) {
             const b = await barWidth();
-            await barTo(b + want - got);
+            await barTo(b + want - (px > 1 ? px / 2 : 0) - got);
             chat = (await inSide(p.agent, 10000)) || chat;
             got = await pageWidth(chat);
           }
           const at = `rail list narrow, ${p.name} page ${want}px wide`;
-          if (!check(got === want, `${at}: the side bar is dragged until the page is ${want} pixels wide`, { got, bar: await barWidth() })) continue;
+          if (!check(fits(got, want, px), `${at}: the side bar is dragged until the page is ${want} pixels wide`, { got, bar: await barWidth(), px: Math.round(px * 1000) / 1000 })) continue;
           if (!posted) {
             await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
             posted = true;
@@ -448,4 +466,4 @@ async function run(t) {
   })(t);
 }
 
-module.exports = { run, readRail, alignPart, topOf, readingNow, viewFor, WIDTHS };
+module.exports = { run, readRail, alignPart, topOf, readingNow, viewFor, fits, WIDTHS };
