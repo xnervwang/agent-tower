@@ -27,6 +27,9 @@ module.exports = async ({ eq, root }) => {
     const VIEWS = fs.readFileSync(path.join(root, 'src', 'views.js'), 'utf8');
     eq(/const own = c\.steward \|\| several \? rowIcon\(sources\.rowIconsOf\(source\), c, iconUri\) : undefined;\n\s*if \(own\) c\.icon = own;\n\s*else if \(several\)/.test(VIEWS), true,
       "the window gives every row its source's icon of its state, a supervisor's whether or not other sources are registered, and the logo only to a row of a source with none");
+    eq((VIEWS.match(/\b(?:const|let|var|function)\s+rowIcon\b|\browIcon\s*=(?!=)/g) || []).length, 0,
+      "no name in the window shadows the view's rowIcon, which it takes from src/conversations-view.js");
+    eq(/const \{[^}]*\browIcon\b[^}]*\} = require\('\.\/conversations-view'\);/.test(VIEWS), true, 'the window takes rowIcon from the view');
     eq(/\bstewardIcon\b/.test(VIEWS + fs.readFileSync(path.join(root, 'src', 'conversations-view.js'), 'utf8')), false, 'no supervisor-only picker is left');
 
     const PAGE = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');

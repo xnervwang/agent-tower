@@ -1095,7 +1095,8 @@ function create(host, opts = {}) {
   const rowIcons = new Map(), rowIconUris = new Map();
   const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
-  const rowIcon = (source, activity) => {
+  /* A row's logo with the dot of its activity, drawn into a file of its own (src/sourceicons.js). */
+  const logoIcon = (source, activity) => {
     if (!trusted()) return undefined;
     const logo = sources.logoOf(source);
     if (!logo) return undefined;
@@ -1149,7 +1150,7 @@ function create(host, opts = {}) {
            logo with its dot. */
         const own = c.steward || several ? rowIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
         if (own) c.icon = own;
-        else if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        else if (several) { try { const icon = logoIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());
