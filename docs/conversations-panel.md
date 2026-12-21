@@ -164,7 +164,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
-A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code or Antigravity supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 
