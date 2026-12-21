@@ -24,7 +24,12 @@
  *   BS5 with the log at its end, a call's row and one more queued message come in: the request stays where it stood,
  *       and the new row and the queued messages end over it, the last of them whole;
  *   BS6 two commands' approvals waiting at once, one message queued: at the log's end the two requests stand one over
- *       the other, neither over the other's part, the queued message over both.
+ *       the other, neither over the other's part, the queued message over both. A page that shows one request at a
+ *       time, as the Codex page holds the next one back (media/codex-timeline.js holdAsk), shows one, the message over
+ *       it.
+ * The agent behind the page can send it a view of its own while a step's view is up (the Codex page's stand-in
+ * app-server, which then has no queue): a view that is not drawn within its time is sent again, at most UPDATES times,
+ * and how many times it took is noted.
  * Where each part stood is noted with the numbers it was read at. Pictures: the Claude Code page with its approval and
  * three messages queued, 200px short of the log's end, at each width. The layout is put back as it was.
  */
@@ -45,6 +50,8 @@ const STILL = 1;
 const NEAR = 0.5;
 /* Where the log is read: its end, short of it by these many pixels, and its middle. */
 const PLACES = ['end', 40, 200, 'middle'];
+/* How many times the view of BS5 is sent before the step gives up on its being drawn. */
+const UPDATES = 3;
 const PLAN = '## Plan\n\n1. Split the parser into a reader and a checker.\n2. Stream files over 5 MB.\n3. Update the docs.';
 const PLAN_BAR = Object.freeze({
   total: 3, done: 1, questions: 0, counts: { doing: 1, todo: 1, done: 1 }, current: { number: '2', title: 'Split the parser' },
@@ -271,9 +278,15 @@ async function run(t) {
                 const v = viewOf(p.engine, ask, queued + 1, Date.now(), 1);
                 const added = v.items.find((it) => it && it.kind === 'tool' && /bs-more-0/.test(JSON.stringify(it)));
                 const ids = added ? [added.id] : [];
-                await again();
-                await f.evaluate((x) => window.postMessage({ type: 'update', items: x.items, head: x.head }, '*'), v);
-                const came = await drawn(queued + 1, ids);
+                let came = null;
+                let sent = 0;
+                while (!came && sent < UPDATES) {
+                  sent++;
+                  await again();
+                  await f.evaluate((x) => window.postMessage({ type: 'update', items: x.items, head: x.head }, '*'), v);
+                  came = await drawn(queued + 1, ids);
+                }
+                if (sent > 1) console.log(`  note  bottom stack, ${at}: the update was drawn after being sent ${sent} times`);
                 const r = await read(null, ids);
                 if (check(!!came && !!r && !!r.card && r.rows.every(Boolean), `${at}, BS5: a call's row and a fourth queued message come in with the log at its end`, r && { rows: r.rows, queued: r.queued.length, ids })) {
                   console.log(`  note  bottom stack, ${at}, after a row and a message came in: request ${span(r.card)}, new row ${r.rows.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, away ${r.away}`);
@@ -288,10 +301,12 @@ async function run(t) {
           const at6 = `${p.agent}, ${vw}px wide, two approvals waiting, 1 queued`;
           if (await post('two', 1)) {
             const r = await read('end');
-            const two = r && r.cards.length >= 2 ? r.cards.slice(0, 2).sort((a, b) => a.t - b.t) : null;
-            if (r) console.log(`  note  bottom stack, ${at6}: requests ${(r.cards || []).map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
-            check(!!two && two[0].b <= two[1].t + NEAR && !meets(two[0], two[1]) && r.queued.every((x) => x.b <= two[0].t + NEAR),
-              `${at6}, BS6: at the log's end the two requests stand one over the other, neither over the other's part, the queued message over both`,
+            const shown = r ? r.cards.slice().sort((a, b) => a.t - b.t) : [];
+            /* The Codex page shows one request at a time. */
+            const want = p.engine === 'codex' ? 1 : 2;
+            if (r) console.log(`  note  bottom stack, ${at6}: requests ${shown.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
+            check(shown.length === want && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1]))) && r.queued.every((x) => x.b <= shown[0].t + NEAR),
+              `${at6}, BS6: at the log's end ${want === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message over it'}`,
               r && { cards: r.cards, queued: r.queued, bar: r.bar.t, away: r.away });
           } else check(false, `${at6}, BS6: the page draws both requests`, await read(null));
         }
