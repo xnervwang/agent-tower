@@ -115,8 +115,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           [['claude-code', 'codex', 'opencode'], ['claude-code', 'opencode'], [], []],
           'the menus offer the agents that can start conversations, of those the model offers, in the model\'s order');
         const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
-        eq([/function openAgentMenu\(\) \{\s*const srcs = newAgentsOf\(model\);/.test(src), /const agentItems = \(\) => newAgentsOf\(model\)\.map\(/.test(src)], [true, true],
+        eq([/function openAgentMenu\((?:again = false)?\) \{\s*const srcs = newAgentsOf\(model\);/.test(src), /const agentItems = \(\) => newAgentsOf\(model\)\.map\(/.test(src)], [true, true],
           'the New bar\'s agent menu and the agent submenu of New Conversation in This Group both take their agents from it');
+        eq([/function openAgentMenu\(again = false\) \{[\s\S]*?\{ agents: \(\) => openAgentMenu\(true\) \}\);\s*[\s\S]*?if \(!again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /function openGroupMenu\(head, e, again = false\) \{[\s\S]*?const offers = items\.some\(\(it\) => it\.name === 'newInGroup'\);[\s\S]*?agents: offers \? \(\) => openGroupMenu\(head, e, true\) : null[\s\S]*?if \(offers && !again\) send\(\{ kind: 'agentsWanted' \}\);/.test(src),
+          /if \(pendingGroupRename\) startRenameGroup\(pendingGroupRename\);[\s\S]{0,200}?if \(cm && cm\.agents && cm\.agentsKey !== agentsKey\(\)\) cm\.agents\(\);\s*\}/.test(src)], [true, true, true],
+          'opening either menu has the window look for the agents\' programs again, and a menu of them that is open is drawn again once the agents it offers change');
       }
       {
         /* The row's drawings are the page's own: the same paths under the same names. */
@@ -258,6 +262,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'each message of the page goes to the list; keys must be strings, the hourglass is on only for on: true, and a click\'s number is passed only when it is an integer');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
+    {
+      /* A menu that offers the agents for a new conversation opening on the page: the list has the window look for their
+         programs again. */
+      asked.length = 0;
+      list.wantAgents = rec('wantAgents');
+      await say({ kind: 'agentsWanted' });
+      delete list.wantAgents;
+      eq(asked, [['wantAgents']], 'a menu of the agents opening on the page has the list look for their programs again');
+    }
     /* A create the page numbered is answered once it is done, failed too, so that the page's New bar starts others
        again (session-list-page.js startNew); not before. */
     {
@@ -364,6 +377,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],
       'with no closed conversation to reopen, Ctrl+Shift+T reopens the editor VS Code would have');
+    s.dispose();
+  }
+
+  /* ── The window's look for the agents' programs, which the list asks for as a menu of the agents opens ── */
+  {
+    const { vscode } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-agents-wanted')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-agents-wanted');
+    let looked = 0;
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere', lookForAgents: () => { looked++; return Promise.resolve(); } }, { tickMs: 3600e3 });
+    if (typeof s.list.wantAgents === 'function') await s.list.wantAgents();
+    eq(looked, 1, 'the window gives the list its look for the agents\' programs');
     s.dispose();
   }
 

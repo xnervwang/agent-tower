@@ -52,6 +52,9 @@ const HAD_KEY = 'agentTower.hadDependents';
 const TOLD_KEY = 'agentTower.toldAlone';
 /* How long after start the one-off notices wait, so they do not compete with the window opening. */
 const NOTICE_DELAY_MS = 4000;
+/* How long the session list and the scheduled tasks' form wait, at most, for the chat pages to look for the agents'
+   programs again (host.lookForAgents): a look reads a few paths and normally takes far less. */
+const LOOK_AGENTS_MS = 1500;
 /* Every command the manifest declares. They are registered at once, so none is ever missing, and handed to the views
    once those exist. */
 const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', 'showConversations', 'answerQuestion',
@@ -260,6 +263,17 @@ function start(context, log, opts = {}) {
   };
   const NO_SCHEDULES = () => ({ on: false, tasks: [], asks: [] });
   host.newDefault = () => newDefault;
+  /* The chat pages' looks for the agents' programs (newAgent.onDidWantAgents), which the session list and the scheduled
+     tasks' form ask for as a list of the agents for a new conversation opens: each is waited for, LOOK_AGENTS_MS at most,
+     and one that fails counts as done. */
+  const agentLooks = new Set();
+  host.lookForAgents = () => {
+    const looks = [...agentLooks].map((fn) => Promise.resolve().then(fn).catch((e) => { say(`new conversations' agents: looking for their programs: ${(e && e.message) || e}`); }));
+    if (!looks.length) return Promise.resolve();
+    let timer = null;
+    const late = new Promise((r) => { timer = setTimeout(r, LOOK_AGENTS_MS); });
+    return Promise.race([Promise.all(looks), late]).then(() => { clearTimeout(timer); });
+  };
   const newAgentNow = () => {
     try { return !closing && views && views.sessionList && typeof views.sessionList.newAgent === 'function' ? String(views.sessionList.newAgent() || '') : ''; } catch (_) { return ''; }
   };
@@ -744,7 +758,9 @@ function start(context, log, opts = {}) {
        chat pages' settings pick, which the list uses while no agent is picked in the bar; takeTemporary(sourceId), for
        a conversation the user starts from one of the chat pages' own New Conversation entries, says whether it is to be
        temporary: true while the bar's hourglass is on and that agent starts temporary conversations, which turns the
-       hourglass off. None throws. */
+       hourglass off; onDidWantAgents(fn) gives fn(), the pages' look for the agents' programs, which may return a
+       promise of when it is done, to call as a list of the agents for a new conversation opens (the New bar's menu, the
+       agent submenu of New Conversation in This Group, a scheduled task's form), and returns { dispose }. None throws. */
     newAgent: Object.freeze({
       now: newAgentNow,
       onDidChange: (fn) => {
@@ -768,6 +784,11 @@ function start(context, log, opts = {}) {
         const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
         if (!id || closing || !views || !views.sessionList || typeof views.sessionList.takeTemporaryNext !== 'function') return false;
         try { return views.sessionList.takeTemporaryNext(id) === true; } catch (e) { say(`new conversations' hourglass: ${(e && e.message) || e}`); return false; }
+      },
+      onDidWantAgents: (fn) => {
+        if (typeof fn !== 'function') return Object.freeze({ dispose() {} });
+        agentLooks.add(fn);
+        return disposable(() => { agentLooks.delete(fn); });
       },
     }),
     /* For Agent Tower's own chat pages: the scheduled tasks that send their prompt to a conversation, while

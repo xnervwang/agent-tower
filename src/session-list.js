@@ -1488,23 +1488,29 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at, agent: sourceId }))
       .then(() => { if (pickedHere === sourceId) pickedHere = null; schedule(0); }, () => schedule(0));
   }
-  /* Of `srcs` as the model lists them, those that can start conversations, and of them those whose agent
-     agentTower.sessions.newConversationAgents leaves on (`on`). */
+  /* Whether `x`, a source as the model lists it, says its agent's program is not installed here: it gives the grey icon
+     the New bar draws then (rowIcons `missing`, docs/protocol.md). */
+  const notInstalled = (x) => !!(x && x.rowIcons && x.rowIcons.missing);
+  /* Of `srcs` as the model lists them, those that can start conversations (`can`), of them those whose agent's program
+     is installed (`here`), and of those the ones agentTower.sessions.newConversationAgents leaves on (`on`). */
   function creatable(srcs) {
     const value = settings().newConversationAgents;
     const can = srcs.filter((x) => (x.create || []).length);
-    return { can, on: can.filter((x) => engineRegistry.listedForNew(value, engineRegistry.engineOfSource(x.id))) };
+    const here = can.filter((x) => !notInstalled(x));
+    return { can, here, on: here.filter((x) => engineRegistry.listedForNew(value, engineRegistry.engineOfSource(x.id))) };
   }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, of those that can start conversations and agentTower.sessions.newConversationAgents leaves on.
-     With none left on, the bar keeps the agent it showed last (newSeen), so that turning off the last agent does not
-     change it; failing that, the same order of those that can start conversations. */
+     first of NEW_ORDER, of those that can start conversations, are installed and agentTower.sessions.newConversationAgents
+     leaves on. With none of them, the bar keeps the agent it showed last (newSeen) while that one is installed, so that
+     turning off the last agent does not change it; else the same order of the agents installed; and with none
+     installed, it keeps the agent it showed last, whose New then says how to install it, failing that the same order of
+     those that can start conversations. */
   function newSourceOf(srcs) {
-    const { can, on } = creatable(srcs);
-    const kept = !on.length && newSeen ? can.find((x) => sourceIds.same(x.id, newSeen)) : null;
+    const { can, here, on } = creatable(srcs);
+    const kept = !on.length && newSeen ? (here.length ? here : can).find((x) => sourceIds.same(x.id, newSeen)) : null;
     if (kept) return kept.id;
-    const pool = on.length ? on : can;
+    const pool = on.length ? on : here.length ? here : can;
     for (const want of [pickedNew(), defaultNew()]) {
       const hit = want ? pool.find((x) => sourceIds.same(x.id, want)) : null;
       if (hit) return hit.id;
@@ -1513,13 +1519,22 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return first ? first.id : (srcs[0] || {}).id || '';
   }
   /* The ids of the agents the New bar's menu and New Conversation in This Group offer, of `srcs` as the model lists
-     them: those that can start conversations and agentTower.sessions.newConversationAgents leaves on; with none left on,
-     `shown`, the agent the bar shows. */
+     them: those that can start conversations, are installed and agentTower.sessions.newConversationAgents leaves on;
+     with none of them, `shown`, the agent the bar shows. */
   function newListOf(srcs, shown) {
     const { can, on } = creatable(srcs);
     return (on.length ? on : can.filter((x) => x.id === shown)).map((x) => x.id);
   }
-  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
+  const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create, rowIcons: sources.rowIconsOf(e.source) }))));
+  /* The engines (src/engines/registry.js) of the agents whose source says their program is not installed here. */
+  const missingAgents = () => (closed ? [] : entries().filter((e) => notInstalled({ rowIcons: sources.rowIconsOf(e.source) }))
+    .map((e) => engineRegistry.engineOfSource(e.id)).filter(Boolean));
+  /* A menu of the agents for a new conversation opens: the window looks for their programs again (host.lookForAgents),
+     and a source whose answer changes tells the list (onDidChangeRowIcons). Resolves once the look is done. */
+  const wantAgents = () => {
+    if (closed || typeof host.lookForAgents !== 'function') return Promise.resolve();
+    return Promise.resolve().then(() => host.lookForAgents()).then(() => undefined, (e) => { say(`session list: looking for the agents' programs: ${(e && e.message) || e}`); });
+  };
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
      bar, a refresh (run when a window comes to the front, picking up a choice made in another window), or a new
      default. */
@@ -2350,6 +2365,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
     /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
+    missingAgents,
+    wantAgents,
     /* fn(sourceId) once newAgent() has changed. */
     onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
     /* host.newDefault() may give another agent now: the bar is drawn again. */

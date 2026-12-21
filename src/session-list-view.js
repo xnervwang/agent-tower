@@ -163,6 +163,8 @@ class SessionListView {
         }
       }
       case 'newSource': return list.chooseNew(str(msg.sourceId), str(msg.where));
+      /* A menu of the agents for a new conversation opened on the page: their programs are looked for again. */
+      case 'agentsWanted': return typeof list.wantAgents === 'function' ? list.wantAgents() : undefined;
       /* The hourglass beside the New bar, turned on or off on the page; `seq` numbers the page's clicks. */
       case 'tempNext': return list.armTemp(msg.on === true, Number.isInteger(msg.seq) ? msg.seq : 0);
       case 'wantDetail': return list.wantDetail(keys);

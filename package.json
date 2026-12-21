@@ -1837,7 +1837,7 @@
             "antigravity": true,
             "opencode": true
           },
-          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. If you turn off the agent the **New** bar shows, the bar shows the next agent still on; with every agent off, it keeps its agent. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
+          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. If you turn off the agent the **New** bar shows, or it isn't installed, the bar shows the next agent still on and installed; with none left, it keeps its agent, unless that one isn't installed and another agent is. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
         },
         "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",

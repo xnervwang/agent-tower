@@ -30,9 +30,10 @@
  * conversation each time, which shows the fields of the new conversation in place of the conversation's: the folder
  * it works in (this window's folders first, then the folders this machine's windows recorded as trusted, deps.folders()),
  * the agent (one the background host runs whose settings are declared, registry inHost and settingsDeclared, of those
- * agentTower.sessions.newConversationAgents leaves on as the form opens, deps.newAgentsValue(), or with none on the New
- * bar's, deps.newBarAgent(), and always the one a task being changed has; each carrying why it cannot run while VS
- * Code is closed, registry startsWithoutWindow), and its model, effort and mode,
+ * installed here, deps.missingAgents(), that agentTower.sessions.newConversationAgents leaves on as the form opens,
+ * deps.newAgentsValue(), or with none of them the New bar's, deps.newBarAgent(), and always the one a task being
+ * changed has; each carrying why it cannot run while VS Code is closed, registry startsWithoutWindow), and its model,
+ * effort and mode,
  * each blank for the agent's own default. What the agent offers for those three the page asks the extension for when
  * the agent changes, which asks the host (deps.newChoices, schedules.newChoices) and fills the inputs' suggestions with
  * the answer; any value may be typed, and a run whose new conversation does not offer it fails. When the host answers
@@ -47,7 +48,8 @@
  *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task), newAgentsValue(), newBarAgent(), platform, home }) -> { open(item, opts), isOpen(id), dispose }
+ *     confirmUnasked(task), newAgentsValue(), newBarAgent(), missingAgents(), platform, home }) -> { open(item, opts), isOpen(id),
+ *     dispose }
  */
 const crypto = require('crypto');
 const os = require('os');
@@ -68,13 +70,17 @@ const FIELDS = ['name', 'target', 'prompt', 'schedule', 'tz', 'catchUp', 'whenCl
 /* The value of the target list's choice that starts a new conversation each time. */
 const NEW = 'new';
 /* The agents a task can start a new conversation of: [{ engine, label }], in listing order. Of the agents the background
-   host runs whose settings are declared, those agentTower.sessions.newConversationAgents (`value`) leaves on, or with
-   none left on the New bar's agent (`fallback`), else the first; and `keep`, the agent of the task being changed. */
-function newAgents({ value = {}, keep = '', fallback = '' } = {}) {
+   host runs whose settings are declared, those installed here (not in `missing`, the engines whose program is not)
+   that agentTower.sessions.newConversationAgents (`value`) leaves on; with none of them the New bar's agent
+   (`fallback`), which follows the same rules (src/session-list.js newSourceOf), else the first installed, else the
+   first; and `keep`, the agent of the task being changed, installed or not. */
+function newAgents({ value = {}, keep = '', fallback = '', missing = [] } = {}) {
   const all = registry.ENGINES.filter((d) => d.inHost && d.settingsDeclared);
-  let on = all.filter((d) => registry.listedForNew(value, d.id));
+  const gone = Array.isArray(missing) ? missing : [];
+  const here = all.filter((d) => !gone.includes(d.id));
+  let on = here.filter((d) => registry.listedForNew(value, d.id));
   if (!on.length) on = all.filter((d) => d.id === fallback);
-  if (!on.length) on = all.slice(0, 1);
+  if (!on.length) on = (here.length ? here : all).slice(0, 1);
   return all.filter((d) => on.includes(d) || d.id === keep).map((d) => ({ engine: d.id, label: d.label }));
 }
 
@@ -453,7 +459,7 @@ const zones = () => {
  */
 function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
   newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false, newAgentsValue = () => ({}), newBarAgent = () => '',
-  platform = process.platform, home = os.homedir() }) {
+  missingAgents = () => [], platform = process.platform, home = os.homedir() }) {
   const open = new Map();
   function show(item, opts = {}) {
     const task = item && item.task ? item.task : null;
@@ -462,10 +468,12 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     let zone = readerZone();
     let places = [];
     try { places = (folders() || []).filter((f) => f && typeof f.path === 'string' && path.isAbsolute(f.path)); } catch (_) { places = []; }
-    /* The agents a new conversation may be of, as the setting is when the form opens, for its list and its checks alike. */
+    /* The agents a new conversation may be of, as the setting and the agents installed are when the form opens, for its
+       list and its checks alike. */
     const agents = newAgents({ value: (() => { try { return newAgentsValue() || {}; } catch (_) { return {}; } })(),
       keep: task && task.target && task.target.kind === 'new' ? String(task.target.engine || '') : '',
-      fallback: (() => { try { return String(newBarAgent() || ''); } catch (_) { return ''; } })() });
+      fallback: (() => { try { return String(newBarAgent() || ''); } catch (_) { return ''; } })(),
+      missing: (() => { try { const m = missingAgents(); return Array.isArray(m) ? m.map(String) : []; } catch (_) { return []; } })() });
     const start = startOf(task, { readerZone: zone, front: opts && typeof opts.target === 'string' ? opts.target : front(), now: now(),
       folder: (places[0] || {}).path || '', agents });
     const offerNew = (() => { try { return newOn() === true; } catch (_) { return false; } })();

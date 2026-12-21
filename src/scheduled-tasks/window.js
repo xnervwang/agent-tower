@@ -55,7 +55,9 @@
  * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
  * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
  * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
- * leaves none on); test seams: link() (in place of a
+ * leaves none on that is installed), lookForAgents() (the chat pages' look for the agents' programs, src/host.js, done
+ * before a form opens), missingAgents() (the engines whose program the session list's sources say is not installed);
+ * test seams: link() (in place of a
  * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
  * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
  * of autostart.js), platform.
@@ -190,6 +192,7 @@ function create(deps) {
     newOn: () => on() && newOn(), folders: newFolders, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
     newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
     newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
+    missingAgents: () => (deps.missingAgents ? deps.missingAgents() : []),
     front: () => { try { const f = deps.front(); return f && f.sourceId && f.sessionId ? `${f.sourceId}\n${f.sessionId}` : ''; } catch (_) { return ''; } },
     onSaved: () => refresh(),
     reopen: async (id) => { await refresh(); return itemOf(id); } });
@@ -353,7 +356,7 @@ function create(deps) {
     }
     if (msg.type !== 'act') return;
     const a = msg.act, item = itemOf(msg.id);
-    if (a === 'new') { newTask(); return; }
+    if (a === 'new') { await newTask(); return; }
     if (a === 'pauseAll') { await pauseAll(); return; }
     if (a === 'retry') { await ask().running(); await refresh(); return; }
     if (a === 'openBackground') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', 'agentTower.chat.runInBackground')).catch(() => {}); return; }
@@ -364,7 +367,7 @@ function create(deps) {
     if (!item || !trusted()) return;
     const name = String(item.task.name || 'Untitled task');
     let r = null;
-    if (a === 'edit') { forms.open(item); return; }
+    if (a === 'edit') { await afterLook(() => forms.open(item)); return; }
     if (a === 'approve' || a === 'reject') { await decide(item, a === 'approve'); return; }
     if (a === 'remove') {
       const yes = 'Delete';
@@ -422,11 +425,17 @@ function create(deps) {
 
   /* ── Commands ── */
   const offNotice = () => noticeTime.info(vscode, `Scheduled tasks are off. Turn on ${SETTING} to use them.`);
+  /* open(), which opens a form: while the form offers new conversations, once the agents' programs are looked for again
+     (deps.lookForAgents), so that its agents leave out one not installed and have one installed since the last look, and
+     a promise of when it opened is returned; otherwise at once. */
+  const afterLook = (open) => {
+    if (!newOn() || typeof deps.lookForAgents !== 'function') { open(); return undefined; }
+    return Promise.resolve().then(() => deps.lookForAgents()).catch(() => { /* the form opens with what is known */ }).then(() => { open(); return undefined; });
+  };
   function newTask() {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    forms.open(null);
-    return undefined;
+    return afterLook(() => forms.open(null));
   }
   async function pauseAll() {
     if (!on()) return offNotice();
@@ -472,9 +481,10 @@ function create(deps) {
     if (!engine || !sessionId) return undefined;
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
-    const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
-    forms.open(null, { target: choice ? choice.key : '' });
-    return undefined;
+    return afterLook(() => {
+      const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
+      forms.open(null, { target: choice ? choice.key : '' });
+    });
   }
   const page = Object.freeze({
     of: pageOf, act: pageAct, schedule: scheduleFor,

@@ -557,6 +557,8 @@ function dimShare(fg, bg, least) {
     selection = new Set([...selection].filter((k) => rowsOf(k).length));
     paintSelection();
     if (pendingGroupRename) startRenameGroup(pendingGroupRename);
+    /* Last, once the list is drawn: opening the menu again closes the open one first, which can draw the list. */
+    if (cm && cm.agents && cm.agentsKey !== agentsKey()) cm.agents();
   }
 
   function drawTop() {
@@ -794,6 +796,9 @@ function dimShare(fg, bg, least) {
     return (model.groups || []).filter((g) => !holdsAll(g)).map((g) => ({ label: g.name, pick: g.id }));
   }
   const agentItems = () => newAgentsOf(model).map((s) => ({ label: s.label, pick: s.id, logo: s.id }));
+  /* The agents the menus for a new conversation offer now, as one string: a menu of them that is open is drawn again
+     when it changes (apply), as once the window has looked for their programs again. */
+  const agentsKey = () => newAgentsOf(model).map((s) => s.id).join('\n');
   function itemsFor(ctx, keys) {
     const out = [];
     let last = '';
@@ -887,8 +892,9 @@ function dimShare(fg, bg, least) {
   const rectOf = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.left + b.width, top: b.top, bottom: b.top + b.height }; };
   /* A menu given `rebuild` stays open after a pick and is drawn again from it, as the agents' checkboxes are. One given
      `right` ends there instead of starting at `x`. `opener`, the button that opened the menu, reads as expanded while
-     it is open. */
-  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '' } = {}) {
+     it is open. One given `agents`, a menu that offers the agents for a new conversation, is opened again with it once
+     the agents it offers change while it is open (agentsKey). */
+  function openCtx(x, y, items, run, { rebuild = null, right = null, opener = null, kind = '', agents = null } = {}) {
     closeCtx();
     hideHover();
     const { box, buttons } = menuBox(items, false, kind);
@@ -904,7 +910,7 @@ function dimShare(fg, bg, least) {
     });
     root.appendChild(box);
     cm = { box, buttons, items, run, rebuild, right, opener, kind, back: document.activeElement || null, sub: null, subButtons: [], subAt: -1, timer: 0, x, y,
-      moved: false, opening: -1, openTimer: 0 };
+      moved: false, opening: -1, openTimer: 0, agents, agentsKey: agents ? agentsKey() : '' };
     if (opener) opener.setAttribute('aria-expanded', 'true');
     box.style.left = `${mainLeft(right === null ? x : right - box.offsetWidth, box.offsetWidth, items.some((it) => it.submenu))}px`;
     box.style.top = `${fitTop(y, box.offsetHeight)}px`;
@@ -1076,12 +1082,15 @@ function dimShare(fg, bg, least) {
   }
   /* The keys of the rows of section `se` that the list shows now and that can be archived. */
   const shownArchivable = (se) => [...se._p.rows.values()].filter((r) => r._shown !== false && r._row && r._row.archivable).map((r) => r._row.key);
-  function openGroupMenu(head, e) {
+  /* A group's menu. One with New Conversation in This Group has the window look for the agents' programs again as it
+     opens, and is opened again (`again`) once the agents it offers change. */
+  function openGroupMenu(head, e, again = false) {
     if (!model || !head._ctx || head.querySelector('.sl-editing')) return false;
     const se = [...sectionEls.values()].find((x) => x._p.head === head);
     const archive = se ? shownArchivable(se) : [];
     const items = itemsFor({ ...head._ctx, archivable: archive.length > 0, searching: !!term() }, []);
     if (!items.length) return false;
+    const offers = items.some((it) => it.name === 'newInGroup');
     const at = rectOf(head);
     const pointer = !!e && typeof e.clientX === 'number' && !!(e.clientX || e.clientY);
     const groupId = head._groupId;
@@ -1089,15 +1098,19 @@ function dimShare(fg, bg, least) {
       if (it.name === 'renameGroup') startRenameGroup(groupId);
       else if (it.name === 'archiveGroup' || it.name === 'archiveMatching') send({ kind: 'act', name: 'archive', keys: archive });
       else send({ kind: 'groupAct', name: it.name, groupId, pick });
-    });
+    }, { agents: offers ? () => openGroupMenu(head, e, true) : null });
+    if (offers && !again) send({ kind: 'agentsWanted' });
     return true;
   }
-  /* The New bar's agent menu. */
-  function openAgentMenu() {
+  /* The New bar's agent menu. As it opens the window looks for the agents' programs again, and it is opened again
+     (`again`) once the agents it offers change: an agent installed since the last look comes into it, and one removed
+     goes. */
+  function openAgentMenu(again = false) {
     const srcs = newAgentsOf(model);
     const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
-    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
+    openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }), { agents: () => openAgentMenu(true) });
+    if (!again) send({ kind: 'agentsWanted' });
   }
   /* The filter button's menu: each choice ticks on and off and the menu stays open, as in Claude Code's view. Needs
      input and Working have the dot of their rows before a count that is not 0. */

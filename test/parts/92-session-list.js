@@ -1242,6 +1242,61 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ol.dispose();
   }
 
+  /* ── An agent whose program is not installed here: its source gives the New bar its grey icon (rowIcons `missing`) ── */
+  {
+    const t = setup();
+    const icon = { light: { fsPath: '/icons/a.svg' }, dark: { fsPath: '/icons/a.svg' } };
+    const made = {};
+    for (const id of ['claude-code', 'codex', 'opencode-plus']) {
+      const s = source(id, [conv(`${id}-i`)]);
+      s.notInstalled = false;
+      Object.defineProperty(s, 'rowIcons', { get: () => Object.assign({ stopped: icon, working: icon, waiting: icon, background: icon }, s.notInstalled ? { missing: icon } : {}) });
+      made[id] = s;
+      t.entries.push({ id, source: s });
+    }
+    let value = {};
+    t.host.settings = () => ({ newConversationAgents: value });
+    const looks = [];
+    t.host.lookForAgents = () => { looks.push(1); return Promise.resolve(); };
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    const bar = async () => { await list.refresh(); const m = list.model(); return [m.newSource, m.newSources]; };
+    const notInstalled = (ids) => { for (const id of Object.keys(made)) made[id].notInstalled = ids.includes(id); };
+    const all = ['claude-code', 'codex', 'opencode-plus'];
+    list.chooseNew('codex', 'tab');
+    eq(await bar(), ['codex', all], 'with every agent installed, every one is offered and the New bar shows the one picked');
+    notInstalled(['codex']);
+    eq([await bar(), list.newAgent(), typeof list.missingAgents === 'function' ? list.missingAgents() : null],
+      [['claude-code', ['claude-code', 'opencode-plus']], 'claude-code', ['codex']],
+      'an agent whose program is not installed is offered nowhere though the setting leaves it on, the bar moves to the first agent installed, and the window can tell which agents are not installed');
+    const group = await list.groupAct('newGroup');
+    await list.groupAct('newInGroup', group.renameGroup);
+    eq([made['claude-code'].calls.filter((c) => c[0] === 'create').length, made.codex.calls.filter((c) => c[0] === 'create').length], [1, 0],
+      'New Conversation in This Group with no agent named starts one in the agent the bar shows then, not in the one not installed');
+    notInstalled([]);
+    eq([await bar(), t.host.globalMemento.get(L.LAST_NEW_KEY).agent], [['codex', all], 'codex'],
+      'once it is installed it is offered again and the bar is back on the agent picked, which was kept');
+    notInstalled(['claude-code', 'opencode-plus']);
+    value = { codex: false };
+    eq(await bar(), ['codex', ['codex']], 'with every agent installed turned off, the bar keeps the agent it shows, and only that one is offered');
+    notInstalled(['codex', 'opencode-plus']);
+    value = { claude: false };
+    eq(await bar(), ['claude-code', ['claude-code']],
+      'with the bar\'s agent not installed either, the bar moves to the first agent installed, though it is turned off, and only that one is offered');
+    notInstalled(all);
+    value = {};
+    eq(await bar(), ['claude-code', ['claude-code']],
+      'with no agent installed, the bar keeps the agent it shows, whose New says how to install it, and only that one is offered');
+    const later = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await later.refresh();
+    eq([later.model().newSource, later.model().newSources], ['codex', ['codex']], 'a window opened then shows the agent picked, and offers only it');
+    later.dispose();
+    notInstalled([]);
+    eq(await bar(), ['codex', all], 'installed again, everything is as it was');
+    if (typeof list.wantAgents === 'function') await list.wantAgents();
+    eq(looks.length, 1, 'asked for the agents, as a menu of them opens, the list has the window look for their programs again');
+    list.dispose();
+  }
+
   /* ── A source's sessions and actions, cut to the protocol's limits ── */
   const s = L.sessionOf({ sessionId: 'x', title: 'T', kind: 'nope', parentId: 'x', elsewhere: Array.from({ length: 12 }, () => ({ kind: 'weird', label: 'L'.repeat(200), detail: ['d'.repeat(500)] })),
     badges: [{ text: 'goal' }, { text: '' }, { text: 'c' }, { text: 'd' }], processes: 3, hover: ['a', 5, '', 'b'], actions: ['x', 3] });
