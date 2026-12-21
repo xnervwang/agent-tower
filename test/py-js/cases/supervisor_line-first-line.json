@@ -1,0 +1,726 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "function": "first_line",
+   "args": [
+    "Release notes",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Release notes",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Release notes",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Fix \"the\" parser\nnow👑 📩️",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " ⏳ Temp\ttitle  ",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " ⏳ Temp\ttitle  ",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " ⏳ Temp\ttitle  ",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "👑",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "👑",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "👑",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "11111111-0000-4000-8000-111111111111",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "11111111-0000-4000-8000-111111111111",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "11111111-0000-4000-8000-111111111111",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "codex:019a-Thread1",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "codex:019a-Thread1",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "codex:019a-Thread1",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "a\u0000bc",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "a\u0000bc",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "a\u0000bc",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Unread ✉︎",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Unread ✉︎",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Unread ✉︎",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Rung 🔔️ now",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Rung 🔔️ now",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "Rung 🔔️ now",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "ab c d\u001fe",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "ab c d\u001fe",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "ab c d\u001fe",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "🛎️️ x",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "🛎️️ x",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "🛎️️ x",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yz",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yz",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yz",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 😀",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  y",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  y",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  y",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "   ",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "   ",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "   ",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "\"\"\"",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "\"\"\"",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "\"\"\"",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "lone \ud83d surrogate",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "lone \ud83d surrogate",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "lone \ud83d surrogate",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "A\r\nB",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "A\r\nB",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "A\r\nB",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " nbsp ",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " nbsp ",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " nbsp ",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "　ideographic　",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "　ideographic　",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "　ideographic　",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "opencode-plus:ses_SuperVisor01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "claude-code:11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "CODEX:x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:a b"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "claude-code:abc"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    ""
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "xxxxxxxxxx"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "-codex:x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:_x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:x_-"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "codex:a:b"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-111111111111\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-111111111111\n\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "\n11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "abc:Def\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "abc:Def\r"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "claude-code:11111111-0000-4000-8000-111111111111\n"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "claude-code:11111111-0000-4000-8000-111111111111x"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-111111111111 "
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "11111111-0000-4000-8000-11111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    "antigravity:Conv-01"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    null,
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    5,
+    "codex:019a-Thread1"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "T",
+    null
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    "11111111-0000-4000-8000-111111111111",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "first_line",
+   "args": [
+    " codex:019a-Thread1 ",
+    "codex:019a-Thread1"
+   ]
+  }
+ ]
+}
