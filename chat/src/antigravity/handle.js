@@ -102,6 +102,9 @@ const { pathToFileURL } = require('url');
 const brand = require('../brand');
 const turnPages = require('../host/turn-pages');
 const { EngineError } = require('../../../src/engines/contract');
+/* What a turn's error keeps of the EngineError its program's start failed with: notInstalled and the engine, where the
+   dialect's search found no program. */
+const notInstalledOf = (e) => (e && e.notInstalled === true && typeof e.engine === 'string' && e.engine ? { notInstalled: true, engine: e.engine } : {});
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes the program on
@@ -857,7 +860,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       if (item.stopTimer) clearTimeout(item.stopTimer);
       cancelAsks();
       if (item.aborted && error && error.code !== 'stuck') error = { message: 'aborted', code: 0 };
-      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted' };
+      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted', ...notInstalledOf(error) };
       else if (error && isAuthError(error)) { noteAuth(error); error = { message: AUTH_MESSAGE }; }
       /* No process took the message: none started or it went away under it, or the turn stopped first. */
       const unsent = !item.sent && (!!error || item.aborted) && !!item.shownId;
