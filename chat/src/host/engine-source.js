@@ -179,6 +179,7 @@ const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const { outcomeOf } = require('../../../src/delivery-receipt');
 const { backgroundCount } = require('./background-count');
+const { realPath } = require('../../../src/folders');
 
 const PROTOCOL = 1;
 /* Why a Claude Code conversation takes no message from another conversation (crossSessionInbound 'refuse'). */
@@ -260,6 +261,17 @@ function within(dir, folder, platform = process.platform) {
   };
   const d = norm(dir), f = norm(folder), sep = platform === 'win32' ? '\\' : '/';
   return !!f && (d === f || d.startsWith(f + sep));
+}
+
+/* A test of whether a folder is one of `folders` or below one: as named, or with the symbolic links on both sides
+   resolved, as the session list passes the folders' real paths while the window, a conversation open here and an
+   engine's row can name a folder through a link (/home/<user> a link to /local/home/<user>). Each path is resolved
+   once per test. */
+function inFolders(folders, platform = process.platform) {
+  const list = (Array.isArray(folders) ? folders : []).filter((f) => typeof f === 'string' && f);
+  const seen = new Map();
+  const real = (p) => { if (!seen.has(p)) seen.set(p, realPath(p)); return seen.get(p); };
+  return (dir) => !!dir && list.length > 0 && (list.some((f) => within(dir, f, platform)) || list.some((f) => within(real(String(dir)), real(f), platform)));
 }
 
 /* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: a
@@ -878,6 +890,7 @@ function createEngineSource(agent, deps) {
   };
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
+    const inHere = inFolders(folders);
     const checked = checkProgram();
     /* `hostPid`, this window's extension host, under which the official panels of this window run their processes
        also when the engine runs in the conversation host (src/engines/contract.js listSessions). `engines`: only this
@@ -907,7 +920,7 @@ function createEngineSource(agent, deps) {
       /* The sidebar's conversation for its empty view, as open() leaves it out. */
       .filter((r) => !spare || String(r.id) !== spare)
       /* The engine marks a row in another working tree of a folder's repository with that tree's name. */
-      .filter((r) => !folders.length || folders.some((f) => within(r.cwd, f)) || !!r.worktree)
+      .filter((r) => !folders.length || !!r.worktree || inHere(r.cwd))
       /* A conversation that has had no message, such as a copy whose tab closed while the conversation host keeps its
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
@@ -918,7 +931,7 @@ function createEngineSource(agent, deps) {
        (`project`) so that a tab open here is found in it. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
-      const outside = folders.length > 0 && !folders.some((f) => within(s.cwd, f));
+      const outside = folders.length > 0 && !inHere(s.cwd);
       if (outside && !s.cwd) continue;
       const row = toSession({ id: s.sessionId, title: unnamed(s) ? '' : s.title, cwd: s.cwd, createdAt: s.lastActiveAt }, s, { goal: goalHere(s.sessionId), fork: forks({ id: s.sessionId }), untitled: untitledOf(agent.engine).row,
         steward: stewardOf(s.sessionId) });
@@ -1475,4 +1488,4 @@ function registerAll(deps) {
   };
 }
 
-module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, temporaryPlaces, AGENTS, REFUSED };
+module.exports = { registerAll, createEngineSource, planDirFor, readDirOf, logoOf, toConversation, toSession, changeGoal, busyReason, within, inFolders, temporaryPlaces, AGENTS, REFUSED };
