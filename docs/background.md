@@ -20,13 +20,13 @@ A Claude Code conversation's session-only scheduled prompts stay on its [Agent m
 
 ## After you update Agent Tower
 
-After you update Agent Tower, reload the VS Code window or restart VS Code. The new version's background process starts, your windows connect to it, and new conversations start there. If you reload the window without an update, nothing stops. Turns keep running in the background process.
+Reload the VS Code window or restart VS Code. Your VS Code windows connect to the new version's background process once it starts. Conversations you start from then on run in that process. If you reload the window without an update, turns keep running in the background process.
 
-As soon as the new background process starts, it tells the earlier process to stop all its conversations. You don't need to click anything. Any turn in progress stops, and so does any command or subagent the conversation left running in the background. The earlier process declines any permission request or question waiting for your answer in the stopped turn, then exits.
+As soon as the new background process starts, it tells the earlier process to stop all its conversations. You don't need to click anything. Any turn in progress stops, and so does any command or subagent the conversation left running in the background. If a permission request or question in the stopped turn is still waiting for your answer, the earlier process responds with a denial. It then exits.
 
-Each stopped conversation opens in the new background process from its saved record. Its open chat tab reloads and shows the conversation again. Codex keeps a conversation locked for about a minute after it closes, so a Codex conversation can take up to that long to reopen. The status bar says "Agent Tower: the background conversations of the earlier version stop and start again in this version."
+The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: the background conversations of the earlier version stop and start again in this version."
 
-If you queued a message behind a stopped turn, the new background process sends it once the conversation reopens. A message you send while conversations move reaches its conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
+Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
 
 ### Slow opening and restart
 
