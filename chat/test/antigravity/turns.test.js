@@ -166,3 +166,17 @@ test('a message joining a turn whose agy does not start is withdrawn unsent, as 
   const shown = events.filter((e) => e.type === 'userMessage').map((e) => e.messageId);
   assert.deepEqual(events.filter((e) => e.type === 'userMessageWithdrawn').map((e) => [e.messageId, e.reason]), shown.map((id) => [id, 'unsent']));
 });
+
+test("a run turn of the stand-in runs its command as agy's run_command does, naming the conversation in its environment", async (t) => {
+  const { shellCommand } = require('../../src/host/shell-calls');
+  const { ag } = setup(t);
+  const conv = await ag.createSession(CWD);
+  const events = record(conv);
+  const command = process.platform === 'win32' ? 'Write-Output "id=$env:ANTIGRAVITY_CONVERSATION_ID"' : 'echo "id=$ANTIGRAVITY_CONVERSATION_ID"';
+  const end = await conv.send(`run ${command}`);
+  assert.equal(end.type, 'turnEnd');
+  const call = events.find((e) => e.type === 'toolCall');
+  assert.deepEqual([call.name, shellCommand('antigravity', call.name, call.input)], ['run_command', command]);
+  assert.equal(events.find((e) => e.type === 'toolResult').content.trim(), `id=${conv.id}`);
+  assert.equal(events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), `id=${conv.id}`);
+});

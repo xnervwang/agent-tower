@@ -1,0 +1,15 @@
+{
+  "id": "antigravity-relay",
+  "what": "An Antigravity supervisor passes a message with steward-relay.py and the conversation host delivers it, with the Antigravity channel in the user settings running agy with a home folder apart from the host's",
+  "steps": [
+    "antigravity-relay"
+  ],
+  "looks": [
+    "antigravity-relay-01-sent"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [],
+  "views": []
+}

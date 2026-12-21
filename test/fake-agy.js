@@ -41,6 +41,10 @@
  *   steer       says "working." and waits for the conversation's next prompt
  *   hold        waits for session/cancel
  *   mode        replies "in mode <the mode the turn runs in>"
+ *   run         runs the rest of the prompt as a shell command, as agy's run_command does: a call named run_command of
+ *               kind execute with the command as CommandLine, run by /bin/sh -c (PowerShell's -Command on Windows) in
+ *               the conversation's folder with ANTIGRAVITY_CONVERSATION_ID set to the conversation's id; the call
+ *               shows what the command printed, and the reply is that output
  * A prompt that comes while a turn runs joins that turn, as agy takes it: the turn says "noted: <its text>" before it
  * ends, and answers every prompt it took then. session/cancel ends the turn that runs as cancelled.
  *
@@ -73,7 +77,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'mode']);
+const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'mode', 'run']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* What `mcp list` prints before a folder's own servers: made-up names and addresses. */
 const MCP_SERVERS = Object.freeze(['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js']);
@@ -221,6 +225,13 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       await until(run, () => run.cancelled);
     } else if (kind === 'mode') {
       say(`in mode ${s.mode}`);
+    } else if (kind === 'run') {
+      const command = text.replace(/^run\s+/, '');
+      const toolCallId = `call_${s.turns.length}_run_command`;
+      update(s, { sessionUpdate: 'tool_call', toolCallId, title: 'run_command', kind: 'execute', status: 'in_progress', rawInput: { CommandLine: command } }, t);
+      const out = await runCommand(command, { cwd: s.cwd, env: { ...process.env, ...env, ANTIGRAVITY_CONVERSATION_ID: s.id } });
+      update(s, { sessionUpdate: 'tool_call_update', toolCallId, status: out.code === 0 ? 'completed' : 'failed', content: [{ type: 'content', content: { type: 'text', text: out.text } }] }, t);
+      if (!run.cancelled) say(out.text.trim() || `exited with code ${out.code}`);
     } else {
       say(`you said ${text}`);
     }
@@ -340,6 +351,23 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
     messages: () => received.map((l) => JSON.parse(l)),
     close() { closed = true; },
   };
+}
+
+/* Runs `command` in a shell, as the run kind of turn describes; resolves { code, text }, `text` what it printed on its
+   standard output and error. */
+function runCommand(command, { cwd, env }) {
+  const shell = process.platform === 'win32' ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command]] : ['/bin/sh', ['-c', command]];
+  let where;
+  try { where = cwd && fs.statSync(cwd).isDirectory() ? cwd : undefined; } catch (_) { where = undefined; }
+  return new Promise((resolve) => {
+    let text = '';
+    let kid;
+    try { kid = require('child_process').spawn(shell[0], shell[1], { cwd: where, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); } catch (e) { resolve({ code: 127, text: e.message }); return; }
+    kid.stdout.on('data', (d) => { text += d; });
+    kid.stderr.on('data', (d) => { text += d; });
+    kid.on('error', (e) => resolve({ code: 127, text: e.message }));
+    kid.on('close', (code) => resolve({ code: code === null ? 1 : code, text: text.replace(/\r\n/g, '\n') }));
+  });
 }
 
 /* The lines `mcp list` prints in folder `cwd`, as described at the top. */
