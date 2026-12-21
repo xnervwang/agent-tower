@@ -105,3 +105,31 @@ test('a page that showed the map view shows it again when it is loaded again', a
   assert.equal(ofType(panel, 'mapView').length, 0);
   chat.dispose();
 });
+
+test('the view is kept for the conversation where a record keeps it, and comes back with the page', async () => {
+  const { createViewRecord } = require('../../src/host/view-record');
+  const store = new Map();
+  const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
+  const record = createViewRecord({ memo });
+  const kept = [];
+  const view = { focus: () => false, map: (id) => record.map(id), setMap: (on, id) => { kept.push([on, id]); return record.setMap(id, on); } };
+  const panel = createFakePanel();
+  const conversation = createFakeConversation({ turns: [] });
+  conversation.engine = 'claude';
+  conversation.id = ID;
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond() {}, view });
+  panel.fromPage({ type: 'ready', tz: 'UTC' });
+  await settle();
+  assert.strictEqual(ofType(panel, 'view').pop().map, false);
+  panel.fromPage({ type: 'setMapView', on: true });
+  await settle();
+  assert.deepStrictEqual(kept, [[true, ID]]);
+  assert.strictEqual(record.map(ID), true);
+  panel.posted.length = 0;
+  panel.fromPage({ type: 'ready', tz: 'UTC' });
+  await settle();
+  assert.strictEqual(ofType(panel, 'view').pop().map, true, 'a page loaded again shows the view');
+  record.drop(ID);
+  assert.strictEqual(record.map(ID), false, 'a deleted conversation\'s record goes');
+  chat.dispose();
+});

@@ -264,13 +264,13 @@ test('Enter pressed outside the card answers it from the log, the page or a part
 });
 
 test('chat.js wires the page\'s arrows and Enter to the waiting question on a Codex page only, a waiting request first, and notes every tick', () => {
-  assert.match(PAGE, /if \(bgEl\.open && !mapOn\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*const cxArrowKey = hook\('cxPageArrow'\);\n\s*if \(asked && cxArrowKey && cxArrowKey\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
+  assert.match(PAGE, /if \(bgEl\.open && !paneOpen\(\)\) return;[\s\S]*?if \(step\) \{ e\.preventDefault\(\); stepTo\(step\); return; \}\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && \/\^Arrow\/\.test\(e\.key\)\) \{\n\s*const asked = openPermission\(\) \? null : dockedAsk\(\);\n\s*const cxArrowKey = hook\('cxPageArrow'\);\n\s*if \(asked && cxArrowKey && cxArrowKey\(asked, e, \(\) => cxCovered\(asked\.el\)\)\) return;\n\s*\}\n/,
     'under the agent map nothing; a request waiting goes first');
   assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : !!cxEnter && cxEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'other pages keep their own rule');
   assert.match(PAGE, /if \(entry\.form\) entry\.form\.addEventListener\('change', \(e\) => cxNoteTick\(entry, e\.target\)\);/);
   assert.match(PAGE, /const picked = cxCurrent\(entry, answers\);\n\s*const at = on >= 0 \? on : picked >= 0 \? picked : single && !ownChosen \? 0 : -1;/);
-  assert.match(PAGE, /function cxCovered\(card\) \{\n\s*return !!menu \|\| !infoBox\.hidden \|\| \(bgEl\.open && !mapOn\) \|\| !subMenu\.hidden \|\| !ctxBox\.hidden \|\| \(outlineOpen && !outlineEl\.hidden\) \|\| P\.layerShown\(document, card\);/);
+  assert.match(PAGE, /function cxCovered\(card\) \{\n\s*return !!menu \|\| !infoBox\.hidden \|\| \(bgEl\.open && !paneOpen\(\)\) \|\| !subMenu\.hidden \|\| !ctxBox\.hidden \|\| \(outlineOpen && !outlineEl\.hidden\) \|\| P\.layerShown\(document, card\);/);
   assert.match(PAGE, /pageKey: \(e, card\) => P\.pageCardKey\(e, e\.target\) && !openPermission\(\) && !dockedAsk\(\) && !cxCovered\(card\)/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-ask.js'), 'utf8');
   assert.doesNotMatch(SRC, /(?:document|window)\.addEventListener\('keydown'/, 'the model\'s questions take no key of the page');

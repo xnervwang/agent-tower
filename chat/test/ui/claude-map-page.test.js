@@ -184,9 +184,9 @@ test("a Claude Code or OpenCode conversation's subagent card opens its details, 
 });
 
 test('in a subagent\'s details Esc and the back button go back to the list, and the map opens again on its list', () => {
-  assert.match(PAGE, /if \(act === 'closeBox' && bgEl\.open && mapDetail && !mapOn\) \{ e\.preventDefault\(\); showDetail\(''\); \}\n\s+else if \(act === 'closeBox'\) \{/,
-    'beside the map view (mapOn) Esc closes the details instead');
-  assert.match(PAGE, /if \(e\.target\.closest\('\.map-back'\)\) \{ if \(mapOn\) bgEl\.open = false; else showDetail\(''\); return; \}/);
+  assert.match(PAGE, /if \(act === 'closeBox' && bgEl\.open && mapDetail && !paneOpen\(\)\) \{ e\.preventDefault\(\); showDetail\(''\); \}\n\s+else if \(act === 'closeBox'\) \{/,
+    'beside the map view (paneOpen()) Esc closes the details instead');
+  assert.match(PAGE, /if \(e\.target\.closest\('\.map-back'\)\) \{ if \(paneOpen\(\)\) bgEl\.open = false; else showDetail\(''\); return; \}/);
   assert.match(PAGE, /back\.append\(icon\('chevron-left'\)\);/);
   assert.match(PAGE, /if \(mapDetail\) \{ mapDetail = ''; drawMap\(\); \}/);
   assert.match(PAGE, /if \(mapDetail && !\(m && \(\(LOOK === 'panel' && mapDetail === ME_KEY\) \|\| listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\) \|\| detailTask\(m\)\)\)\) mapDetail = '';/,

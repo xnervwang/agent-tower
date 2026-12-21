@@ -10051,14 +10051,14 @@
     }
     const subs = agentMap ? listOf(agentMap.subagents) : [];
     const sub = (toolId && subs.find((x) => String(x.id) === toolId)) || subs.find((x) => x.title === title);
-    if (sub) { if (MV) setMapView(true); bgEl.open = true; showDetail(sub.key); }
+    if (sub) { if (MV) { setMapView(true); paneMode = true; } bgEl.open = true; showDetail(sub.key); }
   }
   /* The calls that start a subagent: Claude Code's Agent (Task before it), OpenCode's task, which name it by what it does. */
   const SUBAGENT_CALL = /^(?:Agent|Task|task|subagent)$/;
   /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */
   function showJob(job) {
     const one = agentMap ? listOf(agentMap.sessions).find((x) => String(x.id) === job) : null;
-    if (MV) setMapView(true);
+    if (MV) { setMapView(true); paneMode = true; }
     bgEl.open = true;
     if (mapDetail) showDetail('');
     const row = one ? [...bgList.querySelectorAll('.map-fold')].find((d) => d.dataset.key === one.key) : null;
@@ -14679,7 +14679,7 @@
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
-      show: sub ? () => { if (MV) setMapView(true); bgEl.open = true; showDetail(sub.key); } : null,
+      show: sub ? () => { if (MV) { setMapView(true); paneMode = true; } bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is doing while it works, from the program's progress messages as the agent map keeps them
          (SPROG.rowEnd), as the panel's row says it. Nothing shows before the first progress message. A subagent in the
          foreground has no icon and no ring around its dot, and shows nothing at the row's right while its call has not
@@ -15482,7 +15482,7 @@
     const b = taskOfRow(item);
     if (!b || bgEl.hidden) return;
     const task = agentMap ? listOf(agentMap.background).find((x) => x.kind === 'command' && x.id === b.id) : null;
-    if (MV) setMapView(true);
+    if (MV) { setMapView(true); paneMode = true; }
     bgEl.open = true;
     if (task) showDetail(task.key);
   }
@@ -15536,7 +15536,7 @@
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
     /* Beside the map view, the details close rather than give way to the list of the map's items. */
-    if (e.target.closest('.map-back')) { if (mapOn) bgEl.open = false; else showDetail(''); return; }
+    if (e.target.closest('.map-back')) { if (paneOpen()) bgEl.open = false; else showDetail(''); return; }
     const act = e.target.closest('.map-act[data-act]');
     if (act) {
       const key = act.dataset.key || '';
@@ -15638,6 +15638,10 @@
    * says the links are not available.
    */
   let mapOn = false;
+  /* Whether the map's dialog stands beside the view as a pane, opened by a click on one of its items, rather than over
+     it, opened by the view's List. */
+  let paneMode = false;
+  const paneOpen = () => mapOn && paneMode && bgEl.open;
   let agentLinks = null;
   let linksOff = true;
   let asksTimer = null;
@@ -15646,6 +15650,7 @@
     pick: (info, id) => pickOnMap(info, id),
     answer: () => answerFromMap(),
     back: () => setMapView(false),
+    list: () => { paneMode = false; bgEl.open = true; showDetail(''); },
   }) : null;
   const mapBtn = el('button', 'tool-btn toggle');
   mapBtn.id = 'mapBtn';
@@ -15682,7 +15687,7 @@
     const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
     const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
     const engine = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' }[AGENT] || '';
-    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(),
+    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(), listable: !bgEl.hidden,
       me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine } });
   }
   function setMapView(on, { tell = true } = {}) {
@@ -15745,13 +15750,15 @@
     const key = info.kind === 'me' ? (LOOK === 'panel' ? ME_KEY : '') : String(info.detail || '');
     const has = key && (key === ME_KEY || listOf(agentMap.subagents).some((x) => x.key === key) || listOf(agentMap.background).some((x) => x.key === key && x.kind === 'command'));
     MV.select(id);
+    paneMode = true;
     bgEl.open = true;
+    document.body.classList.toggle('map-pane', paneOpen());
     showDetail(has && LOOK === 'panel' ? key : '');
   }
   /* While the view shows, the pane beside it is marked, so that the picture keeps clear of it. */
   bgEl.addEventListener('toggle', () => {
-    document.body.classList.toggle('map-pane', mapOn && bgEl.open);
-    if (MV && !bgEl.open) MV.select('');
+    document.body.classList.toggle('map-pane', paneOpen());
+    if (MV && !bgEl.open) { MV.select(''); paneMode = false; }
   });
   /* The pill shows the view, or the conversation again, rather than opening the dialog over the page. */
   bgSum.addEventListener('click', (e) => {
@@ -16263,7 +16270,7 @@
     }, 100);
   }
   function refocusBox() {
-    if (asksWaiting || menu || (bgEl.open && !mapOn) || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
+    if (asksWaiting || menu || (bgEl.open && !paneOpen()) || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
     input.focus();
   }
 
@@ -16341,7 +16348,7 @@
      while a dialog, a menu or a list is open: the list under the message box, a box or menu of the page's own, the
      agent map, the outline, or any dialog, menu or list shown (P.layerShown). */
   function cxCovered(card) {
-    return !!menu || !infoBox.hidden || (bgEl.open && !mapOn) || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
+    return !!menu || !infoBox.hidden || (bgEl.open && !paneOpen()) || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
   }
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
@@ -16373,7 +16380,7 @@
          cancels the question, the turn stopping with it (CS, where Esc in the empty box brings it). */
       if (typeof CS !== 'undefined' && CS && asked && !asked.askFolded && !e.repeat && (act === 'abort' || act === 'cancelAsk') && asked.el.contains(document.activeElement)) { e.preventDefault(); answerAsk(asked, false); return; }
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
-      if (act === 'closeBox' && bgEl.open && mapDetail && !mapOn) { e.preventDefault(); showDetail(''); }
+      if (act === 'closeBox' && bgEl.open && mapDetail && !paneOpen()) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
@@ -16386,7 +16393,7 @@
     }
     /* The agent map covers the page, so the keys of what is under it do nothing while it is open; beside the map view
        it covers nothing. */
-    if (bgEl.open && !mapOn) return;
+    if (bgEl.open && !paneOpen()) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const at = openPermission();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
@@ -21124,6 +21131,8 @@
     } else if (m.type === 'view') {
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
+      /* The agent map view as the conversation keeps it. */
+      if (typeof m.map === 'boolean' && m.map !== mapOn) setMapView(m.map, { tell: false });
       /* The conversation's subagent filter as the extension keeps it. */
       if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
       else renderSide();

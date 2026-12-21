@@ -15,9 +15,9 @@
  * to fit the view's width down to MIN_SCALE and scrolled past that, and drawn again only while the view shows and only
  * when what it shows changed.
  *
- * create({ middle, pick, answer, back }) puts the view in `middle` (#middle) and returns { el, update(data),
- * show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now }, see agent-map-graph.js
- * build.
+ * create({ middle, pick, answer, back, list }) puts the view in `middle` (#middle) and returns { el, update(data),
+ * show(on), shown(), select(id), light(id), asks(n) }; `data` is { map, links, linksOff, me, lang, now, listable }, see
+ * agent-map-graph.js build; `listable` shows the List button, which calls list().
  */
 (function (root, factory) {
   const api = factory(root);
@@ -30,17 +30,19 @@
   const WORDS = Object.freeze({
     en: Object.freeze({
       title: 'Agent map', back: 'Back to conversation', backTip: 'Show the conversation again (Esc)', ended: 'Show ended',
+      list: 'List', listTip: 'Everything this conversation started, as a list, with its Stop buttons',
       noLinks: 'Links to other conversations are not available in this window.', answer: 'Answer',
       asks: (n) => `${n} ${n === 1 ? 'request waits' : 'requests wait'} for your answer in the conversation.`,
     }),
     zh: Object.freeze({
       title: 'Agent map', back: '回到对话', backTip: '回到对话（Esc）', ended: '显示已结束', noLinks: '这个窗口拿不到和别的对话的关系。', answer: '去回答',
+      list: '列表', listTip: '本对话起的全部东西，列成表，带停止按钮',
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
     }),
   });
   const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
 
-  function create({ middle, pick, answer, back }) {
+  function create({ middle, pick, answer, back, list }) {
     const doc = root.document;
     const G = root.ChatMapGraph;
     const GC = root.GraphCards;
@@ -63,7 +65,11 @@
     allBox.append(all, allWords);
     const backBtn = el('button', 'mv-back');
     backBtn.type = 'button';
-    headEl.append(title, el('span', 'mv-spacer'), allBox, backBtn);
+    /* The map's list, as the dialog the pill opened before the view: everything started here, each with its buttons. */
+    const listBtn = el('button', 'mv-back mv-list');
+    listBtn.type = 'button';
+    listBtn.hidden = true;
+    headEl.append(title, el('span', 'mv-spacer'), allBox, listBtn, backBtn);
     const asksEl = el('div', 'mv-asks');
     asksEl.hidden = true;
     asksEl.setAttribute('role', 'status');
@@ -95,16 +101,24 @@
       allWords.textContent = W.ended;
       backBtn.textContent = W.back;
       backBtn.title = W.backTip;
+      listBtn.textContent = W.list;
+      listBtn.title = W.listTip;
+      listBtn.hidden = !data.listable;
       answerBtn.textContent = W.answer;
       if (asksN) asksText.textContent = W.asks(asksN);
       note.textContent = data.linksOff ? W.noLinks : '';
       note.hidden = !data.linksOff;
       return W;
     }
+    /* While the page is out of sight (its tab behind another) nothing is drawn; what changed meanwhile is drawn when it
+       comes back. */
+    let stale = false;
     function schedule() {
       if (!on || timer) return;
+      if (doc.visibilityState === 'hidden') { stale = true; return; }
       timer = setTimeout(() => { timer = 0; paint(); }, PAINT_MS);
     }
+    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState !== 'hidden' && stale) { stale = false; schedule(); } });
     /* The picture's size in the view: its own, made smaller to fit the view's width down to MIN_SCALE. */
     function size(svg) {
       if (!built || !svg) return;
@@ -230,6 +244,7 @@
     canvas.addEventListener('pointerleave', () => { for (const p of canvas.querySelectorAll('.gc-edge.gc-dim')) p.classList.remove('gc-dim'); });
     all.addEventListener('change', () => paint());
     backBtn.addEventListener('click', () => { if (typeof back === 'function') back(); });
+    listBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof list === 'function') list(); });
     answerBtn.addEventListener('click', () => { if (typeof answer === 'function') answer(); });
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
     if (typeof root.ResizeObserver === 'function') {
@@ -247,6 +262,7 @@
       el: view,
       update(next) {
         data = Object.assign({}, data, next || {});
+        listBtn.hidden = !data.listable;
         schedule();
       },
       show(next) {
