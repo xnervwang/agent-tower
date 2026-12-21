@@ -1072,12 +1072,28 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
     ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
     : null;
-  /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
+  /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView.
+     A view already shown that is to take the keyboard is asked once more FOCUS_AGAIN_MS later. VS Code's webview reads
+     whether it has the focus only every 250 ms (its pre/index.html trackFocus): a click on the view's own title bar,
+     the + for one, takes the focus from the page, and when that read lands between the click and the view's focus, the
+     blur it reports comes after the focus and VS Code does not pass the focus on into the page, which then has no
+     keyboard until it is clicked. */
+  const FOCUS_AGAIN_MS = 400;
+  let focusAgain = null;
   function showView(preserveFocus = false) {
     if (view && preserveFocus) { try { view.show(true); return Promise.resolve(); } catch (_) { /* by the command */ } }
+    const shown = !!view && view.visible === true;
     return Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch((e) => {
       log(`showing the chat sidebar: ${(e && e.message) || e}`);
       if (view) { try { view.show(preserveFocus); } catch (_) { /* not shown */ } }
+    }).then(() => {
+      if (!shown) return;
+      clearTimeout(focusAgain);
+      focusAgain = setTimeout(() => {
+        focusAgain = null;
+        if (view && view.visible === true) Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch(() => {});
+      }, FOCUS_AGAIN_MS);
+      if (focusAgain && typeof focusAgain.unref === 'function') focusAgain.unref();
     });
   }
   /* Takes the conversation out of the view; the chat editor then lets it go as when its tab closes. */
@@ -1278,6 +1294,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     },
     dispose() {
       offBlank();
+      clearTimeout(focusAgain);
       for (const d of viewSubs) { try { d.dispose(); } catch (_) { /* gone */ } }
       viewSubs = [];
       if (confSub) { try { confSub.dispose(); } catch (_) { /* gone */ } }

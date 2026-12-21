@@ -105,6 +105,7 @@ async function run(t) {
     const sb0 = await sidebarNow();
     const before = { ...(await f.evaluate(readPage, n).catch((e) => ({ error: e.message }))), sidebar: sb0, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0 };
     const how = await plus();
+    const plusAt = Date.now();
     const label = `side plus, ${agent}, ${typed ? 'words in the box' : 'box empty'}`;
     if (agent === 'OpenCode') {
       const held = await until(async () => { const s = await sidebarNow(); return s && s.current ? s.current : null; }, 30000, 200);
@@ -123,9 +124,12 @@ async function run(t) {
       const r = await f.evaluate(readPage, n).catch(() => null);
       return r && r.keyboard === 'its box' && r.box === left ? r : null;
     }, SETTLE_MS, 150);
+    /* How long after the + the box had the keyboard: the view is asked for the focus again 400 ms after the + (the
+       sidebar's showView), so a round past that is one that needed it. */
+    const settledMs = settled && !settled.gone ? Date.now() - plusAt : null;
     const seen = f.isDetached() ? null : await f.evaluate(readPage, n).catch((e) => ({ error: String(e.message).slice(0, 80) }));
     const sb = await sidebarNow();
-    const after = { gone: f.isDetached(), seen, sidebar: { current: sb.current, standby: sb.standby }, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0, settled: !!settled && !settled.gone };
+    const after = { gone: f.isDetached(), seen, sidebar: { current: sb.current, standby: sb.standby }, tabs: await chatTabs(), pages: want ? await pagesMade(want) : 0, settled: !!settled && !settled.gone, settledMs };
     console.log(`  note  ${label} (${how}): before ${JSON.stringify(before)}; after ${JSON.stringify(after)}`);
     const r = { agent, round: n, typed, how, before, after };
     fs.writeFileSync(path.join(dir, `${agent.replace(/\s+/g, '-').toLowerCase()}-${n}.json`), JSON.stringify(r, null, 1));
