@@ -6,7 +6,9 @@
 /*
  * The Antigravity engine's listing of agy's MCP servers for Show MCP Servers (src/antigravity/index.js mcpListing):
  * `agy mcp list` run with the program, arguments and environment of the channel the conversation runs on, in the
- * conversation's folder, its output given as agy printed it. The stand-in agy (test/fake-agy.js) is started as a
+ * conversation's folder, its output given as agy printed it; and, since that lists only agy's global configuration,
+ * the names of the servers of the enabled plugins `agy plugin list --json` gives and of the folder's
+ * .agents/mcp_config.json. The stand-in agy (test/fake-agy.js) is started as a
  * program of its own: `node test/fake-agy.js`. Asking starts no `agy acp`. Ids are made up.
  */
 const nodeTest = require('node:test');
@@ -23,6 +25,7 @@ const { V, setup } = require('./helpers');
 const FAKE = path.join(__dirname, '..', '..', '..', 'test', 'fake-agy.js');
 const ID = '00000000-0000-4000-8000-000000000042';
 const LISTED = ['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js'];
+const PLUGINS = [{ plugin: 'agent-work-plan', name: 'work_plan' }];
 
 /* A folder whose .agents/mcp_config.json names `names`. */
 function folderWith(t, names) {
@@ -46,8 +49,26 @@ test("it runs the channel's agy with `mcp list` in the conversation's folder and
   const got = await ag.mcpListing({ sessionId: ID, cwd });
   assert.equal(got.failed, '');
   assert.equal(got.command, `${process.execPath} ${FAKE} mcp list`);
-  assert.equal(got.output, [...LISTED, 'repo-tools  stdio  enabled  (workspace)'].join('\n'));
+  assert.equal(got.output, LISTED.join('\n'), "agy's own listing, of its global configuration alone");
+  assert.deepEqual(got.plugins, { command: `${process.execPath} ${FAKE} plugin list --json`, servers: PLUGINS, failed: '' },
+    "the servers of the enabled plugins agy lists; the turned-off plugin's are left out");
+  assert.deepEqual(got.workspace, { file: path.join(cwd, '.agents', 'mcp_config.json'), servers: ['repo-tools'], why: '' });
   assert.equal(agents.length, 0, 'no agy acp is started for it');
+});
+
+test("a plugin list agy cannot give, and a workspace file that is missing or not JSON, are said, beside agy's own listing", async (t) => {
+  const { ag } = onNode(t, { env: { FAKE_AGY_PLUGINS: 'fail' } });
+  const bad = folderWith(t, []);
+  fs.writeFileSync(path.join(bad, '.agents', 'mcp_config.json'), '{ "mcpServers": ');
+  const got = await ag.mcpListing({ sessionId: ID, cwd: bad });
+  assert.deepEqual([got.failed, got.output, got.plugins.failed, got.plugins.servers, got.workspace.servers], ['', LISTED.join('\n'), 'exited with code 1', [], []]);
+  assert.match(got.workspace.why, /^it is not JSON: /);
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-agy-mcp-none-'));
+  t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
+  assert.deepEqual((await ag.mcpListing({ sessionId: ID, cwd: empty })).workspace, { file: path.join(empty, '.agents', 'mcp_config.json'), servers: [], why: 'there is no such file' });
+  const named = folderWith(t, []);
+  fs.writeFileSync(path.join(named, '.agents', 'mcp_config.json'), '{ "servers": {} }');
+  assert.deepEqual((await ag.mcpListing({ sessionId: ID, cwd: named })).workspace.why, 'it has no mcpServers object');
 });
 
 test('a run that fails says how, with what agy printed; the channel\'s environment reached it', async (t) => {
@@ -67,7 +88,8 @@ test('a run that does not end is stopped and says so', async (t) => {
 test('with no folder, or one that is gone, it still runs', async (t) => {
   const { ag } = onNode(t);
   assert.equal((await ag.mcpListing({ sessionId: ID, cwd: path.join(os.tmpdir(), 'agent-tower-no-such-folder-0') })).output, LISTED.join('\n'));
-  assert.equal((await ag.mcpListing()).output, LISTED.join('\n'));
+  const none = await ag.mcpListing();
+  assert.deepEqual([none.output, none.plugins.servers], [LISTED.join('\n'), PLUGINS]);
 });
 
 test('without an agy to run it rejects with the reason the engine gives, and starts nothing', async (t) => {

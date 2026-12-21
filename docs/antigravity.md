@@ -190,13 +190,15 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | **Sign In to Claude Code or Codex** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
-| **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints. If Agent Tower finds no `agy`, or the command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
+| **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints, which covers only `~/.gemini/config/mcp_config.json`. Below that, it names the MCP servers of the plugins that `agy plugin list --json` reports as enabled, and those in the folder's `.agents/mcp_config.json`. If Agent Tower finds no `agy`, or a command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
 ## Limits
 
 - Over ACP, `agy` doesn't let you rename an Antigravity conversation, delete it, or rewind it to an earlier message.
 - An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open. Its model can't request a task.
+- With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), which doesn't let them write to `~/.agent-work-plan` or `~/.gemini`. Messages to other conversations, a supervisor's requests and the plugin's row command then fail unless `agy` runs the command outside the sandbox.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE store theirs elsewhere.
+- `agy` doesn't remember **Allow in this project** for an MCP tool, such as the plan's `set_status`: it asks again in the next turn.
 - An Antigravity [supervisor](#supervisors-and-skills) starts only Antigravity conversations. It refuses requests for [temporary](temporary-conversations.md) conversations.
 
 ## See also
