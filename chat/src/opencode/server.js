@@ -26,9 +26,10 @@ const childProcess = require('child_process');
 const brand = require('../brand');
 const download = require('./download');
 
-/* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. */
-const INSTALL_HINT = 'Install OpenCode 2 with `npm install -g @opencode/cli`, then try again. OpenCode 1 also works for '
-  + 'chatting: `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai` installs it. If OpenCode is '
+/* Each use of OpenCode looks for it again (findOpenCode), so one installed meanwhile needs no reload. How to install it
+   is how src/engines/registry.js gives it. */
+const STEPS = require('../../../src/engines/registry').byId('opencode').install;
+const INSTALL_HINT = `Install OpenCode with \`${STEPS.posix}\` on macOS and Linux, or \`${STEPS.win32}\` on Windows, then try again. If OpenCode is `
   + 'installed somewhere else, set its path in your user settings, or in the remote machine\'s settings over Remote-SSH.';
 
 /* Added to the notFound message where an archive is published for the machine (download.js). */
@@ -176,7 +177,11 @@ function findOpenCode(opts = {}) {
   if (old) return old;
   const more = download.available(platform, arch) ? ` ${DOWNLOAD_HINT}` : '';
   const passed = script ? ` ${script} was skipped: it is a script that does not start an opencode.exe.` : '';
-  throw new OpenCodeError('notFound', `OpenCode was not found.${passed} ${INSTALL_HINT}${more}`);
+  /* The search found none: OpenCode is not installed, which Agent Tower offers to install (chat/src/host/agent-install.js). */
+  const e = new OpenCodeError('notFound', `OpenCode was not found.${passed} ${INSTALL_HINT}${more}`);
+  e.notInstalled = true;
+  e.engine = 'opencode';
+  throw e;
 }
 
 /* The first OpenCode its question tool's forms were seen to work with: 2.4.1 asks them as elicitation/create once the

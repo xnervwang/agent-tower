@@ -59,7 +59,7 @@ function setup({ scratchOf = null, modelsState = null, statsError = null, record
     timeZone: () => 'America/Los_Angeles',
     canDownload: () => canDownload,
     configuredOpenCode: () => configured,
-    commands: { download: 'x.downloadOpenCode', logs: 'x.showLogs' },
+    commands: { download: 'x.downloadOpenCode', logs: 'x.showLogs', install: 'x.installAgent' },
     now: () => (clock ? clock.at : Date.UTC(2026, 10, 26, 8, 30)),
     setInterval: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearInterval: () => {},
@@ -674,7 +674,7 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   source.onDidChangeSessionsNotice(() => told++);
   assert.equal(source.sessionsNotice(), null);
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
-  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or download it with the button here.',
+  assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.',
     actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
   assert.equal(told, 1);
   listError.current = new Error('session.list was not JSON');
@@ -686,8 +686,9 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   assert.equal(told, 3);
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
-  assert.deepEqual(nowhere.sessionsNotice().actions.map((a) => a.label), ['Show Logs'], 'no download for a platform without a build');
-  assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or set the path of the one you have in agentTower.chat.opencode.path.');
+  assert.deepEqual(nowhere.sessionsNotice().actions, [{ label: 'Install OpenCode', command: 'x.installAgent', arguments: ['opencode'] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }],
+    'no download for a platform without a build: Install OpenCode, Install an Agent for OpenCode, which says how to install it');
+  assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.');
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
 });
 

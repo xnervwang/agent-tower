@@ -239,7 +239,7 @@ const path = require('path');
 const { launchOf, pick } = require('../channels');
 const { foreignNote } = require('../foreign-path');
 const pin = require('./channel-pin');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing, missingStartPath } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, notInstalledError, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing, missingStartPath } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* One folder reached by two paths (through a link to it or to a folder above it) holds the same program. The file's own
    name is kept: one program can act by the name it is run under (a toolbox's shims are links to it), so another name
@@ -2074,15 +2074,18 @@ function createConversation(opts) {
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
     relaunch = false;
-    if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
+    /* None found, or the one found cannot be run, is Claude Code not installed (launch.js notInstalledError); a program
+       the channel names or the process wrapper that is not there is a setting to mend. */
+    if (!l) throw notInstalledError();
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
     if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command, ch.wrapperSetting)), { code: 'notFound' });
+    if (missing && !ch.program) throw notInstalledError(`Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`);
     if (missing) {
       /* A path that does not exist may be another machine's, brought here with the user settings (foreign-path.js). */
-      const elsewhereNote = ch.program && missing === 'does not exist' ? foreignNote(l.command) : '';
-      throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.${elsewhereNote ? ` ${elsewhereNote}` : ''}`
-        : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });
+      const elsewhereNote = missing === 'does not exist' ? foreignNote(l.command) : '';
+      throw Object.assign(new Error(`Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.${elsewhereNote ? ` ${elsewhereNote}` : ''}`),
+        { code: 'notFound' });
     }
     stderr = '';
     started = l.command;
@@ -2452,9 +2455,11 @@ function createConversation(opts) {
   /* An event of the engine's own parts (extras.js), sent as the conversation's. */
   conv.emitOwn = (ev) => emit(ev);
 
-  /* What a turn whose program could not start ends with: what the program said, when that names a cause such as
-     signing in, else notStarted, since no model was asked anything. */
+  /* What a turn whose program could not start ends with: notInstalled, naming the engine, for a program that is not
+     installed (launch.js notInstalledError), in the error's words; else what the program said, when that names a cause
+     such as signing in, else notStarted, since no model was asked anything. */
   const notStartedOf = (err) => {
+    if (err && err.notInstalled === true) return { kind: 'notInstalled', notInstalled: true, engine: 'claude', message: err.message };
     const said = errorOf({ result: err.message });
     return err.code === 'elsewhere' ? { kind: 'permission', message: err.message } : said.kind === 'unavailable' ? { kind: 'notStarted', message: err.message } : said;
   };

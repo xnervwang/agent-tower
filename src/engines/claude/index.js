@@ -155,7 +155,7 @@ const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT, LIVE_RUNNING } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
-const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, notInstalledError,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper, missingStartPath } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
@@ -565,10 +565,11 @@ function createEngine(ctx = {}) {
     }
     return found;
   };
-  /* The program a conversation starts when its channel names none; it says where to set one when there is none. */
+  /* The program a conversation starts when its channel names none; when there is none, an error that says Claude Code
+     is not installed (launch.js notInstalledError), in words that say where to set one. */
   const ownProgram = async () => {
     const p = await program();
-    if (!p) { found = null; throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' }); }
+    if (!p) { found = null; throw notInstalledError(); }
     return p;
   };
   /* A model as it is kept for a conversation: the program's own one as none, so that the next start leaves it to the

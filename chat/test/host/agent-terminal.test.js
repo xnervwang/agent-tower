@@ -8,7 +8,8 @@
  * Terminal (src/host/codex-terminal.js), on src/host/agent-terminal.js as Open Claude Code in Terminal is: the program,
  * arguments, environment, folder, place, name and icon of the terminal each opens; that the session is a new one;
  * how the command line is quoted on macOS, Linux and Windows; the OpenCode and Codex pages' rows in the command menu
- * (media/composer.js) and their /terminal (index.js), and the commands' registration.
+ * (media/composer.js) and their /terminal (index.js), the commands' registration, and the install button a warning
+ * that found no program offers only for an agent that names its engine to install (agent.install).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const { createOpenCodeTerminal, argsFor, COMMAND: OC_COMMAND, NAME: OC_NAME, ICON: OC_ICON, CALLER } = require('../../src/host/opencode-terminal');
 const { createCodexTerminal, listsNoDaemon, readHelp, COMMAND: CX_COMMAND, NAME: CX_NAME, ICON: CX_ICON } = require('../../src/host/codex-terminal');
+const { createAgentTerminal } = require('../../src/host/agent-terminal');
 const C = require('../../media/composer.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -31,11 +33,14 @@ function emitter() {
   return event;
 }
 
-/* A fake window that records the terminals made, the channel picks asked and the warnings shown. */
+/* A fake window that records the terminals made, the channel picks asked, the warnings shown with their buttons, and
+   the commands run. */
 function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
   const terminals = [];
   const picks = [];
   const warnings = [];
+  const buttons = [];
+  const commands = [];
   const integration = emitter();
   const ended = emitter();
   const closed = emitter();
@@ -52,11 +57,13 @@ function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
         return t;
       },
       showQuickPick: async (list, opts) => { picks.push({ list, opts }); return picked ? list.find((x) => x.label === picked) : undefined; },
-      showWarningMessage: async (m) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); },
+      /* Answered with the first button it offers, as a user who takes it. */
+      showWarningMessage: async (m, ...items) => { warnings.push(String(m).replace(/^\[[^\]]*\] /, '')); buttons.push(items); return items[0]; },
       onDidChangeTerminalShellIntegration: integration,
       onDidEndTerminalShellExecution: ended,
       onDidCloseTerminal: closed,
     },
+    commands: { executeCommand: async (...a) => { commands.push(a); } },
   };
   /* The shell of terminal `x` reports its shell integration, which runs what it is given. */
   const integrate = (x) => {
@@ -64,7 +71,7 @@ function fakeVscode({ shell = '/bin/bash', picked = null } = {}) {
     integration.fire({ terminal: x, shellIntegration: x.shellIntegration });
   };
   const end = (x, value, exitCode) => ended.fire({ terminal: x, execution: { commandLine: { value } }, exitCode });
-  return { vscode, terminals, picks, warnings, integrate, end, events: { integration, ended, closed } };
+  return { vscode, terminals, picks, warnings, buttons, commands, integrate, end, events: { integration, ended, closed } };
 }
 
 const OC2 = { path: '/home/u/.agent-tower-chat/opencode/2.4.1/opencode', version: { major: 2, minor: 4, patch: 1, text: '2.4.1' } };
@@ -315,4 +322,23 @@ test('the commands are registered and contributed, in the Command Palette of a t
     { command: CX_COMMAND, title: 'Open a New Codex Session in Terminal', category: 'Agent Tower' }]);
   assert.deepEqual(pkg.contributes.menus.commandPalette.filter((x) => [OC_COMMAND, CX_COMMAND].includes(x.command)),
     [{ command: OC_COMMAND, when: 'isWorkspaceTrusted' }, { command: CX_COMMAND, when: 'isWorkspaceTrusted' }]);
+});
+
+test('Codex and OpenCode found nowhere: their warnings offer to install them, as an agent that names its engine to install does', async () => {
+  const tick = () => new Promise((r) => setImmediate(r));
+  const cx = codex({ channels: [DEFAULT], program: '' });
+  assert.equal(await cx.t.open({}), false);
+  await tick();
+  assert.deepEqual([cx.buttons, cx.commands], [[['Install Codex']], [['agentTower.installAgent', 'codex']]], 'Codex: Install Codex');
+  const oc = openCode({ found: null });
+  assert.equal(await oc.t.open({}), false);
+  await tick();
+  assert.deepEqual([oc.buttons, oc.commands], [[['Install OpenCode']], [['agentTower.installAgent', 'opencode']]], 'OpenCode: Install OpenCode');
+  /* The field is the agent's: an agent of another id that sets it gets its own button and command argument. */
+  const w = fakeVscode();
+  const t = createAgentTerminal({ vscode: w.vscode, agent: { label: 'Codex', name: 'Codex', notFound: 'Codex was not found.', noChannel: 'none', install: 'codex', cannotStart: () => '' },
+    engine: () => ({ program: async () => '', channels: () => [DEFAULT] }) });
+  assert.equal(await t.open({}), false);
+  await tick();
+  assert.deepEqual([w.warnings, w.buttons, w.commands], [['Codex was not found.'], [['Install Codex']], [['agentTower.installAgent', 'codex']]]);
 });

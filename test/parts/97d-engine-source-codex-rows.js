@@ -337,12 +337,12 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     for (const fn of [...usedFns]) fn();
     await new Promise((r) => setImmediate(r));
     const want = {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
-      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: ['openai.chatgpt'] },
+      text: 'Codex was not found. Install it with the button here, or install OpenAI\'s Codex extension, or set the program to start in agentTower.chat.codex.channels.',
+      actions: [{ label: 'Install Codex', command: 'agentTower.installAgent', arguments: ['codex'] },
         { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
     };
     eq([cx.sessionsNotice(), told], [want, 1],
-      'once one has been, the list says Codex was not found and how to install it, with buttons for Codex\'s extension and the channels setting');
+      'once one has been, the list says Codex was not found and how to install it, with Install Codex, which offers to install it, and the channels setting');
     channels = [{ name: 'Work', program: '/opt/codex/bin/codex', args: [], env: {} }];
     await cx.listSessions({ folders: ['/w'] });
     eq([cx.sessionsNotice(), told], [null, 2], 'a channel that names a program has no such row');

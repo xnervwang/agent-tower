@@ -78,9 +78,12 @@ const FIELDS = Object.freeze({
      AGENTS), whose rows offer Open in Agent Tower Chat: the work plan plugin's data folder in its plugins/data folder and
      its home folder, home(env, homeDir); null for one listed otherwise (OpenCode's, by the chat pages' own source). */
   ownSource: 'source',
-  /* How its makers say to install its program, for the dialog a new conversation of it brings up while the program is
-     not found (chat/src/host/agent-install.js): the command for macOS and Linux (posix) and for Windows (win32), and
-     the page those come from (page). */
+  /* How its makers say to install its program, for the dialog that offers to install it while the program is not found
+     (chat/src/host/agent-install.js): the command for macOS and Linux (posix) and for Windows (win32), the page those
+     come from (page), the name of what it installs (name, as the Install button names it), the section of Agent Tower's
+     docs/install-agents.md that says how to install it by hand (doc, the section's anchor), and what is left to do once
+     it is installed (setup): 'page', the conversation's own page, which signs in where the program asks for it, or the
+     command that signs in or connects a provider (SETUPS). */
   install: 'install',
   /* The engine whose chat page its conversations get: its own, or for one without a page of its own yet, the engine
      named. The page's body names that engine (data-agent). */
@@ -139,6 +142,10 @@ const FIELDS = Object.freeze({
 });
 /* The values of midTurnMessage. */
 const MID_TURN = Object.freeze(['steer', 'queue']);
+/* The values of install.setup: the page, Sign In to an Agent, and Connect a Model Provider. */
+const SETUPS = Object.freeze(['page', 'agentTower.chat.signIn', 'agentTower.chat.connectProvider']);
+/* The fields of install. */
+const INSTALL_FIELDS = Object.freeze(['posix', 'win32', 'page', 'name', 'doc', 'setup']);
 
 const ENGINES_GIVEN = [
   {
@@ -159,7 +166,8 @@ const ENGINES_GIVEN = [
     officialExtension: 'anthropic.claude-code',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
     /* Claude Code's Native Install. */
-    install: { posix: 'curl -fsSL https://claude.ai/install.sh | bash', win32: 'irm https://claude.ai/install.ps1 | iex', page: 'https://code.claude.com/docs/en/setup' },
+    install: { posix: 'curl -fsSL https://claude.ai/install.sh | bash', win32: 'irm https://claude.ai/install.ps1 | iex', page: 'https://code.claude.com/docs/en/setup',
+      name: 'Claude Code', doc: 'claude-code', setup: 'page' },
     page: 'claude',
     look: 'panel',
     acp: false,
@@ -202,7 +210,8 @@ const ENGINES_GIVEN = [
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CODEX_HOME || path.join(home, '.codex') },
     /* The standalone installers of Codex's README. */
     install: { posix: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
-      win32: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"', page: 'https://github.com/openai/codex' },
+      win32: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"', page: 'https://github.com/openai/codex',
+      name: 'Codex', doc: 'codex', setup: 'page' },
     page: 'codex',
     look: 'codex',
     acp: false,
@@ -244,7 +253,7 @@ const ENGINES_GIVEN = [
     ownSource: { planDir: PLAN_DIR, home: (env, home) => path.join(home, '.gemini') },
     /* The CLI tab of Antigravity's Get started. */
     install: { posix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', win32: 'irm https://antigravity.google/cli/install.ps1 | iex',
-      page: 'https://antigravity.google/docs/getting-started?tab=cli' },
+      page: 'https://antigravity.google/docs/getting-started?tab=cli', name: 'Antigravity CLI', doc: 'antigravity', setup: 'agentTower.chat.signIn' },
     page: 'antigravity',
     look: 'panel',
     acp: true,
@@ -287,7 +296,8 @@ const ENGINES_GIVEN = [
     officialExtension: '',
     ownSource: null,
     /* OpenCode's Intro: its install script, and on Windows, where that script does not run, its npm package. */
-    install: { posix: 'curl -fsSL https://opencode.ai/v2/install | bash', win32: 'npm install -g @opencode/cli', page: 'https://opencode.ai/docs/' },
+    install: { posix: 'curl -fsSL https://opencode.ai/v2/install | bash', win32: 'npm install -g @opencode/cli', page: 'https://opencode.ai/docs/',
+      name: 'OpenCode', doc: 'opencode', setup: 'agentTower.chat.connectProvider' },
     page: 'opencode',
     look: 'panel',
     acp: true,
@@ -317,7 +327,10 @@ function ofKind(kind, v) {
   if (kind === 'strings') return Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && s);
   if (kind === 'pattern') return v === null || v instanceof RegExp;
   if (kind === 'source') return v === null || (!!v && typeof v === 'object' && typeof v.planDir === 'string' && !!v.planDir && typeof v.home === 'function');
-  if (kind === 'install') return !!v && typeof v === 'object' && ['posix', 'win32', 'page'].every((k) => typeof v[k] === 'string' && !!v[k]);
+  if (kind === 'install') {
+    return !!v && typeof v === 'object' && INSTALL_FIELDS.every((k) => typeof v[k] === 'string' && !!v[k]) && Object.keys(v).every((k) => INSTALL_FIELDS.includes(k))
+      && /^[a-z0-9-]+$/.test(v.doc) && SETUPS.includes(v.setup);
+  }
   return false;
 }
 
@@ -331,7 +344,7 @@ function check(list) {
     if (!d || typeof d !== 'object') throw new Error(`an engine's description is ${JSON.stringify(d)}`);
     for (const [k, kind] of Object.entries(FIELDS)) {
       if (!Object.prototype.hasOwnProperty.call(d, k)) throw new Error(`the description of engine ${name} has no ${k}`);
-      if (!ofKind(kind, d[k])) throw new Error(`the ${k} of engine ${name} is not ${kind === 'strings' ? 'a list of strings' : kind === 'source' ? 'null or { planDir, home() }' : kind === 'install' ? '{ posix, win32, page }' : kind === 'pattern' ? 'null or a RegExp' : `a ${kind}`}`);
+      if (!ofKind(kind, d[k])) throw new Error(`the ${k} of engine ${name} is not ${kind === 'strings' ? 'a list of strings' : kind === 'source' ? 'null or { planDir, home() }' : kind === 'install' ? `{ ${INSTALL_FIELDS.join(', ')} }, its doc an anchor and its setup one of ${SETUPS.join(', ')}` : kind === 'pattern' ? 'null or a RegExp' : `a ${kind}`}`);
     }
     for (const k of Object.keys(d)) if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) throw new Error(`the description of engine ${name} has a field no engine has: ${k}`);
     if (!/^[a-z][a-z0-9-]*$/.test(d.id)) throw new Error(`the id of engine ${JSON.stringify(d.id)} is not a lower-case name`);
@@ -422,7 +435,7 @@ const pageOf = (id) => (byId(id) || {}).page || '';
 const PAGE_ENGINES = Object.freeze(ENGINE_IDS.filter((id) => byId(id).page === id));
 
 module.exports = {
-  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN,
+  FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, SETUPS,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
   listedForNew,
 };

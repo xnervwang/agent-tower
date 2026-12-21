@@ -8525,6 +8525,31 @@
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
+  /* Install <name> under an error that says the agent's program is not installed (the view model's notice `install`
+     { engine, name }), among the ways on under a failed turn, else after the notice's words: it asks the window to
+     install it ('installAgent' { engine }), whose dialog says how (chat/src/host/agent-install.js). */
+  function paintInstall(entry, item) {
+    const want = item && item.install && typeof item.install.engine === 'string' && item.install.engine ? item.install : null;
+    if (!want) {
+      if (entry.installBtn) { entry.installBtn.remove(); entry.installBtn = null; }
+      return;
+    }
+    if (!entry.installBtn) {
+      const b = el('button', 'error-way error-install', '');
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const w = b.dataset.engine;
+        if (w) api.postMessage({ type: 'installAgent', engine: w });
+      });
+      entry.installBtn = b;
+    }
+    entry.installBtn.dataset.engine = want.engine;
+    put(entry.installBtn, `Install ${String(want.name || want.engine)}`);
+    const home = (entry.fail && entry.el.querySelector('.error-ways')) || entry.el;
+    if (entry.installBtn.parentNode !== home) home.append(entry.installBtn);
+  }
+
   /* Sets `node` to `text` with each web address in it a link (P.webRuns), which opens as the log's links do, when the
      text differs from what it holds. */
   function linksIn(node, text) {
@@ -11396,6 +11421,7 @@
         entry.el.className = `notice level-${item.level || 'info'}`;
         if (item.turnError === true && item.system !== true) fillTurnError(entry, item);
         else fillNotice(entry, item);
+        paintInstall(entry, item);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
