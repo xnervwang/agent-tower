@@ -9,6 +9,8 @@
  * dirs.js's host folder (run/<machine>/host), with the extension's own layout, where <hash> is taken from the files: a
  * build that keeps the version number but changes a file gets a folder of its own, and a host never runs a mix of two
  * builds. A copy is made in a temporary folder and renamed into place, so a host never starts from a half-written one.
+ * A copy that lost files since (a removal that stopped part way) is not one: install() puts a whole one in its place,
+ * or, where the broken one cannot be moved, beside it under <version>.<random>-<hash>/ (COPY_NAME).
  *
  * Its MANIFEST.json is { version, hash, files, takes }: `takes` what a host of this build takes on from the host that
  * hands over to it (handoff.js TAKES), which that host reads before it leaves anything to this build (handoff.js
@@ -135,6 +137,10 @@ const COPIED = Object.freeze([
   'chat/src/claude-workplan',
 ]);
 const MANIFEST = 'MANIFEST.json';
+/* The name of a copy's folder, with the build it is of: <version>-<hash>, or <version>.<8 hex>-<hash> for one made
+   beside a broken copy that could not be moved (install()). main.js reads its own build from it and removes the
+   copies it does not run from by it. */
+const COPY_NAME = /^[0-9A-Za-z._]+-([0-9a-f]{12})$/;
 
 /* The files under `root` that COPIED names, as paths relative to it with forward slashes, sorted. */
 function filesOf(root) {
@@ -175,37 +181,78 @@ function buildOf(root = path.join(__dirname, '..', '..')) {
   return hashOf(root, filesOf(root));
 }
 
+/* Whether `dir` is a whole copy of build `hash`, whose files are `files`: its manifest names that build, and every one of
+   the files is there. A removal that stopped part way may leave the manifest and main.js and not the rest. */
+function whole(dir, hash, files) {
+  try {
+    const m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8'));
+    if (!m || m.hash !== hash) return false;
+    for (const f of files) if (!fs.statSync(path.join(dir, ...f.split('/'))).isFile()) return false;
+    return fs.statSync(path.join(dir, 'src', 'agent-host', 'main.js')).isFile();
+  } catch (_) { return false; }
+}
+
+const removeAll = (p) => { try { fs.rmSync(p, { recursive: true, force: true }); } catch (_) { /* in use; main.js removes a folder left aside */ } };
+const random = () => crypto.randomBytes(4).toString('hex');
+
 /*
- * Makes the copy for the extension at `root` under `hostDir` (dirs.js host) unless it is there already. Returns
- * { dir, main, build }, `main` being the copy's main.js and `build` its hash.
+ * Makes the copy for the extension at `root` under `hostDir` (dirs.js host) unless a whole one is there already.
+ * Returns { dir, main, build }, `main` being the copy's main.js and `build` its hash.
+ *
+ * The copy goes to <version>-<hash>. A folder there that is not a whole copy (whole()), as a removal that stopped part
+ * way leaves one, is replaced: moved aside to <version>-<hash>.stale-<random> and removed once the new copy is in its
+ * place. Windows refuses to move a folder while a file in it is open (EPERM, EBUSY); the new copy then goes beside it,
+ * to <version>.<random>-<hash>, which the next calls return while the broken folder stays, and a host that runs from
+ * either removes the other (main.js). Of two windows making the same copy at once, each looks again before it moves a
+ * folder aside, and keeps the other's whole copy when it finds one in place.
  */
 function install({ root = path.join(__dirname, '..', '..'), hostDir, version } = {}) {
   let v = version;
   if (!v) { try { v = String(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version || '0'); } catch (_) { v = '0'; } }
   const files = filesOf(root);
   const hash = hashOf(root, files);
-  const dir = path.join(hostDir, `${v.replace(/[^A-Za-z0-9._-]/g, '_')}-${hash}`);
-  const main = path.join(dir, 'src', 'agent-host', 'main.js');
-  try {
-    const m = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8'));
-    if (m && m.hash === hash && fs.existsSync(main)) return { dir, main, build: hash };
-  } catch (_) { /* not copied yet */ }
+  const name = v.replace(/[^A-Za-z0-9._-]/g, '_');
+  const dir = path.join(hostDir, `${name}-${hash}`);
+  const isWhole = (at) => whole(at, hash, files);
+  const copyAt = (at) => ({ dir: at, main: path.join(at, 'src', 'agent-host', 'main.js'), build: hash });
+  if (isWhole(dir)) return copyAt(dir);
+  /* A whole copy made beside a broken one that could not be moved. */
+  let names = [];
+  try { names = fs.readdirSync(hostDir).sort(); } catch (_) { names = []; }
+  const beside = names.find((n) => n.startsWith(`${name}.`) && /^[0-9a-f]{8}$/.test(n.slice(name.length + 1, -(hash.length + 1)))
+    && n.endsWith(`-${hash}`) && isWhole(path.join(hostDir, n)));
+  if (beside) return copyAt(path.join(hostDir, beside));
+
   fs.mkdirSync(hostDir, { recursive: true, mode: 0o700 });
-  const part = `${dir}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  for (const f of files) {
-    const to = path.join(part, ...f.split('/'));
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(path.join(root, f), to);
-  }
-  fs.writeFileSync(path.join(part, MANIFEST), JSON.stringify({ version: v, hash, files, takes: require('./handoff').TAKES }, null, 1));
+  const part = `${dir}.${process.pid}.${random()}.tmp`;
   try {
-    fs.renameSync(part, dir);
-  } catch (e) {
-    /* Another window made the same copy first. */
-    fs.rmSync(part, { recursive: true, force: true });
-    if (!fs.existsSync(main)) throw e;
+    for (const f of files) {
+      const to = path.join(part, ...f.split('/'));
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(path.join(root, f), to);
+    }
+    fs.writeFileSync(path.join(part, MANIFEST), JSON.stringify({ version: v, hash, files, takes: require('./handoff').TAKES }, null, 1));
+  } catch (e) { removeAll(part); throw e; }
+  try { fs.renameSync(part, dir); return copyAt(dir); } catch (_) { /* a folder is in the way */ }
+  /* Another window made the same copy first. */
+  if (isWhole(dir)) { removeAll(part); return copyAt(dir); }
+  /* A broken copy: moved aside, unless another window has just moved it (ENOENT), and replaced. */
+  const aside = `${dir}.stale-${random()}`;
+  let moved = false;
+  let stuck = false;
+  try { fs.renameSync(dir, aside); moved = true; } catch (e) { stuck = !e || e.code !== 'ENOENT'; }
+  if (!stuck) {
+    let placed = false;
+    try { fs.renameSync(part, dir); placed = true; } catch (_) { placed = false; }
+    if (moved) removeAll(aside);
+    if (placed) return copyAt(dir);
+    /* Another window put its copy in place between the two moves. */
+    if (isWhole(dir)) { removeAll(part); return copyAt(dir); }
   }
-  return { dir, main, build: hash };
+  /* The broken copy stays where it is (on Windows, a file in it is open): this one goes beside it. */
+  const other = path.join(hostDir, `${name}.${random()}-${hash}`);
+  try { fs.renameSync(part, other); } catch (e) { removeAll(part); throw e; }
+  return copyAt(other);
 }
 
-module.exports = { install, filesOf, buildOf, COPIED, MANIFEST };
+module.exports = { install, filesOf, buildOf, COPIED, MANIFEST, COPY_NAME };
