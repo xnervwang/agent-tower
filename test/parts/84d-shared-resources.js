@@ -111,7 +111,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* ── drop and list ── */
   const listed = run('list');
-  eq([listed.status, listed.out.split('\n').length, listed.out.split('\n')[0]], [0, haveGit ? 3 : 2, `${data} (dir) - data for the repro`],
+  /* Python writes its lines with CRLF to a pipe on Windows. */
+  const lines = listed.out.split(/\r?\n/);
+  eq([listed.status, lines.length, lines[0]], [0, haveGit ? 3 : 2, `${data} (dir) - data for the repro`],
     'list gives one line for each registered path');
   const dropped = run('drop', link);
   eq([dropped.status, read(own).resources.some((r) => r.path === link), fs.lstatSync(link).isSymbolicLink()], [0, false, true],
