@@ -200,10 +200,17 @@
   };
   /* A card's second line: where it is and how many rows are under way; for this window's own, whose border says where
      it is, the rows alone. */
+  const shortPlace = (n) => {
+    const w = n.where || {};
+    if (w.kind === 'window') return w.label || words.window;
+    if (w.kind === 'background') return words.backgroundShort;
+    return placeWords(n);
+  };
   const metaOf = (n) => {
     const doing = n.doing > 0 ? fmt(words.doingN, n.doing) : '';
     if (n.where && n.where.kind === 'here') return doing || placeWords(n);
-    return [placeWords(n), doing].filter(Boolean).join(' \u00b7 ');
+    const dot = ' \u00b7 ';
+    return [[placeWords(n), doing].filter(Boolean).join(dot), [shortPlace(n), doing].filter(Boolean).join(dot), shortPlace(n)];
   };
   const byKey = new Map();
 

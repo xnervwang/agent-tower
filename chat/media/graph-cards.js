@@ -15,6 +15,7 @@
  *   GraphCards.defs(svg)                       the arrow heads, once per svg
  *   GraphCards.card(parent, spec)              a card centred at spec.x, spec.y; returns its <g>
  *       spec: { x, y, w = CARD_W, h = CARD_H, title, meta, engine, dot, badges, place, steward, key, cls, tip }
+ *       meta     the second line, or several ways of saying it, longest first: the first that fits whole is drawn
  *       engine   a source id or an engine id ('claude-code', 'claude', 'codex', 'opencode', 'antigravity'), or a
  *                short mark of its own for things that are no conversation ({ mark: 'S', tone: 'sub' })
  *       dot      'working' | 'needs' | 'background' | 'idle' | ''
@@ -120,7 +121,10 @@
     }
     /* Too little room for the words leaves them out rather than showing a stub of them. */
     const room = bx - 33;
-    const meta = room >= 56 ? fit(spec.meta || '', room, fontOf(11)) : '';
+    /* `meta` may be several ways of saying the same, longest first: the first that fits whole is drawn. */
+    const ways = (Array.isArray(spec.meta) ? spec.meta : [spec.meta || '']).filter(Boolean);
+    const whole = ways.find((m) => widthOf(m, fontOf(11)) <= room);
+    const meta = room < 56 ? '' : whole || fit(ways[ways.length - 1] || '', room, fontOf(11));
     if (meta && !/^.{0,3}…$/.test(meta)) text(g, { x: 29, y: h - 8, class: 'gc-meta' }, meta);
     if (spec.tip) { const t = el('title', {}, g); t.textContent = spec.tip; }
     return g;
