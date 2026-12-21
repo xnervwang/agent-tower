@@ -29,8 +29,16 @@ _own = []
 
 
 def _platform():
-    """sys.platform as Node names it (process.platform): without the version some systems put after the name."""
-    return re.sub(r"\d+$", "", sys.platform) or sys.platform
+    """This system's name as Node gives it (process.platform). Both name Windows "win32". Python before 3.13 names
+    Android "linux", and only there has sys.getandroidapilevel(). Elsewhere sys.platform can end in the major version
+    of the system Python was built on ("freebsd14" before Python 3.14, "openbsd7", "sunos5", "aix7" before 3.8), which
+    Node's name leaves out. Cygwin's Python stays "cygwin": its pids are not the Windows pids Node's records hold."""
+    name = sys.platform
+    if name == "win32":
+        return name
+    if name == "linux" and hasattr(sys, "getandroidapilevel"):
+        return "android"
+    return re.sub(r"\d+$", "", name) or name
 
 
 def _domain():
