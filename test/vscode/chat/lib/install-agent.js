@@ -16,6 +16,10 @@
  * IA1 (not on Windows). New Codex Conversation in a Tab, with no codex where Agent Tower looks: the dialog says Codex is
  *   not installed and offers Install Codex first; Install Codex runs the command in the Install Codex terminal, and once
  *   the command ends the codex it put in ~/.local/bin is found, without a restart, and the new conversation opens on it.
+ * IA4 (not on Windows), after IA1. The conversation's first message starts its thread on the installed stand-in; then
+ *   the codex in ~/.local/bin goes and its app-server is ended, so the next message's turn cannot start codex: its error
+ *   says Codex is not installed, with Install Codex under it. That Install runs the install command again, and once codex
+ *   is found the message is sent again, once, and the page says "Installed. Sent your last message again."
  * IA2. Agent Tower: Install an Agent: the four agents, each saying whether it is installed; Antigravity not.
  * IA3. Install for an agent whose command fails (Antigravity on Linux and macOS, Codex on Windows): the dialog says the
  *   install command did not finish, with its exit code, the terminal its output is in and the steps by hand. On
@@ -23,6 +27,7 @@
  *   conversation. A shell that reports no shell integration never says how a command ended: then the dialog after the
  *   terminal is closed says the agent is still not found, which is said in a note.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { helpers } = require('./window');
@@ -90,6 +95,61 @@ async function run(t) {
     const chatTabs = () => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => x.input.uri.path.split("/")[1]);').catch(() => []);
     const terminals = () => w.call('return vscode.window.terminals.map((x) => x.name);').catch(() => []);
     const installed = path.join(prof.home, '.local', 'bin', 'codex');
+    /* The Codex page in front, and the lines of the stand-in's log. */
+    const codexPage = () => until(async () => {
+      for (const f of w.page.frames()) {
+        try { if (await f.evaluate(() => document.body.dataset.agent === 'Codex' && !!document.getElementById('input') && document.visibilityState === 'visible')) return f; } catch (_) { /* not ready */ }
+      }
+      return null;
+    }, 30000, 300);
+    const logged = () => { try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean); } catch (_) { return []; } };
+    const turnsWith = (words) => logged().filter((m) => m.method === 'turn/start' && JSON.stringify(m.params || {}).includes(words)).length;
+    const typeInto = async (f, words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); };
+    /* IA4: a turn whose codex went, installed again from Install under its error, and its message sent again. */
+    async function turnResend() {
+      const FIRST = 'Say hello.', AGAIN = 'Say hello again.';
+      let f = await codexPage();
+      if (!check(!!f, `${NAME}: the new Codex conversation's page is in front`, null)) return;
+      await typeInto(f, FIRST);
+      const began = await until(() => (turnsWith(FIRST) ? true : null), 60000, 500);
+      if (!check(!!began, `${NAME}: its first message starts a turn on the installed codex`, logged().map((m) => m.method).slice(-10))) return;
+      await sleep(3000);
+      fs.renameSync(installed, path.join(tools, 'codex-gone'));
+      const fakes = cp.spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' }).stdout.split('\n')
+        .filter((l) => l.includes(FAKE_CODEX)).map((l) => Number(l.trim().split(/\s+/)[0])).filter((n) => n > 0 && n !== process.pid);
+      for (const pid of fakes) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+      console.log(`  note  ${NAME}: codex removed from ~/.local/bin and ${fakes.length} stand-in app-server process(es) ended`);
+      await sleep(3000);
+      f = await codexPage();
+      await typeInto(f, AGAIN);
+      const button = await until(async () => {
+        for (const x of w.page.frames()) {
+          try { const b = await x.evaluate(() => { const e = [...document.querySelectorAll('.error-install')].find((n) => n.offsetParent); return e ? e.textContent : ''; }); if (b) return { f: x, text: b }; } catch (_) { /* not ready */ }
+        }
+        return null;
+      }, 60000, 500);
+      if (!check(!!button && button.text === 'Install Codex', `${NAME}: the turn that cannot start codex ends with its error and Install Codex under it`, button && button.text)) return;
+      check(turnsWith(AGAIN) === 0, `${NAME}: that message did not reach the model`, turnsWith(AGAIN));
+      await shot('install-agent-06-turn-error', { on: w.page, part: EDITOR, features: ['install-agent'],
+        expect: 'A Codex conversation in front: the reply to "Say hello.", then the message "Say hello again." and under it the error "Codex is not installed: no codex program on PATH, in Codex\'s VS Code extension or where its installers put it. …", with an Install Codex button. No dialog.' });
+      await button.f.click('.error-install').catch(() => {});
+      const asked = await dialogSaying(/Codex is not installed\./);
+      check(!!asked && offers(asked, ['Install Codex']), `${NAME}: Install under the error brings up the dialog`, asked);
+      await press('Install Codex');
+      const resent = await until(() => (turnsWith(AGAIN) ? true : null), 90000, 500);
+      check(!!resent && fs.existsSync(installed), `${NAME}: once codex is installed again the message is sent again by itself`, { turns: turnsWith(AGAIN), installed: fs.existsSync(installed) });
+      const said = await until(async () => {
+        for (const x of w.page.frames()) {
+          try { if (await x.evaluate(() => document.body.innerText.includes('Installed. Sent your last message again.'))) return true; } catch (_) { /* not ready */ }
+        }
+        return null;
+      }, 15000, 250);
+      check(!!said, `${NAME}: the page says "Installed. Sent your last message again."`, null);
+      await sleep(3000);
+      check(turnsWith(AGAIN) === 1, `${NAME}: the message is sent again once`, turnsWith(AGAIN));
+      await shot('install-agent-07-resent', { on: w.page, part: EDITOR, features: ['install-agent'],
+        expect: 'The same Codex conversation: after the error with Install Codex, the message "Say hello again." once more and the stand-in\'s reply to it, and the line "Installed. Sent your last message again." over the message box. No dialog.' });
+    }
 
     // IA1. Codex, not installed, installed from the dialog of a new Codex conversation.
     if (!WIN) {
@@ -117,6 +177,7 @@ async function run(t) {
         await sleep(500);
         await shot('install-agent-02-installed', { on: w.page, features: ['install-agent'],
           expect: 'A new Codex conversation in front in an editor tab, with the Install Codex terminal in the panel below, its last line "stand-in: codex is in" and a home folder\'s .local/bin. No dialog, no error notice.' });
+        if (opened) await turnResend();
       }
     }
 
