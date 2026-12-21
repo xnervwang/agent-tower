@@ -54,6 +54,8 @@ On Linux, tasks can run from the moment the machine starts, before anyone logs i
 | macOS | The LaunchAgent `~/Library/LaunchAgents/io.github.xnervwang.agent-tower.autostart.<id>.plist` | When you log in, and every minute |
 | Windows | The scheduled task `AgentTower-autostart-<id>` of your user, in the root folder of Task Scheduler | When you sign in, and every 5 minutes |
 
+Agent Tower derives the 16 hexadecimal characters in `<id>` from its data folder path (`~/.agent-tower`), so you get a different `<id>` and separate autostart entries for another data folder on the same machine, such as a test folder.
+
 On macOS, the system asks before a program uses the files in your Documents, Desktop or Downloads folder or in iCloud Drive. If a task's folder is in one of these locations and the task runs with VS Code closed, macOS may ask for permission to access the folder. The request names the program that runs the background process, such as node. Choose **Allow**.
 
 If you choose **Don't Allow**, or leave the request unanswered until the agent's start times out, the run fails with `macOS may be waiting for you to allow access to its folder, or access to it was not allowed`. For tasks with folders in these locations, the form explains the permission request under **Run while VS Code is closed**. To change your answer later, go to **System Settings > Privacy & Security**.

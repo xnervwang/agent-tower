@@ -14,8 +14,8 @@ A task the model creates is held to these limits:
 
 - It sends only to its own conversation.
 - It runs at most once every 5 minutes.
-- Up to 5 of a conversation's own tasks can remain eligible for future runs. Tasks that ended, were cancelled or were stopped at the model's request do not count.
-- It expires after 7 days unless the model specifies another number of days, up to 30.
+- In each conversation, up to 5 of the model's tasks can be active, paused or waiting for your approval at one time. Rejecting a task cancels it. Ended and cancelled tasks don't count, and neither does a task paused because the model asked to delete it.
+- By default, a task expires 7 days after the model requests it. Time spent waiting for your approval counts. The model can choose any number of days greater than 0 and up to 30. If it specifies a duration when it updates the task, that period starts at the time of the update.
 - Each run times out after two hours unless the model sets a time limit from 1 minute to 24 hours.
 
 The model can list, change or stop only the tasks that its conversation created or that send to it. It cannot start a run itself. If the model asks to delete a task, Agent Tower pauses it and shows `Paused: its conversation asked to stop it`. You can then resume or delete it.
