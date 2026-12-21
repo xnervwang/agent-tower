@@ -22,7 +22,11 @@ because a resource held by two conversations is found by reading one folder:
 
 `path` is absolute, its folder resolved with realpath and its last part left as it is, so that a symbolic link is
 registered as the link. `stat` is the lstat of that moment: Agent Tower does not offer to remove a path whose dev and ino
-no longer match. `repo` is a worktree's main work tree. `from` is the key of the conversation a resource was shared or
+no longer match. They are written as decimal text: Agent Tower reads JSON in JavaScript, where an integer above 2^53, as
+NTFS gives a file whose record was reused many times, loses its low digits, and the file renamed over a registered one
+could then pass for it. An entry written before has them as numbers; a write turns those that a JavaScript number holds
+exactly into text and leaves larger ones as they are, because Agent Tower may have rewritten them as its rounded
+numbers. `repo` is a worktree's main work tree. `from` is the key of the conversation a resource was shared or
 handed over from. `machine` is the host name of the machine that made it: a home folder can be shared by several
 machines, and Agent Tower removes only what its own machine made. A newer `format` than FORMAT is read only, and a format
 that changes the meaning of a field goes into a file of another name.
@@ -241,6 +245,18 @@ def writable(f):
     return data
 
 
+# The largest integer every value up to which a JavaScript number holds exactly.
+EXACT_IN_JS = 2 ** 53 - 1
+
+
+def id_text(v):
+    """A stat's dev or ino as it is written: text, or a number of an earlier entry left as it is when JavaScript would
+    have changed its digits."""
+    if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= EXACT_IN_JS:
+        return str(v)
+    return v
+
+
 def save(f, data):
     entries = data.get("resources") or []
     if not entries:
@@ -249,6 +265,9 @@ def save(f, data):
         except FileNotFoundError:
             pass
         return
+    for r in entries:
+        if isinstance(r, dict) and isinstance(r.get("stat"), dict):
+            r["stat"] = dict(r["stat"], **{k: id_text(v) for k, v in r["stat"].items() if k in ("dev", "ino")})
     os.makedirs(os.path.dirname(f), exist_ok=True)
     write_atomic(f, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
@@ -314,7 +333,7 @@ def add(args):
     if repo:
         entry["repo"] = repo
     entry["machine"] = socket.gethostname()
-    entry["stat"] = {"dev": st.st_dev, "ino": st.st_ino}
+    entry["stat"] = {"dev": str(st.st_dev), "ino": str(st.st_ino)}
     f = own_file(args.plan)
     with held([f]):
         data = writable(f)

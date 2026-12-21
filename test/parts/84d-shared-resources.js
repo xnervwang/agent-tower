@@ -6,7 +6,8 @@
 /*
  * shared/plugin/hooks/resources.py, the command a conversation registers what it made with: what it refuses (status 2,
  * the registration unchanged), a registration of a newer format read only, share and share --move, the switch that
- * turns registering off, and its lock, which is the plans' own plan_lock.
+ * turns registering off, and its lock, which is the plans' own plan_lock. A stat's dev and ino are written as text, and a
+ * write turns those of an earlier entry that a JavaScript number holds exactly into text.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -46,11 +47,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.mkdirSync(data);
   const first = run('add', data, '--note', 'data  for the\nrepro');
   const reg = read(own);
-  const st = fs.lstatSync(data);
+  const st = fs.lstatSync(data, { bigint: true });
   const entry = reg && reg.resources[0];
-  eq([first.status, first.out, reg && reg.format, entry && [entry.path, entry.kind, entry.note, entry.machine, entry.stat]],
-    [0, `registered ${data} (dir)`, 1, [data, 'dir', 'data for the repro', os.hostname(), { dev: st.dev, ino: st.ino }]],
-    'add registers an existing folder in Agent Tower\'s own folder, with its kind guessed, its note on one line, the machine it is on and its lstat');
+  /* On Windows Python from 3.12 gives the volume's 64-bit serial number, Node the 32-bit one, its low half. */
+  const devOf = (v) => (process.platform === 'win32' && typeof v === 'string' && /^[0-9]+$/.test(v) ? String(BigInt(v) & 0xffffffffn) : v);
+  eq([first.status, first.out, reg && reg.format, entry && [entry.path, entry.kind, entry.note, entry.machine, entry.stat && { dev: devOf(entry.stat.dev), ino: entry.stat.ino }]],
+    [0, `registered ${data} (dir)`, 1, [data, 'dir', 'data for the repro', os.hostname(), { dev: String(st.dev), ino: String(st.ino) }]],
+    'add registers an existing folder in Agent Tower\'s own folder, with its kind guessed, its note on one line, the machine it is on and its lstat, dev and ino as text');
   eq(typeof (entry && entry.added) === 'string' && !Number.isNaN(Date.parse(entry.added)), true, 'and the time it was added');
 
   const real = path.join(base, 'real-file');
@@ -108,7 +111,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* ── drop and list ── */
   const listed = run('list');
-  eq([listed.status, listed.out.split('\n').length, listed.out.split('\n')[0]], [0, haveGit ? 3 : 2, `${data} (dir) - data for the repro`],
+  /* Python writes its lines with CRLF to a pipe on Windows. */
+  const lines = listed.out.split(/\r?\n/);
+  eq([listed.status, lines.length, lines[0]], [0, haveGit ? 3 : 2, `${data} (dir) - data for the repro`],
     'list gives one line for each registered path');
   const dropped = run('drop', link);
   eq([dropped.status, read(own).resources.some((r) => r.path === link), fs.lstatSync(link).isSymbolicLink()], [0, false, true],
@@ -126,6 +131,20 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([moved.status, /^moved \d resources? to codex:/.test(moved.out), left, read(theirs).resources.map((r) => r.path).includes(data)],
     [0, true, null, true], 'share --move hands every resource over, and a registration left empty is removed');
   eq([run('share', ID).status, run('share', 'not a key').status], [1, 1], 'a share with this conversation itself, or with no key, is refused');
+
+  /* ── an earlier entry's numbers ── */
+  {
+    const big = '9222809086901354497';
+    fs.writeFileSync(own, `{"format": 1, "resources": [{"path": ${JSON.stringify(data)}, "kind": "dir", "added": "x", "machine": "m", "stat": {"dev": 2049, "ino": 131074}},
+      {"path": ${JSON.stringify(link)}, "kind": "file", "added": "x", "machine": "m", "stat": {"dev": 2049, "ino": ${big}}}]}\n`);
+    const again = run('add', real);
+    const text = bytes(own) || '';
+    const marked = JSON.parse(text.replace(/("(?:dev|ino)":\s*)([0-9]+)/g, '$1"#$2"'));
+    const statOf = (p) => (marked.resources.find((r) => r.path === p) || {}).stat;
+    eq([again.status, statOf(data), statOf(link), typeof (statOf(real) || {}).ino], [0, { dev: '2049', ino: '131074' }, { dev: '2049', ino: `#${big}` }, 'string'],
+      'a write turns an earlier entry\'s numbers that a JavaScript number holds exactly into text, and leaves a larger one as the number it was');
+    fs.unlinkSync(own);
+  }
 
   /* ── a newer format is read only ── */
   const newer = JSON.stringify({ format: 2, resources: [{ path: data, kind: 'dir', machine: os.hostname(), added: 'x' }], later: true }) + '\n';
