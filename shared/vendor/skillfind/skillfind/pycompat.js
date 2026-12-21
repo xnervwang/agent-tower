@@ -633,7 +633,8 @@ class SystemExit extends Error {
 /*
  * Runs main(argv, io) as this process: io.out() and io.err() collect what it
  * writes, its return value or SystemExit is the exit status, and an exception it
- * did not catch is written to standard error with exit status 1.
+ * did not catch is written to standard error with exit status 1. What main
+ * writes reaches the streams with Python's line endings (text_out).
  */
 function run_cli(main, { argv = process.argv.slice(2) } = {}) {
   const out = [];
@@ -655,8 +656,9 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
       code = 1;
     }
   }
-  if (out.length) fs.writeSync(1, out.join(''));
-  if (err.length) fs.writeSync(2, err.join(''));
+  // Python's standard streams are text files: on Windows each "\n" goes out as "\r\n".
+  if (out.length) fs.writeSync(1, text_out(out.join('')));
+  if (err.length) fs.writeSync(2, text_out(err.join('')));
   process.exitCode = code;
   return code;
 }

@@ -2,7 +2,7 @@
   "name": "skillfind",
   "repo": "https://github.com/xnervwang/skillfind",
   "tag": "",
-  "commit": "56126e1fb46356703c2cc1e5d06421e8072aca75",
+  "commit": "121670e02646173fd05abf5de9cbe90870c3c723",
   "license": "MIT",
   "files": {
     "LICENSE": "a14403e97551bde0a8631f18675f66e43b72d597e0a61883c38599545911ba85",
@@ -18,7 +18,7 @@
     "skillfind/cli.js": "5498aac486c5680f343386170b221d5730568f02370cf692d688352ff3b6ab07",
     "skillfind/core.js": "9f48ce4c9b8391f7d1a765f4c455904e0c0dcf30f0a0eac4867b4ccfe3c1cfe3",
     "skillfind/frontmatter.js": "18b93273e308d574321c6c529b5fcedbf75d949df3c70268dda455d0723d713a",
-    "skillfind/pycompat.js": "d493e4e502db8849cd78c3be353ac2347525b5053609f6b9d8d591c94de91f56",
+    "skillfind/pycompat.js": "e4a9ae4574cab98c151f3558a977d5b989cda818da81ff37ace97d4740cf208d",
     "skillfind/reader.js": "41490a80de2bf8a0f2e536ca847e9d75ef2614526fd98c86219ef48fcbfca18f",
     "skillfind/store.js": "bb24b67add2db3d417c93144179f4a7ef8b17491025fbd60065cd5d2a33c7086"
   }

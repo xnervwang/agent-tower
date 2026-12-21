@@ -45,7 +45,7 @@
    "kwargs": {
     "catalogs": [
      "{ROOT}/list.skills",
-     "{ROOT}/missing.json"
+     "missing.json"
     ],
     "k": 5,
     "exclude": []
@@ -77,8 +77,8 @@
   "s/p-dir/SKILL.md/inner/SKILL.md": "---\nname: inner\ndescription: under a folder named SKILL.md test\n---\n",
   "home/home-skill/SKILL.md": "---\nname: home-skill\ndescription: under the home folder test\n---\n",
   "config.json": "{\"exclude\": [\"hidden-one\", 5, null, true]}",
-  "cat.json": "[{\"name\": \"first\", \"path\": \"s/a-basic\"}, {\"path\": \"{ROOT}/s/b-block/SKILL.md\", \"invoke\": \"plugin:b-block\"}, {\"path\": \"~/home-skill\"}, {\"path\": \"s/does-not-exist/SKILL.md\"}, {\"name\": \"no path\"}, 5, {\"name\": 7, \"path\": \"s/c-quoted/SKILL.md\", \"invoke\": \"plugin:c-quoted\"}, {\"name\": \"\", \"path\": \"s/./d-multi/../d-multi/SKILL.md\"}]",
-  "list.skills": "{\"format\": 1, \"agent\": \"claude-code\", \"skills\": [{\"name\": \"j-cjk\", \"path\": \"{ROOT}/s/j-cjk/SKILL.md\"}, {\"name\": \"h-greek\", \"path\": \"{ROOT}/s/h-greek/SKILL.md\", \"invoke\": \"x:h-greek\"}, {\"name\": \"skill-search\", \"path\": \"{ROOT}/s/a-basic/SKILL.md\", \"invoke\": \"agent-work-plan:skill-search\"}, {\"name\": \"gone\", \"path\": \"{ROOT}/s/gone/SKILL.md\"}, {\"name\": \"first\", \"path\": \"{ROOT}/s/i-numbers/SKILL.md\"}]}",
+  "cat.json": "[{\"name\": \"first\", \"path\": \"s/a-basic\"}, {\"path\": \"s/b-block/SKILL.md\", \"invoke\": \"plugin:b-block\"}, {\"path\": \"~/home-skill\"}, {\"path\": \"s/does-not-exist/SKILL.md\"}, {\"name\": \"no path\"}, 5, {\"name\": 7, \"path\": \"s/c-quoted/SKILL.md\", \"invoke\": \"plugin:c-quoted\"}, {\"name\": \"\", \"path\": \"s/./d-multi/../d-multi/SKILL.md\"}]",
+  "list.skills": "{\"format\": 1, \"agent\": \"claude-code\", \"skills\": [{\"name\": \"j-cjk\", \"path\": \"s/j-cjk/SKILL.md\"}, {\"name\": \"h-greek\", \"path\": \"s/h-greek/SKILL.md\", \"invoke\": \"x:h-greek\"}, {\"name\": \"skill-search\", \"path\": \"s/a-basic/SKILL.md\", \"invoke\": \"agent-work-plan:skill-search\"}, {\"name\": \"gone\", \"path\": \"s/gone/SKILL.md\"}, {\"name\": \"first\", \"path\": \"s/i-numbers/SKILL.md\"}]}",
   "s/tie-a/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
   "s/tie-！/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
   "s/tie-😀/SKILL.md": "---\nname: same\ndescription: identical tie text\n---\nTie body.\n",
@@ -88,6 +88,7 @@
   "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
   "SKILLFIND_CONFIG": "{ROOT}/config.json",
   "SKILLFIND_NO_LOG": "",
-  "TZ": "UTC"
+  "TZ": "UTC",
+  "PYTHONIOENCODING": "utf-8"
  }
 }
