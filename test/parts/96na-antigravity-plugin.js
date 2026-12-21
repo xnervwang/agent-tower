@@ -219,7 +219,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
       const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
       const reason = String(stop.out.reason || '');
-      const fallback = new RegExp(`unavailable, use run_command with py -3 \\S*/hooks/plan-row\\.py \\S*${conv}\\.json add <state> TITLE`);
+      /* Each path is one word quoted for the shell as shlex.quote() quotes it: bare when it holds only characters that
+         need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes, as is every path with
+         backslashes on Windows, where run_command uses Windows PowerShell, which takes a single-quoted word as it is. */
+      const word = (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
+      const fallback = new RegExp(`unavailable, use run_command with py -3 ${word('/hooks/plan-row\\.py')} ${word(`${conv}\\.json`)} add <state> TITLE`);
       eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
         [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Python found here');
     } finally {
