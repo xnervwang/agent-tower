@@ -73,10 +73,14 @@
  *                   log the least it takes for none to: back up, as far as the room between the last of them and the fade
  *                   over the message box allows; or else up to `past` px (PAST_END unless given) past its end, as if the
  *                   log ended that much lower; or else back up by as much as `into` px more than that room, which takes
- *                   the foot of the log into the fade over the message box; says in the output when none will do. With
- *                   on false it puts the log back as the page has it, at its end. Resolves with the pixels it moved the
- *                   log by, down (> 0) or up (< 0).
+ *                   the foot of the log into the fade over the message box; says in the output when none will do. It never
+ *                   backs the log up by the page's end line (endLine(), chat/media/chat.js atBottom) or more, which would
+ *                   leave the log away from its end and the page's Jump to bottom button on show. With on false it puts
+ *                   the log back as the page has it, at its end. Resolves with the pixels it moved the log by, down (> 0)
+ *                   or up (< 0).
  *   t.statusBar(shown)   hides the status bar (false), which makes the editor area as much taller, or shows it again
+ *                   (true)
+ *   t.tabBar(shown)   hides the editors' tab bar (false), which makes a chat page as much taller, or shows it again
  *                   (true)
  *   t.edgeClear(frame, y, dir = 'up')   resolves with window y `y`, an edge of a box to take, moved off every line of
  *                   text the page in `frame` shows across it: 'up' or 'down', to the first place no line crosses, 4 px clear
@@ -194,6 +198,33 @@ function pinCut() {
   return { cut: cut.map((r) => r.what), down, up, room, near };
 }
 
+/* The chat page every agent's conversation shows, whose atBottom says how far from the end of its log the log may be
+   and still be at its end. */
+const PAGE_SCRIPT = path.join(REPO, 'chat', 'media', 'chat.js');
+const AT_BOTTOM = /const atBottom = \(\) => log\.scrollHeight - log\.scrollTop - log\.clientHeight < (\d+);/;
+/* The page's end line, read from its script `source`: a log scrolled back from its end by that many px or more is one
+   the user left, which the page marks with its Jump to bottom button and stops following the end of. */
+function endLine(source) {
+  const m = AT_BOTTOM.exec(String(source));
+  if (!m) throw new Error(`chat/media/chat.js has no atBottom of the form ${AT_BOTTOM.source}: t.unpin cannot tell how far back the log may go`);
+  return Number(m[1]);
+}
+
+/*
+ * How t.unpin moves a chat page's log for pinCut()'s answer `c`: { how, by }, with `how` 'back' to scroll the log `by` px
+ * back from its end, 'past' to end it `by` px further down than the page has it, or '' when no move will do. It moves
+ * back by at most the room under the last row, or by as much as `into` px more when ending it `past` px further down
+ * will not do either, and always by less than `line`, the page's end line (endLine()), so that the page still has the
+ * log at its end and shows no Jump to bottom button.
+ */
+function unpinMove(c, { past, into, line }) {
+  const back = c.down < line;
+  if (back && c.down <= c.room) return { how: 'back', by: c.down };
+  if (c.up <= past) return { how: 'past', by: c.up };
+  if (back && c.down <= c.room + into) return { how: 'back', by: c.down };
+  return { how: '', by: 0 };
+}
+
 /*
  * The environment of the demo VS Code. Dropped: what VS Code sets when it runs this script (with ELECTRON_RUN_AS_NODE the
  * demo starts as plain Node, and with VSCODE_IPC_HOOK_CLI an install goes to the VS Code running the script),
@@ -245,7 +276,8 @@ function demoPath(bin, home, from = process.env.PATH || process.env.Path || '') 
  * The fonts of the account running the script, linked into `home` where fontconfig looks for a user's fonts:
  * ~/.fonts and ~/.local/share/fonts. Claude Code's and OpenCode's pages ask for PAGE_FONT before sans-serif, which a
  * machine often has only there; without it they fall back to a wider sans-serif and their lines break elsewhere.
- * Says so when the demo window's fontconfig (with `env`, which --fonts may give a file of its own) finds no PAGE_FONT.
+ * Says so when the demo window's fontconfig (with `env`, which --fonts may give a file of its own) finds no PAGE_FONT,
+ * or finds it without its regular or its bold face (PAGE_FACES, fontWarning()).
  */
 function bringFonts(home, env) {
   if (process.platform === 'win32' || process.platform === 'darwin') return;
@@ -256,12 +288,45 @@ function bringFonts(home, env) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.symlinkSync(from, to);
   }
-  const r = cp.spawnSync('fc-match', ['-f', '%{family}', PAGE_FONT], { env, encoding: 'utf8' });
+  const match = (pattern, format) => cp.spawnSync('fc-match', ['-f', format, pattern], { env, encoding: 'utf8' });
+  const r = match(PAGE_FONT, '%{family}');
   if (r.error) { log(`no fc-match to ask whether the demo window has ${PAGE_FONT}`); return; }
-  const got = String(r.stdout || '').trim();
-  if (!got.split(',').some((f) => f.trim() === PAGE_FONT)) {
-    log(`the demo window has no ${PAGE_FONT} font: Claude Code's and OpenCode's pages, which ask for it, are drawn in ${got || 'another font'}, so their lines break elsewhere than with it`);
+  const faces = PAGE_FACES.map((f) => String(match(`${PAGE_FONT}:weight=${f.weight}`, '%{family}\t%{style}\t%{weight}').stdout || ''));
+  const said = fontWarning(PAGE_FONT, String(r.stdout || ''), faces);
+  if (said) log(said);
+}
+
+/* The faces of PAGE_FONT the pages draw their text in, each with the weight fontconfig gives it: regular and bold, which
+   text of CSS weight 400 and 700 asks for (FC_WEIGHT_REGULAR and FC_WEIGHT_BOLD). fc-match is asked for each by that
+   number, which every fontconfig reads, where a name (weight=regular, :bold) is not read by each. */
+const PAGE_FACES = Object.freeze([{ face: 'Regular', weight: 80 }, { face: 'Bold', weight: 200 }]);
+
+/*
+ * What the demo window's fontconfig says of `font`, as a line for the output, or '' when the pages have what they ask
+ * for: `family` is what fc-match printed as the family it matches for `font`, and `faces` holds, for each of PAGE_FACES,
+ * what it printed for `font` at that face's weight as "family<TAB>style<TAB>weight" (family and style lists, weight a
+ * number or a variable font's range "[from to]"). A face is there when its family is `font` and its weight the face's.
+ * A machine may have the family without them: a Roboto-Regular.ttf that is a broken link leaves Roboto Light to stand
+ * for it, and then the pages' text is thin and their bold no bolder.
+ */
+function fontWarning(font, family, faces) {
+  const got = String(family || '').trim();
+  if (!got.split(',').some((f) => f.trim() === font)) {
+    return `the demo window has no ${font} font: Claude Code's and OpenCode's pages, which ask for it, are drawn in ${got || 'another font'}, so their lines break elsewhere than with it`;
   }
+  const lacking = [];
+  PAGE_FACES.forEach((want, i) => {
+    const [fam = '', style = '', weight = ''] = String(faces[i] || '').trim().split('\t');
+    const families = fam.split(',').map((s) => s.trim()).filter(Boolean);
+    const w = /^\[?\s*([\d.]+)(?:\s+([\d.]+))?\s*\]?$/.exec(weight.trim());
+    const lo = w ? Number(w[1]) : NaN, hi = w ? Number(w[2] || w[1]) : NaN;
+    if (families.includes(font) && lo <= want.weight && want.weight <= hi) return;
+    const name = families[families.length - 1] || 'no font', first = style.split(',')[0].trim();
+    lacking.push({ ...want, got: `${name}${first && !name.endsWith(first) ? ` ${first}` : ''}${weight.trim() ? ` (weight ${weight.trim()})` : ''}`, lighter: hi < want.weight });
+  });
+  if (!lacking.length) return '';
+  const says = lacking.map((f) => (f.face === 'Regular' ? `their text in ${f.got}${f.lighter ? ', thin' : ''}` : `their bold in ${f.got}${f.lighter ? ', so bold text does not come out bold' : ''}`));
+  return `the demo window has no ${lacking.map((f) => `${font} ${f.face}`).join(' and no ')}: Claude Code's and OpenCode's pages are drawn with ${says.join(', and ')}; give --fonts a fontconfig file whose fonts hold the whole ${font} family`;
 }
 
 /* The processes of this account whose HOME is `home`, by pid, from /proc (Linux), leaving this one out. */
@@ -465,6 +530,7 @@ async function main() {
   const unknown = opt.only.filter((w) => !shots.some((s) => wanted([w], s.name)));
   if (unknown.length) throw new Error(`no such shot: ${unknown.join(', ')} (--list names them)`);
   const todo = shots.filter((s) => wanted(opt.only, s.name));
+  const endAt = endLine(fs.readFileSync(PAGE_SCRIPT, 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(opt.pack, 'pack.json'), 'utf8'));
   const te = require('@vscode/test-electron');
   const playwright = require('playwright-core');
@@ -565,6 +631,10 @@ async function main() {
       await call('await vscode.workspace.getConfiguration().update("workbench.statusBar.visible", arg ? undefined : false, vscode.ConfigurationTarget.Global); return true;', shown);
       await sleep(1000);
     };
+    t.tabBar = async (shown) => {
+      await call('await vscode.workspace.getConfiguration().update("workbench.editor.showTabs", arg ? undefined : "none", vscode.ConfigurationTarget.Global); return true;', shown);
+      await sleep(1000);
+    };
     t.unpin = async (f, on = true, { past = PAST_END, into = 0 } = {}) => {
       if (!f) return 0;
       /* The log at its end, `more` px further down than the page has it: as much room under its last row that shows.
@@ -583,23 +653,35 @@ async function main() {
       const c = await f.evaluate(pinCut);
       if (c.why) { log(`unpin: ${c.why}`); return 0; }
       if (!c.cut.length) return 0;
+      const m = unpinMove(c, { past, into, line: endAt });
       let moved = 0;
-      if (c.down <= c.room) {
-        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
-        moved = c.down;
-      } else if (c.up <= past) {
-        await toEnd(c.up);
-        moved = -c.up;
-      } else if (c.down <= c.room + into) {
-        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
-        moved = c.down;
+      if (m.how === 'back') {
+        /* Less than the end line back, the page still has the log at its end and takes it back there as its rows or
+           its size change, as a page just opened still does for a while: the log is put back where it is to be until
+           it stays. */
+        const back = (px) => f.evaluate((px) => {
+          const l = document.getElementById('log');
+          l.scrollTop = l.scrollHeight - l.clientHeight - px;
+        }, px);
+        const atEnd = () => f.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 1; });
+        for (let i = 0; i < 5; i++) {
+          await back(m.by);
+          await sleep(700);
+          if (!(await atEnd())) break;
+          if (i === 4) log(`unpin: the page took the log back to its end each time it was moved ${m.by} px back`);
+        }
+        moved = m.by;
+      } else if (m.how === 'past') {
+        await toEnd(m.by);
+        moved = -m.by;
       } else {
-        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room and ${into} more into the fade, or ${c.up} px past its end, at most ${past}; by the band: ${JSON.stringify(c.near)}`);
+        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room and ${into} more into the fade and less than the page's end line of ${endAt}, or ${c.up} px past its end, at most ${past}; by the band: ${JSON.stringify(c.near)}`);
         return 0;
       }
-      await sleep(700);
+      if (m.how !== 'back') await sleep(700);
       const after = await f.evaluate(pinCut);
-      log(`unpin: moved the log ${moved > 0 ? `${moved} px down` : `${-moved} px past its end`} for ${JSON.stringify(c.cut)}${after.cut && after.cut.length ? `; still cut: ${JSON.stringify(after.cut)}` : ''}`);
+      const jump = await f.evaluate(() => { const b = document.getElementById('toBottom'); return !!b && !b.hidden; }).catch(() => false);
+      log(`unpin: moved the log ${moved > 0 ? `${moved} px down` : `${-moved} px past its end`} for ${JSON.stringify(c.cut)}${after.cut && after.cut.length ? `; still cut: ${JSON.stringify(after.cut)}` : ''}${jump ? '; the page shows its Jump to bottom button' : ''}`);
       return moved;
     };
     t.panelTo = async (to) => {
@@ -721,4 +803,7 @@ async function main() {
   if (failed) { log(`${failed} of ${todo.length} pictures not taken`); process.exitCode = 1; }
 }
 
-main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+
+/* For the unit checks (test/parts/46r-readme-shots.js). */
+module.exports = { endLine, unpinMove, fontWarning, PAGE_FONT, PAGE_FACES };

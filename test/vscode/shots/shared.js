@@ -18,6 +18,9 @@ const fs = require('fs');
 const path = require('path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+/* The Agent Tower Chat view, in the secondary side bar or, where VS Code has none, in a bar of its own
+   (chat/src/host/chat-sidebar.js VIEWS). */
+const SIDEBAR_VIEWS = ['agentTower.chat.sidebarSecondary', 'agentTower.chat.sidebar'];
 /* What the second OpenCode conversation tells the first through Agent Tower. */
 const MESSAGE = 'The importer keeps its category keywords in expenses/rules.json; read them from there if the --category filter needs the list.';
 
@@ -425,6 +428,11 @@ const shots = [
     async restore(t) {
       await t.unpin(await t.chat(t.demo.opencode[0]), false);
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+      /* With its conversation closed the view shows a new conversation's page, one made ahead for the user's next
+         message (chat/src/host/chat-sidebar.js stand()), which the view keeps while it is hidden and which the
+         Supervisor panel of a later picture lists as an open conversation of the demo project's. The view is taken out
+         of its bar, which closes that page with it; Open in Sidebar puts it back. */
+      for (const v of SIDEBAR_VIEWS) await t.exec(`${v}.removeView`).catch(() => {});
       await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     },
   },

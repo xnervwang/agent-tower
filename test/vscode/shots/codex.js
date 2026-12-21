@@ -238,6 +238,11 @@ async function toEnd(t, f) {
 /* How far t.unpin may move the log: a reply's line of times and model under it makes the end of the log that much
    taller than the demo's own. */
 const LOOSE = { past: 40, into: 30 };
+/* CHART_ROOM: at the end of the demo conversation's log the top of the chart its last reply shows, under the reply's
+   line of times and model, comes under the pinned copy of your message, and t.unpin would have to take the log back
+   from its end by more than the page's end line for it to show whole, which would show the page's Jump to bottom
+   button. The pictures of the page at its end hide the tab bar, which they leave out, so that the page is that much
+   taller and the log need not go back as far. */
 /* The log moved down until no line of its text shows half over the top edge of `sel` (a menu over the page): the line
    that would goes under it whole. */
 async function underTop(t, f, sel) {
@@ -435,16 +440,18 @@ const shell = (id, line, output) => [{ type: 'toolCall', id, name: 'shell', inpu
 
 const shots = [
   {
-    /* The demo conversation in its tab, at the end of its log: the chart its last reply looked at. */
+    /* The demo conversation in its tab, at the end of its log: the chart its last reply looked at. The tab bar, which the
+       picture leaves out, is hidden (CHART_ROOM). */
     name: 'codex-conversation',
     async arrange(t) {
       makeRepo(t.demo.folder, t.demo.home);
       await closeTabs(t);
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
     },
     area: (t) => pageBox(t),
-    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); },
   },
   {
     /* The card of the last turn that changed files: Undo and View changes, which a project in git has. */
@@ -471,9 +478,10 @@ const shots = [
     },
   },
   {
-    /* The header's Settings menu with a ChatGPT sign-in. */
+    /* The header's Settings menu with a ChatGPT sign-in, over the top of the page at its end (CHART_ROOM). */
     name: 'codex-header-menus',
     async arrange(t) {
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
       await sayTwice(t, { answers: chatgpt(), notes: [SIGNED_IN] });
@@ -489,7 +497,7 @@ const shots = [
       if (!told) t.log('codex-header-menus: the Settings menu does not name the account');
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return upTo(t, f, ['.cx-pop'], 40); },
-    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.unpin(await t.chat(t.demo.codex[0]), false); await t.sleep(1500); },
+    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); await t.sleep(1500); },
   },
   {
     /* A reply's More actions, its turn's auto-review having let its commands run. */
@@ -540,15 +548,16 @@ const shots = [
   {
     name: 'codex-context-ring',
     async arrange(t) {
+      await t.tabBar(false);
       const f = await page(t);
       await t.unpin(f, true, LOOSE);
       await t.page.mouse.move(2, 2);
       await f.hover('#ring', { timeout: 8000 });
       await t.sleep(1200);
     },
-    /* 24 px over the box: the edge falls between two rows of the chart behind it. */
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 24); },
-    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
+    /* 36 px over the box: the edge falls between two rows of the chart behind it. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 36); },
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); await t.tabBar(true); },
   },
   {
     name: 'codex-model-list',
@@ -675,6 +684,7 @@ const shots = [
       const goal = goalOf(th);
       say(t, { answers: { 'thread/goal/get': { goal } }, notes: [{ method: 'thread/goal/updated', params: { threadId: th, turnId: null, goal } }] });
       await t.statusBar(false);
+      await t.tabBar(false);
       const f = await page(t);
       await toEnd(t, f);
       await t.until(() => f.evaluate(() => { const g = document.querySelector('.goal-bar'); return g && !g.hidden ? true : null; }), 15000);
@@ -688,6 +698,7 @@ const shots = [
       unsay(t, [{ method: 'thread/goal/cleared', params: { threadId: t.demo.codex[0] } }]);
       await closeTabs(t);
       await t.statusBar(true);
+      await t.tabBar(true);
     },
   },
   {
