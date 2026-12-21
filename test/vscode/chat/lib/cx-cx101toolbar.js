@@ -11,7 +11,9 @@
  *   IDE context, Plan, Goal  Codex's own icons (cx-icons.js ideContext, planMode, goalMode) before whole words, not
  *                            over them and level with them, inside the button, the button level with the row's other
  *                            buttons, another fill under the pointer and the round × in the icon's place; Goal one
- *                            button, Clear goal, with no separate × beside it, and at 262px only its icon, centred;
+ *                            button, Clear goal, with no separate × beside it, its words at 786px, at 541px its words
+ *                            whole or, where the approval mode keeps its own, its icon alone (which of the two keeps
+ *                            its words there goes by the font's widths), and at 262px only its icon, centred;
  *                            IDE context at 541px only its icon, centred in a 28px button, the row kept to one line
  *                            (it is the first part to lose its words when the row has no room for all of them), and
  *                            its words at 786px, where every word fits
@@ -155,18 +157,20 @@ async function run(t) {
       'under the pointer IDE context shows the round × in place of its icon and a visible fill different from its resting fill, without changing width', { rest: ide && ide.background, hot });
     await shot('cxtb-ide-hover', { part: EDITOR, expect: 'A Codex conversation 786 pixels wide, the pointer on IDE context in the row under the message box: the button has a faint round fill and a round × in place of its icon, then the words "IDE context".' });
     await off();
-    await width(541);
   }
 
-  /* Turn on goal mode the way /goal with nothing after it does. */
+  /* Turn on goal mode the way /goal with nothing after it does, on a page 786 pixels wide, where every word fits. */
+  await width(786);
   await chat.fill('#input', '');
   await chat.click('#input');
   await page.keyboard.type('/goal', { delay: 30 });
   await sleep(400);
   await until(() => chat.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden ? true : null; }), 5000);
   await page.keyboard.press('Enter');
-  const goal = await until(() => chat.evaluate(readButton, '#tools > .goal-chip'), 8000);
-  if (check(!!goal, 'the box goes into goal mode, its Goal mark in the row', await chat.evaluate(() => (document.querySelector('#tools > .goal-chip') || {}).outerHTML || ''))) {
+  const GOAL = '#tools > .goal-chip';
+  const shownGoal = await until(() => chat.evaluate(readButton, GOAL), 8000);
+  if (check(!!shownGoal, 'the box goes into goal mode, its Goal mark in the row', await chat.evaluate(() => (document.querySelector('#tools > .goal-chip') || {}).outerHTML || ''))) {
+    const goal = await until(async () => { const b = await chat.evaluate(readButton, GOAL); return b && b.words ? b : null; }, 3000) || await chat.evaluate(readButton, GOAL) || shownGoal;
     const parts = await chat.evaluate(() => {
       const chip = document.querySelector('#tools > .goal-chip');
       const offBtn = chip.querySelector('.goal-off');
@@ -181,8 +185,23 @@ async function run(t) {
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && hot.ownShown === 'hidden' && hot.background !== goal.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
       'under the pointer Goal shows the round × in its icon\'s place and a visible fill other than its fill at rest', { rest: goal.background, hot });
-    await shot('cxtb-goal-hover', { part: EDITOR, expect: 'A Codex conversation in goal mode, the pointer on Goal in the row under the message box: a faint round fill, a round × in place of the target, then "Goal"; no separate × beside it. The box\'s placeholder asks to describe the goal.' });
+    await shot('cxtb-goal-hover', { part: EDITOR, expect: 'A Codex conversation 786 pixels wide in goal mode, the pointer on Goal in the row under the message box: a faint round fill, a round × in place of the target, then "Goal"; no separate × beside it. The box\'s placeholder asks to describe the goal.' });
     await off();
+    /* At 541 pixels the row has no room on one line for every word. IDE context gives up its words first; then the
+       approval mode keeps its words where they fit with Goal's given up, and Goal keeps its words where the mode's do
+       not fit (codex-chrome.js wordsOff, Goal's words going with Plan's), which of the two goes by the font's widths.
+       Either way Goal is not cut short: "Goal" whole, or its icon alone in the middle of its 34px button. */
+    await width(541);
+    const readRow = async () => ({ goal: await chat.evaluate(readButton, GOAL), ide: await chat.evaluate(readButton, '#ideCtx'), lines: await chat.evaluate(rowLines),
+      modeWords: await chat.evaluate(() => { const w = document.querySelector('#tools .cx-mode .cx-mode-words'); return !!w && w.getClientRects().length > 0 && getComputedStyle(w).display !== 'none' && !!w.textContent.trim(); }) });
+    const settled = (r) => !!r.goal && (!r.ide || !r.ide.words) && !!r.lines && r.lines.length === 1;
+    const mid = await until(async () => { const r = await readRow(); return settled(r) ? r : null; }, 3000) || await readRow();
+    const g = mid.goal;
+    const gd = Math.max(1, (g && g.px) || 1);
+    const bareGoal = !!g && !g.words && g.codicons === 0 && Math.abs(g.width - 34) < 0.5 && !!g.cell && inside(g.cell, g.at)
+      && Math.abs((g.cell.left - g.at.left) - (g.at.right - g.cell.right)) <= gd && Math.abs(g.cell.mid - g.at.mid) <= gd && (g.level === null || g.level <= gd);
+    check(settled(mid) && ((plain(g) && g.words === 'Goal') || (bareGoal && mid.modeWords)),
+      'on a page 541 pixels wide in goal mode the row stays on one line, IDE context giving up its words first, and Goal has "Goal" whole or, where the approval mode keeps its words, its icon alone in the middle of its 34px button', mid);
     /* At 262 pixels Goal shows only its icon, and the goal mode's placeholder is cut with an ellipsis. */
     await width(262);
     const narrow = await chat.evaluate(readButton, '#tools > .goal-chip');
