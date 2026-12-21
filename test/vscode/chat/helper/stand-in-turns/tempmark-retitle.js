@@ -50,4 +50,4 @@ async function play(ctx, words) {
   ctx.end(said);
 }
 
-module.exports = { play };
+module.exports = { play, run, SCRIPT, dataDir };

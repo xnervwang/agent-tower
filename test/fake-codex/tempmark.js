@@ -64,4 +64,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { handle };
+module.exports = { handle, retitle, SCRIPT, dataDir };
