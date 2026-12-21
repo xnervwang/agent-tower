@@ -23,7 +23,9 @@
  * agent's conversations can be temporary (plan_agent.TEMPORARY) as src/engines/registry.js does (deletes). Last, a
  * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
  * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.py gives it, run
- * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks).
+ * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks). The
+ * line is the one the note tells it to write: the words in a here-document, run by /bin/sh, or on Windows, where agy's
+ * run_command uses Windows PowerShell, in a here-string piped into the command, run by powershell.exe.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -311,22 +313,31 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     }
 
     /* ── A handoff from an Antigravity conversation it leads ── */
-    if (process.platform === 'win32') note('no POSIX shell here, so an Antigravity conversation\'s handoff command was not run');
-    else {
-      const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim();
+    {
+      const windows = process.platform === 'win32';
+      /* Python by its full path, with forward slashes as python-runtime.js pythons() writes a python.exe it fetched: one
+         word that needs no quoting, which PowerShell runs as a command after a pipe. */
+      const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim().replace(/\\/g, '/');
       const launcherFile = path.join(hooks.agy, 'launcher.json');
       fs.writeFileSync(launcherFile, JSON.stringify({ row: [exe] }));
       const agmListeners = new Set();
       const stopAgm = agy.checks.track(AGMID, { on: (fn) => { agmListeners.add(fn); return () => agmListeners.delete(fn); } });
       try {
         const note1 = lf(cp.spawnSync(python, ['-B', path.join(hooks.agy, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
-        const m = /do not start background work for it here: run (.+? --handoff) with a here-document/.exec(note1);
+        const how = windows ? 'with a single-quoted here-string piped into it (the closing \'@ in column 1) holding' : 'with a here-document holding';
+        const howRe = how.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const m = new RegExp(`do not start background work for it here: run (.+? --handoff) ${howRe} `).exec(note1);
         const command = m ? m[1] : '';
         const words = command.split(' ');
-        eq([words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
-          [true, true], 'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there');
-        const line = `${command} <<'EOF'\nThe user asked here for the release dates; that is the release conversation's work.\nEOF`;
-        const kid = cp.spawn('/bin/sh', ['-c', line], { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'] });
+        eq([!!m, words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
+          [true, true, true], 'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there, '
+            + 'the words to go in a here-document, or on Windows in a here-string piped into it');
+        const handed = 'The user asked here for the release dates; that is the release conversation\'s work.';
+        const line = windows ? `@'\n${handed}\n'@ | ${command}` : `${command} <<'EOF'\n${handed}\nEOF`;
+        const kid = windows
+          ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
+            { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+          : cp.spawn('/bin/sh', ['-c', line], { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         kid.stdout.on('data', (d) => { out += d; });
         let busy = false;
