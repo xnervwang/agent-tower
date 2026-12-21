@@ -61,7 +61,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
-| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity.md#channels) |
+| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity.md#choose-how-agy-starts) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.claude.initialPermissionMode` | empty (last used) | User or Remote | [Claude Code](claude.md#permission-modes) |
 | `agentTower.chat.claude.allowDangerouslySkipPermissions` | `false` | User or Remote | [Claude Code](claude.md#permission-modes) |
