@@ -10,9 +10,12 @@
  * icon font and the pictures it shows by their address (chat/images/, as the welcome art over a Claude Code page's
  * sign-in page), and none of the files the bundle holds, by the page's resource timing entries. The bundle's script
  * runs and its style sheet applies. The run has no codex program, so for this step alone the Codex channel's
- * program is the stand-in the engine's checks use (test/fake-codex-app-server.js).
+ * program is the stand-in the engine's checks use (test/fake-codex-app-server.js); nor need it have a claude program,
+ * which a new Claude Code conversation does not open without, so Claude Code's channel is the stand-in claude program
+ * for the step (lib/claude-program.js).
  */
 const path = require('path');
+const { withClaudeProgram } = require('./claude-program');
 
 const AGENTS = [
   ['Claude Code', 'agentTower.chat.newClaudeConversation'],
@@ -40,7 +43,7 @@ function readPage() {
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
-async function run(t) {
+async function steps(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
   const closeTab = (id) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
@@ -81,5 +84,7 @@ async function run(t) {
     await channels(hadChannels).catch(() => {});
   }
 }
+
+const run = (t) => withClaudeProgram(t, () => steps(t));
 
 module.exports = { run, readPage };
