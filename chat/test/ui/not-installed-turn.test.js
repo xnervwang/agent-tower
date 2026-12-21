@@ -80,7 +80,7 @@ test("agy not found where it is looked for is not installed; a channel's own pro
 
 test("the page draws Install under such an error and asks the window for Install an Agent; the panel runs it with the page staying", async () => {
   assert.match(PAGE, /else fillNotice\(entry, item\);\n\s*paintInstall\(entry, item\);/, 'under a failed turn and under a notice alike');
-  assert.match(PAGE, /function paintInstall\(entry, item\) \{[\s\S]*?const b = el\('button', 'error-way error-install', ''\);[\s\S]*?if \(w\) api\.postMessage\(\{ type: 'installAgent', engine: w \}\);/);
+  assert.match(PAGE, /function paintInstall\(entry, item\) \{[\s\S]*?const b = el\('button', 'error-way error-install', ''\);[\s\S]*?if \(w\) api\.postMessage\(\{ type: 'installAgent', engine: w, notice: b\.dataset\.notice \|\| '' \}\);/);
   assert.match(PAGE, /put\(entry\.installBtn, `Install \$\{String\(want\.name \|\| want\.engine\)\}`\);/);
   const vscode = createFakeVscode();
   const ran = [];

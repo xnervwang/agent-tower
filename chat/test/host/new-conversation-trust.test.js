@@ -82,7 +82,7 @@ test("the Conversations list's New starts the conversation through the window's 
   await t.cc.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(t.created.pop(), ['claude', 'tab']);
   t.dispose();
-  assert.match(INDEX, /create: \(engine, where, opts\) => listCreate\(engine, [^\n]*,\n\s*\(\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true, \.\.\.placeHow\(opts\) \}\)\)/,
+  assert.match(INDEX, /create: \(engine, where, opts\) => listCreate\(engine, [^\n]*,\n\s*\(\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true, \.\.\.placeHow\(opts\) \}\), opts && opts\.first\)/,
     'the window\'s create is newConversationId(), answered at once while the dialog of an agent not installed waits (listCreate)');
 });
 
