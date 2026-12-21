@@ -273,6 +273,8 @@ Agent Tower records a conversation as closed when its chat tab closes. In the ch
 
 This section leaves out a conversation while it's open in this window, while another VS Code window on this machine shows it, or while its agent still runs it in the background.
 
+### The 50 most recently closed
+
 In the other sections, a grey stripe marks the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps the history used by both `Recently closed` and the grey stripes. Temporary conversations don't appear in that history.
 
 Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or the Command Palette. Of those 50 conversations, the command reopens the one you closed most recently in a window of this [project](#what-the-list-shows). The project is the saved workspace file or the first workspace folder. If you closed none of those conversations in a window of this project, the command reopens the one you closed most recently in any window. It opens where you had it, in a tab or the sidebar. If there's no conversation to reopen, VS Code's **Reopen Closed Editor** runs instead.

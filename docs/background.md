@@ -24,9 +24,11 @@ Reload the VS Code window. The new version's background process starts, your win
 
 An idle conversation moves right away. A turn already under way finishes in the earlier background process, even if it's waiting for your approval or your answer to a question. Messages queued behind that turn are answered there too. You can keep using your chat tabs. If you send a message during the move, the conversation receives it exactly once. When the move finishes, the open chat tab reloads and shows the whole conversation again.
 
-If a turn ends with a command, subagent or scheduled prompt still running in the background, the conversation stays in the earlier background process. When only conversations waiting on background work remain, the earlier background process moves them together and exits. Their background work keeps running during the move.
+If a turn ends with a command, subagent or scheduled prompt still running in the background, the conversation stays in the earlier background process. When only conversations waiting on background work remain, the earlier background process moves them together and exits. Their background work keeps running during the move. An OpenCode conversation with a command running in the background is the exception: it stays in the earlier background process until the command ends.
 
-Codex keeps a conversation locked for about a minute after it closes. If a Codex conversation moves while the earlier background process is still running other Codex conversations, it can take up to that long to open. While both background processes are active, each runs a separate copy of OpenCode. An OpenCode conversation with a command running in the background stays in the earlier background process until the command ends.
+Codex keeps a conversation locked for about a minute after it closes. If a Codex conversation moves while the earlier background process is still running other Codex conversations, it can take up to that long to open. While both background processes are active, each runs a separate copy of OpenCode.
+
+### Slow opening and restart
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
@@ -46,7 +48,9 @@ If the background process still runs but stops answering for about 30 seconds, t
 
 If the earlier process answers again, it hands over its conversations one at a time, as it does [after you update Agent Tower](#after-you-update-agent-tower). A turn in progress finishes in the earlier process, and the tab opens the conversation on its own after handover. The earlier process exits once it hands over its last conversation.
 
-While the earlier process remains unresponsive, select **End the Earlier Background Process** below the message to see its process number and open conversations. Agent Tower ends the earlier process only after you confirm with **End Process**. On Windows, it also checks that the process's command line identifies it as Agent Tower's background process. If Agent Tower cannot tell, it leaves the process running and shows you its number so you can end it in Task Manager. Once the earlier process ends, the new process takes over the earlier process's agent programs and conversations as described in [If the background process stops](#if-the-background-process-stops). Your conversation then reopens in its tab.
+While the earlier process remains unresponsive, select **End the Earlier Background Process** below the message to see its process number and open conversations. Agent Tower ends the earlier process only after you confirm with **End Process**. On Windows, it also checks that the process's command line identifies it as Agent Tower's background process. If Agent Tower cannot tell, it leaves the process running and shows you its number so you can end it in Task Manager.
+
+Once the earlier process ends, the new process takes over the earlier process's agent programs and conversations as described in [If the background process stops](#if-the-background-process-stops). Your conversation then reopens in its tab.
 
 ## Scheduled tasks
 
@@ -58,7 +62,9 @@ While the earlier process remains unresponsive, select **End the Earlier Backgro
 
 When you turn `agentTower.chat.runInBackground` on or off, select **Reload Window** in the notification to apply the change.
 
-With the setting off, closing a chat tab stops its turn, whichever agent runs it. Codex, Antigravity and OpenCode turns also stop if you close or reload the VS Code window. A Claude Code turn finishes, and you see the reply when you reopen the conversation. If the turn left a command or subagent running in the background, `claude` waits for that command or subagent to finish, replies to it, and then exits. If the turn is waiting for your approval or for an answer to a question, it stops instead and the tool call it was waiting on does not run; a pending MCP server form is cancelled and the turn stops. If no Claude Code turn is running but a background command or subagent is, `claude` stops within two seconds, and so does that work.
+With the setting off, closing a chat tab stops its turn, whichever agent runs it. Codex, Antigravity and OpenCode turns also stop if you close or reload the VS Code window. A Claude Code turn finishes, and you see the reply when you reopen the conversation.
+
+If the turn left a command or subagent running in the background, `claude` waits for that command or subagent to finish, replies to it, and then exits. If the turn is waiting for your approval or for an answer to a question, it stops instead and the tool call it was waiting on does not run; a pending MCP server form is cancelled and the turn stops. If no Claude Code turn is running but a background command or subagent is, `claude` stops within two seconds, and so does that work.
 
 The background process serves every window on the machine. Each conversation uses the settings of the window where you started or opened it. If you set `agentTower.chat.promptSuggestions` for a workspace, only that workspace's conversations use the value.
 
