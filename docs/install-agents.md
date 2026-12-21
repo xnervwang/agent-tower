@@ -2,7 +2,7 @@
 
 Agent Tower does not include the agents. It starts each agent's program on the machine where Agent Tower runs. In a Remote-SSH window, that's the remote machine. You can [let Agent Tower install it](#let-agent-tower-install-it) or follow the agent's section to install it yourself. If an install command fails, check the maker's install page linked in that section for the current command.
 
-After installation, start a conversation from the **New** bar in the **Conversations** sidebar. For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window. If you used a Codex install script, restart VS Code or set the program path as described in [Install Codex](#install-codex).
+After installation, start a conversation from the **New** bar in the **Conversations** sidebar. For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window.
 
 ## Let Agent Tower install it
 
@@ -87,7 +87,7 @@ For other ways to sign in, see [Sign in](claude.md#sign-in). A new conversation 
 
 You can install the Codex extension for VS Code instead, from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) or [Open VSX](https://open-vsx.org/extension/openai/chatgpt). The extension includes its own `codex` program, and Agent Tower uses that copy.
 
-The install scripts put `codex` in `~/.local/bin` (`~` is your home folder) on macOS and Linux or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` on Windows. They add that folder to your `PATH`, the list of folders your system searches for programs. Without the extension, Agent Tower finds `codex` only on the `PATH` VS Code had when it started. After you run an install script, restart VS Code or set `program` to the full path of `codex` in a [channel](codex.md#channels) of the `agentTower.chat.codex.channels` setting, as described in [If Agent Tower still can't find it](#if-agent-tower-still-cant-find-it). [The Codex program](codex.md#the-codex-program) explains how Agent Tower finds `codex`.
+The install scripts put `codex` in `~/.local/bin` (`~` is your home folder) on macOS and Linux or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` on Windows. They add that folder to your `PATH`, the list of folders your system searches for programs. Agent Tower also checks these folders, so you don't need to restart VS Code after you run an install script. [The Codex program](codex.md#the-codex-program) explains how Agent Tower finds `codex`.
 
 OpenAI documents the install options in the [Codex README](https://github.com/openai/codex), [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) and [Codex IDE extension](https://learn.chatgpt.com/docs/codex/ide) guides (read on 2026-12-21).
 
@@ -161,7 +161,7 @@ To start a conversation, choose **New Antigravity Conversation** in the **Comman
 
 Check that you installed the agent on the machine specified at [the top of this page](#install-the-agents).
 
-Agent Tower looks for `codex` only in the Codex extension and on VS Code's `PATH`. For `claude`, `opencode` and `agy`, it checks `PATH` and the folders their installers use. If an installer added a folder to `PATH`, restart VS Code to use the updated `PATH`. In a Remote-SSH window, run **Remote-SSH: Kill VS Code Server on Host...** in the **Command Palette** and connect again.
+For each agent, Agent Tower checks `PATH` and the folders its installers use. If an installer added a folder to `PATH`, restart VS Code to use the updated `PATH`. In a Remote-SSH window, run **Remote-SSH: Kill VS Code Server on Host...** in the **Command Palette** and connect again.
 
 Instead of restarting, you can enter the program's full path in your agent's setting.
 
