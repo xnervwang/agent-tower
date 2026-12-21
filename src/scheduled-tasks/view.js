@@ -281,14 +281,16 @@ function body(m) {
 }
 
 /* VS Code's look: its fonts and colours, its secondary and primary buttons, icon buttons as a view's toolbar draws them,
-   the badge colours for a count. A task's buttons show while the pointer is over it or it has the focus, as a tree
-   row's actions do; a narrow view keeps them on the name's line, which gives way first. */
+   the badge colours for a count. The buttons have the border VS Code draws round its own, with the padding a pixel
+   smaller for it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast
+   theme marks a button only with its contrast border. A task's buttons show while the pointer is over it or it has the
+   focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px 8px;container-type:inline-size}
 p{margin:.3em 0}ul,ol{list-style:none;margin:0;padding:0}code{font-family:var(--vscode-editor-font-family);font-size:.92em}
-button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer;border-radius:2px}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer;border-radius:2px}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
 button:focus-visible,a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:1px}
-button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
+button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
 .top{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .banner{margin:0 0 8px;padding:6px 8px;border-radius:2px;border:1px solid var(--vscode-widget-border,transparent);background:var(--vscode-editorWidget-background);overflow-wrap:anywhere}
 .banner.warn{background:var(--vscode-inputValidation-warningBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-warningBorder,var(--vscode-editorWarning-foreground,#cca700))}
@@ -305,10 +307,10 @@ button.primary{color:var(--vscode-button-foreground);background:var(--vscode-but
 .new{flex:0 0 auto;min-width:16px;box-sizing:border-box;padding:0 5px;border-radius:9px;font-size:.8em;line-height:16px;text-align:center;
 color:var(--vscode-badge-foreground);background:var(--vscode-badge-background)}
 .acts{flex:0 0 auto;display:inline-flex;gap:1px;visibility:hidden}.task:hover .acts,.task:focus-within .acts{visibility:visible}
-button.icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
+button.icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:none;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
 button.icon:hover{background:var(--vscode-toolbar-hoverBackground)}button.icon:disabled:hover{background:transparent}
 button.icon svg,button.twist svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
-button.twist{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
+button.twist{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;background:transparent;color:var(--vscode-icon-foreground,var(--vscode-foreground))}
 button.twist svg{transition:transform .1s}button.twist.open svg{transform:rotate(90deg)}
 .target{color:var(--vscode-textLink-foreground);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 a.target:hover{text-decoration:underline}span.target{color:inherit}
@@ -325,7 +327,7 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
 .empty{opacity:.75}
-.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:1px 8px}`;
+.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:0 7px}`;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
