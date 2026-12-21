@@ -89,6 +89,7 @@ function startSessionList(host, opts = {}) {
     return { archiveAfterDays: archiveAfterDays(vscode), deleteArchived: c.get('deleteArchived', true) !== false,
       deleteAfterDays: num('deleteAfterDays', 90, 1, 3650), recentlyClosed: num('recentlyClosed', 10, 0, 50),
       hideBackground: c.get('hideBackground', true) !== false,
+      newConversationAgents: (() => { const v = c.get('newConversationAgents', {}); return v && typeof v === 'object' ? v : {}; })(),
       tempMinutes: (() => { const v = Number(vscode.workspace.getConfiguration(TEMP_SETTINGS).get('deleteAfterMinutes', 10)); return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10; })() };
   };
   /* How many questions of the plan were asked after the user's last message; 0 without a lastUserAt. */

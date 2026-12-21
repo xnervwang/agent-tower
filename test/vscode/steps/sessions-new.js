@@ -112,6 +112,40 @@ module.exports = {
     await viaUi('agentTower.newSession', () => titleButton('New Session').click({ timeout: 10000 }));
     check(!!await until(async () => (await calls('codex')).filter((c) => c[0] === 'create' && c[2].where === 'tab').length > made, 8000, 300),
       'New Session in the title bar starts a conversation in the agent and half of the New bar in the button colour, Codex in a tab');
+    /* agentTower.sessions.newConversationAgents: an agent turned off is left out of the bar's menu; turning off the bar's
+       own agent moves the bar to the next agent still on, and turning it on again brings it back; with every agent off,
+       the bar keeps the agent it shows. agentTower.chat.engine is still claude here, so the next agent is Claude Code. */
+    const menuNow = async () => {
+      await page.mouse.move(5, 5);
+      await sl.locator('.sl-new-agent').click();
+      const got = await slMenu();
+      await slClose();
+      return got;
+    };
+    const barIs = (name) => until(async () => { const l = await barSays(); return new RegExp(`starts? in ${name}\\b`).test(l || '') && l; }, 10000, 200);
+    const menuIs = (want) => until(async () => { const got = await menuNow(); return !!got && sameList(got, want) && got; }, 12000, 1000);
+    await setting('agentTower.sessions.newConversationAgents', { opencode: false });
+    const noOpenCode = await menuIs(['Claude Code', 'Codex']) || await menuNow();
+    const stillCodex = await barSays();
+    check(!!noOpenCode && sameList(noOpenCode, ['Claude Code', 'Codex']) && /starts? in Codex\b/.test(stillCodex || ''),
+      'with OpenCode turned off in agentTower.sessions.newConversationAgents, the New bar\'s menu leaves it out, and the bar keeps Codex', { menu: noOpenCode, bar: stillCodex });
+    await setting('agentTower.sessions.newConversationAgents', { opencode: false, codex: false });
+    const moved = await barIs('Claude Code') || await barSays();
+    const one = await menuIs(['Claude Code']) || await menuNow();
+    check(/starts? in Claude Code\b/.test(moved || '') && sameList(one || [], ['Claude Code']),
+      'turning off Codex too, the bar\'s agent, moves the bar to Claude Code, the agent still on, and the menu lists only it', { bar: moved, menu: one });
+    await setting('agentTower.sessions.newConversationAgents', undefined);
+    const back = await barIs('Codex') || await barSays();
+    const every = await menuIs(['Claude Code', 'Codex', 'OpenCode']) || await menuNow();
+    check(/starts? in Codex\b/.test(back || '') && sameList(every || [], ['Claude Code', 'Codex', 'OpenCode']),
+      'with the setting removed, Codex, the agent picked, is back on the bar and every agent is in the menu again', { bar: back, menu: every });
+    await setting('agentTower.sessions.newConversationAgents', { claude: false, codex: false, antigravity: false, opencode: false });
+    const only = await menuIs(['Codex']) || await menuNow();
+    const keptAll = await barSays();
+    check(/starts? in Codex\b/.test(keptAll || '') && sameList(only || [], ['Codex']),
+      'with every agent turned off, the bar keeps Codex, the agent it showed, and its menu lists only Codex', { bar: keptAll, menu: only });
+    await setting('agentTower.sessions.newConversationAgents', undefined);
+    await barIs('Codex');
     /* Back at auto, the agent picked in the bar stays. */
     await setting('agentTower.chat.engine', undefined);
   })(); },

@@ -1810,6 +1810,35 @@
           "default": true,
           "markdownDescription": "Hide background runs, sub-agents and empty conversations in the **Conversations** list."
         },
+        "agentTower.sessions.newConversationAgents": {
+          "type": "object",
+          "properties": {
+            "claude": {
+              "type": "boolean",
+              "description": "Claude Code"
+            },
+            "codex": {
+              "type": "boolean",
+              "description": "Codex"
+            },
+            "antigravity": {
+              "type": "boolean",
+              "description": "Antigravity"
+            },
+            "opencode": {
+              "type": "boolean",
+              "description": "OpenCode"
+            }
+          },
+          "additionalProperties": false,
+          "default": {
+            "claude": true,
+            "codex": true,
+            "antigravity": true,
+            "opencode": true
+          },
+          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. If you turn off the agent the **New** bar shows, the bar shows the next agent still on; with every agent off, it keeps its agent. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
+        },
         "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
           "default": 10,
@@ -1994,7 +2023,7 @@
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. `#agentTower.chat.model#` sets the model for new conversations; its description says which agent each value is for."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. The bar skips an agent turned off in `#agentTower.sessions.newConversationAgents#`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. `#agentTower.chat.model#` sets the model for new conversations; its description says which agent each value is for."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",

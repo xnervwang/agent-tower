@@ -107,6 +107,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
           'a row\'s stripe takes its hover from stripeWords(), so the side list and the chat pages\' history list both say it');
       }
       {
+        /* The agents the New bar's menu and New Conversation in This Group offer: those that can start conversations, of
+           the ones the model offers (agentTower.sessions.newConversationAgents), all of them in a model without the list. */
+        const of = (m) => (typeof page.newAgentsOf === 'function' ? Array.from(page.newAgentsOf(m), (x) => x.id) : null);
+        const srcs = [{ id: 'claude-code', create: ['tab'] }, { id: 'codex', create: ['tab'] }, { id: 'x', create: [] }, { id: 'opencode', create: ['sidebar'] }];
+        eq([of({ sources: srcs }), of({ sources: srcs, newSources: ['opencode', 'claude-code'] }), of({ sources: srcs, newSources: ['x'] }), of({})],
+          [['claude-code', 'codex', 'opencode'], ['claude-code', 'opencode'], [], []],
+          'the menus offer the agents that can start conversations, of those the model offers, in the model\'s order');
+        const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+        eq([/function openAgentMenu\(\) \{\s*const srcs = newAgentsOf\(model\);/.test(src), /const agentItems = \(\) => newAgentsOf\(model\)\.map\(/.test(src)], [true, true],
+          'the New bar\'s agent menu and the agent submenu of New Conversation in This Group both take their agents from it');
+      }
+      {
         /* The row's drawings are the page's own: the same paths under the same names. */
         const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
         const block = src.slice(src.indexOf('const ICONS = {'), src.indexOf('};', src.indexOf('const ICONS = {')));
@@ -352,6 +364,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await s.commands.reopenClosedConversation();
     eq(control.state.commands.filter((c) => c[0] !== 'setContext'), [['workbench.action.reopenClosedEditor']],
       'with no closed conversation to reopen, Ctrl+Shift+T reopens the editor VS Code would have');
+    s.dispose();
+  }
+
+  /* ── agentTower.sessions.newConversationAgents, read by the window and followed as soon as it changes ── */
+  {
+    const { vscode, control } = fake.create();
+    vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws-new-agents')) }];
+    const entries = [];
+    const registry = { entries, get: (id) => (entries.find((e) => e.id === id) || {}).source || null };
+    const context = { workspaceState: fake.memento(), globalState: fake.memento(), extensionUri: vscode.Uri.file('/ext') };
+    const shared = tmp('shared-new-agents');
+    const s = H.startSessionList({ vscode, context, registry, say: () => {}, trusted: () => true, shared: (n) => path.join(shared, n),
+      planOf: () => ({ plan: null }), openElsewhere: async () => 'nowhere' }, { tickMs: 3600e3 });
+    const mk = (id) => ({ protocol: 1, id, label: id, features: ['sessions'], onDidChangeSessions: new fake.EventEmitter().event, listSessions: async () => ({ sessions: [], cursor: null }),
+      sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: false, own: [] }, runSessionAction: async () => ({ results: [] }), sessionForTab: () => null });
+    for (const id of ['claude-code', 'codex']) entries.push({ id, source: mk(id) });
+    await s.list.refresh();
+    const before = [s.list.model().newSource, s.list.model().newSources];
+    let drawn = 0;
+    s.list.onDidChange(() => { drawn++; });
+    control.state.config['agentTower.sessions.newConversationAgents'] = { claude: false };
+    control.changeConfig(['agentTower.sessions.newConversationAgents']);
+    await wait(800);
+    eq([before, [s.list.model().newSource, s.list.model().newSources], drawn > 0], [['claude-code', ['claude-code', 'codex']], ['codex', ['codex']], true],
+      'the window reads the setting, and a change to it draws the New bar and its menus again at once, with the agent turned off left out');
     s.dispose();
   }
 };

@@ -53,7 +53,9 @@
  *
  * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
  * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
- * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known); test seams: link() (in place of a
+ * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known), newAgent() (the source id of the
+ * New bar's agent, which a new conversation's agent falls back to while agentTower.sessions.newConversationAgents
+ * leaves none on); test seams: link() (in place of a
  * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
  * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
  * of autostart.js), platform.
@@ -186,6 +188,8 @@ function create(deps) {
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
     newOn: () => on() && newOn(), folders: newFolders, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    newAgentsValue: () => vscode.workspace.getConfiguration('agentTower.sessions').get('newConversationAgents', {}),
+    newBarAgent: () => (deps.newAgent ? engineOf(deps.newAgent()) : ''),
     front: () => { try { const f = deps.front(); return f && f.sourceId && f.sessionId ? `${f.sourceId}\n${f.sessionId}` : ''; } catch (_) { return ''; } },
     onSaved: () => refresh(),
     reopen: async (id) => { await refresh(); return itemOf(id); } });

@@ -2023,6 +2023,7 @@ function create(host, opts = {}) {
       scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
+        newAgent: () => sessionList.list.newAgent(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
