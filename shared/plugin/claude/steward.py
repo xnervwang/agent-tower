@@ -50,7 +50,8 @@ note comes on its first turn, after its lead or the lead's term changed, and aft
 the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a conversation whose plugin
 runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
 told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
-Windows an Antigravity conversation is told to pipe the words into it in a here-string, not a here-document. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
+UTF-8, not a here-document. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -235,12 +236,14 @@ def watched(lead, table, open_now=True, sid=""):
     """The whole note for managed conversation `sid` about its lead."""
     scripted = not steward_table.uses_tools(sid)
     # An Antigravity conversation's run_command uses Windows PowerShell on Windows, which has no here-documents
-    # (chat/src/host/shell-calls.js shellDialect()); its skills pipe a single-quoted here-string in there instead.
-    here = ("a single-quoted here-string piped into it (the closing '@ in column 1)"
-            if os.name == "nt" and (steward_table.parse(sid) or ("",))[0] == "antigravity" else "a here-document")
+    # (chat/src/host/shell-calls.js shellDialect()); its skills pipe a single-quoted here-string in there instead, with
+    # $OutputEncoding set to UTF-8 first, since Windows PowerShell 5.1 pipes text to programs as ASCII by default.
+    powershell = os.name == "nt" and (steward_table.parse(sid) or ("",))[0] == "antigravity"
+    piped = ("a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; "
+             "the closing '@ in column 1)" if powershell else "a here-document")
     where = ("run %s with %s holding the user's words, where it should go (a session id, or a folder for a "
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-             % (handoff_command(), here)) if scripted and not steward_table.uses_tools(lead) else \
+             % (handoff_command(), piped)) if scripted and not steward_table.uses_tools(lead) else \
         "say in your reply where it seems to belong, so the user decides."
     return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
             "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "

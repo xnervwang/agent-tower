@@ -44,7 +44,8 @@ const SAY_WHERE = 'say in your reply where it seems to belong, so the user decid
 const HANDOFF = 'run <python> <hooks>/steward-relay.py --handoff with a here-document holding the user\'s words, where it should go (a session id, '
   + 'or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.';
 /* What an Antigravity conversation is told on Windows, where its run_command uses PowerShell, which has no here-documents. */
-const HANDOFF_PS = HANDOFF.replace('with a here-document holding', 'with a single-quoted here-string piped into it (the closing \'@ in column 1) holding');
+const HANDOFF_PS = HANDOFF.replace('with a here-document holding', () => 'with a single-quoted here-string piped into it (set $OutputEncoding = '
+  + '[Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1) holding');
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));

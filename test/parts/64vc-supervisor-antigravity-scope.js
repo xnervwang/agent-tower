@@ -25,7 +25,8 @@
  * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.py gives it, run
  * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks). The
  * line is the one the note tells it to write: the words in a here-document, run by /bin/sh, or on Windows, where agy's
- * run_command uses Windows PowerShell, in a here-string piped into the command, run by powershell.exe.
+ * run_command uses Windows PowerShell, in a here-string piped into the command after $OutputEncoding is set to UTF-8,
+ * run by powershell.exe. The words hold Chinese, which Windows PowerShell 5.1 would otherwise pipe as question marks.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -324,16 +325,18 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       const stopAgm = agy.checks.track(AGMID, { on: (fn) => { agmListeners.add(fn); return () => agmListeners.delete(fn); } });
       try {
         const note1 = lf(cp.spawnSync(python, ['-B', path.join(hooks.agy, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
-        const how = windows ? 'with a single-quoted here-string piped into it (the closing \'@ in column 1) holding' : 'with a here-document holding';
-        const howRe = how.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const m = new RegExp(`do not start background work for it here: run (.+? --handoff) ${howRe} `).exec(note1);
-        const command = m ? m[1] : '';
+        const m = /do not start background work for it here: run (.+? --handoff) with (.+?) holding the user's words/.exec(note1);
+        const [command, how] = m ? [m[1], m[2]] : ['', ''];
         const words = command.split(' ');
-        eq([!!m, words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
-          [true, true, true], 'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there, '
-            + 'the words to go in a here-document, or on Windows in a here-string piped into it');
-        const handed = 'The user asked here for the release dates; that is the release conversation\'s work.';
-        const line = windows ? `@'\n${handed}\n'@ | ${command}` : `${command} <<'EOF'\n${handed}\nEOF`;
+        eq([how, words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
+          [windows ? 'a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1)'
+            : 'a here-document', true, true],
+          'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there, '
+            + 'the words to go in a here-document, or on Windows in a here-string piped into it after $OutputEncoding is set to UTF-8');
+        /* The line as the note says to write it, the encoding set only when the note asks for it. */
+        const handed = 'The user asked here for the release dates (发版日期); that is the release conversation\'s work.';
+        const encoding = how.includes('$OutputEncoding = [Text.UTF8Encoding]::new($false)') ? '$OutputEncoding = [Text.UTF8Encoding]::new($false)\n' : '';
+        const line = windows ? `${encoding}@'\n${handed}\n'@ | ${command}` : `${command} <<'EOF'\n${handed}\nEOF`;
         const kid = windows
           ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
             { env: { ...env, [AGENV]: AGMID }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
@@ -361,8 +364,8 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
         clearInterval(timer);
         while (busy) await new Promise((r) => setTimeout(r, 20));
         const got = delivered.filter(([k, text]) => k === AG && text.startsWith('Handoff from') && text.includes(`(${AGM})`)).pop();
-        eq([code, lf(out).trim().split('\n')[0].startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got],
-          [0, true, true], 'run as its run_command call, that command writes a handoff the window confirms, and the handoff reaches the lead');
+        eq([code, lf(out).trim().split('\n')[0].startsWith(`Handed off to your lead supervisor "Antigravity lead" (${AG})`), !!got && got[1].includes(handed)],
+          [0, true, true], 'run as its run_command call, that command writes a handoff the window confirms, and the handoff reaches the lead with the words as written');
       } finally {
         stopAgm();
         fs.rmSync(launcherFile, { force: true });
