@@ -80,7 +80,7 @@ function prepare(demo) {
   const manages = [cl, cx, ...oc];
   write(path.join(home, '.agent-work-plan', 'supervisors', 'stewards.json'), { version: 5, rev: 1,
     stewards: { [SUP]: { manages, names: {}, at: Date.now(), title: 'Release supervisor', since: Object.fromEntries(manages.map((k) => [k, Date.now() - 3600e3])) } },
-    leads: Object.fromEntries(manages.map((k) => [k, SUP])) });
+    leads: Object.fromEntries(manages.map((k) => [k, { lead: SUP, term: 1, at: Date.now() - 3600e3, why: 'first' }])) });
   otherWindow(home);
 }
 

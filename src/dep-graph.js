@@ -89,7 +89,7 @@ function firstLine(text) {
  *   - `plan` as src/workplan.js readPlanAt gives it, or null,
  *   - `reply` { text, at } of its latest reply, or null,
  *   - `subagents` how many sub-agents run in it, or null when not known.
- * `stewards` is the supervisors' table (src/supervisors/table.js read), `leads` key -> its lead's key.
+ * `stewards` is the supervisors' table (src/supervisors/table.js read), `leads` its "leads" (key -> { lead, ... }).
  * `titles` is a Map of key -> a title for a conversation `convs` has none for (one an `awaits` or the supervisors'
  * table gave).
  * Returns { nodes: Map key -> node, edges: [edge] }; a node is
@@ -143,7 +143,9 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
       if (!t.title && entry.names && entry.names[m]) t.title = clean(entry.names[m]);
       const e = edgeOf(sup, m, MANAGE);
       e.count = 1;
-      e.lead = leads[m] === sup;
+      /* The table's "leads" entry of a conversation is { lead, term, ... } (src/supervisors/leads.js). */
+      const l = leads[m];
+      e.lead = (l && typeof l === 'object' ? l.lead : l) === sup;
     }
   }
   const list = [...edges.values()];

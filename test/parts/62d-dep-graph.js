@@ -29,7 +29,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     [B, { title: 'B', where: { kind: 'window', label: 'proj' }, plan: plan(B, [wait2(A, 'A')]) }],
     [D, { title: 'D', where: { kind: 'background', label: '' }, plan: plan('01a2b3c4-0000-7000-8000-000000000001', [{ title: 'x', state: 'doing' }]) }],
   ]);
-  const g = graphs.build({ convs, stewards: { [C]: { manages: [A, D], names: { [A]: 'A' }, title: 'Supervisor' } }, leads: { [A]: C } });
+  const g = graphs.build({ convs, stewards: { [C]: { manages: [A, D], names: { [A]: 'A' }, title: 'Supervisor' } }, leads: { [A]: { lead: C, term: 1 } } });
   const a = g.nodes.get(A);
   eq([a.waitsUser, a.waitsUnknown, a.waitsOthers, a.doing, a.waitedBy], [1, 1, 2, 1, 1],
     'a conversation counts its waiting rows on the user, on no named conversation, on others, its rows under way, and the rows waiting on it; a discussing row does not count');
