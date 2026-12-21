@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * How often a listing reads every process of the machine to tell whether an idle process has a Bash shell under it
+ * How often a listing reads the processes of the machine to tell whether an idle process has a Bash shell under it
  * (src/engines/claude/index.js shellsOf, idleProcess): at most once in half the time a process has to be idle, rather
  * than at every listing a few seconds apart. Where thousands of processes run that reading takes a tenth of a second,
  * and every window's list asks for it. A reading that old still has every shell that counts: the process is asked about
  * only once its transcript has not changed for as long as it has to be idle, and a Bash command starts with a tool call
- * written there. The engine's clock is the checks' (ctx.now); the terminal's claude is a stand-in process with a
- * made-up conversation. Linux only, as the engine reads /proc.
+ * written there. The reading is made in a child process (src/proc-scan.js, its job `shells`), which the listing waits
+ * for: the first listing already says the process is idle. The engine's clock is the checks' (ctx.now); the terminal's
+ * claude is a stand-in process with a made-up conversation. Linux only, as the engine reads /proc.
  */
 const fs = require('fs');
 const path = require('path');
@@ -42,9 +43,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
   let clock = Date.now();
   const e = createEngine({ env, storageDir: tmp('idle-shells-store'), channels: () => [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {},
     now: () => clock, leftRunning: { scan: async () => ({ jobs: [], workers: [] }) } });
-  const { readdirSync } = fs;
+  const runner = require(path.join(root, 'src', 'proc-scan.js')).runner();
+  const { run } = runner;
   let reads = 0;
-  fs.readdirSync = function (p, ...rest) { if (String(p) === '/proc') reads++; return readdirSync.call(fs, p, ...rest); };
+  runner.run = function (job, ...rest) { if (job === 'shells') reads++; return run.call(runner, job, ...rest); };
   try {
     fs.writeFileSync(path.join(sdir, `${k.pid}.json`), JSON.stringify({ pid: k.pid, sessionId: ID, cwd, kind: 'interactive', entrypoint: 'cli', status: 'idle',
       startedAt: Date.now() - 30 * 60000, statusUpdatedAt: Date.now() - 30 * 60000, procStart: startOf(k.pid), pidDomain: pidDomain() }));
@@ -57,7 +59,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     clock += 60000;
     eq([await idleNow(), reads - readFirst], [[[k.pid, true]], 1], 'one more than a minute after the reading reads them again');
   } finally {
-    fs.readdirSync = readdirSync;
+    runner.run = run;
     try { k.kill(); } catch (_) { /* gone */ }
     await e.dispose();
   }

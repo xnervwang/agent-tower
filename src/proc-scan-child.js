@@ -23,6 +23,24 @@ const JOBS = {
   /* chat/src/host/agent-stop.js: what stopping a process of a conversation signals, and every process of one. */
   ownedTree: (a, o) => require('../chat/src/host/agent-stop').ownedTree({ ...a, ...o }),
   sessionProcesses: (a, o) => require('../chat/src/host/agent-stop').sessionProcesses({ ...a, ...o }),
+  /* src/engines/claude/left-running.js snapshot(): what Claude Code conversations left running. */
+  claudeLeftRunning: (a, o) => require('./engines/claude/left-running').snapshot({ ...a, ...o }),
+  /* src/engines/claude/process-stop.js shellsUnder(): the Bash tool shells under a process. */
+  shells: (a, o) => {
+    const ps = require('./engines/claude/process-stop');
+    const proc = a.proc || '/proc';
+    return ps.shellsUnder(Number(a.pid), ps.processTable(proc), proc, o);
+  },
+  /* src/engines/claude/account.js environHas() for each of `names`: [[name, true | false | null]]. */
+  environHas: (a, o) => {
+    const { environHas } = require('./engines/claude/account');
+    return (Array.isArray(a.names) ? a.names : []).map((n) => [n, environHas(Number(a.pid), String(n), { proc: a.proc || '/proc', ...o })]);
+  },
+  /* src/engines/codex/background.js: the Codex conversations' work left running, a Codex process to stop, and the
+     commands under a conversation's app-servers. */
+  codexThreads: (a, o) => require('./engines/codex/background').scanThreadsPlain({ ...a, ...o }),
+  codexOwned: (a, o) => require('./engines/codex/background').ownedProcess({ ...a, ...o }),
+  codexCommands: (a, o) => require('./engines/codex/background').commandProcesses({ ...a, ...o }),
 };
 
 /* The pids of `list` ([{ pid, start }]) that still have that start time in `proc`. */

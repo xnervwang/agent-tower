@@ -901,23 +901,39 @@ function createEngine(ctx = {}) {
    * supervisors' stop of an idle process whose window is gone (src/supervisors/process-stop.js autoStop, which a window
    * and the conversation host both run).
    */
-  /* The Bash shells under process `pid` (process-stop.js shellsUnder), from a reading of the processes taken at most
-     SHELLS_FRESH_MS ago, so that a listing of many processes reads them once; none where they cannot be read. */
-  let shellTable = null;
+  /* The Bash shells under process `pid` (process-stop.js shellsUnder), from a reading of them taken at most
+     SHELLS_FRESH_MS ago; none where processes cannot be read. The reading is made in a child process with a time limit
+     (process-stop.js shellsAway, src/proc-scan.js says why): while it is under way this answers what the last one found,
+     or null, not known, when there is none; the listing waits for the readings under way (shellsWaiting()) and lists
+     again. One that did not finish in time is not known either, until the next is asked for. */
+  const shellReadings = new Map();
   const shellsOf = (pid) => {
     if (process.platform !== 'linux') return [];
-    const ps = require('./process-stop');
-    if (!shellTable || clock() - shellTable.at > SHELLS_FRESH_MS) shellTable = { at: clock(), table: ps.processTable('/proc') };
-    return ps.shellsUnder(Number(pid), shellTable.table, '/proc');
+    const key = Number(pid);
+    const was = shellReadings.get(key);
+    if (was && (was.reading || clock() - was.at <= SHELLS_FRESH_MS)) return was.shells;
+    const e = { at: clock(), shells: was ? was.shells : null, reading: true, done: null };
+    shellReadings.set(key, e);
+    e.done = require('./process-stop').shellsAway(key).then((found) => { e.shells = found; }, () => { e.shells = null; }).then(() => {
+      e.reading = false;
+      e.at = clock();
+      if (shellReadings.size > 200) for (const [k, v] of [...shellReadings]) if (!v.reading && clock() - v.at > SHELLS_FRESH_MS) shellReadings.delete(k);
+    });
+    return e.shells;
   };
+  /* The readings of shellsOf() under way, each a Promise that settles when it is in. */
+  const shellsWaiting = () => [...shellReadings.values()].filter((v) => v.reading).map((v) => v.done);
   const idleProcess = (id, p, env, shellsOf) => {
     if (!p || p.machine || p.status !== 'idle' || !(clock() - (Number(p.statusUpdatedAt) || 0) > PROC_IDLE_MS)) return false;
     let written = 0;
     try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
     if (!(clock() - written > PROC_IDLE_MS)) return false;
     /* A Bash shell under the process while it says it is idle is a command it runs in the background, which would stop
-       with it: the process is not idle until that has ended (where the processes can be read, Linux). */
-    try { if (typeof shellsOf === 'function' && shellsOf(p.pid).length) return false; } catch (_) { /* taken as none */ }
+       with it: the process is not idle until that has ended (where the processes can be read, Linux), nor while it is
+       not known yet whether one runs (null). */
+    try {
+      if (typeof shellsOf === 'function') { const shells = shellsOf(p.pid); if (shells === null || (Array.isArray(shells) && shells.length)) return false; }
+    } catch (_) { /* taken as none */ }
     return true;
   };
   /* Whether conversation `c`, whose program here started at `startedAt` (0 when not known), is idle: it runs no turn
@@ -1481,10 +1497,20 @@ function createEngine(ctx = {}) {
       const snap = snapshotNow();
       const leftBy = typeof snap.leftAll === 'function' ? snap.leftAll() : new Map();
       for (const r of out) if (leftBy.has(r.id) && (!r.status || r.status === 'idle')) r.status = 'working';
-      const procs = new Map();
-      const turns = new Map();
-      const ownCopies = new Map();
-      const places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      let procs = new Map();
+      let turns = new Map();
+      let ownCopies = new Map();
+      let places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      /* Whether an idle process has a Bash shell under it was being read (shellsOf): the rows are made again once that
+         is in, so that they say whether it is idle. */
+      const waiting = shellsWaiting();
+      if (waiting.length) {
+        await Promise.all(waiting);
+        procs = new Map();
+        turns = new Map();
+        ownCopies = new Map();
+        places = placesOf(new Set(out.map((r) => r.id)), { procs, turns, ownCopies, hostPids: hostPidsOf(opts), snap });
+      }
       /* What it left running once no program of it runs here: the last reading's, the next one asked for (readLeft). */
       for (const h of homes()) readLeft(h);
       const bg = sessionsByStarter(snap);

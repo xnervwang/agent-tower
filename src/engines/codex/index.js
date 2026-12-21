@@ -45,7 +45,7 @@ const { sessionInfoOf, historyEvents, userInputOf, secondsToMs } = require('./ma
 const { named } = require('./items');
 const { lockHolders, holderOfThread, isUnder, isHeldError, seesLocks, pidAlive, forWindow, HOST_ENV, HOSTS_DIR } = require('./holders');
 const { configFor, windowFor, tidy } = require('./codex-config');
-const { commandProcesses } = require('./background');
+const { commandProcessesAway } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const listFiles = require('./list-files');
@@ -1135,7 +1135,7 @@ function createEngine(ctx = {}) {
       windowFrom: (reported) => { const w = windows(); return w && w.from ? w.from(conv, reported) : null; },
       channel: channelName,
       channels: () => channelsOf().map((c) => c.name),
-      commandProcesses: () => commandProcesses({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
+      commandProcesses: () => commandProcessesAway({ proc: ctx.proc || '/proc', roots: [conv && conv._server && conv._server.pid].filter(Boolean), threadId: conv && conv.id }),
       /*
        * A conversation moves between turns. The other channel's app-server is started first, so that a program that
        * does not start or does not answer leaves the conversation where it is. This window's app-server then lets the

@@ -56,6 +56,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pick } = require('../channels');
+const procScan = require('../../proc-scan');
 const sessions = require('./sessions');
 const { managedSources, signInTier } = require('./managed');
 const { wrapperSettingOf } = require('./launch');
@@ -334,20 +335,50 @@ function variableOfMethod(m) {
 }
 
 /* Whether the environment of process `pid` (Linux's /proc/<pid>/environ) has variable `name`: true, false, or null
-   when it cannot be read there. Only the name is looked for; no value is kept. */
-function environHas(pid, name, { proc = '/proc', read = (f) => fs.readFileSync(f, 'latin1') } = {}) {
+   when it cannot be read there, or is another user's (`uid`, `ownerOf` and `skip` are src/proc-scan.js readable()'s).
+   Only the name is looked for; no value is kept. Read here at once: what the child process of src/proc-scan.js runs
+   (its job `environHas`). */
+function environHas(pid, name, { proc = '/proc', read = (f) => fs.readFileSync(f, 'latin1'), uid, ownerOf, skip } = {}) {
   if (!(Number.isInteger(pid) && pid > 0)) return null;
+  if (!procScan.readable(proc, pid, { uid, ownerOf, skip })) return null;
   let block;
   try { block = read(path.join(proc, String(pid), 'environ')); } catch (_) { return null; }
   return String(block).split('\0').some((kv) => kv.startsWith(`${name}=`) && kv.length > name.length + 1);
 }
 
+/* How long environLater() keeps what it read of a process's environment. */
+const ENVIRON_FRESH_MS = 60000;
+const environReadings = new Map();
+/*
+ * environHas(pid, name) from a reading made in a child process with a time limit (src/proc-scan.js says why), kept for
+ * ENVIRON_FRESH_MS: while there is none, this starts one and answers null, not known, which the next row that asks
+ * after it has ended gets. `runner` is src/proc-scan.js's, this process's by default; `now` the clock.
+ */
+function environLater(pid, name, { runner = null, now = Date.now } = {}) {
+  if (!(Number.isInteger(pid) && pid > 0) || process.platform !== 'linux') return null;
+  const key = `${pid}\0${name}`;
+  const was = environReadings.get(key);
+  if (was && (was.reading || now() - was.at <= ENVIRON_FRESH_MS)) return was.value;
+  const e = { at: now(), value: null, reading: true };
+  environReadings.set(key, e);
+  (runner || procScan.runner()).run('environHas', { pid, names: [name] }).then((r) => {
+    const found = r.ok && Array.isArray(r.value) ? r.value.find((x) => Array.isArray(x) && x[0] === name) : null;
+    e.value = found && typeof found[1] === 'boolean' ? found[1] : null;
+  }, () => { e.value = null; }).then(() => {
+    e.reading = false;
+    e.at = now();
+    if (environReadings.size > 200) for (const [k, v] of [...environReadings]) if (!v.reading && now() - v.at > ENVIRON_FRESH_MS) environReadings.delete(k);
+  });
+  return null;
+}
+
 /*
  * The Sign-in row from a program's answer to initialize; `running` says whether that process still runs. `where(name)`,
  * optional, says where variable `name` of the method was set ({ from }, or null), for a process that has stopped or whose
- * environment cannot be read; `environ(pid, name)` reads that process's environment (environHas).
+ * environment cannot be read or has not been read yet; `environ(pid, name)` reads that process's environment
+ * (environLater: environHas in a child process).
  */
-function signInFromProgram(info, { running = true, label = 'Sign-in', where = null, environ = environHas } = {}) {
+function signInFromProgram(info, { running = true, label = 'Sign-in', where = null, environ = environLater } = {}) {
   const m = methodOfAccount(info && info.account);
   if (!m) return null;
   const pid = Number.isInteger(info.pid) && info.pid > 0 ? info.pid : 0;
@@ -976,7 +1007,7 @@ function createAccount(deps = {}) {
 }
 
 module.exports = {
-  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, figuresOfUsage, figuresOfCostState,
+  createAccount, methodOf, methodOfAccount, signInFromFiles, signInFromProgram, programLayers, environHas, environLater, figuresOfUsage, figuresOfCostState,
   afterLastReply, rows, cost, duration, lookup, settingsFiles, managedFiles, LABELS, MANAGED, NOT_YET, NO_CONVERSATION,
   detailsOf, modelUsage, limitsOf, creditsOf, knownLimitsOf, CREDIT_WORDS, meterBars, METER, LIMIT_NAMES, CLOUD, COMMANDS, STILL_SET, stillSet, stillSetFor, onboardingOf, wrapperOf, ANALYTICS_OFF, forcedLoginOf, FORCED_LOGINS,
 };
