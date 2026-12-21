@@ -22,7 +22,9 @@
  *       the log over the bar and all it holds, one in the bar over the box (or a Codex page's Work locally);
  *   BS4 the plan bar stands where it stood at each of those places, clear of the message box;
  *   BS5 with the log at its end, a call's row and one more queued message come in: the request stays where it stood,
- *       and the new row and the queued messages end over it, the last of them whole.
+ *       and the new row and the queued messages end over it, the last of them whole;
+ *   BS6 two commands' approvals waiting at once, one message queued: at the log's end the two requests stand one over
+ *       the other, neither over the other's part, the queued message over both.
  * Where each part stood is noted with the numbers it was read at. Pictures: the Claude Code page with its approval and
  * three messages queued, 200px short of the log's end, at each width. The layout is put back as it was.
  */
@@ -58,8 +60,8 @@ const REPLY = (i) => [`Part ${i + 1} reads one line of the file at a time and ke
   'It hands each line to the checker, which looks at its fields in order and stops at the first one that does not parse, so that the error names the field the user has to fix rather than the last one read.',
   'Nothing in this part allocates per line: the buffer is reused, and a line longer than the buffer is read in pieces that the checker sees as one.'].join('\n\n');
 
-/* The events of a conversation of `engine` whose last turn waits on `ask` (one of ASKS) with the first `queued` of QUEUED
-   behind it, and `more` call rows after the request. */
+/* The events of a conversation of `engine` whose last turn waits on `ask` (one of ASKS, or 'two': two commands'
+   approvals, each after its call) with the first `queued` of QUEUED behind it, and `more` call rows after the request. */
 function eventsOf(engine, ask, queued, now, more = 0) {
   const at = (s) => now - 3600000 + s * 1000;
   const ev = [];
@@ -76,6 +78,11 @@ function eventsOf(engine, ask, queued, now, more = 0) {
   if (ask === 'approval') {
     ev.push({ type: 'toolCall', id: 'bs-call', name: bash, input: { command: 'npm test', description: 'Run the tests' }, at: at(t0 + 1) },
       { type: 'permission', requestId: 'bs-req', toolId: 'bs-call', at: at(t0 + 2), request: { kind: 'command', tool: bash, command: 'npm test', summary: 'Run the tests' } });
+  } else if (ask === 'two') {
+    for (const [k, command] of [['a', 'npm test'], ['b', 'npm run lint']]) {
+      ev.push({ type: 'toolCall', id: `bs-call-${k}`, name: bash, input: { command, description: `Run ${command}` }, at: at(t0 + 1) },
+        { type: 'permission', requestId: `bs-req-${k}`, toolId: `bs-call-${k}`, at: at(t0 + 2), request: { kind: 'command', tool: bash, command, summary: `Run ${command}` } });
+    }
   } else if (ask === 'plan') {
     ev.push({ type: 'permission', requestId: 'bs-plan', at: at(t0 + 1), request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN } });
   } else {
@@ -125,6 +132,7 @@ async function readStack(o) {
     agent: document.body.dataset.agent || '', w: innerWidth, h: innerHeight, away: r1(log.scrollHeight - log.scrollTop - log.clientHeight), scroll: r1(log.scrollTop),
     log: R(log), head: laid(head) ? R(head) : null, bar: R(document.getElementById('bottom')),
     card: card ? { ...R(card), in: card.parentElement.id, kind: card.classList.contains('question') ? 'question' : 'permission' } : null,
+    cards: [...document.querySelectorAll('#log > .permission:not(.settled), #log > .question:not(.settled)')].filter(laid).map(R),
     queued: [...document.querySelectorAll('#queued > *')].filter(laid).map(R),
     status: laid(status) ? R(status) : null,
     plan: plan && plan.style.display !== 'none' && laid(plan) ? R(plan) : null,
@@ -276,6 +284,16 @@ async function run(t) {
               }
             }
           }
+          // BS6.
+          const at6 = `${p.agent}, ${vw}px wide, two approvals waiting, 1 queued`;
+          if (await post('two', 1)) {
+            const r = await read('end');
+            const two = r && r.cards.length >= 2 ? r.cards.slice(0, 2).sort((a, b) => a.t - b.t) : null;
+            if (r) console.log(`  note  bottom stack, ${at6}: requests ${(r.cards || []).map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
+            check(!!two && two[0].b <= two[1].t + NEAR && !meets(two[0], two[1]) && r.queued.every((x) => x.b <= two[0].t + NEAR),
+              `${at6}, BS6: at the log's end the two requests stand one over the other, neither over the other's part, the queued message over both`,
+              r && { cards: r.cards, queued: r.queued, bar: r.bar.t, away: r.away });
+          } else check(false, `${at6}, BS6: the page draws both requests`, await read(null));
         }
       } finally {
         await layout(0).catch(() => {});

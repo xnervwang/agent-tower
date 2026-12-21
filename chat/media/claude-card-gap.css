@@ -31,6 +31,13 @@ body[data-agent="Claude Code"] #log > .permission:not(.settled) {
   margin-bottom: calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) - 1px);
   box-shadow: var(--cc-card-shadow), 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
 }
+/* Requests waiting at once all come last in the log (chat-log.css), one after the other. Only the last stands on the
+   bar's strip: one with another waiting under it (media/claude-card-gap.js marks it) ends the gap over that one, in
+   whichever state it is, so that at the log's end the next one is not laid over its lower part. */
+body[data-agent="Claude Code"] #log > .permission[data-cc-card-next]:not(.settled),
+body[data-agent="Claude Code"] #log > .permission[data-cc-card-next][data-card-state]:not(.settled) {
+  margin-bottom: var(--cc-card-gap);
+}
 /* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
 body.vscode-high-contrast[data-agent="Claude Code"] #log > .permission:not(.settled) {
   box-shadow: 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);

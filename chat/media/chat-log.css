@@ -1633,9 +1633,18 @@ body.vscode-high-contrast .exit-code {
    prompts it holds: the messages queued behind the turn, the working line and a row that comes in while the request
    waits all end the log over it. Held on the log's bottom padding with nothing after it, the request then stays where
    it is at the log's end and as the log scrolls, and nothing of the log is left under it at the end. Answered, it is
-   back in its place among the rows. */
+   back in its place among the rows.
+   Its place in the log's flow is 2px under the one its inset holds it at, so that the inset holds it there at the log's
+   end too: the log's scroll is laid on whole screen pixels, which leaves the end of its content up to a screen pixel
+   over its padding's edge (up to 1.3 CSS pixels in a window zoomed out to level -2), and sticky only ever lifts a box.
+   One with another waiting under it (media/claude-card-gap.js marks it) ends where that one begins. A Claude Code
+   page's card has its own (claude-card-gap.css). */
 #log > .permission:not(.settled), #log > .question:not(.settled) {
   order: 1;
+  margin-bottom: -2px;
+}
+#log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
+  margin-bottom: 0;
 }
 /* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
 .permission:not(.settled), .question:not(.settled) {
