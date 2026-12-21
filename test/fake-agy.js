@@ -10,10 +10,12 @@
  * fail. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models, one for each
  * thinking level (models), the modes (modes), the config options and its _meta (sessionState).
  *
- * `mcp list` prints made-up MCP servers, one a line (MCP_SERVERS), then a line for each server that
- * .agents/mcp_config.json in the folder it runs in names. The format is made up: what agy itself prints has not been
- * read. FAKE_AGY_MCP=fail makes it write an error to its standard error and exit 1, FAKE_AGY_MCP=hang print nothing
- * and never exit.
+ * `mcp list` prints made-up MCP servers of its global configuration, one a line (MCP_SERVERS): agy 1.6.1 lists only
+ * ~/.gemini/config/mcp_config.json there, not a workspace's or a plugin's servers. The format of each line is made
+ * up. FAKE_AGY_MCP=fail makes it write an error to its standard error and exit 1, FAKE_AGY_MCP=hang print nothing and
+ * never exit. `plugin list --json` prints the plugins as agy 1.6.1 does, a JSON list of { name, enabled, version,
+ * path, skills, mcpServers, hooks }: FAKE_AGY_PLUGINS, a JSON list, or PLUGINS; FAKE_AGY_PLUGINS=fail makes it exit
+ * 1 with an error on its standard error.
  *
  * Its environment picks what it plays:
  *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in
@@ -52,7 +54,6 @@
  * the conversations are kept, shared by stand-ins started one after another.
  */
 const fs = require('fs');
-const path = require('path');
 
 const VERSION = '1.5.32';
 const INITIALIZE_RESULT = Object.freeze({
@@ -79,8 +80,13 @@ const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication req
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
 const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'mode', 'run']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
-/* What `mcp list` prints before a folder's own servers: made-up names and addresses. */
+/* What `mcp list` prints: made-up names and addresses. */
 const MCP_SERVERS = Object.freeze(['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js']);
+/* What `plugin list --json` gives: Agent Tower's plugin, and a made-up one that is turned off. */
+const PLUGINS = Object.freeze([
+  { name: 'agent-work-plan', enabled: true, version: '1.0.0', path: '/home/tester/.gemini/config/plugins/agent-work-plan', skills: ['maintain', 'messages', 'supervisor'], mcpServers: ['work_plan'], hooks: ['agent-work-plan'] },
+  { name: 'notes-kit', enabled: false, version: '0.2.0', path: '/home/tester/.gemini/config/plugins/notes-kit', skills: [], mcpServers: ['notes-index'], hooks: [] },
+]);
 /* The made-up conversations are dated a minute apart from here, the newest last. */
 const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
 
@@ -370,14 +376,6 @@ function runCommand(command, { cwd, env }) {
   });
 }
 
-/* The lines `mcp list` prints in folder `cwd`, as described at the top. */
-function mcpLines(cwd) {
-  const lines = MCP_SERVERS.slice();
-  let own = {};
-  try { own = JSON.parse(fs.readFileSync(path.join(cwd, '.agents', 'mcp_config.json'), 'utf8')).mcpServers || {}; } catch (_) { own = {}; }
-  for (const name of Object.keys(own)) lines.push(`${name}  stdio  enabled  (workspace)`);
-  return lines;
-}
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -385,7 +383,12 @@ if (require.main === module) {
   if (args[0] === 'mcp' && args[1] === 'list') {
     if (process.env.FAKE_AGY_MCP === 'hang') setInterval(() => {}, 1 << 30);
     else if (process.env.FAKE_AGY_MCP === 'fail') { process.stderr.write('fake agy: mcp_config.json could not be read\n'); process.exit(1); }
-    else process.stdout.write(`${mcpLines(process.cwd()).join('\n')}\n`, () => process.exit(0));
+    else process.stdout.write(`${MCP_SERVERS.join('\n')}\n`, () => process.exit(0));
+  } else if (args[0] === 'plugin' && args[1] === 'list' && args[2] === '--json') {
+    if (process.env.FAKE_AGY_PLUGINS === 'fail') { process.stderr.write('fake agy: the plugins could not be read\n'); process.exit(1); }
+    let list = PLUGINS;
+    if (process.env.FAKE_AGY_PLUGINS) { try { list = JSON.parse(process.env.FAKE_AGY_PLUGINS); } catch (_) { list = PLUGINS; } }
+    process.stdout.write(`${JSON.stringify(list, null, 2)}\n`, () => process.exit(0));
   } else {
     if (args[0] !== 'acp') { process.stderr.write(`fake agy: ${args.join(' ')} is not here\n`); process.exit(1); }
     if (process.env.FAKE_AGY_PID) { try { fs.writeFileSync(process.env.FAKE_AGY_PID, String(process.pid)); } catch (_) { /* not written */ } }
