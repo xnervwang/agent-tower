@@ -100,8 +100,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         const words = page.agentTowerSessionRow.stripeWords;
         eq([words({ stripe: 'closed', runs: true }), words({ stripe: 'closed', runs: false }), words({ stripe: 'closed' }),
           words({ stripe: 'here', runs: true }), words({ stripe: 'elsewhere', runs: true }), words({ stripe: '', runs: true }), words({})],
-        ['Closed here lately, still running', 'Closed here lately', 'Closed here lately', 'Open in this window', 'Open somewhere else', '', ''],
-        'the grey stripe of a conversation closed here lately says when its turn or background work is still running, and only then');
+        ['', '', '', 'Open in this window', 'Open somewhere else', '', ''],
+        'only a stripe drawn has a hover: open in this window or somewhere else; a conversation closed here lately has no stripe, whether or not it still runs');
         const rowSrc = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8');
         eq([/r\._p\.stripe\.title = stripeWords\(row\);/.test(rowSrc), /stripe\.title = STRIPE_WORDS\[/.test(rowSrc)], [true, false],
           'a row\'s stripe takes its hover from stripeWords(), so the side list and the chat pages\' history list both say it');

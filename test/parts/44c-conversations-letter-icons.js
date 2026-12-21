@@ -35,8 +35,8 @@ module.exports = async ({ eq, root }) => {
     const PAGE = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const calls = (fn) => [...PAGE.matchAll(new RegExp(`\\b${fn}\\(([^,()]+), ([^()]+)\\)`, 'g'))].map((m) => `${m[1]}, ${m[2]}`);
     eq(calls('setLogo'), ['img, sourceId'], "the session list draws an agent's logo only for a source that gives no row icons (newLogo's fallback) and on its rows (the painter's setLogo)");
-    eq(['img, a.id', 'img, n.id', 'img, it.logo'].map((c) => calls('newLogo').includes(c)), [true, true, true],
-      "an Account & usage block's head, a notice's line and an agent in a menu draw the New bar's icon");
+    eq(['img, a.id', 'img, n.id', 'img, it.logo, !!it.solid'].map((c) => calls('newLogo').includes(c)), [true, true, true],
+      "an Account & usage block's head, a notice's line and an agent in a menu draw the New bar's icon, a menu's filled where its item says");
     eq(/const sig = JSON\.stringify\(\[list, light\(\), Object\.keys\(model\.logos \|\| \{\}\)\.length, icons\]\);/.test(PAGE)
       && /const icons = Object\.entries\(model\.rowIcons \|\| \{\}\)\.map\(\(\[id, set\]\) => \[id, !!set, !!\(set && set\.missing\)\]\);/.test(PAGE), true,
       'Account & usage is drawn again when an agent gains or loses its row icons or its grey one, so that a head follows the New bar');

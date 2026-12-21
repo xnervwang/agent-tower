@@ -14,7 +14,7 @@
  *   New bar       with agentTower.chat.engine antigravity, the New bar's agent button draws Antigravity's framed A, the
  *                 icon of a conversation not started, and its agent menu has Antigravity with that framed A
  *   Supervisor    once the supervisors' table makes it the lead of an OpenCode conversation, the Supervisor panel draws
- *                 its icon as the supervisor's gold A on the magenta square
+ *                 its icon as the supervisor's gold crown on the magenta square
  * The engine for new conversations, the table, the channel and the tabs are put back.
  */
 const path = require('path');
@@ -30,7 +30,7 @@ const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
 const WORKBENCH = { light: 'vs', dark: 'vs-dark' };
 const TITLE = 'text Antigravity icons';
 const MAGENTA = '#E25FCF';
-const GOLD = '#FFC83D';
+const GOLD = '#FFD84A';
 const svgUri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 const DRAWN = tabDrawings(path.join(ROOT, 'chat'), 'antigravity');
 const ROW = { light: svgUri(DRAWN.stopped.light), dark: svgUri(DRAWN.stopped.dark) };
@@ -107,11 +107,11 @@ async function run(t) {
         return box ? [...box.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
       }), 5000);
       const item = (menu || []).find((x) => x.label.startsWith('Antigravity'));
-      check(!!item && item.src === FRAME[which], `antigravity icons, ${which} theme: the New bar's agent menu has Antigravity with its framed A`, (menu || []).map((x) => ({ label: x.label, logo: said(x.src, which) })));
+      check(!!item && item.src === ROW[which], `antigravity icons, ${which} theme: the New bar's agent menu has Antigravity with its filled A, as its rows have it`, (menu || []).map((x) => ({ label: x.label, logo: said(x.src, which) })));
       await sl.away();
       await clear();
       const listPic = { on: page, part: SIDEBAR, features: ['antigravity-icons'],
-        expect: `Agent Tower's session list in a ${which} theme with the New bar's agent menu open: the agent button and the menu's Antigravity item each start with a magenta A in a magenta rounded frame; among the rows, "${TITLE}" starts with a filled magenta square holding a white A. Not: a grey circle with a letter anywhere, or Antigravity missing from the menu.` };
+        expect: `Agent Tower's session list in a ${which} theme with the New bar's agent menu open: the agent button starts with a magenta A in a magenta rounded frame, and the menu's Antigravity item with a filled magenta square holding a white A; among the rows, "${TITLE}" starts with a filled magenta square holding a white A. Not: a grey circle with a letter anywhere, or Antigravity missing from the menu.` };
       if (which === 'dark') await shot('antigravity-icons-02-list-dark', listPic); else await shot('antigravity-icons-04-list-light', listPic);
       await sl.done();
       await call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', engineWas === undefined ? null : engineWas);
@@ -139,7 +139,7 @@ async function run(t) {
       return null;
     }, 30000, 500);
     const mine = icons ? icons.find((x) => x.includes(MAGENTA)) : '';
-    check(!!mine && mine.includes(GOLD) && !/#808080/i.test(mine), 'antigravity icons: the Supervisor panel draws the Antigravity lead\'s icon as the gold A on magenta, not the grey letter', icons || 'no Supervisor panel page with a magenta icon');
+    check(!!mine && mine.includes(GOLD) && !/#808080/i.test(mine), 'antigravity icons: the Supervisor panel draws the Antigravity lead\'s icon as the gold crown on magenta, not the grey letter', icons || 'no Supervisor panel page with a magenta icon');
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
   } finally {
     if (tabled) await agy.unlead(call).catch(() => {});

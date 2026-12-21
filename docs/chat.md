@@ -60,7 +60,7 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 A chat tab's icon is a large white letter on a rounded square that fills the icon. Claude Code has a **C** on orange, Codex an **X** on green, Antigravity an **A** on magenta and OpenCode an **O** on blue. The orange, green and blue match the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
+The square is filled while the conversation's program runs: in a tab here or in another window, or in the background with no tab open. A conversation that nothing runs shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar, on a tab VS Code restored and has not shown yet, and on a Codex tab whose conversation could not be resumed. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
 For all four agents, a dot on the top right corner of the square shows the conversation's status. A black ring surrounds the dot without shifting the square or the letter.
 
@@ -68,7 +68,7 @@ For all four agents, a dot on the top right corner of the square shows the conve
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
 - No dot: None of these.
 
-A [supervisor](supervisor.md)'s tab has a gold outline around the letter and a gold frame around the square, with the same dots. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
+A [supervisor](supervisor.md)'s tab has a gold crown in place of the letter, on the same filled square or in the same outline, with the same dots. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
 ### While a conversation opens
 

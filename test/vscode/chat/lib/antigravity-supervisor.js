@@ -8,7 +8,7 @@
  * agy (lib/agy.js), "text Antigravity lead" as agy names it, leads "Docs pass", an OpenCode conversation on the fake
  * backend whose plan has a row in progress, in the supervisors' table as the Supervisor panel writes it. Then:
  *   - Agent Tower lists the lead with steward true, under its own source, antigravity;
- *   - the Supervisor panel draws the lead's icon as the supervisor's gold A edged in black on Antigravity's magenta
+ *   - the Supervisor panel draws the lead's icon as the supervisor's gold crown on Antigravity's magenta
  *     square (chat/src/host/logo.js tabDrawings stewardStopped), not a grey letter;
  *   - Docs pass's plan bar ends with the supervisor's label, "Supervisor: text Antigravity lead", its words in
  *     Antigravity's magenta (palette.css --palette-antigravity-icon, shared/page/plan-bar.js LEAD_COLOR).
@@ -23,7 +23,7 @@ const PANEL = '#workbench\\.parts\\.panel';
 const LEAD = 'text Antigravity lead';
 const DOCS = 'Docs pass';
 const MAGENTA = '#E25FCF';
-const GOLD = '#FFC83D';
+const GOLD = '#FFD84A';
 const GREY = '#808080';
 
 /* In the Supervisor panel's page: each supervisor's icon there, as its drawing. */
@@ -93,11 +93,11 @@ async function run(t) {
       return null;
     }, 30000, 500);
     const icon = panel ? panel.r.icons.find((x) => x.includes(MAGENTA)) : '';
-    check(!!icon && icon.includes(GOLD) && !icon.toUpperCase().includes(GREY), 'antigravity supervisor: the Supervisor panel draws the lead\'s icon as the gold A on Antigravity\'s magenta, not a grey letter',
+    check(!!icon && icon.includes(GOLD) && !icon.toUpperCase().includes(GREY), 'antigravity supervisor: the Supervisor panel draws the lead\'s icon as the gold crown on Antigravity\'s magenta, not a grey letter',
       panel ? panel.r : 'no Supervisor panel page with a magenta icon');
     await page.mouse.move(2, 300);
     await shot('antigravity-supervisor-01-panel', { on: page, part: PANEL, features: ['antigravity-supervisor'],
-      expect: `The bottom panel shows the Supervisor tab for the conversation in front, "${DOCS}": "Led by ${LEAD}" near its top, and in the list under an Antigravity group the row "${LEAD}" with its icon, a magenta square holding a gold A edged in black inside a gold frame, and "a supervisor" after it. Not: a grey circle with a letter, an orange, green or blue square for the lead, or the icon missing.` });
+      expect: `The bottom panel shows the Supervisor tab for the conversation in front, "${DOCS}": "Led by ${LEAD}" near its top, and in the list under an Antigravity group the row "${LEAD}" with its icon, a magenta square holding a bright gold crown in place of the letter, and "a supervisor" after it. Not: a grey circle with a letter, an orange, green or blue square for the lead, or the icon missing.` });
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 
     // SV4. Docs pass's plan bar names its lead in Antigravity's magenta.

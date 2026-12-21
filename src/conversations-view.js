@@ -48,7 +48,7 @@ const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: '
  * the letter icon its chat tab and its session list row have, as { light, dark } of uri(file); a supervisor's row the
  * supervisor's icon of that state, or the plain one when the source gives no supervisor icons. Undefined for a source
  * with no such icons. A tree row's label is text, so this icon is the one place on the row where the supervisor's
- * gold-framed letter icon can go, as its tab and its session list row have it.
+ * gold icon (chat/src/host/logo.js) can go, as its tab and its session list row have it.
  */
 function rowIcon(icons, c, uri) {
   if (!icons || !c) return undefined;

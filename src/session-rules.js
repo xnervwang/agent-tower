@@ -41,8 +41,10 @@ const needsYou = (row) => !!row && (!!row.asks || row.activity === 'waiting');
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 
-/* 'live': no window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation
-   host after its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
+/* Where a row is, which places it among the rows of its section (layerOf) and says whether a stripe is drawn at its
+   start: 'here' and 'elsewhere' have one (the page's barOf in src/page/session-row.js), the others none. 'live': no
+   window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation host after
+   its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
 function stripeOf(row) {
   if (!row) return '';
   if (row.here) return 'here';
@@ -63,8 +65,13 @@ function unread(row) {
 
 /* `elsewhere` holds places such as another VS Code window, a terminal or a command-line run. The page draws a stripe
    for a row open in any of them, as for one open here (stripeOf). A row whose agent still runs it with no tab open
-   (`live`) counts as open too. */
+   (`live`) counts as open too, for the Open filter, unless the list counts it closed. */
 const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
+
+/* Whether the conversation's program runs, which the row's icon says, filled while it does and a frame otherwise: a
+   tab of it is open here, another VS Code window, a terminal or another program has it (each of those runs it), or its
+   agent runs it with no tab open (`live`), even once the list counts it closed because the agent keeps it idle. */
+const programRuns = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || !!row.live);
 
 /* Where a row goes in a group or Ungrouped: 0 when open here; 1 when open only somewhere else, or run by its agent
    with no tab (`live`) and not counted closed; 2 for the rest. The page reads the same from a row's stripe
@@ -251,5 +258,5 @@ function matchesIds(query) {
   return q.length >= 4 && !/\s/.test(q);
 }
 
-module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
+module.exports = { dotOf, dialogOf, needsYou, runs, busy, stripeOf, unread, isOpen, programRuns, layerOf, slotOf, compare, sections, placesOf, passes, counts, archiveDue,
   writtenSinceArchived, deleteBlocker, deleteDueAt, deleteDue, deletionOf, matches, matchesIds, DAY_MS, SOON_MS, DOTS, FILTERS };

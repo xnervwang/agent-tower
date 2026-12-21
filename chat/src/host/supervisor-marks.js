@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Finds which of this extension's conversations are supervisors. Their chat tabs get the supervisor's gold-framed letter icon
+ * Finds which of this extension's conversations are supervisors. Their chat tabs get the supervisor's gold crown icon
  * (src/host/logo.js STEWARD_STATES), and Agent Tower's lists get `steward: true` for them (its docs/protocol.md,
  * Conversations and Session). The supervisors' table is stewards.json in Agent Tower's supervisors folder (Agent Tower's
  * docs/protocol.md, "Conversation keys and the supervisors' table"). A conversation is a supervisor when the table has

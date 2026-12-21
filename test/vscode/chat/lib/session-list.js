@@ -9,7 +9,7 @@
  * fake backend:
  *
  *   rows       the conversations of the window's folder: the one open here with the solid blue stripe, those closed here
- *              in Recently closed and with the grey stripe in Ungrouped, one without a message left out.
+ *              in Recently closed and placed as closed in Ungrouped, one without a message left out.
  *   dots       each of the five, from what another VS Code window reports of its conversations (the window states
  *              chat/src/host/window-states.js reads) and from the plans' questions; one open in that window is dimmed,
  *              and its hover names the window.
@@ -209,7 +209,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     if (!rows) return;
     const closed = rows.filter((r) => ours(r) && r.section === 'closed').map((r) => r.id);
     check(made.every((id) => closed.includes(id)) && made.every((id) => (h.find(rows, id, 'ungrouped') || {}).stripe === 'closed'),
-      'those closed here are in Recently closed too, and have the grey stripe in Ungrouped', rows.filter((r) => made.includes(r.id)).map((r) => [r.title, r.section, r.stripe]));
+      'those closed here are in Recently closed too, and are placed as closed in Ungrouped', rows.filter((r) => made.includes(r.id)).map((r) => [r.title, r.section, r.stripe]));
     const listed = (await ext('return api.test.source.listSessions({ folders: [arg] });', folder)) || { sessions: [] };
     const blank = listed.sessions.filter((s) => s.kind === 'empty').map((s) => s.sessionId);
     check(!blank.length || !rows.some((r) => blank.includes(r.id)), 'a conversation without a message is left out while background conversations are hidden', { blank });
@@ -367,7 +367,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.expand('Recently closed');
     await h.away();
     await shot('06k-sessions-closed', { features: ['recently closed'],
-      expect: 'A RECENTLY CLOSED section with a clock icon near the top of the list, expanded, listing OpenCode conversations whose tabs closed in this window, the latest first, each with "closed now" or "closed Nm" at the right and a solid grey stripe at its start; their rows in Ungrouped have that stripe too.',
+      expect: 'A RECENTLY CLOSED section with a clock icon near the top of the list, expanded, listing OpenCode conversations whose tabs closed in this window, the latest first, each with "closed now" or "closed Nm" at the right and no stripe at its start; their rows in Ungrouped have no stripe either.',
       part: SIDEBAR });
     await h.row(permission, 'closed').click();
     await h.away();

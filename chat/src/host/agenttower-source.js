@@ -31,8 +31,8 @@
  *                   deliverAnswer as any answer does, even where tools run without asking; only a message from another
  *                   conversation is held there.
  *                   listConversations() and listAllConversations() give a supervisor `steward: true` (`deps.steward`,
- *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold-framed
- *                   letter icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
+ *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold crown
+ *                   icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
  *                   window reported, this window's reading of the table decides
  *   models          listed with 'setModel' when `deps.setModel` is given: at the user's request, a supervisor changes
  *                   the model or effort a conversation uses from its next message (src/host/set-model.js)

@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations. Each appears with its icon, in this order: Claude Code, Codex, Antigravity, OpenCode. A tick marks the current agent.
+Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations. Each appears with its icon, filled rather than outlined, in this order: Claude Code, Codex, Antigravity, OpenCode. The agents under **New Conversation in This Group** in a group's menu have the same filled icons. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
@@ -103,8 +103,8 @@ Once you narrow the list with a filter or search, you see only sections with mat
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. An outline in a muted blue, halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
-| Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon): filled while the conversation is started, open somewhere or run in the background, and an outline otherwise. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold outline around the letter and a gold frame around the square. An agent from another extension shows its own logo |
+| Stripe at the start | Where it is open. Solid blue: in a tab or the sidebar of this window. Blue outline: somewhere else: another VS Code window, a terminal or another program. No stripe: no tab or window shows it. One whose agent still runs it in the background has no stripe either, but it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again |
+| Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon): filled while the conversation's program runs, whether a tab or window shows it or its agent runs it in the background, and an outline once nothing runs it. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold crown in place of the letter. An agent from another extension shows its own logo |
 | Dot on the icon | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you, or only background work is running. Another extension's logo shows a green ring for background work alone. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
@@ -114,7 +114,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Bell, just before the time | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`. In `Recently closed`, how long ago it closed: `closed 5m`. In `Archived sessions`, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day; at `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead. On a row that waits for you, `Needs input` takes the place of the time unless the conversation is the one in front |
 
-The gold icon marks a [supervisor](supervisor.md) whichever agent it runs in.
+The gold crown marks a [supervisor](supervisor.md) whichever agent it runs in.
 
 Conversation titles highlight the text that matches your search.
 
@@ -275,7 +275,7 @@ This section leaves out a conversation while it's open in this window, while ano
 
 ### The 50 most recently closed
 
-In the other sections, a grey stripe marks the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps the history used by both `Recently closed` and the grey stripes. Temporary conversations don't appear in that history.
+Agent Tower keeps a history of the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps it. Temporary conversations don't appear in that history.
 
 Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or the Command Palette. Of those 50 conversations, the command reopens the one you closed most recently in a window of this [project](#what-the-list-shows). The project is the saved workspace file or the first workspace folder. If you closed none of those conversations in a window of this project, the command reopens the one you closed most recently in any window. It opens where you had it, in a tab or the sidebar. If there's no conversation to reopen, VS Code's **Reopen Closed Editor** runs instead.
 

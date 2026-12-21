@@ -56,7 +56,7 @@ module.exports = {
     await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED SESSIONS section open with "${T.old}" among its rows, `
       + 'along with any rows earlier steps archived. '
       + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window, `
-      + `"${T.busy}" (with a green dot) and "${T.idle}" with the grey stripe of one closed in this window. The collapsed RECENTLY CLOSED section counts them.` }, sidebarBox());
+      + `"${T.busy}" (with a green dot) and "${T.idle}" with no stripe at its start, as one closed in this window. The collapsed RECENTLY CLOSED section counts them.` }, sidebarBox());
     if (recentOpen) await recent.click();
     await src('return src.closeAll();');
     await slAway();

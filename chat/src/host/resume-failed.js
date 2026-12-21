@@ -23,7 +23,8 @@
  *   asOpen         true: the page has the window's IDE context, chime and information box, as an open conversation's
  *                  page has (chat/index.js)
  * dressTab(panel, engine, { known, icon }) titles such a tab of a Codex conversation "Codex", as Codex's page titles
- * it, when no title is `known` for it, and gives it the icon of a Codex tab (`icon()`, the window's iconFor).
+ * it, when no title is `known` for it, and gives it the icon of a Codex tab whose conversation does not run, the framed
+ * one (`icon()`, the window's iconFor).
  */
 const TITLE = 'Failed to resume chat';
 const TAB_TITLE = 'Codex';

@@ -116,7 +116,7 @@ function engineOfKey(key) {
   const p = keys.parse(key);
   return p ? engineRegistry.engineOfSource(p.sourceId) : '';
 }
-/* A supervisor's gold-framed letter icon, the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
+/* A supervisor's gold icon (chat/src/host/logo.js), the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
    the panel loads no image. Each agent's is read once; '' for a key of an agent with none. */
 const stewardDrawings = new Map();
 function stewardIcon(key) {
@@ -374,7 +374,7 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
    gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
    supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
-   room on its line with its gold-framed letter icon keeps them there. It takes the room the line leaves after the title (a
+   room on its line with its gold icon keeps them there. It takes the room the line leaves after the title (a
    flex basis of 0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any
    shrinking would wrap the title's last word. The icon takes no room of its own on the title's lines, so that it never
    wraps onto a line by itself: the title keeps room for it at its right (.name.sup), its 16px and the 6px before it,

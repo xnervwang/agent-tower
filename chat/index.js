@@ -2998,14 +2998,17 @@ function start(context, log, gate, channel, core) {
   /* The tab icon of conversation `s.sessionId` for `activity`: the icons of its agent, the one this window's router gave it
      to, or failing that the one `s.engine` names (a tab whose conversation the background process has, or whose resume
      failed, named by that failure: the router of a window that reloaded has not given such a one out); none for an
-     agent not known. */
+     agent not known. Filled while its program runs, as it does for a tab whose page has its conversation or whose
+     conversation the background process runs; framed for `s.running` false, a tab whose conversation did not open. */
+  const NOT_RUNNING = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
     if (!set) return undefined;
     /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
-       supervisor's icon of its state, the letter gold in a gold frame. */
-    const state = dotOf(activity, planAsks.asks(s));
+       supervisor's icon of its state, a gold crown in place of the letter. */
+    const lit = dotOf(activity, planAsks.asks(s));
+    const state = s && s.running === false ? NOT_RUNNING[lit] : lit;
     return set[id && supervisorMarks.has(id) ? stewardOf(state) : state];
   };
   let link = null;
