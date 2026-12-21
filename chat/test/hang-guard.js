@@ -7,13 +7,15 @@
  * Two guards for the chat tests, so that a test that cannot go on fails and says what it was waiting for, rather than
  * keeping its process, and the run waiting for that process, there for good:
  *
- *   within(promise, ms, what, { unref })
+ *   within(promise, ms, what, { unref, linger })
  *       the promise's value, or an Error after `ms` that names `what`, the thing waited for. For the awaits a check makes
  *       outside its own until(): one that never settles fails the check in `ms`, with the reason in its error. With
  *       `unref` the time limit does not keep the process alive by itself (for a wait a caller may leave behind). What
  *       the wait was for can still keep the process alive once the check has failed (a child process, a timer, a
  *       server), and then the file never ends: LINGER_MS after a wait ran out of time, a process still running writes
  *       to standard error what keeps it alive and exits with status 1. AT_TEST_LINGER_MS sets another LINGER_MS.
+ *       `linger: false` leaves that out, for a process that goes on after a wait that ran out of time, as a window test
+ *       does with its next step (test/vscode/steps/supervisor-panel.js); its runner has a time limit of its own.
  *   watch()
  *       once per process: a thread of its own looks every second at whether this process's main thread ran in the last
  *       WATCH_MS. A main thread stuck in a synchronous call (a read that does not return, a wait with no end) runs no
@@ -53,10 +55,10 @@ function endLater() {
   ending.unref();
 }
 
-function within(promise, ms, what, { unref = false } = {}) {
+function within(promise, ms, what, { unref = false, linger = true } = {}) {
   let timer = null;
   const late = new Promise((resolve, reject) => {
-    timer = setTimeout(() => { endLater(); reject(new Error(`${what}: still waiting after ${secs(ms)}`)); }, ms);
+    timer = setTimeout(() => { if (linger) endLater(); reject(new Error(`${what}: still waiting after ${secs(ms)}`)); }, ms);
     if (unref && timer && typeof timer.unref === 'function') timer.unref();
   });
   return Promise.race([Promise.resolve(promise), late]).finally(() => clearTimeout(timer));

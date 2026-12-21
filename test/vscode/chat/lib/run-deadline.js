@@ -16,19 +16,27 @@
  *                                       another process's environment; [] elsewhere.
  *   stopProcesses(pids, { wait })       ends them: SIGTERM, then SIGKILL for those still there after `wait` ms;
  *                                       resolves to { asked, killed, left }, each a list of pids
+ *   processTree(pid)                    `pid` and every process under it, its children's children too, as `ps` lists
+ *                                       them on Linux and macOS; [pid] alone elsewhere or when `ps` cannot be read
+ *   stopTree(pid)                       ends `pid` and every process under it at once (SIGKILL; on Windows taskkill
+ *                                       /T /F), for a window whose VS Code has no process group of its own (the core
+ *                                       window test, test/vscode/run.js); resolves to the pids it ended
  *   stopRun({ window, root, wait })     ends the window's process group (window.kill()) and the processes of
- *                                       runProcesses(root); resolves to the pids stopped
- *   closeOrStop({ closing, window, root, ms, say })
- *                                       waits `ms` for `closing`; when it has not ended, says so and stopRun()s.
+ *                                       runProcesses(root); resolves to the pids stopped (asked, killed, left), those
+ *                                       of the window too when its kill() resolves to the pids it ended (window)
+ *   closeOrStop({ closing, window, root, ms, say, ended })
+ *                                       waits `ms` for `closing`; when it has not ended, says so and stopRun()s,
+ *                                       `ended` saying what of the window was ended (its process group by default).
  *                                       Resolves to whether the window closed by itself.
- *   timeLimitMs(value, steps)           the whole run's time limit in ms, from --time-limit or
+ *   timeLimitMs(value, steps, { base, step, named })
+ *                                       the whole run's time limit in ms, from --time-limit or
  *                                       AGENT_TOWER_CHAT_UI_TIME_LIMIT (`value`, in minutes, 'off' for none: null), by
- *                                       default BASE_MIN and STEP_MIN for each of the `steps` the run takes. Throws on
- *                                       a value that is neither.
+ *                                       default `base` (BASE_MIN) and `step` (STEP_MIN) minutes for each of the `steps`
+ *                                       the run takes. Throws on a value that is neither, naming the option as `named`.
  *   armTimeLimit({ ms, onExpire })      a timer that does not keep the process alive and calls onExpire() once when
  *                                       `ms` have gone; { disarm() }
- *   timeIsUp({ ms, step, window, root, wait, say, keep, exit })
- *                                       the run's time limit `ms` is over: says that `step` was under way, calls
+ *   timeIsUp({ ms, step, window, root, wait, say, keep, exit, named })
+ *                                       the run's time limit `ms` (set by `named`) is over: says that `step` was under way, calls
  *                                       keep(step) (run.js counts it failed and writes the step times), stopRun()s, and
  *                                       exits with 1
  *   exitWithin({ ms, stop, say, exit }) once the run has ended: when its process is still there `ms` later, kept alive
@@ -86,28 +94,68 @@ async function stopProcesses(pids, { wait = STOP_WAIT_MS, every = 100 } = {}) {
   return { asked, killed, left: killed.filter(there) };
 }
 
-async function stopRun({ window, root, wait = STOP_WAIT_MS } = {}) {
-  try { if (window && typeof window.kill === 'function') window.kill(); } catch (_) { /* gone */ }
-  const r = await stopProcesses(runProcesses(root), { wait });
-  return r;
+function processTree(pid, { list = () => require('child_process').execFileSync('ps', ['-A', '-o', 'pid=', '-o', 'ppid='], { encoding: 'utf8', timeout: 10000 }),
+  platform = process.platform } = {}) {
+  if (!(pid > 0)) return [];
+  if (platform === 'win32') return [pid];
+  let text = '';
+  try { text = list(); } catch (_) { return [pid]; }
+  const under = new Map();
+  for (const line of String(text).split('\n')) {
+    const [p, parent] = line.trim().split(/\s+/).map(Number);
+    if (!(p > 0) || !(parent >= 0)) continue;
+    if (!under.has(parent)) under.set(parent, []);
+    under.get(parent).push(p);
+  }
+  const out = [];
+  for (const todo = [pid]; todo.length;) {
+    const p = todo.shift();
+    if (out.includes(p)) continue;
+    out.push(p);
+    todo.push(...(under.get(p) || []));
+  }
+  return out;
 }
 
-async function closeOrStop({ closing, window, root, ms = CLOSE_MS, wait = STOP_WAIT_MS, say = () => {} }) {
+async function stopTree(pid, { wait = 2000, every = 100 } = {}) {
+  if (!(pid > 0)) return [];
+  if (process.platform === 'win32') {
+    require('child_process').spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, timeout: 30000 });
+    return [pid];
+  }
+  /* All of them listed before any is ended: a child whose parent is gone is moved under another and is no longer found
+     under `pid`. */
+  const pids = processTree(pid).filter(there);
+  for (const p of pids) send(p, 'SIGKILL');
+  for (const end = Date.now() + wait; Date.now() < end && pids.some(there);) await new Promise((r) => setTimeout(r, every));
+  return pids;
+}
+
+async function stopRun({ window, root, wait = STOP_WAIT_MS } = {}) {
+  let ended = [];
+  try { if (window && typeof window.kill === 'function') { const k = await window.kill(); if (Array.isArray(k)) ended = k; } } catch (_) { /* gone */ }
+  const r = await stopProcesses(runProcesses(root), { wait });
+  return { ...r, asked: [...new Set([...ended, ...r.asked])], window: ended };
+}
+
+async function closeOrStop({ closing, window, root, ms = CLOSE_MS, wait = STOP_WAIT_MS, say = () => {}, ended = 'its process group was ended' }) {
   /* A closing that failed throws its error here, as it did before it had a limit. */
   if (await closeWithin(closing, ms)) { await closing; return true; }
   const r = await stopRun({ window, root, wait });
-  say(`  note  the window did not close within ${span(ms)} (a dialog in it may hold it open); its process group was ended`
-    + `${r.asked.length ? `, and ${r.asked.length} process${r.asked.length === 1 ? '' : 'es'} this run started (${r.asked.join(', ')})` : ''}`
+  const more = r.asked.filter((p) => !r.window.includes(p));
+  say(`  note  the window did not close within ${span(ms)} (a dialog in it may hold it open); ${ended}`
+    + `${more.length ? `, and ${more.length} process${more.length === 1 ? '' : 'es'} this run started (${more.join(', ')})` : ''}`
     + `${r.left.length ? `; still there: ${r.left.join(', ')}` : ''}`);
   return false;
 }
 
-function timeLimitMs(value, steps) {
+const LIMIT_NAMED = '--time-limit (or AGENT_TOWER_CHAT_UI_TIME_LIMIT)';
+function timeLimitMs(value, steps, { base = BASE_MIN, step = STEP_MIN, named = LIMIT_NAMED } = {}) {
   const v = String(value == null ? '' : value).trim();
   if (/^(off|none|0)$/i.test(v)) return null;
-  if (!v) return (BASE_MIN + STEP_MIN * Math.max(1, Number(steps) || 1)) * 60000;
+  if (!v) return (base + step * Math.max(1, Number(steps) || 1)) * 60000;
   const min = Number(v);
-  if (!(min > 0)) throw new Error(`--time-limit (or AGENT_TOWER_CHAT_UI_TIME_LIMIT) takes a number of minutes, or off, not ${JSON.stringify(v)}`);
+  if (!(min > 0)) throw new Error(`${named} takes a number of minutes, or off, not ${JSON.stringify(v)}`);
   return min * 60000;
 }
 
@@ -122,8 +170,9 @@ function armTimeLimit({ ms, onExpire }) {
 /* A length of time as a run's lines give it: minutes from one up, seconds below. */
 const span = (ms) => (ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${Math.round(ms / 1000)} s`);
 
-async function timeIsUp({ ms, step, window, root, wait = STOP_WAIT_MS, say = () => {}, keep = () => {}, exit = (code) => process.exit(code) }) {
-  say(`\n  FAIL  the run did not end within its time limit of ${span(ms)} (--time-limit or AGENT_TOWER_CHAT_UI_TIME_LIMIT): `
+async function timeIsUp({ ms, step, window, root, wait = STOP_WAIT_MS, say = () => {}, keep = () => {}, exit = (code) => process.exit(code),
+  named = '--time-limit or AGENT_TOWER_CHAT_UI_TIME_LIMIT' }) {
+  say(`\n  FAIL  the run did not end within its time limit of ${span(ms)} (${named}): `
     + `step ${step} was under way; its window and the processes this run started are ended`);
   try { keep(step); } catch (_) { /* what it keeps is lost */ }
   const r = await stopRun({ window, root, wait }).catch(() => ({ asked: [], left: [] }));
@@ -144,4 +193,4 @@ function exitWithin({ ms = CLOSE_MS, stop = async () => {}, say = () => {}, exit
   return { disarm() { clearTimeout(timer); } };
 }
 
-module.exports = { closeWithin, runProcesses, stopProcesses, stopRun, closeOrStop, timeLimitMs, armTimeLimit, timeIsUp, exitWithin, CLOSE_MS, STOP_WAIT_MS, BASE_MIN, STEP_MIN };
+module.exports = { closeWithin, runProcesses, stopProcesses, processTree, stopTree, stopRun, closeOrStop, timeLimitMs, armTimeLimit, timeIsUp, exitWithin, CLOSE_MS, STOP_WAIT_MS, BASE_MIN, STEP_MIN };

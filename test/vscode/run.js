@@ -6,6 +6,7 @@
 /*
  * Usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look] [--corpus <dir>]
  *        [--shard <index>/<count> [--shard-times <files or folders>]] [--plan-file <plan> --segment <name>] [--reruns <n>]
+ *        [--time-limit <minutes>|off]
  *        node test/vscode/run.js --plan (--shard <index>/<count> | --within <minutes>) [--shard-times <files or folders>]
  *
  * Downloads the newest stable VS Code (unless --vscode names one), installs the .vsix into a profile of its own, and
@@ -42,6 +43,16 @@
  * none). The steps are then listed as passed alone, failing alone or not run alone, after the summary line and in
  * <out>/reruns.json (lib/reruns.js). The exit status stays that of the run's own steps.
  *
+ * The run and the closing of its windows have time limits (chat/lib/run-deadline.js, as in the chat window test,
+ * test/vscode/chat/run.js). A window that has not closed CLOSE_MS (60 s) after it was asked to is ended with every
+ * process under it (ui.js), and the run goes on with a note saying so. A run that has not finished its window stage
+ * within --time-limit minutes (or AGENT_TOWER_UI_TIME_LIMIT; by default 30 and 2 for each step it takes, lib/time-limit.js;
+ * off for none) says which step was under way, ends the window stage with every process under it (and on
+ * Linux those with the run's temporary folder in their environment), and exits with 1, its failed steps not run
+ * alone; the step times of the steps that ended are in <out>/step-times.json. The runs alone after the window stage
+ * are not counted in it: each is a run.js of its own, with its own limit, and lib/reruns.js gives each 45 min at
+ * most. A stage still kept alive CLOSE_MS after it ended stops what it started and exits with the status it had.
+ *
  * --corpus <folder> (or AGENT_TOWER_TEST_CORPUS) gives a conversation corpus (lib/corpus.js): it is copied into the
  * temporary root as the home folder, and moved to that path, before VS Code starts; Claude Code's, Codex's and Agent
  * Tower's folders are then the corpus's. The folder given is not changed.
@@ -64,12 +75,17 @@ const corpusHome = require('./lib/corpus');
 const { windowStage } = require('./lib/stage');
 const reruns = require('./lib/reruns');
 const { lookFonts } = require('./lib/look-fonts');
+const deadline = require('./chat/lib/run-deadline');
+const timeLimit = require('./lib/time-limit');
 
 const HERE = __dirname;
 const args = process.argv.slice(2);
 const flag = (name, d = '') => { const i = args.indexOf(name); if (i < 0) return d; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 const NO_PROXY_TO = 'http://127.0.0.1:9';
+/* What the time limits stop (lib/time-limit.js): the run's temporary folder, the window stage's child (lib/stage.js) and
+   the step it is in, and in the window stage itself the window open now (ui.js). `over` is set once the time is up. */
+const LIVE = { root: '', child: null, window: null, over: false, step: () => 'start' };
 
 /* The environment for VS Code and everything it starts, with HOME in the temporary root. When this script runs inside
    VS Code, ELECTRON_RUN_AS_NODE would start the test VS Code as plain Node and VSCODE_IPC_HOOK_CLI would send its
@@ -109,8 +125,10 @@ async function fetchStage() {
   /* A pattern that picks none of the steps runs nothing. Its summary line is printed all the same, so that the job's
      annotations (test/vscode/annotate.js) read it as a run that ended, not as one cut short before its first step. */
   const only = process.env.AGENT_TOWER_UI_STEPS || '';
+  let count = shards.table().names.length;
   if (only || SHARD) {
     const { picked, by, note } = shards.choose({ only, shard: SHARD, paths: timesPaths(), look: LOOK });
+    count = picked.size;
     if (note) console.log(`  note  ${note}`);
     if (!picked.size) {
       console.log(`  note  ${by} picks none of the window test's steps; nothing to run`);
@@ -123,8 +141,10 @@ async function fetchStage() {
       console.log(`  note  ${by} picks ${[...picked].join(', ')}`);
     }
   }
+  const limit = timeLimit.arm({ ms: timeLimit.limitMs(TIME_LIMIT, count), live: LIVE });
   const te = require('@vscode/test-electron');
   const root = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'awp-'));
+  LIVE.root = root;
   const out = path.resolve(OUT || path.join(root, 'out'));
   const p = profileOf(root);
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, p.plans, out]) fs.mkdirSync(d, { recursive: true });
@@ -151,7 +171,8 @@ async function fetchStage() {
 
   const failed = new Map();
   process.exitCode = await windowStage(__filename, ['--stage', 'test', '--root', root, '--exe', exe, '--vsix', vsix, '--out', out, ...(LOOK ? ['--look'] : [])],
-    { label: LOOK ? 'look run' : 'VS Code window', shots: path.join(out, 'shots'), failed });
+    { label: LOOK ? 'look run' : 'VS Code window', shots: path.join(out, 'shots'), failed, live: LIVE });
+  limit.disarm();
   /* Each failed step alone, before the root goes: the VS Code fetched into it runs them. What happens there leaves the
      exit status as it is. */
   try {
@@ -170,6 +191,7 @@ async function fetchStage() {
 /* ── the window stage, in the child ── */
 async function testStage() {
   const root = flag('--root'), exe = flag('--exe'), vsix = flag('--vsix'), out = OUT;
+  LIVE.root = root;
   const p = profileOf(root);
   const playwright = require('playwright-core');
   const ui = require('./ui');
@@ -214,7 +236,7 @@ async function testStage() {
   }, LOOK ? ui.LOOK_SETTINGS : {}), null, 2));
 
   try {
-    await ui.run({ exe, vsix, profile: p, env, playwright, out, check, note, look: LOOK });
+    await ui.run({ exe, vsix, profile: p, env, playwright, out, check, note, look: LOOK, root, live: LIVE });
   } catch (e) {
     check(false, 'the window stage ran to its end', (e && e.stack) || String(e));
   }
@@ -291,6 +313,8 @@ const PLAN = has('--plan');
 const WITHIN = flag('--within');
 /* How many failed steps run alone after the summary line (lib/reruns.js). */
 const RERUNS = flag('--reruns', process.env.AGENT_TOWER_UI_RERUNS || '10');
+/* The run's time limit in minutes, or off (lib/time-limit.js). */
+const TIME_LIMIT = flag('--time-limit', process.env.AGENT_TOWER_UI_TIME_LIMIT || '');
 const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
 (async () => {
   if (STAGE === 'test') return testStage();
@@ -299,4 +323,6 @@ const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
   if (SEGMENT) console.log(`  note  segment ${SEGMENT.name} of the plan: ${SEGMENT.pattern ? `steps ${SEGMENT.pattern}` : 'every step'}${SEGMENT.args.length ? `, with ${SEGMENT.args.join(' ')}` : ''}${SEGMENT.alone ? ': the run alone of a step that failed in another run, so its failed steps do not run alone again' : ''}`);
   if (process.env.CI !== 'true' && !LOCAL) throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   return fetchStage();
-})().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; });
+})().catch((e) => { console.error(e && e.stack || e); process.exitCode = 1; })
+  .finally(() => deadline.exitWithin({ stop: () => deadline.stopRun({ window: STAGE === 'test' ? LIVE.window : timeLimit.stageWindow(LIVE), root: LIVE.root }),
+    say: (line) => console.log(line) }));

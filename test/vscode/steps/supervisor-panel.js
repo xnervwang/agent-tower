@@ -15,12 +15,18 @@ module.exports = {
     needs('first-start');
     const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
     const VIEW_ID = 'agentTower.supervisor';
+    /* A wait Playwright gives no time limit of its own (a page read, the pointer's moves) ends with an error naming what
+       it waited for (chat/test/hang-guard.js within), marked `stuck`. */
+    const { within } = require(path.join(__dirname, '..', '..', 'chat', 'test', 'hang-guard'));
+    const WAIT_MS = 30000;
+    const bounded = (promise, what, ms = WAIT_MS) => within(promise, ms, what, { linger: false })
+      .catch((e) => { if (/still waiting after/.test(String(e && e.message))) e.stuck = true; throw e; });
     await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" } });');
     await conversations([conv('svp-lead', 'Release supervisor', 'idle', 'stopped'), conv('svp-a', 'Port the parser', 'working', 'working'),
       conv('svp-b', 'Docs pass', 'idle', 'stopped')]);
     const frameOf = (title) => until(async () => {
       for (const f of page.frames()) {
-        try { if (await f.evaluate((t) => { const h = document.querySelector('#body .who .t'); return !!h && (h.dataset.full || h.textContent) === t; }, title)) return f; } catch (_) { /* not that frame */ }
+        try { if (await bounded(f.evaluate((t) => { const h = document.querySelector('#body .who .t'); return !!h && (h.dataset.full || h.textContent) === t; }, title), 'a frame of the window', 10000)) return f; } catch (_) { /* not that frame */ }
       }
       return null;
     }, 20000, 300);
@@ -137,38 +143,43 @@ module.exports = {
          and it. At every width the title is whole, the heading's words being narrower than the panel, and the two
          switches and the two buttons are either after them on their line or together on the lines under them, none past
          the panel's right edge. A picture of the panel at each width goes to shots/supervisor-widths/. All put back
-         after. */
-      const partOpen = (id) => page.evaluate((x) => { const e = document.getElementById(x); return !!e && e.offsetWidth > 0 && e.offsetHeight > 0; }, id);
-      const maxed = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+         after.
+         Each wait here that has no time limit of its own (the page reads and the pointer's moves) has WAIT_MS. One that
+         runs out fails the step with what it waited for and whether the window's page was visible, keeps a picture of
+         the window and, on macOS, where the two slots of one virtual machine share one desktop, of the whole screen
+         (stuck-window.png, stuck-screen.png), and ends the step there. */
+      const shownAs = () => bounded(page.evaluate(() => document.visibilityState), 'reading whether the window\'s page is visible').catch((e) => `unknown (${e.message})`);
+      const partOpen = (id) => bounded(page.evaluate((x) => { const e = document.getElementById(x); return !!e && e.offsetWidth > 0 && e.offsetHeight > 0; }, id), `reading whether ${id} is open`);
+      const maxed = await bounded(page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; }), 'reading whether the panel is maximized');
       const sideOpen = await partOpen('workbench.parts.sidebar'), auxOpen = await partOpen('workbench.parts.auxiliarybar');
       const widthsDir = path.join(shotsDir, 'supervisor-widths');
       fs.mkdirSync(widthsDir, { recursive: true });
-      const pageWidth = () => f.evaluate(() => innerWidth).catch(() => 0);
+      const pageWidth = () => bounded(f.evaluate(() => innerWidth), 'reading the width of the panel\'s page').catch((e) => { if (e.stuck) throw e; return 0; });
       /* Drags the edge between the editor and the panel until the panel's page is about `want` px wide, or as close as
          the window lets it be; its width after. */
       const panelWidth = async (want) => {
         for (let i = 0; i < 4; i++) {
           const now = await pageWidth();
           if (!now || Math.abs(now - want) <= 2) return now;
-          const edge = await page.evaluate(() => {
+          const edge = await bounded(page.evaluate(() => {
             const pr = document.getElementById('workbench.parts.panel').getBoundingClientRect();
             const sr = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
               .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - pr.left) < 4);
             return sr && { x: (sr.left + sr.right) / 2, y: pr.top + pr.height / 2 };
-          });
+          }), 'finding the edge between the editor and the panel');
           if (!edge) return now;
-          await page.mouse.move(edge.x, edge.y);
-          await page.mouse.down();
-          await page.mouse.move(edge.x - (want - now), edge.y, { steps: 8 });
-          await page.mouse.up();
-          await page.mouse.move(5, 5);
+          await bounded(page.mouse.move(edge.x, edge.y), `the pointer moving onto the edge between the editor and the panel, to make the panel ${want} px wide`);
+          await bounded(page.mouse.down(), 'the pointer pressing that edge');
+          await bounded(page.mouse.move(edge.x - (want - now), edge.y, { steps: 8 }), `the pointer dragging that edge from ${now} px to ${want} px`);
+          await bounded(page.mouse.up(), 'the pointer letting go of that edge');
+          await bounded(page.mouse.move(5, 5), 'the pointer moving off the panel');
           await sleep(300);
         }
         return pageWidth();
       };
       /* The title as drawn, where the four controls are (`beside` its words when all four are on their line, `under` when
          all four are below it, `split` otherwise) and how far the furthest of them reaches past the panel's padding. */
-      const headAt = () => f.evaluate(() => {
+      const headAt = () => bounded(f.evaluate(() => {
         const who = document.querySelector('#body .who'), t = who && who.querySelector('.t');
         const parts = [...document.querySelectorAll('#body .head label.every, #body .head .acts button')].map((e) => e.getBoundingClientRect());
         if (!t || parts.length !== 4) return null;
@@ -177,9 +188,10 @@ module.exports = {
         return { width: innerWidth, title: t.textContent, full: t.dataset.full || t.textContent,
           place: parts.every((r) => Math.abs(mid(r) - mid(w)) < 4) ? 'beside' : parts.every((r) => r.top >= w.bottom - 1) ? 'under' : 'split',
           over: Math.round((right - (document.body.getBoundingClientRect().right - parseFloat(getComputedStyle(document.body).paddingRight))) * 10) / 10 };
-      });
+      }), 'reading the heading of the panel');
       const headSpec = (got) => ({ expect: `The Supervisor view beside the editor, about ${got} pixels wide. Its line under the Supervisor box reads Managed by Release supervisor: 1 with the title in full, not cut short by an ellipsis, and a small icon right after it, before the colon: a green square with a bright gold crown on it in place of the letter. The two switches, All, including new ones and New conversations, and the buttons Select all and Clear come after it, on the same line or together on the lines under it, wrapping among themselves where narrow; none of them is cut off at the view's right edge. Under them the Codex group with its two rows.` });
       const seenAt = [];
+      let stuck = null;
       try {
         if (maxed) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
         if (sideOpen) await exec('workbench.action.closeSidebar');
@@ -197,14 +209,24 @@ module.exports = {
           await sleep(200);
           const h = await headAt();
           if (h) seenAt.push(h);
-          const box = await panelBox.boundingBox().catch(() => null);
-          if (box) await page.screenshot({ path: path.join(widthsDir, `${String(got).padStart(4, '0')}.png`), clip: box, animations: 'disabled' }).catch(() => {});
-          if (want === 290) await look('supervisor-panel-heading-290', headSpec(got), panelBox);
-          else if (want === 410) await look('supervisor-panel-heading-410', headSpec(got), panelBox);
+          const box = await panelBox.boundingBox({ timeout: WAIT_MS }).catch(() => null);
+          if (box) await page.screenshot({ path: path.join(widthsDir, `${String(got).padStart(4, '0')}.png`), clip: box, animations: 'disabled', timeout: WAIT_MS }).catch(() => {});
+          if (want === 290) await bounded(look('supervisor-panel-heading-290', headSpec(got), panelBox), `the picture of the panel at ${got} px`);
+          else if (want === 410) await bounded(look('supervisor-panel-heading-410', headSpec(got), panelBox), `the picture of the panel at ${got} px`);
         }
         check(seenAt.length >= 3 && seenAt.some((h) => h.width <= 320) && seenAt.every((h) => h.title === h.full && h.full === 'Release supervisor' && h.place !== 'split' && h.over <= 0.5),
           `from ${seenAt.length ? seenAt[0].width : '?'} px to ${seenAt.length ? seenAt[seenAt.length - 1].width : '?'} px, the heading's title is whole at every width, and the switches and buttons are after it on its line or together under it, inside the panel`,
           seenAt.map((h) => `${h.width} ${h.title === h.full ? 'whole' : `cut "${h.title}"`} ${h.place} ${h.over}`).join('; '));
+      } catch (e) {
+        if (!e || !e.stuck) throw e;
+        stuck = e;
+        const shown = await shownAs();
+        await page.screenshot({ path: path.join(widthsDir, 'stuck-window.png'), timeout: 10000 }).catch(() => {});
+        if (process.platform === 'darwin') require('child_process').spawnSync('screencapture', ['-x', path.join(widthsDir, 'stuck-screen.png')], { timeout: 15000 });
+        const pictures = ['stuck-window.png', 'stuck-screen.png'].filter((n) => fs.existsSync(path.join(widthsDir, n)));
+        check(false, `the panel's widths are measured to the end, each wait within ${WAIT_MS / 1000} s`,
+          `${e.message}; the window's page reads ${shown}; measured so far: ${seenAt.map((h) => h.width).join(', ') || 'none'}; `
+          + `${pictures.length ? `pictures in shots/supervisor-widths/: ${pictures.join(', ')}` : 'no picture could be taken'}`);
       } finally {
         await exec('workbench.action.positionPanelBottom').catch(() => {});
         await sleep(500);
@@ -214,6 +236,7 @@ module.exports = {
         if (maxed) { await exec('workbench.action.toggleMaximizedPanel').catch(() => {}); await sleep(500); }
         f = (await frameOf('Release supervisor')) || f;
       }
+      if (stuck) return;
       /* The boxes as VS Code draws its own, in each built-in theme: an unticked row's box has the theme's checkbox
          background and border, at full strength while the rest of its row is fainter, the ticked one a check in the
          checkbox's foreground. Then the Settings editor's box in the same themes, VS Code's own, for the pictures and
