@@ -246,12 +246,20 @@ function createHostSupervisors(api, deps) {
     if (!shown.size || !Array.isArray(rows)) return rows;
     return rows.map((r) => (r && r.open !== true && shown.has(r.key) ? Object.assign({}, r, { open: true }) : r));
   };
+  /* Less a conversation a window's entry lists as made ahead of one the user has not started, such as its chat
+     sidebar's for its empty view (src/supervisors/window.js `ahead`), while it has had no message: the session list
+     leaves it out, and so does that window's own table, so that All does not take it in. */
+  const aheadOff = (rows) => {
+    const ahead = new Set(entries().flatMap((e) => (Array.isArray(e.ahead) ? e.ahead : [])));
+    if (!ahead.size || !Array.isArray(rows)) return rows;
+    return rows.filter((r) => !(r && r.empty === true && ahead.has(r.key)));
+  };
 
   function make() {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => wakes.mark(shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))))),
+      sessions: () => wakes.mark(shownOn(aheadOff(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),

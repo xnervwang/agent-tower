@@ -2011,6 +2011,10 @@ function create(host, opts = {}) {
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
         titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
+        madeAhead: (sourceId, sessionId) => {
+          const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
+          try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
+        },
         opened: (o) => afterOpen(o), endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }

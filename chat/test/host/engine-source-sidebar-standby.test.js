@@ -8,8 +8,9 @@
  * a new conversation the user has not started: while the view holds it with no message, the Claude Code and Codex
  * sources leave it out of the session list's rows (listSessions) and out of the list the Conversations view, the
  * Supervisor panel and Agent Tower's list of every conversation take (listConversations), also when the engine lists
- * it itself. A new conversation the user opened in a tab, with no message either, is in both, as is the sidebar's
- * once its first message has made it the user's.
+ * it itself, and name it with madeAhead(), for the Supervisor panel, which also has it from the conversation host. A
+ * new conversation the user opened in a tab, with no message either, is in both, as is the sidebar's once its first
+ * message has made it the user's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,5 +55,13 @@ for (const engine of ['claude', 'codex']) {
       assert.deepEqual(ids((await source.listSessions({})).sessions), [SPARE, TAB].sort());
       assert.deepEqual(ids(await source.listConversations()), [SPARE, TAB].sort());
     }
+  });
+
+  test(`${engine}: madeAhead() names it to Agent Tower while the lists leave it out, for the Supervisor panel to leave it out too`, () => {
+    const source = make(engine, { standby: () => SPARE });
+    assert.equal(source.features.includes('madeAhead'), true);
+    assert.deepEqual([source.madeAhead(SPARE), source.madeAhead(TAB), source.madeAhead(''), source.madeAhead(undefined)], [true, false, false, false]);
+    for (const standby of [() => '', () => { throw new Error('gone'); }]) assert.equal(make(engine, { standby }).madeAhead(SPARE), false, 'not once the sidebar no longer holds it, nor when it cannot say');
+    assert.equal(make(engine, { standby: undefined }).features.includes('madeAhead'), false, 'a source with no sidebar does not offer it');
   });
 }
