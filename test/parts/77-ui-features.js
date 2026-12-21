@@ -16,18 +16,19 @@
  * there as chat/<name>; their bodies and pictures are then those of chat/run.js, and its features/ name them too, as
  * every step of chat/run.js serves a feature there.
  *
- * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
- * step('<name>', ...) call to the next one. In chat/run.js a step is its file in steps/, or, for one kept in run.js
- * (inline), the text from its step('<name>') to the next step( or stepFiles. call; either together with the files of
- * its lib/ that this text uses (require('./lib/<file>') or require('../lib/<file>'), or a name bound to one at the top
- * of run.js) and the files those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named
- * after it. In those bodies:
+ * The steps are read from the source, since loading either script needs Playwright. A step of ui.js is its file in
+ * test/vscode/steps/, together with the declarations of ui.js it uses and those they use in turn, the helpers it calls
+ * there. In chat/run.js a step is its file in steps/, or, for one kept in run.js (inline), the text from its
+ * step('<name>') to the next step( or stepFiles. call; either together with the files of its lib/ that this text uses
+ * (require('./lib/<file>') or require('../lib/<file>'), or a name bound to one at the top of run.js) and the files
+ * those require in turn; a run of its own (RUNS in its lib/steps.js) is the file of lib/ named after it. In those
+ * bodies:
  *   setting('<key>', ...)       changes a setting's value through the configuration API; in chat/run.js also
  *                               '<key>': <value>, a value written into a settings file
  *   exec('<command>', ...)      runs a command through the API; in chat/run.js also executeCommand("<command>"
  *   viaUi('<command>', ...)     a click or a key in the window, named after the command it runs
  *   '<view id>'                 a step that reads that view
- *   look('<name>', ...)         a picture; in chat/run.js shot('<name>' or picture('<name>'
+ *   look('<name>', ...)         a picture, in ui.js or a step's file; in chat/run.js shot('<name>' or picture('<name>'
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,16 +41,37 @@ const CHAT_STEP = 'chat/';
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/* Each step's name and body, in source order. */
-function stepsOf(source) {
-  const at = [...source.matchAll(/\bstep\(\s*'([a-z0-9-]+)'/g)];
-  return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) }));
-}
-
 /* The steps run.js starts itself, each with its body: from its step('<name>') to the next step( or stepFiles. call. */
 function inlineStepsOf(source) {
   const at = [...source.matchAll(/\bstep\(\s*'([a-z0-9-]+)'|\bstepFiles\./g)];
   return at.map((m, i) => ({ name: m[1], body: source.slice(m.index, i + 1 < at.length ? at[i + 1].index : source.length) })).filter((s) => s.name);
+}
+
+/* The core window test's steps by name, each with its body, and the pictures it takes: a step is its file in steps/,
+   together with each declaration of ui.js whose name it uses, followed through those declarations' own names, as a
+   step in ui.js reached the helpers it called; a picture is a look('<name>' of ui.js or of a step's file. */
+function coreSteps(dir) {
+  const ui = fs.readFileSync(path.join(dir, 'ui.js'), 'utf8');
+  const steps = require(path.join(dir, 'lib', 'steps.js'));
+  const code = require(path.join(dir, 'lib', 'step-code.js'));
+  const files = Object.values(steps.load(path.join(dir, 'steps'))).map((s) => [s.name, fs.readFileSync(path.join(dir, 'steps', `${s.name}.js`), 'utf8')]);
+  const helpers = helpersOf(ui, code);
+  const byName = new Map();
+  for (const [name, text] of files) {
+    const seen = new Set();
+    const go = (t) => { for (const n of code.freeNames(t)) if (helpers.has(n) && !seen.has(n)) { seen.add(n); go(helpers.get(n)); } };
+    go(text);
+    byName.set(name, [text, ...[...seen].map((n) => helpers.get(n))].join('\n'));
+  }
+  const looks = new Set([ui, ...files.map(([, t]) => t)].flatMap((t) => [...t.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])));
+  return { byName, looks };
+}
+
+/* The declarations of openWindows() of ui.js and of the ifs in it, by each name they declare: the text of each. */
+function helpersOf(ui, code) {
+  const top = ui.indexOf('async function openWindows(');
+  if (top < 0) return new Map();
+  return new Map(code.declarations(ui).filter((d) => d.at > top && d.kind !== 'param').map((d) => [d.name, ui.slice(d.at, d.end)]));
 }
 
 /* The chat window test's steps by name, each with its body and the files of lib/ it uses, and the pictures it takes. */
@@ -132,13 +154,10 @@ module.exports = async ({ eq, root }) => {
   const hidden = new Set(behind.keys());
 
   const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
-  const file = path.join(root, 'test', 'vscode', 'ui.js');
-  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const byName = new Map();
-  for (const s of stepsOf(source)) byName.set(s.name, (byName.get(s.name) || '') + s.body);
+  const core = coreSteps(path.join(root, 'test', 'vscode'));
   verify(eq, { what: 'ui-features.json', test: 'ui.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
-    byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
+    byName: core.byName, looks: core.looks,
     settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`),
     borrowed: { prefix: CHAT_STEP, test: 'chat/run.js', byName: chat.byName, looks: chat.looks } });
@@ -176,6 +195,5 @@ module.exports = async ({ eq, root }) => {
     'the Codex Settings tab\'s feature names its sections and controls as its page draws them');
 };
 
-module.exports.stepsOf = stepsOf;
 module.exports.chatSteps = chatSteps;
 module.exports.inlineStepsOf = inlineStepsOf;

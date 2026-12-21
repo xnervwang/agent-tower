@@ -14,7 +14,7 @@ node test/vscode/run.js <the Agent Tower .vsix> --local
 
 Add `--look` to save a screenshot of each step for review. Use `--out <folder>` to choose where screenshots and logs go. When a step fails, the test saves a screenshot and the window's HTML and text in `<folder>/state/`.
 
-To select steps by name, set `AGENT_TOWER_UI_STEPS` to a regular expression. The window test runs the matching steps in `test/vscode/ui.js` and follows `needs()` to include their direct and indirect dependencies. For example, to run the first two steps:
+To select steps by name, set `AGENT_TOWER_UI_STEPS` to a regular expression. The window test runs the matching steps, each a file in `test/vscode/steps/`, and follows their `needs` to include their direct and indirect dependencies. For example, to run the first two steps:
 
 ```sh
 AGENT_TOWER_UI_STEPS='^(alone|first-start)$' node test/vscode/run.js <the Agent Tower .vsix> --local --out <folder>
