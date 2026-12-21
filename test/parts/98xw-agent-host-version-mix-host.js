@@ -66,8 +66,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     nodeOf(dB, 'bbbbbbbbbbbbbbbb');
     nodeOf(dB, 'cccccccccccccccc');
     const said = [];
-    main.pruneHosts(dB, 't-bbbbbbbbbbbb', (l) => said.push(l));
-    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(dB, ['bbbbbbbbbbbbbbbb'], (l) => said.push(l));
+    main.pruneHosts(dB, 't-bbbbbbbbbbbb', (l) => said.push(l), { young: 0 });
+    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(dB, ['bbbbbbbbbbbbbbbb'], (l) => said.push(l), { young: 0 });
     eq([fs.existsSync(path.join(dA.host, 't-aaaaaaaaaaaa')), fs.existsSync(path.join(dB.host, 't-cccccccccccc')),
       fs.existsSync(path.join(dA.runtime, 'aaaaaaaaaaaaaaaa')), fs.existsSync(path.join(dB.runtime, 'cccccccccccccccc')), dA.host !== dB.host],
     [true, false, true, false, true],
@@ -88,13 +88,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       fs.mkdirSync(inst, { recursive: true });
       fs.writeFileSync(path.join(inst, 'state.json'), JSON.stringify({ format: 1, instanceId: 'earlier-host', pid: other.pid, startedAt: 1, at: 1, conversations: {} }));
       const said = [];
-      const r1 = main.pruneHosts(d, names[0], (l) => said.push(l));
-      const r2 = typeof main.pruneRuntimes === 'function' ? main.pruneRuntimes(d, ['aaaaaaaaaaaaaaaa'], (l) => said.push(l)) : true;
+      const r1 = main.pruneHosts(d, names[0], (l) => said.push(l), { young: 0 });
+      const r2 = typeof main.pruneRuntimes === 'function' ? main.pruneRuntimes(d, ['aaaaaaaaaaaaaaaa'], (l) => said.push(l), { young: 0 }) : true;
       const kept = [fs.readdirSync(d.host).sort(), fs.readdirSync(d.runtime), r1, r2];
       other.kill();
       await until(() => { try { process.kill(other.pid, 0); return false; } catch (_) { return true; } });
-      const r3 = main.pruneHosts(d, names[0], (l) => said.push(l));
-      const r4 = typeof main.pruneRuntimes === 'function' ? main.pruneRuntimes(d, ['aaaaaaaaaaaaaaaa'], (l) => said.push(l)) : false;
+      const r3 = main.pruneHosts(d, names[0], (l) => said.push(l), { young: 0 });
+      const r4 = typeof main.pruneRuntimes === 'function' ? main.pruneRuntimes(d, ['aaaaaaaaaaaaaaaa'], (l) => said.push(l), { young: 0 }) : false;
       eq([kept, fs.readdirSync(d.host), fs.readdirSync(d.runtime), r3, r4],
         [[names, ['bbbbbbbbbbbbbbbb'], false, false], [names[0]], [], true, true],
         'while another host of this machine runs (one that hands over one at a time goes on beside the next), a host that starts removes no copy and no Node, and says to try again; once it is gone, it removes them');
@@ -115,14 +115,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     put();
     fs.mkdirSync(path.join(d.host, 't-cccccccccccc'), { recursive: true });
     fs.mkdirSync(path.join(base, 'run', 'machine-b'), { recursive: true });
-    main.pruneHosts(d, 't-cccccccccccc', () => {});
-    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(d, [], () => {});
+    main.pruneHosts(d, 't-cccccccccccc', () => {}, { young: 0 });
+    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(d, [], () => {}, { young: 0 });
     const shared = [fs.readdirSync(legacyHost).sort(), fs.readdirSync(legacyRuntime).sort()];
     fs.rmSync(path.join(base, 'run', 'machine-b'), { recursive: true, force: true });
     require(path.join(root, 'src', 'agent-host', 'handoff.js')).claim(d, { build: 'bbbbbbbbbbbb', at: 1, installed: 5, version: '1.4.1',
       main: path.join(legacyHost, '1.4.1-bbbbbbbbbbbb', 'src', 'agent-host', 'main.js') });
-    main.pruneHosts(d, 't-cccccccccccc', () => {});
-    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(d, [], () => {});
+    main.pruneHosts(d, 't-cccccccccccc', () => {}, { young: 0 });
+    if (typeof main.pruneRuntimes === 'function') main.pruneRuntimes(d, [], () => {}, { young: 0 });
     eq([shared, fs.readdirSync(legacyHost), fs.readdirSync(legacyRuntime)],
       [[['1.4.1-aaaaaaaaaaaa', '1.4.1-bbbbbbbbbbbb'], ['aaaaaaaaaaaaaaaa', 'index.json']], ['1.4.1-bbbbbbbbbbbb'], ['index.json']],
       'the copies earlier builds kept in the folders all machines shared stay while another machine has used the home folder; with none, a host removes them, but the claimed build\'s');
