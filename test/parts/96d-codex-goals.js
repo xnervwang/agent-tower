@@ -160,6 +160,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       await eager._goalReads();
       eq(['goal' in (await rowOf(eager, oldId, folders)), gets(oldId), gets(listedId) > readsBefore[1]], [false, readsBefore[0], true],
         'and a listing after the fresh time reads again the goal of a row on the screen that has one, but not of a row that had none, as Codex\'s panel reads none while the window is idle');
+      /* That check's own listing queued a read of the row while it was still on the screen; it is done before the count. */
+      await eager._goalReads();
       await eager.goalsOnScreen([], 'window');
       const offBefore = gets(listedId);
       await eager.listSessions(folders);
