@@ -42,6 +42,6 @@ test("each state's Codex tab icon is a white X on green, with a green dot while 
 
 test('the tab icon is chosen by the conversation\'s own engine, so a Codex tab gets the Codex set', () => {
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /const id = s && s\.sessionId;\n\s*const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| ''\);/);
+  assert.match(INDEX, /const id = s && s\.sessionId;\n\s*const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| \(s && typeof s\.engine === 'string' && s\.engine\) \|\| ''\);/);
   assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];/);
 });
