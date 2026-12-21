@@ -1,0 +1,20 @@
+{
+ "format": 1,
+ "at": 1699999990000,
+ "items": [
+  {
+   "sourceId": "antigravity",
+   "sessionId": "ag00000011",
+   "activity": "waiting",
+   "waitingFor": {
+    "kind": "plan"
+   }
+  },
+  {
+   "sourceId": "codex",
+   "sessionId": "winonly01",
+   "activity": "working",
+   "here": true
+  }
+ ]
+}
