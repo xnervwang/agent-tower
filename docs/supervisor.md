@@ -56,7 +56,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its gold-framed letter icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
+Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its gold crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -120,7 +120,7 @@ When all 100 conversations are in use, the row stays unticked and you'll see `No
 
 Each managed conversation has at most one lead, and only the lead acts on it. Any other supervisor that manages it is an observer.
 
-When a conversation has no lead, the supervisor that opened it becomes its lead; otherwise the supervisor that started managing it first does.
+When a supervisor starts or resumes a conversation that has no lead, that supervisor becomes its lead. A conversation left without a lead at any other time goes to whichever supervisor has been managing it the longest.
 
 A conversation that's been left without a lead stays that way until a supervisor that manages it is open and isn't archived. When you tick that conversation in an open supervisor, that supervisor becomes its lead at once, even if a supervisor that isn't open started managing it earlier. A supervisor that already manages the conversation becomes its lead when it opens again if the conversation still has no lead. If several open supervisors manage it and aren't archived, the rule in the previous paragraph picks the lead from among them.
 
@@ -269,7 +269,11 @@ You see a single quiet turn on its own. A notice the supervisor answered in word
 
 If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 
-When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex, Antigravity or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
+When a conversation starts waiting for you, only its lead gets a notice saying what it needs.
+
+For a Claude Code permission request, the notice names the tool and quotes its command, file or address. Questions from Claude Code also appear as quotes, but notices for a plan waiting for approval or a dialog that asks you to choose have no quote. Line breaks in a quote become spaces. If a quote is longer than 200 characters, the notice shows its first 199 characters followed by `…`.
+
+For Codex, Antigravity or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
 Only the lead gets notices about questions for you in the conversation's plan. Agent Tower notifies the lead of each plan question it hasn't reported to that lead yet and sends another notice when a question it reported leaves the plan. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. A notice sent to an observer for another reason also lists what Agent Tower has already reported to the lead: plan questions for you, and waits for your approval or answer.
 

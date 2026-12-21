@@ -6,7 +6,7 @@ Agent Tower's [background process](background.md) sends each scheduled task's pr
 
 Each task starts a few seconds after its scheduled time so tasks set for the same minute don't all start at once. The delay varies between tasks, but each task has the same delay on every run, always under 45 seconds.
 
-Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Runs you start with **Run now** follow the same rules as scheduled runs.
+Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Choosing **Run now** schedules the run for that moment. When its turn comes, it starts without the task's usual delay of a few seconds.
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
@@ -37,7 +37,9 @@ Turn off **Catch up on a missed time** if your prompt makes sense only at its sc
 
 ## When a task pauses itself
 
-The scheduler pauses a task before sending its prompt if it detects one of the changes to the conversation or folder listed below. Three failures of the same kind in a row also pause it. A run that ends **Done** resets the count.
+The scheduler pauses a task before sending its prompt if it detects one of the changes to the conversation or folder listed below.
+
+Three matching results in a row pause the task: **Failed** with the same reason, **Timed out**, or **Skipped** because the conversation was waiting for your approval or answer. To see each failed run's reason, choose the arrow at the left of the task's row in the **Scheduled tasks** view. A switch between these results or a change in failure reason starts a new count at one. Other **Skipped** runs, **Not run** and **Result unknown** don't affect the count. A successful run, one that ends **Done**, resets it to zero.
 
 The task shows `Paused:` with the reason in red.
 
