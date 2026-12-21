@@ -88,7 +88,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const prog = programs();
     const conv = C.createConversation({
       ctx: { env, log: (l) => logs.push(l), channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], claudeSettings: () => ({}) },
-      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere,
+      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere, staleSettleMs: 0,
       exitWaitMs: 200, relaunchSettleMs: 50, switchWaitMs: 400, elsewhereLookMs: 50,
     });
     conv.on((ev) => events.push(ev));

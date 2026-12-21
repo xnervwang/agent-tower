@@ -160,7 +160,8 @@ function waitingWhy(conv) {
  * unspoken(rec) (optional: whether the record has had no message yet),
  * userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the host's send
  * request), hand(key, text, extra) (the message handed to the conversation with its receipt, src/delivery-receipt.js;
- * null when the host does not have it open),
+ * null when the host does not have it open), reopen(key) (optional: opens a conversation an earlier host let go of that
+ * the host could not open then, for a message that comes for it; resolves to its record, or null for any other key),
  * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line), inbound({ config,
  * cwd }) (optional, for the checks: Claude Code's crossSessionInbound in place of chat/src/host/peer-inbound.js's
  * reading). A record's `handed` lists the latest messages handed to it with their receipts.
@@ -344,7 +345,11 @@ function createModuleApi(inner) {
   const answered = (r) => { const o = outcomeOf(r); return { outcome: o.outcome, reason: o.reason || '' }; };
 
   async function deliver(hostKey, text, extra) {
-    const rec = inner.records.get(String(hostKey || ''));
+    let rec = inner.records.get(String(hostKey || ''));
+    /* One an earlier host let go of that the host could not open then (host.js unhomed) opens now. */
+    if (!rec && typeof inner.reopen === 'function') {
+      try { rec = await inner.reopen(String(hostKey || '')); } catch (e) { return { outcome: 'notReceived', reason: `it could not be opened in the conversation host: ${String((e && e.message) || e).slice(0, 200)}` }; }
+    }
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
     const body = String(text || '');
     let message = false;
