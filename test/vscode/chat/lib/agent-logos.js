@@ -17,7 +17,8 @@
  * conversation open in a tab and stopped, the white letter, C, X or O, on a square of the agent's colour with no dot (a
  * row of the Conversations view, the framed one once the conversation has stopped running); the button, the menus and
  * Account & usage, which name no conversation, the letter in a rounded frame, both in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
- * (logo.js MISSING): Antigravity in this window, whose channel names no program and whose home has no agy. A Claude Code
+ * (logo.js MISSING), but the New bar's agent menu leaves it out: Antigravity in this window, whose channel names no
+ * program and whose home has no agy. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
  * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
@@ -129,6 +130,9 @@ const AGY_TITLE = 'text Antigravity logos';
 const WANT_AGY_MISSING = Object.fromEntries(['light', 'dark'].map((t) => [t, svgUri(missingDrawing('antigravity')[t])]));
 const agyOnPath = () => String(process.env.PATH || '').split(path.delimiter).filter(Boolean)
   .some((d) => ['agy', 'agy.exe', 'agy.cmd'].some((n) => { try { return fs.statSync(path.join(d, n)).isFile(); } catch (_) { return false; } }));
+/* The listed agents the New bar's agent menu offers before the Antigravity conversation: all but Antigravity unless an
+   agy is on this machine's PATH, as the menu leaves out an agent whose program is not installed. */
+const OFFERED = () => LISTED.filter((a) => a !== 'antigravity' || agyOnPath());
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
    on a Claude Code page's empty page, which would take the place of the latest conversations there. The Claude Code
@@ -527,25 +531,26 @@ async function run(t) {
       if (LISTED.includes('antigravity')) {
         const ag = byAgent('antigravity');
         /* Antigravity is listed with no program named for it yet: unless an agy is on this machine's PATH, it is the agent
-           not installed, and its item is grey. */
+           not installed, which the menu leaves out. */
         if (agyOnPath()) {
-          console.log(`  note  logos, ${which} theme: an agy is on this machine's PATH, so Antigravity is installed here and its grey icon is not looked for`);
+          console.log(`  note  logos, ${which} theme: an agy is on this machine's PATH, so Antigravity is installed here and the menu is not looked at for leaving it out`);
           check(!!ag && ag.src === AGY_TAB[which] && drawsLetter(ag.src, ANTIGRAVITY_ICON),
             `logos, ${which} theme: the New bar's agent menu lists Antigravity with its filled letter icon, a white A on magenta`,
             ag ? { label: ag.label, drawn: ag.src === AGY_TAB[which] ? 'its filled icon' : ag.src ? 'another image' : 'none', magentaA: drawsLetter(ag.src, ANTIGRAVITY_ICON) } : menu);
         } else {
-          check(!!ag && ag.src === WANT_AGY_MISSING[which], `logos, ${which} theme: the New bar's agent menu draws Antigravity, whose program is not installed here, with its letter white on a grey square`,
-            ag && { label: ag.label, logo: ag.src === WANT_AGY_MISSING[which] ? 'grey' : ag.src ? 'another image' : 'none' });
+          check(!!menu && !ag, `logos, ${which} theme: the New bar's agent menu leaves out Antigravity, whose program is not installed here`,
+            (menu || []).map((x) => x.label));
         }
       }
-      const agyHere = agyOnPath();
+      const offered = OFFERED();
+      const offeredNames = offered.map((a) => REG.labelOf(a));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${LISTED_NAMES.join(', ')} from the top, each name after its filled letter icon: a white C on a square filled orange for Claude Code, a white X on green for Codex${LISTED.includes('antigravity') && agyHere ? ', a white A on magenta for Antigravity' : ''} and a white O on blue for OpenCode (it may be named after Agent Tower), all the same size, none an outline only.${LISTED.includes('antigravity') && !agyHere ? ' Antigravity, not installed here, has a white A on a square filled grey instead, the same size, plainly grey beside the coloured squares.' : ''} The agent button itself starts with the letter frame of the agent it names, an outline, not filled.` });
+          expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${offeredNames.join(', ')} from the top, each name after its filled letter icon: a white C on a square filled orange for Claude Code, a white X on green for Codex${offered.includes('antigravity') ? ', a white A on magenta for Antigravity' : ''} and a white O on blue for OpenCode (it may be named after Agent Tower), all the same size, none an outline only.${LISTED.includes('antigravity') && !offered.includes('antigravity') ? ' Antigravity, not installed here, is not in the menu.' : ''} The agent button itself starts with the letter frame of the agent it names, an outline, not filled.` });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: agyHere ? 'The same menu in a dark theme: a white C, X, A and O on squares filled orange, green, magenta and blue, each clear on the dark menu.'
-            : 'The same menu in a dark theme: a white C, X and O on squares filled orange, green and blue, each clear on the dark menu, and Antigravity\'s white A on a grey square, which reads as grey, not as a colour of its own.' });
+          expect: offered.includes('antigravity') ? 'The same menu in a dark theme: a white C, X, A and O on squares filled orange, green, magenta and blue, each clear on the dark menu.'
+            : 'The same menu in a dark theme: a white C, X and O on squares filled orange, green and blue, each clear on the dark menu, and no Antigravity item.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -567,10 +572,12 @@ async function run(t) {
       await theme('light');
       await sl.locator('.sl-new-agent').click();
       const newMenu = await menuLabels();
-      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, `order: the New bar's agent menu lists ${LISTED_NAMES.join(', ')}, top to bottom`, newMenu);
+      /* That menu leaves out an agent not installed here; the others keep the listing order. */
+      const offered = OFFERED();
+      check(!!newMenu && newMenu.map(kindOf).join() === offered.join(), `order: the New bar's agent menu lists ${offered.map((a) => REG.labelOf(a)).join(', ')}, top to bottom`, newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: `The session list with the New bar's agent menu open under its agent button, with ${LISTED.length} rows from top to bottom: ${LISTED_NAMES.join(', ')}, each after its filled letter icon (${LISTED.map((a) => ({ claude: 'a white C on orange', codex: 'a white X on green', antigravity: 'a white A on magenta, or on grey where Antigravity is not installed', opencode: 'a white O on blue' })[a] || 'its letter').join(', ')}).` });
+        expect: `The session list with the New bar's agent menu open under its agent button, with ${offered.length} rows from top to bottom: ${offered.map((a) => REG.labelOf(a)).join(', ')}, each after its filled letter icon (${offered.map((a) => ({ claude: 'a white C on orange', codex: 'a white X on green', antigravity: 'a white A on magenta', opencode: 'a white O on blue' })[a] || 'its letter').join(', ')}).` });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
@@ -583,6 +590,12 @@ async function run(t) {
       const filterIcons = await imagesOf('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item', '');
       check(framedAll(filterIcons), "letter icons: the title bar filter's menu draws Claude Code, Codex and OpenCode each with its framed letter icon, as the New bar's agent button does",
         filterIcons.map((x) => ({ label: x.label, drawn: drawnAs(x) })));
+      /* That menu lists every agent, one not installed here too, which it draws grey. */
+      if (LISTED.includes('antigravity') && !agyOnPath()) {
+        const ag = filterIcons.find((x) => kindOf(x.label) === 'antigravity');
+        check(!!ag && ag.src === WANT_AGY_MISSING.light, "letter icons: the title bar filter's menu draws Antigravity, whose program is not installed here, with its letter white on a grey square",
+          ag && { label: ag.label, logo: ag.src === WANT_AGY_MISSING.light ? 'grey' : ag.src ? 'another image' : 'none' });
+      }
       await away();
       await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
         expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with a tick and its letter in a rounded frame of its colour (an orange C, a green X and a blue O; an agent not installed here a white letter on a grey square), outlines like the New bar's agent button, in that order from the top. No item has an orange starburst or a knot of interlaced loops.` });
