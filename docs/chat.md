@@ -476,7 +476,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-Click the pill to open **Agent map** in a dialog near the top of the chat page, over the page. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work when nothing is running in the background. In that case, the map shows only the conversation's own row.
+Click the pill to open **Agent map** in a dialog near the top of the chat page, over the page. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box. Both commands work when nothing is running in the background. In that case, the map shows only the conversation's own row and, while scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks.md#in-the-agent-map).
 
 In Claude Code and OpenCode conversations, the map shows these items in order:
 

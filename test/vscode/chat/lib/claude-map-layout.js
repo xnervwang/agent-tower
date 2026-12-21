@@ -9,12 +9,14 @@
  * /tasks opens the map, checked for being laid out cleanly rather than for the Claude Code panel's pixels: near the top
  * of the page, in the middle across it and inside it (in a high contrast theme the rows stay in line with the words);
  * its title no smaller than the chat's size and not much larger; under it "Agents and tasks show here while they run."
- * in the dialog's quiet ink, no larger than the chat's size; no section heading; this conversation's row, "This
+ * in the dialog's quiet ink, no larger than the chat's size; no section heading over this conversation's row, "This
  * session" in a semibold weight with a small grey dot and a chevron just inside its right edge, reaching a little out
  * to the left of the words but in a high contrast theme and to their right edge, its second line "Main agent", the
  * model and "0 tokens in context" in that same quiet ink and a size no larger. Read in a dark, a light and a high
- * contrast theme. A click on the row shows its details: Idle, the model and the context in
- * use, under a back button and its title; the back button goes back to the list.
+ * contrast theme. After the row, while agentTower.chat.scheduledTasks is on, as by default, comes Agent Tower's own
+ * Scheduled tasks section, which the Claude Code panel does not have, with only its entry (lib/map-schedule-entry.js).
+ * A click on the row shows its details: Idle, the model and the context in use, under a back button and its title; the
+ * back button goes back to the list.
  *
  * Then, in a conversation on the stand-in's background profile (lib/t7-bg-kit.js), its turn
  * (helper/stand-in-turns/claude-map-run.js) starts a subagent in the background and ends while the subagent runs, and
@@ -31,6 +33,7 @@ const kit = require('./t7-bg-kit');
 const SP = require('./screen-px');
 const { RUN } = require('../helper/stand-in-turns/claude-map-run');
 const { pointerAway } = require('./pointer-away');
+const SE = require('./map-schedule-entry');
 
 /* One screen pixel in page pixels (screen-px.js), read once a run starts. */
 let PX = 1;
@@ -68,7 +71,8 @@ function readLayout() {
     open: !!dlg && !!bg && bg.open, theme: (body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '',
     vw: innerWidth, vh: innerHeight, chat: parseFloat(cs(body).getPropertyValue('--vscode-chat-font-size')) || 13, quiet: ink('var(--cc-dialog-quiet)'),
     dialog: box(dlg), title: text(q('.map-top .map-title')), titleSize: parseFloat(cs(q('.map-top .map-title')).fontSize),
-    heads: dlg ? [...dlg.querySelectorAll('.map-head')].map(text) : [],
+    /* The section headings but Agent Tower's Scheduled tasks one (map-schedule-entry.js), which the panel has not. */
+    heads: dlg ? [...dlg.querySelectorAll('.map-head')].filter((h) => !h.closest('.map-sched')).map(text) : [],
     intro: text(intro), introBox: box(intro), introSize: parseFloat(cs(intro).fontSize), introInk: cs(intro).color,
     name: text(name), weight: cs(name).fontWeight, dot: dot ? { width: box(dot).width, fill: cs(dot).backgroundColor } : null,
     card: box(card), go: box(card ? card.querySelector(':scope > .map-go') : null),
@@ -210,6 +214,7 @@ async function run(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const sched = await SE.scheduledOn(call).catch(() => null);
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(THEMES[0][0]);
   const c = await common.open(t, 'map-layout');
@@ -238,8 +243,11 @@ async function run(t) {
       const small = (v) => v <= s.chat && v >= s.chat * 0.75;
       check(s.titleSize >= s.chat && s.titleSize <= s.chat * 1.5, `${tag}: its title is no smaller than the chat's size and not much larger`, { title: s.titleSize, chat: s.chat });
       check(s.intro === EMPTY && small(s.introSize) && s.introInk === s.quiet && !s.heads.length,
-        `${tag}: under the title "${EMPTY}" in the dialog's quiet ink no larger than the chat's size, and no section heading`,
+        `${tag}: under the title "${EMPTY}" in the dialog's quiet ink no larger than the chat's size, and no section heading over this conversation's row`,
         { intro: s.intro, size: s.introSize, ink: s.introInk, quiet: s.quiet, heads: s.heads });
+      const tail = await until(async () => { const x = await c.f.evaluate(SE.readSchedule).catch(() => null); return SE.bare(x, sched) ? x : null; }, 5000, 200);
+      check(!!tail, sched ? `${tag}: after the row, as ${SE.SETTING} is on, Agent Tower's Scheduled tasks section with no count and no card, only "${SE.ENTRY}"`
+        : `${tag}: and, as ${SE.SETTING} is off, no Scheduled tasks section`, tail || { on: sched, sections: await c.f.evaluate(SE.readSchedule).catch(() => null) });
       /* A dot a quarter of the chat's size to one across; the chevron inside the row, no further in than that size. */
       check(s.name === 'This session' && s.weight === '600' && !!s.dot && s.dot.width >= s.chat / 4 && s.dot.width <= s.chat && !/^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(s.dot.fill)
         && !!s.go && s.go.right <= s.card.right + tol(0.5) && s.card.right - s.go.right <= s.chat,
@@ -255,7 +263,7 @@ async function run(t) {
         `${tag}: its second line reads "Main agent", the model and "0 tokens in context" before the first reply, in that quiet ink and size`,
         { parts: s.parts, size: s.metaSize, ink: s.metaInk, quiet: s.quiet });
       inks[tag] = s.quiet;
-      const expect = `A Claude Code chat tab in a ${tag} theme, dimmed, with the Agent map near the top of the page, in the middle across it: the title "Agent map" and a close cross; under it a quiet line "${EMPTY}"; then, with no section heading, one unframed row${hc ? ' framed by the theme\'s contrast border' : ''}: a grey dot, "This session" in bold, a chevron at the row's right, and under the title the quieter, smaller line "Main agent · ${s.parts[1]} · 0 tokens in context".`;
+      const expect = `A Claude Code chat tab in a ${tag} theme, dimmed, with the Agent map near the top of the page, in the middle across it: the title "Agent map" and a close cross; under it a quiet line "${EMPTY}"; then, with no section heading, one unframed row${hc ? ' framed by the theme\'s contrast border' : ''}: a grey dot, "This session" in bold, a chevron at the row's right, and under the title the quieter, smaller line "Main agent · ${s.parts[1]} · 0 tokens in context".${sched ? ` Under the row a section headed "SCHEDULED TASKS" with no count, holding only a "${SE.ENTRY}" button.` : ''}`;
       const opts = { features: ['claude-map-layout'], part: common.EDITOR, expect };
       if (tag === 'dark') await shot('claude-map-layout-01-dark', opts);
       else if (tag === 'light') await shot('claude-map-layout-02-light', opts);

@@ -1,6 +1,6 @@
 {
   "id": "claude-menu-session",
-  "what": "What a Claude Code conversation's command menu does to the session, as Claude Code's panel does: /help opens the Slash commands dialog and starts no program; /workflows and /tasks open the Agent map with this conversation's card alone while nothing runs in the background; Open Claude in Terminal starts the channel's program anew in a terminal named Claude Code; Clear session asks first while a turn runs, and otherwise opens a new conversation in the tab's place",
+  "what": "What a Claude Code conversation's command menu does to the session, as Claude Code's panel does: /help opens the Slash commands dialog and starts no program; /workflows and /tasks open the Agent map with this conversation's card alone while nothing runs in the background, and after it, while scheduled tasks are on, Agent Tower's Scheduled tasks section with only Schedule a task for this conversation; Open Claude in Terminal starts the channel's program anew in a terminal named Claude Code; Clear session asks first while a turn runs, and otherwise opens a new conversation in the tab's place",
   "steps": [
     "t1-menu-session"
   ],
