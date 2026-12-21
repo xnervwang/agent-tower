@@ -70,11 +70,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     hooksOf[agent] = hooks;
   }
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: tmp('script-sup-config'), AGENT_TOWER_SUPERVISORS: sup };
+  /* A word quoted for the shell as Python's shlex.quote() quotes it: bare when it holds only characters that need no
+     quoting, as a path under a Linux or macOS temporary folder does, else in single quotes, as every path with
+     backslashes on Windows is. */
+  const shq = (w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, `'"'"'`)}'`);
   /* steward.py --key <key> --list, run from `agent`'s plugin; the hooks folder and the Python it names are written
-     <hooks> and <python>. */
+     <hooks> and <python>, and the handoff command's script, one word quoted as steward.py quotes it, <hooks>/steward-relay.py. */
   const told = (agent, key) => {
     const r = cp.spawnSync(python, ['-B', path.join(hooksOf[agent], 'steward.py'), '--key', key, '--list'], { env, encoding: 'utf8' });
-    return String(r.stdout || '').replace(/\r\n/g, '\n').trim().split(hooksOf[agent]).join('<hooks>')
+    return String(r.stdout || '').replace(/\r\n/g, '\n').trim()
+      .split(` ${shq(path.join(hooksOf[agent], 'steward-relay.py'))} --handoff`).join(' <hooks>/steward-relay.py --handoff')
+      .split(hooksOf[agent]).join('<hooks>')
       .replace(/run \S+ <hooks>\/steward-relay\.py --handoff/g, 'run <python> <hooks>/steward-relay.py --handoff');
   };
 

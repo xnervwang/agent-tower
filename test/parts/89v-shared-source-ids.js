@@ -85,9 +85,12 @@ print(json.dumps([A.SOURCE_ID, C.own_key("/plans/ses_Own09.json"), C.conversatio
   /* ── A stewards table from before the move ── */
   {
     const d = tmp('ids-table');
+    /* The table keeps only absolute plan paths; this one has a drive on Windows, where from Python 3.13 on
+       os.path.isabs() takes a path that starts with one slash and no drive for a relative one. */
+    const PLAN = path.resolve('/plans/ses_Managed07.json');
     fs.writeFileSync(path.join(d, 'stewards.json'), JSON.stringify({ version: 5,
       stewards: {
-        [LEAD]: { manages: [OLD], names: { [OLD]: 'Old form' }, paths: { [OLD]: '/plans/ses_Managed07.json' }, since: { [OLD]: 5 }, at: 1,
+        [LEAD]: { manages: [OLD], names: { [OLD]: 'Old form' }, paths: { [OLD]: PLAN }, since: { [OLD]: 5 }, at: 1,
           title: 'Release supervisor' },
         [OLD_SUP]: { manages: [S(4)], at: 2, title: 'Written before' },
         [NEW_SUP]: { manages: [S(5)], at: 3, title: 'Written after' },
@@ -102,11 +105,11 @@ print(json.dumps([sorted(table), e["manages"], e["names"], e["paths"], e["since"
   t.term_of(table, "${NEW}"), table.leads.get("${S(5)}", {}).get("was"), sorted(table.tickets), t.name_of(table, "${NEW_SUP}"),
   t.managed_id("${OLD}"), t.steward_key("${OLD_SUP}"), t.file_name("${OLD}"), t.label_of("${NEW}"), t.allowed("${NEW}"), t.is_other("${NEW}")]))`;
     const before = py(read, home(), {}, hooks, [d]);
-    eq(before, [[S(1), OLD_SUP].sort(), [OLD], { [OLD]: 'Old form' }, { [OLD]: '/plans/ses_Managed07.json' }, { [OLD]: 5 }, LEAD, LEAD, 3, OLD_SUP,
+    eq(before, [[S(1), OLD_SUP].sort(), [OLD], { [OLD]: 'Old form' }, { [OLD]: PLAN }, { [OLD]: 5 }, LEAD, LEAD, 3, OLD_SUP,
       [`${OLD_SUP} ${OLD}`], `"Written before" (${OLD_SUP})`, OLD, OLD_SUP, 'opencode-plus__ses_Managed07', 'OpenCode', true, true],
     'before the move the table reads every key with the earlier id; one written with the new id is the same conversation, and of two entries for one supervisor the one under the key in use is kept');
     const after = py(read, home(SWITCHED), {}, hooks, [d]);
-    eq(after, [[S(1), NEW_SUP].sort(), [NEW], { [NEW]: 'Old form' }, { [NEW]: '/plans/ses_Managed07.json' }, { [NEW]: 5 }, LEAD, LEAD, 3, NEW_SUP,
+    eq(after, [[S(1), NEW_SUP].sort(), [NEW], { [NEW]: 'Old form' }, { [NEW]: PLAN }, { [NEW]: 5 }, LEAD, LEAD, 3, NEW_SUP,
       [`${NEW_SUP} ${NEW}`], `"Written after" (${NEW_SUP})`, NEW, NEW_SUP, 'opencode__ses_Managed07', 'OpenCode', true, true],
     'after it, the same table reads every key with the new id, and the entry written after the move is kept');
   }

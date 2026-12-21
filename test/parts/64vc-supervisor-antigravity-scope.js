@@ -153,13 +153,18 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   });
 
   /* Runs `script` of plugin `agent` as the conversation `as` (its key) would from its shell tool: the command line the
-     source sees is the one the script runs with, and a here-document holds `input`. Each request the script writes is
-     carried out by one pass of the service once the call has reached the source. */
+     source sees is the one the script runs with, and `input` comes in a here-document, or on Windows, where agy's
+     run_command uses PowerShell (shell-calls.js shellDialect()), in a single-quoted here-string piped into the script,
+     as the Antigravity plugin's skills have it there. Each request the script writes is carried out by one pass of the
+     service once the call has reached the source. */
   let calls = 0;
   const run = async (agent, as, script, args, input = null) => {
     const file = path.join(hooks[agent], script);
-    const line = ['python3', file, ...args].map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`)).join(' ')
-      + (input === null ? '' : ` <<'EOF'\n${input}\nEOF`);
+    const words = ['python3', file, ...args];
+    const line = agent === 'agy' && process.platform === 'win32'
+      ? (input === null ? '' : `@'\n${input}\n'@ | `) + words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "''")}'`)).join(' ')
+      : words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`)).join(' ')
+        + (input === null ? '' : ` <<'EOF'\n${input}\nEOF`);
     const inputFile = path.join(tmp('agy-scope-input'), 'input.txt');
     fs.writeFileSync(inputFile, input === null ? '' : `${input}\n`);
     const fd = fs.openSync(inputFile, 'r');

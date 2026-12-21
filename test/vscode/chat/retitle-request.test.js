@@ -100,7 +100,10 @@ test('for the same title, the stand-in writes the request retitle.py writes, and
 
 test('the stand-in writes repr() of a title as Python does', { skip: NO_PYTHON }, () => {
   const titles = ["it's", 'say "hi"', `both ' and "`, 'back\\slash', 'tab\there', 'line\nbreak', '标题', 'ideographic\u3000space', 'no\u00a0break', 'emoji 🧪', 'bell\u0007', 'sep\u2028', 'zwj\u200d'];
-  const r = spawnSync(R.PYTHON, ['-I', '-c', 'import json, sys; print(json.dumps([repr(t) for t in json.load(sys.stdin)]))'], { input: JSON.stringify(titles), encoding: 'utf8' });
+  /* The titles go in as UTF-8 bytes, read as such: Python decodes a piped standard input in the locale's code page,
+     which on Windows is not UTF-8. What it prints is ASCII, as json.dumps() escapes the rest. */
+  const r = spawnSync(R.PYTHON, ['-I', '-c', 'import json, sys; print(json.dumps([repr(t) for t in json.loads(sys.stdin.buffer.read())]))'],
+    { input: JSON.stringify(titles), encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(titles.map(R.pyRepr), JSON.parse(r.stdout));
 });
