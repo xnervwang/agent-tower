@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const byName = (n, p = page) => p.tasks.find((t) => t.name === n);
   eq([byName('Paused by me').dot, byName('Paused by me').status, byName('Paused by me').actions, byName('Paused by me').next.text, byName('Paused by me').last],
     ['idle', { text: 'Paused', tone: 'warn' }, ['run', 'resume', 'edit', 'remove'], '', null], 'a task the user paused: Resume in place of Pause, no next run, not run yet');
-  eq([byName('Paused itself').dot, byName('Paused itself').status.text, byName('Paused itself').off.run], ['failed', 'Paused: it failed three times in a row (credentials)', 'Resume it first'],
+  eq([byName('Paused itself').dot, byName('Paused itself').status.text, byName('Paused itself').off.run], ['failed', 'Paused: it failed three times in a row (the agent could not sign in)', 'Resume it first'],
     'a task the scheduler paused is marked, and runs only once resumed');
   eq([byName('From the model').status.text, byName('From the model').off], ['Waiting for your approval', { run: 'It waits for your approval', pause: 'It is not active' }],
     'one waiting for approval is listed with its state, and cannot run or pause before it is approved');
