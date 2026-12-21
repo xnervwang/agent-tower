@@ -186,8 +186,6 @@ function overCard(r, parts) {
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
-  /* The picture of the Claude Code page at width `want`, by its name. */
-  const picture = (want, o) => (want === 700 ? shot('bottom-stack-claude-700', o) : shot('bottom-stack-claude-300', o));
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
   const trustDialog = async () => {
@@ -293,8 +291,11 @@ async function run(t) {
               }
               if (p.engine === 'claude' && ask === 'approval' && queued === 3) {
                 await read(200);
-                await picture(want, { features: ['bottom-stack'], part: EDITOR, settle: 300,
-                  expect: `A Claude Code chat tab about ${want} pixels wide, scrolled a little up from the end of a long run of "Look at part N of the parser" messages and their replies. Right above the plan bar and the message box the card asking "Allow this bash command?" for "npm test" with its answers; the three queued messages ("Also update the changelog…", the supervisor's "Keep the old parser behind a flag…", "Then run the slow tests…"), each with Queued at its right, are in the log above the card or scrolled out of sight under it. Not: a queued message showing between the card and the plan bar, the card's lower edge over the upper half of a queued message, the card cut off at the top of the page.` });
+                const look = { features: ['bottom-stack'], part: EDITOR, settle: 300,
+                  expect: `A Claude Code chat tab about ${want} pixels wide, scrolled a little up from the end of a long run of "Look at part N of the parser" messages and their replies. Right above the plan bar and the message box the card asking "Allow this bash command?" for "npm test" with its answers; the three queued messages ("Also update the changelog…", the supervisor's "Keep the old parser behind a flag…", "Then run the slow tests…"), each with Queued at its right, are in the log above the card or scrolled out of sight under it. Not: a queued message showing between the card and the plan bar, the card's lower edge over the upper half of a queued message, the card cut off at the top of the page.` };
+                /* Each picture's name written out, as test/parts/77-ui-features.js finds the pictures a step takes. */
+                if (want === 700) await shot('bottom-stack-claude-700', look);
+                else await shot('bottom-stack-claude-300', look);
               }
               // BS5.
               if (queued === QUEUES[QUEUES.length - 1]) {
