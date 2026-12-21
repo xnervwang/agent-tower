@@ -172,7 +172,13 @@ module.exports = async ({ eq, ok, bad, note, wait, root, tmp }) => {
         'the approval asked in that turn is kept open with its parameters');
       const baseThen = JSON.stringify(t.base);
       const req = evs.find((e) => e.type === 'permission');
+      /* What the program says after the answer is held until a checkpoint has been kept after it: the stand-in answers
+         within a moment, and the end of its turn, read before the checkpoint the answer asks for (saveAfter), would
+         leave none written while the turn runs. */
+      runners.hold(prog);
+      const keptBefore = prog.states.length;
       conv.respondPermission(req.requestId, 'allowOnce');
+      try { await until(() => prog.states.length > keptBefore); } finally { runners.release(prog); }
       const end = await ending;
       await until(() => prog.state.threads[conv.id].turn === null);
       const mid = prog.states.filter((x) => x.threads[conv.id] && x.threads[conv.id].turn);
