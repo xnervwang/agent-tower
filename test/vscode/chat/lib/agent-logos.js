@@ -521,18 +521,18 @@ async function run(t) {
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
       }), 5000);
       const byAgent = (a) => (menu || []).find((x) => x.label.startsWith(REG.labelOf(a)) || (a === 'opencode' && /OpenCode|Agent Tower/.test(x.label)));
-      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_FRAME[a][which]; }),
-        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its framed letter icon`,
-        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_TAB[a][which]; }),
+        `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its filled letter icon, not the framed one of its button`,
+        (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_TAB[a][which] === x.src) || (AGENTS.find((a) => WANT_FRAME[a][which] === x.src) ? 'a framed icon' : x.src ? 'another image' : 'none') })));
       if (LISTED.includes('antigravity')) {
         const ag = byAgent('antigravity');
         /* Antigravity is listed with no program named for it yet: unless an agy is on this machine's PATH, it is the agent
            not installed, and its item is grey. */
         if (agyOnPath()) {
           console.log(`  note  logos, ${which} theme: an agy is on this machine's PATH, so Antigravity is installed here and its grey icon is not looked for`);
-          check(!!ag && ag.src === ANTIGRAVITY_FRAME[which] && drawsLetter(ag.src, ANTIGRAVITY_ICON),
-            `logos, ${which} theme: the New bar's agent menu lists Antigravity with its framed letter icon, a magenta A`,
-            ag ? { label: ag.label, drawn: ag.src === ANTIGRAVITY_FRAME[which] ? 'its framed icon' : ag.src ? 'another image' : 'none', magentaA: drawsLetter(ag.src, ANTIGRAVITY_ICON) } : menu);
+          check(!!ag && ag.src === AGY_TAB[which] && drawsLetter(ag.src, ANTIGRAVITY_ICON),
+            `logos, ${which} theme: the New bar's agent menu lists Antigravity with its filled letter icon, a white A on magenta`,
+            ag ? { label: ag.label, drawn: ag.src === AGY_TAB[which] ? 'its filled icon' : ag.src ? 'another image' : 'none', magentaA: drawsLetter(ag.src, ANTIGRAVITY_ICON) } : menu);
         } else {
           check(!!ag && ag.src === WANT_AGY_MISSING[which], `logos, ${which} theme: the New bar's agent menu draws Antigravity, whose program is not installed here, with its letter white on a grey square`,
             ag && { label: ag.label, logo: ag.src === WANT_AGY_MISSING[which] ? 'grey' : ag.src ? 'another image' : 'none' });
@@ -541,11 +541,11 @@ async function run(t) {
       const agyHere = agyOnPath();
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${LISTED_NAMES.join(', ')} from the top, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex${LISTED.includes('antigravity') && agyHere ? ', a magenta A in a magenta one for Antigravity' : ''} and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all the same size, none filled solid.${LISTED.includes('antigravity') && !agyHere ? ' Antigravity, not installed here, has a white A on a square filled grey instead, the same size, plainly grey beside the coloured frames.' : ''} The agent button itself starts with the letter frame of the agent it names.` });
+          expect: `The session list in a light theme with the New bar's agent menu open under its agent button: one item for each agent, ${LISTED_NAMES.join(', ')} from the top, each name after its filled letter icon: a white C on a square filled orange for Claude Code, a white X on green for Codex${LISTED.includes('antigravity') && agyHere ? ', a white A on magenta for Antigravity' : ''} and a white O on blue for OpenCode (it may be named after Agent Tower), all the same size, none an outline only.${LISTED.includes('antigravity') && !agyHere ? ' Antigravity, not installed here, has a white A on a square filled grey instead, the same size, plainly grey beside the coloured squares.' : ''} The agent button itself starts with the letter frame of the agent it names, an outline, not filled.` });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: agyHere ? 'The same menu in a dark theme: the orange C, green X, magenta A and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.'
-            : 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu, and Antigravity\'s white A on a grey square, which reads as grey, not as a colour of its own.' });
+          expect: agyHere ? 'The same menu in a dark theme: a white C, X, A and O on squares filled orange, green, magenta and blue, each clear on the dark menu.'
+            : 'The same menu in a dark theme: a white C, X and O on squares filled orange, green and blue, each clear on the dark menu, and Antigravity\'s white A on a grey square, which reads as grey, not as a colour of its own.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -570,7 +570,7 @@ async function run(t) {
       check(!!newMenu && newMenu.map(kindOf).join() === ORDER, `order: the New bar's agent menu lists ${LISTED_NAMES.join(', ')}, top to bottom`, newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: `The session list with the New bar's agent menu open under its agent button, with ${LISTED.length} rows from top to bottom: ${LISTED_NAMES.join(', ')}, each after its letter frame (${LISTED.map((a) => ({ claude: 'an orange C', codex: 'a green X', antigravity: 'a magenta A', opencode: 'a blue O' })[a] || 'its letter').join(', ')}).` });
+        expect: `The session list with the New bar's agent menu open under its agent button, with ${LISTED.length} rows from top to bottom: ${LISTED_NAMES.join(', ')}, each after its filled letter icon (${LISTED.map((a) => ({ claude: 'a white C on orange', codex: 'a white X on green', antigravity: 'a white A on magenta, or on grey where Antigravity is not installed', opencode: 'a white O on blue' })[a] || 'its letter').join(', ')}).` });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
@@ -581,11 +581,11 @@ async function run(t) {
       const drawnAs = (x) => (AGENTS.find((a) => WANT_FRAME[a].light === x.src) ? 'its framed letter icon' : AGENTS.find((a) => WANT[a].light === x.src) ? 'an official logo' : x.src ? 'another image' : 'none');
       const framedAll = (list) => AGENTS.every((a) => { const x = list.find((y) => kindOf(y.label) === a); return !!x && x.src === WANT_FRAME[a].light; });
       const filterIcons = await imagesOf('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item', '');
-      check(framedAll(filterIcons), "letter icons: the title bar filter's menu draws Claude Code, Codex and OpenCode each with its framed letter icon, as the New bar's agent menu does",
+      check(framedAll(filterIcons), "letter icons: the title bar filter's menu draws Claude Code, Codex and OpenCode each with its framed letter icon, as the New bar's agent button does",
         filterIcons.map((x) => ({ label: x.label, drawn: drawnAs(x) })));
       await away();
       await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with a tick and its letter in a rounded frame of its colour (an orange C, a green X and a blue O; an agent not installed here a white letter on a grey square), as in the New bar's agent menu, in that order from the top. No item has an orange starburst or a knot of interlaced loops.` });
+        expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with a tick and its letter in a rounded frame of its colour (an orange C, a green X and a blue O; an agent not installed here a white letter on a grey square), outlines like the New bar's agent button, in that order from the top. No item has an orange starburst or a knot of interlaced loops.` });
       await closeMenu();
       const accountNames = () => sl.evaluate(() => [...document.querySelectorAll('.sl-accounts .sl-acct-name')].map((x) => x.textContent.trim()));
       if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-open'); })) {
@@ -1136,16 +1136,16 @@ async function run(t) {
               return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
             }), 5000);
             const item = (menu || []).find((x) => x.label.startsWith('Antigravity'));
-            check(!!item && item.src === ANTIGRAVITY_FRAME[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its A in a magenta frame`,
-              (menu || []).map((x) => ({ label: x.label, framedA: x.src === ANTIGRAVITY_FRAME[which] })));
+            check(!!item && item.src === AGY_TAB[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its white A on a filled magenta square`,
+              (menu || []).map((x) => ({ label: x.label, filledA: x.src === AGY_TAB[which], framedA: x.src === ANTIGRAVITY_FRAME[which] })));
             await away();
             await clear();
             if (which === 'light') {
               await shot('agent-logos-37-antigravity-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-                expect: `The session list in a light theme with the New bar's agent menu open: an Antigravity item whose icon is a magenta A in a magenta rounded frame, beside the orange C, green X and blue O of the other agents. Among the rows, "${AGY_TITLE}" (or its first words) starts with a filled magenta square holding a white A. Not: a grey circle with a letter.` });
+                expect: `The session list in a light theme with the New bar's agent menu open: an Antigravity item whose icon is a white A on a filled magenta square, beside the white C, X and O on orange, green and blue squares of the other agents. Among the rows, "${AGY_TITLE}" (or its first words) starts with a filled magenta square holding a white A. Not: a grey circle with a letter.` });
             } else {
               await shot('agent-logos-38-antigravity-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-                expect: `The same menu and list in a dark theme: Antigravity's magenta A in its frame in the menu, and the "${AGY_TITLE}" row's filled magenta square with a white A, each clear on the dark background. Not: a grey circle with a letter.` });
+                expect: `The same menu and list in a dark theme: Antigravity's white A on its filled magenta square in the menu, and the "${AGY_TITLE}" row's filled magenta square with a white A, each clear on the dark background. Not: a grey circle with a letter.` });
             }
             for (let i = 0; i < 3 && await list.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
           }

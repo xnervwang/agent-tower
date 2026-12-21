@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* An Antigravity conversation as a supervisor: listed as one, its gold A on magenta in the Supervisor panel, and the plan
+/* An Antigravity conversation as a supervisor: listed as one, its gold crown on magenta in the Supervisor panel, and the plan
    bar of the conversation it leads naming it in magenta, on the stand-in agy and the fake backend
    (lib/antigravity-supervisor.js). */
 module.exports = {

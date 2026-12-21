@@ -84,13 +84,13 @@ module.exports = {
     check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => e.icon && e.key === 'ungrouped') && edges.some((e) => e.icon && e.key === 'archived'),
       'the label of each section header starts at the same place, after its icon: a group\'s folder, the list of Ungrouped and the archive box of Archived sessions', edges);
     await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the filter button and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED SESSIONS below that; each section header is a band with a line above and below. UNGROUPED has a small list icon (three lines with a dot before each) and ARCHIVED SESSIONS an archive box icon after their arrow, drawn in the same thin line and size as the folder icon, so PLUGINS, UNGROUPED and ARCHIVED SESSIONS begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
-    /* A conversation of the group closed in this window is in Recently closed too, and its row in the group has the grey
-       stripe of one closed here lately. */
+    /* A conversation of the group closed in this window is in Recently closed too, and its row in the group is placed as
+       one closed here lately. */
     await openConv('sl-perm');
     await frontIs(SLT.perm);
     await src('return src.close(arg);', 'sl-perm');
     const closedInGroup = await slWait((r) => !!slFind(r, SLT.perm, 'closed') && (slFind(r, SLT.perm, slGroup) || {}).stripe === 'closed' && !slFind(r, SLT.perm, 'ungrouped'));
-    check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group with the grey stripe',
+    check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group, placed as closed',
       closedInGroup ? closedInGroup.filter((r) => r.title === SLT.perm) : await slRows().catch(() => null));
     /* A group that holds conversations goes only once its modal is answered (src/session-list.js deleteGroup): Cancel
        leaves it as it was, Delete removes it. */

@@ -8,7 +8,8 @@
  * letter in white on a square filled with grey, the same for the four agents and in both themes. The grey is that
  * state's alone: none of the four agents' own colours is a grey. The source passes it on with its row icons as
  * `missing` (src/sources.js rowIconsOf), and the session list's New bar draws it for that agent's button and menu item
- * in place of the framed icon (src/page/session-list-page.js newBarIcon, newLogo).
+ * in place of the framed icon on the button and of the filled one in its menu (src/page/session-list-page.js newBarIcon,
+ * newLogo).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -100,9 +101,16 @@ test("the New bar's agent button and its menu draw the grey icon of an agent not
   const asIs = (x) => JSON.parse(JSON.stringify(x));
   assert.deepEqual([asIs(page.newBarIcon({ closed, missing })), asIs(page.newBarIcon({ closed })), page.newBarIcon(null), page.newBarIcon({})],
     [{ icon: missing, missing: true }, { icon: closed, missing: false }, null, null]);
+  const stopped = { light: 'stopped-l', dark: 'stopped-d' };
+  assert.deepEqual([asIs(page.newBarIcon({ closed, stopped, missing }, true)), asIs(page.newBarIcon({ closed, stopped }, true)), asIs(page.newBarIcon({ closed, stopped }))],
+    [{ icon: missing, missing: true }, { icon: stopped, missing: false }, { icon: closed, missing: false }],
+    'the menus that pick an agent draw the filled icon, the grey one for an agent not installed; the button keeps the framed one');
   const src = read(path.join(ROOT, 'src', 'page', 'session-list-page.js'));
+  assert.deepEqual([/const agentItems = \(\) => [^\n]*logo: s\.id, solid: true \}\)\);/.test(src), /function openAgentMenu\([^)]*\) \{\n[^\n]*\n\s*const items = srcs\.map\(\(s\) => \(\{ [^\n]*logo: s\.id, solid: true,/.test(src),
+    /function openSourceMenu\(\) \{\n\s*const items = [^\n]*solid/.test(src), /newLogo\(img, it\.logo, !!it\.solid\)/.test(src), /newLogo\(newAgentLogo, cur\.id\);/.test(src)],
+  [true, true, false, true, true], "the New bar's agent menu and New Conversation in This Group's agents are filled; the filter's agents and the bar's button are not");
   assert.match(src, /newLogo\(newAgentLogo, cur\.id\);\n\s+nameButton\(newAgent, notInstalled\(cur\.id\) \? `New conversations start in \$\{cur\.label\}, which is not installed\. Click to choose another agent`/,
     "the button draws it, and its name says the agent is not installed");
-  assert.match(src, /const items = srcs\.map\(\(s\) => \(\{ label: s\.label, pick: s\.id, logo: s\.id, checked:/, "the menu's items name their agents");
-  assert.match(src, /if \(it\.logo\) \{ const img = el\('img', 'sl-logo-img'\); newLogo\(img, it\.logo\);/, "and draw the New bar's icons, newLogo()");
+  assert.match(src, /const items = srcs\.map\(\(s\) => \(\{ label: s\.label, pick: s\.id, logo: s\.id, solid: true, checked:/, "the menu's items name their agents");
+  assert.match(src, /if \(it\.logo\) \{ const img = el\('img', 'sl-logo-img'\); newLogo\(img, it\.logo, !!it\.solid\);/, "and draw the New bar's icons, newLogo(), filled where the item says");
 });

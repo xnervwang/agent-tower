@@ -26,7 +26,8 @@
  *   src/host/model-file.js        each conversation's model beside its plan, for a supervisor to read
  *   src/host/set-model.js         a conversation's model changed at a supervisor's request (Agent Tower setModel)
  *   src/host/steward.js           which stewards look after each conversation, and the handoffs to them
- *   src/host/supervisor-marks.js  which conversations are supervisors, for their gold letter icons on their tabs and in Agent Tower
+ *   src/host/supervisor-marks.js  which conversations are supervisors, for their gold crown icons on their tabs and in Agent Tower
+ *   src/host/program-runs.js      whether a conversation's own program runs, which fills its tab's icon and its rows' icons
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Tower's temporary conversations: which tabs get an hourglass, and deleting them
  *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
@@ -100,6 +101,7 @@ const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets, missingIconSets, stewardOf } = require('./src/host/logo');
+const { programRunsOf, tabStateOf } = require('./src/host/program-runs');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -3001,17 +3003,22 @@ function start(context, log, gate, channel, core) {
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
+  /* Whether the program of conversation `id`, open in this window, runs now, or null (src/host/program-runs.js). */
+  const programRunsHere = (id) => programRunsOf(manager, id);
   /* The tab icon of conversation `s.sessionId` for `activity`: the icons of its agent, the one this window's router gave it
      to, or failing that the one `s.engine` names (a tab whose conversation the background process has, or whose resume
      failed, named by that failure: the router of a window that reloaded has not given such a one out); none for an
-     agent not known. */
+     agent not known. Filled while the conversation's program runs, whether or not a tab shows it; framed once it has
+     stopped (programRunsHere false), as Claude Code's claude process leaves after a while idle with its tab still open,
+     and for `s.running` false, a tab whose conversation did not open. A tab whose conversation the background process
+     has is drawn as it runs there. */
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
     if (!set) return undefined;
     /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
-       supervisor's icon of its state, the letter gold in a gold frame. */
-    const state = dotOf(activity, planAsks.asks(s));
+       supervisor's icon of its state, a gold crown in place of the letter. */
+    const state = tabStateOf(dotOf(activity, planAsks.asks(s)), { running: s && s.running, programRuns: id ? programRunsHere(id) : null });
     return set[id && supervisorMarks.has(id) ? stewardOf(state) : state];
   };
   let link = null;
@@ -3108,7 +3115,9 @@ function start(context, log, gate, channel, core) {
       const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), steward = supervisorMarks.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); } };
+      /* Its program starting or stopping (programRunsHere), which its engine tells as a change of its sessions. */
+      const program = backend.onDidChangeSessions((e) => { if (!id || !e || !e.sessionId || e.sessionId === id) fn(); });
+      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); program.dispose(); } };
     },
     log,
   });
@@ -4304,6 +4313,7 @@ function start(context, log, gate, channel, core) {
     commands: { download: `${brand.prefix}.downloadOpenCode`, logs: `${brand.prefix}.showLogs` },
     /* What OpenCode's records say of each conversation: its folder, which opens it without asking OpenCode for it, its
        title, which names its tab after a reload, and for one open here a newer title or time. */
+    programRuns: (id) => programRunsHere(id),
     noted: (records) => {
       outside.noted(records);
       noteRename();
@@ -4336,6 +4346,7 @@ function start(context, log, gate, channel, core) {
   link = ap.createAgentTowerSource({
     manager,
     goesOn: (id) => outlivesPage(id),
+    programRuns: (id) => programRunsHere(id),
     restored: (id) => restoredTab(id),
     /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
     restoredConversations: async () => {
@@ -4567,6 +4578,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
+        programRuns: (id) => programRunsHere(id),
         closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn),
         /* The sidebar's conversation for its empty view, before its first message: neither list has it. */
         sidebarStandby: () => sidebar.standbyOne(),

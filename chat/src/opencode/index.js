@@ -1845,7 +1845,10 @@ function createOpenCode(opts = {}) {
         return out;
       },
       remoteCalls: ['stopSubagent', 'sessionChanges', 'implementPlan'],
-      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges'],
+      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges', 'runsNow'],
+      /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the OpenCode that
+         runs, as summary() gives `live`. */
+      runsNow() { const p = proc; return !h.disposed && !!p && !p.conn.closed && h.loadedGen === p.gen; },
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {

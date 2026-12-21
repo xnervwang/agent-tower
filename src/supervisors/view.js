@@ -116,24 +116,30 @@ function engineOfKey(key) {
   const p = keys.parse(key);
   return p ? engineRegistry.engineOfSource(p.sourceId) : '';
 }
-/* A supervisor's gold-framed letter icon, the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
-   the panel loads no image. Each agent's is read once; '' for a key of an agent with none. */
+/* A supervisor's gold icon (chat/src/host/logo.js), the one its chat tab has while no dot is on it, drawn in the page:
+   filled while its program `runs` (stewardStopped), framed once it does not (stewardClosed); the panel loads no image.
+   Each agent's is read once; '' for a key of an agent with none. */
 const stewardDrawings = new Map();
-function stewardIcon(key) {
+function stewardIcon(key, runs = true) {
   const engine = engineOfKey(key);
   if (!engine) return '';
-  if (!stewardDrawings.has(engine)) {
+  const kept = `${engine}\n${runs ? 'runs' : 'stopped'}`;
+  if (!stewardDrawings.has(kept)) {
     let drawn = null;
     try { drawn = logo.tabDrawings(path.join(__dirname, '..', '..', 'chat'), engine); } catch (_) { drawn = null; }
-    const icon = drawn && drawn[logo.stewardOf('stopped')];
-    /* Both themes draw a started conversation's icon alike; one in each would be put in the page twice, with a class
-       that shows only the theme's. */
-    stewardDrawings.set(engine, !icon ? '' : icon.light === icon.dark ? icon.dark
+    const icon = drawn && drawn[logo.stewardOf(runs ? 'stopped' : 'closed')];
+    /* Where both themes draw it alike it is put in the page once; otherwise once for each, with a class that shows only
+       the theme's. */
+    stewardDrawings.set(kept, !icon ? '' : icon.light === icon.dark ? icon.dark
       : `<span class="lt">${icon.light}</span><span class="dk">${icon.dark}</span>`);
   }
-  const svg = stewardDrawings.get(engine);
+  const svg = stewardDrawings.get(kept);
   return svg ? `<span class="steward" role="img" aria-label="supervisor">${svg}</span>` : '';
 }
+/* Whether a conversation's program runs, as its supervisor icon shows it: open in a window or run by the conversation
+   host, and not one whose page is open with its program stopped (`programStopped`, window.js); one not listed counts as
+   running. */
+const runsOf = (c) => !c || (c.open !== false && c.programStopped !== true);
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
@@ -198,7 +204,7 @@ function model(svc, front, opts = {}) {
   const key = chosen || given;
   if (!key) return out;
   const me = list.find((c) => c.key === key);
-  out.front = { key, title: titled((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key) };
+  out.front = { key, title: titled((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key), runs: runsOf(me) };
   const mine = t[key];
   const nameOf = (k) => plain(svc.titleOf(k)) || k;
   const managers = table.stewardsOf(t, key);
@@ -244,7 +250,7 @@ function model(svc, front, opts = {}) {
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
     /* Named as the Supervisor box names it (listedName), falling back to its session id. */
-    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key], runs: runsOf(c),
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
@@ -316,7 +322,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key) : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -332,7 +338,7 @@ function body(m) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
-  const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key) : '';
+  const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
@@ -374,7 +380,7 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
    gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
    supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
-   room on its line with its gold-framed letter icon keeps them there. It takes the room the line leaves after the title (a
+   room on its line with its gold icon keeps them there. It takes the room the line leaves after the title (a
    flex basis of 0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any
    shrinking would wrap the title's last word. The icon takes no room of its own on the title's lines, so that it never
    wraps onto a line by itself: the title keeps room for it at its right (.name.sup), its 16px and the 6px before it,

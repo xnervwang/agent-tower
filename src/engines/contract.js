@@ -1418,6 +1418,10 @@
  *   programVersion   optional (Claude Code, OpenCode): the version of the agent's program, as the program the
  *                    conversation started reports it ("2.1.347"), or '' while that is not known; the chat page writes it
  *                    at the foot of its command menu, as the Claude Code panel writes its own.
+ *   runsNow          optional (every engine, among its remoteFields): whether the conversation's own program runs now:
+ *                    Claude Code's claude process, which leaves after a while idle; the app-server Codex's thread is
+ *                    loaded in; the OpenCode or agy it is loaded on. Its chat tab's icon is filled while it does and
+ *                    framed otherwise, and so is its row in the session list.
  *   compact          optional (Codex): Promise, resolved once the agent has been asked to compact the conversation
  *                    now; the compaction comes as its `compaction` events, and a failure to ask as a 'failed' one.
  *                    Rejects, asking nothing, while a turn runs or waits for an answer: Codex would end that turn and
@@ -1617,6 +1621,7 @@
  *   checkBackground(): void,
  *   info?(): Promise<Array<{ label: string, value: string }>>,
  *   programVersion?(): string,
+ *   runsNow?(): boolean,
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,

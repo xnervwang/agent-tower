@@ -727,7 +727,7 @@ class ChatEditorProvider {
       tab.view = view;
     }
     this.titleHeld(id, tab);
-    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id, engine }) });
+    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id, engine, running: false }) });
     return true;
   }
 

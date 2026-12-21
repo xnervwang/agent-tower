@@ -216,8 +216,8 @@ test("tab icons: the agent's letter, a green dot for a turn or background work, 
     /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
     const dots = ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444'];
     assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), [...dots, ...dots], "a supervisor's with the same dots");
-    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="4\.552"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFFFFF" stroke-width="2\.897"/,
-      "a supervisor's: a gold frame, then its letter white over gold");
+    assert.match(read(files.stewardStopped.dark), /^<svg [^>]*><rect x="0" y="0" width="24" height="24" rx="4" fill="#[0-9A-F]{6}"\/><g transform="[^"]+"><path d="[^"]+" fill="#FFD84A" stroke="#FFD84A" stroke-width="2" stroke-linejoin="round"\/><\/g><\/svg>$/,
+      "a supervisor's: the filled square and a gold crown on it, no letter and no frame");
     assert.match(read(files.stopped.dark), /<rect x="0" y="0" width="24" height="24" rx="4" fill="#[0-9A-F]{6}"\/><g transform="[^"]+"><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
     assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);

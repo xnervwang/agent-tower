@@ -8,7 +8,7 @@
  * backend. Two of this extension's conversations are open, "OpenCode lead" and "Docs pass", and the supervisors' table
  * in Agent Tower's folder of this window makes OpenCode lead Docs pass's lead, in the form the Supervisor panel writes
  * it. Agent Tower lists the source's conversations with `supervises`, and OpenCode lead also with `steward`. OpenCode
- * lead's tab and its session list row have the supervisor's gold-framed letter icon until the table no longer names it, and
+ * lead's tab and its session list row have the supervisor's gold crown icon until the table no longer names it, and
  * no title has a mark for it. With a reply not read yet, the bell comes after the title on both; a later turn whose
  * whole reply is [[quiet]] brings no bell.
  *
@@ -132,7 +132,7 @@ async function run(t) {
     const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
     const img = r && r.querySelector('.sl-logo-img');
     const src = img ? img.getAttribute('src') || '' : '';
-    return r ? /^data:image\/svg\+xml;base64,/.test(src) && atob(src.split(',')[1]).includes('#FFC83D') && !r.querySelector('.sl-steward') : null;
+    return r ? /^data:image\/svg\+xml;base64,/.test(src) && atob(src.split(',')[1]).includes('#FFD84A') && !r.querySelector('.sl-steward') : null;
   }), [X, Y]);
   const stewards = async () => {
     const all = await call(`${CORE} return ap.allConversations().filter((c) => /^opencode(-plus)?$/.test(c.sourceId) && (c.sessionId === arg.x || c.sessionId === arg.y))
@@ -152,7 +152,7 @@ async function run(t) {
   check(marked.rows[0] === true && marked.rows[1] === false, "the session list draws the supervisor's icon on the OpenCode lead row, not on the Docs pass row", marked.rows);
   await sl.away();
   await shot('sv1b-supervisor-icon-side', { part: SIDEBAR, features: ['supervisor of any agent', 'supervisor icon'],
-    expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row\'s icon at its start is a filled blue square with a white O outlined in gold and a gold frame round the square; the "Docs pass" row\'s icon is the plain blue square with a white O. No title has a crown after it. No error and no notice.' });
+    expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row\'s icon at its start is a filled blue square with a bright gold crown on it in place of the letter; the "Docs pass" row\'s icon is the plain blue square with a white O. No title has a crown after it. No error and no notice.' });
 
   /* What Agent Tower's relay noted of each message it passed on for a supervisor: { <key>: [{ steward, title, at, text }] }
      (src/supervisors/relay.js, sends.json). */
@@ -204,7 +204,7 @@ async function run(t) {
       && first.details.to === docsKey && first.details.action === 'send' && first.details.asked === false,
     "Agent Tower asks this extension whether OpenCode lead made that supervise_relay call, with the call as given, and this extension says it did", first);
     await picture('sv1-supervisor-tools', { features: ['supervisor of any agent', 'supervise_list', 'supervise_relay'],
-      expect: `The OpenCode lead chat tab. Its icon is the blue square with a white O outlined in gold in a gold frame, and its title "OpenCode lead" has no crown after it; no other tab has the gold icon. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
+      expect: `The OpenCode lead chat tab. Its icon is the blue square with a bright gold crown on it in place of the letter, and its title "OpenCode lead" has no crown after it; no other tab has the gold icon. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
     // V4b. With a plan of its own, OpenCode lead's plan bar ends with what it leads and observes: "Leads 1 · Observes 1",
     // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Tower counts these from its own table, so the table
@@ -293,7 +293,7 @@ async function run(t) {
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the gold-framed icon with a white O outlined in gold; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the supervisor icon, a blue square with a bright gold crown on it; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 
@@ -342,7 +342,7 @@ async function run(t) {
       "with a reply not read yet, OpenCode lead's tab title and its session list row both show the bell, and nothing else after the title", both);
     await page.mouse.move(2, 450);
     await shot('sv3-supervisor-icon-and-envelope', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a white O outlined in gold and shows its title, then a bell. In the side bar\'s session list, the "OpenCode lead" row has the same gold-framed icon at its start and a bell for its unread reply. No tab or row has a crown. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and shows its title, then a bell. In the side bar\'s session list, the "OpenCode lead" row has the same crown icon at its start and a bell for its unread reply. No tab or row has a crown. No error notice.' });
 
     // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
     // list row without the bell: there is nothing in it to read.
@@ -362,7 +362,7 @@ async function run(t) {
       "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no bell", hushed);
     await page.mouse.move(2, 450);
     await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a white O outlined in gold and its title, and no bell. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and its title, and no bell. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
 
     // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
     // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The
@@ -625,7 +625,7 @@ async function run(t) {
         const docsRow = (nightRows || []).find((r) => r.title === docsTitle);
         check(!!docsRow && docsRow.ticked && docsRow.role === 'Lead', 'the Supervisor panel, with Night lead chosen in its Supervisor box, has Docs pass ticked as Night lead\'s, its Lead', nightRows);
         await shot('sv11b-moved-supervisor-panel', { part: '#workbench\\.parts\\.panel', features: ['supervisor transfer', 'supervisor panel'],
-          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead, then a small gold-framed icon with a white C outlined in gold, then : 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
+          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead, then a small icon, an orange square with a bright gold crown on it,, then : 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
         if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
         await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       }

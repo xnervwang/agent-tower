@@ -719,7 +719,11 @@ function createEngine(ctx = {}) {
     /* modelSelection is the entry the page's model list marks as chosen (conversation.js), and savedModel is the one
        the settings name. unavailableModels are the models the account cannot use. pickHeldBy names the program run
        that holds the conversation's choice, and authStatus is the state of the program's sign-in command. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus'])];
+    /* runsNow says whether the conversation's own program runs now (src/engines/contract.js), which its tab's icon and its
+       row's show: the claude process, which leaves when the conversation has been idle a while and starts again with
+       the next message. */
+    c.runsNow = () => c.running();
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus', 'runsNow'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;

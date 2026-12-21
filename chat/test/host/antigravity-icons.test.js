@@ -23,9 +23,9 @@ const CHAT = path.join(__dirname, '..', '..');
 const ROOT = path.join(CHAT, '..');
 const MAGENTA = '#E25FCF';
 const A = 'M7.2 17 L12 8 L16.8 17 M8.4 14.8 H15.6';
-/* A's stroke as its path draws it, and the gold one under a supervisor's (src/host/logo.js letterWidth, TAB_STEWARD). */
+/* A's stroke as its path draws it (src/host/logo.js letterWidth). */
 const stroked = (w) => String(Number((w / logo.TAB_LETTER.scale).toFixed(3)));
-const A_STROKE = stroked(logo.letterWidth('A')), A_GOLD = stroked(logo.letterWidth('A') + 2 * logo.TAB_STEWARD.edge);
+const A_STROKE = stroked(logo.letterWidth('A'));
 const GREY = /#808080/i;
 
 /* Each agent's icon sets as the window makes them, in a fresh storage folder, each file as a Uri with its path
@@ -36,7 +36,7 @@ function iconSets() {
 }
 const read = (f) => fs.readFileSync(f, 'utf8');
 
-test("a chat tab of an Antigravity conversation has the A in its magenta for each state, a supervisor's gold", () => {
+test("a chat tab of an Antigravity conversation has the A in its magenta for each state, a supervisor's a gold crown", () => {
   const { setOf, done } = iconSets();
   try {
     const set = setOf('antigravity');
@@ -45,7 +45,7 @@ test("a chat tab of an Antigravity conversation has the A in its magenta for eac
     for (const [state, files] of Object.entries(set)) {
       for (const theme of logo.THEMES) {
         const svg = read(files[theme].fsPath);
-        assert.ok(svg.includes(`d="${A}"`), `${state}, ${theme}: the A`);
+        assert.ok(svg.includes(`d="${logo.STEWARD_STATES.includes(state) ? logo.TAB_STEWARD.crown : A}"`), `${state}, ${theme}: the A, or a supervisor's crown`);
         assert.ok(svg.includes(MAGENTA), `${state}, ${theme}: in the magenta`);
         assert.doesNotMatch(svg, GREY, `${state}, ${theme}: no grey`);
       }
@@ -56,8 +56,9 @@ test("a chat tab of an Antigravity conversation has the A in its magenta for eac
     assert.ok(read(set.closed.light.fsPath).includes(`<rect x="1.1" y="1.1" width="21.8" height="21.8" rx="2.9" fill="none" stroke="${MAGENTA}" stroke-width="2.2"/>${big}<path d="${A}" fill="none" stroke="${MAGENTA}"`),
       'one not started: the frame 2.2 wide, the A in the magenta, in a light theme too');
     const steward = read(set.stewardStopped.dark.fsPath);
-    assert.ok(steward.includes(`stroke="#FFC83D" stroke-width="1.8"/>${big}<path d="${A}" fill="none" stroke="#FFC83D" stroke-width="${A_GOLD}"`) && steward.includes(`<path d="${A}" fill="none" stroke="#FFFFFF"`),
-      'a supervisor\'s: the gold frame, and the A white over a wider gold stroke (TAB_STEWARD)');
+    assert.ok(steward.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect x="0" y="0" width="24" height="24" rx="4" fill="${MAGENTA}"/><g transform="translate(`)
+      && steward.includes(`<path d="${logo.TAB_STEWARD.crown}" fill="#FFD84A" stroke="#FFD84A"`) && !steward.includes(A),
+      'a supervisor\'s: the magenta square with the gold crown in place of the A (TAB_STEWARD)');
     assert.equal(setOf('antigravity'), set, 'made once');
   } finally { done(); }
 });
@@ -67,10 +68,10 @@ test('it is drawn as the other agents\' letter icons are, its colour and its let
   const ag = logo.tabDrawings(CHAT, 'antigravity');
   const blue = logo.blocksOf(read(path.join(ROOT, 'images', 'icon.svg'))).right.fill;
   for (const name of Object.keys(oc)) {
-    const o = stroked(logo.letterWidth('O')), oGold = stroked(logo.letterWidth('O') + 2 * logo.TAB_STEWARD.edge);
+    const o = stroked(logo.letterWidth('O'));
     for (const theme of logo.THEMES) {
       assert.equal(ag[name][theme], oc[name][theme].split(blue).join(MAGENTA).split(logo.LETTERS.O).join(A)
-        .split(`stroke-width="${oGold}"`).join(`stroke-width="${A_GOLD}"`).split(`stroke-width="${o}"`).join(`stroke-width="${A_STROKE}"`), `${name}, ${theme}`);
+        .split(`stroke-width="${o}"`).join(`stroke-width="${A_STROKE}"`), `${name}, ${theme}`);
     }
   }
   assert.deepEqual([logo.LETTERS.A, logo.TAB_BLOCKS.antigravity], [A, { colour: MAGENTA, letter: 'A' }], 'Agent Tower\'s icon has no block of its colour, so its colour is given');
@@ -84,7 +85,7 @@ test("a session list row of an Antigravity conversation draws the A in its magen
     assert.ok(icons, 'the source gives its rows an icon for each state, so the row draws no logo and no grey letter');
     for (const state of ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting', 'stewardStopped']) {
       const svg = read(icons[state].dark);
-      assert.ok(svg.includes(MAGENTA) && svg.includes(`d="${A}"`) && !GREY.test(svg), state);
+      assert.ok(svg.includes(MAGENTA) && svg.includes(`d="${state === 'stewardStopped' ? logo.TAB_STEWARD.crown : A}"`) && !GREY.test(svg), state);
     }
     assert.equal(sources.rowIconsOf({ rowIcons: setOf('nope') }), null, 'a source with none draws its logo, or else the grey letter');
   } finally { done(); }

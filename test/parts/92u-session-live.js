@@ -6,8 +6,8 @@
 /*
  * A conversation whose agent still runs it with no tab of it open (a Session's `live`): its row in the session list
  * (src/session-rules.js, src/session-list.js, src/page/session-row.js). Its tab closing does not put it in Recently
- * closed nor give it the closed stripe; it has a stripe of its own, keeps its place among the open rows and its dot,
- * and clicking it opens its tab here again.
+ * closed; it keeps its place among the open rows and its dot, with no stripe drawn and its icon filled, and clicking it
+ * opens its tab here again.
  */
 const path = require('path');
 
@@ -25,11 +25,11 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([R.stripeOf(row({ title: 'a', here: true, live: true })), R.stripeOf(row({ title: 'b', elsewhere: [{ label: 'x' }], live: true })),
       R.stripeOf(row({ title: 'c', live: true })), R.stripeOf(row({ title: 'd', closedAt: 5 })), R.stripeOf(row({ title: 'e' }))],
     ['here', 'elsewhere', 'live', 'closed', ''],
-    'a conversation its agent still runs with no tab open has a stripe of its own, after open here and open elsewhere and before closed here lately');
+    'a conversation its agent still runs with no tab open has a place of its own, after open here and open elsewhere and before closed here lately');
     eq([R.isOpen(row({ title: 'a', live: true })), R.isOpen(row({ title: 'b', closedAt: 5 }))], [true, false], 'and counts as open in the order of its section');
-    eq([Row.stripeWords({ stripe: 'live' }), Row.stripeWords({ stripe: 'live', runs: true }), Row.stripeWords({ stripe: 'here' })],
-      ['Running in the background, no tab open', 'Running in the background, no tab open', 'Open in this window'],
-      'the stripe\'s hover says it runs in the background with no tab open');
+    eq([Row.barOf({ stripe: 'live' }), Row.stripeWords({ stripe: 'live' }), Row.stripeWords({ stripe: 'live', runs: true }), Row.stripeWords({ stripe: 'here' })],
+      ['', '', '', 'Open in this window'],
+      'it has no stripe drawn, so no stripe\'s hover; the row\'s hover says it runs in the background with no tab open');
   }
 
   /* ── The list ── */
@@ -75,7 +75,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([live, sec('closed').map((r) => r.title).sort()], [['a'], ['Beta', 'Gamma']],
     'a Session\'s live counts only when it is true, and one live is not in Recently closed once its tab closes, where the others are');
   eq([by('Alpha').stripe, by('Alpha').dot, by('Beta').stripe, by('Gamma').stripe], ['live', 'green', 'closed', 'closed'],
-    'its own row has the stripe of one running in the background, with the dot of the turn it runs; the others have the closed stripe');
+    'its own row is placed as one running in the background, with the dot of the turn it runs; the others as closed here lately');
+  eq([by('Alpha').alive, by('Beta').alive, by('Gamma').alive], [true, false, false],
+    'its icon is the filled one of a conversation whose program runs; the others, which nothing runs, have the framed one');
   eq(by('Alpha').hover.split('\n').includes('Running in the background, no tab open'), true, 'and its hover says so');
   eq(sec('ungrouped').map((r) => r.title), ['Alpha', 'Beta', 'Gamma'], 'it stays among the open rows, before the closed ones though its last message is older than theirs');
   await list.open(by('Alpha').key);
@@ -92,11 +94,24 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     const mm = list.model();
     const row = (mm.sections.find((s) => s.key === 'ungrouped').rows.find((r) => r.title === 'Alpha') || {});
-    return [mm.sections.find((s) => s.key === 'closed').rows.some((r) => r.title === 'Alpha'), row.stripe];
+    return [mm.sections.find((s) => s.key === 'closed').rows.some((r) => r.title === 'Alpha'), row.stripe, row.alive];
   };
-  eq([await state({ activity: 'waiting' }), await state({ activity: 'stopped' })], [[false, 'live'], [true, 'closed']],
-    'one its agent keeps waiting is not in Recently closed; one it keeps idle is, with the closed stripe');
-  eq([R.stripeOf({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true })], ['closed', false, true],
-    'a row the list counts closed is drawn and ordered as closed though its agent keeps it');
+  eq([await state({ activity: 'waiting' }), await state({ activity: 'stopped' })], [[false, 'live', true], [true, 'closed', true]],
+    'one its agent keeps waiting is not in Recently closed; one it keeps idle is, placed as closed, and both have the filled icon, as their agent runs them');
+  eq([R.stripeOf({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true }),
+    R.programRuns({ title: 'x', live: true, closedAt: 5 })], ['closed', false, true, true],
+    'a row the list counts closed is ordered and filtered as closed though its agent keeps it, and its icon still says its program runs');
+  /* Open in a tab here: its icon says what its source says of its program, filled while it runs and framed once it has
+     stopped, the tab still open and the row still placed and striped as open here. */
+  const tabbed = async (o) => {
+    codex.sessions[1] = conv('b', { title: 'Beta', ...o });
+    control.setTabs([{ label: 'Beta', input: { source: 'codex', sid: 'b' } }], 0);
+    control.fireTabs();
+    await list.refresh({ relist: true });
+    const r = list.model().sections.find((x) => x.key === 'ungrouped').rows.find((x) => x.title === 'Beta') || {};
+    return [r.stripe, r.alive];
+  };
+  eq([await tabbed({ alive: true }), await tabbed({ alive: false }), await tabbed({})], [['here', true], ['here', false], ['here', true]],
+    'a tab of it open here: filled while its program runs, framed once its source says the program stopped, filled when the source does not say');
   list.dispose();
 };

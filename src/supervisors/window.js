@@ -186,6 +186,9 @@ function create(deps) {
            room (service.js), since a message still reaches it. */
         onPanel: here || shownElsewhere || !!(it && it.here) || had.onPanel === true || (alive && ['working', 'waiting', 'background'].includes(activity)),
         supervises: (c && c.supervises === true) || had.supervises === true,
+        /* Its page is open in this window but its program has stopped (its source's `alive` false), which its supervisor
+           icon shows (view.js runsOf). */
+        programStopped: !!(c && c.alive === false),
         procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),

@@ -82,10 +82,10 @@ async function run(t) {
   const sl = sessionList.create({ page, call, until, sleep });
   check(!!await sl.show(), "Agent Tower's session list opens");
   const listed = await sl.wait((r) => [A, B].every((id) => { const x = sl.find(r, id, 'ungrouped'); return x && x.stripe === 'closed'; }), 20000);
-  check(!!listed, 'the session list has both, with the grey stripe of a conversation closed in this window', (listed || await sl.rows().catch(() => [])).filter((r) => r.id === A || r.id === B));
+  check(!!listed, 'the session list has both, placed as conversations closed in this window', (listed || await sl.rows().catch(() => [])).filter((r) => r.id === A || r.id === B));
   await sl.away();
   await shot('ca1-closed-by-agent-tower', { part: SIDEBAR, features: ['conversation actions', 'close'],
-    expect: `The side bar shows Agent Tower's session list. Its rows include "${T.idle}" and "${T.busy}", each with the thin grey stripe at its left edge that marks a conversation closed in this window; they are also under RECENTLY CLOSED if that section is shown. Rows from earlier steps may be listed too. No error and no notice.` });
+    expect: `The side bar shows Agent Tower's session list. Its rows include "${T.idle}" and "${T.busy}", each with no stripe at its left edge and the outlined icon of a conversation nothing runs; they are also under RECENTLY CLOSED if that section is shown. Rows from earlier steps may be listed too. No error and no notice.` });
 
   // A4. The first is reopened with a message.
   const resumed = await api('resumeConversation', { sourceId: SOURCE, sessionId: A, text: WORDS, title: T.idle, cwd: folder });
