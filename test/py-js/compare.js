@@ -13,6 +13,9 @@
  * first), where <name>.py and <name>.js stand side by side with the agent's own plan_agent. Each side gets a root
  * folder of its own, made fresh from the case's files; "{ROOT}" in the case's arguments, standard input and
  * environment is that folder, and in what a side wrote it is put back as "{ROOT}", so the two can be compared.
+ * "{HOSTNAME}" in the same places, and in the paths of the case's files, is this machine's name as
+ * socket.gethostname() gives it, and "{HOST}" the name of its folder under the host's run/ (dirs.js hostName()):
+ * the first label of that name, every other character than a letter, digit, _ or - as _, at most 64 characters.
  * HOME is {ROOT}/home unless the case sets it. Python runs as `python3` (--python or PYTHON to change it) with
  * PYTHONDONTWRITEBYTECODE=1; Node is the program running this check. Exit status 0 when every case agrees, 1 when one
  * does not, 2 for a case that cannot be read.
@@ -100,9 +103,13 @@ for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
 process.stdout.write(JSON.stringify(out) + '\\n');
 `;
 
-/* `value` with "{ROOT}" in every string replaced by `root`. */
+/* This machine's name, and the name of its folder under the host's run/ (dirs.js hostName()). */
+const HOSTNAME = os.hostname();
+const HOST = (HOSTNAME.split('.')[0] || 'localhost').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost';
+
+/* `value` with "{ROOT}", "{HOST}" and "{HOSTNAME}" in every string replaced. */
 function fill(value, root) {
-  if (typeof value === 'string') return value.split('{ROOT}').join(root);
+  if (typeof value === 'string') return value.split('{ROOT}').join(root).split('{HOSTNAME}').join(HOSTNAME).split('{HOST}').join(HOST);
   if (Array.isArray(value)) return value.map((v) => fill(v, root));
   if (value && typeof value === 'object') { const o = {}; for (const k of Object.keys(value)) o[k] = fill(value[k], root); return o; }
   return value;
@@ -115,7 +122,7 @@ function rootFor(c, caseDir) {
   if (typeof c.files === 'string') fs.cpSync(path.join(caseDir, c.files), root, { recursive: true });
   else if (c.files && typeof c.files === 'object') {
     for (const [rel, text] of Object.entries(c.files)) {
-      const f = path.join(root, rel);
+      const f = path.join(root, fill(rel, root));
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, fill(typeof text === 'string' ? text : `${JSON.stringify(text, null, 1)}\n`, root));
     }
