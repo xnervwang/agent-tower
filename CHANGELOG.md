@@ -16,6 +16,7 @@
 - On Codex pages, the rail's buttons beside the scrollbar have a border on every side and no longer look cut off.
 - If another client changes the approval mode right after Codex accepts your choice, the Codex page shows the new mode.
 - The **Conversations** sidebar reports that it can't read an agent's list only if three reads in a row fail and the rows it shows were read more than 3 minutes ago. Until then it keeps the rows it read last.
+- In the **Conversations** sidebar, slow OpenCode reads no longer trigger the notice `OpenCode did not list its conversations in time`, which used to appear above the rows after 10 seconds. The **OpenCode** group displays any conversations previously listed for the same folders and refreshes the rows when the response arrives. Each row shows whether the conversation is running, waiting for an answer or open somewhere. Only titles and times can be one update behind.
 - In a narrow **Conversations** sidebar, the agent's mark on a notice row stays beside the first line of its text.
 - In the **Supervisor** panel, buttons now use VS Code's standard button border. Without it, buttons looked like plain text in two cases: secondary buttons in Dark Modern have no background color of their own, and high-contrast themes mark buttons only by their borders.
 - On Windows, Agent Tower accepts messages to other conversations and a supervisor's requests when an agent sends them through PowerShell. It reads the command the same way PowerShell does and omits the line ending PowerShell adds to the message.
