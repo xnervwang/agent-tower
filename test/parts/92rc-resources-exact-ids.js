@@ -9,7 +9,9 @@
  * could pass for it. A registration's dev and ino are text, read and compared exactly. One from before the text has
  * numbers: those resources.py wrote as exact integers are compared exactly too, and those this extension's own rewrite
  * wrote as a Number's digits still compare as Numbers, so that what has not changed is not taken for changed; a rewrite
- * turns the exact ones into text and leaves the others as they were. On Windows a dev is compared by its low 32 bits:
+ * turns the exact ones into text and leaves the others as they were. A number with a Number's own digits is exact too
+ * when the other of its entry's dev and ino is an exact integer above 2^53, as Python 3.12 writes a dev on Windows: the
+ * rewrite wrote every integer of an entry as a Number's digits. On Windows a dev is compared by its low 32 bits:
  * Python from 3.12 gives a volume's 64-bit serial number where Node gives the 32-bit one, its low half.
  */
 const fs = require('fs');
@@ -22,6 +24,8 @@ const DEV32 = 0x2a0b1c3dn;
 const DEV64 = (0x9f3e5d71n << 32n) | DEV32;
 /* Ids from here on, up to BASE + 511, are all one Number. */
 const BASE = 0x7ffe000000000000n;
+/* An id above 2^53 whose digits are its Number's own, and so those this extension's rewrite would have written. */
+const CANON = BigInt(String(Number(BASE)));
 
 module.exports = async ({ eq, tmp, root }) => {
   const R = require(path.join(root, 'src', 'resources.js'));
@@ -37,7 +41,8 @@ module.exports = async ({ eq, tmp, root }) => {
     'two such ids are one Number, whose digits are not those of the id');
 
   /* Each file in `temp` reads with an id of BASE + n, n counting the files as they are first read: a bigint with
-     { bigint: true }, else the Number of it. Files in `small` keep their own ids; those in `windev` are on DEV32. */
+     { bigint: true }, else the Number of it. Files in `small` keep their own ids; those in `windev` are on DEV32, and
+     those of them named big* read with CANON + n. */
   const lstat = fs.lstatSync;
   const ids = new Map();
   const idOf = (p) => {
@@ -46,10 +51,20 @@ module.exports = async ({ eq, tmp, root }) => {
     if (!ids.has(key)) ids.set(key, BASE + BigInt(ids.size));
     return ids.get(key);
   };
+  const winIds = new Map();
+  const winIdOf = (p) => {
+    const own = lstat(p, { bigint: true });
+    const key = `${own.dev}:${own.ino}`;
+    if (!winIds.has(key)) winIds.set(key, CANON + BigInt(winIds.size));
+    return winIds.get(key);
+  };
   fs.lstatSync = (p, o) => {
     const st = lstat(p, o);
     if (typeof p === 'string' && p.startsWith(temp + path.sep)) { const id = idOf(p); st.ino = o && o.bigint ? id : Number(id); }
-    if (typeof p === 'string' && p.startsWith(windev + path.sep)) st.dev = o && o.bigint ? DEV32 : Number(DEV32);
+    if (typeof p === 'string' && p.startsWith(windev + path.sep)) {
+      st.dev = o && o.bigint ? DEV32 : Number(DEV32);
+      if (path.basename(p).startsWith('big')) { const id = winIdOf(p); st.ino = o && o.bigint ? id : Number(id); }
+    }
     return st;
   };
   try {
@@ -133,6 +148,25 @@ module.exports = async ({ eq, tmp, root }) => {
       'elsewhere a dev is compared whole');
     const removed = await make({ platform: 'win32' }).remove({ path: w[0], kind: 'file', entry: R.readFile(g).entries[0] });
     eq([removed.outcome, fs.existsSync(w[0])], ['removed', false], 'and on Windows one registered with the 64-bit serial number is removed');
+
+    /* An earlier resources.py on Windows with Python 3.12: the 64-bit dev and an ino whose digits are its Number's own. */
+    const bigOld = file(windev, 'big-old');
+    const bigId = winIdOf(bigOld);
+    const h = path.join(home, 'resources', 'codex', `${A}.json`);
+    fs.writeFileSync(h, JSON.stringify({ format: 1, resources: [entry(bigOld, { dev: `#${DEV64}`, ino: `#${bigId}` }), entry(w[1], { dev: `#${DEV64}`, ino: `#${ino(w[1])}` })] }, null, 2)
+      .replace(/"#([0-9]+)"/g, '$1') + '\n');
+    const onOld = async () => {
+      const [p] = await make({ platform: 'win32' }).plan([{ sourceId: 'codex', sessionId: A }]);
+      return Object.fromEntries(p.items.map((i) => [path.basename(i.path), i.picked ? 'ticked' : i.why]));
+    };
+    eq([bigId === CANON, String(Number(bigId)) === String(bigId), (await onOld())['big-old']], [true, true, 'ticked'],
+      'an ino written exactly whose digits are its Number\'s own, beside a dev above 2^53: unchanged, it is the thing registered');
+    fs.writeFileSync(`${bigOld}.new`, 'replaced\n');
+    fs.renameSync(`${bigOld}.new`, bigOld);
+    eq([Number(winIdOf(bigOld)) === Number(bigId), winIdOf(bigOld) === bigId, (await onOld())['big-old']], [true, false, 'changed since it was registered'],
+      'and the file renamed over it, its id the same Number, is told apart from it');
+    await make({ platform: 'win32' }).unregister('codex', A, [w[1]]);
+    eq(JSON.parse(fs.readFileSync(h, 'utf8')).resources[0].stat, { dev: String(DEV64), ino: String(bigId) }, 'and a rewrite writes both as text');
   } finally {
     fs.lstatSync = lstat;
   }
