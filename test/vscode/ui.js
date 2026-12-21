@@ -88,7 +88,8 @@ const SESSION_TITLE_BUTTONS = (() => {
     .map((m) => ({ label: titles.get(m.command).title, icon: String(titles.get(m.command).icon || '').replace(/^\$\((.+)\)$/, '$1') }));
 })();
 /* How a look expectation names those buttons and the more menu after them. */
-const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a plus', 'new-folder': 'a folder with a plus' };
+const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a plus', 'new-folder': 'a folder with a plus',
+  'type-hierarchy': 'three small boxes joined by lines' };
 const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
@@ -266,7 +267,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     get slRings() { return slRings; }, get calls() { return calls; }, get sidebarBox() { return sidebarBox; },
     get rgbaOf() { return rgbaOf; }, get contrast() { return contrast; }, get rgbOf() { return rgbOf; },
     get pixelOf() { return pixelOf; }, get slTheme() { return slTheme; }, get slAway() { return slAway; },
-    get barShown() { return barShown; }, get needCounts() { return needCounts; },
+    get DG_TAB() { return DG_TAB; }, get dgFrame() { return dgFrame; }, get dgState() { return dgState; },
+    get dgProblems() { return dgProblems; }, get dgClean() { return dgClean; }, get dgPoint() { return dgPoint; },
+    get dgDrag() { return dgDrag; }, get barShown() { return barShown; }, get needCounts() { return needCounts; },
     get sameCount() { return sameCount; }, get barBox() { return barBox; }, get BAR_LOOK() { return BAR_LOOK; },
     get DAY() { return DAY; }, get otherWindow() { return otherWindow; }, get SLT() { return SLT; },
     get slAt() { return slAt; }, set slAt(to) { slAt = to; }, get slConvs() { return slConvs; },
@@ -989,6 +992,91 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
      Moving it out of the page, to the window's corner for instance, would not do: the page is not told the pointer
      left, so its hover stays where it was. */
   const slAway = async () => { await sl.locator('.sl-top').hover({ position: { x: 2, y: 2 } }).catch(() => {}); await sleep(200); };
+
+  /* ── the conversation dependency graph tab ── */
+  const DG_TAB = 'Conversation dependencies';
+  /* The graph tab's page, once it has drawn a card. */
+  const dgFrame = () => until(async () => {
+    for (const f of page.frames()) {
+      try { if (await f.evaluate(() => !!document.querySelector('#graph .gc-card') && !!document.getElementById('reset'))) return f; } catch (_) { /* not that frame */ }
+    }
+    return null;
+  }, 20000, 300);
+  /*
+   * What the graph tab draws, in its page's pixels, and what is wrong in it: `cards` each card by key with its title and
+   * box (the box of more conversations, folded, under the key 'others'); `edges` how many lines of each kind; `overlap`
+   * pairs of cards that overlap; `textOut` words that run out of their card; `under` lines that pass under a card they do
+   * not end at; `countsOn` counts on a line drawn over a card; `fill` the share of the view's width and height the cards
+   * take, and whether they all lie in it; `pop` the open popover's box, its buttons and the cards it covers; `legendCut`
+   * a legend wider than its bar.
+   */
+  const dgState = (f) => f.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+    const meets = (a, b, pad = 0) => a.x < b.x + b.w - pad && b.x < a.x + a.w - pad && a.y < b.y + b.h - pad && b.y < a.y + a.h - pad;
+    const inside = (a, b, pad = 1) => a.x >= b.x - pad && a.y >= b.y - pad && a.x + a.w <= b.x + b.w + pad && a.y + a.h <= b.y + b.h + pad;
+    const stage = box(document.getElementById('stage'));
+    const cards = [...document.querySelectorAll('#graph .gc-card, #graph .gc-chip')].map((g) => {
+      const frame = g.querySelector('rect') || g;
+      const t = g.querySelector('.gc-title') || g.querySelector('text');
+      return { key: g.dataset.key || 'others', title: t ? t.textContent : '', box: box(frame), g };
+    });
+    const overlap = [];
+    for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) if (meets(cards[i].box, cards[j].box, 1)) overlap.push([cards[i].title, cards[j].title]);
+    const textOut = [];
+    for (const c of cards) for (const t of c.g.querySelectorAll('text')) if (t.textContent && !inside(box(t), c.box)) textOut.push([c.title, t.textContent]);
+    const under = [];
+    const lines = [...document.querySelectorAll('#graph g.edges path.gc-edge')];
+    for (const p of lines) {
+      const m = p.getScreenCTM(), len = p.getTotalLength();
+      const hit = new Set();
+      for (let i = 3; i < 58; i++) {
+        const q = p.getPointAtLength((len * i) / 60), x = m.a * q.x + m.c * q.y + m.e, y = m.b * q.x + m.d * q.y + m.f;
+        for (const c of cards) {
+          if (c.key === p.dataset.from || c.key === p.dataset.to) continue;
+          if (x > c.box.x + 3 && x < c.box.x + c.box.w - 3 && y > c.box.y + 3 && y < c.box.y + c.box.h - 3) hit.add(c.title);
+        }
+      }
+      if (hit.size) under.push([p.dataset.from, p.dataset.to, [...hit]]);
+    }
+    const countsOn = [];
+    for (const l of document.querySelectorAll('#graph g.labels .gc-count')) { const b = box(l); for (const c of cards) if (meets(b, c.box, 1)) countsOn.push([l.textContent, c.title]); }
+    const all = cards.map((c) => c.box);
+    const u = all.length ? { x: Math.min(...all.map((b) => b.x)), y: Math.min(...all.map((b) => b.y)), r: Math.max(...all.map((b) => b.x + b.w)), b: Math.max(...all.map((b) => b.y + b.h)) } : null;
+    const fill = u ? { w: Math.round(((u.r - u.x) / stage.w) * 100) / 100, h: Math.round(((u.b - u.y) / stage.h) * 100) / 100,
+      inView: u.x >= stage.x - 1 && u.y >= stage.y - 1 && u.r <= stage.x + stage.w + 1 && u.b <= stage.y + stage.h + 1 } : null;
+    const popEl = document.getElementById('pop');
+    let pop = null;
+    if (popEl && !popEl.hidden) {
+      const b = box(popEl), sel = document.querySelector('#graph .gc-card.gc-selected');
+      pop = { box: b, title: (popEl.querySelector('.pop-title') || {}).textContent || '', buttons: [...popEl.querySelectorAll('button')].map((x) => x.textContent),
+        covers: cards.filter((c) => c.g !== sel && meets(b, c.box, 1)).map((c) => c.title), inView: inside(b, stage, 1),
+        cut: [...popEl.querySelectorAll('.pop-text, .pop-title, button')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) };
+    }
+    const kinds = {};
+    for (const p of lines) { const k = [...p.classList].find((c) => c !== 'gc-edge' && c.startsWith('gc-')); kinds[k] = (kinds[k] || 0) + 1; }
+    const legend = document.getElementById('legend');
+    return { cards: Object.fromEntries(cards.map((c) => [c.key, { title: c.title, box: c.box }])), edges: kinds, overlap, textOut, under, countsOn, fill, pop,
+      legendCut: !!legend && legend.scrollWidth > legend.clientWidth + 1, all: document.getElementById('all').checked, manage: document.getElementById('manage').checked };
+  });
+  /* The problems in a dgState: what a picture of the graph must not show. */
+  const dgProblems = (s) => (s ? { overlap: s.overlap, textOut: s.textOut, under: s.under, countsOn: s.countsOn, legendCut: s.legendCut } : { state: 'none' });
+  const dgClean = (s) => !!s && !s.overlap.length && !s.textOut.length && !s.under.length && !s.countsOn.length && !s.legendCut;
+  /* The centre of a card of the graph in the window's pixels, for the pointer. */
+  const dgPoint = async (f, key) => {
+    const b = await f.locator(`#graph .gc-card[data-key="${key}"] rect.gc-frame`).first().boundingBox().catch(() => null);
+    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null;
+  };
+  /* Drags card `key` of the graph by (dx, dy) window pixels with the left button, in `n` moves. */
+  const dgDrag = async (f, key, dx, dy, n = 12) => {
+    const p = await dgPoint(f, key);
+    if (!p) return false;
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + dx, p.y + dy, { steps: n });
+    await page.mouse.up();
+    await sleep(300);
+    return true;
+  };
   /*
    * The two activity bar entries, Agent Tower - Conversations for the session list and Agent Tower for the Work plan, once
    * both are drawn. Null while either is missing or has no size yet.

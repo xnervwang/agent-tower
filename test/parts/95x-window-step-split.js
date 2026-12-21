@@ -114,14 +114,15 @@ function againstStart({ eq, note, tmp, root, vscode }) {
   eq(unchanged.filter((n) => JSON.stringify(tokensOf(S, read[n].body)) !== JSON.stringify(tokensOf(S, by[n].body.join('\n')))), [],
     'and token for token, strings and templates as they were');
 
-  /* The steps and windows a pattern picks, before and after. */
+  /* The steps and windows a pattern picks, before and after, of the steps there were then: a step added since is
+     picked by its own name. */
   const t = steps.table();
   const tests = windowTests(S, start);
   eq(Object.keys(tests).sort(), ['cc-earlier', 'codex'], 'the ui.js the steps were moved from opened two windows in ifs of their own');
   const picks = [];
   for (const p of PATTERNS) {
     const was = steps.chosen({ names, needs, only: new RegExp(p) });
-    const is = steps.chosen({ ...t, only: new RegExp(p) });
+    const is = new Set([...steps.chosen({ ...t, only: new RegExp(p) })].filter((n) => names.includes(n)));
     const r = steps.runner({ step: async () => {}, picked: is });
     // eslint-disable-next-line no-new-func
     const opened = (picked) => Object.keys(tests).filter((w) => Function('picked', `return (${tests[w]});`)(picked));

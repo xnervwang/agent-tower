@@ -1,0 +1,147 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+/* ── the conversation dependency graph tab ── */
+module.exports = {
+  order: 985,
+  window: 'main',
+  needs: [],
+  run: (context) => { with (context) return (async () => { 'use strict';
+    /* Four conversations of the stand-in agent that wait on one another, a supervisor over two of them, and four more
+       with rows under way that wait on nobody here. The supervisor and the CSV export are open in this window, the review
+       in another. */
+    const at = Date.now();
+    const DGK = (id) => `codex:${id}`;
+    const row = (title, state, more = {}) => Object.assign({ title, state, opened: iso(at - HOUR), since: iso(at - 20 * 60e3) }, more);
+    const waitOn = (title, id, name) => row(title, 'waiting', { waitingOn: 'session', awaits: { session: DGK(id), title: name } });
+    const askYou = (title, question) => row(title, 'waiting', { waitingOn: 'user', question, asked: iso(at - 10 * 60e3) });
+    const T = { sup: 'Release supervisor', csv: 'Add CSV export', review: 'Review: currency rounding', flaky: 'Fix flaky date test' };
+    const FOLDED = [['dg-f1', 'Docs site refresh'], ['dg-f2', 'Budget alerts'], ['dg-f3', 'Import from OFX'], ['dg-f4', 'Speed up reports']];
+    writePlan('dg-sup', { nodes: [askYou('Release 0.4.0', 'Tag 0.4.0 today, or wait for the export review?'), askYou('Changelog wording', 'One line per fix?'),
+      waitOn('CSV export lands', 'dg-csv', T.csv), row('Watch the importer fix', 'doing')] });
+    writePlan('dg-csv', { nodes: [row('Write the CSV exporter', 'doing'), waitOn('Rounding sign-off', 'dg-review', T.review),
+      waitOn('Negative refunds', 'dg-review', T.review), askYou('Column order', 'Date column first?'), row('Which importer branch', 'waiting', { waitingOn: 'session' })] });
+    writePlan('dg-review', { nodes: [waitOn('Amounts written as strings', 'dg-csv', T.csv), row('Read the rounding tests', 'doing')] });
+    writePlan('dg-flaky', { nodes: [row('Pin the clock in the date test', 'doing')] });
+    for (const [id] of FOLDED) writePlan(id, { nodes: [row('Keep going', 'doing')] });
+    const manages = [DGK('dg-csv'), DGK('dg-flaky')];
+    const stewardsFile = path.join(profile.shared, 'supervisors', 'stewards.json');
+    fs.mkdirSync(path.dirname(stewardsFile), { recursive: true });
+    fs.writeFileSync(stewardsFile, JSON.stringify({ version: 5, rev: 1,
+      stewards: { [DGK('dg-sup')]: { manages, names: {}, at, title: T.sup, since: Object.fromEntries(manages.map((k) => [k, at - HOUR])) } },
+      leads: Object.fromEntries(manages.map((k) => [k, { lead: DGK('dg-sup'), term: 1, at: at - HOUR, why: 'first' }])) }, null, 2));
+    await conversations([conv('dg-sup', T.sup, 'working', 'working'), conv('dg-csv', T.csv, 'working', 'working'),
+      conv('dg-review', T.review, 'idle', 'stopped', false, { running: false }), conv('dg-flaky', T.flaky, 'idle', 'stopped', false, { running: false }),
+      ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))]);
+    otherWindow(['dg-review']);
+    await exec('workbench.action.closeAllEditors');
+    await openConv('dg-sup');
+    await openConv('dg-csv');
+    await showSessions('agentTower.sessions');
+    await sideBarWidth(300);
+
+    /* The button in the session list's title bar opens the tab; asked again, it brings the same tab to the front. */
+    const button = page.locator('[id="workbench.parts.sidebar"] .composite.title .title-actions .action-label[aria-label^="Agent Tower: Show Conversation Dependencies"]').first();
+    await viaUi('agentTower.openDependencyGraph', () => button.click());
+    const front = await frontIs(DG_TAB);
+    check(!!front, 'the button in the session list\'s title bar opens the Conversation dependencies tab', await frontTab());
+    let f = await dgFrame();
+    check(!!f, 'and the tab draws the graph', null);
+    if (!f) return;
+    await openConv('dg-flaky');
+    await exec('agentTower.openDependencyGraph');
+    await frontIs(DG_TAB);
+    const graphTabs = (await tabs()).filter((t) => t.label === DG_TAB);
+    check(graphTabs.length === 1, 'opened again, the same tab comes to the front: one graph tab in the window', await tabs());
+    /* The flaky test's tab is closed again so that the centre is the two conversations above. */
+    await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', T.flaky);
+    f = await dgFrame();
+    const drawn = await until(async () => { const s = await dgState(f); return [DGK('dg-sup'), DGK('dg-csv'), DGK('dg-review')].every((k) => s.cards[k]) && s.cards.others && s; }, 20000, 400);
+    check(!!drawn, 'the window\'s two conversations are drawn with the review they wait on, and the rest folded into one box', drawn && Object.values(drawn.cards).map((c) => c.title));
+    if (!drawn) return;
+    check(dgClean(drawn), 'no two cards overlap, no words run out of their card, no line passes under a card, no count sits on a card, and the legend fits its bar', dgProblems(drawn));
+    check(!!drawn.fill && drawn.fill.inView && (drawn.fill.w >= 0.6 || drawn.fill.h >= 0.6), 'the graph is fitted to the view: every card in it, filling most of its width or height', drawn.fill);
+    check((drawn.edges['gc-mutual'] || 0) === 2 && (drawn.edges['gc-wait'] || 0) >= 1, 'the two conversations that wait on each other are joined by a pair of red lines, the supervisor by a line to what it waits on', drawn.edges);
+    check((drawn.edges['gc-manage'] || 0) >= 1, 'with Supervisor links on, the supervisor\'s line to a conversation it leads is drawn', drawn.edges);
+    await look('dep-graph-dark', { expect: 'The Conversation dependencies tab in a dark theme. Small cards with a thin border: Release supervisor with a small crown and a yellow badge waits on you 2, Add CSV export with a yellow badge waits on you 1 and a ?: 1 badge, Review: currency rounding with a grey border and its window\'s name, and a dashed box saying 4 more or more. Thin lines with small arrows between them: two parallel red lines between Add CSV export and the review, a grey line with a count from the supervisor to Add CSV export, a thin dashed line from the supervisor to what it leads. No line runs under a card, no two cards overlap, no words are cut off at a card\'s edge. A legend along the bottom names each kind of box and line drawn.' },
+      page.locator('#workbench\\.parts\\.editor'));
+
+    /* Fit, after the graph was panned away. */
+    const stageBox = await f.locator('#stage').boundingBox();
+    await page.mouse.move(stageBox.x + 12, stageBox.y + stageBox.height - 12);
+    await page.mouse.down();
+    await page.mouse.move(stageBox.x + 260, stageBox.y + stageBox.height - 200, { steps: 6 });
+    await page.mouse.up();
+    const panned = await dgState(f);
+    const supAt = (s) => s.cards[DGK('dg-sup')].box;
+    check(Math.abs(supAt(panned).x - supAt(drawn).x) > 100, 'a drag on the background moves the whole graph', [supAt(drawn), supAt(panned)]);
+    await f.locator('#fit').click();
+    await sleep(300);
+    const fitted = await dgState(f);
+    check(fitted.fill.inView && (fitted.fill.w >= 0.6 || fitted.fill.h >= 0.6), 'Fit brings every card back into the view, filling most of it', fitted.fill);
+
+    /* Show all draws the folded conversations; Supervisor links off takes the supervisor's lines away. */
+    await f.locator('#all').click();
+    const every = await until(async () => { const s = await dgState(f); return s.all && FOLDED.every(([id]) => s.cards[DGK(id)]) && !s.cards.others && s; }, 10000, 300);
+    check(!!every, 'Show all draws each folded conversation as a card of its own, and no folded box', every && Object.values(every.cards).map((c) => c.title));
+    check(dgClean(every), 'and still no overlap, no words cut out of a card, no line under a card', dgProblems(every));
+    check(!!every && every.fill.inView, 'every card is in the view', every && every.fill);
+    await look('dep-graph-all', { expect: 'The same tab with Show all ticked: the four conversations that were folded are cards of their own, around the others in the free room, none overlapping another, no line running under a card, the whole graph in the view.' },
+      page.locator('#workbench\\.parts\\.editor'));
+    await f.locator('#all').click();
+    await until(async () => { const s = await dgState(f); return !s.all && s.cards.others; }, 10000, 300);
+    await f.locator('#manage').click();
+    const noManage = await until(async () => { const s = await dgState(f); return !s.manage && !(s.edges['gc-manage'] || s.edges['gc-observe']) && s; }, 10000, 300);
+    check(!!noManage, 'with Supervisor links off, no supervisor\'s line is drawn; the waits stay', noManage && noManage.edges);
+    await f.locator('#manage').click();
+    await until(async () => { const s = await dgState(f); return s.manage && s.edges['gc-manage']; }, 10000, 300);
+
+    /* A click on a card opens its popover beside it, over no other card. */
+    await f.locator(`#graph .gc-card[data-key="${DGK('dg-csv')}"]`).click();
+    const popped = await until(async () => { const s = await dgState(f); return s.pop && s; }, 5000, 200);
+    check(!!popped && popped.pop.title === T.csv && sameList(popped.pop.buttons, ['Open conversation', 'Show agent map']),
+      'a click on a card opens a popover with the conversation\'s title, Open conversation and Show agent map', popped && popped.pop);
+    check(!!popped && !popped.pop.covers.length && popped.pop.inView && !popped.pop.cut.length, 'the popover covers no other card, stays in the view and cuts none of its words', popped && popped.pop);
+    await look('dep-graph-popover', { expect: 'The graph with Add CSV export selected and a popover beside it: its title, where it is, its latest line, what it waits on with counts (you, Review: currency rounding, a conversation not named), its sub-agents, the rows under way, and two buttons, Open conversation and Show agent map, side by side and not cut. The popover covers no other card.' },
+      page.locator('#workbench\\.parts\\.editor'));
+
+    /* Open conversation brings the conversation's tab to the front. */
+    await f.locator('#pop button', { hasText: 'Open conversation' }).click();
+    check(!!await frontIs(T.csv), 'Open conversation brings that conversation\'s tab to the front', await frontTab());
+    await exec('agentTower.openDependencyGraph');
+    await frontIs(DG_TAB);
+    f = await dgFrame();
+    /* Show agent map opens the conversation and leaves a note that it is to show its map, for the chat page to take. */
+    const wantFile = path.join(profile.shared, 'depgraph', 'want-map.json');
+    try { fs.rmSync(wantFile, { force: true }); } catch (_) { /* none */ }
+    await f.locator(`#graph .gc-card[data-key="${DGK('dg-sup')}"]`).click();
+    await until(async () => (await dgState(f)).pop, 5000, 200);
+    await f.locator('#pop button', { hasText: 'Show agent map' }).click();
+    const wanted = await until(() => { try { return JSON.parse(fs.readFileSync(wantFile, 'utf8')); } catch (_) { return null; } }, 5000, 200);
+    check(!!await frontIs(T.sup) && !!wanted && wanted.key === DGK('dg-sup'), 'Show agent map opens the conversation and asks for its agent map', { front: await frontTab(), wanted });
+
+    /* A light theme and a narrow editor. */
+    await exec('agentTower.openDependencyGraph');
+    await frontIs(DG_TAB);
+    await theme(THEMES.light);
+    await sleep(1200);
+    f = await dgFrame();
+    const light = await dgState(f);
+    check(dgClean(light), 'in a light theme the graph is drawn the same, with no overlap, no words cut and no line under a card', dgProblems(light));
+    await look('dep-graph-light', { expect: 'The same graph in a light theme: light cards with darker borders, dark words, the lines and badges in colours that read on a light background, nothing cut off, the legend along the bottom.' },
+      page.locator('#workbench\\.parts\\.editor'));
+    await theme(THEMES.dark);
+    await sleep(800);
+    await sideBarWidth(Math.max(300, Math.round((await page.evaluate(() => innerWidth)) - 560)));
+    await sleep(600);
+    f = await dgFrame();
+    await f.locator('#fit').click();
+    await sleep(400);
+    const narrow = await dgState(f);
+    check(dgClean(narrow) && narrow.fill.inView, 'in a narrow editor the graph fits again: every card in view, no overlap, no words cut, no line under a card', { problems: dgProblems(narrow), fill: narrow.fill });
+    await look('dep-graph-narrow', { expect: 'The graph tab in a narrow editor beside a wide side bar: the whole graph fitted into the view, smaller, cards not overlapping, the title bar\'s words and buttons not overlapping one another (they may wrap or be cut short with an ellipsis), the legend wrapped onto more lines if it needs to.' },
+      page.locator('#workbench\\.parts\\.editor'));
+    await sideBarWidth(300);
+  })(); },
+};
