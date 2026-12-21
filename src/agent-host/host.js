@@ -123,9 +123,11 @@
  *                                         has start() (the snap's `starts`), so that it says its mode, commands and
  *                                         model before the first message; false where it has none
  *   queued { key }                        the messages the conversation's program keeps queued, where its engine's
- *                                         conversation can take them back (the snap's `takesBack`): [{ messageId,
- *                                         text, attachments }]
- *   takeBack, sendNow { key, messageId }  true once the program took that queued message back, or stopped what it did
+ *                                         conversation can take them back (the snap's `takesBack`), else those that
+ *                                         wait in the conversation itself for its next turn (Codex's waiting()):
+ *                                         [{ messageId, text, attachments, extra? }]
+ *   takeBack, sendNow { key, messageId }  true once the program took that queued message back (takeBack: or the
+ *                                         conversation one waiting in it, takeBackWaiting()), or stopped what it did
  *                                         to start on it
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop                                  { stopped }: closes every conversation, stops the runners and exits
@@ -551,10 +553,11 @@ function createHost(deps) {
      program or held behind a turn, by key: [{ text, extra?, at }], sent to each once it is open here (goOnTaken()). */
   const listedEarlier = new Map();
   const takenOver = new Map();
-  /* The conversations whose program keeps its own queue (Codex's) and whose turn ran there as that host was asked to
-     stop, by key: the stop that cut the turn leaves the queue paused, as a stopped turn does, and the queue goes on here
-     once it is open (goOnStoppedQueue()). */
-  const queuesCut = new Set();
+  /* The conversations whose program keeps its own queue (Codex's) with messages in it as the earlier host was asked to
+     stop, by key, with the time that host was asked (stopEarlier(), 0 when it never was): a turn that stop cut leaves
+     the queue paused from then on, as a stopped turn does, and that queue goes on here once it is open; one paused
+     before then the user paused, and it stays paused (goOnStoppedQueue()). */
+  const queuesCut = new Map();
   /* Loading the engines with no window (noWindowConfigure): { state, at, reason?, detail?, incomplete? }, state one of
      'waiting' (no configure yet), 'reading' (noWindowConfigure() runs), 'loaded', 'failed', 'none' (nothing to load
      with) and 'window' (a window configured). */
@@ -2249,12 +2252,15 @@ function createHost(deps) {
     },
     async queued(p) {
       const rec = recordOrThrow(p && p.key);
-      const list = typeof rec.conv.takeBack === 'function' && typeof rec.conv.queued === 'function' ? await rec.conv.queued() : [];
+      const c = rec.conv;
+      const list = typeof c.takeBack === 'function' && typeof c.queued === 'function' ? await c.queued() : typeof c.waiting === 'function' ? await c.waiting() : [];
       return Array.isArray(list) ? list : [];
     },
     async takeBack(p) {
       const rec = recordOrThrow(p && p.key);
-      return typeof rec.conv.takeBack === 'function' ? (await rec.conv.takeBack(String((p && p.messageId) || ''))) === true : false;
+      const messageId = String((p && p.messageId) || '');
+      if (typeof rec.conv.takeBack === 'function') return (await rec.conv.takeBack(messageId)) === true;
+      return typeof rec.conv.takeBackWaiting === 'function' ? (await rec.conv.takeBackWaiting(messageId)) === true : false;
     },
     async sendNow(p) {
       const rec = recordOrThrow(p && p.key);
@@ -3059,7 +3065,8 @@ function createHost(deps) {
    * as this host starts: a window of this build that loaded again, or VS Code that started again, after the extension
    * was updated, is the user's word that the conversations may start again, and none stays there until its work is
    * over. A window of the build that runs reloading reaches that host, and stops nothing. First each message a
-   * conversation's program keeps queued there (`queued`) is taken back (`takeBack`) and kept here (takenOver); then that
+   * conversation's program keeps queued there, or that waits in the conversation itself for its next turn (Codex's where
+   * the app-server has no queue), (`queued`) is taken back (`takeBack`) and kept here (takenOver); then that
    * host is asked to `stop`: it stops each turn that runs and the commands each conversation left running in the
    * background, closes every conversation, and exits. Each conversation it listed opens here once it has gone
    * (predecessorGone()), and the messages kept for it are sent to it then (goOnTaken()). The requests go in turn with
@@ -3069,19 +3076,20 @@ function createHost(deps) {
   function stopEarlier(rl, list) {
     if (!stopsEarlier || rl !== relay || rl.stopped || !rl.info.build || rl.info.build === self.build) return;
     const convs = (Array.isArray(list) ? list : []).filter((c) => c && c.id && c.engine);
-    /* `ran`: a turn ran in it, or waited on the user (`working`, `waiting`), as that host listed it: the stop cuts that
-       turn. */
-    for (const c of convs) listedEarlier.set(keyOf(String(c.engine), String(c.id)), { engine: String(c.engine), id: String(c.id), cwd: String(c.cwd || ''), ran: c.state === 'working' || c.state === 'waiting' });
+    for (const c of convs) listedEarlier.set(keyOf(String(c.engine), String(c.id)), { engine: String(c.engine), id: String(c.id), cwd: String(c.cwd || '') });
     if (!rl.stopAsked) log(`the earlier host runs build ${rl.info.build}, older than this one; it stops its ${convs.length} conversation(s) and lets go of them, and each opens here again`);
     rl.stopAsked = true;
     for (const c of convs) {
       const key = keyOf(String(c.engine), String(c.id));
       earlierInTurn(() => takeBackQueued(rl, key)).catch(() => {});
     }
-    earlierInTurn(() => rl.request('stop')).then(() => { rl.stopped = true; }, (e) => log(`asking the earlier host to stop: ${(e && e.message) || e}`));
+    /* The time it is first asked (stopAt): a queue that host pauses from then on its stop paused (goOnStoppedQueue()). */
+    earlierInTurn(() => { if (!rl.stopAt) rl.stopAt = now(); return rl.request('stop'); }).then(() => { rl.stopped = true; }, (e) => log(`asking the earlier host to stop: ${(e && e.message) || e}`));
   }
-  /* The messages the program of conversation `key` keeps queued in the earlier host, taken back there (the newest first,
-     as Claude Code's engine takes them back before it restarts its program) and kept here, in the order sent. */
+  /* The messages the program of conversation `key` keeps queued in the earlier host, or that wait in the conversation
+     itself there, taken back there (the newest first, as Claude Code's engine takes them back before it restarts its
+     program) and kept here, in the order sent, each with what went with it (`extra`, else its attachments): taken back,
+     none is left in a queue, there or here (`back`). */
   async function takeBackQueued(rl, key) {
     let q = [];
     try { q = await rl.request('queued', { key }); } catch (e) { log(`${key}: reading what its program keeps queued in the earlier host: ${(e && e.message) || e}`); return; }
@@ -3097,7 +3105,8 @@ function createHost(deps) {
     const held = rec ? rec.ring.all().filter((ev) => ev && ev.type === 'userMessage' && ev.held === true) : [];
     keepTaken(key, back.map((m) => {
       const ev = held.find((x) => x.messageId === m.messageId);
-      return { text: String(m.text || ''), extra: extraOfAttachments(m.attachments), at: (ev && Number(ev.at)) || now(), id: m.messageId };
+      const extra = m.extra && typeof m.extra === 'object' && !Array.isArray(m.extra) ? m.extra : extraOfAttachments(m.attachments);
+      return { text: String(m.text || ''), extra, at: (ev && Number(ev.at)) || now(), id: m.messageId, back: true };
     }));
     log(`${key}: took back ${back.length} message(s) its program kept queued in the earlier host; each is sent here once it opens`);
   }
@@ -3120,16 +3129,15 @@ function createHost(deps) {
   /* The messages that waited behind the turn of relayed record `rec`, as its events give them: those held (noteHeld(),
      OpenCode's and Claude Code's), kept for it once the earlier host has stopped (stopEarlier()). The items of the
      latest `queue` event of a conversation whose program keeps its own queue (Codex's) are not kept: that program keeps
-     them with the conversation, and they go from there, once each (queuesCut, goOnStoppedQueue()), rather than being
-     sent again from here as well. */
-  function keepHeld(rec) {
+     them with the conversation, and they go from there, once each (queuesCut, goOnStoppedQueue(), going by `stopAt`,
+     the time the earlier host was asked to stop), rather than being sent again from here as well. */
+  function keepHeld(rec, stopAt) {
     const all = rec.ring.all();
     const held = rec.held.size ? all.filter((ev) => ev && ev.type === 'userMessage' && ev.held === true && rec.held.has(ev.messageId)) : [];
     const list = held.map((ev) => ({ text: String(ev.text || ''), extra: extraOfAttachments(ev.attachments), at: Number(ev.at) || now(), id: ev.messageId }));
-    const listed = listedEarlier.get(rec.key);
-    if (rec.queuedItems > 0 && listed && listed.ran) {
-      queuesCut.add(rec.key);
-      log(`${rec.key}: ${rec.queuedItems} message(s) waited in its program's queue behind the turn the earlier host stopped; the queue goes on here once it opens`);
+    if (rec.queuedItems > 0) {
+      queuesCut.set(rec.key, Number(stopAt) || 0);
+      log(`${rec.key}: ${rec.queuedItems} message(s) waited in its program's queue as the earlier host stopped; the queue goes on here once it opens, unless the user had paused it`);
     }
     if (!list.length) return;
     keepTaken(rec.key, list);
@@ -3138,30 +3146,37 @@ function createHost(deps) {
   /* The messages kept for `rec` as the earlier host stopped (takenOver), now that it is open here: each one its record
      does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. */
   async function goOnTaken(rec) {
-    if (queuesCut.delete(rec.key)) await goOnStoppedQueue(rec);
+    if (queuesCut.has(rec.key)) {
+      const stopAt = queuesCut.get(rec.key);
+      queuesCut.delete(rec.key);
+      await goOnStoppedQueue(rec, stopAt);
+    }
     const list = takenOver.get(rec.key);
     if (!list) return;
     takenOver.delete(rec.key);
     /* Codex keeps its queue with the conversation: one still in it there is not sent again (queueOf()); nor is any while
-       its queue cannot be read (null: carried.js fateOf() 'unsure'), as goOnCarried() does. */
-    const queued = rec.engine === 'codex' ? await queueOf(rec) : [];
+       its queue cannot be read (null: carried.js fateOf() 'unsure'), as goOnCarried() does. One taken back from the
+       earlier host (`back`) is in no queue. */
+    const queued = rec.engine === 'codex' && list.some((m) => m.back !== true) ? await queueOf(rec) : [];
     if (records.get(rec.key) !== rec) { takenOver.set(rec.key, list); return; }
     const events = rec.ring.all();
     for (const m of list) {
-      const fate = carried.fateOf(events, m, { queued });
+      const fate = carried.fateOf(events, m, { queued: m.back === true ? [] : queued });
       if (fate === 'missing' || fate === 'cut') {
         log(`${rec.key}: a message that waited in the earlier host as it stopped is sent here`);
         hand(rec, m.text, m.extra);
       } else log(`${rec.key}: a message that waited in the earlier host as it stopped is ${fate === 'answered' ? 'answered already' : fate === 'queued' ? 'in its queue still' : fate === 'later' ? 'followed by another message' : fate === 'failed' ? 'one whose turn failed' : fate === 'partial' ? 'begun and answered in part' : 'not known to have been cut off'}; it is left as it is`);
     }
   }
-  /* The queue of `rec`, a conversation whose program keeps its own (Codex's), now that it is open here: the turn the
-     earlier host stopped as it was asked to (stopEarlier()) left it paused, as a stopped turn does (Codex's panel's
-     "Queue paused because you interrupted", src/engines/codex/paused-queues.js), but the user stopped nothing, so it
-     goes on, once (resumeQueue()). It is looked at once its queue has come (queueOf()), for QUEUE_READ_MS more at most,
-     as the conversation finds that pause a moment after it reads its queue; one that goes on by itself meanwhile (a
-     turn runs), is empty, or cannot be read is left as it is. */
-  async function goOnStoppedQueue(rec) {
+  /* The queue of `rec`, a conversation whose program keeps its own (Codex's), now that it is open here: a turn the
+     earlier host stopped as it was asked to (stopEarlier(), at `stopAt`) left it paused, as a stopped turn does (Codex's
+     panel's "Queue paused because you interrupted", src/engines/codex/paused-queues.js), but the user stopped nothing,
+     so it goes on, once (resumeQueue()). The time the queue was paused (queued() pausedAt, which the hosts of both
+     builds keep in one file) tells: paused at `stopAt` or later, by that stop; earlier, or at a time not known, by the
+     user, and it stays paused, whatever the conversation waits on now. It is looked at once its queue has come
+     (queueOf()), for QUEUE_READ_MS more at most, as the conversation finds that pause a moment after it reads its queue;
+     one that goes on by itself meanwhile (a turn runs), is empty, or cannot be read is left as it is. */
+  async function goOnStoppedQueue(rec, stopAt) {
     if ((await queueOf(rec)) === null) { log(`${rec.key}: its queue could not be read; it is left as it is`); return; }
     for (let n = 0; n * 50 < QUEUE_READ_MS; n++) {
       if (records.get(rec.key) !== rec || typeof rec.conv.queued !== 'function' || typeof rec.conv.resumeQueue !== 'function') return;
@@ -3170,6 +3185,12 @@ function createHost(deps) {
       const items = q && Array.isArray(q.items) ? q.items : [];
       if (!q || !items.length || !turnOver(rec.conv)) return;
       if (q.paused) {
+        const at = Number(q.pausedAt) || 0;
+        if (!(stopAt > 0 && at >= stopAt)) {
+          const when = !at ? 'at a time not known' : stopAt > 0 ? `${Math.round((stopAt - at) / 1000)} s before the earlier host was asked to stop` : 'and the earlier host was never asked to stop';
+          log(`${rec.key}: its queue was paused ${when}, by the user; it is left as it is`);
+          return;
+        }
         log(`${rec.key}: its queue, paused by the turn the earlier host stopped, goes on here with ${items.length} message(s)`);
         try { await rec.conv.resumeQueue(); } catch (e) { log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`); }
         return;
@@ -3187,7 +3208,7 @@ function createHost(deps) {
   function predecessorGone() {
     const r = relay;
     if (!r) return Promise.resolve();
-    if (r.stopAsked) for (const rec of records.values()) if (rec.relay) keepHeld(rec);
+    if (r.stopAsked) for (const rec of records.values()) if (rec.relay) keepHeld(rec, r.stopAt);
     for (const rec of records.values()) if (rec.relay) rec.relay.moving();
     leftDone = false;
     const work = (async () => {
