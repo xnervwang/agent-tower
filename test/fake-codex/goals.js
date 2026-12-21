@@ -30,9 +30,10 @@ const read = () => {
   if (!file) return kept;
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return {}; }
 };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
 const write = (all) => {
   kept = all;
-  if (file) fs.writeFileSync(file, JSON.stringify(all));
+  if (file) { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(all)); fs.renameSync(tmp, file); }
 };
 const seconds = () => Math.floor(Date.now() / 1000);
 

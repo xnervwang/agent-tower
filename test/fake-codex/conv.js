@@ -40,7 +40,8 @@ const fs = require('fs');
 
 const stateFile = process.env.FAKE_CONV_STATE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
-const write = (s) => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(s)); };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (s) => { if (stateFile) { const tmp = `${stateFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, stateFile); } };
 const of = (s, id) => (s[id] = s[id] || { turns: [], queue: [], model: 'gpt-test', effort: 'medium', createdAt: 1797000000 });
 /* The turn running in this process, by thread: { id, hold }. And whether a thread's queue waits after an interrupt. */
 const running = new Map();
