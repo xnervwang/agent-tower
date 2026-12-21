@@ -1,0 +1,13 @@
+{
+  "id": "supervisor-closes-restored-tab",
+  "what": "A Claude Code supervisor's steward-relay.py --close of a Codex conversation it leads whose tab VS Code restored with the window and nobody has clicked since, so that its page was never made, with the conversation host restarted after that: the request is confirmed from the supervisor's Bash call, the window that has the tab closes it and the script says the tab was closed; and when the conversation host carries out the requests, a --close of a Codex conversation the host still has after its tab was closed says no VS Code window has a tab of it open, not that it was closed",
+  "steps": [
+    "cx-close-restored"
+  ],
+  "looks": [
+    "cx-close-restored"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

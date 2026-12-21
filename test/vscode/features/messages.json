@@ -1,0 +1,16 @@
+{
+  "id": "messages",
+  "what": "Messages between conversations: a window takes a conversation's request to message another, sends it with a first line naming the sender once that conversation's agent confirms the request, refuses one it does not confirm, refuses the next one past agentTower.messages.maxPerTenMinutes within ten minutes, the user writing in either conversation letting none through, and lists the conversations a message can reach; between Claude Code, Codex and OpenCode, a message in each of the nine directions reaches its receiver on Agent Tower's channel, and Claude Code to a Claude Code conversation that SendMessage reaches is told how to send it there",
+  "steps": [
+    "messages"
+  ],
+  "looks": [
+    "messages-pairs",
+    "messages-log"
+  ],
+  "settings": [
+    "agentTower.messages.maxPerTenMinutes"
+  ],
+  "commands": [],
+  "views": []
+}

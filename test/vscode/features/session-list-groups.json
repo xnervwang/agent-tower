@@ -1,0 +1,19 @@
+{
+  "id": "session-list-groups",
+  "what": "Groups: a new one named in place, conversations of any agent added from the menu or by dragging onto the group's header or rows, the group's menu, and deleting the group; a conversation of the group closed in this window also shows in Recently closed, with its row in the group greyed; a group's header label, after its folder icon, starts in the same column as the labels of Ungrouped and Archived, which have no icon",
+  "steps": [
+    "sessions-groups"
+  ],
+  "looks": [
+    "sessions-drag-group",
+    "sessions-menu",
+    "sessions-groups"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.newSessionGroup"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

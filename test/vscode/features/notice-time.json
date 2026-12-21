@@ -1,0 +1,15 @@
+{
+  "id": "notice-time",
+  "what": "Every notification starts with its time in brackets: HH:MM in the reader's time zone, with the month and day for another day; until a page has reported it, the time is in this machine's zone with the zone's name",
+  "steps": [
+    "notice-time"
+  ],
+  "looks": [
+    "notice-time"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showAttention"
+  ],
+  "views": []
+}

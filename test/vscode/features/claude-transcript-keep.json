@@ -1,0 +1,12 @@
+{
+  "id": "claude-transcript-keep",
+  "what": "The Claude Code conversations the session list keeps, kept from Claude Code's own cleanup of old transcripts: their transcripts get a later modification time the margin setting puts ahead of the cleanup",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.sessions.claudeCleanupMarginDays"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "A pass waits a minute after the start and acts only on transcripts close to Claude Code's cleanup age. chat/test/host/claude-keep.test.js checks which conversations a pass keeps, the folders and the margin it passes and when it runs; test/parts/96d-engine-claude-retention.js checks the times the engine sets; test/parts/98c-agent-host-claude.js that a window reaches it through the host."
+}

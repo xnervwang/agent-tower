@@ -1,0 +1,13 @@
+{
+  "id": "session-list-delete-resources",
+  "what": "Deleting a conversation that registered resources: Delete... confirms in a QuickPick that ticks many, naming each item's path, kind, size and whose it is, with the scratch folder and what is in the temporary folder ticked; closing it deletes nothing, and Enter deletes the conversation and then the items left ticked and its registration",
+  "steps": [
+    "sessions-delete-resources"
+  ],
+  "looks": [
+    "sessions-delete-resources"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

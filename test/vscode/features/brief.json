@@ -1,0 +1,20 @@
+{
+  "id": "brief",
+  "what": "A click on a conversation whose agent keeps a brief shows that brief in the Answer view, retitling the view Brief: its summary and where it stands, when each was written and whether it may be out of date, or a brief put together from the plan and marked as such; its button and the row's arrow go to the conversation",
+  "steps": [
+    "brief-page",
+    "brief-built",
+    "go-to-conversation"
+  ],
+  "looks": [
+    "brief-page",
+    "brief-new-question",
+    "brief-built"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showBrief",
+    "agentTower.goToConversation"
+  ],
+  "views": []
+}

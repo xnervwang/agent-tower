@@ -1,0 +1,14 @@
+{
+  "id": "token-mode-first",
+  "what": "On a first install, also with only its own chat pages using it, no notice asks for a token mode as the window opens, after it reloads or in the next window: the mode stays owed for the chat pages to ask about at their first message (the chat window test's token-ask)",
+  "steps": [
+    "alone",
+    "first-start"
+  ],
+  "looks": [
+    "token-mode-no-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

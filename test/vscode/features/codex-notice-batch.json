@@ -1,0 +1,13 @@
+{
+  "id": "codex-notice-batch",
+  "what": "Detached commands of a Codex conversation that end close together, the first read as ended while the next still runs, told in one Agent Tower notice that names them all and opens one turn",
+  "steps": [
+    "cx-notice-batch"
+  ],
+  "looks": [
+    "cx-notice-batch"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

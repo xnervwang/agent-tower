@@ -1,0 +1,21 @@
+{
+  "id": "token-mode",
+  "what": "The token mode entry in the status bar: its short name, a hover saying what the mode adds to the agent's context, and a click listing the four modes. Each of Interface, Essential, All and Custom can be chosen there, and Custom opens the Settings editor on the features' own settings",
+  "steps": [
+    "token-mode-entry",
+    "token-mode-switch",
+    "token-mode-custom"
+  ],
+  "looks": [
+    "token-mode-hover",
+    "token-mode-list",
+    "token-mode-custom"
+  ],
+  "settings": [
+    "agentTower.tokenMode"
+  ],
+  "commands": [
+    "agentTower.chooseTokenMode"
+  ],
+  "views": []
+}

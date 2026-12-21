@@ -1,0 +1,12 @@
+{
+  "id": "skill-search",
+  "what": "agentTower.skillSearch: auto, on or off, which the extensions that use Agent Tower read to tell their plugins whether the model is given the command that searches its skills",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.skillSearch"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "Its effect is in the plugins: the extensions that use Agent Tower write the value into their plugins' config.json, which no window shows. The token mode steps check only its item at the end of the hover, with the setting at its default, auto. test/parts/76-token-mode.js covers the setting, the value and that item for each value, test/parts/83b-shared-skill-search.js the search."
+}

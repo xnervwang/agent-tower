@@ -1,0 +1,14 @@
+{
+  "id": "switchover-hide-official",
+  "what": "Once the switchover is done on a machine where it copied something, and the Claude Code or Codex extension is installed, one notice in each profile says how to hide Claude Code's icon in the activity bar and the two extensions' buttons at the top right of an editor by right-clicking them, with Learn More: VS Code gives an extension no way to hide them. The right-click menus have the Hide items the notice names, and after a reload the icon and buttons stay hidden and nothing more is said",
+  "steps": [
+    "switchover-hide-official"
+  ],
+  "looks": [
+    "switchover-hide-official",
+    "switchover-hidden-by-hand"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
