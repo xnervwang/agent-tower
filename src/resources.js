@@ -20,8 +20,9 @@
  * resources.py wrote it as the exact integer, but this extension's own rewrite wrote back what JSON.parse had made of
  * it, a Number's digits. So a number a Number holds exactly, or one above 2^53 whose digits are its Number's own, is
  * kept a Number and compared as one, as it was when it was written, and an unchanged path is not taken for a changed
- * one; one above 2^53 whose digits a Number would change was written exactly, and is read as text. A rewrite writes as
- * text what is exact and leaves the other numbers as they are. The format stays 1: an earlier version reads the file
+ * one; one above 2^53 whose digits a Number would change was written exactly, and is read as text. That rewrite wrote
+ * every integer of an entry so, so beside such text (as Python 3.12 writes a dev on Windows) a number with its Number's
+ * digits is exact as well (statIds()). A rewrite writes as text what is exact and leaves the other numbers as they are. The format stays 1: an earlier version reads the file
  * and only loses the stat of the entries with text, where a newer format would stop it from changing the file at all.
  * On Windows only the low 32 bits of `dev` are compared: Python from 3.12 gives the volume's 64-bit serial number, and
  * Node, like Python before 3.12, the 32-bit one, which is its low half.
@@ -99,6 +100,21 @@ function idsAsText(text) {
     (all, name, colon, digits) => (digits && (name === 'dev' || name === 'ino') && loses(digits) ? `"${name}"${colon}"${digits}"` : all));
 }
 
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+/*
+ * `stat`'s dev and ino, each text or a Number as JSON.parse(idsAsText()) read it. A Number above 2^53 is exact, its
+ * digits written as they are, when the other is text above 2^53: only an integer written exactly is such text, and an
+ * entry this extension's rewrite wrote had a Number's digits for each of its integers.
+ */
+function statIds(stat) {
+  const exact = (v) => typeof v === 'string' && ID_TEXT.test(v) && BigInt(v) > MAX_SAFE;
+  const unsafe = (v) => Number.isInteger(v) && !Number.isSafeInteger(v);
+  let { dev, ino } = stat;
+  if (exact(dev) && unsafe(ino)) ino = String(ino);
+  else if (exact(ino) && unsafe(dev)) dev = String(dev);
+  return { dev, ino };
+}
+
 /* A stat field as read: its text, a Number, or null. */
 const idField = (v) => (typeof v === 'string' ? (ID_TEXT.test(v) ? v : null) : Number.isFinite(v) ? v : null);
 
@@ -115,7 +131,8 @@ const sameThing = (stat, st, win = false) => !!stat && (win ? low32(stat.dev) ==
 function withIdsAsText(raw) {
   if (!raw || typeof raw !== 'object' || !raw.stat || typeof raw.stat !== 'object') return raw;
   const text = (v) => (Number.isSafeInteger(v) && v >= 0 ? String(v) : v);
-  const stat = Object.assign({}, raw.stat, { dev: text(raw.stat.dev), ino: text(raw.stat.ino) });
+  const ids = statIds(raw.stat);
+  const stat = Object.assign({}, raw.stat, { dev: text(ids.dev), ino: text(ids.ino) });
   return Object.assign({}, raw, { stat });
 }
 
@@ -125,7 +142,8 @@ function entryOf(raw) {
   const p = raw.path;
   if (typeof p !== 'string' || !path.isAbsolute(p) || p.length > 4096) return null;
   if (!KINDS.includes(raw.kind)) return null;
-  const ids = raw.stat && typeof raw.stat === 'object' ? { dev: idField(raw.stat.dev), ino: idField(raw.stat.ino) } : null;
+  const read = raw.stat && typeof raw.stat === 'object' ? statIds(raw.stat) : null;
+  const ids = read ? { dev: idField(read.dev), ino: idField(read.ino) } : null;
   const st = ids && ids.dev !== null && ids.ino !== null ? ids : null;
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { path: p, kind: raw.kind, added: str(raw.added, 40), note: str(raw.note, 300), repo: raw.kind === 'worktree' && typeof raw.repo === 'string' && path.isAbsolute(raw.repo) ? raw.repo : '',
