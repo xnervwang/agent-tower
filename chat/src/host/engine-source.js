@@ -122,8 +122,9 @@
  *   onDidChangeSidebar(fn)  optional: { dispose }; fn() when sidebarFront() or sidebarAhead() may have changed
  *   sidebarStandby()        optional: the conversation the sidebar made for its empty view, while the view shows it and
  *                           it has had no message, or ''. It is made ahead of a new conversation the user has not
- *                           started, so neither list has it (open()); once its first message is sent it is the user's
- *                           and is listed
+ *                           started, so neither list has it (open()), and the source names it to Agent Tower
+ *                           (madeAhead()) for the Supervisor panel to leave out as well; once its first message is sent
+ *                           it is the user's and is listed
  *   bringForward(panel)     optional: brings a page of the conversation forward, for reveal(); else panel.reveal()
  *   isChatTab(tab), sessionOfUri(uri)   src/host/agenttower-source.js
  *   folders()               the window's folders as paths
@@ -1076,7 +1077,8 @@ function createEngineSource(agent, deps) {
   const source = {
     protocol: PROTOCOL,
     get features() {
-      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
+      return Object.freeze(['sessions', 'shows', 'shownIn', 'openHere', ...(typeof deps.sidebarFront === 'function' ? ['onScreen'] : []),
+        ...(typeof deps.sidebarStandby === 'function' ? ['madeAhead'] : []), ...(briefOn() ? ['brief'] : []), ...(messages ? ['messages'] : []), ...(supervise && supervisesNow() && planOn(true) ? ['supervise'] : []),
         ...(canPrefill ? ['prefill'] : []), ...(typeof source.accountInfo === 'function' ? ['accountInfo'] : []),
         ...(typeof deps.setModel === 'function' && planOn() ? ['setModel'] : []),
         ...(typeof source.noteSeen === 'function' ? ['sessionSeen'] : []), ...(typeof source.importSessions === 'function' ? ['sessionImport'] : []),
@@ -1121,6 +1123,12 @@ function createEngineSource(agent, deps) {
       return sidebarOne() === sessionId && mine(sessionId);
     },
     onDidChangeScreen: screenChanged.event,
+    /* The sidebar's conversation for its empty view before its first message (deps.sidebarStandby), which neither list
+       has (open()): the Supervisor panel, which also learns of it from the conversation host, leaves it out too. */
+    madeAhead(sessionId) {
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      return standby() === sessionId && mine(sessionId);
+    },
     /* The ones open here, and the stopped ones of the last listing that have a plan file: Agent Tower keeps those whose
        plans have open rows (running: false). */
     async listConversations() {

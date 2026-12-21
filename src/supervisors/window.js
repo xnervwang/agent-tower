@@ -71,6 +71,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * madeAhead(sourceId, sessionId) (optional: whether its source says it made the conversation ahead of one the user has
+ * not started, as a chat sidebar's for its empty view, docs/protocol.md madeAhead);
  * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
  * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
@@ -117,6 +119,19 @@ function create(deps) {
   const wokenByTask = (sourceId, sessionId) => { try { return wakes.has(sourceId, sessionId) === true; } catch (_) { return false; } };
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
+  };
+  /* A conversation made ahead of one the user has not started, such as a chat sidebar's for its empty view, which the
+     session list leaves out: the table leaves it out too until its first message. This window's sources name theirs
+     (deps.madeAhead). Its entry beside the table lists them as `ahead` (aheadHere, from the last table) for the other
+     windows and the conversation host, which see it only as a new conversation a window shows; they go by an entry's
+     `ahead` only while the conversation has had no message. */
+  let aheadHere = [];
+  const madeAheadHere = (sourceId, sessionId) => { try { return typeof deps.madeAhead === 'function' && deps.madeAhead(sourceId, sessionId) === true; } catch (_) { return false; } };
+  const aheadElsewhere = () => {
+    try {
+      return new Set(windowEntries.others(dir, { self: process.pid, domain: ownDomain() })
+        .flatMap((w) => (Array.isArray(w.ahead) ? w.ahead.filter((k) => typeof k === 'string') : [])));
+    } catch (_) { return new Set(); }
   };
   /* The session table: every conversation the core knows of, with what the windows report it doing. */
   const sessionsNow = () => {
@@ -209,6 +224,11 @@ function create(deps) {
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
+    }
+    const elsewhere = aheadElsewhere();
+    aheadHere = [];
+    for (const [key, c] of out) {
+      if (madeAheadHere(c.sourceId, c.sessionId)) { aheadHere.push(key); out.delete(key); } else if (c.empty === true && elsewhere.has(key)) out.delete(key);
     }
     return [...out.values()];
   };
@@ -324,7 +344,7 @@ function create(deps) {
     subs.push(svc.onDidChange(() => { if (typeof host.stewardsMoved === 'function') host.stewardsMoved(); if (view) view.paint(); }));
     try { listening = api() ? api().onDidChangeAllConversations(() => steerSoon()) : null; } catch (_) { listening = null; }
     publish = windowEntries.publisher(dir, () => ({ name: vscode.workspace.name || '', folders: folders(),
-      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key) }), { log: say, domain: ownDomain() });
+      sessions: (svc ? svc.sessions() : []).filter((c) => c.here).map((c) => c.key), ...(aheadHere.length ? { ahead: aheadHere.slice() } : {}) }), { log: say, domain: ownDomain() });
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });

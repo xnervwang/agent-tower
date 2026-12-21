@@ -325,6 +325,63 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
+  /* ── The one a chat sidebar made ahead for its empty view, which the user has not started: left out of a window's
+     session table, and so of the Supervisor panel's rows, its group's count, its Supervisor box and Select all, as the
+     session list leaves it out, whether this window's source says it made it (madeAhead) or another window's entry
+     beside the table names it (`ahead`); once it has had its first message, listed as any other ── */
+  {
+    const until = async (fn, n = 150) => { for (let i = 0; i < n && !fn(); i++) await wait(20); };
+    const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
+    const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    let views = null;
+    const SUP = '01a20000-0000-7000-8000-0000aaaa0040';
+    const AHEAD = 'c1a0d000-1111-4222-8333-4444aaaa0041', TAB = 'c1a0d000-1111-4222-8333-4444aaaa0042', AWAY = 'c1a0d000-1111-4222-8333-4444aaaa0043';
+    /* A conversation a window shows: with no message yet, or, `spoke`, after its first one. */
+    const shown = (id, spoke = false) => row('claude', id, 'stopped', { attached: 1, ...(spoke ? {} : { title: '', empty: true }) });
+    const h = withHost({ ...row('claude', CC, 'working'), ...shown(AHEAD), ...shown(TAB), ...shown(AWAY) },
+      { 'agentTower.notifications.enabled': false },
+      { views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+        viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
+    const instances = dirs(process.env.AGENT_TOWER_HOST_HOME).instances;
+    h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
+      shows: (x) => x === SUP, canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
+    /* This window's sidebar holds AHEAD for its empty view; a tab holds TAB, which the source lists. */
+    let ahead = AHEAD;
+    h.b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['shows', 'madeAhead'],
+      listConversations: async () => [{ sessionId: TAB, title: 'New conversation', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
+      shows: (x) => x === AHEAD || x === TAB, madeAhead: (x) => x === ahead });
+    const listen = h.b.api.onDidChangeAllConversations(() => {});
+    await until(() => views && views._parts.supervisors().service());
+    const sup = views._parts.supervisors(), svc = sup.service();
+    /* Another window's sidebar holds AWAY. */
+    const kAway = keys.keyOf('claude-code', AWAY);
+    windowEntries.publisher(sup.dir, () => ({ name: 'Other window', folders: ['/w'], sessions: [], ahead: [kAway] }), { pid: process.ppid, domain: ownDomain() })();
+    const ids = () => svc.sessions().map((c) => c.sessionId).sort();
+    await until(() => { svc.refresh(); return ids().includes(TAB) && ids().includes(SUP); });
+    eq(ids(), [CC, SUP, TAB].sort(),
+      "a window's session table leaves out the conversation its sidebar made ahead for its empty view and the one another window's entry names so, and keeps a new one a tab shows");
+    const m = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [] });
+    const rows = m.groups.flatMap((g) => g.rows);
+    /* What Select all ticks: the rows drawn, less the supervisors (view.js act). */
+    eq([m.groups.map((g) => [g.name, g.rows.length]), rows.map((r) => r.title).sort(), rows.filter((r) => !r.supervisor).map((r) => keys.parse(r.key).sessionId).sort(),
+      (m.choose ? m.choose.list : []).some((o) => [AHEAD, AWAY].includes((keys.parse(o.key) || {}).sessionId))],
+    [[['Claude Code', 2]], ['New conversation', 'T 0001'], [CC, TAB].sort(), false],
+    'so the Supervisor panel neither draws a row of either nor counts it in its group, Select all ticks neither, and its Supervisor box offers neither');
+    /* Their first messages: this window's sidebar no longer holds AHEAD, and the host has both as spoken to. */
+    ahead = '';
+    writeState(instances, 'live', { pid: process.pid, startedAt: 100, conversations: { ...row('claude', CC, 'working'), ...shown(AHEAD, true), ...shown(TAB), ...shown(AWAY, true) } });
+    await until(() => { svc.refresh(); return ids().includes(AHEAD) && ids().includes(AWAY); }, 300);
+    eq(ids(), [AHEAD, AWAY, CC, SUP, TAB].sort(),
+      'once each has had its first message it is listed: the sidebar no longer holds it, and an entry that still names it counts only while it has had none');
+    const after = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [] });
+    eq(after.groups.flatMap((g) => g.rows).map((r) => keys.parse(r.key).sessionId).sort(), [AHEAD, AWAY, CC, TAB].sort(), 'and the Supervisor panel draws a row of each');
+    listen.dispose();
+    h.close();
+  }
+
   /* ── A supervisor's message reaches a conversation whose agent goes on in the host with no window, opening no tab ── */
   {
     const crypto = require('crypto');

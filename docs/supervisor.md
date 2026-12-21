@@ -40,7 +40,7 @@ Only open conversations appear as rows. A conversation is open while a VS Code w
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
-Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`.
+Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`. The new conversation that the chat sidebar keeps ready while it has nothing else to show doesn't appear until you send it a message, just as the **Conversations** sidebar leaves it out.
 
 A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
 
