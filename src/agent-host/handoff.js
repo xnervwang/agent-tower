@@ -130,32 +130,40 @@ function claim(d, mine) {
   return true;
 }
 
-/* The main.js a window of build `mine` ({ build, at, installed, version }) starts: the claimed build's when that is
-   newer and its copy exists, otherwise null (the window installs and starts its own). */
-function claimedMain(d, mine, exists = fs.existsSync) {
-  const c = readClaim(d);
-  if (!c || !c.main || c.build === mine.build || !newer(c, mine)) return null;
-  return exists(c.main) ? c.main : null;
-}
-
 /* The folder of a copy's main.js (install.js: <copy>/src/agent-host/main.js). */
 const copyOfMain = (main) => path.resolve(path.dirname(main), '..', '..');
+/* Whether the copy of build `build` whose main.js is `main` is whole (install.js wholeCopy()): a copy whose removal
+   stopped part way can keep its main.js and lose files its host loads. */
+const copyWhole = (main, build) => require('./install').wholeCopy(copyOfMain(main), build);
+
+/* The main.js a window of build `mine` ({ build, at, installed, version }) starts: the claimed build's when that is
+   newer and its copy is whole (`whole(main, build)`), otherwise null (the window installs and starts its own). */
+function claimedMain(d, mine, whole = copyWhole) {
+  const c = readClaim(d);
+  if (!c || !c.main || c.build === mine.build || !newer(c, mine)) return null;
+  return whole(c.main, c.build) ? c.main : null;
+}
 
 /*
  * What the host of build `build` takes on from a host that hands over to it ({ programs, carried }, as TAKES), read
- * from the manifest of its copy: the claimed build's copy (build.json `main`), else the folder named after the build
- * under d.host, or under d.legacyHost, where builds before this layout made theirs (dirs.js). A manifest from before
- * TAKES says it by the files the copy has (PROGRAMS_BY_FILE, CARRIED_FILE). Null when no copy of the build is there,
- * or its manifest cannot be read or is another build's: what it takes on is not known.
+ * from the manifest of a whole copy of it (install.js wholeCopy()): the claimed build's copy (build.json `main`), else
+ * a folder named after the build under d.host, or under d.legacyHost, where builds before this layout made theirs
+ * (dirs.js). A broken copy is passed over: on Windows one that could not be moved stays under its name beside the whole
+ * one (install.js), and its manifest may be gone. A manifest from before TAKES says it by the files the copy has
+ * (PROGRAMS_BY_FILE, CARRIED_FILE). Null when no whole copy of the build is there: what it takes on is not known.
  */
 function takesOf(d, build) {
   if (!build) return null;
+  const { wholeCopy } = require('./install');
   let dir = '';
   const c = readClaim(d);
-  if (c && c.build === build && c.main) dir = copyOfMain(c.main);
+  if (c && c.build === build && c.main && wholeCopy(copyOfMain(c.main), build)) dir = copyOfMain(c.main);
   else {
     for (const under of [d.host, d.legacyHost].filter(Boolean)) {
-      try { const n = fs.readdirSync(under).find((x) => x.endsWith(`-${build}`)); if (n) { dir = path.join(under, n); break; } } catch (_) { /* none there */ }
+      try {
+        const n = fs.readdirSync(under).sort().find((x) => x.endsWith(`-${build}`) && wholeCopy(path.join(under, x), build));
+        if (n) { dir = path.join(under, n); break; }
+      } catch (_) { /* none there */ }
     }
   }
   const m = dir ? readJson(path.join(dir, 'MANIFEST.json')) : null;

@@ -49,7 +49,8 @@
  *   <UTC time, 2026-12-20T09:03:00Z> TAB <word> TAB <detail>
  *
  * the words being started (detail: pid=<n> via=<boot|minute> main=<file> node=<file>), no-build (no build.json, or no
- * main in it), no-copy (its main.js is not there), no-node, nothing-to-start (neither the host's copy nor a Node is
+ * main in it), no-copy (its main.js is not there, or its copy is not whole as install.js wholeCopy() judges one, a
+ * file its manifest lists gone), no-node, nothing-to-start (neither the host's copy nor a Node is
  * there), removed (the lines and the launcher went: Agent Tower is not installed), remove-failed (the crontab said no,
  * with what it said) and start-failed. Past 64 KiB the log is moved to launcher.log.1.
  *
@@ -436,6 +437,33 @@ noted_node() {
   electron=$n_el
 }
 
+# Whether $1, the main.js of a copy of the host (install.js), is that of a whole copy, as install.js wholeCopy() judges
+# one: its MANIFEST.json names the build its folder is named after (<version>-<hash>), and every file it lists is there.
+# A copy whose removal stopped part way can keep its main.js and lose files its host loads, and a host started from it
+# fails as it loads them.
+whole_copy() {
+  [ -f "$1" ] || return 1
+  w_dir=\${1%/src/agent-host/main.js}
+  w_name=\${w_dir##*/}
+  w_hash=\${w_name##*-}
+  case $w_hash in ????????????) ;; *) return 1 ;; esac
+  case $w_hash in *[!0-9a-f]*) return 1 ;; esac
+  [ -r "$w_dir/MANIFEST.json" ] || return 1
+  # The manifest on one line with its white space taken out: no file it lists has any in its name.
+  w_m=$(sed -n '1h;1!H;\${x;s/[[:space:]]//g;s/\n//g;p;}' "$w_dir/MANIFEST.json" 2>/dev/null)
+  case $w_m in *'"hash":"'"$w_hash"'"'*) ;; *) return 1 ;; esac
+  case $w_m in *'"files":["'*'"]'*) ;; *) return 1 ;; esac
+  w_left=\${w_m#*'"files":["'}
+  w_left=\${w_left%%'"]'*}
+  while [ -n "$w_left" ]; do
+    w_f=\${w_left%%'","'*}
+    case $w_left in *'","'*) w_left=\${w_left#*'","'} ;; *) w_left= ;; esac
+    case $w_f in ''|/*|*..*) return 1 ;; esac
+    [ -f "$w_dir/$w_f" ] || return 1
+  done
+  return 0
+}
+
 # A Node of 20 or later on PATH or in /usr/local/bin.
 path_node() {
   left=$PATH:/usr/local/bin
@@ -478,7 +506,7 @@ if [ -r "$src/build.json" ]; then
 fi
 case $main in *\\*) main= ;; esac
 copy=
-case $main in /*/src/agent-host/main.js) if [ -f "$main" ]; then copy=$main; fi ;; esac
+case $main in /*/src/agent-host/main.js) if whole_copy "$main"; then copy=$main; fi ;; esac
 runtime_node || noted_node "$run/host-node" || { [ -n "$old" ] && noted_node "$old/host-node"; } || path_node || node=
 runtimes="$run/runtime"
 noted="$run/host-node"
@@ -486,6 +514,7 @@ if [ -n "$old" ]; then runtimes="$run/runtime, $old/runtime"; noted="$run/host-n
 
 if [ -z "$copy" ] && [ -z "$node" ]; then tell nothing-to-start "neither the host's copy nor a Node is left in $src"; exit 0; fi
 if [ -z "$main" ]; then tell no-build "$src/build.json names no host to start"; exit 0; fi
+if [ -z "$copy" ] && [ -f "$main" ]; then tell no-copy "\${main%/src/agent-host/main.js} is not a whole copy: a file its MANIFEST.json lists is gone"; exit 0; fi
 if [ -z "$copy" ]; then tell no-copy "$main is not there"; exit 0; fi
 if [ -z "$node" ]; then tell no-node "no Node under $runtimes or $base/runtime, none noted in $noted, nor a Node 20 or later on PATH"; exit 0; fi
 

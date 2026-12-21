@@ -44,6 +44,18 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 5000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
+  /* A stand-in copy of build `hash` at `dir` that is whole (install.js wholeCopy()): its MANIFEST.json, written as
+     `manifest` says, and every file it lists, main.js among them. */
+  const fakeCopy = (dir, hash, manifest = {}) => {
+    const files = manifest.files || ['src/agent-host/main.js'];
+    for (const f of [...files, 'src/agent-host/main.js']) {
+      const at = path.join(dir, ...f.split('/'));
+      fs.mkdirSync(path.dirname(at), { recursive: true });
+      if (!fs.existsSync(at)) fs.writeFileSync(at, '');
+    }
+    fs.writeFileSync(path.join(dir, install.MANIFEST), JSON.stringify({ version: 't', hash, files, ...manifest }));
+    return path.join(dir, 'src', 'agent-host', 'main.js');
+  };
   const ROUNDS = 20;
   const OLD = 1000;
   const NEW = 2000;
@@ -142,7 +154,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     for (const n of names) fs.mkdirSync(path.join(d.host, n, 'src', 'agent-host'), { recursive: true });
     handoff.claim(d, { build: 'bbbbbbbbbbbb', at: 1, installed: NEW, version: 't', main: path.join(d.host, names[1], 'src', 'agent-host', 'main.js') });
     const said = [];
-    main.pruneHosts(d, names[0], (l) => said.push(l));
+    main.pruneHosts(d, names[0], (l) => said.push(l), { young: 0 });
     eq([fs.readdirSync(d.host).sort(), said.length], [names.slice(0, 2), 1],
       'a host that starts removes the copies it does not run from, and keeps the claimed build\'s, which the windows start next');
   } catch (e) { bad(`the copies a starting host removes: ${(e && e.stack) || e}`); }
@@ -180,7 +192,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const mainOf = (b) => path.join(d.host, `t-${b}`, 'src', 'agent-host', 'main.js');
     const installOf = (build) => () => {
       const main = mainOf(build);
-      if (!fs.existsSync(main)) { fs.mkdirSync(path.dirname(main), { recursive: true }); fs.writeFileSync(main, ''); }
+      if (!fs.existsSync(main)) fakeCopy(path.join(d.host, `t-${build}`), build);
       return { main };
     };
     const win = (build, loadedAt, installed, more) => {
@@ -263,9 +275,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   try {
     const d = dirs(tmp('takes-by-file'));
     const copyOf = (build, files) => {
-      const dir = path.join(d.host, `t-${build}`);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, install.MANIFEST), JSON.stringify({ version: 't', hash: build, files }));
+      fakeCopy(path.join(d.host, `t-${build}`), build, { files });
     };
     copyOf('bnoagy', LATER);
     copyOf('bagy', [...LATER, 'src/engines/antigravity/index.js'].sort());
@@ -335,10 +345,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       return w;
     };
     if (manifest) {
-      const dir = path.join(d.host, 't-b2');
-      fs.mkdirSync(path.join(dir, 'src', 'agent-host'), { recursive: true });
-      fs.writeFileSync(path.join(dir, install.MANIFEST), JSON.stringify({ version: 't', hash: 'b2', ...manifest }));
-      handoff.claim(d, { build: 'b2', at: 200, installed: NEW, version: 't', main: path.join(dir, 'src', 'agent-host', 'main.js') });
+      const main = fakeCopy(path.join(d.host, 't-b2'), 'b2', manifest);
+      handoff.claim(d, { build: 'b2', at: 200, installed: NEW, version: 't', main });
     }
     const askOver = () => remote.askHost('yield', { d, params: { build: 'b2', loadedAt: 200, installed: NEW, version: 't' } });
     const tearDown = async () => {
@@ -399,10 +407,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   for (const [name, files, reads] of [['carry-unread', EARLY, false], ['carry-read', LATER, true]]) {
     const k = createQueueCase({ root, tmp, wait }, name, { noStart: true, turnDueMs: 300 });
     try {
-      const dir = path.join(k.d.host, 't-b2');
-      fs.mkdirSync(path.join(dir, 'src', 'agent-host'), { recursive: true });
-      fs.writeFileSync(path.join(dir, install.MANIFEST), JSON.stringify({ version: 't', hash: 'b2', files }));
-      handoff.claim(k.d, { build: 'b2', at: 200, installed: NEW, version: 't', main: path.join(dir, 'src', 'agent-host', 'main.js') });
+      const main = fakeCopy(path.join(k.d.host, 't-b2'), 'b2', { files });
+      handoff.claim(k.d, { build: 'b2', at: 200, installed: NEW, version: 't', main });
       const h1 = k.makeHost('b1', OLD);
       await h1.listen();
       const w1 = k.window('b1', 100, OLD);
