@@ -11,7 +11,8 @@
  * as usual, and the extension's log has the error, which Show logs opens. The page is an OpenCode one, whose reply's
  * one-line text before a call stays a reply, so the card is a box at the column's edge, off the line of the calls. The
  * same reply, posted again with words that render, is drawn in place of the card. Reloaded, the page shows the
- * conversation as the extension has it. Then, on the pages of a new Claude Code conversation and a new OpenCode one,
+ * conversation as the extension has it. Then, on the pages of a new Claude Code conversation (its channel the stand-in
+ * claude program, lib/claude-program.js) and a new OpenCode one,
  * three turns whose remark throws arrive in each order a real conversation can bring them in, update by update as the
  * extension posts a turn's events: all at once; the remark first, its words drawn and thrown before its call comes; and
  * the call in the same moment as the remark, before its words are drawn. On both pages, whose replies' one-line texts
@@ -20,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { withClaudeProgram } = require('./claude-program');
 
 const WORD = 'PART_BROKEN_HERE';
 const WHY = 'row made to throw by the window test';
@@ -144,7 +146,8 @@ async function run(t) {
     return f && await f.evaluate(() => !document.querySelector('#log [data-id^="pb"]')).catch(() => false) ? f : null;
   }, 30000);
   check(!!chat, 'reloaded, the page shows the conversation again, without the rows posted to it');
-  await arrival(t, 'Claude Code', (o) => shot('pb3-arrival-claude', o));
+  /* A new Claude Code conversation opens no tab while no claude program is found: its channel is the stand-in. */
+  await withClaudeProgram(t, () => arrival(t, 'Claude Code', (o) => shot('pb3-arrival-claude', o)));
   await arrival(t, 'OpenCode', (o) => shot('pb4-arrival-opencode', o));
 }
 
@@ -194,7 +197,8 @@ async function arrival(t, agent, take) {
     const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });
     if (await until(async () => ((await trustBox.count()) > 0) || null, 20000)) await trustBox.locator('.monaco-button', { hasText: 'Cancel' }).first().click();
     await until(async () => ((await trustBox.count()) === 0) || null, 5000);
-    /* With no program signed in, the sign-in page covers the conversation (claude-signin.js); its Cancel puts it away. */
+    /* Where Claude Code finds no sign-in, the sign-in page covers the conversation (claude-signin.js); its Cancel puts
+       it away. The stand-in's channel decides the sign-in itself, so with it none shows. */
     if (await until(() => chat.evaluate(signInShown).catch(() => false).then((x) => x || null), 10000)) await putSignInAway(chat);
   }
   await chat.evaluate(({ word, why }) => {
