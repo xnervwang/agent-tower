@@ -234,3 +234,17 @@ test('the other notices of a request that found no background process say it in 
     assert.equal(last(vscode.rec.warnings), said, 'ending the earlier background process');
   }
 });
+
+test('a background process the user stopped is said to be stopped however long the first try to reach it took', async () => {
+  const d = entryOf(baseDir());
+  const now = Date.now;
+  let reads = 0;
+  /* Every reading of the clock after the first, which sets the time to connect, is an hour later: the first try took
+     longer than that time, as on a busy machine. */
+  Date.now = () => now() + (reads++ ? 3600000 : 0);
+  let e = null;
+  try { e = await failure(d, { mayStart: () => false, start: () => {}, connectMs: 1000 }); } finally { Date.now = now; }
+  assert.ok(reads > 0, 'the time to connect was set by the clock');
+  assert.equal(e && e.code, 'notRunning');
+  assert.equal(background.unreachedNotice(e), SAID('it has been stopped'));
+});
