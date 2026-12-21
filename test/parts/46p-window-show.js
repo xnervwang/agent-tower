@@ -77,11 +77,13 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const desk = layout('desktop', 'resources/app', `bin/${name}`);
   const folder = { uri: { scheme: 'file', fsPath: path.join(desk.appRoot, 'ws') } };
   wo.bringToFront({ env: { appRoot: desk.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, process.platform, storage, run);
-  eq(runs, [[desk.cli, ['--user-data-dir', data, folder.uri.fsPath]]], 'the desktop command line is given the user data folder before the window\'s folder');
+  /* On Windows each path is quoted, as the shell runs the .cmd. */
+  const q = (s) => (process.platform === 'win32' ? `"${s}"` : s);
+  eq(runs, [[q(desk.cli), ['--user-data-dir', q(data), q(folder.uri.fsPath)]]], 'the desktop command line is given the user data folder before the window\'s folder');
   runs.length = 0;
   const remote = layout('remote', 'server', `server/bin/remote-cli/${name}`);
   wo.bringToFront({ env: { appRoot: remote.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, process.platform, storage, run);
-  eq(runs, [[remote.cli, [folder.uri.fsPath]]], 'the remote command line gets no user data folder');
+  eq(runs, [[q(remote.cli), [q(folder.uri.fsPath)]]], 'the remote command line gets no user data folder');
   runs.length = 0;
   const win = layout('windows', 'Microsoft VS Code/8a14f0cc1b/resources/app', 'Microsoft VS Code/bin/code.cmd');
   wo.bringToFront({ env: { appRoot: win.appRoot }, workspace: { workspaceFolders: [folder] } }, () => {}, 'win32', storage, run);
