@@ -293,7 +293,7 @@ async function run(t) {
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the supervisor's icon, a blue square with a bright gold crown on it,; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the supervisor icon, a blue square with a bright gold crown on it; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 
@@ -342,7 +342,7 @@ async function run(t) {
       "with a reply not read yet, OpenCode lead's tab title and its session list row both show the bell, and nothing else after the title", both);
     await page.mouse.move(2, 450);
     await shot('sv3-supervisor-icon-and-envelope', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor's icon, a blue square with a bright gold crown on it, and shows its title, then a bell. In the side bar\'s session list, the "OpenCode lead" row has the same crown icon at its start and a bell for its unread reply. No tab or row has a crown. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and shows its title, then a bell. In the side bar\'s session list, the "OpenCode lead" row has the same crown icon at its start and a bell for its unread reply. No tab or row has a crown. No error notice.' });
 
     // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
     // list row without the bell: there is nothing in it to read.
@@ -362,7 +362,7 @@ async function run(t) {
       "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no bell", hushed);
     await page.mouse.move(2, 450);
     await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor icon', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor's icon, a blue square with a bright gold crown on it, and its title, and no bell. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the supervisor icon, a blue square with a bright gold crown on it, and its title, and no bell. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no bell. No error notice.' });
 
     // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
     // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The
