@@ -153,7 +153,94 @@
     return { at, bounds: { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 } };
   }
 
-  const api = { layout, sideOf, anglesOf, W, H, OTHERS };
+  /* ---------- where each card stays ---------- */
+  /* Cards moved by hand snap to this grid. */
+  const GRID = 8;
+  /* A press that moves less than this, in screen pixels, is a click, not a drag. */
+  const DRAG_PX = 4;
+  /* How near, in screen pixels, an edge or centre line must come to another card's to line up with it. */
+  const ALIGN_PX = 6;
+  /* The room kept between two cards, in the graph's own pixels. */
+  const ROOM = 12;
+  const snap = (v) => Math.round(v / GRID) * GRID;
+  const sizeOf = (key) => ({ w: W, h: key === OTHERS ? 22 : H });
+  /* Whether a card of `key` at `p` comes within ROOM of a card in `placed` (Map key -> { x, y }) other than itself. */
+  function clashes(key, p, placed) {
+    const a = sizeOf(key);
+    for (const [k, q] of placed) {
+      if (k === key) continue;
+      const b = sizeOf(k);
+      if (Math.abs(p.x - q.x) < (a.w + b.w) / 2 + ROOM && Math.abs(p.y - q.y) < (a.h + b.h) / 2 + ROOM) return true;
+    }
+    return false;
+  }
+  /* The nearest spot to `p` on the grid where a card of `key` clashes with none of `placed`: rings of grid steps
+     around it, the nearest first. */
+  function freeSpot(key, p, placed) {
+    const start = { x: snap(p.x), y: snap(p.y) };
+    if (!clashes(key, start, placed)) return start;
+    for (let r = 1; r < 400; r++) {
+      let best = null, bestD = Infinity;
+      for (let i = -r; i <= r; i++) {
+        for (const [dx, dy] of [[i, -r], [i, r], [-r, i], [r, i]]) {
+          const q = { x: start.x + dx * GRID, y: start.y + dy * GRID };
+          const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+          if (d < bestD && !clashes(key, q, placed)) { best = q; bestD = d; }
+        }
+      }
+      if (best) return best;
+    }
+    return start;
+  }
+  /*
+   * The positions to draw `keys` at: a card moved by hand where it was put (`pinned`), a card already on the page
+   * where it is (`kept`), and a new one at the free spot nearest the automatic layout's place for it (`auto`), so
+   * that a refresh moves nothing that is already there. Returns a new Map.
+   */
+  function settle(keys, auto, kept, pinned) {
+    const out = new Map();
+    for (const k of keys) if (pinned.has(k)) out.set(k, { x: pinned.get(k).x, y: pinned.get(k).y });
+    for (const k of keys) if (!out.has(k) && kept.has(k)) out.set(k, { x: kept.get(k).x, y: kept.get(k).y });
+    for (const k of keys) if (!out.has(k)) out.set(k, freeSpot(k, auto.get(k) || { x: 0, y: 0 }, out));
+    return out;
+  }
+  /*
+   * Where a card of `key` dragged to `p` lines up with the others in `placed`, as a drawing editor shows it: its
+   * left edge, centre or right edge with another card's left edge, centre or right edge, and its top, middle or bottom
+   * with another's top, middle or bottom, within `near` pixels. Returns { x, y, guides }: the position moved onto the
+   * nearest such line in each direction, and the lines to draw, { x1, y1, x2, y2 }, each from the dragged card to the
+   * card it lines up with.
+   */
+  function align(key, p, placed, near) {
+    const a = sizeOf(key);
+    let bx = null, by = null;
+    for (const [k, q] of placed) {
+      if (k === key) continue;
+      const b = sizeOf(k);
+      for (const [ma, mb] of [[-a.w / 2, -b.w / 2], [0, 0], [a.w / 2, b.w / 2], [-a.w / 2, b.w / 2], [a.w / 2, -b.w / 2]]) {
+        const d = q.x + mb - (p.x + ma);
+        if (Math.abs(d) <= near && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, line: q.x + mb, k };
+      }
+      for (const [ma, mb] of [[-a.h / 2, -b.h / 2], [0, 0], [a.h / 2, b.h / 2], [-a.h / 2, b.h / 2], [a.h / 2, -b.h / 2]]) {
+        const d = q.y + mb - (p.y + ma);
+        if (Math.abs(d) <= near && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, line: q.y + mb, k };
+      }
+    }
+    const x = bx ? p.x + bx.d : snap(p.x), y = by ? p.y + by.d : snap(p.y);
+    const guides = [];
+    if (bx) { const q = placed.get(bx.k), b = sizeOf(bx.k); guides.push({ x1: bx.line, y1: Math.min(y - a.h / 2, q.y - b.h / 2) - 10, x2: bx.line, y2: Math.max(y + a.h / 2, q.y + b.h / 2) + 10 }); }
+    if (by) { const q = placed.get(by.k), b = sizeOf(by.k); guides.push({ x1: Math.min(x - a.w / 2, q.x - b.w / 2) - 10, y1: by.line, x2: Math.max(x + a.w / 2, q.x + b.w / 2) + 10, y2: by.line }); }
+    return { x, y, guides };
+  }
+  /* The box around every card at `positions`, with a margin, for Fit. */
+  function boundsOf(positions) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [k, p] of positions) { const s = sizeOf(k); x0 = Math.min(x0, p.x - s.w / 2); y0 = Math.min(y0, p.y - s.h / 2); x1 = Math.max(x1, p.x + s.w / 2); y1 = Math.max(y1, p.y + s.h / 2); }
+    if (!positions.size) { x0 = -W; y0 = -H; x1 = W; y1 = H; }
+    return { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 };
+  }
+
+  const api = { layout, sideOf, anglesOf, settle, freeSpot, clashes, align, boundsOf, snap, W, H, OTHERS, GRID, DRAG_PX, ROOM };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
@@ -196,6 +283,13 @@
 
   let model = null;
   let pending = null;
+  /* Where each card is drawn now (key -> { x, y } in the graph's own pixels), and the cards moved by hand, which the
+     extension keeps for this workspace. */
+  let placed = new Map();
+  let pinned = new Map();
+  /* The drag under way: { key, id, sx, sy, from, moved, at }. */
+  let dragging = null;
+  let justDragged = false;
   let view = { x: 0, y: 0, k: 1 };
   let fitted = false;
   let selected = '';
@@ -209,6 +303,15 @@
   $('all').addEventListener('change', tellOptions);
   $('manage').addEventListener('change', tellOptions);
   $('fit').addEventListener('click', () => { fitted = false; apply(); });
+  /* Reset layout: every card back to the automatic layout, the positions kept for this workspace forgotten. */
+  $('reset').textContent = words.resetLayout || 'Reset layout';
+  $('reset').addEventListener('click', () => {
+    pinned = new Map();
+    placed = new Map();
+    vscode.postMessage({ type: 'resetPositions' });
+    fitted = false;
+    paint();
+  });
 
   const placeWords = (n) => {
     const w = n.where || {};
@@ -241,7 +344,7 @@
       dot: n.dot || '', badges, place: (n.where && n.where.kind) || 'none', steward: !!n.supervisor, key: n.key,
       cls: selected === n.key ? 'gc-selected' : '',
       tip: [n.title, placeWords(n), n.last ? `${words.last}: ${n.last}` : ''].filter(Boolean).join('\n') });
-    card.addEventListener('click', (e) => { e.stopPropagation(); select(n.key); });
+    card.addEventListener('click', (e) => { e.stopPropagation(); if (justDragged) return; select(n.key); });
     card.addEventListener('dblclick', (e) => { e.stopPropagation(); open(n, 'open'); });
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(n, 'open'); if (e.key === ' ') { e.preventDefault(); select(n.key); } });
   }
@@ -252,45 +355,43 @@
     chip.addEventListener('click', (e) => { e.stopPropagation(); $('all').checked = true; tellOptions(); });
   }
 
-  function paint() {
-    if (!model) return;
-    if (doc.hidden) { pending = model; return; }
-    byKey.clear();
-    for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
-    const sr = stage.getBoundingClientRect();
-    const { at, bounds } = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6 });
-    svg.replaceChildren();
-    GC.defs(svg);
-    const world = el('g', { id: 'world' }, svg);
-    const lines = el('g', { class: 'edges' }, world);
-    const boxes = el('g', { class: 'boxes' }, world);
-    /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
-    const labels = el('g', { class: 'labels' }, world);
-    const box = (k) => { const p = at.get(k); return p ? { x: p.x, y: p.y, w: W, h: k === OTHERS ? 22 : H } : null; };
-    /* Every line keeps off the cards it does not join. */
-    const avoid = [...at.keys()].map(box);
-    /* A supervisor's lines into the folded box add nothing the box does not say, and would cross the whole graph. */
+  const boxOf = (k) => { const p = placed.get(k); const z = sizeOf(k); return p ? { x: p.x, y: p.y, w: z.w, h: z.h } : null; };
+  /*
+   * The lines of the model between cards at `placed`, each with what GraphCards.edge needs: where they meet each card,
+   * how far their handles reach, the pairs drawn as two parallel lines.
+   */
+  function edgeSpecs() {
+    const avoid = [...placed.keys()].map(boxOf);
     const waitPairs = new Set((model.edges || []).filter((e) => e.kind === 'wait').flatMap((e) => [`${e.from}\u0000${e.to}`, `${e.to}\u0000${e.from}`]));
-    /* A supervisor that also waits on a conversation it manages is joined to it by the wait alone: two lines between
-       one pair of cards would run side by side and tangle. */
-    const drawnEdges = (model.edges || []).filter((e) => at.has(e.from) && at.has(e.to) && !(e.kind === 'manage' && (e.from === OTHERS || e.to === OTHERS))
+    /* A supervisor's lines into the folded box add nothing the box does not say, and would cross the whole graph; a
+       supervisor that also waits on a conversation it manages is joined to it by the wait alone. */
+    const drawn = (model.edges || []).filter((e) => placed.has(e.from) && placed.has(e.to) && !(e.kind === 'manage' && (e.from === OTHERS || e.to === OTHERS))
       && !(e.kind === 'manage' && waitPairs.has(`${e.from}\u0000${e.to}`)));
-    /* The lines that meet a card spread along its side, in the order of where their other ends are, so that none
-       share a point. */
-    const spread = new Map();
-    /* How far each line's handle reaches out of a card it leaves or enters: of the lines on one side of a card that
-       go up, the one to the highest card turns first; of those that go down, the one to the lowest; so a bunch of
-       lines fans out without crossing. */
-    const reach = new Map();
-    for (const k of at.keys()) {
-      const here = at.get(k);
-      const mine = drawnEdges.filter((e) => !e.mutual && (e.from === k || e.to === k));
-      const other = (e) => at.get(e.from === k ? e.to : e.from);
+    /* The lines that meet a card spread along its side in the order of where their other ends are, and of those that
+       go up the one to the highest card turns first, of those that go down the one to the lowest: a bunch of lines
+       fans out without crossing. */
+    const spread = new Map(), reach = new Map(), gaps = new Map();
+    /* A pair that waits on each other takes one place on each card's side, three lines wide, its lead line (from the
+       key that sorts first) standing for both. */
+    const pairKey = (e) => [e.from, e.to].sort().join('\u0000');
+    const leadOf = (e) => !e.mutual || e.from < e.to;
+    for (const k of placed.keys()) {
+      const here = placed.get(k);
+      const mine = drawn.filter((e) => (e.from === k || e.to === k) && leadOf(e));
+      const other = (e) => placed.get(e.from === k ? e.to : e.from);
       mine.sort((x, y) => other(x).y - other(y).y || other(x).x - other(y).x);
-      const step = Math.min(9, (H - 16) / Math.max(1, mine.length - 1));
-      mine.forEach((e, i) => spread.set(`${k}\u0000${model.edges.indexOf(e)}`, mine.length > 1 ? (i - (mine.length - 1) / 2) * step : 0));
+      const width = (e) => (e.mutual ? 3 : 1);
+      const total = mine.reduce((n, e) => n + width(e), 0);
+      const step = Math.min(9, (H - 16) / Math.max(1, total - 1));
+      let cursor = -(total - 1) / 2 * step;
+      for (const e of mine) {
+        const at = total > 1 ? cursor + (width(e) - 1) / 2 * step : 0;
+        cursor += width(e) * step;
+        if (e.mutual) { spread.set(`${k}\u0000${pairKey(e)}`, at); gaps.set(pairKey(e), Math.min(gaps.get(pairKey(e)) || 8, step)); }
+        else spread.set(`${k}\u0000${model.edges.indexOf(e)}`, at);
+      }
       for (const dir of [-1, 1]) {
-        const side = mine.filter((e) => (other(e).x >= here.x) === (dir > 0));
+        const side = mine.filter((e) => !e.mutual && (other(e).x >= here.x) === (dir > 0));
         const up = side.filter((e) => other(e).y < here.y - H / 2).sort((x, y) => other(x).y - other(y).y);
         const down = side.filter((e) => other(e).y > here.y + H / 2).sort((x, y) => other(y).y - other(x).y);
         for (const group of [up, down]) group.forEach((e, r) => reach.set(`${k}\u0000${model.edges.indexOf(e)}`, 0.5 + 0.35 * r));
@@ -298,40 +399,138 @@
     }
     /* A pair that waits on each other shares one route, its two lines drawn apart on either side of it. */
     const pairs = new Map();
-    for (const e of drawnEdges) {
+    for (const e of drawn) {
       if (!e.mutual) continue;
       const id = [e.from, e.to].sort().join('\u0000');
-      if (!pairs.has(id)) {
-        const [x, y] = [e.from, e.to].sort();
-        const [there, back] = GC.pair(box(x), box(y), 8, avoid);
-        pairs.set(id, { [`${x}\u0000${y}`]: there, [`${y}\u0000${x}`]: back });
-      }
+      if (pairs.has(id)) continue;
+      const [x, y] = [e.from, e.to].sort();
+      const [there, back] = GC.pair(boxOf(x), boxOf(y), gaps.get(id) || 8, avoid, { from: spread.get(`${x}\u0000${id}`) || 0, to: spread.get(`${y}\u0000${id}`) || 0 });
+      pairs.set(id, { [`${x}\u0000${y}`]: there, [`${y}\u0000${x}`]: back });
     }
-    for (const e of drawnEdges) {
-      const a = box(e.from), b = box(e.to);
-      if (!a || !b) continue;
+    return drawn.map((e) => {
       const i = model.edges.indexOf(e);
-      const kind = e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait';
-      const geometry = e.mutual ? pairs.get([e.from, e.to].sort().join('\u0000'))[`${e.from}\u0000${e.to}`] : null;
-      GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '', geometry,
+      return { e, spec: { from: boxOf(e.from), to: boxOf(e.to), kind: e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait',
+        label: e.kind === 'wait' ? e.count : '', geometry: e.mutual ? pairs.get([e.from, e.to].sort().join('\u0000'))[`${e.from}\u0000${e.to}`] : null,
         offset: { from: spread.get(`${e.from}\u0000${i}`) || 0, to: spread.get(`${e.to}\u0000${i}`) || 0 },
         reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
-        labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid,
-        tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
+        labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid, tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') } };
+    });
+  }
+  /* Draws the lines, or with `key` only those that meet that card, the others left as they are. */
+  function drawEdges(key) {
+    const lines = svg.querySelector('g.edges'), labels = svg.querySelector('g.labels');
+    if (!lines || !labels) return;
+    const touches = (el) => !key || el.dataset.from === key || el.dataset.to === key;
+    for (const el of [...lines.children, ...labels.children]) if (touches(el)) el.remove();
+    for (const { e, spec } of edgeSpecs()) {
+      if (key && e.from !== key && e.to !== key) continue;
+      GC.edge(lines, e.kind === 'wait' ? labels : null, spec);
     }
-    for (const [k, p] of at) {
+  }
+
+  function paint() {
+    if (!model) return;
+    if (doc.hidden) { pending = model; return; }
+    byKey.clear();
+    for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
+    const sr = stage.getBoundingClientRect();
+    const auto = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6 }).at;
+    /* A refresh during a drag redraws the card being dragged with its new words where the pointer has it. */
+    const held = dragging && dragging.moved ? new Map([...pinned, [dragging.key, dragging.at]]) : pinned;
+    placed = settle([...auto.keys()], auto, placed, held);
+    svg.replaceChildren();
+    GC.defs(svg);
+    const world = el('g', { id: 'world' }, svg);
+    el('g', { class: 'edges' }, world);
+    const boxes = el('g', { class: 'boxes' }, world);
+    /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
+    el('g', { class: 'labels' }, world);
+    el('g', { class: 'guides' }, world);
+    drawEdges('');
+    for (const [k, p] of placed) {
       if (k === OTHERS) { drawOthers(boxes, p); continue; }
       const n = byKey.get(k);
       if (n) drawNode(boxes, n, p);
     }
+    const bounds = boundsOf(placed);
     svg.dataset.bounds = JSON.stringify(bounds);
-    $('empty').hidden = at.size > 0;
+    $('empty').hidden = placed.size > 0;
     $('empty').textContent = words.empty || '';
     GC.legend(legendBox, legendItems(model));
     if (model.more > 0) legendBox.append(html('span', 'gc-legend-item', fmt(words.more, model.more)));
+    if (dragging && dragging.moved) {
+      const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(dragging.key)}"]`);
+      if (g) g.classList.add('gc-dragging');
+      apply();
+      return;
+    }
     if (!fitted) fit(bounds);
     apply();
     if (selected && byKey.has(selected)) showPop(selected); else hidePop();
+  }
+
+  /* ---------- dragging a card ---------- */
+  const toWorld = (dx, dy) => ({ x: dx / view.k, y: dy / view.k });
+  function moveCard(key, p) {
+    const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(key)}"]`);
+    if (g) g.setAttribute('transform', `translate(${(p.x - W / 2).toFixed(1)},${(p.y - H / 2).toFixed(1)})`);
+  }
+  function drawGuides(list) {
+    const layer = svg.querySelector('g.guides');
+    if (!layer) return;
+    layer.replaceChildren();
+    for (const l of list || []) el('line', { class: 'gc-guide', x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }, layer);
+  }
+  /* Lines follow the card at most once a frame. */
+  let frame = 0;
+  const redrawSoon = (key) => {
+    if (frame) return;
+    frame = root.requestAnimationFrame(() => { frame = 0; if (dragging) drawEdges(key); });
+  };
+  function dragStart(e, key) {
+    if (e.button !== 0 || !placed.has(key)) return;
+    e.stopPropagation();
+    /* No capture yet: a press that does not move is a click, and a captured pointer's click would go to the page
+       rather than the card. */
+    dragging = { key, id: e.pointerId, sx: e.clientX, sy: e.clientY, from: { ...placed.get(key) }, moved: false, at: { ...placed.get(key) } };
+  }
+  function dragMove(e) {
+    const d = dragging;
+    if (!d || e.pointerId !== d.id) return false;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_PX) return true;
+    if (!d.moved) {
+      d.moved = true;
+      try { svg.setPointerCapture(d.id); } catch (_) { /* the pointer is gone */ }
+      hidePop();
+      const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(d.key)}"]`);
+      if (g) g.classList.add('gc-dragging');
+    }
+    const w = toWorld(e.clientX - d.sx, e.clientY - d.sy);
+    const lined = align(d.key, { x: d.from.x + w.x, y: d.from.y + w.y }, placed, ALIGN_PX / view.k);
+    d.at = { x: lined.x, y: lined.y };
+    placed.set(d.key, d.at);
+    moveCard(d.key, d.at);
+    drawGuides(lined.guides);
+    redrawSoon(d.key);
+    return true;
+  }
+  function dragEnd(e) {
+    const d = dragging;
+    if (!d || e.pointerId !== d.id) return false;
+    dragging = null;
+    if (frame) { root.cancelAnimationFrame(frame); frame = 0; }
+    drawGuides([]);
+    if (!d.moved) return true;
+    /* Dropped onto another card, or too near one, it moves to the nearest free spot. */
+    const others = new Map([...placed].filter(([k]) => k !== d.key));
+    const spot = clashes(d.key, d.at, others) ? freeSpot(d.key, d.at, others) : { x: d.at.x, y: d.at.y };
+    placed.set(d.key, spot);
+    pinned.set(d.key, spot);
+    vscode.postMessage({ type: 'pin', key: d.key, x: spot.x, y: spot.y });
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 0);
+    paint();
+    return true;
   }
 
   /* The whole graph centred and filling the view, up to MAX_ZOOM times its size. */
@@ -412,9 +611,20 @@
   stage.addEventListener('click', (e) => { if (!pop.contains(e.target)) { if (selected) select(selected); } });
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) select(selected); });
   let drag = null;
-  svg.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.gc-card, .gc-chip')) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; svg.setPointerCapture(e.pointerId); });
-  svg.addEventListener('pointermove', (e) => { if (!drag) return; view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; apply(); });
-  svg.addEventListener('pointerup', () => { drag = null; });
+  svg.addEventListener('pointerdown', (e) => {
+    const card = e.target.closest && e.target.closest('.gc-card');
+    if (card && card.dataset.key) { dragStart(e, card.dataset.key); return; }
+    if (e.target.closest && e.target.closest('.gc-chip')) return;
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (dragMove(e)) return;
+    if (!drag) return;
+    view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; apply();
+  });
+  svg.addEventListener('pointerup', (e) => { if (dragEnd(e)) return; drag = null; });
+  svg.addEventListener('pointercancel', (e) => { if (dragging && e.pointerId === dragging.id) { placed.set(dragging.key, dragging.from); dragging = null; drawGuides([]); paint(); } drag = null; });
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
     const s = stage.getBoundingClientRect();
@@ -423,8 +633,8 @@
     view = { k, x: mx - ((mx - view.x) * k) / view.k, y: my - ((my - view.y) * k) / view.k };
     apply();
   }, { passive: false });
-  /* A new size of the view lays the ring out again for its shape, and fits it. */
-  root.addEventListener('resize', () => { fitted = false; paint(); });
+  /* A new size of the view fits the graph again; no card moves. */
+  root.addEventListener('resize', () => { fitted = false; apply(); });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && pending) { model = pending; pending = null; paint(); } });
 
   root.addEventListener('message', (ev) => {
@@ -432,6 +642,9 @@
     if (!msg || msg.type !== 'graph') return;
     const first = !model;
     model = msg.model;
+    if (msg.pinned && typeof msg.pinned === 'object') {
+      pinned = new Map(Object.entries(msg.pinned).filter(([, p]) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map(([k, p]) => [k, { x: p.x, y: p.y }]));
+    }
     if (msg.opts) { $('all').checked = msg.opts.all === true; $('manage').checked = msg.opts.manage !== false; }
     const t = new Date(msg.at || Date.now());
     $('updated').textContent = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;

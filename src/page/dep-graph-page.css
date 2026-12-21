@@ -51,3 +51,8 @@ body {
 .pop-text { white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .pop-buttons { display: flex; gap: 8px; margin-top: 10px; }
 .pop-buttons button { white-space: nowrap; }
+
+/* Dragging a card: it lifts, and the lines it lines up with show as thin accent lines. */
+.gc-card.gc-dragging { cursor: grabbing; }
+.gc-card.gc-dragging .gc-frame { stroke: var(--gc-accent); stroke-width: 1.6; }
+.gc-guide { stroke: var(--gc-accent); stroke-width: 1; stroke-dasharray: 4 3; }

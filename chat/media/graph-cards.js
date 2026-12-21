@@ -30,7 +30,7 @@
  *                                              it must not cross (it then picks its sides and bend to pass
  *                                              them); `reach` { from, to } how far each end's handle reaches;
  *                                              `geometry` a path from GraphCards.pair instead; returns its <path>
- *   GraphCards.pair(a, b, gap, avoid)          the two lines of a pair of boxes that wait on each other, as two
+ *   GraphCards.pair(a, b, gap, avoid, offset)          the two lines of a pair of boxes that wait on each other, as two
  *                                              parallel paths [there, back] for edge()'s `geometry`
  *   GraphCards.legend(el, items)               items [{ kind, text }], kind an edge kind, 'here' | 'window' |
  *                                              'background' | 'none' for a card border, 'youBadge', or 'text' for
@@ -221,9 +221,10 @@
     return best;
   }
   /* The two lines of a pair that waits on each other: one route, from `a` to `b` and back, moved `gap` apart to
-     either side of it, so they run as two parallel curves that never cross. Each end stays on its card's side. */
-  function pair(a, b, gap = 8, avoid = null) {
-    const c = route(a, b, 0, 0, avoid);
+     either side of it, so they run as two parallel curves that never cross. Each end stays on its card's side;
+     `offset` { from, to } moves the route's ends along their sides, as for one line. */
+  function pair(a, b, gap = 8, avoid = null, offset = 0) {
+    const c = route(a, b, offset, 0, avoid);
     const len = Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y) || 1;
     const n = { x: -(c.p3.y - c.p0.y) / len, y: (c.p3.x - c.p0.x) / len };
     const end = (p, d) => (p.side === 'x' ? { x: p.x, y: p.y + n.y * d, side: 'x' } : { x: p.x + n.x * d, y: p.y, side: 'y' });
@@ -245,7 +246,8 @@
     if (spec.label !== undefined && spec.label !== '' && labels) {
       const s = String(spec.label);
       const w = Math.ceil(widthOf(s, fontOf(10, 600))) + 8;
-      const g = el('g', { class: `gc-count gc-${kind}`, transform: `translate(${p.mid.x.toFixed(1)},${p.mid.y.toFixed(1)})` }, labels);
+      const g = el('g', { class: `gc-count gc-${kind}`, transform: `translate(${p.mid.x.toFixed(1)},${p.mid.y.toFixed(1)})`,
+        ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, labels);
       el('rect', { x: -w / 2, y: -7, width: w, height: 14, rx: 7 }, g);
       text(g, { x: 0, y: 3.5, 'text-anchor': 'middle' }, s);
       if (spec.tip) { const t = el('title', {}, g); t.textContent = spec.tip; }

@@ -110,4 +110,75 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(cross(ptsOf(there), ptsOf(back)), false, 'a pair that waits on each other is drawn as two lines that do not cross');
   const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
   eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
+
+  /* Dragging cards: kept places, free spots, alignment, the grid. */
+  const sep = (m) => { const l = [...m]; return l.every(([ka, p], i) => l.every(([kb, q], j) => i === j || !page.clashes(ka, p, new Map([[kb, q]])))); };
+  const autoAt = new Map([['a', { x: 0, y: 0 }], ['b', { x: 300, y: 0 }], ['c', { x: 0, y: 120 }]]);
+  const pinnedAt = new Map([['c', { x: 296, y: 8 }]]);
+  const kept = new Map([['a', { x: 40, y: -16 }]]);
+  const settled = page.settle(['a', 'b', 'c', 'd'], new Map([...autoAt, ['d', { x: 296, y: 8 }]]), kept, pinnedAt);
+  eq([settled.get('c'), settled.get('a')], [{ x: 296, y: 8 }, { x: 40, y: -16 }], 'a dragged card stays where it was dropped, a card already drawn stays where it is');
+  eq([sep(settled), settled.get('b').x % page.GRID === 0 && settled.get('b').y % page.GRID === 0], [true, true],
+    'a card new to the graph goes to a free spot on the grid, off the dragged card that sits on its automatic place');
+  const crowd = new Map(Array.from({ length: 24 }, (_, i) => [`k${i}`, { x: (i % 6) * 232, y: Math.floor(i / 6) * 64 }]));
+  const spot = page.freeSpot('z', { x: 232, y: 64 }, crowd);
+  eq([page.clashes('z', spot, crowd), Math.hypot(spot.x - 232, spot.y - 64) < 400], [false, true], 'dropped onto a card in a crowd, a card moves to the nearest free spot');
+  const lined = page.align('m', { x: 4, y: 203 }, new Map([['m', { x: 0, y: 0 }], ['o', { x: 0, y: 0 }]]), 6);
+  eq([lined.x, lined.y, lined.guides.length], [0, 203 - (203 % page.GRID) + (203 % page.GRID >= page.GRID / 2 ? page.GRID : 0), 1],
+    'a card dragged within a few pixels of another\'s centre line snaps onto it and shows one guide; the other way it snaps to the grid');
+  const edge = page.align('m', { x: 222, y: 2 }, new Map([['o', { x: 0, y: 0 }]]), 6);
+  eq([edge.x, edge.y, edge.guides.length], [216, 0, 2], 'its left edge onto another\'s right edge and its top onto the other\'s top: two guides');
+  eq([page.snap(11), page.snap(12), page.snap(-5)], [8, 16, -8], 'the grid is eight pixels');
+  const bnd = page.boundsOf(new Map([['a', { x: 0, y: 0 }], ['b', { x: 1000, y: 600 }]]));
+  eq([bnd.x <= -page.W / 2, bnd.x + bnd.w >= 1000 + page.W / 2, bnd.y + bnd.h >= 600 + page.H / 2], [true, true, true], 'Fit takes in every card, a dragged one far out too');
+
+  /* The tab keeps the dropped places for the workspace, forgets them on Reset, and drops those of conversations gone. */
+  const { createDepGraphView, readPositions, POSITIONS } = require(path.join(root, 'src', 'dep-graph-view.js'));
+  eq(readPositions({ get: () => ({ good: { x: 8, y: -16 }, bad: { x: 'a', y: 1 }, far: { x: 1e9, y: 0 }, '': { x: 1, y: 1 }, nul: null }) }),
+    { good: { x: 8, y: -16, at: 0 } }, 'kept places read back are only finite numbers in range');
+  const store = new Map();
+  const memento = { get: (k) => store.get(k), update: (k, val) => { if (val === undefined) store.delete(k); else store.set(k, JSON.parse(JSON.stringify(val))); return Promise.resolve(); } };
+  const KA = '5a5a5a5a-0001-4000-8000-0000000000a1', KB = '5a5a5a5a-0001-4000-8000-0000000000b2';
+  const fakeGraph = (nodes) => {
+    const ls = new Set();
+    const g = { nodes: new Map(nodes.map((k) => [k, { key: k }])), edges: [], at: 1 };
+    return { graph: () => g, view: () => ({ center: [], ring: [], outer: [], others: { count: 0 }, edges: [] }), onDidChange: (f) => { ls.add(f); return { dispose: () => ls.delete(f) }; },
+      fire: () => { for (const f of ls) f(); }, set: (list) => { g.nodes = new Map(list.map((k) => [k, { key: k }])); }, wantMap() {} };
+  };
+  const mkPanel = () => {
+    const sentMsgs = [];
+    let onMsg = null, onDispose = null;
+    const panel = { visible: true, viewColumn: 1, reveal() {}, dispose() { if (onDispose) onDispose(); },
+      onDidChangeViewState() {}, onDidDispose(f) { onDispose = f; },
+      webview: { cspSource: 'x', asWebviewUri: (u) => u, postMessage: (m) => { sentMsgs.push(m); return Promise.resolve(true); }, onDidReceiveMessage(f) { onMsg = f; } } };
+    return { panel, sentMsgs, send: (m) => onMsg(m) };
+  };
+  let made = null;
+  const fakeVscode = { env: { language: 'en' }, ViewColumn: { Active: 1 }, ThemeIcon: function ThemeIcon() {},
+    Uri: { joinPath: (...p) => ({ toString: () => p.map(String).join('/'), path: p.map(String).join('/') }) },
+    window: { createWebviewPanel: () => { made = mkPanel(); return made.panel; } } };
+  let rowsNow = [{ sourceId: 'claude-code', sessionId: KB }];
+  const fg = fakeGraph([KA]);
+  const tab = createDepGraphView({ vscode: fakeVscode, extensionUri: 'ext', graph: fg, say() {}, open() {}, memento, rows: () => rowsNow });
+  tab.show();
+  made.send({ type: 'ready' });
+  made.send({ type: 'pin', key: KA, x: 120.4, y: -40 });
+  made.send({ type: 'pin', key: KB, x: 'no', y: 0 });
+  made.send({ type: 'pin', key: KB, x: 300, y: 64 });
+  eq(Object.keys(store.get(POSITIONS) || {}).sort(), [KA, KB].sort(), 'a dropped card\'s place is kept for the workspace; a place that is not two numbers is not');
+  made.panel.dispose();
+  tab.show();
+  made.send({ type: 'ready' });
+  const last = made.sentMsgs.filter((m) => m.type === 'graph').pop();
+  eq(last && last.pinned, { [KA]: { x: 120, y: -40 }, [KB]: { x: 300, y: 64 } }, 'closed and opened again, the tab hands the page the kept places');
+  rowsNow = [];
+  fg.fire();
+  eq(Object.keys(store.get(POSITIONS) || {}), [KA], 'the place of a conversation gone from the graph and the session list is dropped');
+  const tab2 = createDepGraphView({ vscode: fakeVscode, extensionUri: 'ext', graph: fakeGraph([KA]), say() {}, open() {}, memento, rows: () => [] });
+  tab2.show();
+  made.send({ type: 'ready' });
+  eq((made.sentMsgs.filter((m) => m.type === 'graph').pop() || {}).pinned, { [KA]: { x: 120, y: -40 } }, 'a tab made anew, as after a window reload, reads the same places back');
+  made.send({ type: 'resetPositions' });
+  eq([store.has(POSITIONS), (made.sentMsgs.filter((m) => m.type === 'graph').pop() || {}).pinned], [false, {}], 'Reset layout forgets every kept place and tells the page');
+  tab.dispose(); tab2.dispose();
 };

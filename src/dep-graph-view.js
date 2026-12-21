@@ -12,19 +12,29 @@
  *
  * The page asks for: 'ready'; 'options' { all, manage } (show the folded conversations, draw supervisors' edges);
  * 'open' { sourceId, sessionId, title }; 'openMap' { sourceId, sessionId, title }, which opens the conversation in its
- * agent map view (src/dep-graph-host.js wantMap).
+ * agent map view (src/dep-graph-host.js wantMap); 'pin' { key, x, y }, a card the user dragged and dropped there;
+ * 'resetPositions', which forgets every dragged card.
+ *
+ * Where the user dropped a card is kept per workspace (`memento`, the extension's workspace state), keyed by the
+ * conversation's key, so it survives closing the tab and reloading the window; another window on another folder keeps
+ * its own. A kept place whose conversation is gone from both the graph and the session list is dropped.
  */
 const crypto = require('crypto');
 const { pageUri } = require('./page-mark');
+const keys = require('./supervisors/keys');
 
 const VIEW_TYPE = 'agentTower.dependencyGraph';
 const PAGE_FILES = ['dep-graph-page.js', 'dep-graph-page.css'];
 const PALETTE = ['chat', 'media', 'palette.css'];
+const POSITIONS = 'agentTower.dependencyGraph.positions';
+/* No more places kept than this: the oldest dropped go first. */
+const MAX_POSITIONS = 500;
+const COORD = 1e6;
 
 const WORDS = Object.freeze({
   en: Object.freeze({
     tabTitle: 'Conversation dependencies', title: 'Who waits on whom', updated: 'Updated', showAll: 'Show all', onlyNear: 'Only connected',
-    supervisors: 'Supervisor links', fit: 'Fit', waitsYou: 'waits on you', unknown: '?', others: (n, y) => `${n} more${y ? ` · ${y} wait on you` : ''}`,
+    supervisors: 'Supervisor links', fit: 'Fit', resetLayout: 'Reset layout', waitsYou: 'waits on you', unknown: '?', others: (n, y) => `${n} more${y ? ` · ${y} wait on you` : ''}`,
     here: 'this window', window: 'window', background: 'Tower background', none: 'not open', open: 'Open conversation', openMap: 'Show agent map',
     last: 'Latest', waitingFor: 'Waiting on', subagents: 'Sub-agents', unknownCount: 'not known', nothing: 'nothing', you: 'you',
     unnamed: 'a conversation not named', rowsWait: 'rows wait', empty: 'No conversation in this window has rows under way.',
@@ -37,7 +47,7 @@ const WORDS = Object.freeze({
   }),
   zh: Object.freeze({
     tabTitle: '对话依赖图', title: '谁在等谁', updated: '更新于', showAll: '显示全部', onlyNear: '只看相连',
-    supervisors: '主管关系', fit: '适应窗口', waitsYou: '等你', unknown: '?', others: (n, y) => `其他 ${n} 个${y ? ` · ${y} 行等你` : ''}`,
+    supervisors: '主管关系', fit: '适应窗口', resetLayout: '恢复自动排列', waitsYou: '等你', unknown: '?', others: (n, y) => `其他 ${n} 个${y ? ` · ${y} 行等你` : ''}`,
     here: '本窗口', window: '窗口', background: 'Tower 后台', none: '未打开', open: '打开对话', openMap: '看 agent map',
     last: '最近一句', waitingFor: '在等', subagents: '子 agent', unknownCount: '不知道', nothing: '没有', you: '你',
     unnamed: '没写是哪个对话', rowsWait: '行在等', empty: '本窗口没有正在做或在等的对话。',
@@ -63,23 +73,88 @@ function wordsFor(language) {
   return out;
 }
 
+/* The kept places read back: only finite numbers in range and keys that are strings, whatever the stored value. */
+function readPositions(memento) {
+  let raw;
+  try { raw = memento && typeof memento.get === 'function' ? memento.get(POSITIONS) : null; } catch (_) { raw = null; }
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, p] of Object.entries(raw)) {
+    if (!k || !p || typeof p !== 'object') continue;
+    const x = Number(p.x), y = Number(p.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > COORD || Math.abs(y) > COORD) continue;
+    out[k] = { x, y, at: Number.isFinite(+p.at) ? +p.at : 0 };
+  }
+  return out;
+}
+
+/* The keys a kept place may stay for: every conversation the graph has, and every row of the session list. */
+function liveKeys(graph, rows) {
+  const keep = new Set();
+  const g = graph && typeof graph.graph === 'function' ? graph.graph() : null;
+  const nodes = g && g.nodes;
+  if (nodes instanceof Map) for (const k of nodes.keys()) keep.add(k);
+  else if (Array.isArray(nodes)) for (const n of nodes) if (n && n.key) keep.add(n.key);
+  let list = [];
+  try { list = typeof rows === 'function' ? rows() || [] : []; } catch (_) { list = []; }
+  for (const r of list) if (r && r.sessionId) keep.add(keys.keyOf(r.sourceId, r.sessionId));
+  return keep;
+}
+
 /*
- * `host` is { vscode, extensionUri, graph (src/dep-graph-host.js), open(target), say }.
+ * `host` is { vscode, extensionUri, graph (src/dep-graph-host.js), open(target), say, memento?, rows? }: `memento` keeps
+ * the dragged cards' places (the extension's workspace state), `rows()` is the session list's rows.
  */
 function createDepGraphView(host) {
   const { vscode, graph, say } = host;
+  const memento = host.memento || null;
   let panel = null;
   let opts = { all: false, manage: true };
   let sent = '';
   let sub = null;
+  let positions = readPositions(memento);
+  const store = () => {
+    if (!memento || typeof memento.update !== 'function') return;
+    Promise.resolve(memento.update(POSITIONS, Object.keys(positions).length ? positions : undefined)).catch((e) => say(`dependency graph: ${(e && e.message) || e}`));
+  };
+  /* Drop the places of conversations that are gone, once the graph has read the plan folders at least once. */
+  const prune = () => {
+    const g = graph.graph();
+    if (!g || !g.at || !Object.keys(positions).length) return false;
+    const keep = liveKeys(graph, host.rows);
+    let gone = false;
+    for (const k of Object.keys(positions)) if (!keep.has(k)) { delete positions[k]; gone = true; }
+    if (gone) store();
+    return gone;
+  };
+  const pinnedOut = () => {
+    const out = {};
+    for (const [k, p] of Object.entries(positions)) out[k] = { x: p.x, y: p.y };
+    return out;
+  };
   const post = (force) => {
     if (!panel || !panel.visible) return;
     let model;
     try { model = graph.view(opts); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); return; }
-    const body = JSON.stringify(model);
+    const pinned = pinnedOut();
+    const body = JSON.stringify([model, pinned]);
     if (!force && body === sent) return;
     sent = body;
-    Promise.resolve(panel.webview.postMessage({ type: 'graph', model, at: (graph.graph().at || Date.now()), opts })).catch(() => {});
+    Promise.resolve(panel.webview.postMessage({ type: 'graph', model, at: (graph.graph().at || Date.now()), opts, pinned })).catch(() => {});
+  };
+  const pin = (msg) => {
+    const k = typeof msg.key === 'string' ? msg.key : '';
+    const x = Number(msg.x), y = Number(msg.y);
+    if (!k || k.length > 400 || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > COORD || Math.abs(y) > COORD) return;
+    positions[k] = { x: Math.round(x), y: Math.round(y), at: Date.now() };
+    const all = Object.keys(positions);
+    if (all.length > MAX_POSITIONS) {
+      all.sort((a, b) => positions[a].at - positions[b].at);
+      for (const old of all.slice(0, all.length - MAX_POSITIONS)) delete positions[old];
+    }
+    store();
+    /* The page drew it already; the next model it gets carries the same place. */
+    sent = JSON.stringify([graph.view(opts), pinnedOut()]);
   };
   function html(webview) {
     const dir = vscode.Uri.joinPath(host.extensionUri, 'src', 'page');
@@ -99,7 +174,7 @@ function createDepGraphView(host) {
 <link rel="stylesheet" href="${css}">
 </head>
 <body>
-<header id="bar"><span id="heading"></span><span class="spacer"></span><label class="check"><input id="all" type="checkbox"><span id="allWords"></span></label><label class="check"><input id="manage" type="checkbox" checked><span id="manageWords"></span></label><button id="fit" type="button"></button><span id="updated"></span></header>
+<header id="bar"><span id="heading"></span><span class="spacer"></span><label class="check"><input id="all" type="checkbox"><span id="allWords"></span></label><label class="check"><input id="manage" type="checkbox" checked><span id="manageWords"></span></label><button id="fit" type="button"></button><button id="reset" type="button"></button><span id="updated"></span></header>
 <main id="stage"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg><div id="pop" role="dialog" hidden></div><div id="empty" hidden></div></main>
 <footer id="legend"></footer>
 <script nonce="${nonce}" id="words" type="application/json">${words}</script>
@@ -110,6 +185,8 @@ function createDepGraphView(host) {
   }
   function show() {
     if (panel) { panel.reveal(panel.viewColumn, false); post(true); return panel; }
+    positions = readPositions(memento);
+    prune();
     const dir = vscode.Uri.joinPath(host.extensionUri, 'src', 'page');
     panel = vscode.window.createWebviewPanel(VIEW_TYPE, wordsFor(vscode.env.language).tabTitle,
       { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
@@ -122,6 +199,8 @@ function createDepGraphView(host) {
       const target = { sourceId: String(msg.sourceId || ''), sessionId: String(msg.sessionId || ''), title: String(msg.title || '') };
       if (msg.type === 'ready') { post(true); return; }
       if (msg.type === 'options') { opts = { all: msg.all === true, manage: msg.manage !== false }; post(true); return; }
+      if (msg.type === 'pin') { try { pin(msg); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); } return; }
+      if (msg.type === 'resetPositions') { positions = {}; store(); post(true); return; }
       if (msg.type === 'open' && target.sessionId) { Promise.resolve(host.open(target)).catch((e) => say(`dependency graph: ${(e && e.message) || e}`)); return; }
       if (msg.type === 'openMap' && target.sessionId) {
         graph.wantMap(target.sourceId, target.sessionId);
@@ -130,14 +209,15 @@ function createDepGraphView(host) {
     });
     panel.onDidChangeViewState(() => { if (panel && panel.visible) post(false); });
     panel.onDidDispose(() => { panel = null; sent = ''; });
-    if (!sub) sub = graph.onDidChange(() => post(false));
+    if (!sub) sub = graph.onDidChange(() => { prune(); post(false); });
     return panel;
   }
   return {
     show,
     isOpen: () => !!panel,
+    positions: () => pinnedOut(),
     dispose() { if (sub) { sub.dispose(); sub = null; } if (panel) { try { panel.dispose(); } catch (_) { /* closed */ } } panel = null; },
   };
 }
 
-module.exports = { createDepGraphView, wordsFor, VIEW_TYPE, PAGE_FILES };
+module.exports = { createDepGraphView, wordsFor, readPositions, VIEW_TYPE, PAGE_FILES, POSITIONS, MAX_POSITIONS };
