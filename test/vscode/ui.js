@@ -1370,8 +1370,19 @@ exports.handle = (method, p, fake) => {
     }
 
     /* In the window, the conversation a chat tab's resource names: a Codex tab that waited for its first message keeps
-       its resource when the conversation that message started takes it over (chat/src/host/agenttower-source.js heirs). */
-    const TAB_OF = 'require(require("path").join(vscode.extensions.getExtension("xnervwang.agent-tower").extensionPath, "chat", "src", "host", "agenttower-source.js")).sessionOfUri';
+       its resource when the conversation that message started takes it over (chat/src/host/agenttower-source.js heirs).
+       The window's own reading is asked for, through the chat pages' test handle (tabConversations: one id for each
+       chat tab, in the groups' order, as agenttower-source.js sessionOfUri gives it), rather than read from a copy of
+       agenttower-source.js required here: the map of tabs handed over lives in the module the extension loaded, and
+       Node keeps a module for each way its path is written. On Windows extensionPath has the drive letter in upper case
+       (C:\…) while the extension's own modules were loaded by paths with it in lower case (c:\…), so a require of the
+       file by a path built from extensionPath loads a second copy, whose map nothing fills. The expression gives a
+       function of a tab's resource; a tab the handle does not name gives the session id its resource names. */
+    const TAB_OF = `(() => { const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const h = e && e.exports && e.exports.chat && e.exports.chat.test;
+      const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && String(x.input.viewType).endsWith("agentTower.chat.chat"));
+      const named = h && typeof h.tabConversations === "function" ? h.tabConversations() : [];
+      const by = new Map(named.length === tabs.length ? tabs.map((x, i) => [x.input.uri.toString(), named[i]]) : []);
+      return (uri) => by.get(uri.toString()) || String(uri.path || "").replace(/^\\/+/, "").split("/")[0]; })()`;
     /* The chat tabs of this window, in their groups' order: the conversation each shows, its label, and whether it is
        the tab in front of its group. */
     const cxTabs = () => call(`const of = ${TAB_OF}; return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
