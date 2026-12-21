@@ -21,8 +21,10 @@
  * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
  * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
  * starts its queue (restartQueue) when Codex still holds one with no turn running, as after a window reload cut its
- * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js). Where Codex has no queue, or
- * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
+ * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js); queued() gives the time a paused queue
+ * was paused. Where Codex has no queue, or refuses to steer, the message waits here and starts the next turn; waiting()
+ * lists such messages and takeBackWaiting() takes one back, as a newer conversation host takes them over from an earlier
+ * build's that it stops (src/agent-host/host.js takeBackQueued()). send() resolves with the turnEnd of the turn that
  * took the message, null for a message taken back, and never rejects.
  *
  * An app-server that exits as a message comes, as Codex does a moment after it is told to stop, leaves the turn/start
@@ -788,8 +790,10 @@ function createConversation(opts) {
      the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
      its queue id. `echoed` holds the clientUserMessageIds of the messages whose userMessage was given already. */
   let codexQueue = true;
-  /* Whether Codex's queue waits because the user stopped the turn before it. */
+  /* Whether Codex's queue waits because the user stopped the turn before it, and since when (paused-queues.js keeps the
+     time): 0 while it does not, or when that time is not known. */
   let queuePaused = false;
+  let pausedAt = 0;
   const mine = new Map();
   let listed = [];
   const inputs = new Map();
@@ -1109,7 +1113,7 @@ function createConversation(opts) {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
     }
-    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; if (opts.pausedQueues) opts.pausedQueues.drop(id); Promise.resolve().then(() => emitQueue()); }
+    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; pausedAt = 0; if (opts.pausedQueues) opts.pausedQueues.drop(id); Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
       ev = wordLimit(ev);
       turnFigures.keep(id, ev);
@@ -1119,7 +1123,7 @@ function createConversation(opts) {
       resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
       completed = null;
       if (resumable && ev.error) ev = { ...ev, error: { ...ev.error, resumable: true } };
-      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; if (opts.pausedQueues) opts.pausedQueues.add(id); Promise.resolve().then(() => emitQueue()); }
+      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; pausedAt = (opts.pausedQueues && opts.pausedQueues.add(id)) || now(); Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
@@ -1603,6 +1607,27 @@ function createConversation(opts) {
     startTurn(next.input, next.more, next.clientId).then(next.resolve);
   }
 
+  /* The messages waiting here for the next turn, oldest first, as send() was given them: [{ messageId, text,
+     attachments, extra? }], messageId being the clientUserMessageId each would go under. None is in Codex's queue. */
+  function waiting() {
+    return queued.map((q) => {
+      const u = unwritten.get(q.clientId) || {};
+      const text = String(u.text == null ? '' : u.text);
+      return { messageId: q.clientId, text, attachments: q.shown && Array.isArray(q.shown.attachments) ? q.shown.attachments : attachmentsOf(q.input, u.extra),
+        ...(u.extra && typeof u.extra === 'object' && !Array.isArray(u.extra) ? { extra: u.extra } : {}) };
+    });
+  }
+  /* Takes the message `messageId` (waiting()) back before its turn starts: its send() resolves with null. Promise of
+     whether it was waiting here. */
+  async function takeBackWaiting(messageId) {
+    const i = queued.findIndex((q) => q.clientId === String(messageId || ''));
+    if (i < 0) return false;
+    const [q] = queued.splice(i, 1);
+    unwritten.delete(q.clientId);
+    q.resolve(null);
+    return true;
+  }
+
   /* What follows a message sent while a turn runs: extra.followUp for this message, else the setting. */
   function followUpOf(extra) {
     const x = extra && !Array.isArray(extra) ? extra.followUp : undefined;
@@ -1804,6 +1829,7 @@ function createConversation(opts) {
     if (!listed.length) { opts.pausedQueues.drop(id); return; }
     if (turnId || starting) return;
     if (opts.pausedQueues.has(id)) {
+      if (!pausedAt && typeof opts.pausedQueues.at === 'function') pausedAt = opts.pausedQueues.at(id);
       if (!queuePaused) { queuePaused = true; emitQueue(); }
       return;
     }
@@ -1816,6 +1842,7 @@ function createConversation(opts) {
     let n = 0;
     for (const q of listed.slice()) if (await unqueue(q.id)) n++;
     queuePaused = false;
+    pausedAt = 0;
     if (opts.pausedQueues) opts.pausedQueues.drop(id);
     emitQueue();
     return n;
@@ -2657,7 +2684,7 @@ function createConversation(opts) {
      own. */
   function snapshot() {
     return {
-      title, lastUserAt, lastReplyAt, replyBefore, resumable, asksOpen, asksAsked, queuePaused, queueRestarted, historyRead, firstNamed,
+      title, lastUserAt, lastReplyAt, replyBefore, resumable, asksOpen, asksAsked, queuePaused, pausedAt, queueRestarted, historyRead, firstNamed,
       echoed: newest(echoed), recorded: newest(recorded), dequeued: newest(dequeued), ended: [...ended], gone: newest(gone), cleaned: newest(cleaned),
       turnsBegun, compactionsAsked, noticeText,
       children: [...children], childRunning: [...childRunning], left: [...left.values()].map((c) => ({ ...c })), mine: [...mine.keys()],
@@ -3155,8 +3182,10 @@ function createConversation(opts) {
     /* For the engine: the picks Codex has not taken yet (heldNow). */
     _held: () => heldNow(),
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
-       paused? }. */
-    queued: () => { const ev = queueEvent(); delete ev.type; return ev; },
+       paused? }, with the time it was paused (pausedAt) where that is known. */
+    queued: () => { const ev = queueEvent(); delete ev.type; if (ev.paused && pausedAt) ev.pausedAt = pausedAt; return ev; },
+    waiting,
+    takeBackWaiting,
     unqueue,
     editQueued,
     steerQueued,
@@ -3247,6 +3276,7 @@ function createConversation(opts) {
       asksOpen = b.asksOpen === true;
       asksAsked = b.asksAsked === true;
       queuePaused = b.queuePaused === true;
+      pausedAt = queuePaused ? posMs(b.pausedAt) : 0;
       /* Codex's queue kept running on its own: nothing here restarts it. */
       queueRestarted = true;
       historyRead = true;

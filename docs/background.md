@@ -26,7 +26,7 @@ As soon as the new background process starts, it tells the earlier process to st
 
 The new background process reopens each stopped conversation from its saved transcript, and its chat tab reloads with the full conversation. Codex keeps a conversation locked for about a minute after it closes, so reopening it can take up to a minute. The status bar says "Agent Tower: the background conversations of the earlier version stop and start again in this version."
 
-Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
+Once the conversation reopens, the new background process sends any message you had queued behind the stopped turn. A Codex queue that you paused yourself before the update stays paused. If you send a message during the switch, Agent Tower delivers it to the conversation exactly once. To continue the work of a stopped turn, send the conversation a new message.
 
 ### Slow opening and restart
 
