@@ -111,23 +111,50 @@ async function run(t) {
     const d = path.join(home, "session-list", "windows");
     try { const n = fs.readdirSync(d).find((x) => x === arg.pid + ".json" || (x.startsWith(arg.pid + "-") && x.endsWith(".json")));
       const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
-  /* The processes whose command line names B's folder but not the run's user data folder: a command line that brought B
-     forward without --user-data-dir starts another VS Code on that folder, with the default user data folder. On Linux
-     each comes with its parent, its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */
-  const strays = () => {
+  /* Every process of the machine as { pid, ppid, cmd }, or null when they cannot be read. */
+  const processes = () => {
     try {
       if (process.platform === 'win32') {
-        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"', { encoding: 'utf8', maxBuffer: 1 << 24 })
-          .split(/\r?\n/).filter((l) => holds(l, folderB) && !holds(l, t.user) && !/Get-CimInstance/.test(l)).map((l) => l.slice(0, 300));
+        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.ProcessId + [char]9 + [string]$_.ParentProcessId + [char]9 + $_.CommandLine }"',
+          { encoding: 'utf8', maxBuffer: 1 << 24 }).split(/\r?\n/).filter(Boolean)
+          .map((l) => { const [pid, ppid, ...cmd] = l.split('\t'); return { pid: Number(pid), ppid: Number(ppid), cmd: cmd.join('\t') }; });
       }
       return execSync('ps -eo pid=,ppid=,args=', { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')
-        .filter((l) => l.includes(folderB) && !l.includes(t.user) && !/ps -eo/.test(l)).map((l) => {
-          const [pid, ppid] = l.trim().split(/\s+/);
-          const read = (f) => { try { return fs.readFileSync(`/proc/${pid}/${f}`, 'utf8'); } catch (_) { return ''; } };
-          const xdg = (read('environ').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16);
-          return { pid: Number(pid), ppid: Number(ppid), argv: read('cmdline').split('\0').filter(Boolean).map((a) => a.slice(0, 200)), xdg };
-        });
-    } catch (e) { return null; }
+        .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] }));
+    } catch (_) { return null; }
+  };
+  /* The ids of this run's processes: this one and those under it, the run's VS Code and what it started among them. */
+  const ours = (list) => {
+    const kids = new Map();
+    for (const q of list) kids.set(q.ppid, [...(kids.get(q.ppid) || []), q.pid]);
+    const seen = new Set([process.pid]);
+    for (const todo = [process.pid]; todo.length;) for (const k of kids.get(todo.pop()) || []) if (!seen.has(k)) { seen.add(k); todo.push(k); }
+    return seen;
+  };
+  /* VS Code main processes (no --type= in the command line, which every one of its helper processes has) on B's folder
+     that are not this run's: a command line that brings B forward and does not reach the run's VS Code starts another
+     one on that folder, whatever user data folder it was given, and the command line ends, which leaves it outside the
+     run's process tree. On Windows a user data folder with its drive letter in the other case names another pipe, and
+     so another VS Code. One that ends within 15 s was a command line handing its arguments to the run's VS Code. On
+     Linux each comes with its whole argv and its XDG_RUNTIME_DIR, by which VS Code finds the running instance. */
+  const strays = async () => {
+    const main = (list) => { const mine = ours(list); return list.filter((q) => !mine.has(q.pid) && holds(q.cmd, folderB) && !/(^|\s)"?--type=/.test(q.cmd)); };
+    const first = processes();
+    if (!first) return null;
+    let left = main(first);
+    const pids = new Set(left.map((q) => q.pid));
+    for (const end = Date.now() + 15000; left.length && Date.now() < end;) {
+      await sleep(1000);
+      const now = processes();
+      if (!now) return null;
+      left = main(now).filter((q) => pids.has(q.pid));
+    }
+    return left.map((q) => {
+      if (process.platform !== 'linux') return { pid: q.pid, ppid: q.ppid, cmd: q.cmd.slice(0, 300) };
+      const read = (f) => { try { return fs.readFileSync(`/proc/${q.pid}/${f}`, 'utf8'); } catch (_) { return ''; } };
+      const xdg = (read('environ').split('\0').find((e) => e.startsWith('XDG_RUNTIME_DIR=')) || '').slice(16);
+      return { pid: q.pid, ppid: q.ppid, argv: read('cmdline').split('\0').filter(Boolean).map((a) => a.slice(0, 200)), xdg };
+    });
   };
   /* The lines Agent Tower's output wrote, in this run's windows, when bringing the window on `folder` to the front. */
   const frontLines = (folder) => {
@@ -212,7 +239,7 @@ async function run(t) {
     check(!!said && said.every((l) => holds(l, `--user-data-dir ${t.user}`) || holds(l, `--user-data-dir "${t.user}"`)),
       `${name}: a VS Code command line given the run's user data folder brings ${label} to the front`, said || []);
     await sleep(4000);
-    const got = strays();
+    const got = await strays();
     if (Array.isArray(got) && got.length) {
       const hosts = await call('return { pid: process.pid, ppid: process.ppid, xdg: process.env.XDG_RUNTIME_DIR || "" };').catch(() => null);
       let main = '';
