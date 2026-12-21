@@ -220,7 +220,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import SESSION_NAME, listed  # noqa: E402
-from plan_common import epoch, note_suggestion, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
+from plan_common import epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output  # noqa: E402
 import plan_agent as A  # noqa: E402
 import agent_states  # noqa: E402
 import steward_table  # noqa: E402
@@ -414,6 +414,19 @@ def resume_said(r, text):
     return "Not done: %s" % reason, False
 
 
+def written(directory, request):
+    """supervising.write_request(). A write refused where this agent says why that happens (refused_write) is printed
+    with that, and (None, None) returned; any other error is raised as before."""
+    try:
+        return write_request(directory, request)
+    except OSError as e:
+        why = refused_write(e)
+        if not why:
+            raise
+        print("Not done: the request could not be written (%s).%s" % (e, why))
+        return None, None
+
+
 def read_input():
     # Read as bytes: on Windows the console code page would otherwise decode the message, and fail on Chinese.
     raw = sys.stdin.buffer.read()
@@ -499,10 +512,12 @@ def archive(args):
         return 1
     directory = os.path.join(sup, RELAY_DIR)
     rid = str(uuid.uuid4())
-    request_file, result = write_request(directory, stamped({
+    request_file, result = written(directory, stamped({
         "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": me,
         "term": steward_table.term_of(table, ids[0]), "terms": {sid: steward_table.term_of(table, sid) for sid in ids},
         "at": int(time.time() * 1000)}, me, "", ids=" ".join(ids)))
+    if request_file is None:
+        return 1
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -631,10 +646,12 @@ def transfer(args):
         return 1
     directory = os.path.join(sup, RELAY_DIR)
     text = reason[:MAX_REASON] if auto else ""
-    request_file, result = write_request(directory, stamped({
+    request_file, result = written(directory, stamped({
         "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "named": named, "text": text, "steward": me,
         "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000),
         **({"auto": True} if auto else {})}, me, text, to=target, ids=" ".join(named), auto=auto))
+    if request_file is None:
+        return 1
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -775,7 +792,7 @@ def suggest_title(args):
     try:
         earlier = note_suggestion(mine, key, was, new, why)
     except OSError as e:
-        print("Not done: your titling record could not be written (%s)." % e)
+        print("Not done: your titling record could not be written (%s).%s" % (e, refused_write(e)))
         return 1
     if earlier:
         print('Not noted: "%s" was already suggested at %s; do not bring it up again.'
@@ -924,7 +941,9 @@ def main(argv):
     stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": dict({"folder": target, "temp": temporary}, **shown),
                                   "--resume": dict({"to": target}, **shown), "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
     directory = os.path.join(sup, RELAY_DIR)
-    request_file, result = write_request(directory, request)
+    request_file, result = written(directory, request)
+    if request_file is None:
+        return 1
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
     deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening else OTHER_WAIT_SECONDS)
     while time.time() < deadline:
