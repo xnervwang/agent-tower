@@ -22,46 +22,31 @@
  * and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION (a release whose
- * host keeps its work going after a newer build claims it), downloaded into the run's folder (oldPackage()).
+ * host keeps its work going after a newer build claims it; AGENT_TOWER_OLD_VERSION names another): its package in the
+ * folder that holds the repository when it is there, else downloaded into the run's folder (oldPackage()).
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
+const { fetchVsix } = require('./old-extensions');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const TOWER = 'xnervwang.agent-tower';
 const OLD_VERSION = '1.1.0';
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const ASKS = 'Hello there, please fix the failing test';
 const EDITOR = '#workbench\\.parts\\.editor';
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 
-/* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION downloaded into `dir` once, from the Visual Studio
-   Marketplace, which keeps every release, or else from Open VSX, which keeps only the latest few. */
-async function oldPackage(dir) {
-  const given = process.env.AGENT_TOWER_OLD_VSIX;
+/* The released package: AGENT_TOWER_OLD_VSIX, or else OLD_VERSION as lib/old-extensions.js fetchVsix() gives it,
+   beside the repository or downloaded into `dir` once. o: { env, beside }, for the tests. */
+async function oldPackage(dir, o = {}) {
+  const env = o.env || process.env;
+  const given = env.AGENT_TOWER_OLD_VSIX;
   if (given && fs.existsSync(given)) return given;
-  const version = process.env.AGENT_TOWER_OLD_VERSION || OLD_VERSION;
-  const file = path.join(dir, `agent-tower-${version}.vsix`);
-  if (fs.existsSync(file)) return file;
-  fs.mkdirSync(dir, { recursive: true });
-  const urls = [
-    `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/xnervwang/vsextensions/agent-tower/${version}/vspackage`,
-    `https://open-vsx.org/api/xnervwang/agent-tower/${version}/file/xnervwang.agent-tower-${version}.vsix`,
-  ];
-  const failed = [];
-  let body = null;
-  for (const url of urls) {
-    const r = await fetch(url, { redirect: 'follow' }).catch((e) => ({ ok: false, status: e.message }));
-    const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-    if (b && b.subarray(0, 2).toString() === 'PK') { body = b; break; }
-    failed.push(`${url}: ${b ? 'not a .vsix' : `HTTP ${r.status}`}`);
-  }
-  if (!body) throw new Error(`downloading Agent Tower ${version}: ${failed.join('; ')}`);
-  fs.writeFileSync(`${file}.part`, body);
-  fs.renameSync(`${file}.part`, file);
-  return file;
+  return fetchVsix(TOWER, env.AGENT_TOWER_OLD_VERSION || OLD_VERSION, dir, { beside: o.beside });
 }
 
 /* The build id in the path a host process runs from: src/agent-host/install.js names each copy of the host after its

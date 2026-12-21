@@ -5,9 +5,12 @@
 'use strict';
 /*
  * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program at the version
- * test/codex-protocol.json records: the program named by AGENT_TOWER_CHAT_CODEX_PROGRAM if it reports that version,
- * else one downloaded from npm (test/codex-against-latest.js fromNpm); the variable is for a machine that cannot reach
- * npm. That program runs the conversation; its model is a stand-in server on 127.0.0.1, set in the config.toml of
+ * test/codex-protocol.json records (codexProgram()): the program named by AGENT_TOWER_CHAT_CODEX_PROGRAM if it reports
+ * that version; else the program of npm's package of that version for this machine, when that package is in the folder
+ * that holds the repository under npm's name for it (codex-<version>-<platform>-<arch>.tgz, as
+ * test/vscode/chat/prefetch-packages.js puts it there for the macOS virtual machines, which have no network), unpacked
+ * as a download is; else one downloaded from npm (test/codex-against-latest.js fromNpm). That program runs the
+ * conversation; its model is a stand-in server on 127.0.0.1, set in the config.toml of
  * the window's Codex home, with features.default_mode_request_user_input and
  * tools.experimental_request_user_input.enabled on, so that Codex offers the tool in its default mode. Codex 0.177 and
  * later ask such a question without blocking (isBlocking false), and answer it themselves when nobody does.
@@ -31,7 +34,8 @@ const http = require('http');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
-const { fromNpm } = require(path.join(ROOT, 'test', 'codex-against-latest.js'));
+const { fromNpm, fromTarball, tarballName } = require(path.join(ROOT, 'test', 'codex-against-latest.js'));
+const officialPackage = require('./official-package');
 const { sideLeftAsFound } = require('./editor-room');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'codex-protocol.json'), 'utf8')).codex;
 
@@ -164,24 +168,41 @@ function readAsk(broken) {
   };
 }
 
+/* The codex program the step runs, as the top of this file says: { program, named: true } for the one
+   AGENT_TOWER_CHAT_CODEX_PROGRAM names, { program, from, local: true } for the package beside the repository, else
+   fromNpm()'s { program, from }. o: { env, beside, fromNpm }, for the tests. */
+async function codexProgram(work, o = {}) {
+  const env = o.env || process.env;
+  const named = String(env.AGENT_TOWER_CHAT_CODEX_PROGRAM || '').trim();
+  if (named) return { program: named, named: true };
+  const local = officialPackage.beside(tarballName(VERSION), { dir: o.beside });
+  if (local) return { ...await fromTarball(local, work), local: true };
+  return (o.fromNpm || fromNpm)(work, VERSION);
+}
+
+/* What `program --version` prints, or the error running it gave. */
+function versionOf(program) {
+  try { return cp.execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { return String(e && e.message || e); }
+}
+
 /* t: { page, call, ext, check, shot, until, frameWith, folder, root, codexGuard: { program(real, { codexHome, cwd }), env() } } */
 async function run(t) {
   const { page, call, ext, check, shot, until, frameWith, folder, root } = t;
   const work = path.join(root, 'cx-ask-live');
   fs.mkdirSync(work, { recursive: true });
-  let program = (process.env.AGENT_TOWER_CHAT_CODEX_PROGRAM || '').trim();
-  if (program) {
-    let said = '';
-    try { said = cp.execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { said = String(e && e.message || e); }
-    if (!check(said.split(/\s+/).includes(VERSION), `AGENT_TOWER_CHAT_CODEX_PROGRAM reports codex ${VERSION}`, { program, said })) return;
-  } else {
-    try { ({ program } = await fromNpm(work, VERSION)); } catch (e) {
-      check(false, `codex ${VERSION} is downloaded from npm`,
-        `${String(e && e.message || e)}; on a machine that cannot reach npm, point AGENT_TOWER_CHAT_CODEX_PROGRAM at a codex ${VERSION} binary`);
-      return;
-    }
-    check(true, `codex ${VERSION} is downloaded from npm`);
+  let got;
+  try { got = await codexProgram(work); } catch (e) {
+    check(false, `codex ${VERSION} is downloaded from npm`,
+      `${String(e && e.message || e)}; on a machine that cannot reach npm, put npm's package ${tarballName(VERSION)} in ${officialPackage.BESIDE} `
+      + `(test/vscode/chat/prefetch-packages.js) or point AGENT_TOWER_CHAT_CODEX_PROGRAM at a codex ${VERSION} binary`);
+    return;
   }
+  const { program } = got;
+  if (got.named || got.local) {
+    const said = versionOf(program);
+    const what = got.named ? `AGENT_TOWER_CHAT_CODEX_PROGRAM reports codex ${VERSION}` : `codex ${VERSION} is unpacked from ${got.from}, beside the repository; not downloaded`;
+    if (!check(said.split(/\s+/).includes(VERSION), what, { program, said })) return;
+  } else check(true, `codex ${VERSION} is downloaded from npm`);
   const where = await call('const p = require("path"), os = require("os"); return { codexHome: process.env.CODEX_HOME || p.join(os.homedir(), ".codex"), folder: (vscode.workspace.workspaceFolders || [])[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : "" };');
   const home = where && where.codexHome;
   if (!check(!!home, "the window's Codex home is known", where)) return;
@@ -289,4 +310,4 @@ async function ask(t, model, chat, where, n) {
 
 /* The step opens its second conversation in the secondary side bar; sideLeftAsFound puts the side bar back as the step
    found it, so that later steps have the editor area's width (lib/editor-room.js). */
-module.exports = { run: sideLeftAsFound(run), startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };
+module.exports = { run: sideLeftAsFound(run), codexProgram, startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };
