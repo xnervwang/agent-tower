@@ -267,14 +267,16 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     /* The engines that loaded: [{ id, label, loginArgs, channels(), program(), askProgram() }]. Both give the engine's
        program(); where the engine could not say, as a view of the conversation host's engine while no host answers
        (src/agent-host/remote.js), program() gives '', for what starts the program, and askProgram() rejects, for what
-       tells whether the program is there. */
+       tells whether the program is there. askProgram() is the engine's own askProgram() where it has one, as that view
+       has, which also gives up on a host that does not answer in time. */
     engines: () => [...loaded].map(([id, e]) => {
-      const ask = () => Promise.resolve().then(() => (typeof e.program === 'function' ? e.program() : ''));
+      const run = (name) => () => Promise.resolve().then(() => (typeof e[name] === 'function' ? e[name]() : ''));
+      const ask = run('program');
       return {
         id, label: e.label || registry.labelOf(id), loginArgs: Array.isArray(e.loginArgs) ? e.loginArgs.slice() : [],
         channels: () => (contexts[id] && typeof contexts[id].channels === 'function' ? contexts[id].channels() : []),
         program: () => ask().catch(() => ''),
-        askProgram: ask,
+        askProgram: typeof e.askProgram === 'function' ? run('askProgram') : ask,
       };
     }),
     dispose: async () => {

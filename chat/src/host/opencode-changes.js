@@ -19,6 +19,7 @@
  */
 const path = require('path');
 const noticeTime = require('../../../src/notice-time');
+const { unreachedNotice } = require('./background');
 const { sidesOf, totalsOf } = require('../opencode/session-changes');
 
 const CHANGES_SCHEME = 'agenttowerchat-oc-changes';
@@ -139,7 +140,7 @@ function createOpenCodeChanges({ vscode, conversation, id: given = '', post, tit
       reading = false;
       tell();
       log(`reading the changes of ${id} failed: ${messageOf(e)}`);
-      Promise.resolve(noticeTime.warning(vscode, `The conversation’s changes could not be read: ${messageOf(e)}`)).catch(() => {});
+      Promise.resolve(noticeTime.warning(vscode, unreachedNotice(e) || `The conversation’s changes could not be read: ${messageOf(e)}`)).catch(() => {});
       return 'failed';
     }
     reading = false;

@@ -398,6 +398,7 @@ const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
+const { unreachedNotice } = require('../host/background');
 const { execFile } = require('child_process');
 /* The open pull requests Claude Code pages' Review PR #N offers, kept for all the pages of the window. */
 const reviewOffers = require('../host/claude-review-offer').create();
@@ -4603,8 +4604,10 @@ ${files.scripts}
     if (this.ready && parent) this.post({ type: 'parent', parent, open: !!this.links });
   }
 
+  /* One of a request no background process took is said as the background process's notices say it (src/host/
+     background.js unreachedNotice). */
   showError(err) {
-    const text = (err && err.message) || String(err);
+    const text = unreachedNotice(err) || (err && err.message) || String(err);
     Promise.resolve(noticeTime.error(this.vscode, text)).catch(() => {});
   }
 

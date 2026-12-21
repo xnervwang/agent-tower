@@ -28,6 +28,7 @@ const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
 const { requestsOutliveTurns, requestOutlivesTurn } = require('../../../src/agent-host/journal');
+const { unreachedNotice } = require('./background');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -614,7 +615,9 @@ function createSessionManager(deps) {
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
       log(`opening ${id} failed: ${(err && err.stack) || err}`);
-      return { ok: false, pid: 0, error: String((err && err.message) || err), ...failureOf(err) };
+      /* Its tab says why (chat-editor.js fail()): for a request no background process took, as the background
+         process's notices say it, without the paths of the connection's error. */
+      return { ok: false, pid: 0, error: unreachedNotice(err) || String((err && err.message) || err), ...failureOf(err) };
     }
   }
 
