@@ -4,22 +4,24 @@
 
 'use strict';
 /*
- * A message queued behind a Codex turn when the turn ends just as the conversation host may hand over to a newer
- * build, for test/vscode/chat/run.js (step host-handover-queued) on the fake backend and the stand-in Codex app-server
- * (test/fake-codex/conv.js, with release-file.js letting the step release the stand-in's held turns through a file). A
- * window of its own, with agentTower.chat.runInBackground on, runs a build of the package under test whose build id
- * differs from the package's own (lib/own-build.js).
+ * A message queued behind a Codex turn as an update is installed, for test/vscode/chat/run.js (step
+ * host-handover-queued) on the fake backend and the stand-in Codex app-server (test/fake-codex/conv.js, with
+ * release-file.js letting the step release the stand-in's held turns through a file). A window of its own, with
+ * agentTower.chat.runInBackground on, runs a build of the package under test whose build id differs from the
+ * package's own (lib/own-build.js).
  *
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
  * runs, waits in Codex's queue. The package under test is then installed over that build with --force, in the same
  * extensions and user data folders, and the window is only reloaded: the package under test is the newer build, whose
- * host starts beside the older one, and the older host keeps the conversation while its turn runs (host.js retire()).
- * The step releases the turn. Codex starts the queued message as a turn of its own a moment after the turn before it
- * has completed, in the same app-server; that turn too is held, and the step releases it a few seconds later. The
- * queued message has to be answered once, on its page and in Codex's record (the stand-in's saved state), by the
- * app-server that ran from the start. Then the conversation goes to the newer host and the older host exits.
+ * host has the older one stop all it has (host.js stopEarlier()). With nothing released:
  *
- * The step takes the picture hq1-after-handover of the Codex page once the newer host runs alone.
+ *   - the older host stops the turn, once, on its app-server and exits, and the newer host runs alone; that
+ *     app-server has gone;
+ *   - the stopped turn has no reply, on its page or in Codex's record (the stand-in's saved state);
+ *   - with nothing done, the queued message starts one turn of its own in the newer host, its queue empty; held too,
+ *     the step releases it, and it is answered once, on its page and in Codex's record, counted again a few seconds on.
+ *
+ * The step takes the picture hq1-after-handover of the Codex page once the queued message is answered.
  *
  * The step prints a timeline of what it did and what the host logged, and copies the host's log and the window's logs
  * into the run's folder.
@@ -39,10 +41,9 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const FIRST = 'hold';
 const QUEUED = 'hold the queued words';
 const REPLY = `Done: ${QUEUED}`;
-/* How long the host may take to hand over once asked. */
+/* How long the older host may take to stop its conversations and exit, and the queued message's turn to begin in the
+   newer one. */
 const HANDOVER_MS = 120000;
-/* How long the queued message's turn runs before the step releases it. */
-const QUEUED_RUNS_MS = 5000;
 
 /* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
    its build). */
@@ -105,13 +106,17 @@ async function run(t) {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     return f ? f.evaluate(idleCount, text).catch(() => -1) : -1;
   };
-  /* The turns of Codex's record of `id` that hold the queued message, and how many of them have a reply. */
+  /* The turns of Codex's record of `id` that hold the queued message, how many of them have a reply, what waits in its
+     queue, and whether its first turn (the held one) has a reply. */
   const record = (id) => {
     let s = {};
     try { s = JSON.parse(fs.readFileSync(state, 'utf8')); } catch (_) { s = {}; }
-    const turns = ((s[id] || {}).turns || []).filter((x) => (x.items || []).some((i) => i.type === 'userMessage' && JSON.stringify(i.content || []).includes(QUEUED)));
-    return { turns: turns.length, replied: turns.filter((x) => (x.items || []).some((i) => i.type === 'agentMessage')).length };
+    const all = (s[id] || {}).turns || [];
+    const turns = all.filter((x) => (x.items || []).some((i) => i.type === 'userMessage' && JSON.stringify(i.content || []).includes(QUEUED)));
+    const replied = (x) => !!x && (x.items || []).some((i) => i.type === 'agentMessage');
+    return { turns: turns.length, replied: turns.filter(replied).length, queue: ((s[id] || {}).queue || []).length, firstReplied: replied(all[0]) };
   };
+  const logged = () => { try { return fs.readFileSync(codexLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
   const hostLogLines = () => hostLines(hostLog, logFrom);
   let out = null;
   try {
@@ -135,8 +140,9 @@ async function run(t) {
     const servers = appServers();
     check(servers.length === 1, `${label}: one stand-in app-server runs the conversation`, servers);
 
-    // Q2. Install the package under test over it and only reload the window: the host of the newer build starts beside
-    // the older one, which keeps the conversation while its turn runs.
+    // Q2. Install the package under test over it and only reload the window: the older host stops all it has and
+    // exits, and the newer one runs alone.
+    const linesBefore = logged().length;
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the window's own build, in the same folders`, r1.out);
@@ -148,52 +154,50 @@ async function run(t) {
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
     const newBuild = (claim && claim.build) || '';
     const oldPid = first[0] ? first[0].pid : 0;
-    const both = await until(() => { const now = hostProcesses(base); return now.length === 2 && now.some((p) => p.pid === oldPid) && newBuild && now.some((p) => buildOfProc(p) === newBuild) ? now : null; }, HANDOVER_MS);
-    mark(`the host of the newer build runs beside the older one ${!!both}`);
-    check(!!both, `${label}: with the Codex turn running, the host of the newer build starts beside the older one`, { newBuild, hosts: hostProcesses(base) });
-    const runningThere = !!(await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null) : null; }, 30000));
-    /* The newer host starts an app-server of its own for its listings. */
-    check(runningThere && servers.every((pid) => appServers().includes(pid)), `${label}: the turn still runs, in the same app-server`, { runningThere, before: servers, now: appServers() });
+    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== oldPid && newBuild && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
+    const newPid = alone ? alone[0].pid : 0;
+    const stops = hostLogLines().some((l) => l.pid === newPid && /it stops its 1 conversation\(s\) and lets go of them/.test(l.text));
+    mark(`the newer host runs alone ${!!alone}`);
+    check(!!alone && stops, `${label}: with the Codex turn running, the older host stops its conversation and exits, and the host of the newer build runs alone`, { newBuild, hosts: hostProcesses(base), stops });
 
-    // Q3. The turn released: Codex starts the queued message at once in the same app-server, which is held too.
-    mark('releasing the first turn');
-    releaseNow();
-    await sleep(QUEUED_RUNS_MS);
-    const during = hostProcesses(base);
-    mark(`${QUEUED_RUNS_MS / 1000} s on, the hosts run builds ${during.map((p) => buildOfProc(p) || 'none').join(', ')}`);
-    const stillThere = !hostLogLines().some((l) => l.pid === oldPid && l.text.startsWith(`codex:${cx} moves to the newer host`));
-    check(stillThere && servers.every((pid) => appServers().includes(pid)), `${label}: while the queued message's turn runs, the conversation is still in the older host, on the app-server that ran from the start`,
-      { stillThere, before: servers, now: appServers() });
+    // Q3. The turn stopped, once, on the app-server that ran it, which has gone.
+    const interrupts = logged().slice(linesBefore).filter((l) => l.method === 'turn/interrupt' && l.params && l.params.threadId === cx).length;
+    const gone = await until(() => (servers.every((pid) => !appServers().includes(pid)) ? true : null), 30000);
+    check(interrupts === 1 && !!gone, `${label}: the turn is stopped once on the app-server that ran it, and that app-server has gone`, { interrupts, before: servers, now: appServers() });
+
+    // Q4. With nothing done, the queued message starts one turn of its own in the newer host; the stopped turn has no reply.
+    const began = await until(() => { const k = record(cx); return k.turns >= 1 && k.queue === 0 ? k : null; }, HANDOVER_MS);
+    await front(cx, 30000);
+    const stoppedReply = await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate((x) => (document.getElementById('log') || {}).textContent.split(x).length - 1, `Done: ${FIRST}`).catch(() => null) : null; }, 15000);
+    mark(`the queued message's turn began ${!!began}; Codex's record: ${JSON.stringify(record(cx))}`);
+    check(!!began && began.turns === 1 && stoppedReply === 0 && !record(cx).firstReplied,
+      `${label}: with nothing done, the queued message starts one turn of its own in the newer host, its queue empty, and the stopped turn has no reply`, { record: record(cx), stoppedReply });
+
+    // Q5. Released, it is answered once, on its page and in Codex's record, and still once 3 s on.
     mark('releasing the queued message\'s turn');
     releaseNow();
-
-    // Q4. The queued message answered once, on its page and in Codex's record.
-    await front(cx, 30000);
-    const replies = await until(async () => { const k = await countIdle(cx, REPLY); return k >= 1 ? k : null; }, 30000);
-    await sleep(2000);
+    const replies = await until(async () => { const k = await countIdle(cx, REPLY); return k >= 1 ? k : null; }, 60000);
+    await sleep(3000);
+    const again = await countIdle(cx, REPLY);
     const words = await countIdle(cx, QUEUED);
     const kept = record(cx);
-    mark(`its page has the reply ${replies || 0} time(s) and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
-    check(replies === 1 && words === 2, `${label}: the queued message gets exactly one reply on its page`, { replies, words });
-    check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record holds one turn for the queued message, with its reply`, kept);
-    // Q5. Then the conversation goes to the newer host, and the older host exits.
-    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
-    const wentOut = hostLogLines().some((l) => l.pid === oldPid && l.text.startsWith(`codex:${cx} moves to the newer host`));
-    mark(`the conversation went to the newer host ${wentOut}; the newer host runs alone ${!!alone}`);
-    check(!!alone && wentOut, `${label}: once its turns are over the conversation goes to the newer host, and the older host exits`, { hosts: hostProcesses(base), wentOut });
+    const bar = await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate(() => ({ paused: /Queue paused/.test(document.body.innerText) })).catch(() => null) : null; }, 10000);
+    mark(`its page has the reply ${replies || 0} time(s), ${again} 3 s on, and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
+    check(replies === 1 && again === 1 && words === 2 && !!bar && !bar.paused, `${label}: the queued message gets exactly one reply on its page, counted again 3 s on, with no word that the queue is paused`, { replies, again, words, bar });
+    check(kept.turns === 1 && kept.replied === 1 && kept.queue === 0, `${label}: Codex's record holds one turn for the queued message, with its reply`, kept);
     await front(cx);
     await w.page.mouse.move(2, 450);
     await t.shot('hq1-after-handover', { on: w.page, part: EDITOR, features: ['host handover queued'],
-      expect: `A Codex chat tab in front: its page has the message "${FIRST}" with the reply "Done: ${FIRST}", then the message "${QUEUED}" with the reply "${REPLY}", each reply once; its message box at the foot is empty and idle, with no queued message above it. No blank page, no error notice, no note that a turn was stopped or interrupted.` });
-    out = { handedOver: wentOut, replies, words, kept };
+      expect: `A Codex chat tab in front, after an update stopped the conversation of the earlier version: its page has the message "${FIRST}" with no reply "Done: ${FIRST}" (that turn was stopped), then the message "${QUEUED}" with the reply "${REPLY}", once; its message box at the foot is empty and idle, with no queued message above it and no word that the queue is paused. No blank page, no error notice.` });
+    out = { replies, again, words, kept };
   } finally {
     const lines = hostLogLines();
-    for (const l of lines.filter((x) => /handing the host over|handing the conversations over|moves to the newer host|goes on here|asks the host to hand|took a message|carried|stdin: write after end|app-server exited|listening on|took on .* program/.test(x.text))) {
+    for (const l of lines.filter((x) => /handing the host over|handing the conversations over|moves to the newer host|goes on here|asks the host to hand|took a message|carried|stdin: write after end|app-server exited|listening on|took on .* program|stops its|queue|stopped/.test(x.text))) {
       marks.push({ at: l.at, what: `host ${l.pid}: ${l.text.replace(/ on \S+host\.sock/, '')}` });
     }
     const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;
     for (const m of marks.sort((a, b) => a.at - b.at)) console.log(`  note  ${label} ${new Date(m.at).toISOString().slice(11, 23)} (+${((m.at - t0) / 1000).toFixed(1)} s) ${m.what}`);
-    if (out) console.log(`  note  ${label} result: ${out.handedOver ? 'handed over' : 'no hand-over in the log'}; the reply on the page ${out.replies} time(s)`);
+    if (out) console.log(`  note  ${label} result: the reply on the page ${out.replies} time(s), ${out.again} 3 s on`);
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     try { fs.copyFileSync(codexLog, path.join(t.out, `${name}-codex.jsonl`)); } catch (_) { /* none */ }
