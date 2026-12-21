@@ -3091,7 +3091,8 @@ function createHost(deps) {
   /* The messages the program of conversation `key` keeps queued in the earlier host, or that wait in the conversation
      itself there, taken back there (the newest first, as Claude Code's engine takes them back before it restarts its
      program) and kept here, in the order sent, each with what went with it (`extra`, else its attachments): taken back,
-     none is left in a queue, there or here (`back`). */
+     none is left in a queue, there or here (`back`). One that waited in a Codex conversation keeps how many of the
+     messages in Codex's queue were sent before it (`ahead`, waiting()), which goOnTaken() goes by. */
   async function takeBackQueued(rl, key) {
     let q = [];
     try { q = await rl.request('queued', { key }); } catch (e) { log(`${key}: reading what its program keeps queued in the earlier host: ${(e && e.message) || e}`); return; }
@@ -3108,7 +3109,7 @@ function createHost(deps) {
     keepTaken(key, back.map((m) => {
       const ev = held.find((x) => x.messageId === m.messageId);
       const extra = m.extra && typeof m.extra === 'object' && !Array.isArray(m.extra) ? m.extra : extraOfAttachments(m.attachments);
-      return { text: String(m.text || ''), extra, at: (ev && Number(ev.at)) || now(), id: m.messageId, back: true };
+      return { text: String(m.text || ''), extra, at: (ev && Number(ev.at)) || now(), id: m.messageId, back: true, ...(Number.isSafeInteger(m.ahead) && m.ahead >= 0 ? { ahead: m.ahead } : {}) };
     }));
     log(`${key}: took back ${back.length} message(s) its program kept queued in the earlier host; each is sent here once it opens`);
   }
@@ -3147,33 +3148,46 @@ function createHost(deps) {
     log(`${rec.key}: ${list.length} message(s) waited behind its turn in the earlier host as it stopped; each is sent here once it opens`);
   }
   /* The messages kept for `rec` as the earlier host stopped (takenOver), now that it is open here: each one its record
-     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. A queue its
-     events showed messages in goes on first, as it would have there; one not known to hold any is looked at alongside,
-     so that a program that keeps none, whose queue never comes, does not hold those messages back for QUEUE_READ_MS. */
+     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. Its queue, where
+     the earlier host's stop may have paused it (queuesCut), and those messages go on in the order the user sent them:
+     the queue first where its events showed messages in it, as it would have gone on there, or where the first message
+     taken back from the earlier host (`back`) was sent after messages in it (`ahead` above 0); else those messages are
+     sent at once, and the queue is looked at once the first of them has been taken or turned down (its receipt's
+     result), as a turn that message starts leaves Codex to go on with the queue after it, and a queue started meanwhile
+     would come first. With nothing taken back, a queue not known to hold messages is looked at alongside, so that a
+     program that keeps none, whose queue never comes, holds nothing back for QUEUE_READ_MS. */
   async function goOnTaken(rec) {
-    if (queuesCut.has(rec.key)) {
-      const cut = queuesCut.get(rec.key);
-      queuesCut.delete(rec.key);
+    const cut = queuesCut.get(rec.key);
+    queuesCut.delete(rec.key);
+    const list = takenOver.get(rec.key);
+    const back = list ? list.filter((m) => m.back === true) : [];
+    const queueFirst = !!cut && (cut.known || (back.length > 0 && back[0].ahead > 0));
+    const queueAfter = !!cut && !queueFirst && back.length > 0;
+    if (cut && !queueAfter) {
       const going = goOnStoppedQueue(rec, cut.at);
-      if (cut.known) await going;
+      if (queueFirst) await going;
       else going.catch((e) => log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`));
     }
-    const list = takenOver.get(rec.key);
     if (!list) return;
     takenOver.delete(rec.key);
     /* Codex keeps its queue with the conversation: one still in it there is not sent again (queueOf()); nor is any while
        its queue cannot be read (null: carried.js fateOf() 'unsure'), as goOnCarried() does. One taken back from the
        earlier host (`back`) is in no queue. */
     const queued = rec.engine === 'codex' && list.some((m) => m.back !== true) ? await queueOf(rec) : [];
-    if (records.get(rec.key) !== rec) { takenOver.set(rec.key, list); return; }
+    if (records.get(rec.key) !== rec) { takenOver.set(rec.key, list); if (queueAfter) queuesCut.set(rec.key, cut); return; }
     const events = rec.ring.all();
+    let first = null;
     for (const m of list) {
       const fate = carried.fateOf(events, m, { queued: m.back === true ? [] : queued });
       if (fate === 'missing' || fate === 'cut') {
         log(`${rec.key}: a message that waited in the earlier host as it stopped is sent here`);
-        hand(rec, m.text, m.extra);
+        const got = hand(rec, m.text, m.extra);
+        if (!first) first = got;
       } else log(`${rec.key}: a message that waited in the earlier host as it stopped is ${fate === 'answered' ? 'answered already' : fate === 'queued' ? 'in its queue still' : fate === 'later' ? 'followed by another message' : fate === 'failed' ? 'one whose turn failed' : fate === 'partial' ? 'begun and answered in part' : 'not known to have been cut off'}; it is left as it is`);
     }
+    if (!queueAfter) return;
+    if (first) await Promise.resolve(first.result).catch(() => null);
+    await goOnStoppedQueue(rec, cut.at);
   }
   /* The queue of `rec`, a conversation whose program keeps its own (Codex's), now that it is open here: a turn the
      earlier host stopped as it was asked to (stopEarlier(), at `stopAt`) left it paused, as a stopped turn does (Codex's
