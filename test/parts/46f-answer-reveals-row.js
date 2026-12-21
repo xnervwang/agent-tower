@@ -48,7 +48,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return q ? conv.getTreeItem(q).id : '';
   };
 
+  /* What the Answer view's page is sent, each with the command run last when it was sent. */
+  const answer = b.control.state.webviews['agentTower.answer'];
+  const posted = [];
+  answer.resolveWebviewView({ webview: { options: {}, html: '', onDidReceiveMessage() {},
+    postMessage: (m) => { posted.push([m, (b.control.state.commands.slice(-1)[0] || [])[0]]); return Promise.resolve(true); } }, onDidDispose() {} });
   await h['agentTower.answerQuestionOf']({ sourceId: 'codex', sessionId: 'run' });
+  const caret = posted.filter(([m]) => m.type === 'focus');
+  eq([caret.length, caret[0] && caret[0][0].key === answer.current.key, caret[0] && caret[0][1]], [1, true, 'agentTower.answer.focus'],
+    'once the Answer view has the focus, its page is told to put the caret in the box: one focused while the focus was on its way does not keep it');
   const first = said();
   eq([first && first.label, first && first.id === drawn('Running one', '2'), first && first.select, first && first.focus, first && first.kinds],
     ['2. Main or hotfix?', true, true, true, ['conversation']],

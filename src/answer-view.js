@@ -264,6 +264,13 @@ class AnswerView {
     this.paint();
   }
 
+  /** Puts the caret in the box of the question on screen. Called once the view has the focus: the box show() focuses
+      while VS Code is still moving the focus to the view does not keep it, and the page's body has the focus instead. */
+  focusBox() {
+    if (!this.view || !this.current || this.current.mode === 'brief') return;
+    this.view.webview.postMessage({ type: 'focus', key: this.current.key });
+  }
+
   setRestricted(on) {
     if (!!on === this.restricted) return;
     this.restricted = !!on;
@@ -486,6 +493,7 @@ class AnswerView {
     /* Cleared only while the box still holds what was sent: anything typed since belongs to the reader. */
     if (m.type === 'clear') { if (m.key === key && $('text').value === m.text) { $('text').value = ''; ready(); } return; }
     if (m.type === 'suggest') { if (m.key === key && $('text').value === m.old) { $('text').value = m.text; ready(); } return; }
+    if (m.type === 'focus') { if (m.key === key && can) $('text').focus(); return; }
     if (m.type === 'empty') {
       $('main').style.display = 'none'; $('brief').style.display = 'none'; $('empty').style.display = ''; $('empty').textContent = m.text;
       return;

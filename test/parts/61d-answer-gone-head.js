@@ -65,6 +65,12 @@ module.exports = async ({ eq, root }) => {
   page.post(last());
   eq([last().gone, gone().textContent, gone().style.display], ['', '', 'none'], 'the line goes once the row asks it again');
 
+  let caret = 0;
+  page.els.text.focus = () => { caret++; };
+  page.post({ type: 'focus', key: last().key });
+  page.post({ type: 'focus', key: 'another question' });
+  eq(caret, 1, 'told to, the page puts the caret in the box of the question it shows, and only that one');
+
   v.setRestricted(true);
   page.post(last());
   eq([last().gone, gone().style.display, page.els.status.textContent], ['', 'none', t.answerRestricted],

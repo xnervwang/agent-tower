@@ -1865,6 +1865,7 @@ function create(host, opts = {}) {
         await Promise.resolve(conversationsView.reveal(row, { select: true, focus: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
       }
       await vscode.commands.executeCommand('agentTower.answer.focus');
+      answerView.focusBox();
     },
     showBrief: async (b) => {
       if (!b) return;
