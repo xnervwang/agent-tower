@@ -57,7 +57,8 @@ test('on Windows the work plan pass, as the engine, runs the codex.exe behind a 
 
 test('the opener starts the program a channel names, and for one that names none the codex the pass picks', async () => {
   const named = file(path.join(tmp(), 'named', 'codex'));
-  const onPath = file(path.join(tmp(), 'bin', 'codex'));
+  /* On Windows a codex on PATH is found only as codex.exe or a codex.cmd (src/engines/codex/index.js onPath). */
+  const onPath = file(path.join(tmp(), 'bin', process.platform === 'win32' ? 'codex.exe' : 'codex'));
   const env = { ...process.env, PATH: path.dirname(onPath) };
   const started = [];
   const run = async (program) => {

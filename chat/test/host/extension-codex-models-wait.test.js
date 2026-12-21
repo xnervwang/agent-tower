@@ -87,8 +87,9 @@ test('a Codex conversation opens in a tab and in the sidebar while Codex has not
   control.state.views[viewId].provider.resolveWebviewView(control.view());
   const codex = await until(() => core.sources.find((s) => s.id === 'codex'));
   assert.ok(codex, 'the Codex source is registered');
-  /* The stand-in's conversations are in /w. */
-  const rows = await within(codex.listSessions({ folders: ['/w'] }), WAIT_MS, "the Codex source's session list");
+  /* The stand-in's conversations are in /w, which the engine lists as a path of this system (C:\w on Windows), as
+     Agent Tower gives the window's folders (src/session-list.js folders). */
+  const rows = await within(codex.listSessions({ folders: [path.resolve('/w')] }), WAIT_MS, "the Codex source's session list");
   assert.ok(rows.sessions.some((r) => r.sessionId === SIDE), 'the session list has the conversation picked');
   const shown = codex.runSessionAction('open', [SIDE], { where: 'sidebar' });
   assert.ok(await until(() => isOpen(SIDE)), 'the conversation picked in the sidebar is open');
