@@ -44,9 +44,9 @@ ENGINES = {"claude-code": "claude", "codex": "codex", "opencode": "opencode", "o
            "antigravity": "antigravity"}
 OFF = ("Not done: the scheduled-task tools are off. Agent Tower offers them with scheduled tasks on and its token mode "
        "at All features, or at Custom with agentTower.chat.scheduleTools on.")
-UNTAKEN = ("Not done: Agent Tower's background host did not take the request within %d seconds. Scheduled tasks run in "
-           "the background host, which runs while agentTower.chat.runInBackground is on.")
-UNCLEAR = "Unclear whether it was done: the background host took the request but gave no answer within %d seconds."
+UNTAKEN = ("Not done: Agent Tower's background process did not take the request within %d seconds. Scheduled tasks run in "
+           "the background process, which runs while agentTower.chat.runInBackground is on.")
+UNCLEAR = "Unclear whether it was done: the background process took the request but gave no answer within %d seconds."
 APPROVAL = ("It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject "
             "it; say so in your reply.")
 

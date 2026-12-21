@@ -50,15 +50,15 @@ const REASONS = Object.freeze({
   'closed-unsupported': 'its agent cannot continue a conversation while no VS Code window is open',
   'dispatch-stub': 'the scheduler recorded it without sending it',
   'dispatch-error': 'sending it failed',
-  'host-stopped': 'the background host stopped before it ran',
-  'host-gone': 'the background host stopped while it ran',
+  'host-stopped': 'the background process stopped before it ran',
+  'host-gone': 'the background process stopped while it ran',
   'catch-up-off': 'it was missed and the task does not catch up',
   'too-old': 'it was missed more than 7 days ago',
   'switched-off': 'scheduled tasks were off',
   off: 'scheduled tasks are off', busy: 'it is already running or waiting to run',
   /* What a run that sends its prompt says (src/agent-host/schedule-dispatch.js). */
   'env-incomplete': 'with no VS Code window, the agent lacks part of its settings',
-  'engines-not-loaded': 'the background host had no agents loaded',
+  'engines-not-loaded': 'the background process had no agents loaded',
   'no-window': 'no VS Code window was open, and its agent cannot continue a conversation without one',
   'protected-folder': 'macOS may be waiting for you to allow access to its folder, or access to it was not allowed',
   'target-busy-elsewhere': 'the conversation is open in another program',
@@ -68,7 +68,7 @@ const REASONS = Object.freeze({
   'not-received': 'the conversation did not take the message',
   'open-failed': 'the conversation could not be opened',
   'turn-failed': 'the turn ended in an error',
-  'host-let-go': 'the background host let go of the conversation before the turn ended',
+  'host-let-go': 'the background process let go of the conversation before the turn ended',
   aborted: 'the turn was stopped',
   uninstalled: 'Agent Tower is not installed',
   model: 'its conversation asked to stop it',
@@ -94,7 +94,7 @@ const OUTCOMES = Object.freeze({
   done: { text: 'Done', tone: 'ok' },
   failed: { text: 'Failed', tone: 'bad' },
   timeout: { text: 'Timed out', tone: 'bad' },
-  unknown: { text: 'Result unknown', tone: 'bad', why: 'the background host stopped after sending the prompt; look at the conversation to see what happened' },
+  unknown: { text: 'Result unknown', tone: 'bad', why: 'the background process stopped after sending the prompt; look at the conversation to see what happened' },
   'waiting-approval': { text: 'Skipped', tone: 'warn', why: 'the conversation was waiting for an approval or an answer' },
   skipped: { text: 'Skipped', tone: 'warn' },
   discarded: { text: 'Not run', tone: 'warn', why: 'it was missed for longer than catching up allows' },
@@ -153,7 +153,7 @@ function closedText(engine, kind = 'conversation') {
 function protectedText(folder, opts = {}) {
   const p = placeOf(folder, opts);
   if (!p) return '';
-  return `When this task runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access files in ${p.where}. `
+  return `When this task runs while VS Code is closed, macOS can ask whether the program the background process runs with, such as node, may access files in ${p.where}. `
     + 'Choose Allow then, or that run fails.';
 }
 

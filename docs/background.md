@@ -32,7 +32,7 @@ Codex keeps a conversation locked for about a minute after it closes. If a Codex
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
-To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
+To restart the background process at once, run **Agent Tower: Restart Background Process**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
 
 ## If the background process stops
 
@@ -73,7 +73,7 @@ The background process serves every window on the machine. Each conversation use
 | Command | See |
 | --- | --- |
 | **Agent Tower: Stop Background Conversations** | [Stop the background conversations](#stop-the-background-conversations) |
-| **Agent Tower: Restart Background Host** | [After you update Agent Tower](#after-you-update-agent-tower) |
+| **Agent Tower: Restart Background Process** | [After you update Agent Tower](#after-you-update-agent-tower) |
 
 ## See also
 

@@ -101,7 +101,7 @@ function launcherText(news, platform = process.platform) {
   const words = [...new Set(news.problems.map((p) => p.word))];
   const what = words.map((w) => (w === 'remove-failed' && ENTRY[platform] ? `could not remove ${ENTRY[platform]}` : PROBLEMS[w])).join(', and ');
   const last = news.problems[news.problems.length - 1];
-  return `While VS Code was closed, the launcher that starts the background host ${what}${last && last.detail ? ` (${last.detail})` : ''}, so scheduled tasks may not have run.`;
+  return `While VS Code was closed, the launcher that starts the background process ${what}${last && last.detail ? ` (${last.detail})` : ''}, so scheduled tasks may not have run.`;
 }
 
 module.exports = { summaryOf, textOf, remember, toldOf, launcherNews, launcherText, TOLD_KEY, TOLD_MAX, PROBLEMS };

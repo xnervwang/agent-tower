@@ -23,18 +23,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const settle = () => wait(40);
 
   eq([W.askTextOf('linux'), W.askTextOf('freebsd')], [W.ASK_TEXT, W.ASK_TEXT], 'on Linux and the other Unix systems the question is the crontab one');
-  eq(W.askTextOf('darwin'), 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background host '
+  eq(W.askTextOf('darwin'), 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background process '
     + 'when you log in and every minute; it goes once no task needs it or Agent Tower is uninstalled. On macOS tasks run only once '
     + 'you have logged in, with or without VS Code open. Without it, tasks run only while VS Code is open.', 'on macOS it names the LaunchAgent and says tasks run only once the user has logged in');
   eq(W.askTextOf('win32'), 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a scheduled task to Windows that starts its '
-    + 'background host when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
+    + 'background process when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
     + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.', 'on Windows it names the scheduled task and says tasks run only once the user has signed in');
 
   const placed = { state: 'installed', needed: true, consent: true };
   eq([V.entryLine(placed, 'linux').text, V.entryLine(placed, 'darwin').text, V.entryLine(placed, 'win32').text],
-    ['Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.',
-      'Tasks run while VS Code is closed too, once you have logged in: the system starts the background host at login and every minute.',
-      'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background host at sign-in and every 5 minutes.'],
+    ['Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.',
+      'Tasks run while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute.',
+      'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes.'],
     'the view says when the system starts the background host, as it is on each system');
   eq(['linux', 'darwin', 'win32'].map((p) => [V.entryLine(placed, p).act, V.entryLine(placed, p).label]), [['onlyOpen', 'Only While Open'], ['onlyOpen', 'Only While Open'], ['onlyOpen', 'Only While Open']],
     'on each system the written entry\'s line has the button that goes back to running tasks only while VS Code is open');
@@ -43,12 +43,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([V.entryLine(offMac, 'darwin'), V.entryLine(offWin, 'win32'), V.entryLine({ state: 'failed', needed: true, consent: true, reason: 'disabled' }, 'darwin').text],
     [{ tone: 'bad', text: 'Tasks run only while VS Code is open: the LaunchAgent io.example.autostart.0123 is turned off (System Settings > General > Login Items); Agent Tower leaves it so.', act: 'entryRetry', label: 'Try Again' },
       { tone: 'bad', text: 'Tasks run only while VS Code is open: the scheduled task AgentTower-autostart-0123 is turned off in Task Scheduler; Agent Tower leaves it so.', act: 'entryRetry', label: 'Try Again' },
-      'Tasks run only while VS Code is open: the entry that starts the background host is turned off in the system.'],
+      'Tasks run only while VS Code is open: the entry that starts the background process is turned off in the system.'],
     'an entry the user turned off in Login Items or Task Scheduler: the line says it is off, not that it could not be written');
   eq(V.entryLine({ state: 'failed', needed: true, consent: true, reason: 'launchctl-failed: Bootstrap failed: 5' }, 'darwin').text,
-    'Tasks run only while VS Code is open: the entry that starts the background host could not be written (Bootstrap failed: 5).', 'any other failure still says it could not be written');
+    'Tasks run only while VS Code is open: the entry that starts the background process could not be written (Bootstrap failed: 5).', 'any other failure still says it could not be written');
   const news ={ problems: [{ at: 1, word: 'remove-failed', detail: 'denied: no' }], started: 0, latest: 1 };
-  eq(['linux', 'darwin', 'win32'].map((p) => S.launcherText(news, p).replace(/^While VS Code was closed, the launcher that starts the background host /, '').replace(/ \(denied: no\).*$/, '')),
+  eq(['linux', 'darwin', 'win32'].map((p) => S.launcherText(news, p).replace(/^While VS Code was closed, the launcher that starts the background process /, '').replace(/ \(denied: no\).*$/, '')),
     ['could not remove its crontab lines', 'could not remove its LaunchAgent', 'could not remove its scheduled task'], 'the summary names the entry the launcher could not remove, as it is on each system');
 
   /* A window over a stand-in host whose list has `tasks`. */

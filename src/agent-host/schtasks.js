@@ -95,7 +95,7 @@ function xmlFor({ id, user, command, args, cwd }) {
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>Agent Tower</Author>
-    <Description>Starts the background host of Agent Tower when you sign in and every ${INTERVAL_MIN} minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. ${MARK} ${id} spec=${spec}</Description>
+    <Description>Starts the background process of Agent Tower when you sign in and every ${INTERVAL_MIN} minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. ${MARK} ${id} spec=${spec}</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>

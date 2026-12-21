@@ -18,7 +18,7 @@ Write the prompt so that it makes sense on its own when it arrives: what to do, 
 
 ## How
 
-Run `hooks/schedule-task.py` from the plugin folder two levels above the base directory this skill was loaded from, with the Python interpreter from the row command in the injected work plan block. Give the parameters as one JSON object in a here-document with a quoted delimiter, on the script's own line: Agent Tower's background host reads this command back from the conversation to confirm the request, and refuses one it cannot read.
+Run `hooks/schedule-task.py` from the plugin folder two levels above the base directory this skill was loaded from, with the Python interpreter from the row command in the injected work plan block. Give the parameters as one JSON object in a here-document with a quoted delimiter, on the script's own line: Agent Tower's background process reads this command back from the conversation to confirm the request, and refuses one it cannot read.
 
 ```sh
 python3 <plugin folder>/hooks/schedule-task.py create <<'EOF'

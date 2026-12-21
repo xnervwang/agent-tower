@@ -542,7 +542,7 @@
       },
       {
         "command": "agentTower.chat.restartBackgroundHost",
-        "title": "Restart Background Host",
+        "title": "Restart Background Process",
         "category": "Agent Tower"
       },
       {

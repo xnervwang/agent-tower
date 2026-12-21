@@ -625,7 +625,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 
 ## Commands
 
-In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the four agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#commands) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Host**.
+In the **Command Palette**, look for titles starting with `Agent Tower: `, such as **Agent Tower: New OpenCode Conversation**. You can use each command in the table in conversations with at least two of the four agents. Commands that only one agent has are in [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md#commands) and [OpenCode](opencode.md#commands). [Conversations in the background](background.md#commands) has **Stop Background Conversations** and **Restart Background Process**.
 
 | Command | What it does |
 | --- | --- |
@@ -654,7 +654,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front. For Claude Code and Codex, it lists the servers and their state. For Antigravity, it shows the output of `agy mcp list` ([Antigravity](antigravity.md#commands)). With OpenCode 2.0.29 or later, it lists the servers in OpenCode's configuration, without their state; with OpenCode 1, it shows the output of `opencode mcp list` |
-| **Show Logs** | Opens the **Agent Tower Chat** output channel with what the conversation host and the agents' programs logged, their error output included |
+| **Show Logs** | Opens the **Agent Tower Chat** output channel with what the background process and the agents' programs logged, their error output included |
 | **Show Typing Delay** | For the chat tab in front, shows how long your latest keys in the message box took to appear: the median, the 95th percentile and the slowest of the last 300, and how many keys that is. If no chat page is open, or `agentTower.chat.typingDelay` is off, it says so |
 | **Toggle Focus View** | Turns Focus view on or off in the conversation in front; other conversations keep theirs |
 | **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat you used last: a chat tab, or the conversation in the Agent Tower Chat view once you click into it, for any agent. Lines you add from the editor go to that chat too. If you have no chat tab open and the Agent Tower Chat view shows an unused new-conversation page, the lines start a conversation in a tab instead. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When you used Claude Code's own panel more recently, in a tab, the side bar or the bottom panel, the key is left to Claude Code's panel, so it goes back there |
