@@ -335,14 +335,12 @@ function createOpenCode(opts = {}) {
   const baseEnv = () => (typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env;
   const exportWaitMs = opts.exportWaitMs > 0 ? opts.exportWaitMs : EXPORT_WAIT_MS;
   /* The `opencode run` outside this extension that writes session `id` now, as its place in the session list names it
-     (src/opencode/elsewhere.js writersIn), or '': read from /proc on Linux, where that takes no other program; ''
-     elsewhere, where the chat page's banner is all that keeps a message from going (src/opencode/outside.js). */
+     (src/opencode/elsewhere.js writersIn), or '', or a Promise of either: read from /proc on Linux, in a child process
+     with a time limit (elsewhere.js writerOf), where a reading that does not finish in time names none; '' elsewhere,
+     where the chat page's banner is all that keeps a message from going (src/opencode/outside.js). */
   const outsideWriter = typeof opts.outsideWriter === 'function' ? opts.outsideWriter : (id) => {
     if (process.platform !== 'linux') return '';
-    const { linuxProcesses, writersIn } = require('./elsewhere');
-    const os = require('os');
-    const found = writersIn(linuxProcesses('/proc', fs), [id], [os.homedir()]).get(id);
-    return found && found.length ? found[0].label : '';
+    return require('./elsewhere').writerOf(id);
   };
   /* The session capabilities OpenCode last said it has, kept when its process stops. */
   let knownSessionCaps = null;
@@ -1595,19 +1593,7 @@ function createOpenCode(opts = {}) {
         prompt.push(...files.prompt);
         attachments.push(...files.shown);
         if (h.disposed) return Promise.resolve(null);
-        /* A message that would start a turn while an `opencode run` writes the conversation is not sent: two programs
-           would write it at once. Its turnEnd says why, and the page shows that and puts the words back
-           (src/host/send-blocked.js). */
-        if (!h.running && !h.own && !queue.length) {
-          let writer = '';
-          try { writer = outsideWriter(id) || ''; } catch (_) { writer = ''; }
-          if (writer) {
-            log(`a message to ${id} was not sent: ${writer} writes it`);
-            return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(),
-              error: { kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` } });
-          }
-        }
-        return new Promise((resolve) => {
+        const enqueue = () => new Promise((resolve) => {
           /* Rejected by watchStop, or when the turn is stopped while it waits for a restart. */
           let giveUp;
           const givenUp = new Promise((_, reject) => { giveUp = reject; });
@@ -1624,6 +1610,24 @@ function createOpenCode(opts = {}) {
           }
           drain();
         });
+        /* A message that would start a turn while an `opencode run` writes the conversation is not sent: two programs
+           would write it at once. Its turnEnd says why, and the page shows that and puts the words back
+           (src/host/send-blocked.js). The message is queued once that is known: at once where outsideWriter() answers
+           at once, else when its Promise settles. */
+        const decide = (writer) => {
+          if (h.disposed) return Promise.resolve(null);
+          if (!writer) return enqueue();
+          log(`a message to ${id} was not sent: ${writer} writes it`);
+          return Promise.resolve({ type: 'turnEnd', reason: 'error', at: now(),
+            error: { kind: 'unavailable', outside: true, message: `This conversation runs in ${writer}. Send the message again once it has ended there.` } });
+        };
+        if (!h.running && !h.own && !queue.length) {
+          let writer = '';
+          try { writer = outsideWriter(id); } catch (_) { writer = ''; }
+          if (writer && typeof writer.then === 'function') return Promise.resolve(writer).then((w) => String(w || ''), () => '').then(decide);
+          return decide(String(writer || ''));
+        }
+        return enqueue();
       },
       /* Takes held message `messageId` back before its turn: its send() resolves with null. */
       async takeBack(messageId) {
