@@ -154,10 +154,13 @@
     if (s === 'x') return { x: a.x + Math.sign(dx || 1) * (a.w / 2 + 1), y: a.y + offset, side: 'x' };
     return { x: a.x + offset, y: a.y + Math.sign(dy || 1) * (a.h / 2 + 1), side: 'y' };
   }
-  /* A cubic between two anchors whose handles leave each box straight out of its side; `bend` moves both handles
-     that far to the left of the line from start to end (negative: to the right). */
+  /* A cubic between two anchors whose handles leave each box straight out of its side; `offset` moves both ends
+     along their sides, or each by its own with { from, to }; `bend` moves both handles that far to the left of the
+     line from start to end (negative: to the right). */
   function cubic(a, b, offset, bend, sa, sb) {
-    const p0 = anchor(a, b, offset, sa), p3 = anchor(b, a, offset, sb);
+    const oa = typeof offset === 'object' && offset ? +offset.from || 0 : +offset || 0;
+    const ob = typeof offset === 'object' && offset ? +offset.to || 0 : +offset || 0;
+    const p0 = anchor(a, b, oa, sa), p3 = anchor(b, a, ob, sb);
     const len = Math.hypot(p3.x - p0.x, p3.y - p0.y) || 1;
     const k = Math.max(36, Math.min(160, len * 0.45));
     const out = (p, from) => (p.side === 'x' ? { x: p.x + Math.sign(p.x - from.x) * k, y: p.y } : { x: p.x, y: p.y + Math.sign(p.y - from.y) * k });
@@ -211,7 +214,7 @@
   function edge(parent, labels, spec) {
     const kind = KINDS.includes(spec.kind) ? spec.kind : 'wait';
     /* The two lines of a pair, offset apart, each carry their count nearer their own start, so the two are apart. */
-    const p = path(spec.from, spec.to, spec.offset || 0, spec.bend || 0, spec.labelAt || (spec.offset ? 0.34 : 0.5), spec.avoid || null);
+    const p = path(spec.from, spec.to, spec.offset || 0, spec.bend || 0, spec.labelAt || (typeof spec.offset === 'number' && spec.offset ? 0.34 : 0.5), spec.avoid || null);
     const line = el('path', { d: p.d, class: `gc-edge gc-${kind}`, 'marker-end': `url(#gc-head-${kind})`,
       ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, parent);
     if (spec.tip) { const t = el('title', {}, line); t.textContent = spec.tip; }

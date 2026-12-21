@@ -251,12 +251,27 @@
     const box = (k) => { const p = at.get(k); return p ? { x: p.x, y: p.y, w: W, h: k === OTHERS ? 22 : H } : null; };
     /* Every line keeps off the cards it does not join. */
     const avoid = [...at.keys()].map(box);
-    for (const e of model.edges || []) {
+    /* A supervisor's lines into the folded box add nothing the box does not say, and would cross the whole graph. */
+    const drawnEdges = (model.edges || []).filter((e) => at.has(e.from) && at.has(e.to) && !(e.kind === 'manage' && (e.from === OTHERS || e.to === OTHERS)));
+    /* The lines that meet a card spread along its side, in the order of where their other ends are, so that none
+       share a point. */
+    const spread = new Map();
+    for (const k of at.keys()) {
+      const mine = drawnEdges.filter((e) => e.from === k || e.to === k);
+      const other = (e) => at.get(e.from === k ? e.to : e.from);
+      mine.sort((x, y) => other(x).y - other(y).y || other(x).x - other(y).x);
+      const step = Math.min(9, (H - 16) / Math.max(1, mine.length - 1));
+      mine.forEach((e, i) => spread.set(`${k}\u0000${model.edges.indexOf(e)}`, mine.length > 1 ? (i - (mine.length - 1) / 2) * step : 0));
+    }
+    for (const e of drawnEdges) {
       const a = box(e.from), b = box(e.to);
       if (!a || !b) continue;
+      const i = model.edges.indexOf(e);
+      const pair = e.mutual ? (e.from < e.to ? -7 : 7) : 0;
       const kind = e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait';
       GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '',
-        offset: e.mutual ? (e.from < e.to ? -7 : 7) : 0, fromKey: e.from, toKey: e.to, avoid,
+        offset: { from: (spread.get(`${e.from}\u0000${i}`) || 0) + pair, to: (spread.get(`${e.to}\u0000${i}`) || 0) + pair },
+        labelAt: e.mutual ? 0.34 : 0.5, fromKey: e.from, toKey: e.to, avoid,
         tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
     }
     for (const [k, p] of at) {
