@@ -277,7 +277,10 @@ function create(deps) {
     if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], placeArgs(place)], null)), sleep(ACTION_MS).then(() => null)]);
+      /* With its first message and who asks (`first`): a source that cannot start it now, as one whose agent is not
+         installed here, may keep them, start it once it can and tell the supervisor (docs/protocol.md). */
+      const first = { text: String(text || ''), supervisor: p ? { sourceId: p.sourceId, sessionId: p.sessionId } : null };
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], { ...placeArgs(place), first }], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
