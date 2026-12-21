@@ -149,6 +149,7 @@ async function run(t) {
     const area = /Secondary$/.test(where.viewId) ? AUX : SIDE;
     const engineWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("engine"); return i ? i.globalValue : undefined;');
     const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+    const openWas = await page.locator(area).first().isVisible().catch(() => false);
     try {
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       await setEngine('codex');
@@ -158,6 +159,13 @@ async function run(t) {
     } finally {
       await setEngine(engineWas);
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      /* The side bar closed again where it was not open: one left open takes room from the editor area of the steps
+         after this one. */
+      if (!openWas) {
+        await call('await vscode.commands.executeCommand(arg); return true;', area === AUX ? 'workbench.action.closeAuxiliaryBar' : 'workbench.action.closeSidebar').catch(() => {});
+        const shut = await until(async () => (!(await page.locator(area).first().isVisible().catch(() => false)) ? true : null), 5000);
+        check(!!shut, 'the side bar is closed again, as it was before the step');
+      }
     }
   } finally {
     await cx.dropStandIn(call);

@@ -908,6 +908,8 @@ async function sideFoot(t) {
   await setEngine('codex');
   await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
   const f = await inSide('#input', 45000);
+  /* The width a closed side bar opens at, which VS Code keeps for it: the one it gets back before it is closed again. */
+  const openedAt = widthWas ? 0 : await page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
   try {
     if (!check(!!f, 'with Codex for new conversations, the side bar shows a new Codex conversation\'s page', await state())) return;
     const ready = await until(() => f.evaluate(() => {
@@ -982,10 +984,19 @@ async function sideFoot(t) {
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
     }
   } finally {
-    /* The side bar as wide as it was, or closed again where it was not open: a wide one left open would squeeze the
-       editor area of the steps after this one. */
-    if (widthWas) await widthTo(widthWas);
-    else await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+    /* The side bar as wide as it was, or, where it was not open, back at the width it opened at and closed again: a wide
+       one left open would squeeze the editor area of the steps after this one, and so would a closed one that VS Code
+       opens at the widest width dragged here. */
+    const back = widthWas || openedAt;
+    if (back) {
+      const got = await widthTo(back);
+      check(Math.abs(got - back) <= 2, `the secondary side bar is dragged back to the ${back} pixels it ${widthWas ? 'had' : 'opened at'}`, got);
+    }
+    if (!widthWas) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      const shut = await until(async () => (!(await page.locator(AUX).first().isVisible().catch(() => false)) ? true : null), 5000);
+      check(!!shut, 'and closed again, as it was before the step');
+    }
     await setEngine(engineWas);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   }
