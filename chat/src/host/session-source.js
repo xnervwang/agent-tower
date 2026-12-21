@@ -43,6 +43,7 @@
 const fs = require('fs');
 const path = require('path');
 const { within } = require('../opencode/session-index');
+const { realPath } = require('../../../src/folders');
 const { descendants } = require('./temporary');
 const { backgroundCount } = require('./background-count');
 const titles = require('./title-record');
@@ -419,6 +420,9 @@ function createSessionSource(deps) {
 
   const platform = deps.platform || process.platform;
   const same = (a, b) => within(a, b, platform) && within(b, a, platform);
+  /* Whether `dir` is in one of `dirs`, as named or with the symbolic links on both sides resolved: Agent Tower passes
+     the folders' real paths, while a conversation open here can name its folder through a link. */
+  const inDirs = (dir, dirs) => dirs.some((d) => within(dir, d, platform)) || dirs.some((d) => within(realPath(dir), realPath(d), platform));
 
   /* The window's folders, plus the linked worktrees of their repositories that are not already among them. */
   async function scope(folders) {
@@ -569,7 +573,7 @@ function createSessionSource(deps) {
       if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
       /* A conversation from another project stays listed while its page is in this window, under that project's
          name. */
-      const outside = !k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform));
+      const outside = !k.s.cwd || !inDirs(k.s.cwd, dirs);
       if (outside && !(k.s.cwd && deps.manager.has(id))) continue;
       kept.push(Object.assign(recordOfHere(id, k.s), outside ? { project: path.basename(k.s.cwd) || k.s.cwd } : {}));
     }

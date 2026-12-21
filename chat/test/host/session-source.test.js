@@ -261,6 +261,18 @@ test('a conversation this window had open is listed from what it knew until Open
   assert.deepEqual(await ids(), ['ses_old'], 'and the window\'s copy is gone: a record that goes is not brought back');
 });
 
+test('a conversation open here in the window\'s folder named through a symbolic link is not listed as another project\'s', async (t) => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'na-source-linked-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'real', 'proj'), { recursive: true });
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'), 'dir');
+  const here = { ses_new: { sessionId: 'ses_new', title: 'Sleep test', named: true, cwd: path.join(base, 'link', 'proj'), activity: 'working', lastUserAt: 900, lastActiveAt: 900 } };
+  const { source } = setup({ here, withIds: true });
+  const rows = (await source.listSessions({ folders: [path.join(base, 'real', 'proj')] })).sessions;
+  assert.deepEqual(rows.map((x) => [x.sessionId, x.project || '']), [['ses_new', '']], 'Agent Tower passes the real path; the conversation is this project\'s');
+});
+
 test('the first reading of the records does not hold back the conversations this window knows; the list reads again once it is done', async () => {
   let open;
   const firstRead = { gate: new Promise((r) => { open = r; }), done: false };
