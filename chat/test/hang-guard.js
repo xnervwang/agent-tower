@@ -20,7 +20,9 @@
  *       timer and no promise, so within() cannot end its check, and the process does not even collect its children,
  *       which stay as zombies. After WATCH_MS the thread writes to standard error what the main thread is stuck in, as
  *       Linux's /proc gives it (the system call, and the file or path it is on), and ends the process with SIGKILL.
- *       AT_TEST_WATCH_MS sets another WATCH_MS (the guard's own checks use a short one).
+ *       AT_TEST_WATCH_MS sets another WATCH_MS (the guard's own checks use a short one). On Windows a process that has
+ *       started a worker thread does not end while an fs.watch, even an unref'd one, stays open on a folder that was
+ *       removed before the event loop turned: a test closes what watches a folder before it removes the folder.
  *
  * WAIT_MS, the limit the chat tests give such an await, LINGER_MS and WATCH_MS are many times what those waits take:
  * alone each takes under two seconds, and a whole test file under five; with 144 test files running at once on a
