@@ -14,7 +14,7 @@ On an OpenCode chat page, use the model button under the message box to open the
 
 ## Install OpenCode
 
-To install OpenCode 2, run `npm install -g @opencode/cli`, or get it from GitHub with **Download OpenCode 2.4.1**. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2 on Linux or macOS, run `curl -fsSL https://opencode.ai/v2/install | bash`. On Windows, where that script doesn't run, use `npm install -g @opencode/cli`. **Download OpenCode 2.4.1** gets it from GitHub instead. You can also chat with OpenCode 1. Install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -114,11 +114,11 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 
 ## Plan mode
 
-Under the message box, choose **Build** or **Plan**. In **Plan**, OpenCode reads the code and plans the work without changing files.
+Choose a mode under the message box: **Ask before edits**, **Edit automatically** or **Plan**. With `agentTower.chat.opencode.askPermissions` off, **Bypass permissions** takes the place of the first two. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
 When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
 
-Choose **Yes** to switch to **Build**. Agent Tower then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
+Choose **Yes** to leave **Plan**. The mode goes back to **Ask before edits**, or to **Edit automatically** if the conversation used it, or to **Bypass permissions** with `agentTower.chat.opencode.askPermissions` off. Agent Tower then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
 
 ## Changed files
 
