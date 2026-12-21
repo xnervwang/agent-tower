@@ -22,11 +22,11 @@
  * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
  * starts its queue (restartQueue) when Codex still holds one with no turn running, as after a window reload cut its
  * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js); queued() gives the time a paused queue
- * was paused. Where Codex has no queue, or does not take a message into it or into the running turn, the message waits
- * here and starts the next turn; waiting() lists such messages, each with how many of the messages in Codex's queue were
- * sent before it, and takeBackWaiting() takes one back, as a newer conversation host takes them over from an earlier
- * build's that it stops (src/agent-host/host.js takeBackQueued()). send() resolves with the turnEnd of the turn that
- * took the message, null for a message taken back, and never rejects.
+ * was paused. Where Codex has no queue, or does not take a message into it or into the running turn, the message
+ * waits here and starts the next turn; waiting() lists such messages, each with how many of the messages in Codex's
+ * queue were sent before it, and takeBackWaiting() takes one back, as a newer conversation host takes them over from an
+ * earlier build's that it stops (src/agent-host/host.js takeBackQueued()). send() resolves with the turnEnd of the turn
+ * that took the message, null for a message taken back, and never rejects.
  *
  * An app-server that exits as a message comes, as Codex does a moment after it is told to stop, leaves the turn/start
  * or turn/steer of it unanswered. The message then goes once to the app-server started after it, on which the
@@ -791,8 +791,9 @@ function createConversation(opts) {
   let letGone = false;
   /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
      `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
-     the send() they resolve and their seq (none for those a conversation host before this one queued); `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
-     its queue id. `echoed` holds the clientUserMessageIds of the messages whose userMessage was given already. */
+     the send() they resolve and their seq (none for those a conversation host before this one queued); `listed` is
+     the queue as Codex last listed it, and `inputs` each listed message's input by its queue id. `echoed` holds the
+     clientUserMessageIds of the messages whose userMessage was given already. */
   let codexQueue = true;
   /* Whether Codex's queue waits because the user stopped the turn before it, and since when (paused-queues.js keeps the
      time): 0 while it does not, or when that time is not known. */
@@ -1612,9 +1613,9 @@ function createConversation(opts) {
   }
 
   /* The messages waiting here for the next turn, oldest first, as send() was given them: [{ messageId, text,
-     attachments, extra?, ahead }], messageId being the clientUserMessageId each would go under. None is in Codex's queue;
-     `ahead` is how many of the messages in it, as Codex last listed it, were sent before the one waiting: those this
-     conversation queued before it, and those it did not queue, which were there before it opened. */
+     attachments, extra?, ahead }], messageId being the clientUserMessageId each would go under. None is in Codex's
+     queue; `ahead` is how many of the messages in it, as Codex last listed it, were sent before the one waiting: those
+     this conversation queued before it, and those it did not queue, which were there before it opened. */
   function waiting() {
     const seqOf = (clientId) => { const m = mine.get(clientId); return m && m.seq > 0 ? m.seq : 0; };
     return queued.map((q) => {
