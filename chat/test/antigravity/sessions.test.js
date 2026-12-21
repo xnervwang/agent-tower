@@ -136,3 +136,14 @@ test('renaming, deleting and rewinding are not offered', async (t) => {
   await assert.rejects(ag.deleteSession(conv.id), (e) => e instanceof EngineError && e.code === 'unsupported');
   assert.equal(conv.status, 'idle', 'the conversation is left as it was');
 });
+
+test("a title agy gives in a session update of a conversation open here marks its row as agy's naming; one read from its list does not", async (t) => {
+  const { ag } = setup(t, { env: { FAKE_AGY_SESSIONS: '1' } });
+  const saved = await ag.openSession(idOf(1));
+  const made = await ag.createSession(CWD);
+  await made.send('Name this conversation');
+  const rows = await ag.listSessions({ cwd: CWD });
+  const row = (id) => rows.find((r) => r.id === id) || {};
+  assert.deepEqual([row(made.id).title, row(made.id).namedHere, row(saved.id).title, row(saved.id).namedHere],
+    ['Name this conversation', true, 'Saved conversation 1', undefined]);
+});

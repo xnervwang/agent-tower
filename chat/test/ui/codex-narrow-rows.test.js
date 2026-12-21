@@ -10,7 +10,8 @@
  * #log).
  *   a turn's figures on a row of their own   wrap between their parts with each line ending in a whole part: the
  *                                            separators keep their spaces, so that a line breaks before one rather than
- *                                            after it, and the row cuts off the separator a wrapped line starts with
+ *                                            after it, and the row cuts off the separator a wrapped line starts with;
+ *                                            the row stays one of its own lines high, as the working line it replaces
  *   a call's row with nothing in its state   the state takes no place in the row, so the words before it get its room,
  *                                            and the arrow keeps the row's right end
  *   IDE context in the narrow message box    shows its words by the room Codex's composer footer would leave them
@@ -84,6 +85,8 @@ test('in a narrow log a Codex page breaks its figures before a separator and cut
   assert.equal(computed(figures, 'margin-left'), `-${sepWidth}ch`, 'a wrapped line starts a separator\'s width left of the row');
   assert.equal(computed(figures, 'text-indent'), `${sepWidth}ch`, 'the first line, which starts with a part, is indented back');
   assert.equal(computed(row, 'overflow'), 'hidden', 'the row cuts off what is left of it');
+  assert.equal(computed(row, 'min-height'), '1lh',
+    'the row stays one of its own lines high, as the working line it replaces at the turn\'s end, though the figures\' block has the shorter lines of their type');
 });
 
 test('the figures stay on one line in a wide log, and a Claude Code page keeps its own figures row', () => {
@@ -93,6 +96,7 @@ test('the figures stay on one line in a wide log, and a Claude Code page keeps i
   assert.equal(atWide(wide.row.children[0], 'white-space'), 'nowrap');
   assert.equal(atWide(wide.row.children[0], 'margin-left'), undefined);
   assert.equal(atWide(wide.row, 'overflow'), undefined);
+  assert.equal(atWide(wide.row, 'min-height'), undefined, 'where the figures stay in the row\'s own line it needs no floor');
   const panel = figuresRow();
   page('panel', [panel.row]);
   const atPanel = computedAt(260).computed;

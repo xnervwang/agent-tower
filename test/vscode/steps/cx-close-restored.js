@@ -72,7 +72,7 @@ module.exports = {
       await start('agentTower.chat.restartBackgroundHost');
       const restarting = await until(async () => {
         if (await dialog()) { await dialogPress('Restart').catch(() => {}); return null; }
-        return (await toasts()).find((x) => x.text.includes('The background host is restarting')) || null;
+        return (await toasts()).find((x) => x.text.includes('The background process is restarting')) || null;
       }, 30000, 250);
       if (!check(!!restarting, 'set up: Restart Background Process restarts the conversation host', { toasts: await toasts() })) return;
       await sleep(3000);
@@ -90,7 +90,22 @@ module.exports = {
       check(!!words && /^Closed: the conversation's tab was closed/m.test(words), `the supervisor's steward-relay.py --close ${cxKey} says the tab was closed`, words);
       const gone = await until(async () => ((await cxTab(cx)) ? null : true), 20000, 300);
       check(!!gone, 'and the Codex conversation\'s tab, restored and never clicked, is closed', await cxTabs());
-      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a white C outlined in gold in a gold frame, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed, then the reply Asked Agent Tower to close that tab. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
+      /* The log follows its end, so the start of this turn is under the pinned message, as in the Claude Code panel.
+         Once the reply is in, the Bash row is scrolled to the top of the log, which stops it below the pin (the page
+         keeps the pin's room as the log's scroll-padding-top), and again once the pin has settled. In a window this
+         low the reply is then below what the log shows, so it is checked here rather than in the picture. */
+      const replied = await until(() => lead.evaluate((t) => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.textContent.includes(t)) || null,
+        'Asked Agent Tower to close that tab.').catch(() => null), 15000, 200);
+      check(!!replied, 'and the supervisor replies Asked Agent Tower to close that tab.', null);
+      const bashToTop = () => lead.evaluate(() => {
+        const b = [...document.querySelectorAll('#log .tool')].reverse().find((e) => /steward-relay\.py/.test(e.textContent));
+        if (b) b.scrollIntoView({ block: 'start' });
+      }).catch(() => {});
+      await bashToTop();
+      await sleep(400);
+      await bashToTop();
+      await sleep(300);
+      await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a white C outlined in gold in a gold frame, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
 
       /* The host carries the requests out once it has started again (src/agent-host/owner.js). */
       const hostCarries = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");

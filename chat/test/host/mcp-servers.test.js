@@ -74,6 +74,34 @@ test("when agy cannot list them, the reason, what it printed and how to add one;
   }
 });
 
+test("after what agy mcp list printed, the servers of agy's enabled plugins and of the workspace, each under where they come from", async () => {
+  const listing = { command: '/home/u/.local/bin/agy mcp list', output: 'No MCP servers configured.', failed: '',
+    plugins: { command: '/home/u/.local/bin/agy plugin list --json', servers: [{ plugin: 'agent-work-plan', name: 'work_plan' }, { plugin: 'docs-kit', name: 'docs' }], failed: '' },
+    workspace: { file: '/work/a1/.agents/mcp_config.json', servers: ['repo-tools'], why: '' } };
+  const { mcp } = parts({ engines: { a1: 'antigravity' }, agy: { mcpListing: async () => listing } });
+  assert.deepEqual((await mcp.shown('a1')).lines, [
+    `$ /home/u/.local/bin/agy mcp list (${AT})`, 'No MCP servers configured.', '',
+    "MCP servers of agy's enabled plugins (`/home/u/.local/bin/agy plugin list --json`):", 'work_plan (plugin agent-work-plan)', 'docs (plugin docs-kit)', '',
+    'MCP servers of this workspace (/work/a1/.agents/mcp_config.json):', 'repo-tools', '',
+    ADD_AGY]);
+});
+
+test('a plugin list that cannot be read, and a workspace with no servers or no file, say so', async () => {
+  const base = { command: 'agy mcp list', output: 'No MCP servers configured.', failed: '' };
+  const lines = async (plugins, workspace) => (await parts({ engines: { a1: 'antigravity' }, agy: { mcpListing: async () => ({ ...base, plugins, workspace }) } }).mcp.shown('a1')).lines.slice(3, -1);
+  assert.deepEqual(await lines({ command: 'agy plugin list --json', servers: [], failed: 'exited with code 1' }, { file: '/w/.agents/mcp_config.json', servers: [], why: 'there is no such file' }), [
+    "MCP servers of agy's enabled plugins (`agy plugin list --json`):", '(not listed: it exited with code 1)', '',
+    'MCP servers of this workspace (/w/.agents/mcp_config.json):', '(none: there is no such file)', '']);
+  assert.deepEqual(await lines({ command: 'agy plugin list --json', servers: [], failed: '' }, { file: '/w/.agents/mcp_config.json', servers: [], why: '' }), [
+    "MCP servers of agy's enabled plugins (`agy plugin list --json`):", '(none)', '',
+    'MCP servers of this workspace (/w/.agents/mcp_config.json):', '(none)', '']);
+  const failed = await parts({ engines: { a1: 'antigravity' }, agy: { mcpListing: async () => ({ command: 'agy mcp list', output: '', failed: 'exited with code 1',
+    plugins: { command: 'agy plugin list --json', servers: [{ plugin: 'agent-work-plan', name: 'work_plan' }], failed: '' }, workspace: { file: '', servers: [], why: 'the conversation has no folder' } }) } }).mcp.shown('a1');
+  assert.deepEqual(failed.lines, ["Antigravity's MCP servers could not be listed: `agy mcp list` exited with code 1.", '',
+    "MCP servers of agy's enabled plugins (`agy plugin list --json`):", 'work_plan (plugin agent-work-plan)', '',
+    'MCP servers of this workspace:', '(none: the conversation has no folder)', '', ADD_AGY], 'the other two still come when agy mcp list fails');
+});
+
 test('Codex and Claude Code conversations get their own lists, as before', async () => {
   const { mcp, calls } = parts({ engines: { c1: 'codex', k1: 'claude' } });
   assert.deepEqual(await mcp.shown('c1'), { lines: ['codex servers of c1'], value: 'codex servers of c1' });

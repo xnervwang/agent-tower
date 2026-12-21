@@ -124,7 +124,7 @@ test("while another conversation runs a turn, OpenCode is restarted only after t
   a.abort();
   const end = await aTurn;
   assert.equal(end.reason, 'error');
-  assert.match(end.error.message, /restarts once the turns running in this window's other conversations end, and a message you send here waits until then/);
+  assert.match(end.error.message, /restarts once no other conversation using this OpenCode is running a turn, and a message you send here waits until then/);
   await sleep(100);
   assert.equal(agents[0].child.exitCode, null, 'the other turn is not interrupted');
   assert.equal(b.status, 'working');

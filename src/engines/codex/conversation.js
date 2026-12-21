@@ -3314,7 +3314,7 @@ function createConversation(opts) {
       if (disposed) return;
       const known = reqs.get(Number(r.id));
       if (known) known.answeredAt = at;
-      const lost = () => emit({ type: 'toast', level: 'warning', at: now(), text: 'A message sent as the background host handed over was not taken by Codex. Send it again.' });
+      const lost = () => emit({ type: 'toast', level: 'warning', at: now(), text: 'A message sent as the background process handed over was not taken by Codex. Send it again.' });
       if (r.method === 'turn/start') {
         starting = Math.max(0, starting - 1);
         if (ok) {
@@ -3358,7 +3358,7 @@ function createConversation(opts) {
       answered('');
       log(`codex ${id}: a turn/start an earlier host sent got no answer, and ${holds === false ? 'Codex has no record of its message' : 'whether Codex has its message is not known'}`);
       emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: holds === false
-        ? 'The background host stopped before this message reached Codex. Send it again.' : 'The background host stopped as this message went to Codex, and whether Codex has it is not known.' },
+        ? 'The background process stopped before this message reached Codex. Send it again.' : 'The background process stopped as this message went to Codex, and whether Codex has it is not known.' },
         ...(holds === false ? {} : { unsure: true }) });
       saveSoon();
     },
@@ -3381,7 +3381,7 @@ function createConversation(opts) {
       const events = turn ? historyEvents({ ...thread, turns: [{ ...turn, status: 'inProgress', completedAt: null }] }).filter((ev) => ev.type !== 'turnEnd') : [];
       if (!events.some((ev) => ev.type === 'turnStart')) emit({ type: 'turnStart', turnId: tid, at: now(), ...(model ? { modelId: `codex/${model}` } : {}) });
       for (const ev of events) emit(ev);
-      emit({ type: 'toast', level: 'info', at: now(), text: 'The start of this turn was read back from Codex\'s record, as the background host that ran it had handed over: what streamed before may show differently.' });
+      emit({ type: 'toast', level: 'info', at: now(), text: 'The start of this turn was read back from Codex\'s record, as the background process that ran it had handed over: what streamed before may show differently.' });
       return [...asks.values()].filter((a) => !a.settled && !a.quiet && a.params && typeof a.params === 'object').map((a) => ({ ...a }));
     },
     /* For the engine: asks request `a` again and shows it again, for a request whose line is not read again. */

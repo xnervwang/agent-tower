@@ -1,6 +1,6 @@
 # Supervisor panel
 
-In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, OpenCode or Antigravity conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
+In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, Antigravity or OpenCode conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
 
 ## Find the panel
 
@@ -46,6 +46,8 @@ A Claude Code conversation with no messages appears in the group for the window 
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
+#### Tick a whole group
+
 Use the box beside a group name to tick or untick every conversation in that group that isn't a supervisor. A count such as `1/2` means one of the group's two rows is ticked.
 
 The group box shows a dash when only some rows are ticked. When every row is a supervisor, the box is greyed out.
@@ -80,7 +82,7 @@ You can make an OpenCode conversation a supervisor in any [token mode](token-cos
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
-For Antigravity, you also need a trusted workspace with the work plan on. An Antigravity conversation can be a supervisor only while Antigravity loads the copy of the work plan plugin that Agent Tower installs in Antigravity's plugins folder. Antigravity doesn't load it if you turned the plugin off in Antigravity's own settings or if another plugin of the same name is already in that folder.
+For Antigravity, you also need a trusted workspace with the work plan on. Agent Tower installs its own copy of the work plan plugin in Antigravity's plugins folder, where Antigravity finds plugins automatically. An Antigravity conversation can be a supervisor only while that copy is in the folder and Antigravity has it loaded. Turning off the plugin in Antigravity's own settings prevents it from loading. If the folder already contains another plugin with the same name, Agent Tower skips installing its own copy.
 
 ### When the conversation in front can't be one
 
@@ -151,7 +153,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full, and nothing on it can be unticked to make room.
 
-Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one per request. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -165,9 +167,13 @@ When all the processes run from the same folder, the button stops the process in
 
 If the stop fails, you'll see `The old process of "<title>" was not stopped: <reason>.`
 
+### When Agent Tower stops a process itself
+
 Agent Tower can also stop a process without asking you. If another process has a window open for the same conversation, Agent Tower stops the process whose extension host lost its window once the conversation has been idle there for two minutes.
 
-After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs. When the process left running is not one Agent Tower runs, such as `claude` in a terminal, the message goes to that process's inbox socket, the `messagingSocketPath` in its session record. If the message reaches neither, as on Windows, where Agent Tower does not post to an inbox, the lead is told that it did not reach the conversation, with the list of that work.
+After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs.
+
+When the process left running is not one Agent Tower runs, such as `claude` in a terminal, the message goes to that process's inbox socket, the `messagingSocketPath` in its session record. If the message reaches neither, as on Windows, where Agent Tower does not post to an inbox, the lead is told that it did not reach the conversation, with the list of that work.
 
 ## Ask a supervisor to act
 
@@ -188,7 +194,7 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Move conversations to another supervisor | Claude Code, Antigravity |
 | Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
 
-A new conversation that an Antigravity supervisor starts for you is an Antigravity conversation, and you can't make it [temporary](temporary-conversations.md).
+An Antigravity supervisor starts conversations in Antigravity. Antigravity conversations can't be [temporary](temporary-conversations.md), so if you ask for a temporary conversation, the supervisor doesn't start any conversation.
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -196,9 +202,9 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python command that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
-You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff from a conversation it leads.
+You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff, in which a conversation passes your words on to its lead because they belong elsewhere.
 
 When you ask to archive conversations, Agent Tower skips any that are working, waiting for you, or running background work. It tells the supervisor why it skipped each one and archives the rest.
 
@@ -232,7 +238,9 @@ A supervisor can send a message to a conversation after you close its tab, while
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+
+This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
 The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
 
@@ -243,9 +251,21 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute. Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
+When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute.
+
+Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once.
+
+### Notices on the supervisor's page
+
+On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+
+When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back.
+
+You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
+
+### What the lead is told
 
 If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 

@@ -24,7 +24,7 @@ import re
 import time
 
 import plan_agent as A
-from plan_common import LOCK_SUFFIX, SESSION_NAME, write_atomic
+from plan_common import LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic
 
 PREFIX = 'Message from "'
 MIDDLE = '" ('
@@ -255,7 +255,7 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
         os.makedirs(folder, mode=0o700, exist_ok=True)
         write_atomic(request, json.dumps(asking, ensure_ascii=False))
     except OSError as e:
-        return {"outcome": "failed", "reason": "the request could not be written (%s)" % e}
+        return {"outcome": "failed", "reason": "the request could not be written (%s)" % e, "why": refused_write(e)}
     start = time.time()
     limit = start + wait + claimed_wait
     taken_at = None
@@ -484,7 +484,7 @@ def describe(result, how):
                 "running this conversation in the background." % reason)
     if outcome == "unclear":
         return "Unclear whether it was sent: %s. Do not send it again." % reason
-    return "Not sent: %s." % (reason or "the request failed")
+    return "Not sent: %s.%s" % (reason or "the request failed", result.get("why") or "")
 
 
 def _listing(result, how):

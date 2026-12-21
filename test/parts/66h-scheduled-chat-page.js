@@ -67,7 +67,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const locked = P.pageOf(list(), KEY, ctx({ trusted: false })).tasks[0].off;
   eq(locked, { run: 'Trust this workspace to change scheduled tasks', pause: 'Trust this workspace to change scheduled tasks', edit: 'Trust this workspace to change scheduled tasks',
     remove: 'Trust this workspace to change scheduled tasks' }, 'in Restricted Mode every button says why it is off');
-  eq(P.pageOf(list(), KEY, ctx({ host: { state: 'gone', reason: '' } })).tasks[0].off.edit, 'The background host does not answer, so the task cannot be changed now',
+  eq(P.pageOf(list(), KEY, ctx({ host: { state: 'gone', reason: '' } })).tasks[0].off.edit, 'The background process does not answer, so the task cannot be changed now',
     'nor can a task be changed while no host answers');
 
   eq(page.asks.map((a) => a.id), ['a8a8a8a8a8a8', 'a7a7a7a7a7a7'], 'the tasks that wait for approval, in the map\'s order, not one approved nor one rejected');

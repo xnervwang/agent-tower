@@ -36,6 +36,9 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 const WRITE = '[turn:claude-crash-resume] Write the lines.';
+/* The idle conversation's message after the host is killed, and the word its reply is: the message has the word too, so
+   the page has it once more than the replies (IDLE.word's count less IDLE.say's). */
+const IDLE = Object.freeze({ say: 'Say the single word idleafter', word: 'idleafter' });
 /* How many of the lines the page shows when the host is killed, and how long the next host may take to start. */
 const KILL_AT = 8;
 const HOST_MS = 90000;
@@ -154,16 +157,17 @@ async function run(t) {
     if (allow) await allow.click().catch(() => {});
     const allowed = await once(ask.id, [ASK.allowed]);
     const fi = await pageOf(idle.id);
-    if (fi) { await fi.fill('#input', 'Say the single word idleafter').catch(() => {}); await fi.press('#input', 'Enter').catch(() => {}); }
-    const after = await once(idle.id, ['idleafter']);
+    if (fi) { await fi.fill('#input', IDLE.say).catch(() => {}); await fi.press('#input', 'Enter').catch(() => {}); }
+    const after = await until(async () => { const s = await look(idle.id, [IDLE.say, IDLE.word]); return s && s.status === 'idle' && s.counts[1] > s.counts[0] ? s : null; }, 60000, 300);
     await sleep(1500);
+    const idleNow = (await look(idle.id, [IDLE.say, IDLE.word])) || { counts: [] };
     const counts = { held: ((await look(busy.id, [HOLD.done])) || { counts: [] }).counts[0], allowed: ((await look(ask.id, [ASK.allowed])) || { counts: [] }).counts[0],
-      idle: ((await look(idle.id, ['idleafter'])) || { counts: [] }).counts[0] };
+      idleSaid: idleNow.counts[0], idle: idleNow.counts[1] - idleNow.counts[0] };
     mark(`replies ${JSON.stringify(counts)}`);
     check(!!heldDone && counts.held === 1, `${label}: the command released, its turn ends with its reply, once`, counts);
     check(!!stillAsks && stillAsks.asking && !!allow && !!allowed && counts.allowed === 1, `${label}: the permission still waits under the next host, and answered there, its turn ends with its reply, once`,
       { stillAsks, allow: !!allow, counts });
-    check(!!after && counts.idle === 1, `${label}: the idle conversation answers its next message`, counts);
+    check(!!after && counts.idleSaid === 1 && counts.idle === 1, `${label}: the idle conversation answers its next message, the message and its reply each once on its page`, counts);
     const now = new Map(opened.map((c) => [c.id, programsOf(c.id)]));
     check(opened.every((c) => JSON.stringify(now.get(c.id)) === JSON.stringify(programs.get(c.id))), `${label}: each conversation's program is the same process before and after the host was killed`,
       { before: Object.fromEntries(programs), after: Object.fromEntries(now) });

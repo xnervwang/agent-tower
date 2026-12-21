@@ -53,24 +53,33 @@ function claudeTranscriptIn(api, id) {
   return '';
 }
 
-/* The CODEX_HOME of Codex's first channel in the machine's environment (moduleApi engineEnv), else this process's. */
-function codexHomeIn(api) {
-  let env = null;
-  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('codex', '', '') : null; } catch (_) { env = null; }
-  return require('../engines/codex/plugin-names').codexHomeIn(env && typeof env === 'object' ? env : process.env);
+/* The environments engine `engine`'s programs run with: those of the machine's channels, then those of the channels of
+   each of its conversations the host has open, which a window's own settings can give (envsOf). */
+function channelEnvs(api, engine) {
+  const out = [...envsOf(api, engine, '')];
+  let open = [];
+  try { open = (api && typeof api.conversations === 'function' ? api.conversations() || [] : []).filter((c) => c && c.engine === engine); } catch (_) { open = []; }
+  for (const c of open) out.push(...envsOf(api, engine, String(c.id)));
+  return out.filter((env) => env && typeof env === 'object');
 }
 
-/* The Antigravity folder of its first channel in the machine's environment (moduleApi engineEnv), else this process's. */
-function antigravityHomeIn(api) {
-  let env = null;
-  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('antigravity', '', '') : null; } catch (_) { env = null; }
-  return require('../engines/antigravity/plugin').homeIn(env && typeof env === 'object' ? env : process.env);
+/* The CODEX_HOME of each of those environments of Codex's. */
+function codexHomesIn(api) {
+  const { codexHomeIn } = require('../engines/codex/plugin-names');
+  return [...new Set(channelEnvs(api, 'codex').map((env) => codexHomeIn(env)))];
+}
+
+/* The Antigravity folder agy uses with each of those environments of Antigravity's (plugin.js programHome). */
+function antigravityHomesIn(api) {
+  const { programHome } = require('../engines/antigravity/plugin');
+  return [...new Set(channelEnvs(api, 'antigravity').map((env) => programHome(env)))];
 }
 
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
- * codexHome() and antigravityHome() (test seams), the Codex home and the Antigravity folder whose plugin and work plan
- * settings the Codex and Antigravity sources' 'supervise' follow, by default codexHomeIn(api) and antigravityHomeIn(api);
+ * codexHome() and antigravityHome() (test seams), the one Codex home and the one Antigravity folder whose plugin and
+ * work plan settings the Codex and Antigravity sources' 'supervise' follow, by default those of every channel
+ * (codexHomesIn(api) and antigravityHomesIn(api));
  * transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript, by default
  * claudeTranscriptIn(api, id).
  */
@@ -132,20 +141,31 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
   /* A Codex or Antigravity conversation supervises while the work plan runs in its agent: the plugin is installed (in
-     Antigravity, this build's copy, and loaded) and the settings a window wrote for its hooks keep the plan on, as a
-     window's planOn with `full` has it (chat/index.js). Both homes are read from the environment the host runs that
-     agent's programs with (moduleApi engineEnv), not the host's own, which a launcher may have started bare. */
-  const homeOfCodex = codexHome || (() => codexHomeIn(api));
-  const codexPlan = codexPlanOn.createCodexPlanOn({ home: homeOfCodex });
-  const homeOfAntigravity = antigravityHome || (() => antigravityHomeIn(api));
-  const agyPlan = antigravityPlanOn.createAntigravityPlanOn({ home: homeOfAntigravity });
+     Antigravity, Agent Tower's copy, and loaded) and the settings a window wrote for its hooks keep the plan on, as a
+     window's planOn with `full` has it (chat/index.js), in the folder the agent's program uses on one of its channels.
+     The folders are read from the environments the host runs that agent's programs with (moduleApi engineEnvs), not
+     the host's own, which a launcher may have started bare; they are worked out again at most every SEEN_MS, as each
+     folder's plugin is looked at. */
+  const SEEN_MS = antigravityPlanOn.SEEN_MS;
+  const every = (fn) => { let at = -Infinity; let v = []; return () => { const t = Date.now(); if (t - at >= SEEN_MS) { at = t; v = fn(); } return v; }; };
+  const codexHomes = codexHome ? () => [codexHome()] : every(() => codexHomesIn(api));
+  const antigravityHomes = antigravityHome ? () => [antigravityHome()] : every(() => antigravityHomesIn(api));
+  /* Whether the plan runs in some folder of `homes()`, each looked at through a plan-on of its own. */
+  const runsIn = (homes, create, valuesIn) => {
+    const plans = new Map();
+    return () => homes().some((home) => {
+      if (!plans.has(home)) plans.set(home, create({ home: () => home }));
+      const p = plans.get(home);
+      return p.on(valuesIn(home)) && p.loaded();
+    });
+  };
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
   /* Where a work plan runs in an agent (src/engines/registry.js workPlan), Codex's and Antigravity's plugins can still be
      off or not loaded: whether each runs. */
   const PLUGIN_RUNS = Object.freeze({
-    codex: () => codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded(),
-    antigravity: () => agyPlan.on(antigravityPlanOn.valuesIn(homeOfAntigravity())) && agyPlan.loaded(),
+    codex: runsIn(codexHomes, codexPlanOn.createCodexPlanOn, codexPlanOn.valuesIn),
+    antigravity: runsIn(antigravityHomes, antigravityPlanOn.createAntigravityPlanOn, antigravityPlanOn.valuesIn),
   });
   const planOff = (engine) => !!engineRegistry.byId(engine) && !engineRegistry.byId(engine).workPlan;
   const featuresOf = (engine) => (!planOff(engine) && (!Object.prototype.hasOwnProperty.call(PLUGIN_RUNS, engine) || PLUGIN_RUNS[engine]()) ? BOTH : MESSAGES);
@@ -241,4 +261,4 @@ function createScheduleChecks(api, { confirmMs, pollMs, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomeIn, antigravityHomeIn };
+module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomesIn, antigravityHomesIn };

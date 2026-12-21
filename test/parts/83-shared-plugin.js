@@ -128,17 +128,22 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         + 'an OpenCode conversation hands off to it, naming no other extension');
     }
     /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
-       covers the relay options a Claude Code supervisor has, but --temp (an Antigravity conversation cannot be
-       temporary); it names none of the supervise tools and none of Claude Code's own tools, and does not say that only a
-       Claude Code supervisor can open, close or archive conversations. Every command names a script by its full path. */
+       covers the relay options a Claude Code supervisor has; it says the script refuses --temp, since the conversation it
+       opens is an Antigravity one, which cannot be temporary, and does not tell it to add --temp after the folder as
+       Claude Code's skill does. It names none of the supervise tools and none of Claude Code's own tools, and does not
+       say that only a Claude Code supervisor can open, close or archive conversations. Every command names a script by
+       its full path. */
     {
       const s = made.antigravity || '';
       const [, description, version] = front(s);
       const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
+      const flatS = s.replace(/\s+/g, ' ');
+      const tempSentences = flatS.split(/(?<=\.) /).filter((x) => x.includes('--temp'));
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
-        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', '--temp', 'Only a Claude Code supervisor',
+        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', 'Only a Claude Code supervisor',
           'only a Claude Code supervisor'].filter((w) => s.includes(w)),
-        relayed.filter((o) => o !== '--temp' && !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
+        relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
+        [tempSentences.some((x) => /\brefuses\b/.test(x)), flatS.includes('add `--temp` after the folder')],
         missing(s, ['steward-relay.py', 'steward-peek.py', 'steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
           OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
           'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
@@ -146,11 +151,11 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
           'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key>']),
         commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
         UNNAMED.filter((w) => s.includes(w))],
-      [true, true, true, [], [], [], [], true, []],
+      [true, true, true, [], [], [], [true, false], [], true, []],
       'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.py, steward-peek.py and '
         + 'steward-relay.py by their full path in the plugin\'s folder, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
-        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, and takes a handoff from a Claude Code, an '
-        + 'OpenCode or an Antigravity conversation it leads');
+        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, says the script refuses --temp, and takes '
+        + 'a handoff from a Claude Code, an OpenCode or an Antigravity conversation it leads');
     }
     /* Codex's and OpenCode's know Antigravity conversations as Claude Code's does: the key, the list line and the refused
        rename. In every skill a sentence names what it refers to: the conversation a prompt waits in, which may have no

@@ -18,10 +18,12 @@
  * Done: send, a rename of a Claude Code conversation (also one the user asked for), close, open, resume, archive, a move
  * to a Claude Code conversation, a draft in the Answer view, a model change, and reading a conversation and its plan.
  * Refused, with the reason pinned: a rename of an Antigravity conversation, a move to a conversation that is not a
- * Claude Code one, and making a new Antigravity conversation temporary. Last, a Claude Code conversation that an
- * Antigravity supervisor leads hands off to it, and the handoff reaches that supervisor; so does an Antigravity
- * conversation it leads, with the command its own plugin's steward.py gives it, run as that command line, which starts
- * Python as plan_common.launcher() found it (launcher.json beside the hooks).
+ * Claude Code one, and --open --temp, which the script refuses before it writes a request: the new conversation would
+ * be an Antigravity one, and those cannot be temporary. Each plugin that ships steward-relay.py says whether its
+ * agent's conversations can be temporary (plan_agent.TEMPORARY) as src/engines/registry.js does (deletes). Last, a
+ * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
+ * supervisor; so does an Antigravity conversation it leads, with the command its own plugin's steward.py gives it, run
+ * as that command line, which starts Python as plan_common.launcher() found it (launcher.json beside the hooks).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -243,9 +245,20 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       const shownResume = await relay(['--resume', '--tab', M3], 'Pick the release notes up again.');
       eq([shownOpen.code, (did.filter((d) => d[0] === 'open').pop() || [])[4], shownResume.code, (did.filter((d) => d[0] === 'resume').pop() || [])[3]],
         [0, 'show', 0, 'tab'], 'an --open with --show opens the new conversation in front, and a --resume with --tab opens it in a tab behind');
+      const before = { did: did.length, created: created.length, calls };
       const temp = await relay(['--open', folder, '--temp'], 'A one-off check.');
-      eq([temp.code, / It could not be made temporary \(.+\)\.$/.test(said1(temp))], [0, true],
-        'a new Antigravity conversation cannot be made temporary, and the script says so with the session list\'s reason');
+      eq([temp.code, temp.out.split('\n').length, /^Not done: Antigravity conversations cannot be temporary\b/.test(temp.out),
+        did.length - before.did, created.length - before.created, calls - before.calls], [1, 1, true, 0, 0, 0],
+      'an --open --temp from an Antigravity supervisor is refused before a request is written, since the new conversation would be an '
+        + 'Antigravity one, which cannot be temporary: no conversation is started, ordinary or not');
+      const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
+      const temporary = (dir) => lf(cp.spawnSync(python, ['-B', '-c',
+        `import sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport plan_agent\nprint(getattr(plan_agent, "TEMPORARY", True))`],
+      { env, encoding: 'utf8' }).stdout).trim();
+      eq([temporary(hooks.agy), temporary(hooks.claude)],
+        [registry.bySource('antigravity').deletes ? 'True' : 'False', registry.bySource('claude-code').deletes ? 'True' : 'False'],
+        'the Antigravity and the Claude Code plugins, which both ship steward-relay.py, say whether their conversations can be temporary '
+          + 'as the registry says whether their programs can delete one');
     }
 
     /* ── Archive ── */

@@ -36,7 +36,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>Agent Tower</Author>
-    <Description>Starts the background host of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=d4a3bb6491da9d39</Description>
+    <Description>Starts the background process of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=97ff17d6d741633e</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     + 'started late rather than not at all, one at a time, at normal priority');
   const other = S.xmlFor({ id: ID, user: 'DESKTOP\\someone', command: action.command, args: action.args, cwd: `${WIN}\\.agent-tower` });
   const moved = S.xmlFor({ id: ID, user: SID, command: action.command, args: action.args.replace('task', 'task '), cwd: `${WIN}\\.agent-tower` });
-  eq([S.specIn(other, ID), S.specIn(moved, ID) === 'd4a3bb6491da9d39', S.specIn(other, 'fedcba9876543210')], ['d4a3bb6491da9d39', false, ''],
+  eq([S.specIn(other, ID), S.specIn(moved, ID) === '97ff17d6d741633e', S.specIn(other, 'fedcba9876543210')], ['97ff17d6d741633e', false, ''],
     'the spec word says what the task does whoever it runs as, changes with anything else, and is of its own id only');
   eq(S.xmlFor({ id: ID, user: 'A&B<C>', command: 'C:\\a & b\\x.exe', args: '"C:\\a & b"', cwd: 'C:\\a&b' }).includes('<UserId>A&amp;B&lt;C&gt;</UserId>') ? 'escaped' : 'not', 'escaped',
     'what the definition names is escaped for XML');

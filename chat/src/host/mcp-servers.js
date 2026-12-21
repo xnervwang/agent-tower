@@ -7,8 +7,9 @@
  * What Show MCP Servers writes in its output channel (chat/index.js showMcp) for the conversation it is about, the one
  * named or the chat tab in front: for a Codex conversation Codex's servers (src/host/codex-commands.js mcpText), for a
  * Claude Code one its program's (src/host/claude-extras.js mcpText), for an Antigravity one what `agy mcp list` printed
- * on the channel the conversation runs on (the engine's mcpListing, src/antigravity/index.js), as agy printed it, and
- * for any other conversation and with none in front OpenCode's: on OpenCode 2 the servers its configuration sets for
+ * on the channel the conversation runs on (the engine's mcpListing, src/antigravity/index.js), as agy printed it, then
+ * the names of the servers of agy's enabled plugins and of the conversation's workspace, which `agy mcp list` leaves
+ * out, each under a line naming where they come from, and for any other conversation and with none in front OpenCode's: on OpenCode 2 the servers its configuration sets for
  * the conversation's folder (src/host/opencode-store.js serversText), on OpenCode 1 what `opencode mcp list` prints.
  * An Antigravity conversation whose agy cannot list them is told why, and nothing of OpenCode's is read for it.
  *
@@ -38,6 +39,24 @@ function createMcpServers(deps) {
   const now = typeof deps.now === 'function' ? deps.now : Date.now;
   const at = () => new Date(now()).toLocaleString();
 
+  /* The lines of the plugins' and the workspace's servers after agy's own listing, none for an engine that gives none. */
+  function more(r) {
+    const out = [];
+    const p = r && r.plugins && typeof r.plugins === 'object' ? r.plugins : null;
+    if (p) {
+      const servers = Array.isArray(p.servers) ? p.servers : [];
+      out.push(`MCP servers of agy's enabled plugins (\`${text(p.command) || 'agy plugin list --json'}\`):`,
+        ...(text(p.failed) ? [`(not listed: it ${text(p.failed)})`] : servers.length ? servers.map((s) => `${text(s && s.name)} (plugin ${text(s && s.plugin)})`) : ['(none)']), '');
+    }
+    const w = r && r.workspace && typeof r.workspace === 'object' ? r.workspace : null;
+    if (w) {
+      const servers = Array.isArray(w.servers) ? w.servers.map(text).filter(Boolean) : [];
+      out.push(`MCP servers of this workspace${text(w.file) ? ` (${text(w.file)})` : ''}:`,
+        ...(servers.length ? servers : [text(w.why) ? `(none: ${text(w.why)})` : '(none)']), '');
+    }
+    return out;
+  }
+
   async function antigravity(id) {
     let engine = null;
     try { engine = deps.antigravity(); } catch (_) { engine = null; }
@@ -48,8 +67,8 @@ function createMcpServers(deps) {
     const command = text(r && r.command) || 'agy mcp list';
     const output = text(r && r.output);
     const failed = text(r && r.failed);
-    if (failed) return many([`${CANNOT}: \`${command}\` ${failed}.`, ...(output ? [output] : []), '', ADD_AGY]);
-    return many([`$ ${command} (${at()})`, output || '(no output)', '', ADD_AGY]);
+    if (failed) return many([`${CANNOT}: \`${command}\` ${failed}.`, ...(output ? [output] : []), '', ...more(r), ADD_AGY]);
+    return many([`$ ${command} (${at()})`, output || '(no output)', '', ...more(r), ADD_AGY]);
   }
 
   async function shown(of) {

@@ -289,8 +289,8 @@ ${newFields}
 <div class="field"><label for="preset">When</label><div class="when">${when}${subs}</div></div>
 <div class="field"><label for="tz">Time zone</label><input id="tz" name="tz" type="text" list="zones" value="${esc(s.tz)}" spellcheck="false">
 <datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
-<div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background host was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
-${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.', !!closedWhy)}
+<div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background process was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
+${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background process runs the task also while no VS Code window is open.', !!closedWhy)}
 <p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p>
 <p class="hint why" id="protected-why"${fencedWhy ? '' : ' hidden'}>${esc(fencedWhy)}</p></div>
 <div class="field preview" id="preview">${previewHtml(m.preview)}</div>
@@ -338,9 +338,9 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}.check:has(input:disable
 .preview .label{display:block;font-weight:600;margin:0 0 2px}.preview ol{margin:0 0 6px;padding-left:1.4em}.preview .none{opacity:.8}
 .error{color:var(--vscode-errorForeground);min-height:1.2em;margin:0 0 10px}.error.notice{color:var(--vscode-editorWarning-foreground,var(--vscode-foreground))}
 .buttons{display:flex;gap:8px}
-button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:4px 14px;cursor:pointer;border-radius:2px}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:3px 13px;cursor:pointer;border-radius:2px}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
-button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
+button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
 button:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}`;
 
 /* The page's script: it sends the fields whenever one changes, and on Create or Save, and shows what comes back. */
@@ -501,9 +501,9 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
           + 'Open it again to see what it is now; what you typed here is not kept.' });
         return;
       }
-      post({ type: 'error', text: r && r.refused ? `Not saved: ${words.reasonText(r.refused)}.` : r && r.gone ? 'Not saved: the background host is not running. It starts when a conversation opens.'
-        : r && r.unsupported ? 'Not saved: the background host runs an earlier build of Agent Tower, which has no scheduled tasks.'
-          : `Not saved: ${(r && r.failed) || 'the background host gave no answer'}.` });
+      post({ type: 'error', text: r && r.refused ? `Not saved: ${words.reasonText(r.refused)}.` : r && r.gone ? 'Not saved: the background process is not running. It starts when a conversation opens.'
+        : r && r.unsupported ? 'Not saved: the background process runs an earlier build of Agent Tower, which has no scheduled tasks.'
+          : `Not saved: ${(r && r.failed) || 'the background process gave no answer'}.` });
     };
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg !== 'object') return;
