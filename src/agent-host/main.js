@@ -32,13 +32,16 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { removeAside } = require('./files');
 
 const LOG_MAX = 5 * 1024 * 1024;
 const LOGS_KEPT = 3;
 /* How often a host that found another host of this machine running looks again before it removes the copies. */
 const TIDY_RETRY_MS = 60000;
-const COPY_NAME = /^[0-9A-Za-z._]+-[0-9a-f]{12}$/;
+const { COPY_NAME } = require('./install');
 const NODE_NAME = /^[0-9a-f]{16}$/;
+/* A folder moved aside to be removed (files.js removeAside), and the name it had. */
+const ASIDE = /^(.+)\.stale-[0-9a-f]{8}$/;
 
 function argOf(argv, name) {
   const i = argv.indexOf(name);
@@ -72,13 +75,18 @@ function folderUnder(dir, p) {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : '';
 }
 
-/* Removes the folders under `dir` whose names match `pattern`, but those of `keep`. */
+/* Removes the folders under `dir` whose names match `pattern`, but those of `keep`. Each is moved aside first
+   (files.js removeAside), so that a removal that stops part way, as one does on Windows at a file another process holds
+   open, leaves no broken folder under the name a window installs to (install.js install()); one Windows refuses to move
+   stays whole. A folder left aside by such a removal is removed as well. */
 function prune(dir, keep, pattern, log) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return; }
   for (const n of names) {
+    const aside = ASIDE.exec(n);
+    if (aside && pattern.test(aside[1])) { try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch (_) { /* in use */ } continue; }
     if (keep.includes(n) || !pattern.test(n)) continue;
-    try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); log(`removed ${path.join(dir, n)}, which no host runs from`); } catch (_) { /* in use */ }
+    if (removeAside(path.join(dir, n))) log(`removed ${path.join(dir, n)}, which no host runs from`);
   }
 }
 
@@ -148,7 +156,7 @@ function main(argv = process.argv.slice(2)) {
      the copies moved under run/<machine>/ starts the copy it made in the folder those builds shared (dirs.js legacyHost). */
   const ownDir = path.resolve(__dirname, '..', '..');
   const own = folderUnder(d.host, ownDir) || folderUnder(d.legacyHost, ownDir);
-  const copy = own ? /^[0-9A-Za-z._]+-([0-9a-f]{12})$/.exec(own) : null;
+  const copy = own ? COPY_NAME.exec(own) : null;
   /* When VS Code installed that build: the copy's manifest is the extension's, install stamp and all (install.js). */
   const installed = require('../build-order').buildOrder(path.resolve(__dirname, '..', '..')).installed;
   const runners = createRunners({ d, node: process.execPath, nodeEnv: process.env.ELECTRON_RUN_AS_NODE ? { ELECTRON_RUN_AS_NODE: '1' } : {}, log });
