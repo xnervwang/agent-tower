@@ -879,9 +879,10 @@ function create(host, opts = {}) {
   listed = sessionList.list;
   depGraph = keep(createDepGraph({ vscode, registry, say, sessionList: sessionList.list, home: opts.home,
     hostAlive: (sourceId, sessionId) => typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true }));
-  keep(depGraph.onDidChange(() => sessionList.list.schedule()));
+  /* The list draws only the counts; the rest of the graph changing does not draw it again. */
+  keep(depGraph.onDidChangeCounts(() => sessionList.list.schedule()));
   const depView = keep(createDepGraphView({ vscode, extensionUri: context.extensionUri, graph: depGraph, say,
-    open: (target) => commands.openConversation(target) }));
+    open: (target) => commands.openConversation(target), memento: context.workspaceState, rows: () => sessionList.list.rows() }));
   /* The Resources view: what the conversation in front registered (src/resources-view.js). */
   const resourceTitle = (sourceId, sessionId) => {
     const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
@@ -1804,8 +1805,9 @@ function create(host, opts = {}) {
     hold({ dispose: () => { planWatches.delete(entry); unwatch(); } });
     changed({ added: id, entry });
     sessionList.attach(entry);
+    if (depGraph) depGraph.rescan();
   };
-  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); };
+  const detach = (entry) => { changed({ removed: entry.id, entry }); sessionList.detach(entry); if (depGraph) depGraph.rescan(); };
 
   /* ── Commands, called through src/host.js ── */
   /* The two ids of a plan bar command's argument, or null when either is unusable. */

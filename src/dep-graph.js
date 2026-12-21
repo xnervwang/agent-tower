@@ -86,7 +86,8 @@ function firstLine(text) {
  *   - `title` the best title known for it ('' when none),
  *   - `where` { kind: 'here' | 'window' | 'background' | 'none', label },
  *   - `dot` its status as the session list draws it: 'needs', 'working', 'background', 'idle', or '' when not known,
- *   - `plan` as src/workplan.js readPlanAt gives it, or null,
+ *   - `plan` as src/workplan.js readPlanAt gives it, or null; or instead `part`, what planPart() gave of it, and
+ *     `planTitle`, its title,
  *   - `reply` { text, at } of its latest reply, or null,
  *   - `subagents` how many sub-agents run in it, or null when not known.
  * `stewards` is the supervisors' table (src/supervisors/table.js read), `leads` its "leads" (key -> { lead, ... }).
@@ -118,13 +119,15 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
   };
   for (const [key, c] of convs) {
     const n = nodeOf(key);
-    const p = planPart(c.plan, key);
+    /* A host that keeps only what planPart() gives of each plan passes it as `part`, with the plan's title as `planTitle`. */
+    const p = c.part || planPart(c.plan, key);
     n.rows = p.rows;
     n.doing = p.doing;
     n.waitsUser = p.waitsUser;
     n.waitsUnknown = p.waitsUnknown;
     n.active = p.rows.length > 0;
-    if (!n.title && c.plan && c.plan.title) n.title = clean(c.plan.title);
+    const planTitle = c.plan ? c.plan.title : c.planTitle;
+    if (!n.title && planTitle) n.title = clean(planTitle);
     for (const [to, w] of p.waitsOn) {
       const t = nodeOf(to);
       if (!t.title && w.title) t.title = w.title;
