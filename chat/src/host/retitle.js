@@ -38,12 +38,13 @@
  * engine refuses the rename because that process would write the old title back. The window replies with the reason
  * without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no window shows, confirmed
  * from its rollout: a set_title call, or a shell command that runs retitle.py with the title. A command is read the way
- * the shell that runs it reads it, PowerShell on Windows among them (shell-calls.js shellDialect()).
+ * the shell that runs it reads it, PowerShell on Windows among them (shell-calls.js shellDialect()); in the events of
+ * a Codex conversation, that shell is the one its line starts (lineScript()).
  */
 const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
-const { scriptRuns, shellCommand, shellDialect, programDialect } = require('./shell-calls');
+const { scriptRuns, shellCommand, shellDialect, programDialect, listScript, lineScript } = require('./shell-calls');
 const engineRegistry = require('../../../src/engines/registry');
 const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
@@ -157,28 +158,15 @@ function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {})
 /* How a Codex rollout names the work plan server's set_title tool, and the tools that run a shell command. */
 const MCP_NAMESPACE = 'mcp__work_plan';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
-/* The options Codex takes before -Command in a list that starts PowerShell (extract_powershell_command() in its
-   shell-command crate). */
-const PS_OPTIONS = ['-nologo', '-noprofile'];
 /*
  * The script shell call `name` runs, from its arguments, and how its shell reads it on `platform`: { text, dialect },
- * or null when it runs none a shell here reads. A list that starts PowerShell runs the script after -Command or -c,
- * which follows only the options above and ends the list; another list runs its words, or the script of one such as
- * ['bash', '-lc', script], in a POSIX shell. A string runs in the shell exec_command's `shell` names, else in the
- * user's default shell (shellDialect()); Codex runs one whose `shell` it does not know in cmd.exe on Windows and in
- * /bin/sh elsewhere.
+ * or null when it runs none a shell here reads. A list runs its script as listScript() gives it. A string runs in the
+ * shell exec_command's `shell` names, else in the user's default shell (shellDialect()); Codex runs one whose `shell`
+ * it does not know in cmd.exe on Windows and in /bin/sh elsewhere.
  */
 function commandText(name, args, platform) {
   const c = args && (args.cmd !== undefined ? args.cmd : args.command);
-  if (Array.isArray(c)) {
-    const w = c.map(String);
-    if (programDialect(w[0]) === 'powershell') {
-      let i = 1;
-      while (i < w.length && PS_OPTIONS.includes(w[i].toLowerCase())) i++;
-      return /^-(command|c)$/i.test(w[i] || '') && i + 2 === w.length ? { text: w[i + 1], dialect: 'powershell' } : null;
-    }
-    return { text: w.length >= 3 && /^-l?c$/.test(w[1]) ? w[2] : w.join(' '), dialect: 'posix' };
-  }
+  if (Array.isArray(c)) return listScript(c);
   if (typeof c !== 'string') return null;
   if (typeof args.shell !== 'string' || !args.shell) return { text: c, dialect: shellDialect('codex', name, platform) };
   const dialect = programDialect(args.shell) || (platform === 'win32' ? '' : 'posix');
@@ -337,8 +325,12 @@ function createRetitles(deps) {
       const command = shellCommand('claude', name, input);
       return command === null ? [] : commandCalls(command, shellDialect('claude', name));
     }
-    /* Codex reports a shell command as the shell tool's call, which may run retitle.py. */
-    if (engine === 'codex' && name === 'shell') return typeof input.command === 'string' ? commandCalls(input.command) : [];
+    /* Codex reports a shell command as the shell tool's call, which may run retitle.py: its command is the line of
+       words Codex started the shell with, the script among them (lineScript()). */
+    if (engine === 'codex' && name === 'shell') {
+      const run = typeof input.command === 'string' ? lineScript(input.command) : null;
+      return run ? commandCalls(run.text, run.dialect) : [];
+    }
     if (engine === 'codex' ? name !== 'work_plan_set_title' : !TOOL.test(name)) return [];
     return typeof input.title === 'string' ? [{ title: input.title, asked: input.asked === true, suggest: input.suggest === true }] : [];
   };
