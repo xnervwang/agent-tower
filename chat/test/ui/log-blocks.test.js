@@ -399,6 +399,7 @@ const LOG_CHILDREN = new Set([
   '*', '.log-block', '.log-block > *', '.cc-perch', '.next-notice',
   '.permission:not(.settled)', '.permission[data-card-state="opened"]:not(.settled)', '.question:not(.settled)',
   '.permission[data-cc-card-next]:not(.settled)', '.question[data-cc-card-next]:not(.settled)',
+  '.permission[data-cc-card-next][data-card-state]:not(.settled)',
   '.permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))',
   '.cc-perch + :is(.permission, .question):not(.settled)', '.cc-perch[data-off]',
   '.notice.level-local.panel-note', '.notice.level-local.panel-note::before',
