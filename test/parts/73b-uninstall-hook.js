@@ -203,6 +203,59 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'a removal that throws is logged as failed, not thrown');
     }
 
+    /* The claude program the hook finds by itself (no findClaude given), seen by a stand-in removal: the one in Claude
+       Code's extension beside this copy, in the editor's own extensions folder, which VS Code started with
+       --extensions-dir or a portable VS Code keeps outside the home folder's; else, as before, the newest under the home
+       folder's extension folders. */
+    {
+      const exe = process.platform === 'win32' ? 'claude.exe' : 'claude';
+      const claudeCode = (dir, version) => {
+        const bin = path.join(dir, `anthropic.claude-code-${version}-linux-x64`, 'resources', 'native-binary');
+        fs.mkdirSync(bin, { recursive: true });
+        fs.writeFileSync(path.join(bin, exe), '');
+        return path.join(bin, exe);
+      };
+      /* This copy in an extensions folder of its own outside the home folder, marked for deletion, with no Claude Code
+         extension anywhere yet. */
+      const ownFolder = (name) => {
+        const base = tmp(name);
+        const home = path.join(base, 'home');
+        const exts = path.join(base, 'portable', 'data', 'extensions');
+        const ext = path.join(exts, `${ID}-1.27.0`);
+        fs.mkdirSync(ext, { recursive: true });
+        fs.mkdirSync(home, { recursive: true });
+        fs.writeFileSync(path.join(ext, 'package.json'), JSON.stringify({ publisher: 'xnervwang', name: 'agent-tower', version: '1.27.0' }));
+        fs.writeFileSync(path.join(exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true }));
+        return { base, home, exts, ext, agentTowerHome: path.join(home, '.agent-tower'), env: { PATH: '', CODEX_HOME: path.join(base, 'codex') } };
+      };
+      const found = async (u) => {
+        let got = null;
+        const r = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, autostart: noEntry, log: () => {}, stamp: STAMP,
+          plugin: { installedVersions: () => [] }, claudePlan: { removeSync: (o) => { got = o.claude; return { outcome: 'not registered', said: '' }; } } });
+        return [r.claude, got];
+      };
+
+      const beside = ownFolder('uninstall-claude-beside');
+      const program = claudeCode(beside.exts, '2.1.353');
+      eq(await found(beside), ['not installed', program],
+        "Claude Code's extension beside this copy, in an extensions folder outside the home folder's, gives the program the hook takes the plugin out with");
+
+      const two = ownFolder('uninstall-claude-beside-two');
+      claudeCode(two.exts, '2.1.9');
+      const newer = claudeCode(two.exts, '2.1.353');
+      eq(await found(two), ['not installed', newer], 'of two versions beside it, the newer one');
+
+      const marked = ownFolder('uninstall-claude-beside-marked');
+      claudeCode(marked.exts, '2.1.353');
+      fs.writeFileSync(path.join(marked.exts, '.obsolete'), JSON.stringify({ [`${ID}-1.27.0`]: true, 'anthropic.claude-code-2.1.353-linux-x64': true }));
+      const atHome = claudeCode(path.join(marked.home, '.vscode', 'extensions'), '2.1.300');
+      eq(await found(marked), ['not installed', atHome], 'one beside it that the editor marked for deletion is passed over, for the one under the home folder');
+
+      const none = ownFolder('uninstall-claude-none-beside');
+      const home = claudeCode(path.join(none.home, '.vscode', 'extensions'), '2.1.300');
+      eq(await found(none), ['not installed', home], 'with none beside it, the newest under the home folder\'s extension folders, as before');
+    }
+
     /* Through the window's own opener, with the codex on PATH a stand-in app-server: the plugin installed as the
        window installs it, then removed by the hook, its plan copied first. */
     if (process.platform === 'win32') note('the removal through a codex on PATH is checked where a shell script can stand in for codex');

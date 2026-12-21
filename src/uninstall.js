@@ -30,7 +30,10 @@
  *
  * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:
  * codex or claude on PATH, or the program in that agent's VS Code extension. CODEX_HOME and CLAUDE_CONFIG_DIR
- * come from this process's environment.
+ * come from this process's environment. With no window to report where Claude Code's extension is, the hook looks
+ * first in the extensions folder its own copy is in (claudeBeside()): VS Code started with --extensions-dir, or a
+ * portable VS Code, keeps both extensions there, outside the home folder's extension folders that the engine's
+ * search covers (src/engines/claude/launch.js extensionPrograms).
  *
  *   run()   Resolves to { codex, claude, antigravity, autostart }. Each value is 'removed', 'failed', or the reason it
  *           was left alone: 'no manifest', 'other copies', or 'not installed'; for Claude Code also 'no claude
@@ -40,13 +43,32 @@
  *           From deactivate: when the editor has marked this copy's folder for deletion with no other copy beside
  *           it, starts this script detached and returns true; a reload, a closing window or an update starts nothing.
  */
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
+
+/* The folders of Claude Code's extension in the extensions folder `dir`, the newest version first, leaving out any the
+   editor marked for deletion in that folder's .obsolete: VS Code deletes those during the same start it runs this hook
+   in, so their program may be gone halfway through the removal. */
+function claudeBeside(dir) {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) { return []; }
+  let marked = {};
+  try { marked = JSON.parse(fs.readFileSync(path.join(dir, '.obsolete'), 'utf8')) || {}; } catch (_) { marked = {}; }
+  const versioned = [];
+  for (const n of names) {
+    const m = /^anthropic\.claude-code-(\d+)\.(\d+)\.(\d+)/.exec(n);
+    if (m && marked[n] !== true) versioned.push({ v: [Number(m[1]), Number(m[2]), Number(m[3])], dir: path.join(dir, n) });
+  }
+  versioned.sort((a, b) => b.v[0] - a.v[0] || b.v[1] - a.v[1] || b.v[2] - a.v[2]);
+  return versioned.map((x) => x.dir);
+}
 
 async function run({ extensionPath = path.resolve(__dirname, '..'), env = process.env, home = os.homedir(), agentTowerHome,
   log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plugin = require('./engines/codex/plugin'),
   names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
-  claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }),
+  claudePlan = require('../chat/src/claude-workplan'),
+  findClaude = () => require('./engines/claude/launch').findProgram({ env, home, given: claudeBeside(path.dirname(extensionPath)) }),
   antigravity = require('./engines/antigravity/plugin'), autostart = (o) => require('./agent-host/autostart').reconcile(o),
   stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const id = idOf(extensionPath);
