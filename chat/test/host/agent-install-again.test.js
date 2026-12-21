@@ -6,9 +6,9 @@
 /*
  * extension.js with Agent Tower's core in a window with no OpenCode program (missing-opencode-backend.js finds one only
  * once it is under AGENT_TOWER_CHAT_HOME): an agent installed or removed after the first look is found out with no new
- * conversation started, when the window gets the focus back, when VS Code's extensions change and when the core asks
- * for the agents as a menu of them opens (newAgent.onDidWantAgents), which waits for the look. Each time the session
- * list is told, through the source's grey icon (src/host/agent-install.js).
+ * conversation started, when the window gets the focus back and when the core asks for the agents as a menu of them
+ * opens (newAgent.onDidWantAgents), which waits for the look. Each time the session list is told, through the source's
+ * grey icon (src/host/agent-install.js).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -20,9 +20,7 @@ const fake = require('./fake-vscode');
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 const focus = new fake.EventEmitter();
-const extensionsChanged = new fake.EventEmitter();
 vscode.window.onDidChangeWindowState = focus.event;
-vscode.extensions.onDidChange = extensionsChanged.event;
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'at-install-again-'));
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
@@ -63,7 +61,7 @@ const grey = (source) => { const icons = source.rowIcons; return !!(icons && ico
 const install = () => { fs.mkdirSync(path.dirname(dl.executable()), { recursive: true }); fs.writeFileSync(dl.executable(), '#!/bin/sh\n', { mode: 0o755 }); };
 const uninstall = () => fs.rmSync(dl.executable(), { force: true });
 
-test('an agent installed or removed later is found out on the focus, an extension change and a menu of the agents', async () => {
+test('an agent installed or removed later is found out on the focus and as a menu of the agents opens', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
   const source = api.test.source;
@@ -87,10 +85,6 @@ test('an agent installed or removed later is found out on the focus, an extensio
   await Promise.all([...wanted].map((fn) => fn()));
   assert.strictEqual(grey(source), true, 'asked for the agents, as a menu of them opens, the look is done by the time it resolves, and finds it gone');
   assert.ok(told > before, 'and the session list is told');
-
-  install();
-  extensionsChanged.fire();
-  assert.ok(await until(() => !grey(source)), 'a change of VS Code\'s extensions looks again, as one can bring an agent\'s program');
 });
 
 test.after(() => {

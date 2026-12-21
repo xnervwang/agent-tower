@@ -2616,9 +2616,8 @@ function start(context, log, gate, channel, core) {
   /* Which agents' programs are not on this machine, whose New bar icon is grey and which the lists of agents for a new
      conversation leave out, and the dialog that a new conversation of one of them brings up (src/host/agent-install.js):
      looked for the first time the session list draws the agents' icons (listIconsOf), again when a setting that names a
-     program or picks the agent changes, when the window gets the focus back, when VS Code's extensions change (an
-     agent's extension can bring its program), when the core asks as a list of the agents for a new conversation opens
-     (newAgent.onDidWantAgents), and before each new conversation the user starts. */
+     program or picks the agent changes, when the window gets the focus back, when the core asks as a list of the agents
+     for a new conversation opens (newAgent.onDidWantAgents), and before each new conversation the user starts. */
   const installs = require('./src/host/agent-install').createAgentInstall({ vscode, engines: () => (backend ? backend.engines() : []), stopped: hostStopped,
     download: fetcher, onAsked: (engine) => usedEngine(engine), log });
   subs.push(installs);
@@ -2639,9 +2638,9 @@ function start(context, log, gate, channel, core) {
   const PROGRAM_SETTINGS = ['engine', 'opencode.path', 'claude.channels', 'codex.channels', 'antigravity.channels'].map((k) => `${brand.prefix}.${k}`);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (PROGRAM_SETTINGS.some((k) => e.affectsConfiguration(k))) installs.lookAgain(); }));
   /* A program installed or removed outside VS Code is found out once the user is back in the window; one installed from
-     VS Code's terminal, or by an agent, once a list of the agents opens. Each is a look at a few paths per agent. */
+     VS Code's terminal or with an agent's extension, or by an agent, once a list of the agents opens. Each is a look at a
+     few paths per agent. */
   if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState((st) => { if (st && st.focused) installs.lookAgain(); }));
-  if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(() => installs.lookAgain()));
   if (newAgentOf && typeof newAgentOf.onDidWantAgents === 'function') subs.push(newAgentOf.onDidWantAgents(() => installs.look()));
   if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
