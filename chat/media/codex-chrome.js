@@ -2937,15 +2937,26 @@
       };
       let width = -1;
       if (typeof ResizeObserver === 'function') {
-        new ResizeObserver(() => {
+        /* The observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A page
+           in a side bar that is dragged now and then gets a new width that way first, its resize event coming a frame
+           late; laid out on the next animation frame, the row would be drawn for that frame with the old width's marks
+           (IDE context with or without its words in the narrow box). So the observer also watches the page's root, as
+           composer-fit.js does, and where the root took a new width with the row, the row is laid out here, before that
+           frame is drawn: the root is the shallowest element of the frame's first round, so what the layout resizes
+           still reaches its observers in this frame. A width the row alone took is laid out on the next animation
+           frame. */
+        const root = document.documentElement || null;
+        const sizes = new ResizeObserver((seen) => {
           if (outOfPage() || (row.clientWidth === width && !missed)) return;
           width = row.clientWidth;
-          if (missed) fitWords(); else later();
-        }).observe(row);
+          const withPage = !!root && Array.isArray(seen) && seen.some((e) => e && e.target === root);
+          if (missed || withPage) fitWords(); else later();
+        });
+        sizes.observe(row);
+        if (root) sizes.observe(root);
       }
-      /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
-         while the observer above hears of the new width only after a frame has been laid out with the old width's
-         marks, and that frame would be drawn with a part squeezed or a line too many. */
+      /* On a resize the row is laid out for its new width at once, before the frame is laid out with it, where the
+         resize event comes first. */
       window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
       /* Its parts shown or hidden, their words and classes; not the marks this sets (data-cx-icons, data-cx-line,
          data-map-off, data-turn-off, data-cx-guess). The row is laid out at once, in the microtask after the change, as
