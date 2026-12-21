@@ -1,6 +1,6 @@
 # Agent Tower
 
-When you watch each agent conversation yourself, answer its questions and approve its tool calls, you can keep about three to five conversations going at once. With Agent Tower, you run dozens: hand out tasks and spend your day talking to one supervisor that brings you only what needs your decision. A Claude Code, Codex or OpenCode conversation can supervise conversations of all three agents, and together the three agents give you access to dozens of models. Conversations on the same machine can work on a job together by sending questions, answers and results across agents and models.
+When you watch each agent conversation yourself, answer its questions and approve its tool calls, you can keep about three to five conversations going at once. With Agent Tower, you run dozens: hand out tasks and spend your day talking to one supervisor that brings you only what needs your decision. A Claude Code, Codex, Antigravity or OpenCode conversation can supervise conversations of all four agents, and together the four agents give you access to dozens of models. Conversations on the same machine can work on a job together by sending questions, answers and results across agents and models.
 
 ![A Claude Code supervisor conversation and the eleven Claude Code, Codex and OpenCode conversations it manages in the Supervisor panel](images/shots/overview.png)
 
@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code, `codex` for Codex or `agy` for Antigravity; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in Claude Code, Codex and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+Wherever you run the agents, work plans and supervisors need Python 3.7 or later. Install `claude` for Claude Code, `codex` for Codex or `agy` for Antigravity; if Agent Tower cannot find OpenCode, it offers to download OpenCode 2.4.1 (see [what you need](docs/getting-started.md#what-you-need)). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): a tab of its own, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
+- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): lists the prompts Agent Tower sends to your conversations on a schedule, in a tab of its own; its badge counts the runs whose results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
 ### Status bar
 
@@ -50,7 +50,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
-- [The day's tip](docs/chat.md#the-days-tip): under the agent's name on a new conversation's page, one line about an Agent Tower feature with a link to its section of the handbook
+- [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
 - [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**

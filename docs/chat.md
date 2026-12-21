@@ -21,7 +21,7 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
 
-If the agent's program isn't installed, its icon on the bar is grey, and starting a conversation with it opens a dialog with the agent's install command. After you install it, click **Installed, Check Again** to start the conversation.
+A grey agent icon on the **New** bar means Agent Tower couldn't find the agent's program on your machine. If you try to start a conversation with that agent, a dialog shows the install command. Run the command, then click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it.
 
 Other ways to start a conversation use the same agent:
 
@@ -192,7 +192,7 @@ If you send a message during a Claude Code or OpenCode turn, it waits at the end
 
 On the last queued message, select **Send now** to stop the agent's current work and start on the message. If several messages are waiting, select **Send all now**. Stopping an OpenCode turn puts its queued messages back into the message box unsent.
 
-During an Antigravity turn, `agy` receives your message at once and adds it to the current turn. The message never waits as `Queued`, so the queue controls don't apply. After you stop the turn, a message you send while it is still ending waits and then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
+In an Antigravity conversation, `agy` receives your message at once and adds it to the running turn. Your message doesn't get the `Queued` label, and you won't see the queue controls. If you stop the turn, any message you send before it ends will wait. That message then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
 
 
 ### Attaching files
@@ -360,9 +360,15 @@ If the conversation uses another worktree of the folder's repository, **In workt
 
 #### The day's tip
 
-When you start a conversation with Claude Code, Codex, OpenCode or Antigravity in a chat tab or the **Agent Tower Chat** sidebar view, you see a line under the agent's mark and name. It shows the usual prompt until you send a message from any Agent Tower chat page on this computer or the folder has conversations in **Recent sessions**. For Claude Code, the prompt is "What to do first? Ask about this codebase or we can start writing code." The line then shows a sentence about an Agent Tower feature. **Learn more** opens that feature's section of the English handbook in your browser, for the version of Agent Tower you have installed. The tip matches your VS Code display language for Simplified and Traditional Chinese and uses English otherwise. Keys appear as keycaps, with Cmd on macOS where other systems show Ctrl.
+When you start a conversation in a chat tab or the **Agent Tower Chat** sidebar view, you see a line under the agent's mark and name.
 
-You see the same tip on all pages in all VS Code windows that day. The list advances each day and starts over after the last tip. It uses your computer's date, even in a Remote-SSH window. Tips skip features you have turned off. With the token mode set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The scheduled tasks tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. **Recent sessions** appears below the tip when the folder has conversations. While **Learn Claude Code** is visible, its checklist replaces both the tip and **Recent sessions**.
+At first, this line shows the page's usual prompt. For Claude Code, the prompt is "What to do first? Ask about this codebase or we can start writing code." After you send a message from any Agent Tower chat page on this computer, a tip replaces the prompt and points out a feature you might have missed. If the folder has conversations in **Recent sessions**, you see the tip even before you send a message.
+
+**Learn more** at the end of the tip opens that feature's section of the English handbook in your browser, for the version of Agent Tower you have installed. If your VS Code display language is Simplified or Traditional Chinese, you see the tip in that language, otherwise in English. Keys in a tip appear as keycaps, with Cmd on macOS where other systems show Ctrl.
+
+Wherever you open an Agent Tower chat page in VS Code, you see the same tip for the day. Agent Tower uses your computer's date to move to the next tip each day, even in a Remote-SSH window. It follows a fixed order, skips tips for features you've turned off and starts over after the last tip.
+
+With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The [scheduled tasks](scheduled-tasks.md) tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
 
 #### Bookmarks
 
@@ -569,7 +575,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | Language of the sender labels, such as `Sent by`, and of the notice shown when a supervisor changes a conversation's model: `auto` (VS Code's display language), `chinese` or `english` |
-| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code and Codex conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code, Codex and Antigravity conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 | `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax). When the latest reply matches it, the work plan skips its reminders around compaction and its notes on the [time zone](token-costs.md#what-each-feature-adds) and reply images |
