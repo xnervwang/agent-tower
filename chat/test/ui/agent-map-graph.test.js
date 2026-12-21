@@ -177,3 +177,43 @@ test('narrow: this conversation\'s column first and every other section in one c
   const items = all(r);
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${items[i].id} and ${items[j].id} overlap`);
 });
+
+test('rows waiting on the same thing share one line: stubs into a lane, one line into the target, their count on it', () => {
+  const rows = [
+    { number: '1', title: 'Doing this', state: 'doing' },
+    ...['2', '3', '4', '5', '6'].map((n) => ({ number: n, title: `Ask ${n}`, state: 'waiting', waitingOn: 'user', question: `Question ${n}?` })),
+    ...['7', '8', '9'].map((n) => ({ number: n, title: `Unnamed ${n}`, state: 'waiting', waitingOn: 'session' })),
+    ...['10', '11'].map((n) => ({ number: n, title: `CI ${n}`, state: 'waiting', waitingOn: 'build' })),
+  ];
+  const r = G.build({ links: { rows }, map: map(), me: { title: 'Main' } });
+  const [you] = byKind(r, 'you');
+  const intoYou = r.edges.filter((e) => e.to === you.id);
+  assert.strictEqual(intoYou.length, 1, 'one line into You');
+  assert.deepStrictEqual([intoYou[0].kind, intoYou[0].label, intoYou[0].bus.length], ['you', '5', 5]);
+  assert.strictEqual(intoYou[0].joins.length, 5);
+  const [unknown] = byKind(r, 'unknown');
+  const intoUnknown = r.edges.filter((e) => e.to === unknown.id);
+  assert.deepStrictEqual(intoUnknown.map((e) => e.label), ['3']);
+  const [ci] = byKind(r, 'outside');
+  assert.strictEqual(r.edges.filter((e) => e.to === ci.id).length, 2, 'two rows on anything but the user keep their own lines');
+  /* Each stub runs level from its row to the lane, in the gap between the columns, over no card or chip. */
+  const boxes = all(r);
+  for (const e of [intoYou[0], intoUnknown[0]]) {
+    const stubs = [...e.d.matchAll(/M([\d.]+),([\d.]+) H([\d.]+)/g)].slice(0, e.bus.length).map((m) => m.slice(1).map(Number));
+    assert.strictEqual(stubs.length, e.bus.length);
+    for (const [x0, y, x1] of stubs) {
+      const row = boxes.find((b) => e.bus.includes(b.id) && Math.abs(b.y - y) < 0.01);
+      assert.ok(row, `a stub at ${y} leaves a row`);
+      assert.ok(Math.abs(x0 - (row.x + row.w / 2 + 1)) < 0.01 && x1 > x0 && x1 < row.x + row.w / 2 + G.GUTTER, 'out of its right end, into the gap');
+      for (const b of boxes) {
+        if (b.id === row.id) continue;
+        const hits = y > b.y - b.h / 2 && y < b.y + b.h / 2 && x1 > b.x - b.w / 2 && x0 < b.x + b.w / 2;
+        assert.ok(!hits, `the stub of ${row.id} runs over ${b.id}`);
+      }
+    }
+  }
+  /* With one row on the user, the line is as before: no bus, no count. */
+  const one = G.build({ links: { rows: rows.slice(0, 2) }, me: {} });
+  const line = one.edges.find((e) => e.kind === 'you');
+  assert.ok(!line.bus && !line.label);
+});

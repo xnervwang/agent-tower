@@ -106,10 +106,11 @@
    * a lane of their own, and level into the other box, with rounded corners. The lanes of a gap are shared out so that
    * lines do not cross where they need not: lines whose upper end is on the same side take the lanes nearest that side,
    * the longest first. A line between boxes at the same height is straight. Each line gets { d, mid }, its path and the
-   * point halfway along it, where a count goes.
+   * point halfway along it, where a count goes. Rows that share a bus take the lane nearest them; their stubs run
+   * level into it, and one line runs from it into what they wait on.
    */
   const LANE_MARGIN = 12;
-  function routeAll(lines, boxes) {
+  function routeAll(lines, boxes, busy = new Set()) {
     const f = (v) => (Math.round(v * 10) / 10).toString();
     const gaps = new Map();
     for (const e of lines) {
@@ -119,6 +120,11 @@
       e.y0 = a.y + (e.offA || 0);
       e.x3 = b.x - dir * (b.w / 2 + 3);
       e.y3 = b.y + (e.offB || 0);
+      /* A bus takes its lane for the row farthest from what they wait on. */
+      if (e.bus) {
+        e.ys = e.bus.map((rid) => boxes[rid].y);
+        e.y0 = e.ys.reduce((far, y) => (Math.abs(y - e.y3) > Math.abs(far - e.y3) ? y : far), e.ys[0]);
+      }
       if (Math.abs(e.y3 - e.y0) < 4) continue;
       const g = `${Math.round(Math.min(e.x0, e.x3))}`;
       if (!gaps.has(g)) gaps.set(g, []);
@@ -129,8 +135,10 @@
       const hi = Math.max(...group.map((e) => Math.max(e.x0, e.x3))) - LANE_MARGIN;
       const span = (e) => Math.abs(e.y3 - e.y0);
       const topLeft = (e) => (e.y0 < e.y3 ? e.x0 : e.x3) < (lo + hi) / 2;
-      const left = group.filter(topLeft).sort((p, q) => span(q) - span(p));
-      const right = group.filter((e) => !topLeft(e)).sort((p, q) => span(q) - span(p));
+      /* A bus goes nearest its rows, so that its many stubs cross no other lane. */
+      const order = (p, q) => (q.bus ? 1 : 0) - (p.bus ? 1 : 0) || span(q) - span(p);
+      const left = group.filter(topLeft).sort(order);
+      const right = group.filter((e) => !topLeft(e)).sort(order);
       const n = group.length;
       const step = n > 1 ? (hi - lo) / (n - 1) : 0;
       left.forEach((e, i) => { e.lane = n > 1 ? lo + i * step : (lo + hi) / 2; });
@@ -138,6 +146,27 @@
     }
     for (const e of lines) {
       const { x0, y0, x3, y3 } = e;
+      if (e.bus) {
+        const L = e.lane === undefined ? (x0 + x3) / 2 : e.lane;
+        const ys = e.ys;
+        const yMin = Math.min(...ys, y3), yMax = Math.max(...ys, y3);
+        const s2 = Math.sign(x3 - L) || 1;
+        const r = Math.max(0, Math.min(6, Math.abs(x3 - L), (yMax - yMin) / 2));
+        const stubs = ys.map((y) => `M${f(x0)},${f(y)} H${f(L)}`).join(' ');
+        let trunk;
+        if (y3 >= yMax - 0.01) trunk = `M${f(L)},${f(yMin)} V${f(y3 - r)} Q${f(L)},${f(y3)} ${f(L + s2 * r)},${f(y3)} H${f(x3)}`;
+        else if (y3 <= yMin + 0.01) trunk = `M${f(L)},${f(yMax)} V${f(y3 + r)} Q${f(L)},${f(y3)} ${f(L + s2 * r)},${f(y3)} H${f(x3)}`;
+        else trunk = `M${f(L)},${f(yMin)} V${f(yMax)} M${f(L)},${f(y3)} H${f(x3)}`;
+        e.d = `${stubs} ${trunk}`;
+        e.joins = ys.map((y) => ({ x: L, y }));
+        /* The count sits on the line into what they wait on, where there is room for it, else on the trunk a little
+           before it turns there, clear of the stubs. */
+        const back = Math.min(18, (yMax - yMin) / 2);
+        e.mid = Math.abs(x3 - L) - r >= 24 ? { x: (L + s2 * r + x3) / 2, y: y3 }
+          : y3 >= yMax - 0.01 ? { x: L, y: y3 - back } : y3 <= yMin + 0.01 ? { x: L, y: y3 + back } : { x: (L + x3) / 2, y: y3 };
+        for (const k of ['x0', 'y0', 'x3', 'y3', 'lane', 'ys']) delete e[k];
+        continue;
+      }
       if (e.lane === undefined) {
         e.d = `M${f(x0)},${f(y0)} L${f(x3)},${f(y3)}`;
         e.mid = { x: (x0 + x3) / 2, y: (y0 + y3) / 2 };
@@ -146,7 +175,9 @@
         const r = Math.max(0, Math.min(6, Math.abs(y3 - y0) / 2, Math.abs(L - x0), Math.abs(x3 - L)));
         const s1 = Math.sign(L - x0) || 1, s2 = Math.sign(x3 - L) || 1;
         e.d = `M${f(x0)},${f(y0)} H${f(L - s1 * r)} Q${f(L)},${f(y0)} ${f(L)},${f(y0 + dy * r)} V${f(y3 - dy * r)} Q${f(L)},${f(y3)} ${f(L + s2 * r)},${f(y3)} H${f(x3)}`;
-        e.mid = { x: L, y: (y0 + y3) / 2 };
+        /* A count goes on the level part into the target where there is room for it, away from the other lanes; into a
+           box many lines come into (`busy`, this conversation's), halfway down its lane. */
+        e.mid = !busy.has(e.to) && Math.abs(x3 - L) - r >= 24 ? { x: (L + s2 * r + x3) / 2, y: y3 } : { x: L, y: (y0 + y3) / 2 };
       }
       for (const k of ['x0', 'y0', 'x3', 'y3', 'lane']) delete e[k];
     }
@@ -314,6 +345,25 @@
       }
     }
 
+    /* Rows that wait on the same thing share one line, as a bus: a short stub out of each row into one lane, and one
+       line from the lane into what they wait on, with their count on it. Two rows on the user are enough for it, three
+       on anything else. */
+    const rowSet = new Set(rowIds.values());
+    const byTarget = new Map();
+    for (const e of edges) {
+      if (!rowSet.has(e.from)) continue;
+      const k = `${e.to}|${e.kind}`;
+      if (!byTarget.has(k)) byTarget.set(k, []);
+      byTarget.get(k).push(e);
+    }
+    for (const group of byTarget.values()) {
+      if (group.length < (group[0].kind === 'you' ? 2 : 3)) continue;
+      const rowsOf = group.map((e) => e.from);
+      const tip = rowsOf.map((rid) => `${nodes[rid].row}. ${nodes[rid].title}`).join('\n');
+      for (const e of group) edges.splice(edges.indexOf(e), 1);
+      edges.push({ from: rowsOf[0], to: group[0].to, kind: group[0].kind, bus: rowsOf, label: String(group.length), tip, toKey: group[0].toKey });
+    }
+
     /* The work it started, and its timers. */
     const done = [];
     const started = sectionOf('right', 'started', W.startedHere);
@@ -438,7 +488,8 @@
     for (const e of placedEdges) {
       const a = boxes[e.from], b = boxes[e.to];
       const dir = Math.sign(b.x - a.x) || 1;
-      for (const [box, other, side, at] of [[e.from, b, dir, 'a'], [e.to, a, -dir, 'b']]) {
+      /* A bus leaves each of its rows from the middle of its end; only its end at what they wait on is spread. */
+      for (const [box, other, side, at] of e.bus ? [[e.to, a, -dir, 'b']] : [[e.from, b, dir, 'a'], [e.to, a, -dir, 'b']]) {
         const k = `${box}|${side}`;
         if (!ends.has(k)) ends.set(k, []);
         ends.get(k).push({ e, other, at });
@@ -451,7 +502,7 @@
       const step = group.length > 1 ? Math.min(8, room / (group.length - 1)) : 0;
       group.forEach((p, i) => { p.e[p.at === 'a' ? 'offA' : 'offB'] = Math.round((i - (group.length - 1) / 2) * step * 10) / 10; });
     }
-    routeAll(placedEdges, boxes);
+    routeAll(placedEdges, boxes, new Set([meId]));
     const legend = [...['manage', 'observe', 'start', 'relay', 'wait', 'mutual', 'you', 'row', 'timer'].filter((k) => kinds.has(k)),
       ...['window', 'background', 'none'].filter((k) => places.has(k))].map((kind) => ({ kind, text: W.legend[kind] }));
     return { width, height: height + PAD, headings, cards, chips, edges: placedEdges, curves: curves.filter((c) => boxes[c.from] && boxes[c.to]),

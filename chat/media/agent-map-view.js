@@ -140,6 +140,8 @@
         const line = svgEl('path', { d: e.d, class: `gc-edge gc-${e.kind}${e.cls ? ` ${e.cls}` : ''}`, 'marker-end': e.cls === 'am-timer' ? null : `url(#gc-head-${e.kind})`,
           ...(e.both ? { 'marker-start': `url(#gc-head-${e.kind})` } : {}), 'data-from': e.from, 'data-to': e.to }, lines);
         if (e.tip) svgEl('title', {}, line).textContent = e.tip;
+        /* Where a row's stub joins a bus, a small dot of the line's colour. */
+        for (const j of e.joins || []) svgEl('circle', { cx: j.x, cy: j.y, r: 1.8, class: `am-join gc-${e.kind}` }, lines);
         if (e.label) {
           const w = String(e.label).length * 6 + 8;
           const g = svgEl('g', { class: `gc-count gc-${e.kind}`, transform: `translate(${e.mid.x.toFixed(1)},${e.mid.y.toFixed(1)})` }, counts);
