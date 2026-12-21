@@ -10,30 +10,28 @@
  *                                that runs the work plan plugin's retitle.py with the title on standard input and the
  *                                thread's id in CODEX_THREAD_ID; the window that has it open sees the command, takes
  *                                the request and renames the conversation; the turn ends with what retitle.py printed
+ * On a machine with no Python the stand-in writes that request itself, as retitle.py writes it
+ * (test/lib/retitle-request.js), and the command's output is what retitle.py would have printed; the command is the
+ * same.
  */
 const path = require('path');
-const { spawn } = require('child_process');
+const R = require('../lib/retitle-request');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SCRIPT = path.join(ROOT, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'retitle.py');
 /* The plugin's data folder, where the window reads Codex's rename requests (chat/src/host/engine-source.js planDirFor). */
 const dataDir = () => path.join(process.env.CODEX_HOME || path.join(require('os').homedir(), '.codex'), 'plugins', 'data', 'agent-work-plan-agent-tower');
+/* The agent retitle.py names in its request and the variable it reads the conversation from: plan_agent.AGENT and
+   SELF_ENV in shared/plugin/codex/plan_agent.py. */
+const AGENT = 'Codex';
+const ENV = 'CODEX_THREAD_ID';
 const quote = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
 
-function retitle(title, threadId) {
-  return new Promise((resolve) => {
-    let out = '';
-    let p;
-    try {
-      p = spawn(process.platform === 'win32' ? 'python' : 'python3', [SCRIPT, dataDir()],
-        { env: { ...process.env, CODEX_THREAD_ID: threadId }, stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch (e) { resolve({ out: `retitle.py did not start: ${e.message}`, code: 1 }); return; }
-    p.stdout.on('data', (d) => { out += d; });
-    p.stderr.on('data', (d) => { out += d; });
-    p.on('error', (e) => resolve({ out: `retitle.py did not start: ${e.message}`, code: 1 }));
-    p.on('close', (code) => resolve({ out: out.trim() || 'retitle.py printed nothing', code: code == null ? 1 : code }));
-    p.stdin.end(`${title}\n`);
-  });
+/* { out, code }: what retitle.py printed, or would have printed, renaming thread `threadId` to `title`, and its exit
+   status. */
+async function retitle(title, threadId) {
+  const r = await R.retitle({ script: SCRIPT, dataDir: dataDir(), env: ENV, agent: AGENT, sessionId: threadId, title });
+  return { out: r.out, code: r.code };
 }
 
 function handle(method, params, fake) {
@@ -64,4 +62,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { handle, retitle, SCRIPT, dataDir };
+module.exports = { handle, retitle, SCRIPT, dataDir, AGENT, ENV };
