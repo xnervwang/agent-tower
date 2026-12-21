@@ -88,8 +88,9 @@ function cases({ cwd, now }) {
   add('steer-legacy', steer, { ready: 'Find why the export is slow.' }, { dialect: 'legacy' });
   add('queue-and-steer-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { hold: true }, { send: 'Look at the build.' }, { wait: 'Look at the build.' },
-    { send: 'Also check the tests.' }, { wait: { official: 'Also check the tests.', tower: 'Queued' } }, { picture: 'queued' },
-    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } }, { gone: { official: 'Steer', tower: 'Queued' } }, { picture: 'steered' },
+    { send: 'Also check the tests.' }, { wait: 'Also check the tests.' }, { picture: 'queued' },
+    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } },
+    { gone: { official: 'Steer', tower: { in: 'queued', text: 'Also check the tests.' } } }, { picture: 'steered' },
     { send: 'One more, the other way.', keys: ['Control+Enter'] }, { wait: 'One more, the other way.' }, { picture: 'opposite-key' },
     { release: true }, { requests: 2 }, { wait: 'Done.' }, { picture: 'after' }] });
 
@@ -272,8 +273,9 @@ const CHECKS = {
   'legacy-user': [{ what: 'an older rollout\'s message of several lines, with its image card', has: ['Three things about the export', 'All 30 checks are in order.'], count: { [CARD]: 1 } }],
   'steer': [{ what: 'the message steered into the turn appears as your second message', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'steer-legacy': [{ what: 'in an older rollout too', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
-  'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits as Queued', at: 'queued', has: ['Also check the tests.', 'Queued'] },
-    { what: 'Steer sends it into the turn', at: 'steered', has: ['Also check the tests.'], hasNot: ['Queued'] },
+  'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits in the queue over the message box', at: 'queued', in: 'queued', has: ['Also check the tests.'] },
+    { what: 'Steer sends it into the turn', at: 'steered', has: ['Also check the tests.'] },
+    { what: 'and out of the queue', at: 'steered', in: 'queued', hasNot: ['Also check the tests.'] },
     { what: 'once the turn ends, the reply', at: 'after', has: ['Done.'] }],
   'hook-stop': [{ what: 'a Stop hook\'s words are one folded line with Hook feedback', has: ['Run npm test before you finish.', 'Hook feedback'] }],
   'hook-stop-legacy': [{ what: 'in an older rollout too', has: ['Run npm test before you finish.', 'Hook feedback'] }],

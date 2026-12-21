@@ -1,0 +1,20 @@
+{
+  "id": "cx-queue-dock",
+  "what": "Codex's queue on a Codex page, as Codex's own page lists the messages it holds for the next turn: in the bar under the log, over the plan bar, Work locally and the message box, standing still as the log scrolls and under a waiting approval rather than among the rows; at most three tenths of the page high, scrolling within itself past that with the message box whole on the page; a line for each message, its mark at its left, its words cut with an ellipsis, its buttons at its right, about 700 and 300 pixels wide",
+  "steps": [
+    "cx-queue-dock"
+  ],
+  "looks": [
+    "cx-queue-dock-700-1-none",
+    "cx-queue-dock-700-1-approval",
+    "cx-queue-dock-700-4-none",
+    "cx-queue-dock-700-4-approval",
+    "cx-queue-dock-300-1-none",
+    "cx-queue-dock-300-1-approval",
+    "cx-queue-dock-300-4-none",
+    "cx-queue-dock-300-4-approval"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

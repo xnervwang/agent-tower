@@ -603,12 +603,13 @@ body.vscode-high-contrast-light .msg.user.peer, body.vscode-high-contrast-light 
 #log .msg.user.peer[data-peer-slot] > .peer-mark {
   color: #fff;
 }
-.msg.user.peer.peer-sup, .chip.chip-peer.peer-sup, #pinned.peer.peer-sup, .tn-row.peer-sup {
+.msg.user.peer.peer-sup, .chip.chip-peer.peer-sup, #pinned.peer.peer-sup, .tn-row.peer-sup, .cx-queued.peer-sup {
   --peer-bar: #c084fc;
 }
 body.vscode-light .msg.user.peer.peer-sup, body.vscode-light .chip.chip-peer.peer-sup, body.vscode-light #pinned.peer.peer-sup,
 body.vscode-high-contrast-light .msg.user.peer.peer-sup, body.vscode-high-contrast-light .chip.chip-peer.peer-sup, body.vscode-high-contrast-light #pinned.peer.peer-sup,
-body.vscode-light .tn-row.peer-sup, body.vscode-high-contrast-light .tn-row.peer-sup {
+body.vscode-light .tn-row.peer-sup, body.vscode-high-contrast-light .tn-row.peer-sup,
+body.vscode-light .cx-queued.peer-sup, body.vscode-high-contrast-light .cx-queued.peer-sup {
   --peer-bar: #7c3aed;
 }
 .msg.user.peer .user-box, #pinned.peer {

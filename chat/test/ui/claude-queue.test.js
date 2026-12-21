@@ -313,9 +313,10 @@ test('the page draws each held message as your message\'s box with Queued, and i
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
 });
 
-test('on every agent\'s page the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
-  assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'a Codex page too: no queue of its own over the message box');
-  for (const words of ["const [a, b] = LOOK === 'panel' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];\n    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);",
+test('on a page in the Claude Code panel\'s look the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
+  assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'by the look of the page, not by its agent');
+  for (const words of ["const [a, b] = queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];\n    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);",
+    "if (LOOK === 'codex') {\n      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);\n      if (log.lastElementChild !== statusEl) log.append(statusEl);\n      return;\n    }",
     'if (agentQueueNow) { keepQueuedLast(); return; }',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) { keepQueuedLast(); packSoon(); }",
     '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
@@ -335,7 +336,7 @@ test('on every agent\'s page the queue is the log\'s last row, each message in i
     "another conversation's in its own look with the queue's dashed edge");
 });
 
-test('on every agent\'s page the working line is in the log, after its rows and over the queue', () => {
+test('on every agent\'s page the working line is in the log, after its rows', () => {
   assert.ok(PAGE.includes("statusEl.setAttribute('aria-live', 'off');\n  keepQueuedLast();"), 'moved there once the page starts, and quiet to a screen reader as it ticks');
   assert.ok(PAGE.includes('    sized.observe(statusEl);'), 'a log at its end stays there as the line shows, hides or wraps');
   assert.ok(PAGE.includes('if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }'),

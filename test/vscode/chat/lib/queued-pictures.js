@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * A message sent with a pasted picture while a turn runs, on its row at the end of the log until the agent takes it up,
+ * A message sent with a pasted picture while a turn runs, on its queued row until the agent takes it up (at the end of
+ * the log on a Claude Code or OpenCode page, in the list over the message box on a Codex page),
  * for test/vscode/chat/run.js: step queued-pictures on a Claude Code page (the stand-in claude program,
  * lib/t3-replies-common.js, its turn held by host-mix's `hold`), queued-pictures-opencode on an OpenCode page (the fake
  * backend, whose turn waits until the release file its window's OpenCode environment names changes,
@@ -18,7 +19,7 @@
  *        (chat/src/ui/chat-panel.js PICTURE_INLINE), and words sent with it: its queued row draws that picture, the
  *        same data: URL, loaded. On a Claude Code or OpenCode page it is the chip above the words that the message has
  *        once taken up, as Claude Code's own page draws a held prompt (the row marked data-chips); on a Codex page it
- *        is 24px before the words, as Codex's own page draws its queue;
+ *        is 24px before the words on the row's line, as Codex's own page draws its queue;
  *   QP3  after its tab is closed and opened again, and after the window reloads, the row still draws it;
  *   QP4  the turn released: the message the agent takes up has the picture in the log, and no row is
  *        left queued.
@@ -98,11 +99,14 @@ function readQueued(w) {
     loaded: img.complete && img.naturalWidth > 0, width: Math.round(img.getBoundingClientRect().width) } : null);
   const rows = [...document.querySelectorAll('#queued .queued-msg')].filter((r) => r.innerText.includes(w)).map((r) => {
     const chip = r.querySelector('.user-box > .user-att .att-card.att-image img.att-img');
-    const thumb = r.querySelector('.bubble > .queued-thumbs > img');
+    /* A Codex page's row is a line of the list over the message box (chat.js cxQueuedRow): its pictures before its words. */
+    const line = r.classList.contains('cx-queued');
+    const thumb = r.querySelector(line ? '.queued-thumbs > img' : '.bubble > .queued-thumbs > img');
     const box = r.querySelector('.user-box');
     return { chips: r.hasAttribute('data-chips'), chip: pic(chip), thumb: pic(thumb),
       first: box && box.firstElementChild ? box.firstElementChild.className : '',
-      before: !!thumb && r.querySelector('.bubble').firstElementChild === thumb.parentElement };
+      before: !!thumb && (line ? thumb.parentElement.nextElementSibling === r.querySelector('.cx-queued-text')
+        : r.querySelector('.bubble').firstElementChild === thumb.parentElement) };
   });
   const sent = [...document.querySelectorAll('#log .msg.user')].filter((r) => !r.classList.contains('queued-msg') && r.innerText.includes(w)).pop();
   return { status: document.body.dataset.status || '', rows, queuedLeft: document.querySelectorAll('#queued .queued-msg').length,
@@ -199,7 +203,7 @@ async function run(t, engine) {
       : `${label}: the queued row draws the picture as the chip above its words that the message has once taken up`, await look());
     await w.page.mouse.move(2, 450);
     await shoot(1, engine === 'codex'
-      ? `A Codex chat tab whose turn runs: at the end of the log the message "${QUEUED}" in a dashed box marked Queued, a 24px thumbnail of a picture of coloured noise before its words on the same line.`
+      ? `A Codex chat tab whose turn runs: in the list over the message box, the message "${QUEUED}" on one line with its buttons at its right, a 24px thumbnail of a picture of coloured noise before its words.`
       : `A ${AGENT[engine]} chat tab whose turn runs: at the end of the log the message "${QUEUED}" in a dashed box marked Queued, a chip with a thumbnail of a picture of coloured noise and the word Image above its words, inside the box; nothing overlaps Queued.`);
 
     // QP3.
