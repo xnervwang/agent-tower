@@ -9,7 +9,7 @@
  * helper/ to call the vscode API. The DevTools port is 0, so two runs on one machine do not collide; Chromium writes
  * the port it took to DevToolsActivePort in the user data folder. On Linux and macOS the process started for the window
  * (xvfb-run, when it is used) leads a process group of its own, which close() ends as a whole; on Windows close() ends
- * the window's process tree.
+ * the window's process tree. kill() ends them at once, without asking the window to close.
  *
  * openWindow() opens another window in the same VS Code: the same user data and extensions, so the same global state
  * and the same installed Agent Tower, as in a user's second window. VS Code reloads the window of an extension
@@ -41,6 +41,8 @@ const FLAGS = ['--no-sandbox', '--disable-gpu-sandbox', '--disable-updates', '--
   '--disable-workspace-trust', '--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : []),
   ...proxyFlags(process.env)];
 const WINDOWS = process.platform === 'win32';
+/* How long close() waits for Playwright to close the browser before it ends the window's processes. */
+const BROWSER_CLOSE_MS = 20000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(test, ms, every = 250) {
@@ -117,13 +119,19 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     await next.waitForSelector('.monaco-workbench', { timeout: 90000 });
     return next;
   };
+  /* A window that does not close, such as one a modal dialog holds open, can leave browser.close() waiting without end:
+     after BROWSER_CLOSE_MS the window's processes are ended all the same. */
   const close = async () => {
-    try { await browser.close(); } catch (_) { /* gone */ }
+    let timer = null;
+    await Promise.race([browser.close().catch(() => {}), new Promise((r) => { timer = setTimeout(r, BROWSER_CLOSE_MS); })]);
+    clearTimeout(timer);
     stop('SIGTERM');
     await until(() => exited !== null, 10000);
     if (exited === null) stop('SIGKILL');
-    out.end();
+    if (!out.writableEnded) out.end();
   };
+  /* Ends the window's processes at once, without asking it to close (test/vscode/chat/lib/run-deadline.js stopRun). */
+  const kill = () => { stop('SIGKILL'); if (!out.writableEnded) out.end(); };
   /*
    * Another window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
    * window's. When another window of the run already has the folder open, this one opens it through its own workspace
@@ -178,7 +186,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     };
     return { name, page: pg, ...ch, reload: reloadIt, close: closeIt, folder: path.resolve(folder), workspace: file };
   };
-  return { browser, page, call, callNext, reload, hostUp, close, another, openWindow, proc };
+  return { browser, page, call, callNext, reload, hostUp, close, kill, another, openWindow, proc };
 }
 
 /*
