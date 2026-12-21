@@ -1,6 +1,6 @@
 # Run tasks while VS Code is closed
 
-Your tasks can run with no VS Code window open. Agent Tower's background host keeps running, and your system can start it again if it stops.
+Your scheduled tasks can run with no VS Code window open. Agent Tower's [background host](background.md) keeps running, and your system can start it again if it stops.
 
 **Run while VS Code is closed** is on by default for each task, unless the conversation's agent cannot continue a conversation while no VS Code window is open: then the option stays off, and the host does not keep running for the task.
 

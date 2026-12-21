@@ -6,11 +6,11 @@ Choose **New Task** in the **Scheduled tasks** tab of VS Code's bottom panel (se
 
 Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](scheduled-tasks-closed.md)). An Antigravity conversation's tasks run only while VS Code is open. If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](scheduled-tasks-runs.md#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](scheduled-tasks-runs.md#missed-times)).
 
-For more about working with your scheduled tasks, see the other chapters:
+## More about scheduled tasks
 
 - [Manage scheduled tasks](scheduled-tasks-manage.md): the **Scheduled tasks** view, a task's runs, and the tasks on a conversation's chat page
 - [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and the message a conversation gets
-- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background host with no window open, the entry each system uses to start it, and turning it off
+- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background host with no window open, and the entry each system uses to start it
 - [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
 - [Tasks a model asks for](scheduled-tasks-models.md): what a model can ask for, and approving or rejecting it
 

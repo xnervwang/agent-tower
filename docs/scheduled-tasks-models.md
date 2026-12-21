@@ -1,6 +1,6 @@
 # Tasks a model asks for
 
-In Claude Code, Codex and OpenCode, the model can request a task for its own conversation. You decide whether the task can run.
+In Claude Code, Codex and OpenCode, the model can request a [scheduled task](scheduled-tasks.md) for its own conversation.
 
 ## What a model can ask for
 

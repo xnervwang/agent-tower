@@ -4,6 +4,8 @@ You can schedule a task to start a new conversation each time it runs. Each run 
 
 Turn on the user setting `agentTower.chat.scheduledNewConversations` (default: `false`). It works only while `agentTower.chat.scheduledTasks` is also on. While `agentTower.chat.scheduledNewConversations` is off, these tasks stay in the **Scheduled tasks** view, marked `It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on`. They do not run, but you can still delete them.
 
+You make one in the same **New Scheduled Task** form as any other task: see [Make a task](scheduled-tasks.md#make-a-task).
+
 ## Make one
 
 In the **New Scheduled Task** form, open the **Conversation** list. Choose **Start a new conversation** under **Each time** at the end of the list. The form replaces the conversation's fields with these fields for the new conversation:

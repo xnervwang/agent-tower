@@ -1,6 +1,6 @@
 # How scheduled tasks run
 
-Agent Tower's background host sends your prompt to your conversation at set times. A run can wait or be skipped while the conversation is busy, a time is missed while the background host isn't running, and the scheduler can pause a task.
+Agent Tower's [background host](background.md) sends each scheduled task's prompt to its conversation at set times. If the conversation is busy, a run can wait or be skipped.
 
 ## When a task runs
 

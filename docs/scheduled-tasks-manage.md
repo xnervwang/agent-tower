@@ -1,6 +1,6 @@
 # Manage scheduled tasks
 
-In the **Scheduled tasks** view, or in the Agent map on a conversation's chat page, you can see tasks, check their runs and change them.
+You can see your [scheduled tasks](scheduled-tasks.md) and their latest runs in the **Scheduled tasks** view or in the [Agent map](chat.md#agent-map) on a conversation's chat page.
 
 ## Use the Scheduled tasks view
 
