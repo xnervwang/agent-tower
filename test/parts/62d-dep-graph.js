@@ -100,6 +100,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const parts = routed.d.match(/-?\d+(?:\.\d+)?/g).map(Number);
   const c = { p0: { x: parts[0], y: parts[1] }, c1: { x: parts[2], y: parts[3] }, c2: { x: parts[4], y: parts[5] }, p3: { x: parts[6], y: parts[7] } };
   eq(GC.hits(c, [between]), 0, 'told to keep off it, the line picks sides and a bend that pass no card');
+  /* Two conversations that wait on each other: two lines that never cross. */
+  const ptsOf = (geo) => Array.from({ length: 41 }, (_, i) => { const t = i / 40, u = 1 - t, c = geo.c;
+    return { x: u * u * u * c.p0.x + 3 * u * u * t * c.c1.x + 3 * u * t * t * c.c2.x + t * t * t * c.p3.x, y: u * u * u * c.p0.y + 3 * u * u * t * c.c1.y + 3 * u * t * t * c.c2.y + t * t * t * c.p3.y }; });
+  const cross = (p, q) => { const o = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+    for (let i = 1; i < p.length; i++) for (let j = 1; j < q.length; j++) if (o(p[i - 1], p[i], q[j - 1]) * o(p[i - 1], p[i], q[j]) < 0 && o(q[j - 1], q[j], p[i - 1]) * o(q[j - 1], q[j], p[i]) < 0) return true;
+    return false; };
+  const [there, back] = GC.pair({ x: 0, y: -60, w: 216, h: 44 }, { x: 420, y: 230, w: 216, h: 44 }, 8);
+  eq(cross(ptsOf(there), ptsOf(back)), false, 'a pair that waits on each other is drawn as two lines that do not cross');
   const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
   eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
 };

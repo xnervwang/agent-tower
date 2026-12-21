@@ -116,13 +116,30 @@
     const one = onEllipse(ring, rx, ry, inner);
     for (const [k, p] of one.at) at.set(k, p);
     let outerR = { rx: one.rx, ry: one.ry };
-    const outer = (m.outer || []).map((n) => ({ key: n.key, side: 2, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title));
+    const outer = (m.outer || []).map((n) => ({ key: n.key, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title));
     if (outer.length) {
-      let orx = one.rx + W + 60, ory = one.ry + H + 60;
-      while (perimeter(orx, ory) < outer.length * (W * 0.9 + GAP)) { orx *= 1.1; ory *= 1.1; }
-      const two = onEllipse(outer, orx, ory, [...at.values()]);
-      for (const [k, p] of two.at) at.set(k, p);
-      outerR = { rx: two.rx, ry: two.ry };
+      /* The folded ones, when shown, go just outside the ring, each in the middle of the widest gap left between the
+         ring's boxes, so they stay near the centre and fill the room the ring leaves. */
+      const inAngles = [...anglesOf(ring).values()].map((a) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
+      const gaps = inAngles.length ? inAngles.map((a, i) => ({ from: a, size: ((inAngles[(i + 1) % inAngles.length] - a + 2 * Math.PI) % (2 * Math.PI)) || 2 * Math.PI }))
+        : [{ from: -Math.PI / 2, size: 2 * Math.PI }];
+      const spots = [];
+      for (let i = 0; i < outer.length; i++) {
+        gaps.sort((a, b) => b.size - a.size);
+        const g = gaps.shift();
+        spots.push(g.from + g.size / 2);
+        gaps.push({ from: g.from, size: g.size / 2 }, { from: g.from + g.size / 2, size: g.size / 2 });
+      }
+      spots.sort((a, b) => a - b);
+      let orx = one.rx + W * 0.55, ory = one.ry + H * 0.9;
+      for (let tries = 0; tries < 30; tries++) {
+        const placed = outer.map((n, i) => [n.key, { x: Math.cos(spots[i]) * orx, y: Math.sin(spots[i]) * ory }]);
+        const others = [...at.values()];
+        const clash = placed.some(([, p], i) => others.some((q) => overlaps(p, q, GAP)) || placed.some(([, q], j) => j !== i && overlaps(p, q)));
+        if (!clash || tries === 29) { for (const [k, p] of placed) at.set(k, p); break; }
+        orx *= 1.08; ory *= 1.08;
+      }
+      outerR = { rx: orx, ry: ory };
     }
     if (m.others && m.others.count > 0) {
       const ox = ring.length ? outerR.rx * 0.8 + W * 0.45 : halfW + W + 60;
@@ -252,26 +269,53 @@
     /* Every line keeps off the cards it does not join. */
     const avoid = [...at.keys()].map(box);
     /* A supervisor's lines into the folded box add nothing the box does not say, and would cross the whole graph. */
-    const drawnEdges = (model.edges || []).filter((e) => at.has(e.from) && at.has(e.to) && !(e.kind === 'manage' && (e.from === OTHERS || e.to === OTHERS)));
+    const waitPairs = new Set((model.edges || []).filter((e) => e.kind === 'wait').flatMap((e) => [`${e.from}\u0000${e.to}`, `${e.to}\u0000${e.from}`]));
+    /* A supervisor that also waits on a conversation it manages is joined to it by the wait alone: two lines between
+       one pair of cards would run side by side and tangle. */
+    const drawnEdges = (model.edges || []).filter((e) => at.has(e.from) && at.has(e.to) && !(e.kind === 'manage' && (e.from === OTHERS || e.to === OTHERS))
+      && !(e.kind === 'manage' && waitPairs.has(`${e.from}\u0000${e.to}`)));
     /* The lines that meet a card spread along its side, in the order of where their other ends are, so that none
        share a point. */
     const spread = new Map();
+    /* How far each line's handle reaches out of a card it leaves or enters: of the lines on one side of a card that
+       go up, the one to the highest card turns first; of those that go down, the one to the lowest; so a bunch of
+       lines fans out without crossing. */
+    const reach = new Map();
     for (const k of at.keys()) {
-      const mine = drawnEdges.filter((e) => e.from === k || e.to === k);
+      const here = at.get(k);
+      const mine = drawnEdges.filter((e) => !e.mutual && (e.from === k || e.to === k));
       const other = (e) => at.get(e.from === k ? e.to : e.from);
       mine.sort((x, y) => other(x).y - other(y).y || other(x).x - other(y).x);
       const step = Math.min(9, (H - 16) / Math.max(1, mine.length - 1));
       mine.forEach((e, i) => spread.set(`${k}\u0000${model.edges.indexOf(e)}`, mine.length > 1 ? (i - (mine.length - 1) / 2) * step : 0));
+      for (const dir of [-1, 1]) {
+        const side = mine.filter((e) => (other(e).x >= here.x) === (dir > 0));
+        const up = side.filter((e) => other(e).y < here.y - H / 2).sort((x, y) => other(x).y - other(y).y);
+        const down = side.filter((e) => other(e).y > here.y + H / 2).sort((x, y) => other(y).y - other(x).y);
+        for (const group of [up, down]) group.forEach((e, r) => reach.set(`${k}\u0000${model.edges.indexOf(e)}`, 0.5 + 0.35 * r));
+      }
+    }
+    /* A pair that waits on each other shares one route, its two lines drawn apart on either side of it. */
+    const pairs = new Map();
+    for (const e of drawnEdges) {
+      if (!e.mutual) continue;
+      const id = [e.from, e.to].sort().join('\u0000');
+      if (!pairs.has(id)) {
+        const [x, y] = [e.from, e.to].sort();
+        const [there, back] = GC.pair(box(x), box(y), 8, avoid);
+        pairs.set(id, { [`${x}\u0000${y}`]: there, [`${y}\u0000${x}`]: back });
+      }
     }
     for (const e of drawnEdges) {
       const a = box(e.from), b = box(e.to);
       if (!a || !b) continue;
       const i = model.edges.indexOf(e);
-      const pair = e.mutual ? (e.from < e.to ? -7 : 7) : 0;
       const kind = e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait';
-      GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '',
-        offset: { from: (spread.get(`${e.from}\u0000${i}`) || 0) + pair, to: (spread.get(`${e.to}\u0000${i}`) || 0) + pair },
-        labelAt: e.mutual ? 0.34 : 0.5, fromKey: e.from, toKey: e.to, avoid,
+      const geometry = e.mutual ? pairs.get([e.from, e.to].sort().join('\u0000'))[`${e.from}\u0000${e.to}`] : null;
+      GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '', geometry,
+        offset: { from: spread.get(`${e.from}\u0000${i}`) || 0, to: spread.get(`${e.to}\u0000${i}`) || 0 },
+        reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
+        labelAt: 0.62, fromKey: e.from, toKey: e.to, avoid,
         tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
     }
     for (const [k, p] of at) {
@@ -343,13 +387,20 @@
     btns.append(b1, b2);
     pop.append(btns);
     pop.hidden = false;
+    /* Beside the card, where it covers no other card: right, left, below, above, each slid along to stay in the
+       view; the first that covers none, else the one that covers least. */
     const r = g.getBoundingClientRect(), s = stage.getBoundingClientRect();
-    const pw = pop.offsetWidth || 280, ph = pop.offsetHeight || 160;
-    let left = r.right - s.left + 8;
-    if (left + pw > s.width - 6) left = Math.max(6, r.left - s.left - pw - 8);
-    const top2 = Math.min(Math.max(6, r.top - s.top), Math.max(6, s.height - ph - 6));
-    pop.style.left = `${left}px`;
-    pop.style.top = `${top2}px`;
+    const pw = pop.offsetWidth || 320, ph = pop.offsetHeight || 180;
+    const cards = [...svg.querySelectorAll('.gc-card, .gc-chip')].filter((c) => c !== g).map((c) => c.getBoundingClientRect())
+      .map((b) => ({ x: b.left - s.left, y: b.top - s.top, w: b.width, h: b.height }));
+    const me = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const inView = (x, y) => ({ x: clamp(x, 6, Math.max(6, s.width - pw - 6)), y: clamp(y, 6, Math.max(6, s.height - ph - 6)) });
+    const tries = [inView(me.x + me.w + 10, me.y), inView(me.x - pw - 10, me.y), inView(me.x, me.y + me.h + 10), inView(me.x, me.y - ph - 10)];
+    const covered = (p) => cards.concat([me]).reduce((sum, b) => sum + Math.max(0, Math.min(p.x + pw, b.x + b.w) - Math.max(p.x, b.x)) * Math.max(0, Math.min(p.y + ph, b.y + b.h) - Math.max(p.y, b.y)), 0);
+    const best = tries.map((p) => ({ p, c: covered(p) })).reduce((a, b) => (b.c < a.c ? b : a));
+    pop.style.left = `${best.p.x}px`;
+    pop.style.top = `${best.p.y}px`;
   }
   function open(n, type) { vscode.postMessage({ type, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title || '' }); }
 

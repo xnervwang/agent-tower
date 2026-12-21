@@ -28,7 +28,10 @@
  *                                              'wait' | 'mutual' | 'you' | 'manage' | 'observe' | 'start' | 'relay' |
  *                                              'row'; `label` a count; `bend`, `offset`; `avoid` the other boxes
  *                                              it must not cross (it then picks its sides and bend to pass
- *                                              them); returns its <path>
+ *                                              them); `reach` { from, to } how far each end's handle reaches;
+ *                                              `geometry` a path from GraphCards.pair instead; returns its <path>
+ *   GraphCards.pair(a, b, gap, avoid)          the two lines of a pair of boxes that wait on each other, as two
+ *                                              parallel paths [there, back] for edge()'s `geometry`
  *   GraphCards.legend(el, items)               items [{ kind, text }], kind an edge kind, 'here' | 'window' |
  *                                              'background' | 'none' for a card border, 'youBadge', or 'text' for
  *                                              words alone
@@ -157,14 +160,16 @@
   /* A cubic between two anchors whose handles leave each box straight out of its side; `offset` moves both ends
      along their sides, or each by its own with { from, to }; `bend` moves both handles that far to the left of the
      line from start to end (negative: to the right). */
-  function cubic(a, b, offset, bend, sa, sb) {
+  function cubic(a, b, offset, bend, sa, sb, reach = null) {
     const oa = typeof offset === 'object' && offset ? +offset.from || 0 : +offset || 0;
     const ob = typeof offset === 'object' && offset ? +offset.to || 0 : +offset || 0;
     const p0 = anchor(a, b, oa, sa), p3 = anchor(b, a, ob, sb);
     const len = Math.hypot(p3.x - p0.x, p3.y - p0.y) || 1;
     const k = Math.max(36, Math.min(160, len * 0.45));
-    const out = (p, from) => (p.side === 'x' ? { x: p.x + Math.sign(p.x - from.x) * k, y: p.y } : { x: p.x, y: p.y + Math.sign(p.y - from.y) * k });
-    const c1 = out(p0, a), c2 = out(p3, b);
+    /* `reach` { from, to } scales how far each end's handle reaches: lines of one bunch that turn at different
+       distances from their card do not cross. */
+    const out = (p, from, f) => (p.side === 'x' ? { x: p.x + Math.sign(p.x - from.x) * k * f, y: p.y } : { x: p.x, y: p.y + Math.sign(p.y - from.y) * k * f });
+    const c1 = out(p0, a, reach && reach.from > 0 ? reach.from : 1), c2 = out(p3, b, reach && reach.to > 0 ? reach.to : 1);
     if (bend) {
       const nx = -(p3.y - p0.y) / len, ny = (p3.x - p0.x) / len;
       c1.x += nx * bend; c1.y += ny * bend; c2.x += nx * bend; c2.y += ny * bend;
@@ -191,30 +196,49 @@
   const BENDS = [0, 50, -50, 110, -110, 180, -180];
   /* A path from box `a` to box `b`: { d, mid } with the count's place `labelAt` along it. With `avoid` (boxes other
      than `a` and `b`), the first candidate that passes none of them, else the one that passes the fewest. */
-  function path(a, b, offset = 0, bend = 0, labelAt = 0.5, avoid = null) {
-    let best = cubic(a, b, offset, bend, 'auto', 'auto');
+  function path(a, b, offset = 0, bend = 0, labelAt = 0.5, avoid = null, reach = null) {
+    const chosen = route(a, b, offset, bend, avoid, reach);
+    return draw(chosen, labelAt);
+  }
+  const fmt1 = (v) => v.toFixed(1);
+  const draw = (c, labelAt = 0.5) => ({ d: `M${fmt1(c.p0.x)},${fmt1(c.p0.y)} C${fmt1(c.c1.x)},${fmt1(c.c1.y)} ${fmt1(c.c2.x)},${fmt1(c.c2.y)} ${fmt1(c.p3.x)},${fmt1(c.p3.y)}`, mid: pointAt(c, labelAt), c });
+  /* The cubic from box `a` to box `b` that passes none of `avoid`, or the fewest of them. */
+  function route(a, b, offset = 0, bend = 0, avoid = null, reach = null) {
+    let best = cubic(a, b, offset, bend, 'auto', 'auto', reach);
     if (avoid && avoid.length) {
       const others = avoid.filter((r) => !(Math.abs(r.x - a.x) < 0.5 && Math.abs(r.y - a.y) < 0.5) && !(Math.abs(r.x - b.x) < 0.5 && Math.abs(r.y - b.y) < 0.5));
       let fewest = hits(best, others);
       for (const bd of BENDS) {
         if (!fewest) break;
         for (const [sa, sb] of SIDES) {
-          const c = cubic(a, b, offset, bend + bd, sa, sb);
+          const c = cubic(a, b, offset, bend + bd, sa, sb, reach);
           const n = hits(c, others);
           if (n < fewest) { best = c; fewest = n; }
           if (!fewest) break;
         }
       }
     }
-    const f = (v) => v.toFixed(1);
-    const c = best;
-    return { d: `M${f(c.p0.x)},${f(c.p0.y)} C${f(c.c1.x)},${f(c.c1.y)} ${f(c.c2.x)},${f(c.c2.y)} ${f(c.p3.x)},${f(c.p3.y)}`, mid: pointAt(c, labelAt) };
+    return best;
+  }
+  /* The two lines of a pair that waits on each other: one route, from `a` to `b` and back, moved `gap` apart to
+     either side of it, so they run as two parallel curves that never cross. Each end stays on its card's side. */
+  function pair(a, b, gap = 8, avoid = null) {
+    const c = route(a, b, 0, 0, avoid);
+    const len = Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y) || 1;
+    const n = { x: -(c.p3.y - c.p0.y) / len, y: (c.p3.x - c.p0.x) / len };
+    const end = (p, d) => (p.side === 'x' ? { x: p.x, y: p.y + n.y * d, side: 'x' } : { x: p.x + n.x * d, y: p.y, side: 'y' });
+    const mv = (p, d) => ({ x: p.x + n.x * d, y: p.y + n.y * d });
+    const there = { p0: end(c.p0, gap), c1: mv(c.c1, gap), c2: mv(c.c2, gap), p3: end(c.p3, gap) };
+    const back = { p0: end(c.p3, -gap), c1: mv(c.c2, -gap), c2: mv(c.c1, -gap), p3: end(c.p0, -gap) };
+    /* Each count a third of the way along its own line, so the two counts are apart. */
+    return [draw(there, 0.34), draw(back, 0.34)];
   }
 
   function edge(parent, labels, spec) {
     const kind = KINDS.includes(spec.kind) ? spec.kind : 'wait';
     /* The two lines of a pair, offset apart, each carry their count nearer their own start, so the two are apart. */
-    const p = path(spec.from, spec.to, spec.offset || 0, spec.bend || 0, spec.labelAt || (typeof spec.offset === 'number' && spec.offset ? 0.34 : 0.5), spec.avoid || null);
+    const p = spec.geometry || path(spec.from, spec.to, spec.offset || 0, spec.bend || 0, spec.labelAt || (typeof spec.offset === 'number' && spec.offset ? 0.34 : 0.5),
+      spec.avoid || null, spec.reach || null);
     const line = el('path', { d: p.d, class: `gc-edge gc-${kind}`, 'marker-end': `url(#gc-head-${kind})`,
       ...(spec.fromKey ? { 'data-from': spec.fromKey } : {}), ...(spec.toKey ? { 'data-to': spec.toKey } : {}) }, parent);
     if (spec.tip) { const t = el('title', {}, line); t.textContent = spec.tip; }
@@ -251,5 +275,5 @@
     }
   }
 
-  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, hits, cubic };
+  return { CARD_W, CARD_H, KINDS, ENGINES, defs, card, chip, edge, legend, fit, anchor, path, pair, hits, cubic };
 }));
