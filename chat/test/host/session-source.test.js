@@ -47,7 +47,7 @@ function setup({ scratchOf = null, modelsState = null, statsError = null, record
     ...(chatTabs ? { tabbed: (id) => chatTabs.ids.has(id),
       closeTabs: async (id) => { calls.push(['closeTabs', id]); if (chatTabs.stuck && chatTabs.stuck.has(id)) return false; chatTabs.ids.delete(id); return true; } } : {}),
     open: async (id, where) => { calls.push(['open', id, where]); return true; },
-    create: async (where) => { calls.push(['create', where]); return 'ses_new'; },
+    create: async (where, how) => { calls.push(['create', where]); calls.creates = [...(calls.creates || []), how]; return 'ses_new'; },
     canRename: () => canRename, rename: async (id, t) => calls.push(['rename', id, t]),
     remove: async (id, o) => calls.push(o ? ['remove', id, o] : ['remove', id]),
     ...(scratchOf ? { scratchOf } : {}),
@@ -995,4 +995,13 @@ test('a reading of the rows that takes SLOW_ROWS_MS or more is logged with how l
   index.list = async () => { clock.at += 1500; return [rec('ses_a')]; };
   await source.listSessions({ folders: ['/w/p'] });
   assert.deepEqual(lines.filter((l) => l.startsWith('reading the rows')), [], 'a reading under SLOW_ROWS_MS is not logged');
+});
+
+test("a supervisor's create passes its first message and the supervisor on to the window, and only a well-formed one", async () => {
+  const { source, calls } = setup();
+  const first = { text: 'Fix the parser.', supervisor: { sourceId: 'codex', sessionId: '019a0000-0000-7000-8000-000000000001' } };
+  await source.runSessionAction('create', [], { where: 'tab', unshown: true, first });
+  await source.runSessionAction('create', [], { where: 'tab', first: { text: '  ' } });
+  await source.runSessionAction('create', [], { where: 'tab', first: { text: 'Go.', supervisor: { sourceId: 7 } } });
+  assert.deepEqual(calls.creates, [{ unshown: true, first }, {}, { first: { text: 'Go.', supervisor: null } }]);
 });
