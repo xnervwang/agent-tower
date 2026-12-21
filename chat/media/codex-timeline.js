@@ -57,14 +57,19 @@
   };
   /*
    * The script out of a command line, as the conversation host reads it (chat/src/host/shell-calls.js lineScript(), with
-   * posixWords(), programDialect() and listScript()). The page cannot load that file, so this is a copy of that reading:
-   * a change to one is to be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same
-   * script for each line it tries. Codex reports a command as the words it started the command's shell with, joined by
-   * shlex into one line quoted for a POSIX shell, a word in several quoted chunks where it needs them. The line is split
-   * into words as a POSIX shell splits it (posixWords: null for a line it would read as more than words); a list that
-   * starts PowerShell (powershell or pwsh, with or without a folder and .exe) with only -NoLogo and -NoProfile before
-   * -Command or -c and the script as its last word runs that script, and so does one that starts bash, zsh or sh with -c
-   * or -lc and the script as its only other word (wordsScript; null for any other list).
+   * posixWords() and programDialect()). The page cannot load that file, so this is a copy of that reading: a change to
+   * one is to be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same script for each
+   * line it tries. Codex reports a command as the words it started the command's shell with, joined by shlex into one
+   * line quoted for a POSIX shell, a word in several quoted chunks where it needs them. The line is split into words as a
+   * POSIX shell splits it (posixWords: null for a line it would read as more than words); a list that starts PowerShell
+   * (powershell or pwsh, with or without a folder and .exe) with only -NoLogo and -NoProfile before -Command or -c and the
+   * script as its last word runs that script, and so does one that starts bash, zsh or sh with -c or -lc and the script
+   * as its only other word (wordsScript; null for any other list).
+   *
+   * A command given as its list of words is read by the same rule, which is narrower than the host's listScript(): that
+   * takes the third word of any list whose second is -c or -lc, whatever its program and however many words follow, as
+   * the host only looks into what a list runs for the scripts it acts on. A command shown here keeps its program and its
+   * later words, so ['python3', '-c', 'print(1)'] and ['bash', '-lc', 'x', 'y'] are shown whole.
    */
   const POSIX_SPECIAL = '|&;<>()$`*?[{}';
   function posixWords(text) {

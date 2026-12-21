@@ -585,14 +585,14 @@ function shellCommand(engine, name, input) {
 /*
  * How the shell that runs call `name` of a conversation of `engine` reads its command, on `platform` (process.platform's
  * values): 'powershell' for Claude Code's PowerShell tool, for agy's run_command on Windows, where agy runs commands in
- * PowerShell, and for Codex's exec_command on Windows, whose command string runs in the user's default shell, which
- * Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash
- * there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell it names
- * (programDialect()).
+ * PowerShell, and for Codex's exec_command and shell_command on Windows, whose command string runs in the user's default
+ * shell, which Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which
+ * runs bash there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell
+ * it names (programDialect()).
  */
 function shellDialect(engine, name, platform = process.platform) {
   if (engine === 'claude') return name === 'PowerShell' ? 'powershell' : 'posix';
-  if (engine === 'codex') return platform === 'win32' && name === 'exec_command' ? 'powershell' : 'posix';
+  if (engine === 'codex') return platform === 'win32' && (name === 'exec_command' || name === 'shell_command') ? 'powershell' : 'posix';
   return engine === 'antigravity' && platform === 'win32' ? 'powershell' : 'posix';
 }
 

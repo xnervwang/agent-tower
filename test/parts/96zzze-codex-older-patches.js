@@ -127,6 +127,19 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq((older.callsOf(shells).get('t2') || []).map((c) => [c.item.type, c.item.id, c.item.type === 'fileChange' ? c.item.changes.map((x) => x.path) : c.item.command]),
       [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help'], ['fileChange', 'call_p', ['/x/p.txt']], ['fileChange', 'call_q', ['/x/q.txt']]],
       'a command that passes apply_patch a patch, inline or through a script, becomes a file change, and one that passes it anything else stays a command; an empty patch and another server\'s apply_patch give nothing');
+    /* Codex reads a patch out of PowerShell's script only when the list is PowerShell, -Command and the script, maybe with
+       -NoProfile before -Command, each option in any case (classify_shell() and can_skip_flag() in its apply-patch
+       crate). PowerShell started any other way runs the script itself, and a heredoc is not PowerShell's. */
+    const psPatch = (f) => `apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: ${f}.txt\n+${f}\n*** End Patch\nEOF`;
+    const lists = [['call_pc', ['PowerShell.EXE', '-noprofile', '-COMMAND', psPatch('pc')]], ['call_c', ['pwsh', '-c', psPatch('c')]],
+      ['call_nl', ['powershell.exe', '-NoLogo', '-Command', psPatch('nl')]], ['call_lp', ['pwsh', '-NoLogo', '-NoProfile', '-Command', psPatch('lp')]],
+      ['call_pp', ['pwsh', '-NoProfile', '-NoProfile', '-Command', psPatch('pp')]], ['call_pn', ['pwsh', '-NoProfile', '-c', psPatch('pn')]]];
+    const ps = write([...turnHead('t3', 'Go.', '/x'), ...lists.map(([id, command], i) => [100 * (i + 1), 'response_item',
+      { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command }), call_id: id }])], 'th3');
+    eq((older.callsOf(ps).get('t3') || []).map((c) => [c.item.type, c.item.id]),
+      [['fileChange', 'call_pc'], ['commandExecution', 'call_c'], ['commandExecution', 'call_nl'], ['commandExecution', 'call_lp'], ['commandExecution', 'call_pp'],
+        ['commandExecution', 'call_pn']],
+      'PowerShell hands apply_patch a patch only from -Command, whatever its case, maybe after -NoProfile; with -c, -NoLogo or another option before -Command it stays a command');
   });
 
   await section('a change thread/read gives', async () => {

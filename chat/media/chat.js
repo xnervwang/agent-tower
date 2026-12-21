@@ -2378,7 +2378,7 @@
    */
   function callDialect(agent, name, os) {
     if (agent === 'Claude Code') return name === 'PowerShell' ? 'powershell' : 'posix';
-    if (agent === 'Codex') return os === 'win32' && name === 'exec_command' ? 'powershell' : 'posix';
+    if (agent === 'Codex') return os === 'win32' && (name === 'exec_command' || name === 'shell_command') ? 'powershell' : 'posix';
     return agent === 'Antigravity' && os === 'win32' ? 'powershell' : 'posix';
   }
 

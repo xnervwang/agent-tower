@@ -161,6 +161,13 @@ def selftest():
         missed += [c for c in PS_WRITES if not changes(shell, shape(c))]
     if AGENT == "Claude Code" and "PowerShell" not in SHELL_TOOLS:
         missed.append("Claude Code's PowerShell tool")
+    # Codex's shell_command tool, whose rollout records its arguments as a JSON string with `command`.
+    if AGENT == "Codex":
+        if "shell_command" not in SHELL_TOOLS:
+            missed.append("Codex's shell_command tool")
+        else:
+            wrong += [c for c in READS[:3] if changes("shell_command", json.dumps({"command": c, "workdir": "/w"}))]
+            missed += [c for c in WRITES[:3] if not changes("shell_command", json.dumps({"command": c, "workdir": "/w"}))]
     for c in wrong:
         print("FAIL read-only, counted as a change: %r" % c)
     for c in missed:

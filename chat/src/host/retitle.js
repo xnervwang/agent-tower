@@ -157,7 +157,7 @@ function transcriptCall(file, want, { now = Date.now(), used = new Set() } = {})
 
 /* How a Codex rollout names the work plan server's set_title tool, and the tools that run a shell command. */
 const MCP_NAMESPACE = 'mcp__work_plan';
-const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
+const SHELLS = new Set(['exec_command', 'shell_command', 'shell', 'local_shell', 'container.exec']);
 /*
  * The script shell call `name` runs, from its arguments, and how its shell reads it on `platform`: { text, dialect },
  * or null when it runs none a shell here reads. A list runs its script as listScript() gives it. A string runs in the

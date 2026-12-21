@@ -244,6 +244,8 @@ print(json.dumps(missing))`, path.join(shared, 'hooks'), shared, JSON.stringify(
       stats.changes('exec_command', JSON.stringify({ cmd: "Set-Content notes.txt 'x'" })), stats.changes('Bash', { command: "Select-String -Pattern 'Remove-Item' x.ps1" }),
       stats.planCall('PowerShell', { command: plan })],
     [true, false, true, false, 'row'], 'the injection statistics read PowerShell calls and cmdlets as changes.py does');
+    eq([stats.changes('shell_command', JSON.stringify({ command: 'git commit -m x', workdir: '/w' })), stats.changes('shell_command', JSON.stringify({ command: 'git status --short' }))],
+      [true, false], 'and Codex\'s shell_command calls, as changes.py reads them for Codex');
   }
   for (const agent of AGENTS) {
     const lines = imageTests[agent] || [];

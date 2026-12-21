@@ -97,6 +97,25 @@ test('a command given as its words shows the script the line of those words woul
   assert.equal(CT.shellCommand({ command: ['python3', '-c', 'print(1)'] }), 'python3 -c print(1)', 'no shell: the words as they are, joined');
 });
 
+test('a list of words is read more narrowly than the host\'s listScript() reads it, on purpose', () => {
+  /* The host's listScript() takes the third word of any list whose second is -c or -lc, whatever its program and however
+     many words follow, as it only looks into what a list runs for the scripts it acts on (retitle.py). The page shows the
+     command that ran, which is not to lose its program or its later words: it shows the script only of a POSIX shell with
+     -c or -lc and the script as its only other word, or of PowerShell as listScript() reads it, and the whole list
+     joined otherwise. The two differ here, and are meant to. */
+  const { listScript } = require('../../src/host/shell-calls');
+  const cases = [
+    [['python3', '-c', 'print(1)'], 'python3 -c print(1)', 'print(1)'],
+    [['bash', '-lc', 'x', 'y'], 'bash -lc x y', 'x'],
+    [['bash', '-lc', 'x'], 'x', 'x'],
+    [[POWERSHELL, '-NoProfile', '-Command', 'Get-ChildItem -Force'], 'Get-ChildItem -Force', 'Get-ChildItem -Force'],
+  ];
+  for (const [words, page, host] of cases) {
+    assert.equal(CT.shellCommand({ command: words }), page, `the page: ${JSON.stringify(words)}`);
+    assert.equal(listScript(words).text, host, `listScript(): ${JSON.stringify(words)}`);
+  }
+});
+
 test('the page reads a command in the dialect the host reads its script in, and names none for a line that names no shell', () => {
   for (const line of ALL) {
     const r = lineScript(line);
@@ -112,10 +131,12 @@ test('the other pages read a call of each agent in the dialect the host\'s shell
   const P = require('../../media/chat.js');
   const { shellDialect } = require('../../src/host/shell-calls');
   for (const [engine, agent] of [['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['opencode', 'OpenCode']]) {
-    for (const name of ['Bash', 'PowerShell', 'run_command', 'bash', 'exec_command', 'shell']) {
+    for (const name of ['Bash', 'PowerShell', 'run_command', 'bash', 'exec_command', 'shell_command', 'shell']) {
       for (const os of ['win32', 'linux', 'darwin']) assert.equal(P.callDialect(agent, name, os), shellDialect(engine, name, os), `${agent} ${name} ${os}`);
     }
   }
+  assert.equal(P.callDialect('Codex', 'shell_command', 'win32'), 'powershell', 'Codex runs shell_command\'s command string in the user\'s default shell, PowerShell on Windows');
+  assert.equal(P.callDialect('Codex', 'shell_command', 'linux'), 'posix');
 });
 
 test('a shell call\'s programs are marked only where its command is read as a POSIX shell reads it', () => {

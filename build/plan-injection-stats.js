@@ -80,7 +80,7 @@ const WATERMARK = /^The context (?:has passed|is) [\d,]+ tokens/;
 
 /* changes.py, ported: whether a tool call changed something. */
 const CHANGING_TOOLS = ['Write', 'Edit', 'NotebookEdit', 'MultiEdit', 'apply_patch'];
-const SHELL_TOOLS = ['Bash', 'PowerShell', 'exec_command', 'shell', 'local_shell'];
+const SHELL_TOOLS = ['Bash', 'PowerShell', 'exec_command', 'shell_command', 'shell', 'local_shell'];
 const CHANGING_SHELL = new RegExp(
   '\\bgit\\s+(commit|add|push|mv|rm|apply|checkout|reset|revert|tag|stash)\\b'
   + '|\\b(tee|mkdir|rmdir|touch|mv|cp|rm|chmod|chown|ln|truncate|install)\\s'

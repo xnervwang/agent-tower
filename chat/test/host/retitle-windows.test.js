@@ -168,6 +168,20 @@ test('rolloutCall on Windows: exec_command runs its command in PowerShell unless
   } finally { f.done(); }
 });
 
+test('rolloutCall: Codex\'s shell_command runs its command string in the user\'s default shell, PowerShell on Windows and a POSIX shell elsewhere', () => {
+  const f = files();
+  try {
+    const at = (platform) => rolloutCall(f.rollout, WANT, { now: NOW, platform });
+    f.call('shell_command', { command: `${P} <<'EOF'\nParser rewrite\nEOF`, workdir: '/work' }, 2000, 'call_sh');
+    assert.deepEqual(at('linux'), { id: 'call_sh', at: NOW - 2000, typedAt: 0 }, 'a heredoc in a POSIX shell');
+    assert.deepEqual(at('darwin'), { id: 'call_sh', at: NOW - 2000, typedAt: 0 });
+    fs.writeFileSync(f.rollout, '');
+    f.call('shell_command', { command: `$OutputEncoding = [Text.UTF8Encoding]::new($false)\n@'\nParser rewrite\n'@ | py -3 "${RT}"`, workdir: 'C:\\work' }, 1000, 'call_ps');
+    assert.deepEqual(at('win32'), { id: 'call_ps', at: NOW - 1000, typedAt: 0 }, 'a here-string piped into retitle.py in PowerShell');
+    assert.equal(at('linux'), null, 'a POSIX shell reads no here-string');
+  } finally { f.done(); }
+});
+
 test('rolloutCall: a command list that starts PowerShell with -Command gives its script, read as PowerShell', () => {
   const f = files();
   try {
@@ -227,7 +241,6 @@ test('rolloutCall on a POSIX system gives the results it gave before PowerShell 
     ['exec_command', { cmd: `${P} <<'EOF'\nParser rewrite\nEOF`, shell: 'bash', login: true }, true],
     ['shell', { command: ['bash', '-lc', `${P} <<'EOF'\nParser rewrite\nEOF`] }, true],
     ['shell', { command: ['/bin/zsh', '-c', `${P} <<'EOF'\nParser rewrite\nEOF`] }, true],
-    ['shell_command', { command: `${P} <<'EOF'\nParser rewrite\nEOF` }, false],
     ['exec_command', { cmd: `@'\nParser rewrite\n'@ | py ${RT}` }, false],
   ];
   for (const [name, args, matched] of forms) {
