@@ -211,7 +211,7 @@ async function run(t) {
         && Math.abs((goal.cell.left - goal.at.left) - (goal.at.right - goal.cell.right)) <= d && (goal.level === null || goal.level <= d);
     check(shape && ICONS.against(goal.icon, 'goalMode').same && parts.over && !parts.crossShown && parts.label === 'Clear goal',
       'Goal is a single Clear goal button, as on Codex\'s page, with Codex\'s target inside it and "Goal" after it, whole, level and not over it, where the row has room for the word beside the words it keeps, else the target alone in the middle of the button, and no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts, room });
-    t.note(`cx-cx101toolbar: at 541 pixels in goal mode Goal shows ${goal.words ? 'its word' : 'its target alone'}; the row needs ${room ? room.need : '?'}px of ${room ? room.room : '?'}px for the word (${room ? room.word : '?'}px)`);
+    console.log(`  note  cx-cx101toolbar: at 541 pixels in goal mode Goal shows ${goal.words ? 'its word' : 'its target alone'}; the row needs ${room ? room.need : '?'}px of ${room ? room.room : '?'}px for the word (${room ? room.word : '?'}px)`);
     await chat.hover('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && hot.ownShown === 'hidden' && hot.background !== goal.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
