@@ -29,7 +29,7 @@ async function until(cond, what) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-function fakeAcp(n, { answersInit = true, exitsAfterInit = false } = {}) {
+function fakeAcp(n, { answersInit = true, exitsAfterInit = false, lists = false } = {}) {
   const child = new EventEmitter();
   child.stdin = new PassThrough();
   child.stdout = new PassThrough();
@@ -59,9 +59,10 @@ function fakeAcp(n, { answersInit = true, exitsAfterInit = false } = {}) {
       const p = msg.params || {};
       if (msg.method === 'initialize') {
         if (!answersInit) continue;
-        reply(msg.id, { protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: {} } });
+        reply(msg.id, { protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: lists ? { list: {} } : {} } });
         if (exitsAfterInit) exit(1);
       } else if (msg.method === 'session/new') reply(msg.id, { sessionId: 'ses_restartTest0001', configOptions: [] });
+      else if (msg.method === 'session/list') reply(msg.id, { sessions: lists ? [{ sessionId: 'ses_restartTest0001', cwd: p.cwd || CWD, title: 'Restart test' }] : [] });
       else if (msg.method === 'session/prompt') {
         send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: p.sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OK.' } } } });
         reply(msg.id, { stopReason: 'end_turn' });
@@ -135,6 +136,29 @@ test('no new OpenCode when none of the conversations is open, or when the engine
   await exited(agents[1]);
   assert.equal(lines.some((l) => /starting it again/.test(l)), false, 'no conversation open');
   assert.equal(agents.length, 2);
+});
+
+test('listing the conversations, as each window does about once a minute, neither keeps OpenCode with no conversation open from stopping nor starts it again', async (t) => {
+  const { oc, agents } = setup(t, { plans: [{ lists: true }], idleStopMs: 40 });
+  const conv = await oc.createSession(CWD);
+  const id = conv.id;
+  conv.dispose();
+  const gone = () => agents[0].child.exitCode !== null;
+  /* A listing every few milliseconds, far more often than idleStopMs: each used to put the stop off again. */
+  let listings = 0;
+  while (!gone() && listings < 400) {
+    await oc.listSessions({ cwd: CWD });
+    listings += 1;
+    await sleep(5);
+  }
+  assert.equal(gone(), true, `OpenCode stopped while the conversations were listed ${listings} times`);
+  await exited(agents[0]);
+  const rows = await oc.listSessions({ cwd: CWD });
+  assert.equal(agents.length, 1, 'a listing after the stop does not start OpenCode again');
+  assert.deepEqual(rows.map((r) => r.id), [id], 'it answers with what the last listing of the folder returned');
+  const again = await oc.openSession(id, { cwd: CWD });
+  assert.equal(agents.length, 2, 'opening a conversation starts OpenCode');
+  again.dispose();
 });
 
 test('the start a turn waits for may take minutes', () => {

@@ -523,11 +523,15 @@ function createOpenCode(opts = {}) {
 
   /* ---------- the process ---------- */
 
+  /* Whether the process was stopped for having no conversation open, until something other than a listing starts it
+     again: a listing then answers from what the last listing of its folder returned rather than starting it, so that
+     the windows, which list the conversations about once a minute, do not keep it running. */
+  let idleStopped = false;
   function armIdle() {
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = null;
     if (handles.size || !proc || !(idleStopMs > 0)) return;
-    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) stopProcess(); }, idleStopMs);
+    idleTimer = setTimeout(() => { idleTimer = null; if (!handles.size) { idleStopped = true; stopProcess(); } }, idleStopMs);
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   }
 
@@ -693,8 +697,10 @@ function createOpenCode(opts = {}) {
   }
 
   /* `restarted`: started by restartSoon(), not for something asked of it. */
-  function ensure({ restarted = false } = {}) {
+  /* `listing`: started for a listing of the conversations (listSessions). */
+  function ensure({ restarted = false, listing = false } = {}) {
     if (disposed) return Promise.reject(new server.OpenCodeError('disposed', 'OpenCode integration was disposed'));
+    if (!listing) idleStopped = false;
     if (proc && !proc.conn.closed) return proc.ready;
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     const base = envGiven || baseEnv();
@@ -2257,18 +2263,20 @@ function createOpenCode(opts = {}) {
 
     /*
      * Root conversations, newest first. `cwd` limits them to one folder (OpenCode matches it exactly). A listing the
-     * conversation host makes for its own parts (`background`, src/engines/contract.js) starts no OpenCode and keeps
-     * none running: with no process up, it answers with what the last listing of that folder returned and the
-     * conversations open here.
+     * conversation host makes for its own parts (`background`, src/engines/contract.js) starts no OpenCode, and neither
+     * does one after OpenCode was stopped for having no conversation open, of a folder listed before: with no process up
+     * each answers with what the last listing of that folder returned and the conversations open here. A listing does
+     * not put off that stop.
      */
     async listSessions({ cwd, limit = 200, background = false } = {}) {
-      if (background === true && !(proc && !proc.conn.closed)) {
+      const running = !!(proc && !proc.conn.closed);
+      if (!running && (background === true || (idleStopped && listed.has(cwd || '')))) {
         noteKinds([]);
         const kept = listed.get(cwd || '') || [];
         return withUserTimes(newestRoots(rowsOf(kept, cwd), limit), kept);
       }
-      const p = await ensure();
-      if (background !== true) armIdle();
+      const p = await ensure({ listing: true });
+      if (background !== true && !idleTimer) armIdle();
       const sessions = [];
       const seen = new Set();
       if (sessionCaps(p).list) {
