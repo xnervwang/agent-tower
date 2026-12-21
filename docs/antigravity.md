@@ -153,7 +153,7 @@ On the first model call of each turn, a plugin hook adds the conversation's plan
 
 After a tool call, a hook can add a reminder to the tool's output if the model is working with no row in the `doing` state. When a turn ends, a hook can keep it going so the model brings the plan up to date. The model follows the same plan instructions as other agents. See [How the agent keeps the plan](work-plan.md#how-the-agent-keeps-the-plan).
 
-To turn the plugin off without removing its files, run `agy plugin disable agent-work-plan`. To turn it on again, run `agy plugin enable agent-work-plan`. In the `agy` terminal interface, use `/plugin disable agent-work-plan` or `/plugin enable agent-work-plan`. Agent Tower also turns the plugin off in Interface features mode and turns it on again when you pick another token mode. While `agy` does not load the plugin, Antigravity conversations have no work plan and cannot be supervisors.
+To turn the plugin off without removing its files, run `agy plugin disable agent-work-plan`; Agent Tower does not turn it on again, even when you change the token mode. To turn it on again, run `agy plugin enable agent-work-plan`. In the `agy` terminal interface, use `/plugin disable agent-work-plan` or `/plugin enable agent-work-plan`. Agent Tower also turns the plugin off in Interface features mode and turns it on again when you pick another token mode. While `agy` does not load the plugin, Antigravity conversations have no work plan and cannot be supervisors.
 
 ### Supervisors and skills
 
