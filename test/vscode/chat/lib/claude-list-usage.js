@@ -115,7 +115,7 @@ async function run(t) {
       'opened, the Claude Code block has a bar for the 5-hour and the weekly limit, in the ordinary colour, each with its reset time', s && s.claude);
     await h.away();
     await shot('claude-list-usage-01-calm', { features: ['claude-list-usage'], part: SIDEBAR,
-      expect: 'The Conversations side bar with ACCOUNT & USAGE open at its top: a Claude Code block headed by its orange logo, its name and View details, then a "5-hour limit 30%" and a "Weekly limit 12%" bar, each a thin blue fill on a grey track with when it resets at the right under it. Not: an orange or red bar, the percents in bold.' });
+      expect: 'The Conversations side bar with ACCOUNT & USAGE open at its top: a Claude Code block headed by an orange C in a rounded orange frame, as on the New bar, its name and View details, then a "5-hour limit 30%" and a "Weekly limit 12%" bar, each a thin blue fill on a grey track with when it resets at the right under it. Not: an orange or red bar, the percents in bold.' });
 
     /* ── near ── */
     await h.collapse('Account & usage');
@@ -129,7 +129,7 @@ async function run(t) {
       'the bar is in a Claude Code page\'s warning colour, its percentage in bold', high);
     await h.away();
     await shot('claude-list-usage-02-near', { features: ['claude-list-usage'], part: SIDEBAR,
-      expect: 'The Conversations side bar with the ACCOUNT & USAGE band folded (its chevron pointing right), and under it only the Claude Code head (orange logo, name, View details) and one bar: "5-hour limit" with "86%" in bold amber, a long amber fill, and when it resets under it. No other row or block of that section, and the sections below come right after it.' });
+      expect: 'The Conversations side bar with the ACCOUNT & USAGE band folded (its chevron pointing right), and under it only the Claude Code head (an orange C in a rounded orange frame, its name, View details) and one bar: "5-hour limit" with "86%" in bold amber, a long amber fill, and when it resets under it. No other row or block of that section, and the sections below come right after it.' });
 
     /* ── full ── */
     await turn('full');

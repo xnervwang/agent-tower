@@ -22,7 +22,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold-framed letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
+Each conversation has its agent's [letter icon](chat.md#a-chat-tabs-icon) with the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. The square is filled while the conversation is running and outlined once it has stopped. A [supervisor](supervisor.md) has its gold-framed letter icon. A red dot means a dialog or plan question is waiting for you. A green dot means a turn or only background work is running. A plan question asked while a turn is running keeps the turn's green dot. An agent from another extension shows its own logo with the same dots, and a green ring when only background work is running.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 

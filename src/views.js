@@ -18,7 +18,7 @@ const sources = require('./sources');
 const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
-const { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon } = require('./conversations-view');
+const { ConversationsProvider, questionOf, briefOf, briefKey, rowIcon } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
 const folders = require('./folders');
@@ -1095,7 +1095,8 @@ function create(host, opts = {}) {
   const rowIcons = new Map(), rowIconUris = new Map();
   const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
-  const rowIcon = (source, activity) => {
+  /* A row's logo with the dot of its activity, drawn into a file of its own (src/sourceicons.js). */
+  const logoIcon = (source, activity) => {
     if (!trusted()) return undefined;
     const logo = sources.logoOf(source);
     if (!logo) return undefined;
@@ -1143,11 +1144,13 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
-        /* A supervisor's row has its source's supervisor icon (src/conversations-view.js stewardIcon); with more than one
-           source, any other has its source's logo with its dot. */
-        const steward = c.steward ? stewardIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
-        if (steward) c.icon = steward;
-        else if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        /* A row has its source's icon of its state, the letter icon its tab and its session list row have
+           (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
+           than one source registered. With more than one source, a row of a source that gives no such icons has its
+           logo with its dot. */
+        const own = c.steward || several ? rowIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
+        if (own) c.icon = own;
+        else if (several) { try { const icon = logoIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());

@@ -12,10 +12,11 @@
  * pages of a new Claude Code and a new Codex conversation with the folder's latest conversations under the wordmark,
  * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
  * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), except the session
- * list's rows, its New bar's agent button and that button's menu, which draw the agent's letter icon (logo.js
- * tabDrawings): a row of a conversation open in a tab and stopped, the white letter, C, X or O, on a square of the
- * agent's colour with no dot; the button and its menu, which name no conversation, the letter in a rounded frame, both
- * in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
+ * list's rows, its New bar's agent button and that button's menu, the title bar filter's menu, the heads of Account &
+ * usage and the Conversations view's rows, which draw the agent's letter icon (logo.js tabDrawings): a row of a
+ * conversation open in a tab and stopped, the white letter, C, X or O, on a square of the agent's colour with no dot (a
+ * row of the Conversations view, the framed one once the conversation has stopped running); the button, the menus and
+ * Account & usage, which name no conversation, the letter in a rounded frame, both in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
  * (logo.js MISSING): Antigravity in this window, whose channel names no program and whose home has no agy. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
@@ -33,7 +34,7 @@
  * Last, once the three agents' checks are done, an Antigravity conversation on the stand-in agy (test/fake-agy.js),
  * agentTower.chat.antigravity.channels set for it then: in a light and a dark theme its session list row starts with
  * Antigravity's white A on its magenta square, the New bar's agent menu has Antigravity with the A in a magenta frame,
- * and its row in the Conversations view draws Antigravity's packed logo, its mark in magenta.
+ * and its row in the Conversations view draws Antigravity's letter icon too, the A on magenta with no dot.
  */
 const fs = require('fs');
 const path = require('path');
@@ -574,9 +575,17 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
       check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, `order: the title bar filter's menu lists ${LISTED_NAMES.join(', ')}, top to bottom`, filterMenu);
+      /* Each image the open menu, or Account & usage's heads, draw: { label, src }. */
+      const imagesOf = (sel, name) => sl.evaluate(([s, n]) => [...document.querySelectorAll(s)].map((x) => { const img = x.querySelector('img.sl-logo-img');
+        return { label: ((n ? x.querySelector(n) : x) || {}).textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }), [sel, name]).catch(() => []);
+      const drawnAs = (x) => (AGENTS.find((a) => WANT_FRAME[a].light === x.src) ? 'its framed letter icon' : AGENTS.find((a) => WANT[a].light === x.src) ? 'an official logo' : x.src ? 'another image' : 'none');
+      const framedAll = (list) => AGENTS.every((a) => { const x = list.find((y) => kindOf(y.label) === a); return !!x && x.src === WANT_FRAME[a].light; });
+      const filterIcons = await imagesOf('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-item', '');
+      check(framedAll(filterIcons), "letter icons: the title bar filter's menu draws Claude Code, Codex and OpenCode each with its framed letter icon, as the New bar's agent menu does",
+        filterIcons.map((x) => ({ label: x.label, drawn: drawnAs(x) })));
       await away();
       await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with its logo and a tick, in that order from the top.` });
+        expect: `The session list with the title bar filter's menu open at its top right: ${LISTED_NAMES.join(', ')}, each with a tick and its letter in a rounded frame of its colour (an orange C, a green X and a blue O; an agent not installed here a white letter on a grey square), as in the New bar's agent menu, in that order from the top. No item has an orange starburst or a knot of interlaced loops.` });
       await closeMenu();
       const accountNames = () => sl.evaluate(() => [...document.querySelectorAll('.sl-accounts .sl-acct-name')].map((x) => x.textContent.trim()));
       if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-open'); })) {
@@ -586,9 +595,13 @@ async function run(t) {
       const kinds = accounts.map(kindOf);
       check(kinds.length >= 2 && kinds.every((k) => LISTED.includes(k)) && kinds.join() === LISTED.filter((a) => kinds.includes(a)).join(),
         `order: Account & usage has a block for two or more agents, in the order ${LISTED_NAMES.join(', ')}`, accounts);
+      const heads = (await imagesOf('.sl-accounts .sl-acct-head', '.sl-acct-name')).filter((x) => AGENTS.includes(kindOf(x.label)));
+      check(heads.length >= 2 && heads.every((x) => x.src === WANT_FRAME[kindOf(x.label)].light),
+        "letter icons: each Account & usage block of Claude Code, Codex or OpenCode is headed by its agent's framed letter icon, as on the New bar",
+        heads.map((x) => ({ label: x.label, drawn: drawnAs(x) })));
       await away();
       await shot('agent-order-03-account', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: `The session list with ACCOUNT & USAGE open at its top: a block for each of ${accounts.join(', ')}, each headed by its logo and name, in that order from the top.` });
+        expect: `The session list with ACCOUNT & USAGE open at its top: a block for each of ${accounts.join(', ')}, in that order from the top, each headed by its name after its agent's letter in a rounded frame of the agent's colour, as on the New bar above it (an orange C for Claude Code, a green X for Codex, a blue O for OpenCode). No head starts with an orange starburst, a knot of interlaced loops or OpenCode's tall frame.` });
       if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && a.classList.contains('sl-open'); })) {
         await sl.locator('.sl-section[data-key="account"] .sl-head').first().click().catch(() => {});
       }
@@ -630,8 +643,9 @@ async function run(t) {
       await away();
     }
 
-    // AL3. The Conversations view: each conversation's row has its agent's packed logo, as the view draws it with the
-    // dot of its activity (none once stopped).
+    // AL3. The Conversations view: each conversation's row has its agent's letter icon, as its chat tab and its session
+    // list row have it, with the dot of its activity (none once stopped): filled while the conversation runs, framed once
+    // it has stopped running (src/conversations-view.js rowIcon).
     await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
     const treeIcons = () => page.evaluate(() => [...document.querySelectorAll('#workbench\\.parts\\.panel .monaco-list-row')].map((r) => {
       const i = r.querySelector('.custom-view-tree-node-item-icon');
@@ -644,24 +658,29 @@ async function run(t) {
       if (!m) return '';
       try { return fs.readFileSync(url.fileURLToPath(`file://${m[1].split('?')[0]}`), 'utf8'); } catch (_) { return ''; }
     };
+    /* The agent of `agents` whose letter icon with no dot, filled or framed, drawing `drawn` is in theme `which`, or ''. */
+    const letterOf = (drawn, which, agents = AGENTS) => agents.find((a) => { const d = tabDrawings(CHAT_ROOT, a); return !!drawn && (drawn === d.stopped[which] || drawn === d.closed[which]); }) || '';
+    const officialOf = (drawn) => !!drawn && (drawn.includes(CLAUDE_PATH) || drawn.includes(`d="${CODEX_PATH}"`) || drawn.includes(AGY_PATH));
     for (const which of ['light', 'dark']) {
       await theme(which);
       const icons = await until(async () => {
         const r = await treeIcons().catch(() => null);
         if (!r) return null;
-        const drawn = r.map((x) => drawingOf(x.image));
-        return drawn.some((d) => d.includes(CLAUDE_PATH)) && drawn.some((d) => d.includes(`d="${CODEX_PATH}"`) && d.includes(which === 'light' ? 'fill="black"' : 'fill="white"')) ? r : null;
+        const drawn = r.map((x) => letterOf(drawingOf(x.image), which));
+        return AGENTS.every((a) => drawn.includes(a)) ? r : null;
       }, 20000);
-      check(!!icons, `logos, ${which} theme: the Conversations view's rows draw Claude Code's and Codex's packed logos${which === 'light' ? ', Codex\'s in black' : ', Codex\'s in white'}`,
-        (icons || await treeIcons().catch(() => [])).map((x) => ({ label: x.label, image: String(x.image).slice(-80) })));
+      const seen = icons || await treeIcons().catch(() => []);
+      check(!!icons && !seen.some((x) => officialOf(drawingOf(x.image))),
+        `letter icons, ${which} theme: the Conversations view's rows of Claude Code, Codex and OpenCode draw their agents' letter icons with no dot, and no row draws an official logo`,
+        seen.map((x) => ({ label: x.label, icon: letterOf(drawingOf(x.image), which) || (officialOf(drawingOf(x.image)) ? 'an official logo' : String(x.image).slice(-80)) })));
       await away();
       await clear();
       if (which === 'light') {
         await shot('agent-logos-05-conversations-light', { on: page, part: PANEL, features: ['agent logos'],
-          expect: `Agent Tower's Conversations view in the panel at the bottom, in a light theme: among its rows the conversations "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}" (the titles may be cut short or be the first messages), each row starting with its agent's logo: Claude Code's orange starburst, Codex's knot of interlaced loops in black, OpenCode's upright frame near black. None has an activity dot, as all three have stopped. No row starts with a rounded box holding ">_" or with curly braces round a dot.` });
+          expect: `Agent Tower's Conversations view in the panel at the bottom, in a light theme: among its rows the conversations "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}" (the titles may be cut short or be the first messages), each row starting with its agent's letter icon, as in the session list: a C on orange for Claude Code, an X on green for Codex and an O on blue for OpenCode, the square filled with a white letter, or a rounded frame with the letter in the agent's colour for a conversation that has stopped running. None has an activity dot, as all three have stopped. No row starts with an orange starburst, a knot of interlaced loops, a rounded box holding ">_" or curly braces round a dot.` });
       } else {
         await shot('agent-logos-06-conversations-dark', { on: page, part: PANEL, features: ['agent logos'],
-          expect: 'The same Conversations view in a dark theme: the orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark panel, with no activity dot.' });
+          expect: 'The same Conversations view in a dark theme: the orange C, the green X and the blue O letter icons, each clear on the dark panel, with no activity dot and no official logo.' });
       }
     }
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
@@ -1133,14 +1152,15 @@ async function run(t) {
           await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
           for (const which of ['light', 'dark']) {
             await theme(which);
-            const icons = await until(async () => { const r = await treeIcons().catch(() => null); return r && r.some((x) => drawingOf(x.image).includes(AGY_PATH)) ? r : null; }, 20000);
-            check(!!icons, `logos, ${which} theme: the Conversations view's row of the Antigravity conversation draws Antigravity's packed logo`,
-              (icons || await treeIcons().catch(() => [])).map((x) => ({ label: x.label, image: String(x.image).slice(-80) })));
+            const icons = await until(async () => { const r = await treeIcons().catch(() => null); return r && r.some((x) => letterOf(drawingOf(x.image), which, ['antigravity'])) ? r : null; }, 20000);
+            const seenAgy = icons || await treeIcons().catch(() => []);
+            check(!!icons && !seenAgy.some((x) => officialOf(drawingOf(x.image))), `letter icons, ${which} theme: the Conversations view's row of the Antigravity conversation draws Antigravity's letter icon, and no row an official logo`,
+              seenAgy.map((x) => ({ label: x.label, icon: letterOf(drawingOf(x.image), which, [...AGENTS, 'antigravity']) || (officialOf(drawingOf(x.image)) ? 'an official logo' : String(x.image).slice(-80)) })));
             if (which === 'dark') {
               await away();
               await clear();
               await shot('agent-logos-39-antigravity-conversations-dark', { on: page, part: PANEL, features: ['agent logos'],
-                expect: `Agent Tower's Conversations view in the panel at the bottom, in a dark theme: among its rows "${AGY_TITLE}" (or its first words), starting with Antigravity's logo, its mark in magenta, clear on the dark panel. Not: a grey circle with a letter, or a letter icon in place of the logo.` });
+                expect: `Agent Tower's Conversations view in the panel at the bottom, in a dark theme: among its rows "${AGY_TITLE}" (or its first words), starting with Antigravity's letter icon, as in the session list: an A on magenta, the square filled with a white A, or a magenta frame with a magenta A once the conversation has stopped running, clear on the dark panel, with no activity dot. Not: a grey circle with a letter, or Antigravity's official mark.` });
             }
           }
           await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
