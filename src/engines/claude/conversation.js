@@ -2342,7 +2342,8 @@ function createConversation(opts) {
     return true;
   };
   /*
-   * Waits until message `e` can be written. It cannot while a stale program has not gone (staleQuiet()), nor, when no
+   * Waits until message `e` can be written. It cannot while a stale program has not gone (staleQuiet()), nor while
+   * records the running program has not printed are still being looked at (settleStale()), nor, when no
    * program runs here, while another process has the conversation open, which would refuse the program's start. A
    * program that runs here goes stale once that process writes to the transcript (catchUp()), even while it keeps the
    * conversation open, so the two never both write it. Once that process has let it go, or the user chose Open here
@@ -2368,6 +2369,14 @@ function createConversation(opts) {
         hold(e);
         reviewRelaunch();
         await new Promise((resolve) => { e.wake = resolve; stale.waiters.push(resolve); });
+        e.wake = null;
+        continue;
+      }
+      /* Records the running program has not printed are being looked at again (settleStale()): the message waits for
+         that look, so that a program that turns out not to know what another process wrote never takes it, and one
+         that printed them meanwhile takes it as before. */
+      if (staleLook && proc && proc !== ending) {
+        await new Promise((resolve) => { e.wake = resolve; lookWaiters.push(resolve); });
         e.wake = null;
         continue;
       }
@@ -3449,6 +3458,9 @@ function createConversation(opts) {
      `from`: they count as another process's, and the program goes, only if they are still not heard staleSettleMs
      later (STALE_SETTLE_MS), when what the program printed of them meanwhile has been read. One look at a time. */
   let staleLook = null;
+  /* The messages that wait for that look to end before they are written (waitToWrite()), woken once no look is left. */
+  const lookWaiters = [];
+  const lookDone = () => { if (!staleLook) for (const wake of lookWaiters.splice(0)) wake(); };
   /* The program goes, as one that does not know what another process wrote. */
   const goStale = () => {
     if (staleQuiet()) { switching = proc; quietStop(STALE); }
@@ -3466,13 +3478,15 @@ function createConversation(opts) {
     const p = proc;
     staleLook = setTimeout(() => {
       staleLook = null;
-      if (disposed || stale || proc !== p || !proc || proc === ending) return;
-      const still = messagesAfter(file, from, { ownWork: true });
-      if (![...first].some((u) => still.has(u))) {
-        if (still.size) settleStale(file, from, still);
-        return;
-      }
-      goStale();
+      try {
+        if (disposed || stale || proc !== p || !proc || proc === ending) return;
+        const still = messagesAfter(file, from, { ownWork: true });
+        if (![...first].some((u) => still.has(u))) {
+          if (still.size) settleStale(file, from, still);
+          return;
+        }
+        goStale();
+      } finally { lookDone(); }
     }, ms);
     if (typeof staleLook.unref === 'function') staleLook.unref();
   }

@@ -3030,7 +3030,7 @@ function start(context, log, gate, channel, core) {
     show,
     /* A tab VS Code restored is put under a resource that carries its title before its page is made
        (src/host/restored-front.js). */
-    renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
+    renameRestored: (uri, keep, readState, shown) => restoredFront.take(uri, keep, readState, shown),
     openingStage: (id) => openingStages.get(id) || '',
     openingLook: (id) => openingLook(id),
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions

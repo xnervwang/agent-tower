@@ -19,7 +19,10 @@
  *     again and is not refused;
  *   - a process that has the conversation open and writes to it makes the program here exit, and the next message
  *     waits for that process to let the conversation go, then is sent after that process's turn is given; one that only
- *     has it open does not hold a message for the program here.
+ *     has it open does not hold a message for the program here;
+ *   - a message sent while records the program has not printed are still being looked at (staleSettleMs) waits for
+ *     that look: when they turn out to be another process's, the next program takes it and the stale one never does;
+ *     when the program prints them meanwhile, it takes the message itself.
  * The programs are stand-ins in this process; ids and words are made up.
  */
 const fs = require('fs');
@@ -71,7 +74,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const { receive } = require(path.join(root, 'src', 'delivery-receipt.js'));
   const until = async (f, ms = 3000) => { const end = Date.now() + ms; for (;;) { const v = f(); if (v) return v; if (Date.now() > end) return null; await wait(20); } };
 
-  const setup = (label, { elsewhere = () => null } = {}) => {
+  const setup = (label, { elsewhere = () => null, settle = 0 } = {}) => {
     const config = tmp(`stale-send-${label}-config`);
     const cwd = fs.realpathSync(tmp(`stale-send-${label}-cwd`));
     const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
@@ -91,7 +94,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const prog = programs();
     const conv = C.createConversation({
       ctx: { env, log: (l) => logs.push(l), channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }], claudeSettings: () => ({}) },
-      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere, staleSettleMs: 0,
+      cwd, sessionId: SID, unsent: true, spawn: prog.spawn, program: async () => '/fake/claude', elsewhere, staleSettleMs: settle,
       exitWaitMs: 200, relaunchSettleMs: 50, switchWaitMs: 400, elsewhereLookMs: 50,
     });
     conv.on((ev) => events.push(ev));
@@ -252,6 +255,36 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sent = t.conv.send('With a quiet terminal open.');
     const took = await until(() => t.wrote(k, 'With a quiet terminal open.'), 2000);
     eq([!!took, t.prog.kids.length, t.waits().length, t.conv.wouldWait()], [true, 1, 0, null], 'open-quiet: a terminal that only has the conversation open does not hold a message for the program here');
+    if (took) { t.answer(k, 'Answered.'); await sent; }
+  }
+
+  // 7. A message sent while the records another process added are still being looked at: it waits for the look, and
+  //    the next program takes it, not the program that does not know those records.
+  {
+    const t = setup('settling', { settle: 300 });
+    const k = await schedule(t);
+    t.other('seven');
+    await t.conv.catchUp();
+    const sent = t.conv.send('Sent while it settles.');
+    const next = await until(() => t.prog.kids[1] && t.wrote(t.prog.kids[1], 'Sent while it settles.') && t.prog.kids[1], 3000);
+    eq([!!next, t.wrote(k, 'Sent while it settles.'), k.gone], [true, false, true],
+      'settling: a message sent before the records another process added count as its is taken by the next program, never by the stale one');
+    if (next) { t.answer(next, 'Answered.'); await sent; }
+  }
+
+  // 8. A message sent while records of the program's own reach the transcript before its output says them: once it has
+  //    printed them, within the look, it takes the message itself and goes on.
+  {
+    const t = setup('settling-own', { settle: 300 });
+    const k = await schedule(t);
+    const own = t.assistant([{ type: 'text', text: 'Still here.' }]);
+    t.rec({ type: 'assistant', uuid: own.uuid, message: own.message });
+    await t.conv.catchUp();
+    const sent = t.conv.send('Sent while its own record settles.');
+    await wait(60);
+    k.say(own);
+    const took = await until(() => t.wrote(k, 'Sent while its own record settles.'), 3000);
+    eq([!!took, k.gone, t.prog.kids.length], [true, false, 1], 'settling-own: the program that printed the records takes the message, and no other program starts');
     if (took) { t.answer(k, 'Answered.'); await sent; }
   }
 

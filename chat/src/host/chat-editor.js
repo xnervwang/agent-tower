@@ -201,11 +201,11 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            far as the window knows it ('' when it does not), and its title without marks ('' for a
  *                            new one); engineOf(), and the title the window last knew or the tab's resource carries,
  *                            otherwise
- *   renameRestored(uri, keep, readState)
+ *   renameRestored(uri, keep, readState, shown)
  *                            optional: whether the tab of `uri` is a restored tab that is moved under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
  *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
- *                            restored the tab with, read by a stub page, or null
+ *                            restored the tab with, read by a stub page, or null; shown() whether its panel is shown
  *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
  *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
  *                            (handOver)
@@ -347,7 +347,8 @@ class ChatEditorProvider {
     let renamed = false;
     try {
       renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,
-        () => { splashNow(); keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab))));
+        () => { splashNow(); keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab)),
+        () => panel.visible === true || panel.active === true));
     } catch (_) { renamed = false; }
     if (renamed) return;
     splashNow();

@@ -88,6 +88,16 @@ test('in a group that is not the active one, it keeps the focus where it is; a p
   assert.deepEqual(w.g2.tabs[0].isPinned, true);
 });
 
+test('a tab VS Code shows as it asks for its page, which the window\'s tab list does not name active yet, reopens under its title in front', async () => {
+  const w = world();
+  /* 'p' is not the active tab of its group in the tab list, as that list can lag behind a tab just brought to the
+     front; its page says it is shown. */
+  assert.equal(w.front.take(uriOf('p', 'New conversation'), () => {}, null, () => true), true);
+  await settle();
+  assert.deepEqual(w.calls.map((c) => [c.path, c.opts.inactive]), [['/p/Title p', false]], 'the tab under its title opens in front');
+  assert.deepEqual(names(w.g1).filter(([, on]) => on), [['/p/Title p', true]], 'and is the one in front of its group');
+});
+
 test('a tab gets its page where it is when its resource already has the title, its title is not known, or it was not restored', async () => {
   const w = world();
   assert.equal(w.front.take(uriOf('c', 'Title c'), () => {}), false, 'its resource has its title already');

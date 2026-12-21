@@ -65,12 +65,16 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     return null;
   };
 
-  async function replace(found, id, title, k, keep, readState) {
+  async function replace(found, id, title, k, keep, readState, shown) {
     const { tab, group } = found;
     const index = group.tabs.indexOf(tab);
     const uri = deps.uriOf(id, title);
     const nk = key(uri);
     const focused = group.isActive === true;
+    /* In front of its group: as the window's tab list says, or as its page says it is shown, since that list can name a
+       tab brought to the front a moment ago as one behind while VS Code asks for its page. */
+    let inFront = tab.isActive === true;
+    try { inFront = inFront || (typeof shown === 'function' && shown() === true); } catch (_) { /* as the list says */ }
     /* The group that has the focus when the tab is put in place: VS Code can give the focus to the new tab's group even
        when told to leave it where it is. */
     const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
@@ -78,7 +82,7 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     try { state = readState ? await readState() : null; } catch (_) { state = null; }
     try { if (deps.carry) deps.carry(id, state); } catch (_) { /* starts from nothing */ }
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
-      [group.viewColumn - 1, { index, pinned: tab.isPreview !== true, sticky: tab.isPinned === true, preserveFocus: !focused, inactive: tab.isActive !== true, ...(focused ? {} : { activation: PRESERVE }) }]);
+      [group.viewColumn - 1, { index, pinned: tab.isPreview !== true, sticky: tab.isPinned === true, preserveFocus: !focused, inactive: !inFront, ...(focused ? {} : { activation: PRESERVE }) }]);
     let made = (find(nk) || {}).tab || null;
     for (const end = now() + settleMs; !made && now() < end;) { await wait(20); made = (find(nk) || {}).tab || null; }
     if (!made) {
@@ -114,9 +118,10 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
      * Whether the tab of `uri`, which VS Code asks this extension host to resolve, is a restored one to put under its
      * title: true when it is, and its page is not to be made there; if the new tab does not open, keep() is called and
      * makes the page where it is. readState(), optional, resolves with the restored tab's saved state, or null.
-     * False for every other tab, and for each restored one after its first look.
+     * shown(), optional, says whether the tab's page is shown now (its panel visible or active): the new tab then opens
+     * in front, as the restored one is. False for every other tab, and for each restored one after its first look.
      */
-    take(uri, keep, readState) {
+    take(uri, keep, readState, shown) {
       const k = key(uri);
       const restored = atStart.has(k);
       /* The reason logged when a tab that was open as the window opened gets its page in place. */
@@ -133,7 +138,7 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
       if (!found) return left('no tab of it is in the window');
       if (!name) return left('its conversation\'s title is not known yet');
       if (!Number.isInteger(found.group.viewColumn) || found.group.viewColumn < 1) return left('its group has no column');
-      replace(found, id, title, k, keep, readState).catch((e) => {
+      replace(found, id, title, k, keep, readState, shown).catch((e) => {
         log(`naming the restored tab of ${id} after its title failed: ${(e && e.message) || e}`);
         if (find(k)) keep();
       });

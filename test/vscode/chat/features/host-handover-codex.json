@@ -1,6 +1,6 @@
 {
   "id": "host-handover-codex",
-  "what": "Codex conversations with a turn running, an approval and a question waiting, a message queued and one idle, as the conversation host restarts, hands over to a newer build and is killed: on a restart and a kill the same app-server goes on under the next host, not started again, and each turn ends there with its reply, once; handing over to a newer build, the idle conversation goes to the newer host at once, the others finish their turns on the earlier host's app-server, each reply once, and then go too",
+  "what": "Codex conversations with a turn running, an approval and a question waiting, a message queued and one idle, as the conversation host restarts, is updated to a newer build and is killed: on a restart and a kill the same app-server goes on under the next host, not started again, and each turn ends there with its reply, once; updated, the earlier host stops the turns that run, declining the approval and the question, and exits, and with nothing done the queued message starts one turn in the newer host, answered once",
   "steps": [
     "host-handover-codex"
   ],
