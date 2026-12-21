@@ -26,7 +26,9 @@
  *   - where the newer host never heard of the queue from there, and a message also waited in the conversation itself
  *     behind the stopped turn, which Codex's queue did not take, the one the user sent first goes first: the message
  *     that waited, sent before the queued one, starts its turn before the queue goes on, even where turns start a
- *     moment after their message is sent; the queued one, sent first, goes on before the message that waited is sent;
+ *     moment after their message is sent; the queued one, sent first, goes on before the message that waited is sent,
+ *     even where the turn the queue goes on with begins a moment after it was started;
+ *   - so does the message that waited where the newer host heard of the queue from there, sent before the queued one;
  *   - a queue that goes on by itself as the conversation opens again, its message's turn running with nothing said yet:
  *     the message is not sent again from the newer host, and is answered once;
  *   - a queue the newer host cannot read: the message is not sent again from the newer host, so that it is never
@@ -84,6 +86,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
        from its queue. */
     const waitsHere = new Set();
     const slowStart = new Set();
+    /* The conversations whose queue, started again in the newer build (resumeQueue()), begins the turn of its next message
+       a moment after, as Codex's does once it has read the thread/queue/start. */
+    const lateQueueStart = new Set();
     /* Set while a check makes a conversation: the sets the next one made goes into, before anything reads it. */
     const making = { into: [] };
     const waitingIn = new Map();
@@ -177,7 +182,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
           if (turn || !q().items.length) return false;
           q().paused = false;
           q().pausedAt = 0;
-          next();
+          if (build === 'b2' && lateQueueStart.has(conv.id)) setTimeout(next, 100);
+          else next();
           return true;
         };
         w.waiting = () => {
@@ -228,7 +234,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, waitsHere, slowStart, making, waitingIn, sentTo, makeHost, window, newer, tearDown };
+    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, waitsHere, slowStart, lateQueueStart, making, waitingIn, sentTo, makeHost, window, newer, tearDown };
   }
   /* A new conversation of window `w`, put into the sets `into` (k.local, k.untaken) as it is made. */
   const made = async (k, w, words, into = []) => {
@@ -244,6 +250,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
      it (host.js earlierInTurn()), its stop among them, and the earlier host may have closed all it has by then: the read
      of each conversation put in `late` comes back only once the earlier host (`earlier()`) has exited, failing, so that
      the newer host never hears of its queue from there; `read` gets each id read so. restore() puts relay.js back. */
+  /* The words of conversation `id`'s messages among `words`, in the order their turns began, and how many times each of
+     `words` was said. */
+  const turnOrder = (k, id, words) => {
+    const all = (k.store.records.get(id) || { events: [] }).events.filter((e) => e.type === 'userMessage' && e.held !== true).map((e) => e.text);
+    return [all.filter((t) => words.includes(t)), words.map((t) => k.said(id, t))];
+  };
   const holdHistories = (earlier) => {
     const late = new Set();
     const read = new Set();
@@ -410,12 +422,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const k = setUp('relay-codex-queue-order');
     let h1 = null;
     const { late, read, restore } = holdHistories(() => h1);
-    /* The words of conversation `id`'s messages, in the order their turns began, and how many times each of `words`
-       was said. */
-    const order = (id, words) => {
-      const all = (k.store.records.get(id) || { events: [] }).events.filter((e) => e.type === 'userMessage' && e.held !== true).map((e) => e.text);
-      return [all.filter((t) => words.includes(t)), words.map((t) => k.said(id, t))];
-    };
+    const order = (id, words) => turnOrder(k, id, words);
     try {
       h1 = k.makeHost('b1', OLD);
       await h1.listen();
@@ -444,6 +451,19 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       k.waitsHere.add('waited, sent second');
       second.conv.send('waited, sent second').catch(() => {});
       await until(() => (k.waitingIn.get(`b1:${second.id}`) || []).length === 1);
+      /* The queued one sent first again, and the queue, once it goes on in the newer host, begins its turn a moment
+         after: the message that waits is not sent in between. */
+      const third = await made(k, w1, 'hello');
+      late.add(third.id);
+      k.lateQueueStart.add(third.id);
+      third.running = third.conv.send(HOLD);
+      third.running.catch(() => {});
+      await until(() => k.turns.has(third.id));
+      third.conv.send('queued, its turn begins late').catch(() => {});
+      await until(() => k.queueOf(third.id).items.length === 1);
+      k.waitsHere.add('waited behind the late turn');
+      third.conv.send('waited behind the late turn').catch(() => {});
+      await until(() => (k.waitingIn.get(`b1:${third.id}`) || []).length === 1);
       await w1.dispose();
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
@@ -461,12 +481,56 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'the message that waited in the conversation, sent before the one queued in its program, starts its turn first in the newer host, and each is answered once');
       eq(order(second.id, two), [two, [1, 1]],
         'the message queued in the program, sent before the one that waited in the conversation, goes on first in the newer host, and each is answered once');
+      const three = ['queued, its turn begins late', 'waited behind the late turn'];
+      await until(() => here(third) && three.every((t) => k.replied(third.id, t) === 1), 8000);
+      await wait(300);
+      eq([read.has(third.id), ...order(third.id, three)], [true, three, [1, 1]],
+        'so does one whose turn begins a moment after its queue goes on in the newer host: the message that waited is sent only once that turn has begun, and each is answered once');
     } catch (e) {
       bad(`a queue and a message that waited in the conversation, behind a stopped turn whose history the newer host had not read: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally {
       restore();
       await k.tearDown();
     }
+  }
+
+  {
+    /* The newer host has read the conversation's history from the earlier host, whose events showed its queue holding a
+       message, and a message also waits in the conversation itself, sent before the queued one; in the newer host a
+       turn starts a moment after its message is sent. The message that waits goes first all the same. */
+    const k = setUp('relay-codex-queue-order-known');
+    try {
+      const h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const seen = await made(k, w1, 'hello');
+      k.slowStart.add(seen.id);
+      seen.running = seen.conv.send(HOLD);
+      seen.running.catch(() => {});
+      await until(() => k.turns.has(seen.id));
+      k.waitsHere.add('waited, sent before the queued one');
+      seen.conv.send('waited, sent before the queued one').catch(() => {});
+      await until(() => (k.waitingIn.get(`b1:${seen.id}`) || []).length === 1);
+      seen.conv.send('queued, its events seen').catch(() => {});
+      await until(() => k.queueOf(seen.id).items.length === 1);
+      await w1.dispose();
+      const w2 = k.window('b2', 200, NEW);
+      await w2.listSessions();
+      await until(() => h1.exited, 15000);
+      const h2 = k.newer();
+      const here = (c) => !!h2 && !!h2.records.get(c.key) && !h2.records.get(c.key).relay;
+      await until(() => here(seen), 15000);
+      const known = k.logs.some((l) => l.startsWith(`b2: ${seen.key}: 1 message(s) waited in its program's queue as the earlier host stopped`));
+      eq([h1.exited === true, known, here(seen)], [true, true, true],
+        'the earlier build\'s host stops its conversations and exits, the newer host having read from it that the conversation\'s queue held a message, and it opens in the newer host');
+      const words = ['waited, sent before the queued one', 'queued, its events seen'];
+      await until(() => words.every((t) => k.replied(seen.id, t) === 1), 8000);
+      await wait(300);
+      eq(turnOrder(k, seen.id, words), [words, [1, 1]],
+        'the message that waited in the conversation, sent before the one queued in its program, starts its turn first in the newer host, and each is answered once');
+    } catch (e) {
+      bad(`a queue whose events the newer host had, and a message that waited in the conversation before it: ${(e && e.stack) || e}; host log: ${tail(k)}`);
+    } finally { await k.tearDown(); }
   }
 
   {

@@ -3149,19 +3149,23 @@ function createHost(deps) {
   }
   /* The messages kept for `rec` as the earlier host stopped (takenOver), now that it is open here: each one its record
      does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. Its queue, where
-     the earlier host's stop may have paused it (queuesCut), and those messages go on in the order the user sent them:
-     the queue first where its events showed messages in it, as it would have gone on there, or where the first message
-     taken back from the earlier host (`back`) was sent after messages in it (`ahead` above 0); else those messages are
-     sent at once, and the queue is looked at once the first of them has been taken or turned down (its receipt's
-     result), as a turn that message starts leaves Codex to go on with the queue after it, and a queue started meanwhile
-     would come first. With nothing taken back, a queue not known to hold messages is looked at alongside, so that a
-     program that keeps none, whose queue never comes, holds nothing back for QUEUE_READ_MS. */
+     the earlier host's stop may have paused it (queuesCut), and those messages go on in the order the user sent them.
+     Where the earlier host's conversation said how many messages in the queue were sent before the first message taken
+     back from it (`back`, `ahead`), that decides, whether or not the events showed messages in the queue: the queue
+     goes first where any was, and once it has (goOnStoppedQueue() waits for the turn it goes on with to begin) those
+     messages are sent; where none was, those messages are sent at once, and the queue is looked at once the first of
+     them has been taken or turned down (its receipt's result), as a turn that message starts leaves Codex to go on with
+     the queue after it, and a queue started meanwhile would come first. Where it did not say, the queue goes first
+     where its events showed messages in it, as it would have gone on there, else after. With nothing taken back, a
+     queue not known to hold messages is looked at alongside, so that a program that keeps none, whose queue never
+     comes, holds nothing back for QUEUE_READ_MS. */
   async function goOnTaken(rec) {
     const cut = queuesCut.get(rec.key);
     queuesCut.delete(rec.key);
     const list = takenOver.get(rec.key);
     const back = list ? list.filter((m) => m.back === true) : [];
-    const queueFirst = !!cut && (cut.known || (back.length > 0 && back[0].ahead > 0));
+    const ahead = back.length > 0 && Number.isSafeInteger(back[0].ahead) ? back[0].ahead : -1;
+    const queueFirst = !!cut && (ahead >= 0 ? ahead > 0 : cut.known);
     const queueAfter = !!cut && !queueFirst && back.length > 0;
     if (cut && !queueAfter) {
       const going = goOnStoppedQueue(rec, cut.at);
@@ -3196,7 +3200,8 @@ function createHost(deps) {
      builds keep in one file) tells: paused at `stopAt` or later, by that stop; earlier, or at a time not known, by the
      user, and it stays paused, whatever the conversation waits on now. It is looked at once its queue has come
      (queueOf()), for QUEUE_READ_MS more at most, as the conversation finds that pause a moment after it reads its queue;
-     one that goes on by itself meanwhile (a turn runs), is empty, or cannot be read is left as it is. */
+     one that goes on by itself meanwhile (a turn runs), is empty, or cannot be read is left as it is. One that goes on
+     here resolves once the turn it goes on with has begun (queueBegun()). */
   async function goOnStoppedQueue(rec, stopAt) {
     if ((await queueOf(rec)) === null) { log(`${rec.key}: its queue could not be read; it is left as it is`); return; }
     for (let n = 0; n * 50 < QUEUE_READ_MS; n++) {
@@ -3213,11 +3218,33 @@ function createHost(deps) {
           return;
         }
         log(`${rec.key}: its queue, paused by the turn the earlier host stopped, goes on here with ${items.length} message(s)`);
-        try { await rec.conv.resumeQueue(); } catch (e) { log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`); }
+        /* Heard from before the queue is started, as its turn may begin before resumeQueue() answers. */
+        let began = false;
+        const heard = (x) => { if (x && x.key === rec.key && x.ev && x.ev.type === 'turnStart') began = true; };
+        eventListeners.add(heard);
+        try {
+          let went = false;
+          try { went = (await rec.conv.resumeQueue()) !== false; } catch (e) { log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`); }
+          if (went) await queueBegun(rec, () => began);
+        } finally { eventListeners.delete(heard); }
         return;
       }
       await new Promise((r) => setTimeout(r, 50));
     }
+  }
+  /* Resolves once the queue of `rec`, started again (resumeQueue()), has begun the turn of its next message (`began()`,
+     or a turn runs), has no messages left, or QUEUE_READ_MS has passed: a message sent before then, while the
+     conversation knows of no turn, would start one of its own ahead of the queue's (src/engines/codex/conversation.js
+     send()). */
+  async function queueBegun(rec, began) {
+    for (let n = 0; n * 50 < QUEUE_READ_MS; n++) {
+      if (began() || records.get(rec.key) !== rec || !turnOver(rec.conv)) return;
+      let q = null;
+      try { q = await rec.conv.queued(); } catch (_) { q = null; }
+      if (!q || !Array.isArray(q.items) || !q.items.length) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    log(`${rec.key}: no turn of its queue began within ${QUEUE_READ_MS} ms of its going on; what waited for it goes on now`);
   }
   /* Each Codex conversation the earlier host was asked to stop at `stopAt` (what it listed, and those relayed from it)
      that is not open here yet goes into queuesCut, its queue looked at once it opens here (goOnStoppedQueue()): known to
