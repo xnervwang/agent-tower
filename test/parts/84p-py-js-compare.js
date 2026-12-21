@@ -1,0 +1,40 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * shared/plugin/hooks/pycompat.js gives what Python gave (the expected values below are Python's own output), and the
+ * cases of test/py-js/cases/ find the Python and Node forms of the plugin's modules agreeing, where a Python is at hand.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, root, note }) => {
+  const say = typeof note === 'function' ? note : () => {};
+  const P = require(path.join(root, 'shared', 'plugin', 'hooks', 'pycompat.js'));
+  eq(P.json_dumps({ a: '中文é', b: [1, 2.5, {}], c: [], d: null, e: true, 'f"': 'x\\y\n\u007f' }),
+    '{"a": "\\u4e2d\\u6587\\u00e9", "b": [1, 2.5, {}], "c": [], "d": null, "e": true, "f\\"": "x\\\\y\\n\\u007f"}', 'json_dumps as json.dumps(value)');
+  eq(P.json_dumps({ a: '中文', b: [1, { x: [] }] }, { indent: 1, ensure_ascii: false }),
+    '{\n "a": "中文",\n "b": [\n  1,\n  {\n   "x": []\n  }\n ]\n}', 'json_dumps as json.dumps(value, indent=1, ensure_ascii=False)');
+  eq(P.json_dumps({ z: 1, a: [1e-7, 1e21, 0.1] }, { sort_keys: true, indent: 2 }),
+    '{\n  "a": [\n    1e-07,\n    1e+21,\n    0.1\n  ],\n  "z": 1\n}', 'json_dumps with sort_keys, and floats written as Python writes them');
+  eq(P.json_dumps('😀'), '"\\ud83d\\ude00"', 'a character past U+FFFF as a pair of escapes');
+  eq(P.json_dumps([P.py_float(2), P.py_float(0.5), P.py_float(1e-7), P.py_float(1e16), P.py_float(123456789012345680), P.py_float(-0.0001), 3]),
+    '[2.0, 0.5, 1e-07, 1e+16, 1.2345678901234568e+17, -0.0001, 3]', 'a float Python kept, given as py_float(), written as Python wrote it');
+  const re = /ab+/;
+  eq([!!P.match(re, 'abbx'), !!P.match(re, 'xab'), !!P.fullmatch(re, 'abb'), !!P.fullmatch(re, 'abbx'), !!P.search(re, 'xabx')],
+    [true, false, true, false, true], 're.match, re.fullmatch and re.search');
+  eq([P.shlex_quote(''), P.shlex_quote('a-b/c.d'), P.shlex_quote("it's"), P.shlex_quote('a b')], ["''", 'a-b/c.d', "'it'\"'\"'s'", "'a b'"], 'shlex.quote');
+  eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678)), '2026-01-02T03:04:05+00:00', 'isoformat in seconds, with +00:00');
+  eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678), { timespec: 'microseconds' }), '2026-01-02T03:04:05.678000+00:00', 'isoformat in microseconds');
+
+  const python = process.env.PYTHON || 'python3';
+  const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });
+  if (has.error || has.status !== 0) { say(`no ${python} here: the Python and Node forms are not compared`); return; }
+  const dir = path.join(root, 'test', 'py-js', 'cases');
+  const cases = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => path.join(dir, f));
+  const r = cp.spawnSync(process.execPath, [path.join(root, 'test', 'py-js', 'compare.js'), ...cases], { encoding: 'utf8', env: { ...process.env, PYTHON: python } });
+  eq([r.status, r.stdout.split('\n').filter((l) => l.startsWith('FAIL'))], [0, []], `the Python and Node forms agree in every case of test/py-js/cases/ (${cases.length})${r.status ? `:\n${r.stdout}${r.stderr}` : ''}`);
+};

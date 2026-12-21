@@ -10,7 +10,7 @@
     "codex": {
       "to": "chat/codex-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["message.py"],
+      "except": ["message.py", "message.js"],
       "own": ["codex/*"],
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
       "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
@@ -19,7 +19,7 @@
     "opencode": {
       "to": "chat/opencode-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["hook_runner.py", "message.py", "retitle.py"],
+      "except": ["hook_runner.py", "hook_runner.js", "message.py", "message.js", "retitle.py", "retitle.js"],
       "own": ["opencode/*"],
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
       "skills": ["messages", "retitle", "skill-search", "supervisor"],
@@ -29,7 +29,7 @@
     "antigravity": {
       "to": "chat/antigravity-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["retitle.py", "skill-search.py", "tell-skill-search.py"],
+      "except": ["retitle.py", "retitle.js", "skill-search.py", "skill-search.js", "tell-skill-search.py", "tell-skill-search.js"],
       "own": ["antigravity/*"],
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
         "claude/steward-peek.py"],
@@ -46,6 +46,10 @@
     ["shared/host/python-offer.js", "chat/src/shared/python-offer.js"],
     ["shared/host/python-runtime.js", "chat/src/shared/python-runtime.js"],
     ["shared/host/text-width.js", "chat/src/shared/text-width.js"],
+    ["shared/host/text-width.js", "chat/claude-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/codex-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/opencode-plugin/agent-work-plan/hooks/text-width.js"],
+    ["shared/host/text-width.js", "chat/antigravity-plugin/agent-work-plan/hooks/text-width.js"],
     ["shared/host/window-entries.js", "chat/src/shared/window-entries.js"],
     ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"],
     ["chat/src/claude-workplan/run-python.sh", "chat/antigravity-plugin/agent-work-plan/hooks/run-python.sh"]
