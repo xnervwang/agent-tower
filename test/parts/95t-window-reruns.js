@@ -84,7 +84,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const run = fs.readFileSync(path.join(root, 'test', 'vscode', 'run.js'), 'utf8');
   const at = (re) => { const m = re.exec(run); return m ? m.index : -1; };
-  const stageAt = at(/process\.exitCode = await windowStage\(__filename, \['--stage', 'test'[^\n]*\n[^\n]*shots: path\.join\(out, 'shots'\), failed \}\);/);
+  const stageAt = at(/process\.exitCode = await windowStage\(__filename, \['--stage', 'test'[^\n]*\n[^\n]*shots: path\.join\(out, 'shots'\), failed, live: LIVE \}\);/);
   const afterAt = at(/await reruns\.afterStage\(\{ failed, limit: SEGMENT && SEGMENT\.alone \? 0 : Number\(RERUNS\), argv: ARGV, out, exe, script: __filename, look: LOOK,/);
   const rootAt = at(/fs\.rmSync\(root, \{ recursive: true, force: true \}\);\n\}/);
   eq([stageAt > 0 && stageAt < afterAt && afterAt < rootAt, /const RERUNS = flag\('--reruns', process\.env\.AGENT_TOWER_UI_RERUNS \|\| '10'\);/.test(run),

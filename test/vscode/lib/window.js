@@ -9,13 +9,16 @@
  * `dev` lists the development extensions to load besides the helper.
  *
  * The DevTools port is 0, so two runs on one machine do not collide; Chromium writes the port it took to
- * DevToolsActivePort in the user data folder. openWindow() opens another window of the same VS Code.
+ * DevToolsActivePort in the user data folder. openWindow() opens another window of the same VS Code. kill() ends VS
+ * Code and every process under it at once, without asking the window to close: VS Code runs in this process's process
+ * group, so it is ended as a process tree (../chat/lib/run-deadline.js stopTree).
  */
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { assertIsolated } = require('../../lib/real-home');
 const { proxyFlags } = require('./proxy-flags');
+const { stopTree } = require('../chat/lib/run-deadline');
 
 const HELPER = path.join(__dirname, '..', 'helper');
 const SECRETS = ['--use-inmemory-secretstorage', ...(process.platform === 'linux' ? ['--password-store=basic'] : [])];
@@ -147,7 +150,8 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
     };
     return { name, page: pg, ...ch, close: closeIt, folder: path.resolve(folder), workspace: file };
   };
-  return { browser, page, call, hostUp, close, openWindow, proc };
+  const kill = async () => { const pids = await stopTree(proc.pid); if (!out.writableEnded) out.end(); return pids; };
+  return { browser, page, call, hostUp, close, kill, openWindow, proc };
 }
 
 /* call(body, arg, ms) and hostUp(after) through the helper's control folder `control` (helper/extension.js): call runs

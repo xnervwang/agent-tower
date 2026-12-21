@@ -29,6 +29,10 @@
  *
  * Each step's time, from its start to its end, goes into <out>/step-times.json as it ends, with the time of the run
  * that no step had (lib/shards.js record()): a record that run.js --shard and test/vscode/full-plan.js read.
+ *
+ * A window that has not closed CLOSE_MS after it was asked to is ended, with every process under it and, on Linux, the
+ * processes with the run's temporary folder `root` in their environment (chat/lib/run-deadline.js closeOrStop), and
+ * the run goes on with a note saying so. `live.window` is the window open now, for run.js to end when its time is up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -37,6 +41,7 @@ const win = require('./lib/window');
 const steps = require('./lib/steps');
 const shards = require('./lib/shards');
 const pixels = require('./lib/pixels');
+const deadline = require('./chat/lib/run-deadline');
 
 const { sleep, until } = win;
 const SOURCE = path.join(__dirname, 'source');
@@ -139,7 +144,7 @@ function saveTimes({ out, note, look }, used) {
   } catch (e) { note(`the step times were not written: ${e.message}`); }
 }
 
-async function openWindows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
+async function openWindows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking, root = '', live = {} }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -273,13 +278,21 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     launchedAt = Date.now();
     w = await win.open({ exe, profile, env, playwright, log: path.join(out, `vscode-${label}.log`), dev,
       args: looking ? [`--force-device-scale-factor=${SCALE}`] : [], ...opts });
+    live.window = w;
     page = w.page;
     call = w.call;
     await w.hostUp();
     if (!used.vscode) used.vscode = String(await call('return vscode.version;').catch(() => '') || '');
     await page.mouse.move(5, 5);
   };
-  const shut = async () => { if (w) await w.close(); w = null; };
+  const shut = async () => {
+    if (!w) return;
+    const closing = w;
+    await deadline.closeOrStop({ closing: closing.close(), window: closing, root, ended: 'VS Code was ended with every process under it',
+      say: (line) => note(line.replace(/^\s*note\s+/, '')) });
+    w = null;
+    live.window = null;
+  };
   /* VS Code's own notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's native
      module cannot load, and from VS Code 1.150 the notice comes after every start and reload, at the bottom right. VS
      Code has no setting that keeps the Agent Host from starting, so the notice is cleared as soon as it shows and again
