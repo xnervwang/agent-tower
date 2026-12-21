@@ -226,6 +226,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Toggle Focus View** | yes, with a chat tab in front, in a trusted workspace | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
 | **Connect a Model Provider** | yes, in a trusted workspace | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
 | **Sign In to an Agent** | yes, in a trusted workspace | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Claude Code](claude.md#sign-in), [Codex](codex.md#sign-in) |
+| **Install an Agent…** | yes, in a trusted workspace | The dialog of an agent that is not installed, **Install** under a conversation's error, a tab that can't open its conversation and the note above the **Conversations** list; a link in the descriptions of the settings that name the agents' programs | [Install the agents](install-agents.md#let-agent-tower-install-it) |
 | **Codex Settings** | yes, in a trusted workspace | `/settings` in a Codex conversation | [Codex](codex.md#codex-settings) |
 | **Open Codex config.toml** | yes, in a trusted workspace | **Open config.toml** in Codex Settings | [Codex](codex.md#codex-settings) |
 | **Log Out of Codex** | yes, in a trusted workspace | **Log out** in Codex's part of Account & usage, while Codex is signed in with a ChatGPT account or an API key | [Codex](codex.md#check-the-account-and-log-out) |

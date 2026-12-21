@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Agent Tower installs an agent that isn't on your machine. When it can't find Claude Code, Codex or the Antigravity CLI, its dialog's **Install <Agent>** runs the maker's install script in a VS Code terminal named `Install <Agent>`, where you can see what it does. For OpenCode, **Download OpenCode** downloads it. When the command ends, Agent Tower looks for the program again and goes on with what you started, such as the new conversation or the tab that couldn't open. Then Antigravity signs in, and OpenCode connects a model provider if it has none. If the command fails, the dialog shows its exit code and how to install the agent yourself. **How to Install** opens [Install the agents](docs/install-agents.md).
+  - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
+  - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
+
 ## 2.0.0 - 2026-12-20
 
 ### Fixes

@@ -12,7 +12,9 @@
  * engine, as an engine's Account & usage does with ['codex'], signs in to that one without asking which, and a channel
  * name picks that channel without asking which. Without them the user picks among the engines, then among its
  * channels, whenever there is more than one. `how` { method: 'console' } signs in to Claude Code with an Anthropic
- * Console account (the program's `auth login --console`) in place of its default, a Claude subscription.
+ * Console account (the program's `auth login --console`) in place of its default, a Claude subscription. An agent whose
+ * program is not installed (no channel names one, and its engine finds none) says so, with Install <name>, which runs
+ * Install an Agent for it (chat/src/host/agent-install.js).
  *
  *   vscode
  *   engines()   the engines that can sign in: { id, label, channels(), program(), loginArgs }
@@ -61,7 +63,12 @@ function createSignIn({ vscode, engines, log = () => {}, onClosed = null }) {
       c = pickChannel(channels, p.label);
     }
     const l = launchOf(c, { program: await e.program(), args: [...e.loginArgs, ...methodArgs(e.id, how)], baseEnv: {} });
-    if (!l) return warn(`${e.label} was not found. Set the program of the channel in the settings.`);
+    if (!l) {
+      const name = ((engineRegistry.byId(e.id) || {}).install || {}).name || e.label;
+      Promise.resolve(noticeTime.warning(vscode, `${e.label} is not installed. Install it, or set the program of a channel in the settings.`, `Install ${name}`))
+        .then((pick) => (pick === `Install ${name}` ? vscode.commands.executeCommand('agentTower.installAgent', e.id) : undefined)).catch(() => {});
+      return false;
+    }
     const t = vscode.window.createTerminal({ name: `${e.label}: Sign In (${c.name})`, shellPath: l.command, shellArgs: l.args, env: l.env, isTransient: true });
     t.show(false);
     if (typeof onClosed === 'function' && vscode.window.onDidCloseTerminal) {

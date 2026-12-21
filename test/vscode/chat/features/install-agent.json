@@ -1,0 +1,21 @@
+{
+  "id": "install-agent",
+  "what": "An agent that is not installed is installed from Agent Tower's dialog: Install <Agent> runs the maker's install command (a stand-in) in the Install <Agent> terminal, the program is found again without a restart and the new conversation opens; a command that fails says so with its exit code and the steps by hand; Install an Agent lists the agents and whether each is installed",
+  "steps": [
+    "install-agent"
+  ],
+  "looks": [
+    "install-agent-01-dialog",
+    "install-agent-02-installed",
+    "install-agent-03-pick",
+    "install-agent-04-failed",
+    "install-agent-05-checked"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -78,9 +78,9 @@ test('no Codex: the session list says nothing of it until a Codex conversation i
   assert.ok(control.state.said.some((s) => /^Codex is not installed/.test(s.message)), 'starting one fails, saying why');
   const notice = await until(() => codex.sessionsNotice());
   assert.ok(notice, 'and then the list says Codex was not found');
-  assert.match(notice.text, /^Codex was not found\. Install OpenAI's Codex extension/);
+  assert.match(notice.text, /^Codex was not found\. Install it with the button here, or install OpenAI's Codex extension/);
   assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command, a.arguments]),
-    [['Show Codex Extension', 'extension.open', ['openai.chatgpt']], ['Open Settings', 'workbench.action.openSettings', ['agentTower.chat.codex.channels']]]);
+    [['Install Codex', 'agentTower.installAgent', ['codex']], ['Open Settings', 'workbench.action.openSettings', ['agentTower.chat.codex.channels']]]);
   assert.ok(told >= 1, 'and tells the list');
   const opencode = core.sources.find((s) => s.id !== 'codex' && s.id !== 'claude-code');
   assert.ok(!opencode || opencode.sessionsNotice() === null, 'OpenCode, which was not used, says nothing');

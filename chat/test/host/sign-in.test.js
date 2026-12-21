@@ -67,7 +67,8 @@ test('an engine or channel that is not there is said, and nothing opens', async 
   assert.equal(none.control.state.said[0].message, 'Neither Claude Code nor Codex is available here.');
   const lost = setup([engine('codex', 'Codex', [{ name: 'Default', program: '', args: [], env: {} }], '')]);
   assert.equal(await lost.signIn('codex'), false);
-  assert.equal(lost.control.state.said[0].message, 'Codex was not found. Set the program of the channel in the settings.');
+  assert.equal(lost.control.state.said[0].message, 'Codex is not installed. Install it, or set the program of a channel in the settings.');
+  assert.deepEqual(lost.control.state.said[0].buttons, ['Install Codex'], 'with Install Codex, which runs Install an Agent for it');
 });
 
 test('arguments that are not names, as a context menu passes, are left out', async () => {

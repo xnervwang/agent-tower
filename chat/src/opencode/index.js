@@ -61,6 +61,7 @@ const brand = require('../brand');
 const server = require('./server');
 const { createConnection, METHOD_NOT_FOUND, TIMED_OUT, NO_ANSWER } = require('./client');
 const mapper = require('./mapper');
+const { notInstalledOf } = mapper;
 const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { createUserTimes } = require('./user-times');
@@ -1523,7 +1524,7 @@ function createOpenCode(opts = {}) {
       if (item.stopTimer) clearTimeout(item.stopTimer);
       cancelAsks();
       if (item.aborted && error && error.code !== 'stuck') error = { message: 'aborted', code: 0 };
-      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted' };
+      else if (item.notStarted && error) error = { message: error.message, code: 'notStarted', ...notInstalledOf(error) };
       /* No OpenCode took the message: OpenCode did not start or went away under it, or the turn stopped first. It is
          withdrawn after the turn's end, which says why to whoever handed it on (src/delivery-receipt.js), and the
          page gives its words back to the message box. */

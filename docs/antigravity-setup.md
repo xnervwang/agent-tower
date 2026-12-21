@@ -4,19 +4,9 @@ Install Antigravity CLI (`agy`) on the machine where Agent Tower runs and [sign 
 
 ## Install Antigravity CLI
 
-Agent Tower doesn't download or install `agy` for you. In a Remote-SSH window, install `agy` on the remote machine, where Agent Tower runs.
+If Agent Tower can't find `agy`, it offers to install it. **Install Antigravity CLI** runs Google's install script in a VS Code terminal, then runs **Sign In to an Agent** for Antigravity; see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it). In a Remote-SSH window, `agy` goes on the remote machine, where Agent Tower runs. To install it yourself, follow the steps below or [Install Antigravity CLI](install-agents.md#antigravity).
 
-On macOS and Linux, run Google's install script, which puts `agy` at `~/.local/bin/agy` (`~` stands for your home folder):
-
-```bash
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-Google's Windows installer installs `agy.exe` in `C:\Users\<username>\AppData\Local\agy\bin`. Run this command in PowerShell:
-
-```powershell
-irm https://antigravity.google/cli/install.ps1 | iex
-```
+Google's install commands for macOS, Linux and Windows, and the folders they put `agy` in, are in [Install Antigravity CLI](install-agents.md#install-antigravity-cli) in Install the agents.
 
 If you have the Google Antigravity extension for VS Code, you may not need the install script. That extension downloads its own copy of `agy` to `~/.gemini/bin/agy`.
 
@@ -35,7 +25,9 @@ No window reload is needed after installation because Agent Tower checks these l
 
 You'll see this in the conversation if Agent Tower can't find `agy`:
 
-`Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. Install the Antigravity command line (agy), or set "program" in a channel of the agentTower.chat.antigravity.channels setting to the path of the agy program.`
+`Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. Install the Antigravity CLI (agy) with Agent Tower: Install an Agent, or set "program" in a channel of the agentTower.chat.antigravity.channels setting to the path of the agy program.`
+
+Under that message, **Install Antigravity CLI** offers to install it. If you've started or opened an Antigravity conversation in this window, or `agentTower.chat.engine` is `antigravity`, a note above the **Conversations** list says the same, with **Install Antigravity CLI** and **Open Settings**.
 
 On Windows, the message also names `%LOCALAPPDATA%\agy\bin`.
 

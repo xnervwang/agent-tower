@@ -86,7 +86,7 @@ test('no OpenCode: a new conversation says it is not installed; Test OpenCode Co
   assert.ok(tested.length === 1 && tested[0].kind === 'error' && tested[0].message.startsWith('OpenCode was not found.'), JSON.stringify(tested));
   assert.ok(tested[0].message.includes(', then try again.') && !/reload/i.test(tested[0].message), 'nor does Test OpenCode Connection');
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
-  assert.match(source.sessionsNotice().text, /^OpenCode was not found\. Install OpenCode 2 with npm install -g @opencode\/cli, or /);
+  assert.match(source.sessionsNotice().text, /^OpenCode was not found\. Download it with the button here, or /);
   assert.doesNotMatch(source.sessionsNotice().text, /reload/i, 'nor does the list');
   const provider = control.state.editors['agentTower.chat.chat'].provider;
   const tab = control.chatTab(RESTORED);

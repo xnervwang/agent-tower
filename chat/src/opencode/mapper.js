@@ -104,9 +104,11 @@ const replyIdOf = (mid) => {
 
 /* ProviderError from an error message OpenCode or the model API gave. `code` 'stuck' marks a turn the extension ended
    after OpenCode failed to stop it (index.js watchStop), 'notStarted' one whose OpenCode did not start (index.js
-   finish). */
-function toProviderError(message, code) {
+   finish); `notInstalled` names the engine of one that did not start because its program is not installed
+   (notInstalledOf), which is an error of kind 'notInstalled' with notInstalled true and that engine. */
+function toProviderError(message, code, notInstalled = '') {
   const m = String(message || 'OpenCode reported an error');
+  if (code === 'notStarted' && notInstalled) return { kind: 'notInstalled', message: m, notInstalled: true, engine: notInstalled };
   if (code === 'stuck') return { kind: 'stuck', message: m };
   if (code === 'notStarted') return { kind: 'notStarted', message: m };
   const kind =
@@ -121,6 +123,10 @@ function toProviderError(message, code) {
                     : 'unavailable';
   return { kind, message: m };
 }
+
+/* What a turn's error keeps of the EngineError or OpenCodeError its program's start failed with: notInstalled and the
+   engine, where the engine's own search found no program (chat/src/antigravity/program.js, chat/src/opencode/server.js). */
+const notInstalledOf = (e) => (e && e.notInstalled === true && typeof e.engine === 'string' && e.engine ? { notInstalled: true, engine: e.engine } : {});
 
 function contentText(content) {
   if (!Array.isArray(content)) return '';
@@ -735,7 +741,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     }
     const ev = { type: 'turnEnd', turnId: turn.id, at };
     if (error) {
-      const pe = toProviderError(error.message, error.code);
+      const pe = toProviderError(error.message, error.code, error.notInstalled === true && typeof error.engine === 'string' ? error.engine : '');
       if (pe.kind === 'aborted') ev.reason = 'aborted';
       else { ev.reason = 'error'; ev.error = pe; }
       /* Text a failed or stopped turn was writing did not end: it was cut off. */
@@ -794,7 +800,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 }
 
 module.exports = {
-  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
+  createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, notInstalledOf, normalizeTitle, contentText, retryEvent, retryReason, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
   DECLINED_ERRORS, outcomeOfError,
 };
