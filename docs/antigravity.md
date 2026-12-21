@@ -137,6 +137,32 @@ Before you stop the turn, your message goes to `agy` and appears on the chat pag
 
 If the turn is still running 10 seconds after you stop it, Agent Tower ends the turn. The conversation shows `agy did not stop the turn within 10 seconds, so it was ended here.` Agent Tower then restarts `agy` as soon as no other Antigravity conversation in the window is running a turn.
 
+## The work plan in Antigravity
+
+The [work plan](work-plan.md) in Antigravity conversations needs Agent Tower's `agent-work-plan` plugin. Agent Tower installs it in `~/.gemini/config/plugins/agent-work-plan`. `agy` finds the plugin there without registration. Agent Tower has no command for installing it.
+
+Agent Tower installs or updates the plugin when you open a VS Code window in a trusted workspace and when you change the [token mode](token-costs.md#choose-a-token-mode) or `agentTower.chat.workPlan`. It skips installation while the work plan is off: in Interface features mode, or in Custom mode with `agentTower.chat.workPlan` off.
+
+All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower leaves a newer build's copy in place. If the folder holds another plugin named `agent-work-plan`, Agent Tower leaves it there and does not install its own copy.
+
+Antigravity conversations keep their plans in `~/.gemini/plugins/data/agent-work-plan-agent-tower/`. Each conversation has one file named after its ID. The folder stays on disk when you uninstall Agent Tower. See [What stays on disk](uninstall.md#what-stays-on-disk).
+
+The plugin needs Python 3.7 or later. On Windows, you can run **Download Python for Work Plans** to download Python from python.org. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills. The model gets no plan and has no tools for changing one.
+
+On the first model call of each turn, a plugin hook adds the conversation's plan as a system message to the request `agy` sends the model. The model changes the plan through the plugin's MCP server, which `agy` names `agent-work-plan_work_plan`. The `set_row` tool changes a row, and `add_row` adds one. The `set_summary` and `set_status` tools write the conversation's [brief](conversations-panel.md#see-where-a-conversation-stands). If the server is unavailable, the model runs the plugin's row command with `agy`'s `run_command` tool instead.
+
+After a tool call, a hook can add a reminder to the tool's output if the model is working with no row in the `doing` state. When a turn ends, a hook can keep it going so the model brings the plan up to date. The model follows the same plan instructions as other agents. See [How the agent keeps the plan](work-plan.md#how-the-agent-keeps-the-plan).
+
+To turn the plugin off without removing its files, run `agy plugin disable agent-work-plan`. To turn it on again, run `agy plugin enable agent-work-plan`. In the `agy` terminal interface, use `/plugin disable agent-work-plan` or `/plugin enable agent-work-plan`. Agent Tower also turns the plugin off in Interface features mode and turns it on again when you pick another token mode. While `agy` does not load the plugin, Antigravity conversations have no work plan and cannot be supervisors.
+
+### Supervisors and skills
+
+In a trusted workspace, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) while the work plan is on and `agy` loads Agent Tower's copy of the plugin. The supervisor uses `run_command` to run the plugin's `steward-relay.py` and `steward-peek.py` scripts. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act). A conversation it starts is an Antigravity conversation and cannot be [temporary](temporary-conversations.md). If you ask for a temporary conversation, the supervisor starts none.
+
+The plugin includes three skills: `maintain` for keeping the plan, `messages` for sending and receiving messages between conversations, and `supervisor` for acting as a supervisor. `agy` loads skills itself. Skill search is not used in Antigravity conversations: Agent Tower keeps no skill list for them, and `agentTower.skillSearch` has no effect there. See [Limits](skill-search.md#limits).
+
+`agy` uses only the first 24,000 bytes of a skill's `SKILL.md`. For a longer skill, the plugin moves whole sections into files in the skill's `references/` folder. Each moved section's heading stays in `SKILL.md` with a link to its file. The model opens the file when it needs that section. The `supervisor` skill uses this layout.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -168,5 +194,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 - [Chat pages](chat.md)
 - [Conversations in the background](background.md)
+- [Work plan](work-plan.md)
+- [Supervisor panel](supervisor.md)
 - [Known limits](known-limits.md)
 - [Settings and commands](settings.md)

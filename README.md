@@ -79,7 +79,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](docs/codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
-- [Antigravity](docs/antigravity.md): installing `agy`, signing it in with a Google account or an API key, and its channels
+- [Antigravity](docs/antigravity.md): installing `agy`, signing it in with a Google account or an API key, its channels and its work plan plugin
 - [OpenCode](docs/opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](docs/background.md): why a turn keeps going when you close its tab
 - [Conversations sidebar](docs/conversations.md): one list of this workspace's conversations, and how to find and open them
