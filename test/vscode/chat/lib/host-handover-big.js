@@ -7,9 +7,9 @@
  * The package under test installed over the released Agent Tower 1.6.0 (from the Visual Studio Marketplace only) whose
  * host has busy Claude Code conversations with long records, for test/vscode/chat/run.js (step host-handover-big) on
  * the stand-in claude program. A window of its own, with agentTower.chat.runInBackground on, has the released package.
- * In its host three conversations, each with replies of 24 MB, 72 MB together, more than a host lets one connection
- * keep unsent (src/agent-host/wire.js BUFFER_MAX): one runs a command that has not ended, with a message queued behind
- * it; one has a command running in the background; one is idle. The package under test is installed over it with
+ * In its host four conversations: two run a command that has not ended, one of them with a message queued behind it,
+ * and one has a command running in the background, each with replies of 36 MB, 108 MB together, more than a host lets
+ * one connection keep unsent (src/agent-host/wire.js BUFFER_MAX), which the newer host relays; one is idle, with 8 MB. The package under test is installed over it with
  * --force and the window is only reloaded, as an update from the marketplace is. Then, with nothing clicked:
  *
  *   - the earlier host stops every conversation and exits, and the host of the new build runs alone;
@@ -36,8 +36,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const OLD = process.env.AGENT_TOWER_BIG_OLD_VERSION || '1.6.0';
-/* Replies of BIG.chunk each a conversation gets: 6 of 4 MB. */
-const REPLIES = 6;
+/* Replies of BIG.chunk (4 MB) each conversation gets, by its tag. */
+const REPLIES = Object.freeze({ run: 9, bg: 9, run2: 9, idle: 2 });
 const MOVE_MS = 120000;
 
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
@@ -92,6 +92,7 @@ async function run(t) {
   const user = path.join(t.root, `user-${name}`);
   const hold = path.join(t.root, `${name}-release`);
   const hold2 = path.join(t.root, `${name}-release-same`);
+  const hold3 = path.join(t.root, `${name}-release-2`);
   const w = await t.second({ 'agentTower.chat.runInBackground': true }, name, { vsix: older });
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
@@ -130,22 +131,24 @@ async function run(t) {
     check(await w.ext('return api.test.usesHost();') === true, `${label}: the window of Agent Tower ${OLD} runs its conversations in the conversation host`);
     const tOf = { page: w.page, call: w.call, check, until, folder: t.folder, root: t.root };
     const convs = [];
-    for (const tag of ['run', 'bg', 'idle']) {
+    for (const tag of ['run', 'bg', 'run2', 'idle']) {
       const c = await common.open(tOf, name, TRANSCRIPT);
       if (!c) break;
       opened.push(c);
       c.tag = tag;
-      await c.send(`[turn:host-big] big ${REPLIES} ${tag}`);
-      check(!!(await c.ended(BIG.done(tag), 180000)), `${label}: the ${tag} conversation has ${REPLIES * 4} MB of replies`);
+      await c.send(`[turn:host-big] big ${REPLIES[tag]} ${tag}`);
+      check(!!(await c.ended(BIG.done(tag), 240000)), `${label}: the ${tag} conversation has ${REPLIES[tag] * 4} MB of replies`);
       convs.push(c);
     }
-    const [busy, bg, idle] = convs;
-    if (!busy || !bg || !idle) return null;
+    const [busy, bg, busy2, idle] = convs;
+    if (!busy || !bg || !busy2 || !idle) return null;
     await busy.send(`[turn:host-mix] hold ${hold}`);
     check(!!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent.slice(-20000)) || null).catch(() => null), 30000)),
       `${label}: one of them runs a command that has not ended`);
     await busy.send('Say the single word queuedbig');
     await sleep(1500);
+    await busy2.send(`[turn:host-mix] hold ${hold3}`);
+    check(!!(await shows(busy2.id, ['Running a long command'], 30000)), `${label}: a second one runs a command that has not ended`);
     await bg.send('[turn:host-big] bg bg');
     check(!!(await shows(bg.id, [BIG.started('bg')], 60000)), `${label}: another has a command running in the background`);
     const first = hostProcesses(base);
@@ -166,7 +169,7 @@ async function run(t) {
     const newPid = alone ? alone[0].pid : 0;
     const here = (c) => hostLogLines().some((l) => l.pid === newPid && (l.text.startsWith(`claude:${c.id}: the earlier host let go of it; it goes on here`) || l.text === `opened claude:${c.id}`));
     const allHere = await until(() => (convs.every(here) ? true : null), MOVE_MS);
-    check(!!allHere, `${label}: each of the three conversations opens in the new host`, convs.map((c) => ({ id: c.id, here: here(c) })));
+    check(!!allHere, `${label}: each of the four conversations opens in the new host`, convs.map((c) => ({ id: c.id, here: here(c) })));
 
     // B3. Each page shows its whole record.
     for (const c of convs) {
@@ -222,7 +225,7 @@ async function run(t) {
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const c of opened.slice(0, 1)) { try { fs.copyFileSync(c.log, path.join(t.out, `${name}-stand-in.jsonl`)); } catch (_) { /* none */ } }
-    try { fs.writeFileSync(hold, 'go'); fs.writeFileSync(hold2, 'go'); } catch (_) { /* gone */ }
+    try { fs.writeFileSync(hold, 'go'); fs.writeFileSync(hold2, 'go'); fs.writeFileSync(hold3, 'go'); } catch (_) { /* gone */ }
     for (const c of opened) await c.close().catch(() => {});
     await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});

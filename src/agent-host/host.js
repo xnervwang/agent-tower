@@ -1666,14 +1666,19 @@ function createHost(deps) {
     log(`${key}: a message came for it; opening it here, as the earlier host let go of it`);
     return openRecord(u.id, u.cwd, undefined, u.engine);
   }
-  /* The earlier host let go of conversation `key` for this host: its record goes on with the conversation opened here.
-     Calls on it meanwhile wait (relay.js wrap() moving()); one that cannot be opened here is closed, and its windows open
-     it again. */
+  /* The earlier host let go of conversation `key` for this host: its record goes on with the conversation opened here
+     (openLocalWhenFree()). Calls on it meanwhile wait (relay.js wrap() moving()); one that cannot be opened here is
+     closed and kept in unhomed, and a window that opens it or a message for it opens it then. */
   function homeRecord(key, ops = []) {
     const rec = records.get(key);
     if (!rec || !rec.relay) {
       const sid = key.slice(key.indexOf(':') + 1);
       if (!rec && opening.has(sid)) movedEarly.set(key, ops);
+      /* One this host has no record of yet (the earlier host let it go as this host took it on) opens here now, so that
+         a message for it finds it. */
+      else if (!rec && relay && key.indexOf(':') > 0) {
+        openHere(key, { engine: key.slice(0, key.indexOf(':')), id: sid, cwd: '' }).then((r) => { if (r) for (const op of Array.isArray(ops) ? ops : []) r.journal.noteOp(op); });
+      }
       return null;
     }
     if (rec.homing) return rec.homing;

@@ -4,7 +4,7 @@
 
 'use strict';
 /* The package under test installed over Agent Tower 1.6.0 from the Marketplace while its host has busy Claude Code
-   conversations with 72 MB of records: the earlier host stops them all and exits, each opens in the new host with its
+   conversations, three of them with 108 MB of records together: the earlier host stops them all and exits, each opens in the new host with its
    whole record and the message queued behind a stopped turn answered once, and a reload of the same build stops nothing
    (lib/host-handover-big.js). */
 module.exports = {

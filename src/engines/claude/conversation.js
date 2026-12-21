@@ -273,6 +273,10 @@ const STALE = 'another process added to its transcript';
    its program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
    subagent ended, and that turn ends first. */
 const RELAUNCH_SETTLE_MS = 5000;
+/* How long a record in the transcript that the running program has not printed waits before it counts as another
+   process's (catchUp() settleStale()): the program writes its transcript apart from its output, and a turn it begins by
+   itself (the notice of a command that ended) can reach the transcript before its output says anything of that turn. */
+const STALE_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
@@ -3431,7 +3435,8 @@ function createConversation(opts) {
   /*
    * Gives the turns another process added to the transcript since this conversation last saw it, once no process has
    * the conversation open, this one runs no turn, and it has seen the transcript once. A running program is stopped
-   * first, since it does not know those turns. Resolves to the number of turns given. What the conversation's own
+   * first, since it does not know those turns, once what it has not printed of them is still not heard staleSettleMs
+   * later (settleStale()). Resolves to the number of turns given. What the conversation's own
    * program writes for its background work while no turn runs does not count as another process's: the notice of a
    * task that ended, which the program may keep without a turn, a subagent's report, another conversation's message, a
    * scheduled prompt that fired. Neither does a message this conversation sent, which the program can write into the
@@ -3440,6 +3445,37 @@ function createConversation(opts) {
    * whole replay, in a historyReplaced event, as Claude Code's panel reads the whole transcript again when it catches
    * up.
    */
+  /* The records `first` a running program had not printed when catchUp() found them in transcript `file` after byte
+     `from`: they count as another process's, and the program goes, only if they are still not heard staleSettleMs
+     later (STALE_SETTLE_MS), when what the program printed of them meanwhile has been read. One look at a time. */
+  let staleLook = null;
+  /* The program goes, as one that does not know what another process wrote. */
+  const goStale = () => {
+    if (staleQuiet()) { switching = proc; quietStop(STALE); }
+    else {
+      stale = { waiters: [] };
+      say(`claude (pid ${proc.pid}): ${STALE}; it goes once no turn runs in it and nothing waits for the user, and a message sent meanwhile waits for the next program`);
+      reviewRelaunch();
+    }
+  };
+  function settleStale(file, from, first) {
+    if (stale || staleLook) return;
+    /* staleSettleMs 0 (for the checks of what follows): at once. */
+    const ms = Number.isFinite(opts.staleSettleMs) && opts.staleSettleMs >= 0 ? opts.staleSettleMs : STALE_SETTLE_MS;
+    if (!ms) { goStale(); return; }
+    const p = proc;
+    staleLook = setTimeout(() => {
+      staleLook = null;
+      if (disposed || stale || proc !== p || !proc || proc === ending) return;
+      const still = messagesAfter(file, from, { ownWork: true });
+      if (![...first].some((u) => still.has(u))) {
+        if (still.size) settleStale(file, from, still);
+        return;
+      }
+      goStale();
+    }, ms);
+    if (typeof staleLook.unref === 'function') staleLook.unref();
+  }
   let catching = null;
   conv.catchUp = () => {
     for (const look of [...lookers]) look();
@@ -3455,13 +3491,10 @@ function createConversation(opts) {
       if (!added.size) { known = size; return 0; }
       /* The program is stopped only for what another process wrote after it started: what was there before (the turns
          an earlier window's program finished before this one went on from the transcript), it read as it started. */
-      if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) {
-        if (staleQuiet()) { switching = proc; quietStop(STALE); }
-        else if (!stale) {
-          stale = { waiters: [] };
-          say(`claude (pid ${proc.pid}): ${STALE}; it goes once no turn runs in it and nothing waits for the user, and a message sent meanwhile waits for the next program`);
-          reviewRelaunch();
-        }
+      if (running) {
+        const from = Math.max(known, procKnows);
+        const other = messagesAfter(file, from, { ownWork: true });
+        if (other.size) settleStale(file, from, other);
       }
       /* While that process still has the conversation open, the turns it added are given only after it lets the
          conversation go, and messages sent meanwhile wait until then (waitToWrite()), unless the user chose Open here
