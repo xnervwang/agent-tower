@@ -11,7 +11,7 @@
  * page's empty view holds, chat-panel.js wordmarkOf; the name in words on a page with none) and the ways in the panel
  * lists under "How do you want to sign in?".
  *
- *   Claude.ai subscription        the host signs in in a terminal, as Sign In to Claude Code does ('claudeSignIn')
+ *   Claude.ai subscription        the host signs in in a terminal, as Sign In to an Agent does ('claudeSignIn')
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
  *   Bedrock, Foundry, or Vertex   opens the guide to setting them up
  *

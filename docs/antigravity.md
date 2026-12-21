@@ -57,12 +57,12 @@ Sign in to `agy` to list, start or open Antigravity conversations. The error `Si
 
 | Account | How to sign in |
 | --- | --- |
-| Personal Google account | Run **Agent Tower: Sign In to Claude Code or Codex** from the Command Palette and choose Antigravity |
+| Personal Google account | Run **Agent Tower: Sign In to an Agent** from the Command Palette and choose Antigravity |
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. `agy acp` uses the saved sign-in |
 | Gemini API key | Set `GEMINI_API_KEY` in the channel's `env` ([example](#choose-how-agy-starts)), and set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; Google's [Authenticate](https://antigravity.google/docs/install/) page says the key alone has no effect |
 | Google Cloud credentials you set up with `gcloud`, Application Default Credentials (ADC) | Run `gcloud auth application-default login --project <project ID>`, then set `AGY_ADC_AUTH` to `true` in the channel's `env` |
 
-If you have more than one channel, **Agent Tower: Sign In to Claude Code or Codex** asks which one to sign in to.
+If you have more than one channel, **Agent Tower: Sign In to an Agent** asks which one to sign in to.
 
 The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
@@ -76,7 +76,7 @@ To check your sign-in, open or start an Antigravity conversation. To check the s
 
 - `Antigravity program: <path>, version <version>`. If Agent Tower finds no `agy`, this line gives the reason instead.
 - `Antigravity agy acp: running as process <pid>, channel <name>`, or `Antigravity agy acp: not running in this window`.
-- `Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity`. This line appears when `agy` refuses a request because you need to sign in. It stays until a request succeeds.
+- `Antigravity sign-in: agy asks for one; run Sign In to an Agent and pick Antigravity`. This line appears when `agy` refuses a request because you need to sign in. It stays until a request succeeds.
 
 ## Choose how agy starts
 
@@ -188,7 +188,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | Command | What it does |
 | --- | --- |
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
-| **Sign In to Claude Code or Codex** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
+| **Sign In to an Agent** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
 | **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints, which covers only `~/.gemini/config/mcp_config.json`. Below that, it names the MCP servers of the plugins that `agy plugin list --json` reports as enabled, and those in the folder's `.agents/mcp_config.json`. If Agent Tower finds no `agy`, or a command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
