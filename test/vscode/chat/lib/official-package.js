@@ -19,6 +19,8 @@
  * installFailure(ext, out) gives the one line that reports a failed install of `ext`: the first error line of the
  * command line tool's output `out`, and, for an official extension taken from the marketplace, the package a machine
  * without network would have used instead and the packages of other versions found there.
+ * beside(name) gives the file `name` in that same folder, for the steps that download a released package
+ * (lib/old-extensions.js fetchVsix(), lib/cx-ask-live.js codexProgram()) to take it from there instead.
  */
 const fs = require('fs');
 const path = require('path');
@@ -69,6 +71,12 @@ function pick(spec, variable, o = {}) {
   return found.length ? found[0].file : spec;
 }
 
+/* The file `name` in o.dir (BESIDE), or '' when there is none. */
+function beside(name, o = {}) {
+  const file = path.join(o.dir || BESIDE, name);
+  try { return fs.statSync(file).isFile() ? file : ''; } catch (_) { return ''; }
+}
+
 /* What a failed install of the official extension `spec` from the marketplace would have taken without network, as a
    clause to add to its report; '' for anything else. */
 function missing(spec, o = {}) {
@@ -88,4 +96,4 @@ function installFailure(ext, out, o = {}) {
   return `installing ${ext} failed${missing(ext, o)}: ${said}`;
 }
 
-module.exports = { pick, missing, installFailure, packages, split, NAMES, BESIDE };
+module.exports = { pick, missing, installFailure, packages, beside, split, NAMES, BESIDE };
