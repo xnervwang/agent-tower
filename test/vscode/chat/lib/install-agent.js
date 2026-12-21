@@ -159,7 +159,7 @@ async function run(t) {
         && offers(failed, ['Installed, Check Again', 'Copy Install Command', 'How to Install']) && !failed.buttons.includes(`Install ${name}`),
       `${NAME}: a command that fails says so with its exit code, the terminal its output is in and the steps by hand`, failed);
       await shot('install-agent-04-failed', { on: w.page, features: ['install-agent'],
-        expect: `A modal dialog: "The install command did not finish (exit code 3)." Under it "Its output is in the Install ${name} terminal.", then "Run this in a terminal to install it, then choose Installed, Check Again:" and the install command${WIN ? ', then a line about the Codex extension' : ''}. Buttons Installed, Check Again, Copy Install Command, How to Install and Cancel. Behind it the Install ${name} terminal ends with "stand-in: the download failed". No error notice.` });
+        expect: `A modal dialog: "The install command did not finish (exit code N).", N a number other than 0 (3 where the stand-in's exit code comes through; PowerShell may report 1). Under it "Its output is in the Install ${name} terminal.", then "Run this in a terminal to install it, then choose Installed, Check Again:" and the install command${WIN ? ', then a line about the Codex extension' : ''}. Buttons Installed, Check Again, Copy Install Command, How to Install and Cancel. Behind it the Install ${name} terminal ends with "stand-in: the download failed". No error notice.` });
     }
     if (WIN && failed) {
       /* Installed by hand, as the channel's program: Installed, Check Again finds it and starts the conversation. */
