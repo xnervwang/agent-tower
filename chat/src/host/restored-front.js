@@ -27,9 +27,11 @@
  * front from the tab the user picked. VS Code counts a tab opened behind as the one most recently in front after the tab
  * in front then, and closing the tab in front puts up the one most recently in front after it, or, with
  * workbench.editor.focusRecentEditorAfterClose off, the tab to its right: the new tab, opened right behind the old one,
- * in both cases, unless the user brought up another tab meanwhile, which then stays in front. Where the old tab was in
- * front as it closed and VS Code put up another, as where the new one was in the group already, the new one is brought
- * up in its place. The close gives the new tab the focus only where its group has it as the close is asked for.
+ * in both cases, unless the user brought up another tab meanwhile, which then stays in front. So no other restored tab
+ * is put under its title between the opening and the close (src/host/closed-in-front.js oneAtATime): a tab opened
+ * behind meanwhile would come after the old one in its place. A new tab that was in the group already keeps its own
+ * place in that order, and is brought up as the old one closes where the old one read as in front. The close gives the
+ * new tab the focus only where its group has it as the close is asked for.
  *
  * A tab is looked at the first time this extension host is asked to resolve its resource, which for one it did not open
  * itself is one VS Code restored, and once only; one whose resource carries the title already, or whose title is not
@@ -51,7 +53,7 @@
  *   viewType             the chat editor's view type
  *   log(line)            optional
  */
-const { closeSeeingFront, frontOptions, PRESERVE } = require('./closed-in-front');
+const { oneAtATime, frontOptions, PRESERVE } = require('./closed-in-front');
 
 const SETTLE_MS = 1000;
 /* How long after a tab is put in place the focus is watched, in case its page takes the focus to that tab's group. */
@@ -76,22 +78,20 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     return null;
   };
 
-  async function replace(found, id, title, k, keep, readState) {
-    const uri = deps.uriOf(id, title);
-    const nk = key(uri);
-    let state = null;
-    try { state = readState ? await readState() : null; } catch (_) { state = null; }
-    try { if (deps.carry) deps.carry(id, state); } catch (_) { /* starts from nothing */ }
+  /* Opens the tab under the title behind the restored tab of `k` and closes that one; resolves with the new tab's
+     column, or 0 where none took the restored tab's place. */
+  async function place(id, uri, k, nk, keep) {
     /* Where the restored tab is once its saved state is read: the user may have moved it, or closed it. */
     const here = find(k);
     if (!here) {
       log(`the restored tab of ${id} closed before it was named after its title`);
-      return;
+      return 0;
     }
     const { tab, group } = here;
     /* Its place among the group's other tabs than one already under the title, which VS Code moves rather than adds. */
     const there = find(nk);
     const index = group.tabs.filter((t) => !there || t !== there.tab).indexOf(tab);
+    const front = tab.isActive === true;
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
       [group.viewColumn - 1, { index: index + 1, pinned: tab.isPreview !== true, sticky: tab.isPinned === true, preserveFocus: true, inactive: true, activation: PRESERVE }]);
     let made = (find(nk) || {}).tab || null;
@@ -99,26 +99,36 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     if (!made) {
       log(`the restored tab of ${id} gets its page where it is: no tab opened under its title`);
       keep();
-      return;
+      return 0;
     }
     const both = now();
     const old = find(k);
     const focused = !!old && old.group.isActive === true;
-    /* Null where VS Code closed the old tab itself, a preview the new one took the place of. */
-    const shown = old ? await closeSeeingFront(vscode, old.tab, !focused) : null;
+    if (old) await vscode.window.tabGroups.close(old.tab, !focused);
     let put = find(nk);
     const ms = now() - both;
     let raised = false;
-    if (shown && put && put.tab.isActive !== true) {
+    if (there && old && front && put && put.tab.isActive !== true) {
       await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType, [put.group.viewColumn - 1, frontOptions(put.group)]);
       raised = true;
       put = find(nk) || put;
     }
+    const inFront = !!put && put.tab.isActive === true;
     const at = put ? put.group.tabs.indexOf(put.tab) : -1;
-    log(`named the restored tab of ${id} after its title before its page was made; both tabs were there for ${ms} ms, in group ${group.viewColumn}${focused ? ', which had the focus' : ''}${shown === false ? '; another tab was in front of the group as the old one closed, and stays there' : ''}${raised ? '; VS Code put another tab in front as the old one closed, and the new one was brought up' : ''}${at !== index ? `, the new one at place ${at}, not ${index}` : ''}`);
+    log(`named the restored tab of ${id} after its title before its page was made; both tabs were there for ${ms} ms, in group ${group.viewColumn}${focused ? ', which had the focus' : ''}${raised ? '; the tab under its title was in the group already, and was brought up as the old one closed' : (inFront ? '' : '; another tab is in front of the group')}${at !== index ? `, the new one at place ${at}, not ${index}` : ''}`);
+    return put ? put.group.viewColumn : group.viewColumn;
+  }
+
+  async function replace(found, id, title, k, keep, readState) {
+    const uri = deps.uriOf(id, title);
+    const nk = key(uri);
+    let state = null;
+    try { state = readState ? await readState() : null; } catch (_) { state = null; }
+    try { if (deps.carry) deps.carry(id, state); } catch (_) { /* starts from nothing */ }
+    const column = await oneAtATime(() => place(id, uri, k, nk, keep));
+    if (!column) return;
     /* The page of the new tab can take the focus to its group as it is made there: for a while the focus is put back
        once, to the group that had it as the old tab closed, if it does. */
-    const column = put ? put.group.viewColumn : group.viewColumn;
     const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
     if (focusAt && focusAt !== column && deps.focusGroup) {
       for (const end = now() + FOCUS_WATCH_MS; now() < end;) {
