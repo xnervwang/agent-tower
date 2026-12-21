@@ -956,6 +956,15 @@ function errorText(error, engine) {
   return label ? (msg ? `${label}: ${msg}` : label) : msg || 'The turn failed.';
 }
 
+/* The agent whose program a turn's error says is not installed (notInstalled true or kind 'notInstalled', the agent in
+   `engine`), as a notice's `install` { engine, name }, by which the page draws Install <name> (chat.js paintInstall);
+   null for any other error. `name` is what the agent's install gives (src/engines/registry.js install.name). */
+function installOf(error) {
+  if (!error || typeof error !== 'object' || (error.notInstalled !== true && error.kind !== 'notInstalled')) return null;
+  const d = engineRegistry.byId(typeof error.engine === 'string' ? error.engine : '');
+  return d ? { engine: d.id, name: d.install.name } : null;
+}
+
 /* A turn that OpenCode had not stopped within the wait after Stop, so the extension ended it (opencode/index.js
    watchStop). Its message says what happens next and has no label, since the model is not at fault; the messages
    queued behind it are dropped as for any stop. */
@@ -1529,7 +1538,8 @@ function endTurn(s, ev, at) {
     const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
     if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause, ...missing }) }).s;
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause, ...missing,
+        ...(installOf(ev.error) ? { install: installOf(ev.error) } : {}) }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -3395,7 +3405,7 @@ function reduce(s, ev, now) {
         /* The messages waiting for a turn that ended before it began went with it. */
         if (s.loose) s = { ...s, loose: null };
         if (ev.reason !== 'error') return s;
-        return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error, s.engine) }).s;
+        return append(s, { kind: 'notice', turn: null, at, level: 'error', text: errorText(ev.error, s.engine), ...(installOf(ev.error) ? { install: installOf(ev.error) } : {}) }).s;
       }
       return endTurn(s, ev, at);
 
@@ -3804,6 +3814,7 @@ const isQuietReply = (text) => QUIET.test(String(text == null ? '' : text));
 
 module.exports = {
   WAKEUP_LINE,
+  installOf,
   sentAttachments,
   isQuietReply,
   initialState,

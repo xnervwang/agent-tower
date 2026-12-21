@@ -3913,6 +3913,13 @@ ${files.scripts}
       case 'showLogs':
         Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
+      /* Install <agent> under an error that says the agent's program is not installed: Install an Agent for that agent,
+         from a page, which stays where it is (chat/index.js). */
+      case 'installAgent':
+        if (typeof msg.engine === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(msg.engine)) {
+          Promise.resolve(this.vscode.commands.executeCommand('agentTower.installAgent', msg.engine, { from: 'page' })).catch((err) => this.showError(err));
+        }
+        break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';

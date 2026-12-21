@@ -324,16 +324,16 @@ test('the commands are registered and contributed, in the Command Palette of a t
     [{ command: OC_COMMAND, when: 'isWorkspaceTrusted' }, { command: CX_COMMAND, when: 'isWorkspaceTrusted' }]);
 });
 
-test('Codex and OpenCode found nowhere: their warnings offer no install, and an agent that names its engine to install gets the button', async () => {
+test('Codex and OpenCode found nowhere: their warnings offer to install them, as an agent that names its engine to install does', async () => {
   const tick = () => new Promise((r) => setImmediate(r));
   const cx = codex({ channels: [DEFAULT], program: '' });
   assert.equal(await cx.t.open({}), false);
   await tick();
-  assert.deepEqual([cx.buttons, cx.commands], [[[]], []], 'Codex: no button');
+  assert.deepEqual([cx.buttons, cx.commands], [[['Install Codex']], [['agentTower.installAgent', 'codex']]], 'Codex: Install Codex');
   const oc = openCode({ found: null });
   assert.equal(await oc.t.open({}), false);
   await tick();
-  assert.deepEqual([oc.buttons, oc.commands], [[[]], []], 'OpenCode: no button');
+  assert.deepEqual([oc.buttons, oc.commands], [[['Install OpenCode']], [['agentTower.installAgent', 'opencode']]], 'OpenCode: Install OpenCode');
   /* The field is the agent's: an agent of another id that sets it gets its own button and command argument. */
   const w = fakeVscode();
   const t = createAgentTerminal({ vscode: w.vscode, agent: { label: 'Codex', name: 'Codex', notFound: 'Codex was not found.', noChannel: 'none', install: 'codex', cannotStart: () => '' },

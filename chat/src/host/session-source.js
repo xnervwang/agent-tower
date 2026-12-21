@@ -153,7 +153,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   configuredOpenCode()  optional: true when the path setting names the OpenCode to use
  *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
  *                    for a window where no OpenCode conversation has been started or opened
- *   commands         { download, logs }: the commands the notice's buttons run
+ *   commands         { download, logs, install }: the commands the notice's buttons run (install: Install an Agent)
  *   programRuns(id)  optional: whether the program of a conversation open in this window runs now, or null when that
  *                    is not known (chat/index.js programRunsHere): its row's `alive`
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
@@ -184,14 +184,16 @@ function createSessionSource(deps) {
     if (e && e.code === 'notFound') {
       if (!missing || old) { missing = true; old = ''; retellAccount(); }
       const can = !!(commands.download && deps.canDownload && deps.canDownload());
-      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
+      /* Where no build is published for the machine, Install OpenCode says how to install it (Install an Agent). */
+      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }]
+        : commands.install ? [{ label: 'Install OpenCode', command: commands.install, arguments: ['opencode'] }] : [];
       let noted = true;
       try { noted = typeof deps.missingNoted !== 'function' || deps.missingNoted() !== false; } catch (_) { noted = true; }
       if (!noted) { setNotice(null); log(text); return true; }
       /* The list draws the note as plain text. It reads the rows again on its own, which finds an OpenCode installed
          meanwhile. */
-      setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, ${can
-        ? 'or download it with the button here.' : 'or set the path of the one you have in agentTower.chat.opencode.path.'}`, actions: [...download, ...logs] });
+      setNotice({ text: `OpenCode was not found. ${can ? 'Download it with the button here' : 'Install it with the button here'}, or set the path of the one you have in agentTower.chat.opencode.path.`,
+        actions: [...download, ...logs] });
       log(text);
       return true;
     }
