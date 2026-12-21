@@ -109,7 +109,7 @@
     const ring = (m.ring || []).map((n) => ({ key: n.key, side: sideOf(n.key, centerKeys, m.edges || []), title: n.title || '' }));
     ring.sort((a, b) => a.side - b.side || a.title.localeCompare(b.title));
     const inner = [...at.values()];
-    let rx = halfW + W + 40, ry = Math.max(halfH + H + 44, (halfW + W + 40) * Math.min(1.2, Math.max(0.35, aspect)) * 0.9);
+    let rx = halfW + W + 40, ry = Math.max(halfH + H + 44, (halfW + W + 40) * Math.min(1.2, Math.max(0.35, aspect)));
     const per = ring.length * (W * 0.9 + GAP);
     const perimeter = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
     while (ring.length && perimeter(rx, ry) < per) { rx *= 1.1; ry *= 1.1; }
@@ -131,7 +131,8 @@
         gaps.push({ from: g.from, size: g.size / 2 }, { from: g.from + g.size / 2, size: g.size / 2 });
       }
       spots.sort((a, b) => a - b);
-      let orx = one.rx + W * 0.55, ory = one.ry + H * 0.9;
+      /* As much further out across as down, in the ring's own proportions, so the whole keeps the view's shape. */
+      let orx = Math.max(one.rx + W * 0.55, one.rx * 1.22), ory = Math.max(one.ry + H * 0.9, one.ry * 1.3);
       for (let tries = 0; tries < 30; tries++) {
         const placed = outer.map((n, i) => [n.key, { x: Math.cos(spots[i]) * orx, y: Math.sin(spots[i]) * ory }]);
         const others = [...at.values()];
@@ -315,7 +316,7 @@
       GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '', geometry,
         offset: { from: spread.get(`${e.from}\u0000${i}`) || 0, to: spread.get(`${e.to}\u0000${i}`) || 0 },
         reach: { from: reach.get(`${e.from}\u0000${i}`) || 1, to: reach.get(`${e.to}\u0000${i}`) || 1 },
-        labelAt: 0.62, fromKey: e.from, toKey: e.to, avoid,
+        labelAt: 0.75, fromKey: e.from, toKey: e.to, avoid,
         tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
     }
     for (const [k, p] of at) {
@@ -396,8 +397,12 @@
     const me = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const inView = (x, y) => ({ x: clamp(x, 6, Math.max(6, s.width - pw - 6)), y: clamp(y, 6, Math.max(6, s.height - ph - 6)) });
-    const tries = [inView(me.x + me.w + 10, me.y), inView(me.x - pw - 10, me.y), inView(me.x, me.y + me.h + 10), inView(me.x, me.y - ph - 10)];
-    const covered = (p) => cards.concat([me]).reduce((sum, b) => sum + Math.max(0, Math.min(p.x + pw, b.x + b.w) - Math.max(p.x, b.x)) * Math.max(0, Math.min(p.y + ph, b.y + b.h) - Math.max(p.y, b.y)), 0);
+    const xs = [me.x + me.w + 10, me.x - pw - 10, me.x, me.x + me.w - pw];
+    const ys = [me.y, me.y + me.h - ph, me.y + me.h + 10, me.y - ph - 10];
+    const meets = (p, b) => p.x < b.x + b.w && p.x + pw > b.x && p.y < b.y + b.h && p.y + ph > b.y;
+    const tries = xs.flatMap((x) => ys.map((y) => inView(x, y))).filter((p) => !meets(p, me));
+    if (!tries.length) tries.push(inView(me.x + me.w + 10, me.y));
+    const covered = (p) => cards.reduce((sum, b) => sum + Math.max(0, Math.min(p.x + pw, b.x + b.w) - Math.max(p.x, b.x)) * Math.max(0, Math.min(p.y + ph, b.y + b.h) - Math.max(p.y, b.y)), 0);
     const best = tries.map((p) => ({ p, c: covered(p) })).reduce((a, b) => (b.c < a.c ? b : a));
     pop.style.left = `${best.p.x}px`;
     pop.style.top = `${best.p.y}px`;

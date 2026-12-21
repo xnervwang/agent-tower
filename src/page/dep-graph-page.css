@@ -33,7 +33,7 @@ body {
 #empty[hidden] { display: none; }
 
 #pop {
-  position: absolute; z-index: 5; width: 320px; padding: 10px 12px 12px; border-radius: 6px; box-sizing: border-box; font-size: 12px;
+  position: absolute; z-index: 5; width: 284px; padding: 10px 12px 12px; border-radius: 6px; box-sizing: border-box; font-size: 12px;
   background: var(--vscode-editorHoverWidget-background, var(--gc-card)); color: var(--vscode-editorHoverWidget-foreground, var(--gc-fg));
   border: 1px solid var(--vscode-editorHoverWidget-border, var(--gc-border)); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
