@@ -15,6 +15,7 @@
  *     dot is the red used for a request waiting on you, like the tab's dot, and not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.
  */
+const MAP_DIALOG = require('./map-dialog');
 const oc = require('./opencode-turns');
 
 const GREEN = 'rgb(34, 197, 94)';
@@ -86,7 +87,7 @@ async function run(t) {
     const x = ((await ext('return api.test.conversations();').catch(() => [])) || []).find((y) => y && (y.sessionId === c.id || y.id === c.id));
     return x ? x.activity : '';
   };
-  const openMap = async () => { await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); }); return when((r) => r.open && !!r.dot); };
+  const openMap = async () => { await MAP_DIALOG.open(c.f); return when((r) => r.open && !!r.dot); };
   const shutMap = async () => { await c.f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); }); await when((r) => !r.open, 10000); };
   try {
     await c.play(LEAVE, STARTED, 'Leave a command running.');

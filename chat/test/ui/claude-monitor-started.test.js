@@ -197,7 +197,7 @@ test('chat.js draws the line on a Claude Code page, and its links follow the bac
   assert.match(PAGE, /const taskOfRow = \(item\) => \(item && item\.id \? bgItems\.find\(\(b\) => b\.kind === 'shell' && b\.itemId === item\.id\) \|\| null : null\);/, 'a watch runs while the background work lists its row');
   assert.match(PAGE, /const live = !!taskOfRow\(it\);\n\s*if \(live\) liveMonitors\.add\(it\.id\); else liveMonitors\.delete\(it\.id\);\n\s*return \{\n\s*live, said,/);
   assert.match(PAGE, /open: \(\) => \{ if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output', whole: true \}\); \},/);
-  assert.match(PAGE, /function showTaskOf\(item\) \{\n\s*const b = taskOfRow\(item\);\n\s*if \(!b \|\| bgEl\.hidden\) return;\n\s*const task = agentMap \? listOf\(agentMap\.background\)\.find\(\(x\) => x\.kind === 'command' && x\.id === b\.id\) : null;\n\s*if \(MV\) \{ setMapView\(true\); paneMode = true; \}\n\s*bgEl\.open = true;\n\s*if \(task\) showDetail\(task\.key\);/,
+  assert.match(PAGE, /function showTaskOf\(item\) \{\n\s*const b = taskOfRow\(item\);\n\s*if \(!b \|\| bgEl\.hidden\) return;\n\s*const task = agentMap \? listOf\(agentMap\.background\)\.find\(\(x\) => x\.kind === 'command' && x\.id === b\.id\) : null;\n\s*bgEl\.open = true;\n\s*if \(task\) showDetail\(task\.key\);/,
     'Show output opens the map on the task\'s details');
   assert.match(PAGE, /\n\s*bgRows = rows;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(MST\) for \(const id of new Set\(\[\.\.\.liveMonitors, \.\.\.rows\]\)\) monitorLive\(nodes\.get\(id\)\);/, 'rows drawn running and rows that run now');
   assert.ok(at('claude-monitor-started.js') > at('claude-monitor-row.js') && at('claude-monitor-started.js') < at('chat.js'));

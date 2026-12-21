@@ -10051,14 +10051,13 @@
     }
     const subs = agentMap ? listOf(agentMap.subagents) : [];
     const sub = (toolId && subs.find((x) => String(x.id) === toolId)) || subs.find((x) => x.title === title);
-    if (sub) { if (MV) { setMapView(true); paneMode = true; } bgEl.open = true; showDetail(sub.key); }
+    if (sub) { bgEl.open = true; showDetail(sub.key); }
   }
   /* The calls that start a subagent: Claude Code's Agent (Task before it), OpenCode's task, which name it by what it does. */
   const SUBAGENT_CALL = /^(?:Agent|Task|task|subagent)$/;
   /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */
   function showJob(job) {
     const one = agentMap ? listOf(agentMap.sessions).find((x) => String(x.id) === job) : null;
-    if (MV) { setMapView(true); paneMode = true; }
     bgEl.open = true;
     if (mapDetail) showDetail('');
     const row = one ? [...bgList.querySelectorAll('.map-fold')].find((d) => d.dataset.key === one.key) : null;
@@ -14679,7 +14678,7 @@
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
-      show: sub ? () => { if (MV) { setMapView(true); paneMode = true; } bgEl.open = true; showDetail(sub.key); } : null,
+      show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is doing while it works, from the program's progress messages as the agent map keeps them
          (SPROG.rowEnd), as the panel's row says it. Nothing shows before the first progress message. A subagent in the
          foreground has no icon and no ring around its dot, and shows nothing at the row's right while its call has not
@@ -15321,8 +15320,9 @@
   /* /workflows and /tasks open the agent map, also while nothing runs in the background, as Claude Code's panel opens
      it then: with this conversation's card alone (C.soloMap) and no pill under the box, until it closes. */
   let soloOpen = false;
+  /* As Claude Code's /tasks does, the dialog: over the agent map view too, while it shows. */
   function openMap() {
-    if (MV) { setMapView(true); return; }
+    if (MV) paneMode = false;
     if (bgEl.hidden) { soloOpen = true; drawMap(); }
     if (!bgEl.hidden) bgEl.open = true;
   }
@@ -15482,7 +15482,6 @@
     const b = taskOfRow(item);
     if (!b || bgEl.hidden) return;
     const task = agentMap ? listOf(agentMap.background).find((x) => x.kind === 'command' && x.id === b.id) : null;
-    if (MV) { setMapView(true); paneMode = true; }
     bgEl.open = true;
     if (task) showDetail(task.key);
   }

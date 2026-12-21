@@ -72,6 +72,20 @@ pictures and the log: when something can only be told by using the program, say 
 Report every finding, with the image, where in it, and what is wrong. Leave out only what you are sure is fine; when
 you are not sure, list it and mark it unsure.
 
+## Pictures of drawings: the agent map view
+
+The pictures named `agent-map-view-*` show a chat page's agent map as a drawing of cards and lines. Besides both
+passes, judge the drawing itself against the page's own look, and call it **wrong** for any of these:
+
+- cards or chips larger, bolder or more colourful than the page's own rows: big blocks of colour, thick borders, large
+  empty areas between the columns or around the drawing;
+- words cut in the middle of a word without an ellipsis, or running out of their card or chip;
+- two lines lying on each other along a stretch, or crossing where moving one of them would avoid it (a crossing that
+  cannot be avoided shows a small gap in the line underneath);
+- a line drawn over a card or chip it does not join, or ending away from the card it points at;
+- cards of one column not lined up on one left edge, or cut off at the edge of the page;
+- the light theme less clean than the dark one: faint lines that disappear, or colours that glare.
+
 ## REVIEW.md
 
 ```markdown

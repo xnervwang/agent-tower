@@ -16,6 +16,7 @@
  *     panel names the call: a file by its name alone, a command by its description.
  * The channel setting and the tab are put back as they were.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const C = require('./t2-cards');
 const fs = require('fs');
@@ -80,7 +81,7 @@ async function run(t) {
       expect: `A Claude Code chat tab after a turn: the reply "${RUN.opening}", an Agent row "Agent ${RUN.agent.description}", then the reply "${RUN.closing}". Not: an "Interrupted" row, a card still waiting over the message box.` });
 
     // SD3. The agent map: the subagent's command and edit each end Declined.
-    await c.f.click('#background > summary');
+    await MAP_DIALOG.open(c.f);
     await when((r) => r.open && r.view === 'list', 10000);
     await c.f.click(`#background .map-card.map-row:has(.map-name[data-full="${RUN.agent.description}"])`);
     const m = await when((r) => r.view === 'sub' && r.calls.length === 3, 10000);
