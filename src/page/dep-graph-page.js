@@ -306,7 +306,8 @@
     if (n.waitsUser) waits.push(`${words.you} \u00b7 ${n.waitsUser}`);
     for (const e of model.edges || []) if (e.kind === 'wait' && e.from === key) {
       const t = e.to === OTHERS ? fmt(words.othersNoYou, model.others.count, 0) : ((byKey.get(e.to) || {}).title || e.to);
-      waits.push(`${t} \u00b7 ${e.count}`);
+      /* One line for each: a long title is cut. */
+      waits.push(`${GC.fit(t, 190, '12px ' + (getComputedStyle(doc.body).fontFamily || 'sans-serif'))} \u00b7 ${e.count}`);
     }
     if (n.waitsUnknown) waits.push(`${words.unnamed} \u00b7 ${n.waitsUnknown}`);
     row(words.waitingFor, waits.length ? waits.join('\n') : words.nothing);

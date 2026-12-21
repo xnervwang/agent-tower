@@ -33,7 +33,7 @@ body {
 #empty[hidden] { display: none; }
 
 #pop {
-  position: absolute; z-index: 5; width: 290px; padding: 10px 12px 12px; border-radius: 6px; box-sizing: border-box; font-size: 12px;
+  position: absolute; z-index: 5; width: 320px; padding: 10px 12px 12px; border-radius: 6px; box-sizing: border-box; font-size: 12px;
   background: var(--vscode-editorHoverWidget-background, var(--gc-card)); color: var(--vscode-editorHoverWidget-foreground, var(--gc-fg));
   border: 1px solid var(--vscode-editorHoverWidget-border, var(--gc-border)); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
@@ -50,3 +50,4 @@ body {
 .pop-label { color: var(--gc-dim); }
 .pop-text { white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .pop-buttons { display: flex; gap: 8px; margin-top: 10px; }
+.pop-buttons button { white-space: nowrap; }
