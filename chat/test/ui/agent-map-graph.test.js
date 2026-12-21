@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* The agent map view's picture (media/agent-map-graph.js): what it draws from the agent map and the links, and the
-   node ids the view takes clicks by. */
+/* The agent map view's layout (media/agent-map-graph.js): which cards, chips and lines it gives for the agent map and the
+   links, in which columns and sections, at which places, and the ids the view takes clicks by. */
 const test = require('node:test');
 const assert = require('node:assert');
 const G = require('../../media/agent-map-graph.js');
@@ -23,108 +23,157 @@ const links = () => ({
     { number: '4', title: 'Wait for someone', state: 'waiting', waitingOn: 'session' },
     { number: '5', title: 'Wait for row 1', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'Doing this', state: '' } },
     { number: '6', title: 'Not drawn', state: 'discussing', waitingOn: 'user', question: 'Later?' },
+    { number: '7', title: 'Wait for CI', state: 'waiting', waitingOn: 'build' },
   ],
-  waitedBy: [{ key: 'codex:t1', sourceId: 'codex', sessionId: 't1', title: 'Codex dev', rows: [{ number: '2', title: 'x' }, { number: '3', title: 'y' }] }],
+  waitedBy: [
+    { key: 'codex:t1', sourceId: 'codex', sessionId: 't1', title: 'Codex dev', rows: [{ number: '2', title: 'x' }, { number: '3', title: 'y' }] },
+    { key: 'claude-code:cccc3333', sourceId: 'claude-code', sessionId: 'cccc3333', title: 'Waiter', where: { kind: 'none' }, rows: [{ number: '1', title: 'z' }] },
+  ],
   relays: [{ key: 'claude-code:bbbb2222', sourceId: 'claude-code', sessionId: 'bbbb2222', title: 'Lead supervisor', direction: 'in', count: 3 }],
-  talks: [],
+  talks: [{ key: 'codex:t-talk', sourceId: 'codex', sessionId: 't-talk', title: 'Talker', count: 2 }],
+});
+const map = () => ({
+  shown: true,
+  subagents: [
+    { key: 's1', kind: 'subagent', title: 'Explore' }, { key: 's2', kind: 'subagent', title: 'Explore' },
+    { key: 's3', kind: 'subagent', title: 'Old one', ended: true, status: 'completed' },
+  ],
+  background: [{ key: 'b1', kind: 'command', command: 'npm test', startMs: 1000 }],
+  sessions: [{ key: 'g1', kind: 'session', task: 'Done job', state: 'done' }],
+  schedules: [{ key: 'schedule:1', kind: 'schedule', name: 'Nightly' }],
+});
+const all = (r) => [...r.cards, ...r.chips];
+const byKind = (r, kind) => all(r).filter((x) => r.nodes[x.id].kind === kind);
+const heads = (r) => r.headings.map((h) => `${h.col}:${h.text}`);
+const overlap = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+
+test('every card and chip has a place inside the picture, and no two overlap', () => {
+  const r = G.build({ map: map(), links: links(), me: { title: 'Main', dot: 'working', engine: 'claude' }, now: 61000 });
+  const items = all(r);
+  assert.ok(items.length > 10);
+  for (const it of items) {
+    for (const k of ['x', 'y', 'w', 'h']) assert.ok(Number.isFinite(it[k]), `${it.id} ${k}`);
+    assert.ok(it.x - it.w / 2 >= G.PAD - 0.01 && it.x + it.w / 2 <= r.width - G.PAD + 0.01, `${it.id} across`);
+    assert.ok(it.y - it.h / 2 >= G.PAD - 0.01 && it.y + it.h / 2 <= r.height - G.PAD + 0.01, `${it.id} down`);
+  }
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${items[i].id} and ${items[j].id} overlap`);
+  for (const c of r.cards) assert.deepStrictEqual([c.w, c.h], [G.CARD_W, G.CARD_H]);
+  assert.strictEqual(r.width, G.PAD * 2 + 3 * G.CARD_W + 2 * G.GUTTER, 'three columns, 64 px between them');
 });
 
-const byKind = (nodes, kind) => Object.entries(nodes).filter(([, n]) => n.kind === kind);
-
-test('this conversation is one node, and each other conversation one node however it is linked', () => {
-  const { code, nodes } = G.build({ links: links(), me: { title: 'Main', dot: 'working' } });
-  assert.ok(code.split('\n').includes('flowchart LR'));
-  assert.strictEqual(byKind(nodes, 'me').length, 1);
-  const convs = byKind(nodes, 'conv').map(([, n]) => n.key).sort();
-  assert.deepStrictEqual(convs, ['claude-code:bbbb2222', 'codex:t-obs', 'codex:t1', 'opencode:ses_x']);
-  const lead = byKind(nodes, 'conv').find(([, n]) => n.key === 'claude-code:bbbb2222');
-  assert.strictEqual(lead[1].sourceId, 'claude-code');
-  assert.strictEqual(lead[1].sessionId, 'bbbb2222');
+test('the columns hold their sections in order, and each line has a path from its route', () => {
+  const r = G.build({ map: map(), links: links(), me: { title: 'Main' } });
+  assert.deepStrictEqual(heads(r), ['left:Supervised by', 'left:Waiting on this', 'left:Messages', 'mid:This conversation', 'mid:Under way',
+    'right:Started here', 'right:Manages', 'right:Waits on']);
+  const me = r.cards.find((c) => r.nodes[c.id].kind === 'me');
+  assert.strictEqual(me.cls, 'gc-me');
+  assert.deepStrictEqual(me.badges.map((b) => b.text), ['waits on you 1', '?: 1']);
+  assert.ok(r.cards.every((c) => r.nodes[c.id].kind === 'me' || c.x !== me.x), 'this conversation alone in the middle column with its rows');
+  for (const e of r.edges) assert.match(e.d, /^M[\d.-]+,[\d.-]+ /, `${e.from}>${e.to}`);
+  assert.deepStrictEqual([...new Set(r.edges.map((e) => e.kind))].sort(), ['manage', 'mutual', 'observe', 'relay', 'row', 'start', 'wait', 'you']);
 });
 
-test('only doing and waiting rows are drawn, each waiting row joined to what it waits on', () => {
-  const { code, nodes } = G.build({ links: links(), me: { title: 'Main' } });
-  const rows = byKind(nodes, 'row').map(([, n]) => n.row).sort();
-  assert.deepStrictEqual(rows, ['1', '2', '3', '4', '5']);
-  assert.strictEqual(byKind(nodes, 'you').length, 1, 'one node for the user');
-  assert.match(byKind(nodes, 'you')[0][1].tip, /Ship it now\?/);
-  assert.doesNotMatch(code, /Later\?/);
-  assert.strictEqual(byKind(nodes, 'unknown').length, 1, 'a row waiting on a conversation it does not name waits on ?');
-  assert.match(code, /\|waits · each other\|/);
+test('only doing and waiting rows are chips, each waiting one joined to what it waits on', () => {
+  const r = G.build({ links: links(), me: {} });
+  assert.deepStrictEqual(byKind(r, 'row').filter((c) => c.kind === 'row').map((c) => r.nodes[c.id].row), ['1', '2', '3', '4', '5', '7']);
+  const you = byKind(r, 'you');
+  assert.strictEqual(you.length, 1);
+  assert.match(r.nodes[you[0].id].tip, /Ship it now\?/);
+  assert.doesNotMatch(JSON.stringify(r), /Later\?/);
+  assert.strictEqual(byKind(r, 'unknown').length, 1);
+  assert.strictEqual(byKind(r, 'outside').length, 1, 'CI or a build');
+  assert.deepStrictEqual(r.curves.length, 1, 'row 5 waits on row 1: a curve at the chips');
 });
 
-test('two conversations waiting on each other get a red edge; a plain wait the wait colour', () => {
-  const palette = { red: '#ff0000', wait: '#ffaa00' };
-  const { code } = G.build({ links: links(), me: {}, palette });
-  assert.match(code, /linkStyle \d+ stroke:#ff0000,stroke-width:2\.5px/);
-  assert.match(code, /linkStyle \d+ stroke:#ffaa00/);
+test('two conversations waiting on each other: one card, one red line with a head at each end and their count', () => {
+  const r = G.build({ links: links(), me: {} });
+  const codex = r.cards.filter((c) => r.nodes[c.id].key === 'codex:t1');
+  assert.strictEqual(codex.length, 1);
+  const lines = r.edges.filter((e) => e.from === codex[0].id || e.to === codex[0].id);
+  assert.strictEqual(lines.length, 1);
+  assert.deepStrictEqual([lines[0].kind, lines[0].both, lines[0].label], ['mutual', true, '2']);
 });
 
-test('supervisors: a lead thick, an observer dotted, and relays dashed with their count', () => {
-  const { code } = G.build({ links: links(), me: {} });
-  assert.match(code, /==>\|supervises\| n0/);
-  assert.match(code, /-->\|observes\| n0/);
-  assert.match(code, /-\.->\|relayed ×3\| n0/);
+test('a conversation is drawn once, in the first section that has it', () => {
+  const r = G.build({ links: links(), me: {} });
+  const lead = r.cards.filter((c) => r.nodes[c.id].key === 'claude-code:bbbb2222');
+  assert.strictEqual(lead.length, 1);
+  assert.ok(lead[0].steward, 'a supervisor has its crown');
+  const between = r.edges.filter((e) => e.from === lead[0].id);
+  assert.deepStrictEqual(between.map((e) => e.kind).sort(), ['manage', 'relay']);
+  assert.notStrictEqual(between[0].offA, between[1].offA, 'two lines between the same boxes are kept apart');
 });
 
-test('running work is drawn, ended work folded into one node unless all is shown, same titles once with ×n', () => {
-  const map = {
-    shown: true,
-    subagents: [
-      { key: 's1', kind: 'subagent', title: 'Explore' }, { key: 's2', kind: 'subagent', title: 'Explore' },
-      { key: 's3', kind: 'subagent', title: 'Old one', ended: true, status: 'completed' },
-    ],
-    background: [{ key: 'b1', kind: 'command', command: 'npm test' }],
-    sessions: [{ key: 'g1', kind: 'session', task: 'Done job', state: 'done' }],
-    schedules: [{ key: 'schedule:1', kind: 'schedule', name: 'Nightly' }],
-  };
-  const folded = G.build({ map, me: {} });
-  const subs = byKind(folded.nodes, 'sub');
+test('sections with nothing are left out, and so is a column', () => {
+  const r = G.build({ map: { subagents: [{ key: 's', kind: 'subagent', title: 'One' }] }, links: null, me: { title: 'T' } });
+  assert.deepStrictEqual(heads(r), ['mid:This conversation', 'right:Started here']);
+  assert.strictEqual(r.width, G.PAD * 2 + 2 * G.CARD_W + G.GUTTER);
+  const alone = G.build({ me: { title: 'T' } });
+  assert.deepStrictEqual(heads(alone), ['mid:This conversation']);
+  assert.strictEqual(alone.edges.length, 0);
+});
+
+test('what ended is one chip until all is shown; the same title running twice is one card with ×2', () => {
+  const folded = G.build({ map: map(), me: {} });
+  const subs = byKind(folded, 'sub');
   assert.strictEqual(subs.length, 1);
-  assert.deepStrictEqual(subs[0][1].keys, ['s1', 's2']);
-  assert.match(folded.code, /Explore ×2/);
-  assert.strictEqual(byKind(folded.nodes, 'ended').length, 1);
-  assert.match(folded.code, /"2 ended"/);
-  assert.strictEqual(byKind(folded.nodes, 'timer').length, 1);
-  const all = G.build({ map, me: {}, showAll: true });
-  assert.match(all.code, /Old one/);
-  assert.match(all.code, /Hide ended/);
+  assert.deepStrictEqual(subs[0].badges, [{ kind: 'count', text: '×2' }]);
+  assert.deepStrictEqual(folded.nodes[subs[0].id].keys, ['s1', 's2']);
+  const ended = byKind(folded, 'ended');
+  assert.strictEqual(ended.length, 1);
+  assert.strictEqual(ended[0].text, '2 ended');
+  assert.strictEqual(byKind(folded, 'timer').length, 1);
+  const shown = G.build({ map: map(), me: {}, showAll: true });
+  assert.ok(shown.cards.some((c) => c.title === 'Old one' && c.cls === 'am-ended'));
+  assert.strictEqual(byKind(shown, 'ended')[0].text, 'Hide ended');
+});
+
+test('a section shows at most MAX_PER_SECTION conversations and a chip for the rest', () => {
+  const many = Array.from({ length: G.MAX_PER_SECTION + 3 }, (_, i) => ({ key: `codex:t${i}`, sourceId: 'codex', sessionId: `t${i}`, title: `Waiter ${i}`, rows: [{ number: '1', title: 'w' }] }));
+  const r = G.build({ links: { waitedBy: many }, me: {} });
+  assert.strictEqual(byKind(r, 'conv').length, G.MAX_PER_SECTION);
+  const more = byKind(r, 'more');
+  assert.strictEqual(more.length, 1);
+  assert.strictEqual(more[0].text, '3 more');
+});
+
+test('where a conversation is, as its card says and its border shows', () => {
+  const r = G.build({ links: links(), me: {} });
+  const card = (key) => r.cards.find((c) => r.nodes[c.id].key === key);
+  assert.deepStrictEqual([card('claude-code:bbbb2222').place, card('claude-code:bbbb2222').meta], ['window', 'lead · proj']);
+  assert.deepStrictEqual([card('codex:t-obs').place, card('codex:t-obs').meta], ['background', 'observer · Agent Tower background']);
+  assert.deepStrictEqual([card('claude-code:cccc3333').place, card('claude-code:cccc3333').meta], ['none', 'not open']);
+  assert.deepStrictEqual(card('opencode:ses_x').badges, [{ kind: 'you', text: 'waits on you 2' }]);
+  assert.deepStrictEqual(r.legend.map((x) => x.kind).slice(-3), ['window', 'background', 'none']);
+});
+
+test('in a Chinese editor the words are Chinese', () => {
+  const r = G.build({ links: links(), me: {}, lang: 'zh-cn' });
+  assert.ok(heads(r).includes('left:主管'));
+  assert.ok(r.cards.some((c) => c.badges.some((b) => b.text === '等你 1')));
 });
 
 test('a Codex subagent keeps the ids that open it in its tab', () => {
-  const { nodes } = G.build({ map: { subagents: [{ key: 'x', kind: 'subagent', title: 'Worker', dot: 'working', source: 'codex', id: 'thread-9' }] }, me: {} });
-  const [, sub] = byKind(nodes, 'sub')[0];
-  assert.strictEqual(sub.sourceId, 'codex');
-  assert.strictEqual(sub.sessionId, 'thread-9');
+  const r = G.build({ map: { subagents: [{ key: 'x', kind: 'subagent', title: 'Worker', dot: 'working', source: 'codex', id: 'thread-9' }] }, me: {} });
+  const [sub] = byKind(r, 'sub');
+  assert.strictEqual(r.nodes[sub.id].sourceId, 'codex');
+  assert.strictEqual(r.nodes[sub.id].sessionId, 'thread-9');
 });
 
-test('labels cannot break out of their quotes, and long titles are cut', () => {
-  const { code } = G.build({ me: { title: 'A "quoted" <b>title</b> | pipe #1 that runs on for a long while' } });
-  const line = code.split('\n').find((x) => x.startsWith('  n0'));
-  /* <br> is the one piece of markup, between a node's lines. */
-  assert.doesNotMatch(line.slice(line.indexOf('"') + 1, line.lastIndexOf('"')).replace(/<br>/g, ''), /["<>|]/);
-  assert.match(line, /#quot;/);
-  assert.match(line, /…/);
+test('a line between boxes level with each other is straight; others turn in a lane of the gap between the columns', () => {
+  const boxes = { a: { x: 100, y: 100, w: 200, h: 44 }, b: { x: 364, y: 100, w: 200, h: 44 }, c: { x: 364, y: 300, w: 200, h: 44 } };
+  const [level, down] = G.routeAll([{ from: 'a', to: 'b' }, { from: 'a', to: 'c' }], boxes);
+  assert.match(level.d, /^M201,100 L261,100$/);
+  assert.match(down.d, /^M201,100 H[\d.]+ Q[\d.]+,100 [\d.]+,[\d.]+ V[\d.]+ Q[\d.]+,300 [\d.]+,300 H261$/);
+  const lane = Number(/ V[\d.]+ Q([\d.]+),/.exec(down.d)[1]);
+  assert.ok(lane > 201 && lane < 261, 'its turn stays between the columns');
 });
 
-test('more conversations than MAX_CONVS are one node that counts the rest', () => {
-  const many = Array.from({ length: G.MAX_CONVS + 3 }, (_, i) => ({ key: `codex:t${i}`, sourceId: 'codex', sessionId: `t${i}`, title: `Waiter ${i}`, rows: [{ number: '1', title: 'w' }] }));
-  const { nodes } = G.build({ links: { waitedBy: many }, me: {} });
-  assert.strictEqual(byKind(nodes, 'conv').length, G.MAX_CONVS);
-  const more = byKind(nodes, 'more');
-  assert.strictEqual(more.length, 1);
-  assert.match(more[0][1].tip, /^3 more/);
-});
-
-test('nodeIdOf reads mermaid\'s element ids', () => {
-  assert.strictEqual(G.nodeIdOf('agent-tower-map-3-flowchart-n12-5'), 'n12');
-  assert.strictEqual(G.nodeIdOf('flowchart-n0-0'), 'n0');
-  assert.strictEqual(G.nodeIdOf('flowchart-other-1'), '');
-  assert.strictEqual(G.nodeIdOf(''), '');
-});
-
-test('without links the map part alone is drawn', () => {
-  const { nodes } = G.build({ map: { subagents: [{ key: 's', kind: 'subagent', title: 'One' }] }, links: null, me: { title: 'T' } });
-  assert.strictEqual(byKind(nodes, 'conv').length, 0);
-  assert.strictEqual(byKind(nodes, 'sub').length, 1);
+test('narrow: this conversation\'s column first and every other section in one column beside it, nothing overlapping', () => {
+  const r = G.build({ map: map(), links: links(), me: { title: 'Main' }, narrow: true });
+  assert.deepStrictEqual(heads(r), ['mid:This conversation', 'mid:Under way', 'right:Supervised by', 'right:Waiting on this', 'right:Messages',
+    'right:Started here', 'right:Manages', 'right:Waits on']);
+  assert.strictEqual(r.width, G.PAD * 2 + 2 * G.CARD_W + G.GUTTER);
+  const items = all(r);
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${items[i].id} and ${items[j].id} overlap`);
 });

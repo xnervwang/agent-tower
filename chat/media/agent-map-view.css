@@ -25,19 +25,35 @@ body.map-view #toBottom {
 #mapView[hidden] {
   display: none;
 }
+/* The cards take the page's own ground, which is the sidebar's in the sidebar (media/graph-cards.css works them out
+   from the editor's). */
+#mapView {
+  --gc-ground: var(--page-bg, var(--vscode-editor-background, #1e1e1e));
+  --gc-card: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 88%, var(--gc-fg) 12%);
+}
+body.vscode-light #mapView {
+  --gc-card: color-mix(in srgb, var(--gc-ground) 97%, var(--gc-fg) 3%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+}
+body.vscode-high-contrast #mapView,
+body.vscode-high-contrast-light #mapView {
+  --gc-card: var(--gc-ground);
+}
 body.map-view #middle {
   position: relative;
 }
 #mapView .mv-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--vscode-widget-border, #7f7f7f33);
 }
 #mapView .mv-title {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
 }
 #mapView .mv-spacer {
   flex: 1;
@@ -45,85 +61,117 @@ body.map-view #middle {
 #mapView .mv-all {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--vscode-descriptionForeground);
   cursor: pointer;
 }
+#mapView .mv-all input {
+  margin: 0;
+}
 #mapView .mv-back {
-  padding: 2px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
+  padding: 1px 8px;
+  border: 1px solid var(--gc-border, #7f7f7f55);
   border-radius: 4px;
-  color: var(--vscode-button-secondaryForeground);
-  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-foreground);
+  background: transparent;
+  font: inherit;
   cursor: pointer;
 }
 #mapView .mv-back:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
+  background: var(--vscode-toolbar-hoverBackground, #7f7f7f22);
 }
+/* The line that says requests wait in the conversation: a thin amber edge, not a block of colour. */
 #mapView .mv-asks {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 10px;
+  padding: 4px 12px;
   color: var(--vscode-foreground);
-  background: color-mix(in srgb, var(--vscode-charts-yellow, #e5c07b) 22%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--vscode-charts-yellow, #e5c07b) 55%, transparent);
+  background: color-mix(in srgb, var(--gc-amber, #e2b340) 9%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gc-amber, #e2b340) 40%, transparent);
+  box-shadow: inset 2px 0 0 var(--gc-amber, #e2b340);
 }
 #mapView .mv-asks[hidden],
 #mapView .mv-note[hidden] {
   display: none;
 }
 #mapView .mv-answer {
-  padding: 2px 10px;
+  padding: 1px 8px;
   border: 0;
   border-radius: 4px;
   color: var(--vscode-button-foreground);
   background: var(--vscode-button-background);
+  font: inherit;
   cursor: pointer;
 }
 #mapView .mv-answer:hover {
   background: var(--vscode-button-hoverBackground);
 }
 #mapView .mv-note {
-  padding: 4px 10px;
+  padding: 4px 12px;
   color: var(--vscode-descriptionForeground);
 }
 #mapView .mv-canvas {
   flex: 1;
   min-height: 0;
-  display: flex;
   overflow: auto;
   outline: 0;
+  text-align: center;
 }
 #mapView .mv-canvas > svg {
-  flex: none;
-  margin: auto;
-  padding: 16px;
-}
-#mapView .mv-drawing {
-  margin: auto;
-  color: var(--vscode-descriptionForeground);
+  display: inline-block;
+  vertical-align: top;
+  overflow: visible;
 }
 #mapView .mv-legend {
-  padding: 4px 10px 6px;
-  color: var(--vscode-descriptionForeground);
-  font-size: 11px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 6px 12px 8px;
   border-top: 1px solid var(--vscode-widget-border, #7f7f7f33);
 }
-#mapView g.node[data-node] {
-  cursor: pointer;
+#mapView .mv-legend[hidden] {
+  display: none;
 }
-#mapView g.node[data-node]:focus {
-  outline: none;
+/* The section headings over the columns of media/agent-map-graph.js. */
+#mapView .am-head {
+  fill: var(--gc-dim);
+  font-size: 11px;
+  font-weight: 600;
 }
-#mapView g.node[data-node]:hover > :is(rect, path, polygon, circle, ellipse),
-#mapView g.node[data-node]:focus-visible > :is(rect, path, polygon, circle, ellipse) {
-  filter: brightness(1.25);
+/* A row under way: its state's dot, green while doing, amber while it waits on the user, dim while it waits on
+   anything else. */
+#mapView .am-row-dot {
+  fill: var(--gc-quiet);
 }
-#mapView g.node.mv-lit > :is(rect, path, polygon, circle, ellipse),
-#mapView g.node[data-node]:focus-visible > :is(rect, path, polygon, circle, ellipse) {
-  stroke: var(--vscode-focusBorder) !important;
-  stroke-width: 3px !important;
+#mapView .gc-chip.am-doing .am-row-dot {
+  fill: var(--gc-green);
+}
+#mapView .gc-chip.am-asks .am-row-dot {
+  fill: var(--gc-amber);
+}
+#mapView .gc-chip-row .gc-frame {
+  fill: transparent;
+}
+#mapView .gc-chip-row:hover .gc-frame {
+  fill: var(--gc-card-hover);
+}
+/* A timer's line into this conversation, dotted; and what ended, quieter. */
+#mapView .gc-edge.am-timer,
+#mapView .gc-legend-sample .am-timer {
+  stroke-dasharray: 1.5 3;
+}
+#mapView .gc-card.am-ended {
+  opacity: 0.6;
+}
+/* The item whose details show beside the picture, or the row picked. */
+#mapView .gc-card.gc-selected .gc-frame,
+#mapView .gc-chip.gc-selected .gc-frame {
+  stroke: var(--gc-accent);
+  stroke-width: 1.6;
+}
+#mapView .gc-edge {
+  transition: opacity 0.12s;
 }
 
 /* The details of a map item, beside the picture. */

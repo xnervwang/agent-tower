@@ -15647,7 +15647,9 @@
     const shown = shownMap(agentMap);
     const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
     const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
-    MV.update({ map: shown, links: agentLinks, linksOff, me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot } });
+    const engine = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode', Antigravity: 'antigravity' }[AGENT] || '';
+    MV.update({ map: shown, links: agentLinks, linksOff, lang: planLang(), now: hostNow(),
+      me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot, engine } });
   }
   function setMapView(on, { tell = true } = {}) {
     if (!MV) { if (on) openMap(); return; }
@@ -15708,11 +15710,15 @@
     }
     const key = info.kind === 'me' ? (LOOK === 'panel' ? ME_KEY : '') : String(info.detail || '');
     const has = key && (key === ME_KEY || listOf(agentMap.subagents).some((x) => x.key === key) || listOf(agentMap.background).some((x) => x.key === key && x.kind === 'command'));
+    MV.select(id);
     bgEl.open = true;
     showDetail(has && LOOK === 'panel' ? key : '');
   }
   /* While the view shows, the pane beside it is marked, so that the picture keeps clear of it. */
-  bgEl.addEventListener('toggle', () => { document.body.classList.toggle('map-pane', mapOn && bgEl.open); });
+  bgEl.addEventListener('toggle', () => {
+    document.body.classList.toggle('map-pane', mapOn && bgEl.open);
+    if (MV && !bgEl.open) MV.select('');
+  });
   /* The pill shows the view, or the conversation again, rather than opening the dialog over the page. */
   bgSum.addEventListener('click', (e) => {
     if (!MV) return;

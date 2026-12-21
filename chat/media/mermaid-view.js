@@ -529,59 +529,7 @@
     return true;
   }
 
-  /*
-   * The SVG mermaid draws for `code`, as text, to be put in the page itself rather than shown as an image, so that the
-   * page can make its parts clickable (media/agent-map-view.js): mermaid's own SVG at its natural size, its max-width
-   * taken off, in the theme of the page's own colours (its background, text and font). Resolves to null when mermaid
-   * did not load or cannot draw it, or the code is too long; drawings run one at a time with the replies' diagrams.
-   */
-  function drawSvg(code) {
-    if (!doc || tooLong(code)) return Promise.resolve(null);
-    const css = (el) => root.getComputedStyle(el);
-    const body = css(doc.body);
-    const cls = doc.body.classList;
-    /* The body's background where it paints one, else the theme's; a theme is dark by that colour when it is known. */
-    const painted = (c) => { const p = parseColor(c); return p && p.a > 0 ? c : ''; };
-    const vars = css(doc.documentElement);
-    const ground = painted(body.backgroundColor) || painted(vars.getPropertyValue('--vscode-sideBar-background').trim())
-      || painted(vars.getPropertyValue('--vscode-editor-background').trim());
-    const g = parseColor(ground);
-    const dark = g ? 0.299 * g.r + 0.587 * g.g + 0.114 * g.b <= 140 : !cls.contains('vscode-light') && !cls.contains('vscode-high-contrast-light');
-    const look = lookOf({ ground, page: ground, text: body.color, font: body.fontFamily, size: parseFloat(body.fontSize) || 13, dark,
-      contrast: cls.contains('vscode-high-contrast') || cls.contains('vscode-high-contrast-light') });
-    const job = queue.then(() => loadLibrary().then(async (mermaid) => {
-      if (initialized !== look.key) {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', darkMode: look.dark,
-          themeVariables: look.vars, fontFamily: look.vars.fontFamily, suppressErrorRendering: true });
-        initialized = look.key;
-      }
-      const parsed = await mermaid.parse(code, { suppressErrors: true });
-      if (!parsed) return null;
-      const place = stage(LAYOUT_MAX);
-      let timer = 0;
-      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), DRAW_MS); });
-      try {
-        const drawn = await Promise.race([mermaid.render(`agent-tower-map-${++seq}`, code, place), late]);
-        if (!drawn || typeof drawn.svg !== 'string' || drawn.svg.length > MAX_SVG) return null;
-        const t = doc.createElement('template');
-        t.innerHTML = drawn.svg;
-        const el = t.content.querySelector('svg');
-        if (!el) return null;
-        const size = naturalSize(el.getAttribute('viewBox'), el.getAttribute('width'), el.getAttribute('height'));
-        if (size) { el.setAttribute('width', String(size.width)); el.setAttribute('height', String(size.height)); }
-        el.style.removeProperty('max-width');
-        return el.outerHTML;
-      } finally {
-        clearTimeout(timer);
-        place.replaceChildren();
-      }
-    }, () => null)).catch(() => null);
-    queue = job.catch(() => {});
-    return job;
-  }
-
   return {
-    drawSvg,
     decorate, tooLong, headerOf, kindOf, turnedCode, nameOf, parseColor, blend, lookOf, naturalSize, shownWidth, fits,
     choose, layoutWidth, keyOf, dataUrl, WORDS, NAMES, MAX_CHARS, MAX_LINES, SHRINK, NARROW, TALL_WINDOW, TURN_MAX,
     UNDRAWABLE, LIBRARY,
