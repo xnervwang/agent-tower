@@ -18,7 +18,9 @@
  * should it open it in front, where it has a page and its title, it takes the old one's place; and either way, or when
  * no tab opens, no other tab is renamed in this window. An old tab shown while the new one is placed, which then is in
  * front or has its page, stays, so that the tab the user brought up is not closed under them; the new one is closed,
- * and the page names the tab in front (its panel's title, src/host/chat-editor.js).
+ * and the page names the tab in front (its panel's title, src/host/chat-editor.js). One the user brings up as it is
+ * closed, which this extension host hears of only once VS Code has it in front, closes in front: the new tab is
+ * brought up in its place (src/host/closed-in-front.js), rather than the tab VS Code put up as the old one closed.
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -33,6 +35,8 @@
  *   viewType             the chat editor's view type
  *   log(line)            optional
  */
+const { closeSeeingFront, frontOptions } = require('./closed-in-front');
+
 const SETTLE_MS = 1000;
 
 function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
@@ -85,7 +89,11 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
       log(`the restored tab of ${id} was shown while it was named after its title: it stays, and its page names it`);
       return false;
     }
-    if (was) await vscode.window.tabGroups.close(was, true);
+    if (was && await closeSeeingFront(vscode, was, true) && !front) {
+      const put = find(group, k);
+      if (put && put.isActive !== true) await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType, [group.viewColumn - 1, frontOptions(group)]);
+      log(`the restored tab of ${id} was brought up as it was named after its title: the tab under its title is put in front`);
+    }
     if (!front) log(`named the restored tab of ${id} after its title`);
     return !front;
   }

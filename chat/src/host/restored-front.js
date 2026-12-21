@@ -14,12 +14,23 @@
  * about a second on a fast machine. A tab restored behind another has no page until it is shown, and is put under its
  * title in the background (src/host/restored-names.js). This is for the one VS Code asks this extension host to
  * resolve, a tab in front of its group or one shown before it was renamed: rather than make its page there, a tab of
- * the same conversation whose resource carries the title opens in the same group and place, with the restored tab's
- * pinned, preview and sticky state, in front of its group and with the focus left where it was, and the old tab closes;
- * only the new one gets a chat page. What the restored tab's saved state held for its conversation, read from it first
- * by a stub page, not the chat page, goes to the new tab's page. Both tabs are in the group from the moment the new one
- * opens until the old one closes, the old one under the name its resource carries and the new one under the title; how
- * long is logged. From then on the tab's resource carries the title, and the next reload shows it from the first frame.
+ * the same conversation whose resource carries the title opens right behind it, with the restored tab's pinned, preview
+ * and sticky state, and the old tab closes; only the new one gets a chat page. What the restored tab's saved state held
+ * for its conversation, read from it first by a stub page, not the chat page, goes to the new tab's page. Both tabs are
+ * in the group from the moment the new one opens until the old one closes, the old one under the name its resource
+ * carries and the new one under the title; how long is logged. From then on the tab's resource carries the title, and
+ * the next reload shows it from the first frame.
+ *
+ * The new tab opens behind and leaves the focus alone, and which tab is in front once the old one closes is left to VS
+ * Code, which knows what the user did a moment ago: this extension host hears of a tab the user brings up, or of the
+ * focus moved to another group, only a moment later, and a tab opened in front on what it last heard would take the
+ * front from the tab the user picked. VS Code counts a tab opened behind as the one most recently in front after the tab
+ * in front then, and closing the tab in front puts up the one most recently in front after it, or, with
+ * workbench.editor.focusRecentEditorAfterClose off, the tab to its right: the new tab, opened right behind the old one,
+ * in both cases, unless the user brought up another tab meanwhile, which then stays in front. Where the old tab was in
+ * front as it closed and VS Code put up another, as where the new one was in the group already, the new one is brought
+ * up in its place. The close gives the new tab the focus only where its group has it as the close is asked for.
+ *
  * A tab is looked at the first time this extension host is asked to resolve its resource, which for one it did not open
  * itself is one VS Code restored, and once only; one whose resource carries the title already, or whose title is not
  * known, gets its page where it is, as does one the new tab could not replace. A tab this extension host opens has its
@@ -36,14 +47,14 @@
  *   carry(id, state)     optional: called before the new tab opens with the restored tab's saved state, read from it
  *                        (take's readState), or null: its new page starts from what that held, as the saved state
  *                        stays with the restored tab
- *   focusGroup(column)   optional: puts the focus back in the group of that column, should the new tab have taken it
+ *   focusGroup(column)   optional: puts the focus back in the group of that column, should the new tab's page take it
  *   viewType             the chat editor's view type
  *   log(line)            optional
  */
+const { closeSeeingFront, frontOptions, PRESERVE } = require('./closed-in-front');
+
 const SETTLE_MS = 1000;
-/* VS Code's EditorActivation.PRESERVE: the group with the focus keeps it. */
-const PRESERVE = 3;
-/* How long after a tab is put in place the focus is watched, in case VS Code moves it to that tab's group. */
+/* How long after a tab is put in place the focus is watched, in case its page takes the focus to that tab's group. */
 const FOCUS_WATCH_MS = 2000;
 
 function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
@@ -66,19 +77,23 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   };
 
   async function replace(found, id, title, k, keep, readState) {
-    const { tab, group } = found;
-    const index = group.tabs.indexOf(tab);
     const uri = deps.uriOf(id, title);
     const nk = key(uri);
-    const focused = group.isActive === true;
-    /* The group that has the focus when the tab is put in place: VS Code can give the focus to the new tab's group even
-       when told to leave it where it is. */
-    const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
     let state = null;
     try { state = readState ? await readState() : null; } catch (_) { state = null; }
     try { if (deps.carry) deps.carry(id, state); } catch (_) { /* starts from nothing */ }
+    /* Where the restored tab is once its saved state is read: the user may have moved it, or closed it. */
+    const here = find(k);
+    if (!here) {
+      log(`the restored tab of ${id} closed before it was named after its title`);
+      return;
+    }
+    const { tab, group } = here;
+    /* Its place among the group's other tabs than one already under the title, which VS Code moves rather than adds. */
+    const there = find(nk);
+    const index = group.tabs.filter((t) => !there || t !== there.tab).indexOf(tab);
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
-      [group.viewColumn - 1, { index, pinned: tab.isPreview !== true, sticky: tab.isPinned === true, preserveFocus: !focused, inactive: tab.isActive !== true, ...(focused ? {} : { activation: PRESERVE }) }]);
+      [group.viewColumn - 1, { index: index + 1, pinned: tab.isPreview !== true, sticky: tab.isPinned === true, preserveFocus: true, inactive: true, activation: PRESERVE }]);
     let made = (find(nk) || {}).tab || null;
     for (const end = now() + settleMs; !made && now() < end;) { await wait(20); made = (find(nk) || {}).tab || null; }
     if (!made) {
@@ -88,22 +103,28 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     }
     const both = now();
     const old = find(k);
-    if (old) await vscode.window.tabGroups.close(old.tab, true);
-    const at = (find(nk) || { group }).group.tabs.indexOf(made);
+    const focused = !!old && old.group.isActive === true;
+    /* Null where VS Code closed the old tab itself, a preview the new one took the place of. */
+    const shown = old ? await closeSeeingFront(vscode, old.tab, !focused) : null;
+    let put = find(nk);
     const ms = now() - both;
-    const focusNow = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
-    let refocused = false;
-    if (focusAt && focusNow !== focusAt && deps.focusGroup) {
-      try { await deps.focusGroup(focusAt); refocused = true; } catch (_) { refocused = false; }
+    let raised = false;
+    if (shown && put && put.tab.isActive !== true) {
+      await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType, [put.group.viewColumn - 1, frontOptions(put.group)]);
+      raised = true;
+      put = find(nk) || put;
     }
-    log(`named the restored tab of ${id} after its title before its page was made; both tabs were there for ${ms} ms, in group ${group.viewColumn}${focused ? ', which had the focus' : ''}${refocused ? `; the focus went to group ${focusNow} and was put back in group ${focusAt}` : ''}${at !== index ? `, the new one at place ${at}, not ${index}` : ''}`);
-    /* The focus can also go to the new tab's group a moment later, once its page is made there: for a while it is put
-       back once if it does. */
-    if (!focused && focusAt && focusAt !== group.viewColumn && deps.focusGroup) {
+    const at = put ? put.group.tabs.indexOf(put.tab) : -1;
+    log(`named the restored tab of ${id} after its title before its page was made; both tabs were there for ${ms} ms, in group ${group.viewColumn}${focused ? ', which had the focus' : ''}${shown === false ? '; another tab was in front of the group as the old one closed, and stays there' : ''}${raised ? '; VS Code put another tab in front as the old one closed, and the new one was brought up' : ''}${at !== index ? `, the new one at place ${at}, not ${index}` : ''}`);
+    /* The page of the new tab can take the focus to its group as it is made there: for a while the focus is put back
+       once, to the group that had it as the old tab closed, if it does. */
+    const column = put ? put.group.viewColumn : group.viewColumn;
+    const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
+    if (focusAt && focusAt !== column && deps.focusGroup) {
       for (const end = now() + FOCUS_WATCH_MS; now() < end;) {
         await wait(50);
-        if (((vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0) !== group.viewColumn) continue;
-        try { await deps.focusGroup(focusAt); log(`the focus went to group ${group.viewColumn} as the page of ${id} was made there, and was put back in group ${focusAt}`); } catch (_) { /* left there */ }
+        if (((vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0) !== column) continue;
+        try { await deps.focusGroup(focusAt); log(`the focus went to group ${column} as the page of ${id} was made there, and was put back in group ${focusAt}`); } catch (_) { /* left there */ }
         break;
       }
     }
