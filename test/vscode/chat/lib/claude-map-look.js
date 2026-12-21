@@ -24,6 +24,7 @@
  * model's name ('agents-up') or squeezes it to its diagram mark, its dot and its count ('agents'). The layout, the
  * theme and the tab are put back as they were.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { widthTo } = require('./editor-room');
@@ -128,7 +129,7 @@ async function run(t) {
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
   /* The map's list, once each background task's row says how long it has run: under a second it says nothing, as the
      panel's does. */
-  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3 && r.rows.filter((x) => [RUN.watch.description, RUN.command.description].includes(x.name)).every((x) => !!x.time)); };
+  const openMap = async () => { await MAP_DIALOG.open(c.f); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3 && r.rows.filter((x) => [RUN.watch.description, RUN.command.description].includes(x.name)).every((x) => !!x.time)); };
   const back = async () => { await c.f.click('#background .map-back'); return when((r) => r.view === 'list'); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   const row = (r, name) => r.rows.find((x) => x.name === name) || null;

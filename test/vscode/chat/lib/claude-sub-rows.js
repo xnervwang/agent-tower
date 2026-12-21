@@ -17,6 +17,7 @@
  *     word; its title clear of its time, a little before it, the tokens clear of the second line's words.
  * The theme is put back as it was.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
@@ -125,7 +126,7 @@ async function run(t) {
       expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with one small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "Agents · 1" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
 
     // The agent map: this conversation's ring and the subagent's second line.
-    await c.f.click('#background > summary');
+    await MAP_DIALOG.open(c.f);
     const m = await when((x) => !!x.map && !!x.map.meta, 15000);
     const map = m && m.map;
     check(!!map && /\bdot-background\b/.test(map.mainCls) && ringWidth(map) >= 2 && ringWidth(map) <= map.dotW / 2,

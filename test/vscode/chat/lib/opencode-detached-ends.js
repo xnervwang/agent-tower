@@ -15,6 +15,7 @@
  * turn of its own, drawn folded as Agent Tower's card (named Agent Tower notice, its text without the opening line the
  * model reads, chat/media/chat.js CARD_HEAD), naming the script its call started and not the other, and it answers.
  */
+const MAP_DIALOG = require('./map-dialog');
 const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -68,7 +69,7 @@ async function run(t) {
     await c.ended('Both are running.');
     await ext('return api.test.rescanDetached();');
     await until(() => c.f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden ? true : null; }), 15000, 200);
-    await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
+    await MAP_DIALOG.open(c.f);
     const listed = await when((r) => r.open && r.detached.includes(path.basename(own)) && r.detached.includes(path.basename(other)), 20000);
     check(!!listed && /2 detached/.test(listed.pill), 'the background pill counts both, and the Agent map lists both among the work left running', listed || await now());
     await c.f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });

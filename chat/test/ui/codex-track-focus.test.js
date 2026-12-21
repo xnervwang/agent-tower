@@ -137,7 +137,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   assert.match(body, /if \(window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/,
     'from the message box whatever it holds, and from what takes no typed text');
   /* refocusBox puts the focus back in the box; typedAt is set where its text changes. */
-  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| \(bgEl\.open && !mapOn\) \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
+  assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| \(bgEl\.open && !paneOpen\(\)\) \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}/);
   assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);

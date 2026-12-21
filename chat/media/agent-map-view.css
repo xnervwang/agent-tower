@@ -186,7 +186,7 @@ body.map-view #middle {
 }
 
 /* The details of a map item, beside the picture. */
-body.map-view #background > .bg-list {
+body.map-view.map-pane #background > .bg-list {
   inset: auto;
   top: var(--mv-top, 0);
   right: 0;
@@ -196,7 +196,7 @@ body.map-view #background > .bg-list {
   justify-content: stretch;
   background-color: transparent;
 }
-body.map-view #background > .bg-list > .map-dialog {
+body.map-view.map-pane #background > .bg-list > .map-dialog {
   width: 100%;
   min-width: 0;
   max-width: none;

@@ -57,6 +57,7 @@
       here: 'this window', window: 'another window', background: 'Agent Tower background', none: 'not open',
       activity: { working: 'working', needs: 'waiting', background: 'work in the background', idle: 'idle' },
       lead: 'lead', observer: 'observer', you: 'You', waitsYou: 'waits on you', doing: 'doing', unnamed: '?', unnamedTip: 'Waits on a conversation the plan does not name',
+      done: 'done', dropped: 'dropped', missing: 'not in the plan', moreRunning: (n) => `${n} more running; the List shows them all`,
       ended: (n) => `${n} ended`, hideEnded: 'Hide ended', endedTip: 'Show what ended', hideTip: 'Fold what ended', more: (n) => `${n} more`,
       sub: 'sub-agent', bgTask: 'background task', detached: 'left running', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
@@ -71,6 +72,7 @@
       here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开',
       activity: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲' },
       lead: '主管', observer: '旁观', you: '你', waitsYou: '等你', doing: '在做', unnamed: '?', unnamedTip: '在等别的对话，计划没写是哪个',
+      done: '已完成', dropped: '已放弃', missing: '计划里没有', moreRunning: (n) => `另有 ${n} 个在跑，列表里都有`,
       ended: (n) => `已结束 ${n} 个`, hideEnded: '收起已结束', endedTip: '展开已结束的', hideTip: '收起已结束的', more: (n) => `其他 ${n} 个`,
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
@@ -365,12 +367,17 @@
         edge(from, nid || '', mutual.has(k) ? 'mutual' : 'wait', { toKey: k });
       } else if (a && a.kind === 'row') {
         const to = rowIds.get(str(a.row));
+        /* A row that names itself waits on nothing that can be drawn. */
+        if (str(a.row) === str(r.number)) continue;
         if (to) { curves.push({ from, to }); kinds.add('row'); }
         else {
           if (!outside.has(`row:${a.row}`)) {
             const nid = id();
-            nodes[nid] = { kind: 'row', row: str(a.row), title: str(a.title), tip: `${str(a.row)}. ${str(a.title)}` };
-            sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: nid, type: 'chip', spec: { kind: 'other', text: `${str(a.row)}. ${str(a.title)}`, w: 160 } });
+            /* A row of this plan that is not under way: closed (`state` done or dropped), or not in the plan (null). */
+            const said = a.state === 'done' || a.state === 'dropped' ? W[a.state] : a.state === null ? W.missing : '';
+            const text = `${str(a.row)}. ${str(a.title)}${said ? ` · ${said}` : ''}`;
+            nodes[nid] = { kind: 'row', row: str(a.row), title: str(a.title), tip: text };
+            sectionOf('right', 'waitsOn', W.waitsOn).items.push({ id: nid, type: 'chip', spec: { kind: 'other', text, w: 160 } });
             outside.set(`row:${a.row}`, nid);
           }
           edge(from, outside.get(`row:${a.row}`), 'row');
@@ -447,6 +454,8 @@
 
     /* The work it started, and its timers. */
     const done = [];
+    /* Running work past MAX_WORK: counted on a chip of its own, not with what ended. */
+    let overflow = 0;
     const started = sectionOf('right', 'started', W.startedHere);
     let shown = 0;
     const workCard = (spec, info, toMe = false) => {
@@ -465,7 +474,7 @@
       groups.get(k).push(s);
     }
     for (const [title, same] of groups) {
-      if (shown++ >= MAX_WORK) { done.push(...same); continue; }
+      if (shown++ >= MAX_WORK) { overflow += same.length; continue; }
       const first = same[0];
       const waits = same.some((s) => s.dot === 'waiting' || s.waiting === true);
       const dot = waits ? 'needs' : DOTS[str(first.dot)] || 'working';
@@ -479,7 +488,7 @@
     for (const [field, mark, kindWords] of WORK) {
       for (const e of list(m[field])) {
         if (ended(e)) { done.push(e); continue; }
-        if (shown++ >= MAX_WORK) { done.push(e); continue; }
+        if (shown++ >= MAX_WORK) { overflow++; continue; }
         const title = str(e.title || e.task || e.command || e.name || e.sessionId) || kindWords;
         workCard({ title, meta: [kindWords, e.state && field === 'sessions' ? str(e.state) : age(e.startMs, now)].filter(Boolean).join(' · '), engine: { mark, tone: 'work' },
           dot: e.state === 'blocked' ? 'needs' : 'working' },
@@ -495,6 +504,11 @@
     for (const t of timers.slice(0, MAX_WORK)) {
       workCard({ title: t.title.replace(/\s+/g, ' '), meta: t.meta, engine: { mark: 'T', tone: 'timer' }, dot: '' },
         { kind: 'timer', title: t.title, tip: str(t.e.prompt || t.e.objective || t.e.name || ''), detail: str(t.e.key) }, true);
+    }
+    if (overflow) {
+      const nid = id();
+      nodes[nid] = { kind: 'more', title: '', tip: W.moreRunning(overflow) };
+      started.items.push({ id: nid, type: 'chip', spec: { kind: 'more', text: W.more(overflow), w: 100, tip: W.moreRunning(overflow) } });
     }
     if (done.length) {
       if (showAll) {

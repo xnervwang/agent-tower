@@ -11,6 +11,7 @@
  * details' title is all of it, wrapped, at most three lines of it shown. The pill opens the map; the tasks end at the
  * step's gate.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { TITLE } = require('../helper/stand-in-turns/claude-map-task-title');
 
@@ -53,7 +54,7 @@ async function run(t) {
     if (!check(!!left, 'the turn ends with two commands in the background, and the pill under the box says "2 tasks"', { page: left || await read(), received: c.received() })) return;
 
     // 2. The pill opens the map: each row has its whole description, cut by the sheet at the row's end, and so has its hover.
-    await c.f.click('#background > summary');
+    await MAP_DIALOG.open(c.f);
     const list = await until(async () => { const m = await read(); return m.open && !m.back && m.rows.length === 2 ? m : null; }, 15000, 200);
     const l = list || await read();
     if (!check(!!list, 'a click on the pill opens the Agent map with the two commands under its background tasks', l)) return;

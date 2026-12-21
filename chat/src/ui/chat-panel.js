@@ -2128,9 +2128,17 @@ ${files.scripts}
   /* The dependency graph asked for this conversation on its agent map: its page comes to the front on it. */
   wantMap(sourceId, sessionId) {
     if (this.disposed || !this.namesThis(sourceId, sessionId)) return;
-    this.mapViewOn = true;
+    this.keepMapView(true);
     try { if (typeof this.panel.reveal === 'function') this.panel.reveal(this.panel.viewColumn, false); } catch (_) { /* not shown then */ }
     if (this.ready) this.post({ type: 'mapView', on: true });
+  }
+  /* Keeps whether the page shows the agent map view, for the conversation where a record keeps it (view.setMap, which
+     shows it on the conversation's other pages) and for this page. */
+  keepMapView(on) {
+    this.mapViewOn = on === true;
+    const id = this.ownConversationId();
+    if (!id || !this.view || typeof this.view.setMap !== 'function') return;
+    Promise.resolve().then(() => this.view.setMap(on === true, id, this)).catch((err) => this.showError(err));
   }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
@@ -2923,7 +2931,11 @@ ${files.scripts}
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
       if (this.view && typeof this.view.sub === 'function') sub = String(this.view.sub(viewOf) || 'all');
     } catch (_) { /* the defaults */ }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), ...(sub ? { sub } : {}) });
+    /* Whether the page shows the agent map view: as the conversation keeps it, or as this page last showed it where no
+       record keeps it. */
+    let map = this.mapViewOn;
+    try { if (this.view && typeof this.view.map === 'function') map = this.view.map(viewOf) === true; } catch (_) { map = this.mapViewOn; }
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), map, ...(sub ? { sub } : {}) });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -3331,7 +3343,7 @@ ${files.scripts}
         /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
            before the page was ready. */
         if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
-          try { if (this.depGraph.takeMapWanted(this.ownSourceId(), this.ownConversationId()) === true) this.mapViewOn = true; } catch (_) { /* not asked */ }
+          try { if (this.depGraph.takeMapWanted(this.ownSourceId(), this.ownConversationId()) === true) this.keepMapView(true); } catch (_) { /* not asked */ }
         }
         if (this.mapViewOn) this.post({ type: 'mapView', on: true });
         if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
@@ -3727,7 +3739,7 @@ ${files.scripts}
         break;
       /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
       case 'setMapView':
-        this.mapViewOn = msg.on === true;
+        this.keepMapView(msg.on === true);
         break;
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {

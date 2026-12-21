@@ -295,3 +295,73 @@ test('two rows waiting on a conversation that waits on this one: two red lines, 
   const red = r.edges.filter((e) => e.kind === 'mutual');
   assert.deepStrictEqual(red.map((e) => e.label), ['2', '']);
 });
+
+/* Whether a level or upright piece of a line runs through the inside of box `b`. */
+const through = (piece, b) => piece.x2 > b.x - b.w / 2 + 0.5 && piece.x1 < b.x + b.w / 2 - 0.5 && piece.y2 > b.y - b.h / 2 + 0.5 && piece.y1 < b.y + b.h / 2 - 0.5;
+/* The checks every layout passes: inside the picture, nothing overlapping, no box wider than a card, no line over a
+   box it does not join, no lane shared and lanes LANE_STEP apart. */
+function sound(r, what) {
+  const items = all(r);
+  for (const it of items) {
+    assert.ok(it.w <= G.CARD_W + 0.01, `${what}: ${it.id} is no wider than a card`);
+    assert.ok(it.x - it.w / 2 >= G.PAD - 0.01 && it.x + it.w / 2 <= r.width - G.PAD + 0.01 && it.y - it.h / 2 >= G.PAD - 0.01 && it.y + it.h / 2 <= r.height - G.PAD + 0.01, `${what}: ${it.id} inside`);
+  }
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${what}: ${items[i].id} and ${items[j].id} overlap`);
+  for (const e of r.edges) {
+    const own = new Set([e.from, e.to, ...(e.bus || [])]);
+    for (const piece of piecesOf(e.d)) for (const b of items) if (!own.has(b.id)) assert.ok(!through(piece, b), `${what}: the line ${e.from}>${e.to} runs over ${b.id}`);
+  }
+  const gapOf = (e) => [r.boxes[e.from].x, r.boxes[e.to].x].sort((a, b) => a - b).join('|');
+  const lanes = new Map();
+  for (const e of r.edges.filter((x) => x.lane !== undefined)) { if (!lanes.has(gapOf(e))) lanes.set(gapOf(e), []); lanes.get(gapOf(e)).push(e.lane); }
+  for (const l of lanes.values()) { l.sort((a, b) => a - b); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] >= G.LANE_STEP - 0.11, `${what}: lanes ${l[i - 1]} and ${l[i]}`); }
+}
+
+test('edge cases lay out soundly: nothing at all, only this conversation, no waits, a cycle, dozens of cards, long and right-to-left names', () => {
+  sound(G.build({}), 'nothing');
+  const alone = G.build({ me: { title: 'Only me', dot: 'idle' } });
+  sound(alone, 'only this conversation');
+  assert.deepStrictEqual([alone.cards.length, alone.chips.length, alone.edges.length], [1, 0, 0]);
+  const quiet = G.build({ links: { rows: [{ number: '1', title: 'Doing', state: 'doing' }] }, me: {} });
+  sound(quiet, 'no waits');
+  assert.strictEqual(quiet.edges.length, 0);
+  const cycle = G.build({ links: { rows: [
+    { number: '1', title: 'A', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '2', title: 'B', state: '' } },
+    { number: '2', title: 'B', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '1', title: 'A', state: '' } },
+    { number: '3', title: 'Itself', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '3', title: 'Itself', state: '' } },
+  ] }, me: {} });
+  sound(cycle, 'a cycle of rows');
+  assert.strictEqual(cycle.curves.length, 2, 'each row of the cycle a curve; one that names itself none');
+  const long = 'An exceedingly long title '.repeat(20);
+  const many = G.build({
+    map: { subagents: Array.from({ length: 40 }, (_, i) => ({ key: `s${i}`, kind: 'subagent', title: `${long}${i}` })), background: Array.from({ length: 30 }, (_, i) => ({ key: `b${i}`, kind: 'command', command: `job ${i}` })) },
+    links: { supervisors: Array.from({ length: 9 }, (_, i) => ({ key: `codex:s${i}`, sourceId: 'codex', sessionId: `s${i}`, title: `שיחה ${i} ${long}`, lead: i === 0 })),
+      manages: Array.from({ length: 9 }, (_, i) => ({ key: `codex:m${i}`, sourceId: 'codex', sessionId: `m${i}`, title: `被管的对话 ${i} ${long}` })),
+      rows: Array.from({ length: 20 }, (_, i) => ({ number: String(i + 1), title: long, state: 'waiting', waitingOn: i % 2 ? 'user' : 'session', question: 'Q?' })) },
+    me: { title: long },
+  });
+  sound(many, 'dozens of cards');
+  assert.ok(byKind(many, 'more').some((c) => c.text === '60 more'), 'the work past the limit is counted as running, not as ended');
+  assert.ok(!byKind(many, 'ended').length, 'nothing ended');
+  sound(G.build({ map: map(), links: links(), me: { title: long }, narrow: true }), 'narrow');
+});
+
+test('a row waiting on a row that is closed or not in the plan says so; a supervisor that also waits keeps both lines', () => {
+  const r = G.build({ links: { rows: [
+    { number: '1', title: 'Wait on 9', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '9', title: 'Closed one', state: 'done' } },
+    { number: '2', title: 'Wait on 8', state: 'waiting', waitingOn: 'other', awaits: { kind: 'row', row: '8', title: '', state: null } },
+  ], supervisors: [{ key: 'codex:sup', sourceId: 'codex', sessionId: 'sup', title: 'Lead', lead: true }],
+  waitedBy: [{ key: 'codex:sup', sourceId: 'codex', sessionId: 'sup', title: 'Lead', rows: [{ number: '3', title: 'x' }] }] }, me: {} });
+  sound(r, 'closed rows and a waiting supervisor');
+  assert.ok(r.chips.some((c) => c.text === '9. Closed one · done'));
+  assert.ok(r.chips.some((c) => c.text === '8.  · not in the plan'));
+  const sup = r.cards.find((c) => r.nodes[c.id].key === 'codex:sup');
+  assert.deepStrictEqual(r.edges.filter((e) => e.from === sup.id).map((e) => e.kind).sort(), ['manage', 'wait']);
+});
+
+test('malformed links and maps are read as far as they go', () => {
+  const r = G.build({ map: { subagents: 'many', background: [null, 3, { key: 'b', kind: 'command', command: 7 }] },
+    links: { rows: [null, 'x', { number: 4, title: 5, state: 'waiting', waitingOn: 'session', awaits: 'codex:x' }], supervisors: [{}], waitedBy: [{ rows: 'none' }] }, me: { title: 9 } });
+  sound(r, 'malformed');
+  assert.ok(r.cards.length >= 2);
+});

@@ -17,6 +17,7 @@
  * report formatted (bold words, a list) under Show as written in a dialog's quiet ink, underlined, which shows the report as
  * written and says Show formatted. The theme is put back.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { FOLD } = require('../helper/stand-in-turns/claude-command-fold');
@@ -168,7 +169,7 @@ async function run(t) {
     if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
 
     // The subagent's report in its details.
-    await c.f.click('#background > summary');
+    await MAP_DIALOG.open(c.f);
     const m = await when((r) => r.map.open && r.map.cards.includes(FOLD.agent.description));
     if (check(!!m, 'the Agent map opens with the subagent that ended', m || await now())) {
       await c.f.evaluate((name) => { const n = [...document.querySelectorAll('#background .map-card .map-name')].find((x) => x.textContent.trim() === name); if (n) n.closest('.map-card').click(); }, FOLD.agent.description);

@@ -19,6 +19,7 @@
  *
  * Keys are pressed on Linux and macOS; on Windows the commands are run instead.
  */
+const MAP_DIALOG = require('./map-dialog');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -522,7 +523,7 @@ async function run(ctx) {
       check(!!pill, 'the background pill counts the detached command', pill);
       const ringed = await until(async () => { const s = await ext('return api.test.snapshot(arg);', autoId); return s && s.activity === 'background' ? s : null; }, 5000);
       check(!!ringed && ringed.detached === 1, 'the conversation is in the background state once its turn is over', ringed);
-      if (pill) await f.click('#background > summary');
+      if (pill) await MAP_DIALOG.open(f);
       const rows = pill ? await until(async () => { const r = await cards('detached'); return r.length ? r : null; }, 5000) : [];
       const mine = (rows || []).find((r) => /sleep 287/.test(r.text) && r.text.includes(`detached · pid ${child.pid} · started `));
       check(!!mine, 'its card in the agent map shows the command line, the pid and when it started', rows);
@@ -556,7 +557,7 @@ async function run(ctx) {
       await ext('return api.test.rescanDetached();');
       const pill = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden && /1 opencode run/.test(b.querySelector('summary').textContent) ? b.querySelector('summary').textContent : null; }), 15000);
       check(!!pill && !/detached/.test(pill), 'the background pill counts it as an opencode run', pill);
-      if (pill) await f.click('#background > summary');
+      if (pill) await MAP_DIALOG.open(f);
       const rows = pill ? await until(async () => { const r = await cards('run'); return r.length ? r : null; }, 5000) : [];
       const mine = (rows || []).find((r) => /opencode run look around/.test(r.text) && r.text.includes(`opencode run · pid ${runner.pid} · started `));
       check(!!mine && mine.stop, 'its card has the command line, the pid and the start time, and a Stop button', rows);
