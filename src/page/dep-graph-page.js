@@ -9,10 +9,11 @@
  * connected: their supervisors above, the conversations they wait on to the right, those they manage below, those that
  * wait on them to the left. The rest are one box, "N more", which shows them on an outer ring when clicked.
  *
- * A box is solid for this window, grey for another window, dashed for Agent Tower's background process and dotted for
- * a conversation nothing has open; yellow when it waits on the user, with "waits on you n" and "?: n" for rows waiting on
- * a conversation they do not name. A line is a wait, labelled with the number of rows; red when two conversations wait on
- * each other; thin and dashed from a supervisor to what it manages.
+ * Each conversation is a compact card (media/graph-cards.js): its agent's mark, its title, where it is, its status dot,
+ * and small badges, "waits on you n" and "?: n" for rows waiting on a conversation they do not name. The card's border
+ * is the accent for this window, plain for another window, dashed for Agent Tower's background process and dotted for
+ * a conversation nothing has open. A line is a wait, with the number of rows on it; red when two conversations wait on
+ * each other; dashed and quiet from a supervisor to what it manages, dotted to what it only observes.
  *
  * A click on a box shows a card beside it: the latest line of its reply, what it waits on and how many sub-agents run in
  * it, with Open conversation and Show agent map; a double click opens it. The wheel zooms, a drag moves the picture.
@@ -25,11 +26,11 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DepGraphPage = api;
 }(typeof self !== 'undefined' ? self : this, (root) => {
-  const W = 200;
-  const H = 66;
-  const GAP = 36;
+  /* The cards' size, media/graph-cards.js CARD_W and CARD_H. */
+  const W = 216;
+  const H = 44;
+  const GAP = 28;
   const OTHERS = 'others';
-  const ENGINE_CLASS = { 'claude-code': 'claude', codex: 'codex', opencode: 'opencode', 'opencode-plus': 'opencode', antigravity: 'antigravity' };
 
   /* Which side of the centre a ring node goes on: 0 top (supervisors), 1 right (waited on), 2 bottom (managed and the
      rest), 3 left (waiting on the centre). */
@@ -107,7 +108,7 @@
     const ring = (m.ring || []).map((n) => ({ key: n.key, side: sideOf(n.key, centerKeys, m.edges || []), title: n.title || '' }));
     ring.sort((a, b) => a.side - b.side || a.title.localeCompare(b.title));
     const inner = [...at.values()];
-    let rx = halfW + W + 60, ry = halfH + H + 70;
+    let rx = halfW + W + 120, ry = halfH + H + 70;
     const per = ring.length * (W * 0.9 + GAP);
     const perimeter = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
     while (ring.length && perimeter(rx, ry) < per) { rx *= 1.1; ry *= 1.1; }
@@ -116,49 +117,29 @@
     let outerR = { rx: one.rx, ry: one.ry };
     const outer = (m.outer || []).map((n) => ({ key: n.key, side: 2, title: n.title || '' })).sort((a, b) => a.title.localeCompare(b.title));
     if (outer.length) {
-      let orx = one.rx + W + 120, ory = one.ry + H + 120;
+      let orx = one.rx + W + 60, ory = one.ry + H + 60;
       while (perimeter(orx, ory) < outer.length * (W * 0.9 + GAP)) { orx *= 1.1; ory *= 1.1; }
       const two = onEllipse(outer, orx, ory, [...at.values()]);
       for (const [k, p] of two.at) at.set(k, p);
       outerR = { rx: two.rx, ry: two.ry };
     }
     if (m.others && m.others.count > 0) {
-      const ox = ring.length ? outerR.rx * 0.78 + W * 0.6 : halfW + W + 80;
-      const oy = ring.length ? outerR.ry * 0.78 + H : halfH + H + 60;
+      const ox = ring.length ? outerR.rx * 0.8 + W * 0.45 : halfW + W + 60;
+      const oy = ring.length ? outerR.ry * 0.8 + H * 0.8 : halfH + H + 40;
       at.set(OTHERS, { x: ox, y: oy });
     }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of at.values()) { x0 = Math.min(x0, p.x - W / 2); y0 = Math.min(y0, p.y - H / 2); x1 = Math.max(x1, p.x + W / 2); y1 = Math.max(y1, p.y + H / 2); }
     if (!at.size) { x0 = -W; y0 = -H; x1 = W; y1 = H; }
-    return { at, bounds: { x: x0 - 40, y: y0 - 40, w: x1 - x0 + 80, h: y1 - y0 + 80 } };
+    return { at, bounds: { x: x0 - 24, y: y0 - 24, w: x1 - x0 + 48, h: y1 - y0 + 48 } };
   }
 
-  /* Where a line from the box at `p` to the box at `q` leaves it: the middle of its left or right side when the boxes
-     do not overlap across, else of its top or bottom, moved along that side by `offset`. The centre is a column, so a
-     line that leaves a centre box sideways passes beside the boxes above and below it rather than through them. */
-  function anchor(p, q, offset = 0) {
-    const dx = q.x - p.x, dy = q.y - p.y;
-    if (Math.abs(dx) >= W * 0.75) return { x: p.x + Math.sign(dx || 1) * (W / 2 + 2), y: p.y + offset, side: 'x' };
-    return { x: p.x + offset, y: p.y + Math.sign(dy || 1) * (H / 2 + 2), side: 'y' };
-  }
-  /* For the tests: where the line from `p` towards `q` leaves the box at `p`. */
-  const border = (p, q) => anchor(p, q);
-
-  /* A curved path from box `a` to box `b`: { d, mid }. `offset` moves both ends along their sides, which keeps the two
-     lines of a pair that wait on each other apart; `bend` bends it by that share of its length. */
-  function curve(a, b, bend, offset = 0) {
-    const p0 = anchor(a, b, offset), p2 = anchor(b, a, offset);
-    const dx = p2.x - p0.x, dy = p2.y - p0.y;
-    const ctrl = { x: (p0.x + p2.x) / 2 - dy * bend, y: (p0.y + p2.y) / 2 + dx * bend };
-    const mid = { x: 0.25 * p0.x + 0.5 * ctrl.x + 0.25 * p2.x, y: 0.25 * p0.y + 0.5 * ctrl.y + 0.25 * p2.y };
-    return { d: `M${p0.x.toFixed(1)},${p0.y.toFixed(1)} Q${ctrl.x.toFixed(1)},${ctrl.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`, mid };
-  }
-
-  const api = { layout, border, curve, sideOf, anglesOf, W, H, OTHERS };
+  const api = { layout, sideOf, anglesOf, W, H, OTHERS };
   const doc = root && root.document;
   if (!doc || !doc.getElementById('graph')) return api;
 
   /* ---------- the page ---------- */
+  const GC = root.GraphCards;
   const vscode = typeof root.acquireVsCodeApi === 'function' ? root.acquireVsCodeApi() : { postMessage() {}, getState() { return null; }, setState() {} };
   let words = {};
   try { words = JSON.parse(doc.getElementById('words').textContent || '{}'); } catch (_) { words = {}; }
@@ -180,8 +161,19 @@
   $('allWords').textContent = words.showAll || '';
   $('manageWords').textContent = words.supervisors || '';
   $('fit').textContent = words.fit || 'Fit';
-  const legend = $('legend');
-  for (const line of words.legend || []) legend.append(html('span', 'legend-item', line));
+  const legendBox = $('legend');
+  const legendItems = (m) => {
+    const kinds = new Set((m.edges || []).map((e) => (e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait')));
+    const nodes = [...(m.center || []), ...(m.ring || []), ...(m.outer || [])];
+    const places = new Set(nodes.map((n) => (n.where && n.where.kind) || 'none'));
+    const L = words.legendItems || {};
+    return [
+      ...['here', 'window', 'background', 'none'].filter((k) => places.has(k)).map((k) => ({ kind: k, text: L[k] || k })),
+      ...(nodes.some((n) => n.waitsUser > 0) ? [{ kind: 'youBadge', text: L.you || 'waits on you' }] : []),
+      ...['wait', 'mutual', 'manage', 'observe'].filter((k) => kinds.has(k)).map((k) => ({ kind: k, text: L[k] || k })),
+      ...(nodes.some((n) => n.waitsUnknown > 0) ? [{ kind: 'text', text: L.unknown || '?: n' }] : []),
+    ];
+  };
 
   let model = null;
   let pending = null;
@@ -199,82 +191,39 @@
   $('manage').addEventListener('change', tellOptions);
   $('fit').addEventListener('click', () => { fitted = false; apply(); });
 
-  /* A title cut to fit `width` pixels in at most `lines` lines, by the page's own font. */
-  const measure = doc.createElement('canvas').getContext('2d');
-  const fontOf = (size, weight = 400) => `${weight} ${size}px ${getComputedStyle(doc.body).fontFamily || 'sans-serif'}`;
-  /* Words of Latin text stay whole; a CJK character is a word of its own. */
-  const tokens = (text) => String(text || '').match(/[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]|[^\s\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]+\s*|\s+/g) || [];
-  function wrap(text, width, lines, font) {
-    measure.font = font;
-    const fit = (t) => measure.measureText(t).width <= width;
-    const out = [];
-    let line = '';
-    const words = tokens(text);
-    for (let i = 0; i < words.length; i++) {
-      const next = line + words[i];
-      if (fit(next.trimEnd())) { line = next; continue; }
-      if (out.length === lines - 1 || !line) {
-        /* The last line, or a word longer than a line: cut it with an ellipsis. */
-        let cut = (line || '') + words.slice(i).join('');
-        if (fit(cut.trimEnd())) { out.push(cut.trimEnd()); return out; }
-        while (cut && !fit(cut.trimEnd() + '\u2026')) cut = cut.slice(0, -1);
-        out.push(cut.trimEnd() + '\u2026');
-        return out;
-      }
-      out.push(line.trimEnd());
-      line = words[i].trimStart();
-    }
-    if (line.trim()) out.push(line.trimEnd());
-    return out;
-  }
   const placeWords = (n) => {
     const w = n.where || {};
     if (w.kind === 'here') return words.here;
-    if (w.kind === 'window') return w.label ? `${words.window} · ${w.label}` : words.window;
+    if (w.kind === 'window') return w.label ? fmt(words.windowNamed, w.label) : words.window;
     if (w.kind === 'background') return words.background;
     return words.none;
+  };
+  /* A card's second line: where it is and how many rows are under way; for this window's own, whose border says where
+     it is, the rows alone. */
+  const metaOf = (n) => {
+    const doing = n.doing > 0 ? fmt(words.doingN, n.doing) : '';
+    if (n.where && n.where.kind === 'here') return doing || placeWords(n);
+    return [placeWords(n), doing].filter(Boolean).join(' \u00b7 ');
   };
   const byKey = new Map();
 
   function drawNode(g, n, p) {
-    const kind = (n.where && n.where.kind) || 'none';
-    const cls = ['box', `at-${kind}`, n.waitsUser > 0 ? 'you' : '', selected === n.key ? 'selected' : '', n.supervisor ? 'steward' : ''].filter(Boolean).join(' ');
-    const box = el('g', { class: cls, transform: `translate(${(p.x - W / 2).toFixed(1)},${(p.y - H / 2).toFixed(1)})`, 'data-key': n.key, tabindex: 0 }, g);
-    el('rect', { class: 'frame', width: W, height: H, rx: 8 }, box);
-    el('rect', { class: `engine ${ENGINE_CLASS[n.sourceId] || 'other'}`, x: 0, y: 6, width: 4, height: H - 12, rx: 2 }, box);
-    const lines = wrap(n.title || n.sessionId.slice(0, 8), W - 22, 2, fontOf(12, 600));
-    lines.forEach((t, i) => { const tx = el('text', { class: 'title', x: 12, y: 21 + i * 15 }, box); tx.textContent = t; });
     const badges = [];
-    if (n.waitsUser > 0) badges.push({ cls: 'b-you', text: `${words.waitsYou} ${n.waitsUser}` });
-    if (n.waitsUnknown > 0) badges.push({ cls: 'b-unknown', text: `${words.unknown}: ${n.waitsUnknown}` });
-    if (n.supervisor) badges.push({ cls: 'b-steward', text: words.supervisor });
-    /* The badges sit on the box's top edge, at its right end, so they take no room from the words. */
-    let bx = W - 8;
-    measure.font = fontOf(10, 600);
-    for (const b of badges.reverse()) {
-      const w = Math.ceil(measure.measureText(b.text).width) + 12;
-      bx -= w;
-      el('rect', { class: `badge ${b.cls}`, x: bx, y: -8, width: w, height: 16, rx: 8 }, box);
-      const t = el('text', { class: `badge-text ${b.cls}`, x: bx + w / 2, y: 4, 'text-anchor': 'middle' }, box);
-      t.textContent = b.text;
-      bx -= 4;
-    }
-    const placeLine = wrap(placeWords(n), W - 22, 1, fontOf(10));
-    const pt = el('text', { class: 'place', x: 12, y: H - 9 }, box);
-    pt.textContent = placeLine[0] || '';
-    const tip = el('title', {}, box);
-    tip.textContent = [n.title, placeWords(n), n.last ? `${words.last}: ${n.last}` : ''].filter(Boolean).join('\n');
-    box.addEventListener('click', (e) => { e.stopPropagation(); select(n.key); });
-    box.addEventListener('dblclick', (e) => { e.stopPropagation(); open(n, 'open'); });
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(n, 'open'); if (e.key === ' ') { e.preventDefault(); select(n.key); } });
+    if (n.waitsUser > 0) badges.push({ kind: 'you', text: `${words.waitsYou} ${n.waitsUser}` });
+    if (n.waitsUnknown > 0) badges.push({ kind: 'unknown', text: `?: ${n.waitsUnknown}` });
+    const card = GC.card(g, { x: p.x, y: p.y, w: W, h: H, title: n.title || n.sessionId.slice(0, 8), meta: metaOf(n), engine: n.sourceId,
+      dot: n.dot || '', badges, place: (n.where && n.where.kind) || 'none', steward: !!n.supervisor, key: n.key,
+      cls: selected === n.key ? 'gc-selected' : '',
+      tip: [n.title, placeWords(n), n.last ? `${words.last}: ${n.last}` : ''].filter(Boolean).join('\n') });
+    card.addEventListener('click', (e) => { e.stopPropagation(); select(n.key); });
+    card.addEventListener('dblclick', (e) => { e.stopPropagation(); open(n, 'open'); });
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(n, 'open'); if (e.key === ' ') { e.preventDefault(); select(n.key); } });
   }
 
   function drawOthers(g, p) {
-    const box = el('g', { class: 'box others', transform: `translate(${(p.x - W / 2).toFixed(1)},${(p.y - H / 2).toFixed(1)})`, tabindex: 0 }, g);
-    el('rect', { class: 'frame', width: W, height: H, rx: 8 }, box);
-    const t = el('text', { class: 'title', x: W / 2, y: H / 2 + 4, 'text-anchor': 'middle' }, box);
-    t.textContent = fmt(model.others.waitsUser ? words.others : words.othersNoYou, model.others.count, model.others.waitsUser);
-    box.addEventListener('click', (e) => { e.stopPropagation(); $('all').checked = true; tellOptions(); });
+    const text = fmt(model.others.waitsUser ? words.others : words.othersNoYou, model.others.count, model.others.waitsUser);
+    const chip = GC.chip(g, { x: p.x, y: p.y, text, kind: 'more', w: W, tip: words.showAll });
+    chip.addEventListener('click', (e) => { e.stopPropagation(); $('all').checked = true; tellOptions(); });
   }
 
   function paint() {
@@ -284,33 +233,20 @@
     for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
     const { at, bounds } = layout(model);
     svg.replaceChildren();
-    const defs = el('defs', {}, svg);
-    for (const [id, cls] of [['arrow', 'wait'], ['arrowRed', 'mutual'], ['arrowGrey', 'manage']]) {
-      const mk = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
-      el('path', { d: 'M0,0 L10,5 L0,10 z', class: `head ${cls}` }, mk);
-    }
+    GC.defs(svg);
     const world = el('g', { id: 'world' }, svg);
     const lines = el('g', { class: 'edges' }, world);
     const boxes = el('g', { class: 'boxes' }, world);
-    /* The counts above the boxes, so that a line passing behind a box keeps its number in sight. */
+    /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
     const labels = el('g', { class: 'labels' }, world);
+    const box = (k) => { const p = at.get(k); return p ? { x: p.x, y: p.y, w: W, h: k === OTHERS ? 22 : H } : null; };
     for (const e of model.edges || []) {
-      const a = at.get(e.from), b = at.get(e.to);
+      const a = box(e.from), b = box(e.to);
       if (!a || !b) continue;
-      const cls = e.kind === 'manage' ? `edge manage${e.lead ? ' lead' : ''}` : `edge wait${e.mutual ? ' mutual' : ''}`;
-      const c = curve(a, b, e.kind === 'manage' ? 0.03 : 0.06, e.mutual ? (e.from < e.to ? -9 : 9) : 0);
-      const path = el('path', { d: c.d, class: cls, 'data-from': e.from, 'data-to': e.to,
-        'marker-end': `url(#${e.kind === 'manage' ? 'arrowGrey' : e.mutual ? 'arrowRed' : 'arrow'})` }, lines);
-      if (e.kind === 'wait') path.setAttribute('stroke-width', String(Math.min(4, 1.2 + Math.log2(1 + e.count))));
-      const tip = el('title', {}, path);
-      tip.textContent = (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') || `${e.count}`;
-      if (e.kind === 'wait') {
-        const lg = el('g', { class: `count${e.mutual ? ' mutual' : ''}`, transform: `translate(${c.mid.x.toFixed(1)},${c.mid.y.toFixed(1)})` }, labels);
-        el('rect', { x: -9, y: -8, width: 18, height: 16, rx: 8 }, lg);
-        const t = el('text', { x: 0, y: 4, 'text-anchor': 'middle' }, lg);
-        t.textContent = String(e.count);
-        el('title', {}, lg).textContent = tip.textContent;
-      }
+      const kind = e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait';
+      GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '',
+        offset: e.mutual ? (e.from < e.to ? -7 : 7) : 0, fromKey: e.from, toKey: e.to,
+        tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
     }
     for (const [k, p] of at) {
       if (k === OTHERS) { drawOthers(boxes, p); continue; }
@@ -320,15 +256,17 @@
     svg.dataset.bounds = JSON.stringify(bounds);
     $('empty').hidden = at.size > 0;
     $('empty').textContent = words.empty || '';
-    if (model.more > 0) legend.dataset.more = fmt(words.more, model.more); else delete legend.dataset.more;
+    GC.legend(legendBox, legendItems(model));
+    if (model.more > 0) legendBox.append(html('span', 'gc-legend-item', fmt(words.more, model.more)));
     if (!fitted) fit(bounds);
     apply();
     if (selected && byKey.has(selected)) showPop(selected); else hidePop();
   }
 
+  /* The whole graph in view, at its own size or smaller, never larger: cards stay the size of the page's text. */
   function fit(bounds) {
     const r = stage.getBoundingClientRect();
-    const k = Math.min(1.25, Math.max(0.2, Math.min(r.width / bounds.w, r.height / bounds.h)));
+    const k = Math.min(1, Math.max(0.35, Math.min(r.width / bounds.w, r.height / bounds.h)));
     view = { k, x: r.width / 2 - (bounds.x + bounds.w / 2) * k, y: r.height / 2 - (bounds.y + bounds.h / 2) * k };
     fitted = true;
   }
@@ -341,27 +279,29 @@
 
   function select(key) {
     selected = selected === key ? '' : key;
-    for (const b of svg.querySelectorAll('.box')) b.classList.toggle('selected', b.dataset.key === selected);
-    for (const p of svg.querySelectorAll('.edge')) p.classList.toggle('dim', !!selected && p.dataset.from !== selected && p.dataset.to !== selected);
+    for (const b of svg.querySelectorAll('.gc-card')) b.classList.toggle('gc-selected', b.dataset.key === selected);
+    for (const p of svg.querySelectorAll('.gc-edge')) p.classList.toggle('gc-dim', !!selected && p.dataset.from !== selected && p.dataset.to !== selected);
     if (selected) showPop(selected); else hidePop();
   }
   function hidePop() { pop.hidden = true; pop.replaceChildren(); }
   function showPop(key) {
     const n = byKey.get(key);
-    const g = svg.querySelector(`.box[data-key="${CSS.escape(key)}"]`);
+    const g = svg.querySelector(`.gc-card[data-key="${CSS.escape(key)}"]`);
     if (!n || !g) { hidePop(); return; }
     pop.replaceChildren();
-    pop.append(html('div', 'pop-title', n.title || n.sessionId));
-    pop.append(html('div', 'pop-place', placeWords(n)));
-    const row = (label, text) => { const d = html('div', 'pop-row'); d.append(html('span', 'pop-label', label), html('span', 'pop-text', text)); pop.append(d); };
-    row(words.last, n.last || '—');
+    const top = html('div', 'pop-head');
+    top.append(html('span', `pop-mark pop-mark-${GC.ENGINES[n.sourceId] || 'other'}`), html('span', 'pop-title', n.title || n.sessionId));
+    pop.append(top);
+    pop.append(html('div', 'pop-place', [placeWords(n), n.supervisor ? words.supervisor : ''].filter(Boolean).join(' \u00b7 ')));
+    const row = (label, text, cls = '') => { const d = html('div', 'pop-row'); d.append(html('span', 'pop-label', label), html('span', `pop-text ${cls}`, text)); pop.append(d); };
+    row(words.last, n.last || '\u2014');
     const waits = [];
-    if (n.waitsUser) waits.push(`${words.you} ${n.waitsUser}`);
+    if (n.waitsUser) waits.push(`${words.you} \u00b7 ${n.waitsUser}`);
     for (const e of model.edges || []) if (e.kind === 'wait' && e.from === key) {
       const t = e.to === OTHERS ? fmt(words.othersNoYou, model.others.count, 0) : ((byKey.get(e.to) || {}).title || e.to);
-      waits.push(`${t} ${e.count}`);
+      waits.push(`${t} \u00b7 ${e.count}`);
     }
-    if (n.waitsUnknown) waits.push(`${words.unnamed} ${n.waitsUnknown}`);
+    if (n.waitsUnknown) waits.push(`${words.unnamed} \u00b7 ${n.waitsUnknown}`);
     row(words.waitingFor, waits.length ? waits.join('\n') : words.nothing);
     row(words.subagents, Number.isInteger(n.subagents) ? String(n.subagents) : words.unknownCount);
     const doing = (n.rows || []).filter((r) => r.state === 'doing').slice(0, 3).map((r) => `${r.number}. ${r.title}`);
@@ -377,25 +317,25 @@
     pop.hidden = false;
     const r = g.getBoundingClientRect(), s = stage.getBoundingClientRect();
     const pw = pop.offsetWidth || 280, ph = pop.offsetHeight || 160;
-    let left = r.right - s.left + 10;
-    if (left + pw > s.width - 6) left = Math.max(6, r.left - s.left - pw - 10);
-    const top = Math.min(Math.max(6, r.top - s.top), Math.max(6, s.height - ph - 6));
+    let left = r.right - s.left + 8;
+    if (left + pw > s.width - 6) left = Math.max(6, r.left - s.left - pw - 8);
+    const top2 = Math.min(Math.max(6, r.top - s.top), Math.max(6, s.height - ph - 6));
     pop.style.left = `${left}px`;
-    pop.style.top = `${top}px`;
+    pop.style.top = `${top2}px`;
   }
   function open(n, type) { vscode.postMessage({ type, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title || '' }); }
 
   stage.addEventListener('click', (e) => { if (!pop.contains(e.target)) { if (selected) select(selected); } });
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) select(selected); });
   let drag = null;
-  svg.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.box')) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.gc-card, .gc-chip')) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', (e) => { if (!drag) return; view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; apply(); });
   svg.addEventListener('pointerup', () => { drag = null; });
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
     const s = stage.getBoundingClientRect();
     const mx = e.clientX - s.left, my = e.clientY - s.top;
-    const k = Math.min(3, Math.max(0.15, view.k * Math.exp(-e.deltaY * 0.0015)));
+    const k = Math.min(2.5, Math.max(0.2, view.k * Math.exp(-e.deltaY * 0.0015)));
     view = { k, x: mx - ((mx - view.x) * k) / view.k, y: my - ((my - view.y) * k) / view.k };
     apply();
   }, { passive: false });
@@ -409,7 +349,7 @@
     model = msg.model;
     if (msg.opts) { $('all').checked = msg.opts.all === true; $('manage').checked = msg.opts.manage !== false; }
     const t = new Date(msg.at || Date.now());
-    $('updated').textContent = `${words.updated} ${t.toLocaleTimeString()}`;
+    $('updated').textContent = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     if (first) fitted = false;
     paint();
   });

@@ -30,6 +30,7 @@ const sessionWindows = require('./session-windows');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
 const engineRegistry = require('./engines/registry');
+const rules = require('./session-rules');
 
 const ACTIVE_DAYS = 3;
 const SCAN_MS = 3 * 60e3;
@@ -143,7 +144,10 @@ function createDepGraph(host, opts = {}) {
           : vs.length ? { kind: 'window', label: vs[0].label || 'another program' }
             : r.live || (r.elsewhere || []).some((x) => x.background) ? { kind: 'background', label: 'Agent Tower background' }
               : { kind: 'none', label: '' };
-      out.set(k, { where, title: withoutMarks(r.title || ''), row: r });
+      /* The row's dot as the list draws it (src/session-rules.js dotOf): red when it needs the user, green while a turn
+         runs, a ring for background work alone. */
+      const dot = { red: 'needs', green: 'working', greenRing: 'background' }[rules.dotOf(r)] || 'idle';
+      out.set(k, { where, title: withoutMarks(r.title || ''), row: r, dot });
     }
     let others = new Map();
     try { others = sessionWindows.elsewhere(registry.list().map((e) => ({ sourceId: e.id, planDir: sources.planDirOf(e.source) }))); } catch (_) { others = new Map(); }
@@ -153,7 +157,7 @@ function createDepGraph(host, opts = {}) {
       const k = keys.keyOf(ids[0], ids[1]);
       if (!k || out.has(k)) continue;
       const w = wins[0] || {};
-      out.set(k, { where: { kind: 'window', label: w.name || `process ${w.pid}` }, title: '', row: null });
+      out.set(k, { where: { kind: 'window', label: w.name || `process ${w.pid}` }, title: '', row: null, dot: '' });
     }
     return out;
   }
@@ -191,7 +195,7 @@ function createDepGraph(host, opts = {}) {
       const titled = side(`${base}.title.json`, (d) => (d && typeof d.title === 'string' ? d.title : ''));
       const subagents = side(`${base}.tasks`, (d) => (d && Array.isArray(d.tasks) ? d.tasks.filter((t) => t && t.type === 'subagent' && t.status === 'running').length : null));
       const place = where.get(k);
-      convs.set(k, { sourceId: f.sourceId, sessionId: f.sessionId, title: (place && place.title) || titled || '', where: place ? place.where : { kind: 'none', label: '' },
+      convs.set(k, { sourceId: f.sourceId, sessionId: f.sessionId, title: (place && place.title) || titled || '', where: place ? place.where : { kind: 'none', label: '' }, dot: place ? place.dot : '',
         plan, reply, subagents: Number.isInteger(subagents) ? subagents : null });
       if (plan && !plan.error) for (const { n } of graphs.walk(plan.nodes)) if (n.awaits && n.awaits.kind === 'session' && n.awaits.title) {
         const ak = keys.keyOf(n.awaits.sourceId, n.awaits.sessionId);
@@ -202,14 +206,14 @@ function createDepGraph(host, opts = {}) {
     for (const [k, p] of where) {
       if (convs.has(k) || (p.where.kind !== 'here' && !wanted.has(k))) continue;
       const ids = keys.parse(k);
-      if (ids) convs.set(k, { sourceId: ids.sourceId, sessionId: ids.sessionId, title: p.title, where: p.where, plan: null, reply: null, subagents: null });
+      if (ids) convs.set(k, { sourceId: ids.sourceId, sessionId: ids.sessionId, title: p.title, where: p.where, dot: p.dot, plan: null, reply: null, subagents: null });
     }
     const next = graphs.build({ convs, stewards, leads, titles });
     /* A conversation known only from an edge gets its place from the window entries, or the conversation host. */
     for (const n of next.nodes.values()) {
       if (convs.has(n.key)) continue;
       const p = where.get(n.key);
-      if (p) { n.where = p.where; if (!n.title) n.title = p.title; continue; }
+      if (p) { n.where = p.where; n.dot = p.dot; if (!n.title) n.title = p.title; continue; }
       let bg = false;
       try { bg = typeof host.hostAlive === 'function' && host.hostAlive(n.sourceId, n.sessionId) === true; } catch (_) { bg = false; }
       if (bg) n.where = { kind: 'background', label: 'Agent Tower background' };
@@ -219,7 +223,7 @@ function createDepGraph(host, opts = {}) {
     graph.at = at;
     const meaning = JSON.stringify([[...graph.here].sort(), [...graph.nodes.values()].map((n) => [n.key, n.title, n.where.kind, n.where.label, n.doing, n.waitsUser,
       n.waitsUnknown, n.waitsOthers, n.waitedBy, n.last, n.subagents, n.rows.map((r) => [r.number, r.title, r.state, r.waitingOn])]).sort(),
-    graph.edges.map((e) => [e.kind, e.from, e.to, e.count, e.lead]).sort()]);
+    graph.edges.map((e) => [e.kind, e.from, e.to, e.count, e.lead]).sort(), [...graph.nodes.values()].map((n) => n.dot || '')]);
     if (meaning === sig) return;
     sig = meaning;
     for (const fn of [...listeners]) { try { fn(); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); } }

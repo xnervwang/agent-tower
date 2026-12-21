@@ -1,0 +1,115 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The cards and lines of media/graph-cards.js, for the agent map view and the dependency graph tab. Colours come from
+   the theme; the three agents' marks are the colours of Agent Tower's icon, a shade deeper on a light theme. */
+:root, body {
+  --gc-claude: #ff8a5b;
+  --gc-codex: #3dd68c;
+  --gc-opencode: #5aa9ff;
+  --gc-antigravity: #c792ea;
+  --gc-mark-ink: #1b1b1b;
+  --gc-fg: var(--vscode-foreground, #cccccc);
+  --gc-dim: var(--vscode-descriptionForeground, #9d9d9d);
+  --gc-ground: var(--vscode-editor-background, #1e1e1e);
+  --gc-card: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 88%, var(--gc-fg) 12%);
+  --gc-border: color-mix(in srgb, var(--gc-fg) 22%, transparent);
+  --gc-accent: var(--vscode-focusBorder, #0078d4);
+  --gc-wait: color-mix(in srgb, var(--gc-fg) 58%, transparent);
+  --gc-red: var(--vscode-charts-red, #f14c4c);
+  --gc-amber: #e2b340;
+  --gc-amber-ink: #1f1f1f;
+  --gc-blue: var(--vscode-charts-blue, #3794ff);
+  --gc-purple: var(--vscode-charts-purple, #b180d7);
+  --gc-green: var(--vscode-charts-green, #89d185);
+  --gc-quiet: color-mix(in srgb, var(--gc-fg) 36%, transparent);
+  --gc-pill: color-mix(in srgb, var(--gc-fg) 14%, transparent);
+}
+body.vscode-light {
+  --gc-claude: #e5693a;
+  --gc-codex: #1ea865;
+  --gc-opencode: #2f83e6;
+  --gc-antigravity: #9b5fd0;
+  --gc-mark-ink: #ffffff;
+  --gc-card: color-mix(in srgb, var(--gc-ground) 97%, var(--gc-fg) 3%);
+  --gc-card-hover: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
+  --gc-border: color-mix(in srgb, var(--gc-fg) 20%, transparent);
+  --gc-amber: #c99212;
+  --gc-amber-ink: #ffffff;
+  --gc-pill: color-mix(in srgb, var(--gc-fg) 10%, transparent);
+}
+body.vscode-high-contrast, body.vscode-high-contrast-light {
+  --gc-border: var(--vscode-contrastBorder, #6fc3df);
+  --gc-card: var(--gc-ground);
+}
+
+.gc-card { cursor: pointer; }
+.gc-card .gc-frame { fill: var(--gc-card); stroke: var(--gc-border); stroke-width: 1; }
+.gc-card:hover .gc-frame { fill: var(--gc-card-hover); }
+.gc-card.gc-at-here .gc-frame { stroke: var(--gc-accent); }
+.gc-card.gc-at-background .gc-frame { stroke-dasharray: 4 3; stroke: color-mix(in srgb, var(--gc-fg) 40%, transparent); }
+.gc-card.gc-at-none .gc-frame { stroke-dasharray: 2 3; fill: transparent; }
+.gc-card.gc-at-none { opacity: 0.78; }
+.gc-card.gc-selected .gc-frame, .gc-chip.gc-selected .gc-frame { stroke: var(--gc-accent); stroke-width: 1.6; }
+.gc-card:focus, .gc-chip:focus { outline: none; }
+.gc-card:focus-visible .gc-frame, .gc-chip:focus-visible .gc-frame { stroke: var(--gc-accent); stroke-width: 1.6; }
+.gc-card.gc-me .gc-frame { stroke: var(--gc-accent); stroke-width: 1.4; }
+
+.gc-title { fill: var(--gc-fg); font-size: 12px; font-weight: 600; }
+.gc-meta { fill: var(--gc-dim); font-size: 11px; }
+.gc-mark-claude { fill: var(--gc-claude); }
+.gc-mark-codex { fill: var(--gc-codex); }
+.gc-mark-opencode { fill: var(--gc-opencode); }
+.gc-mark-antigravity { fill: var(--gc-antigravity); }
+.gc-mark-other, .gc-mark-sub, .gc-mark-work, .gc-mark-timer { fill: var(--gc-pill); }
+.gc-mark-letter { fill: var(--gc-mark-ink); font-size: 9px; font-weight: 700; }
+.gc-mark-other + .gc-mark-letter, .gc-mark-sub + .gc-mark-letter, .gc-mark-work + .gc-mark-letter, .gc-mark-timer + .gc-mark-letter { fill: var(--gc-fg); }
+.gc-crown { fill: #d4a72c; }
+
+.gc-dot-working { fill: var(--gc-green); }
+.gc-dot-needs { fill: var(--gc-red); }
+.gc-dot-background { fill: none; stroke: var(--gc-green); stroke-width: 1.4; }
+.gc-dot-idle { fill: var(--gc-quiet); }
+
+.gc-badge { fill: var(--gc-pill); }
+.gc-badge-text { fill: var(--gc-fg); font-size: 10px; font-weight: 600; }
+.gc-badge.gc-badge-you { fill: var(--gc-amber); }
+.gc-badge-text.gc-badge-you { fill: var(--gc-amber-ink); }
+.gc-badge-text.gc-badge-ended { fill: var(--gc-dim); }
+
+.gc-chip { cursor: pointer; }
+.gc-chip .gc-frame { fill: var(--gc-card); stroke: var(--gc-border); stroke-width: 1; }
+.gc-chip-text { fill: var(--gc-fg); font-size: 11px; font-weight: 600; }
+.gc-chip-you .gc-frame { fill: color-mix(in srgb, var(--gc-amber) 18%, var(--gc-ground)); stroke: var(--gc-amber); }
+.gc-chip-unknown .gc-frame, .gc-chip-more .gc-frame { fill: transparent; stroke-dasharray: 3 3; }
+.gc-chip-unknown .gc-chip-text, .gc-chip-more .gc-chip-text { fill: var(--gc-dim); font-weight: 400; }
+.gc-chip-row .gc-chip-text { font-weight: 400; }
+
+.gc-edge { fill: none; stroke-width: 1.1; stroke-linecap: round; }
+.gc-edge.gc-wait { stroke: var(--gc-wait); }
+.gc-edge.gc-mutual { stroke: var(--gc-red); stroke-width: 1.4; }
+.gc-edge.gc-you { stroke: var(--gc-amber); stroke-dasharray: 3 3; }
+.gc-edge.gc-manage { stroke: var(--gc-quiet); stroke-dasharray: 5 4; }
+.gc-edge.gc-observe { stroke: var(--gc-quiet); stroke-dasharray: 1.5 3.5; }
+.gc-edge.gc-start { stroke: var(--gc-blue); }
+.gc-edge.gc-relay { stroke: var(--gc-purple); stroke-dasharray: 5 3; }
+.gc-edge.gc-row { stroke: var(--gc-quiet); }
+.gc-edge.gc-dim { opacity: 0.15; }
+.gc-head { stroke: none; }
+.gc-head.gc-wait { fill: var(--gc-wait); }
+.gc-head.gc-mutual { fill: var(--gc-red); }
+.gc-head.gc-you { fill: var(--gc-amber); }
+.gc-head.gc-manage, .gc-head.gc-observe, .gc-head.gc-row { fill: var(--gc-quiet); }
+.gc-head.gc-start { fill: var(--gc-blue); }
+.gc-head.gc-relay { fill: var(--gc-purple); }
+
+.gc-count rect { fill: var(--gc-ground); stroke: var(--gc-border); stroke-width: 1; }
+.gc-count text { fill: var(--gc-fg); font-size: 10px; font-weight: 600; }
+.gc-count.gc-mutual rect { stroke: var(--gc-red); }
+.gc-count.gc-mutual text { fill: var(--gc-red); }
+.gc-count.gc-relay text { fill: var(--gc-purple); }
+
+.gc-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; color: var(--gc-dim); }
+.gc-legend-sample { flex: none; overflow: visible; }

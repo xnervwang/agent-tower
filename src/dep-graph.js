@@ -85,6 +85,7 @@ function firstLine(text) {
  * The graph. `convs` is a Map of key -> { sourceId, sessionId, title, where, plan, reply, subagents }:
  *   - `title` the best title known for it ('' when none),
  *   - `where` { kind: 'here' | 'window' | 'background' | 'none', label },
+ *   - `dot` its status as the session list draws it: 'needs', 'working', 'background', 'idle', or '' when not known,
  *   - `plan` as src/workplan.js readPlanAt gives it, or null,
  *   - `reply` { text, at } of its latest reply, or null,
  *   - `subagents` how many sub-agents run in it, or null when not known.
@@ -103,7 +104,7 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
     const c = convs.get(key) || {};
     const ids = keys.parse(key) || { sourceId: c.sourceId || '', sessionId: c.sessionId || key };
     const n = { key, sourceId: ids.sourceId, sessionId: ids.sessionId, title: clean(c.title) || clean(titles.get(key)) || '',
-      where: c.where || { kind: 'none', label: '' }, doing: 0, waitsUser: 0, waitsUnknown: 0, waitsOthers: 0, waitedBy: 0,
+      where: c.where || { kind: 'none', label: '' }, dot: c.dot || '', doing: 0, waitsUser: 0, waitsUnknown: 0, waitsOthers: 0, waitedBy: 0,
       rows: [], last: c.reply ? firstLine(c.reply.text) : '', lastAt: c.reply ? +c.reply.at || 0 : 0,
       subagents: Number.isInteger(c.subagents) ? c.subagents : null, supervisor: false, managed: false, active: false };
     nodes.set(key, n);
@@ -157,7 +158,7 @@ function build({ convs = new Map(), stewards = {}, leads = {}, titles = new Map(
 }
 
 /* A node as the pages draw it. */
-const shown = (n) => ({ key: n.key, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title, where: n.where, doing: n.doing,
+const shown = (n) => ({ key: n.key, sourceId: n.sourceId, sessionId: n.sessionId, title: n.title, where: n.where, dot: n.dot || '', doing: n.doing,
   waitsUser: n.waitsUser, waitsUnknown: n.waitsUnknown, waitsOthers: n.waitsOthers, waitedBy: n.waitedBy, last: n.last, lastAt: n.lastAt,
   subagents: n.subagents, supervisor: n.supervisor, rows: n.rows.map((r) => ({ number: r.number, title: r.title, state: r.state, waitingOn: r.waitingOn,
     question: r.question, awaits: r.awaits && r.awaits.kind === 'session' ? { kind: 'session', key: awaitedKey(r.awaits), title: r.awaits.title }

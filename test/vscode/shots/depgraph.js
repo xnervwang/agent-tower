@@ -89,7 +89,7 @@ function otherWindow(home) {
   write(path.join(claudePlans(home), 'windows', `${process.pid}.json`), { pid: process.pid, at: Date.now(), name: OTHER_WINDOW, folders: [], sessions: [SUP, REVIEW] });
 }
 
-const graphFrame = (t, ms = 30000) => t.frame(() => !!document.getElementById('graph') && document.querySelectorAll('#graph .box').length > 2, ms);
+const graphFrame = (t, ms = 30000) => t.frame(() => !!document.getElementById('graph') && document.querySelectorAll('#graph .gc-card').length > 2, ms);
 
 /* The chat tabs' group is locked, so the graph opens in a group beside it; that group is made the whole editor area once. */
 let maximized = false;
@@ -128,11 +128,11 @@ const shots = [
     name: 'depgraph-card',
     async arrange(t) {
       const f = await openGraph(t);
-      if (f) await f.click(`#graph .box[data-key="${SUP}"]`).catch((e) => t.log(`depgraph-card: ${e.message}`));
+      if (f) await f.click(`#graph .gc-card[data-key="${SUP}"]`).catch((e) => t.log(`depgraph-card: ${e.message}`));
       await t.sleep(800);
     },
     area: (t) => t.editor(),
-    async restore(t) { const f = await graphFrame(t, 5000); if (f) await f.click(`#graph .box[data-key="${SUP}"]`).catch(() => {}); },
+    async restore(t) { const f = await graphFrame(t, 5000); if (f) await f.click(`#graph .gc-card[data-key="${SUP}"]`).catch(() => {}); },
   },
   {
     /* Show all: the folded conversations on an outer ring. */

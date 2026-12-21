@@ -6,7 +6,8 @@
 /*
  * The dependency graph tab: one editor tab per window that draws who waits on whom around the conversations this
  * window shows (src/dep-graph.js viewOf). Opening it again brings the tab that is there to the front. The page
- * (src/page/dep-graph-page.js) lays the graph out and draws it; this side sends it the model when the graph changes,
+ * (src/page/dep-graph-page.js) lays the graph out and draws it with the chat pages' cards and lines
+ * (chat/media/graph-cards.js); this side sends it the model when the graph changes,
  * only while the tab is visible, and the latest one when it comes back into view.
  *
  * The page asks for: 'ready'; 'options' { all, manage } (show the folded conversations, draw supervisors' edges);
@@ -29,7 +30,10 @@ const WORDS = Object.freeze({
     unnamed: 'a conversation not named', rowsWait: 'rows wait', empty: 'No conversation in this window has rows under way.',
     legend: ['Solid box: open in this window', 'Grey box: another window', 'Dashed: Agent Tower background', 'Dotted: not open',
       'Yellow: waits on you', 'Red line: two conversations wait on each other', '?: waits on a conversation it does not name', 'Thin dashed: supervisor → managed'],
-    more: (n) => `${n} more connected, folded`, doing: 'doing', waits: 'waits', supervisor: 'supervisor', close: 'Close',
+    more: (n) => `${n} more connected, folded`, doing: 'Doing', waits: 'waits', supervisor: 'supervisor', close: 'Close',
+    doingN: (n) => `${n} doing`, windowNamed: (n) => `window ${n}`,
+    legendItems: { here: 'this window', window: 'another window', background: 'Tower background', none: 'not open', you: 'waits on you',
+      wait: 'waits on', mutual: 'wait on each other', manage: 'leads', observe: 'observes', unknown: '?: waits on an unnamed conversation' },
   }),
   zh: Object.freeze({
     tabTitle: '对话依赖图', title: '谁在等谁', updated: '更新于', showAll: '显示全部', onlyNear: '只看相连',
@@ -39,6 +43,9 @@ const WORDS = Object.freeze({
     unnamed: '没写是哪个对话', rowsWait: '行在等', empty: '本窗口没有正在做或在等的对话。',
     legend: ['实线框：本窗口', '灰框：别的窗口', '虚线框：Tower 后台', '点线框：未打开', '黄色：在等你', '红线：两个对话互相等', '?：在等别的对话、没写是哪个', '细虚线：主管 → 被管'],
     more: (n) => `另有 ${n} 个相连的已收起`, doing: '在做', waits: '在等', supervisor: '主管', close: '关闭',
+    doingN: (n) => `在做 ${n}`, windowNamed: (n) => `窗口 ${n}`,
+    legendItems: { here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开', you: '等你', wait: '在等', mutual: '互相等',
+      manage: '主管', observe: '旁观', unknown: '?：在等没写名字的对话' },
   }),
 });
 
@@ -51,6 +58,8 @@ function wordsFor(language) {
   out.others = w.others('{n}', '{y}');
   out.othersNoYou = w.others('{n}', 0);
   out.more = w.more('{n}');
+  out.doingN = w.doingN('{n}');
+  out.windowNamed = w.windowNamed('{n}');
   return out;
 }
 
@@ -76,6 +85,7 @@ function createDepGraphView(host) {
     const dir = vscode.Uri.joinPath(host.extensionUri, 'src', 'page');
     const [js, css] = PAGE_FILES.map((f) => String(pageUri(webview, vscode.Uri.joinPath(dir, f))));
     const palette = String(pageUri(webview, vscode.Uri.joinPath(host.extensionUri, ...PALETTE)));
+    const media = (f) => String(pageUri(webview, vscode.Uri.joinPath(host.extensionUri, 'chat', 'media', f)));
     const nonce = crypto.randomBytes(16).toString('hex');
     const words = JSON.stringify(wordsFor(vscode.env.language)).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
@@ -85,6 +95,7 @@ function createDepGraphView(host) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${palette}">
+<link rel="stylesheet" href="${media('graph-cards.css')}">
 <link rel="stylesheet" href="${css}">
 </head>
 <body>
@@ -92,6 +103,7 @@ function createDepGraphView(host) {
 <main id="stage"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg><div id="pop" role="dialog" hidden></div><div id="empty" hidden></div></main>
 <footer id="legend"></footer>
 <script nonce="${nonce}" id="words" type="application/json">${words}</script>
+<script nonce="${nonce}" src="${media('graph-cards.js')}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
