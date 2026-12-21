@@ -138,6 +138,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['the noted Node, with ELECTRON_RUN_AS_NODE', /host-node[\s\S]*electron=1[\s\S]*\$env:ELECTRON_RUN_AS_NODE = '1'/],
       ['the host started by its copy\'s launch.js', /Join-Path \(Split-Path -Parent \$copy\) 'launch\.js'[\s\S]*& \$node \$launch --start \$copy \$base/],
       ['the host\'s pid read through a pipe, which a GUI Node (VS Code\'s Code.exe) needs to be waited for and read', /\$said = @\(& \$node \$launch --start \$copy \$base 2>&1 \| ForEach-Object \{ \[string\]\$_ \}\)/],
+      ['the copy taken only when it is whole', /-and \(WholeCopy \$main\)\) \{ \$copy = \$main \}/],
+      ['a whole copy judged as install.js wholeCopy() judges one: its folder\'s build in its MANIFEST.json, every file it lists inside it and there',
+        /function WholeCopy[\s\S]*-cmatch '-\(\[0-9a-f\]\{12\}\)\$'[\s\S]*\[string\]\$m\.hash -cne \$hash[\s\S]*\$f\.StartsWith\('\/'\) -or \$f\.Contains\('\.\.'\)[\s\S]*\[IO\.File\]::Exists\(\(Join-Path \$dir/],
+      ['a main.js left of a copy that is not whole, told apart from one that is not there', /if \(-not \$copy -and \[IO\.File\]::Exists\(\$main\)\) \{ Tell 'no-copy' .*is not a whole copy[^\n]*\n.*if \(-not \$copy\) \{ Tell 'no-copy'/],
     ]) eq(re.test(t), true, `the launcher has ${what}`);
     eq([/if \(-not \$copy -and -not \$node\) \{ Tell 'nothing-to-start' /.test(t), /if \(-not \$copy -and -not \$node\) \{ Forget/.test(t)], [true, false],
       'with neither the host\'s copy nor a Node left while a copy of Agent Tower is kept, it keeps its task and logs nothing-to-start, as the sh launcher does');

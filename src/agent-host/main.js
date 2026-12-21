@@ -42,6 +42,16 @@ const { COPY_NAME } = require('./install');
 const NODE_NAME = /^[0-9a-f]{16}$/;
 /* A folder moved aside to be removed (files.js removeAside), and the name it had. */
 const ASIDE = /^(.+)\.stale-[0-9a-f]{8}$/;
+/* The temporary folder a copy of the host is made in before its move into place (install.js), and the copy's name. */
+const PART = /^(.+)\.\d+\.[0-9a-f]{8}\.tmp$/;
+/* A copy changed this recently is not removed: a window that has just made or found it (install.js, which marks a
+   copy it finds) may not have claimed it yet (handoff.js claim(), which it writes right after), and a host that tidies
+   in between would take away the copy that window then starts. One no host runs from is removed by the next host that
+   starts after that. */
+const YOUNG_MS = 10 * 60 * 1000;
+/* A temporary folder this old is no copy in the making: a copy takes seconds, and one that stopped part way, as an
+   editor killed in the middle of install() leaves it, is never moved into place. */
+const PART_OLD_MS = 60 * 60 * 1000;
 
 function argOf(argv, name) {
   const i = argv.indexOf(name);
@@ -75,17 +85,24 @@ function folderUnder(dir, p) {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : '';
 }
 
-/* Removes the folders under `dir` whose names match `pattern`, but those of `keep`. Each is moved aside first
-   (files.js removeAside), so that a removal that stops part way, as one does on Windows at a file another process holds
-   open, leaves no broken folder under the name a window installs to (install.js install()); one Windows refuses to move
-   stays whole. A folder left aside by such a removal is removed as well. */
-function prune(dir, keep, pattern, log) {
+/* Removes the folders under `dir` whose names match `pattern`, but those of `keep` and those changed in the last
+   `young` ms (YOUNG_MS). Each is moved aside first (files.js removeAside), so that a removal that stops part way, as one
+   does on Windows at a file another process holds open, leaves no broken folder under the name a window installs to
+   (install.js install()); one Windows refuses to move stays whole. A folder left aside by such a removal is removed as
+   well, and a temporary folder of such a name not changed in the last `partOld` ms (PART_OLD_MS). */
+function prune(dir, keep, pattern, log, { now = Date.now(), young = YOUNG_MS, partOld = PART_OLD_MS } = {}) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return; }
+  const age = (n) => { try { return now - fs.statSync(path.join(dir, n)).mtimeMs; } catch (_) { return -1; } };
   for (const n of names) {
     const aside = ASIDE.exec(n);
     if (aside && pattern.test(aside[1])) { try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch (_) { /* in use */ } continue; }
-    if (keep.includes(n) || !pattern.test(n)) continue;
+    const part = PART.exec(n);
+    if (part && pattern.test(part[1])) {
+      if (age(n) > partOld) { try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); log(`removed ${path.join(dir, n)}, a copy left part made`); } catch (_) { /* in use */ } }
+      continue;
+    }
+    if (keep.includes(n) || !pattern.test(n) || age(n) < young) continue;
     if (removeAside(path.join(dir, n))) log(`removed ${path.join(dir, n)}, which no host runs from`);
   }
 }
@@ -114,26 +131,26 @@ function otherMachines(d) {
 
 /* Removes the folders under `dir` and, while no other machine shares the home folder, under `legacy` whose names match
    `pattern`, but those of `keep`; nothing while another host of this machine runs. Returns whether it looked. */
-function pruneBoth(d, dir, legacy, keep, pattern, log) {
+function pruneBoth(d, dir, legacy, keep, pattern, log, opts = {}) {
   if (otherHostRuns(d)) return false;
-  prune(dir, keep, pattern, log);
-  if (legacy && !otherMachines(d)) prune(legacy, keep, pattern, log);
+  prune(dir, keep, pattern, log, opts);
+  if (legacy && !otherMachines(d)) prune(legacy, keep, pattern, log, opts);
   return true;
 }
 
 /* Removes the copies under d.host (install.js), and those builds before this layout left under d.legacyHost, but
    `own`, the one this host runs from, and the claimed build's. Returns false, removing nothing, while another host of
    this machine runs. */
-function pruneHosts(d, own, log) {
+function pruneHosts(d, own, log, opts = {}) {
   const c = require('./handoff').readClaim(d);
   const claimed = c && c.main ? path.basename(path.resolve(path.dirname(c.main), '..', '..')) : '';
-  return pruneBoth(d, d.host, d.legacyHost, [own, claimed].filter(Boolean), COPY_NAME, log);
+  return pruneBoth(d, d.host, d.legacyHost, [own, claimed].filter(Boolean), COPY_NAME, log, opts);
 }
 
 /* Removes the copies of Node under d.runtime (node.js), and those under d.legacyRuntime, but the folders named in
    `own`, the one this host runs on. Returns false, removing nothing, while another host of this machine runs. */
-function pruneRuntimes(d, own, log) {
-  return pruneBoth(d, d.runtime, d.legacyRuntime, (own || []).filter(Boolean), NODE_NAME, log);
+function pruneRuntimes(d, own, log, opts = {}) {
+  return pruneBoth(d, d.runtime, d.legacyRuntime, (own || []).filter(Boolean), NODE_NAME, log, opts);
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -242,4 +259,4 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { main, logTo, folderUnder, pruneHosts, pruneRuntimes, otherHostRuns, TIDY_RETRY_MS };
+module.exports = { main, logTo, folderUnder, pruneHosts, pruneRuntimes, otherHostRuns, TIDY_RETRY_MS, YOUNG_MS, PART_OLD_MS };

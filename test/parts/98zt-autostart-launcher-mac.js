@@ -77,6 +77,9 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     const main = path.join(d.host, '2.0.0-abcdef012345', 'src', 'agent-host', 'main.js');
     fs.mkdirSync(path.dirname(main), { recursive: true });
     fs.writeFileSync(main, '// the copy\n');
+    /* The MANIFEST.json install() leaves beside it, without which the launcher does not take it for a whole copy. */
+    fs.writeFileSync(path.join(d.host, '2.0.0-abcdef012345', 'MANIFEST.json'),
+      JSON.stringify({ version: '2.0.0', hash: 'abcdef012345', files: ['src/agent-host/main.js'], takes: {} }, null, 1));
     fs.writeFileSync(path.join(d.run, 'build.json'), JSON.stringify({ build: 'abcdef012345', main }));
     const rec = path.join(top, 'started');
     const node = path.join(d.runtime, HASH, 'node');
