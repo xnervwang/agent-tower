@@ -20,6 +20,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.claudeCleanupMarginDays` | `14` | User or Workspace | [Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations) |
 | `agentTower.sessions.recentlyClosed` | `10` | User or Workspace | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
+| `agentTower.sessions.newConversationAgents` | `{"claude": true, "codex": true, "antigravity": true, "opencode": true}` | User or Workspace | [Conversations sidebar](conversations.md#choose-which-agents-are-offered) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
 | `agentTower.supervisors.noticeBatchMinutes` | `10` | User | [Supervisor panel](supervisor.md#see-when-a-conversation-needs-attention) |

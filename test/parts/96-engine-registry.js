@@ -187,6 +187,14 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), lens.filter((id) => !declared.includes(id))], [[...declared].sort(), []],
       `agentTower.chat.engine offers the engines the registry says package.json declares (${declared.join(', ')}); `
         + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither setting`);
+    /* VS Code's Settings editor draws an object of booleans with no other properties as a column of check boxes. */
+    const offer = props['agentTower.sessions.newConversationAgents'] || {};
+    eq([offer.type, Object.keys(offer.properties || {}), Object.values(offer.properties || {}).map((x) => x.type), offer.additionalProperties, offer.default],
+      ['object', [...declared], declared.map(() => 'boolean'), false, Object.fromEntries(declared.map((id) => [id, true]))],
+      `agentTower.sessions.newConversationAgents has a box for each engine package.json declares (${declared.join(', ')}), in listing order, each on by default`);
+    const listed = typeof registry.listedForNew === 'function' ? registry.listedForNew : () => null;
+    eq([listed({}, 'codex'), listed({ codex: false }, 'codex'), listed({ codex: false }, 'claude'), listed({ codex: 0 }, 'codex'), listed(null, 'codex'), listed({ codex: false }, '')], [true, false, true, true, true, true],
+    'an agent is left out where a new conversation\'s agent is chosen only when the setting sets it to false; a source of no engine never is');
   }
 
   /* ── No table written out by engine outside the registry ── */

@@ -86,6 +86,7 @@ const WINDOW = Object.freeze([
   'agentTower.sessions.claudeCleanupMarginDays',
   'agentTower.sessions.recentlyClosed',
   'agentTower.sessions.hideBackground',
+  'agentTower.sessions.newConversationAgents',
   'agentTower.temporaryConversations.deleteAfterMinutes',
   'agentTower.messages.maxPerTenMinutes',
   'agentTower.chat.model',
