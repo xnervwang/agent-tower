@@ -539,7 +539,7 @@ function createHost(deps) {
      of its, which an engine gives as it writes the message to its program), says what became of it, or the host lets go
      of it: the listings wait for such a message for at most LISTING_HOLD_MS. */
   const handedAt = new Map();
-  const listings = createListings({ now, holding: () => { const t = now(); for (const h of handedAt.values()) if (t - h.at < LISTING_HOLD_MS) return true; return false; } });
+  const listings = createListings({ now, log: (line) => log(line), holding: () => { const t = now(); for (const h of handedAt.values()) if (t - h.at < LISTING_HOLD_MS) return true; return false; } });
   const HANDED_OVER = new Set(['userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'queue', 'turnEnd']);
   /* The events that say a conversation has had a message: one written to it, a turn of its program, a reply or a call
      in one, the work a turn left. A conversation with none of them in its history or since (unspoken) is one New
