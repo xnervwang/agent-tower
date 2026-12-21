@@ -50,7 +50,7 @@ If the earlier process still does not answer, select **End the Earlier Backgroun
 
 ## Scheduled tasks
 
-[Scheduled tasks](scheduled-tasks.md) run only in the background process. If you turn off `agentTower.chat.runInBackground`, no scheduled tasks run. While a task that runs with VS Code closed is active, the background process stays running even when it has nothing to do and no window is open. If you've allowed Agent Tower to add a system entry for restarting the background process, the system starts the process again when it isn't running. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).
+[Scheduled tasks](scheduled-tasks.md) run only in the background process. If you turn off `agentTower.chat.runInBackground`, no scheduled tasks run. While a task that runs with VS Code closed is active, the background process stays running even when it has nothing to do and no window is open. If you've allowed Agent Tower to add a system entry for restarting the background process, the system starts the process again when it isn't running. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
 **Agent Tower: Stop Background Conversations** also stops scheduled tasks. No scheduled tasks run until you open a conversation and the background process starts again.
 

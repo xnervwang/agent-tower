@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
-- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): a tab of its own, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
+- [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): a tab of its own, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
 
 ### Status bar
 
@@ -94,6 +94,11 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
+- [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's runs, and the tasks on a conversation's chat page
+- [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times and tasks that pause themselves
+- [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background host with no window open, and the entry each system uses to start it
+- [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
+- [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting the tasks a model asks for
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it
