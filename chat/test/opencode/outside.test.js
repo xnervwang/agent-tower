@@ -444,6 +444,51 @@ test('a message that would start a turn while an opencode run writes the convers
   assert.equal((await next).reason, 'endTurn');
 });
 
+test('where the check for an opencode run answers later, the message is queued and its turn begins at once: it is not sent when one writes the conversation, a stop meanwhile ends it, and it goes once none does', { timeout: 15000 }, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-outside-later-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const answers = [];
+  const agent = fakeAcp();
+  const oc = createOpenCode({ root, findOpenCode: () => ({ path: '/fake/bin/opencode', version: { major: 2, minor: 4, patch: 1, text: '2.4.1' } }),
+    startAcp: () => ({ child: agent.child, stderrTail: () => '', args: ['acp'] }), execFile: (file, args, o, cb) => cb(new Error('not expected')),
+    idleStopMs: 0, stopWaitMs: 2000, log: () => {}, outsideWriter: () => new Promise((resolve) => { answers.push(resolve); }) });
+  t.after(() => oc.dispose());
+  const s = await oc.createSession('/w/p');
+  const events = [];
+  s.on((ev) => events.push(ev));
+  const asked = async (n) => { for (let i = 0; i < 300 && answers.length < n; i++) await settle(10); return answers.length; };
+
+  const refused = s.send('Hello.');
+  assert.equal(events.filter((e) => e.type === 'turnStart').length, 1, 'its turn begins at once, before the check has answered');
+  assert.equal(await asked(1), 1);
+  answers[0]('opencode run in ~/p');
+  const r = await refused;
+  assert.deepEqual([r.type, r.reason, r.error.outside], ['turnEnd', 'error', true]);
+  assert.deepEqual(sendBlocked.refusedOf(r), { title: 'Unable to send message', message: 'This conversation runs in opencode run in ~/p. Send the message again once it has ended there.' },
+    'the same dialog as for a check that answers at once, with the words back in the box');
+  await settle(20);
+  assert.ok(events.some((e) => e.type === 'userMessageWithdrawn' && e.reason === 'unsent'), 'the message the turn showed is taken back');
+  assert.equal(agent.prompts(), 0, 'nothing went to OpenCode');
+
+  const stopped = s.send('Again.');
+  assert.equal(await asked(2), 2);
+  s.abort();
+  const end = await Promise.race([stopped, settle(1000).then(() => null)]);
+  assert.ok(end, 'a stop ends it while the check has not answered');
+  assert.equal(end.reason, 'aborted');
+  answers[1]('');
+  await settle(20);
+  assert.equal(agent.prompts(), 0, 'and it is not sent once the check answers');
+
+  const sent = s.send('Go on.');
+  assert.equal(await asked(3), 3);
+  answers[2]('');
+  for (let i = 0; i < 300 && !agent.prompts(); i++) await settle(10);
+  assert.equal(agent.prompts(), 1, 'with no opencode run, it goes');
+  agent.finish(SESSION);
+  assert.equal((await sent).reason, 'endTurn');
+});
+
 test('a change of OpenCode\'s database right after a page starts to follow is not taken as where the database stands', async () => {
   const { out, state, fire } = watch();
   const a = page();

@@ -33,6 +33,10 @@ const COPIED = Object.freeze([
   'src/build-id.js',
   'src/files.js',
   'src/folders.js',
+  /* The reads of other processes' command lines and environments, in a child process with a time limit, which the
+     engines' scans of /proc go through. */
+  'src/proc-scan.js',
+  'src/proc-scan-child.js',
   'src/notice-time.js',
   'src/token-mode.js',
   /* Whether a conversation took a message handed to it (host.js hand). */

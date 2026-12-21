@@ -1427,12 +1427,14 @@ function ttyOf(pid, { platform = process.platform, proc = '/proc' } = {}) {
 const { lasted } = require('../../process-lines');
 
 /* The variables of a process's environment that say which terminal it runs in, or {} where they cannot be read: from
-   /proc on Linux, from ps on macOS. */
+   /proc on Linux (this user's processes only: `uid`, `ownerOf` and `skip` are src/proc-scan.js readable()'s), from ps
+   on macOS. */
 const TERMINAL_VARS = ['TERM_PROGRAM', 'TMUX', 'TMUX_PANE', 'STY'];
-function terminalEnvOf(pid, { platform = process.platform, proc = '/proc', exec = run } = {}) {
+function terminalEnvOf(pid, { platform = process.platform, proc = '/proc', exec = run, uid, ownerOf, skip } = {}) {
   const out = {};
   try {
     if (platform === 'linux') {
+      if (!require('../../proc-scan').readable(proc, pid, { uid, ownerOf, skip })) return out;
       for (const kv of fs.readFileSync(path.join(proc, String(pid), 'environ'), 'latin1').split('\0')) {
         const i = kv.indexOf('=');
         if (i > 0 && TERMINAL_VARS.includes(kv.slice(0, i))) out[kv.slice(0, i)] = kv.slice(i + 1);

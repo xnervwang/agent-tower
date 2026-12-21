@@ -452,7 +452,7 @@ function markAsks(events) {
  * last on this machine, for new conversations and in place of an open one's own: keptOver); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
  * Codex reported as it opened the conversation); windowFrom(window) (where the window Codex reports comes from, as a
  * usage event's contextWindowFrom, or null: page-info.js); commandProcesses() (the processes Codex runs for it,
- * [{ pid, argv }], which name the process of each command it left running); noFolder (the sentence a conversation
+ * [{ pid, argv }] or a Promise of them, which name the process of each command it left running); noFolder (the sentence a conversation
  * started with no folder refuses each message with, '' for one that sends: no-folder.js); standby (true for one made
  * for a page that waits for its first message, which has no thread, sends nothing and keeps what is picked on it here:
  * standsBy); held (the picks Codex had not taken when the conversation was last closed, as heldNow gave them: heldAgain)
@@ -1187,7 +1187,12 @@ function createConversation(opts) {
       const title = String(t.command || (known && known.title) || '');
       let pid = posMs(t.osPid) || (known ? known.pid : 0);
       if (!pid && typeof opts.commandProcesses === 'function') {
-        if (!procs) { try { procs = opts.commandProcesses() || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); } }
+        if (!procs) {
+          try { procs = (await opts.commandProcesses()) || []; } catch (e) { procs = []; log(`codex processes of ${id}: ${e.message}`); }
+          /* The processes are read in a child process (background.js commandProcessesAway): the conversation may have
+             closed meanwhile. */
+          if (disposed) return;
+        }
         pid = pidOfCommand(title, procs, taken);
       }
       if (pid) taken.add(pid);

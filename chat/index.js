@@ -4180,7 +4180,7 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(scanner);
   async function detachedOf(id) {
-    const found = scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
+    const found = await scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
     /* The same reading tells which of the commands it listed before have ended (src/host/detached-ends.js). */
     if (ocEnds) ocEnds.saw(id, found.detached);
     if (!found.runs.length) return found.detached;

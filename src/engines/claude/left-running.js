@@ -39,9 +39,11 @@
  * with. So a worker whose session id was never printed is found all the same. A command a worker left detached carries
  * the worker's id, and is listed for the worker's launcher with `byWorker`.
  *
- * A scan reads every process's stat, the environment of each new one, and the session records; scan() shares one
+ * A scan reads every process's stat, the environment of each of this user's, and the session records, in a child
+ * process with a time limit (src/proc-scan.js says why; a scan that does not finish in time gives the last one of the
+ * same Claude Code folder), which reads each environment afresh; scan() shares one
  * reading of a Claude Code folder among its callers for KEEP_MS, but a scan a tracker was asked for (after a Bash call)
- * takes only a reading begun since, and a process's verdict is kept while it keeps its start time, name and session. createTracker() is one conversation's side of it: it turns the scans into `background`
+ * takes only a reading begun since. createTracker() is one conversation's side of it: it turns the scans into `background`
  * events (kind 'detached' and 'worker'), PendingItems, and what stopping one stops (stop.js stopProcess).
  *
  * Other systems have no /proc, so there only workers are found, and only those whose session ids the conversation's
@@ -55,6 +57,7 @@ const path = require('path');
 const { claudeRecordElsewhere } = require('./machine');
 const { startOf, sameStart, argsOf } = require('./processes');
 const { windowsTable } = require('./winprocs');
+const procScan = require('../../proc-scan');
 
 const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_KEY = Buffer.from('CLAUDE_CODE_SESSION_ID=', 'latin1');
@@ -409,8 +412,11 @@ const verdicts = new Map();
  *            of detached commands, `workers` the session ids of the workers its tree holds
  *   workers  { id, pid, start, startedAt, launcher, name, status, procStart }, every live worker; `launcher` '' when
  *            none is known
+ * Made here: what the child process of src/proc-scan.js runs (its job `claudeLeftRunning`). `uid`, `ownerOf` and `skip`
+ * are its readable()'s, which decide whose environments and command lines are read.
  */
-async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
+async function snapshot({ proc = '/proc', home = '', now = Date.now, uid, ownerOf, skip } = {}) {
+  const may = (pid) => procScan.readable(proc, pid, { uid, ownerOf, skip });
   const procs = await processes(proc);
   const out = { at: now(), jobs: [], workers: [] };
   if (!procs.size) return out;
@@ -433,7 +439,7 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
   };
   const outside = new Map();
   const keep = new Map();
-  const candidates = [...procs].filter(([pid, p]) => p.state !== 'Z' && p.state !== 'X' && !isClaude(pid) && !under(p.ppid));
+  const candidates = [...procs].filter(([pid, p]) => p.state !== 'Z' && p.state !== 'X' && !isClaude(pid) && !under(p.ppid) && may(pid));
   await inBatches(candidates, async ([pid, p]) => {
     const key = `${proc}\0${pid}:${p.start}:${p.comm}:${p.session}`;
     let found = verdicts.get(key);
@@ -493,7 +499,8 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
   await inBatches(workerRecords, async (r) => {
     const id = r.sessionId.toLowerCase();
     let launcher = inJob.get(id) || '';
-    const env = launcher ? null : await read(path.join(proc, String(r.pid), 'environ'));
+    const mine = may(r.pid);
+    const env = launcher || !mine ? null : await read(path.join(proc, String(r.pid), 'environ'));
     if (!launcher) {
       const l = records.get(Number(envValue(env, PID_KEY)));
       const a = l && procs.get(l.pid), b = procs.get(r.pid);
@@ -504,7 +511,7 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
       if (SESSION.test(sid) && sid !== id) launcher = sid;
     }
     const p = procs.get(r.pid);
-    const args = (await read(path.join(proc, String(r.pid), 'cmdline'), 'latin1')) || '';
+    const args = (mine && (await read(path.join(proc, String(r.pid), 'cmdline'), 'latin1'))) || '';
     out.workers.push({ id, pid: r.pid, start: String(p ? p.start : ''), startedAt: Number(r.startedAt) > 0 ? Number(r.startedAt) : startMsOf(boot, p && p.start),
       launcher, name: typeof r.name === 'string' ? r.name : '', status: typeof r.status === 'string' ? r.status : '', procStart: String(r.procStart || ''),
       command: commandOf(args) });
@@ -514,20 +521,35 @@ async function snapshot({ proc = '/proc', home = '', now = Date.now } = {}) {
   return out;
 }
 
+/* Promise of snapshot()'s answer for `proc` and `home`, made in a child process by `runner` (src/proc-scan.js, this
+   process's by default), with `at` the time it was asked for; null when it did not finish in time or could not be made. */
+async function snapshotAway({ proc = '/proc', home = '', now = Date.now, runner = procScan.runner() } = {}) {
+  const at = now();
+  const r = await runner.run('claudeLeftRunning', { proc, home });
+  return r.ok && r.value && Array.isArray(r.value.jobs) ? { ...r.value, at } : null;
+}
+
 /*
  * A reading of Claude Code folder `home`, shared: a reading made less than KEEP_MS ago, or the one in progress, serves
- * every caller that does not ask for one begun at `since` or later. Resolves to snapshot()'s answer; on a system other
- * than Linux, or without a home, to an empty one.
+ * every caller that does not ask for one begun at `since` or later. Resolves to snapshot()'s answer, made in a child
+ * process (snapshotAway(), by `runner`) unless `take` gives another way; one that does not finish in time gives the last
+ * one of that home, or an empty one. On a system other than Linux, or without a home, an empty one.
  */
-function createScanner({ proc = '/proc', platform = process.platform, keepMs = KEEP_MS, now = Date.now, take = snapshot } = {}) {
+function createScanner({ proc = '/proc', platform = process.platform, keepMs = KEEP_MS, now = Date.now, take = null, runner = null } = {}) {
+  const made = take || ((o) => snapshotAway({ ...o, runner: runner || procScan.runner() }).then((r) => {
+    if (!r) throw new Error('the reading did not finish');
+    return r;
+  }));
   const last = new Map();
+  const good = new Map();
   return {
     scan(home, since = 0) {
       if (platform !== 'linux' || !home) return Promise.resolve({ at: now(), jobs: [], workers: [] });
       const was = last.get(home);
       if (was && was.began >= since && (was.running || now() - was.at < keepMs)) return was.promise;
       const e = { at: now(), began: now(), running: true, promise: null };
-      e.promise = Promise.resolve().then(() => take({ proc, home, now })).catch(() => ({ at: now(), jobs: [], workers: [] }))
+      e.promise = Promise.resolve().then(() => made({ proc, home, now })).then((r) => { good.set(home, r); return r; },
+        () => good.get(home) || { at: now(), jobs: [], workers: [] })
         .then((r) => { e.running = false; e.at = now(); return r; });
       last.set(home, e);
       return e.promise;
@@ -786,7 +808,7 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
 }
 
 module.exports = {
-  snapshot, createScanner, scanner, createTracker, processes, parseStat, statNow, liveRecords, envValue, sameHome, titleOf, commandOf, argvOf,
+  snapshot, snapshotAway, createScanner, scanner, createTracker, processes, parseStat, statNow, liveRecords, envValue, sameHome, titleOf, commandOf, argvOf,
   namedBy, programNames, withoutDocuments, internal, isWorkerRecord, KEEP_MS, RECHECK_MS, SOON_MS, RAN_BEFORE_MS, RAN_SLACK_MS, MAX_LISTED,
   namedSnapshot, startsMatch, NAMED_WAIT_MS, workerFinished,
 };

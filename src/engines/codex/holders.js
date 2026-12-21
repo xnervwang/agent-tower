@@ -36,6 +36,7 @@ const os = require('os');
 const path = require('path');
 const { hostName } = require('../../agent-host/dirs');
 const replaceFile = require('./replace-file');
+const procScan = require('../../proc-scan');
 
 const LOCK_DIR = 'thread-writer-locks';
 const HOSTS_DIR = 'hosts';
@@ -92,10 +93,15 @@ function parentOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
   } catch (_) { return 0; }
 }
 
-const argvOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
+/* Process `pid`'s command line and environment, [] when they cannot be read or the process is another user's (`uid`,
+   `ownerOf` and `skip` are src/proc-scan.js readable()'s): another user's command line can be read, and its read takes
+   that process's memory lock all the same (src/proc-scan.js says why that matters). */
+const argvOf = (pid, { proc = '/proc', readFile = fs.readFileSync, uid, ownerOf, skip } = {}) => {
+  if (!procScan.readable(proc, pid, { uid, ownerOf, skip })) return [];
   try { return String(readFile(path.join(proc, String(pid), 'cmdline'), 'utf8')).split('\0').filter(Boolean); } catch (_) { return []; }
 };
-const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => {
+const envOf = (pid, { proc = '/proc', readFile = fs.readFileSync, uid, ownerOf, skip } = {}) => {
+  if (!procScan.readable(proc, pid, { uid, ownerOf, skip })) return [];
   try { return String(readFile(path.join(proc, String(pid), 'environ'), 'utf8')).split('\0'); } catch (_) { return []; }
 };
 /* An editor's extension host, or Agent Tower's conversation host (src/agent-host/main.js), which starts this engine's
@@ -107,15 +113,16 @@ const isAgentHost = (argv) => argv.some((a) => /[\\/]agent-host[\\/]main\.js$/.t
 /* What an extension host passes on to the processes it starts, such as Codex's own app-server: its VSCODE_ variables.
    A process of the integrated terminal has the terminal's own values. */
 const HOST_MARKS = Object.freeze(['VSCODE_CRASH_REPORTER_PROCESS_TYPE=extensionHost', 'VSCODE_ESM_ENTRYPOINT=vs/workbench/api/node/extensionHostProcess']);
-const underHost = (pid, { proc = '/proc', readFile = fs.readFileSync } = {}) => envOf(pid, { proc, readFile }).some((e) => HOST_MARKS.includes(e));
+const underHost = (pid, { proc = '/proc', readFile = fs.readFileSync, uid, ownerOf, skip } = {}) => envOf(pid, { proc, readFile, uid, ownerOf, skip }).some((e) => HOST_MARKS.includes(e));
 /* The extension host process `pid` runs under: the first of its parents with an extension host's command line, or the
    parent of the last of it and its parents that has the variables an extension host passes on, since a desktop VS
    Code's extension host shows neither; 0 when there is none. */
-function hostOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
-  let marked = underHost(pid, { proc, readFile });
+function hostOf(pid, { proc = '/proc', readFile = fs.readFileSync, uid, ownerOf, skip } = {}) {
+  const o = { proc, readFile, uid, ownerOf, skip };
+  let marked = underHost(pid, o);
   for (let p = parentOf(pid, { proc, readFile }), n = 0; p > 1 && n < 64; p = parentOf(p, { proc, readFile }), n++) {
-    if (isHost(argvOf(p, { proc, readFile }))) return p;
-    if (marked && !underHost(p, { proc, readFile })) return p;
+    if (isHost(argvOf(p, o))) return p;
+    if (marked && !underHost(p, o)) return p;
   }
   return 0;
 }
