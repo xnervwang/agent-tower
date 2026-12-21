@@ -803,8 +803,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The memory files this conversation opened in the editor, by path, with the file each was (as Claude Code's panel
      keeps them): the ones Restart Claude saves first. */
   const openedMemory = new Map();
-  /* A file as the panel tells one from another: a plain file of one link, by its device and inode. */
-  const identityOf = (p) => { try { const s = fs.lstatSync(p); return s.isFile() && s.nlink === 1 ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
+  /* A file as the panel tells one from another: a plain file of one link, by its device and inode, read as bigints as
+     the panel reads them. An NTFS file id passes 2^53 once its record has been reused often, and as Numbers two
+     neighbouring ids are equal. */
+  const identityOf = (p) => { try { const s = fs.lstatSync(p, { bigint: true }); return s.isFile() && s.nlink === 1n ? `${s.dev}:${s.ino}` : ''; } catch (_) { return ''; } };
   async function openMemory(p) {
     if (typeof p !== 'string' || !path.isAbsolute(p)) throw Object.assign(new Error(`${p} is not an absolute memory file path`), { code: 'invalid' });
     const id = identityOf(p);
