@@ -22,7 +22,10 @@
  * earlier host stops the held turn and the two that wait, declining the approval and the question on its app-server,
  * and exits, and the newer host runs alone, with an app-server of its own. With nothing done, the message queued behind
  * the stopped turn starts a turn of its own there, which the step then releases: its reply comes once, and is counted
- * again a few seconds on; Codex got the message once. The idle conversation answers its next message there.
+ * again a few seconds on; Codex got the message once. The idle conversation answers its next message there. The held
+ * conversation is opened after the two that wait, so that the newer host, which reads the histories it relays only
+ * after it has asked the earlier host to stop, comes to its history last: where the earlier host has gone by then, the
+ * newer host has heard nothing of its queue from there, and the timeline says whether it had.
  *
  * It takes the picture hc1-after-handover of the queued message's page after the update.
  *
@@ -146,16 +149,19 @@ async function run(t) {
     check(await w.ext('return api.test.usesHost();') === true, `${label}: the window runs its conversations in the conversation host`);
     for (const how of PASSES) {
       const tag = `${label} (${how})`;
-      // C1. The work going: a held turn with a message queued behind it, an approval and a question waiting, an idle one.
+      // C1. The work going: an approval and a question waiting, a held turn with a message queued behind it, an idle one.
+      //     The held one opens after the two that wait, so that the earlier host lists it after them: a newer host reads
+      //     the history of each it relays in that order, after it has asked the earlier host to stop, and the earlier
+      //     host may have gone by the time it comes to this one (N1 says which).
       const queuedBefore = hostLogLines().filter((l) => /: the conversation took a message \(queued\)/.test(l.text)).length;
-      const held = await open(HOLD);
-      const working = !!held && !!(await until(async () => { const s = await look(held); return s && s.status === 'working' ? s : null; }, 30000));
-      if (working) await sayTo(held, QUEUED);
-      const queued = working && !!(await until(() => hostLogLines().filter((l) => /: the conversation took a message \(queued\)/.test(l.text)).length > queuedBefore || null, 30000));
       const approval = await open('ask approval');
       const asking = !!approval && !!(await until(async () => { const s = await look(approval); return s && s.approval ? s : null; }, 30000));
       const question = await open('ask question');
       const questioning = !!question && !!(await until(async () => { const s = await look(question); return s && s.question ? s : null; }, 30000));
+      const held = await open(HOLD);
+      const working = !!held && !!(await until(async () => { const s = await look(held); return s && s.status === 'working' ? s : null; }, 30000));
+      if (working) await sayTo(held, QUEUED);
+      const queued = working && !!(await until(() => hostLogLines().filter((l) => /: the conversation took a message \(queued\)/.test(l.text)).length > queuedBefore || null, 30000));
       const idle = await open('Say before');
       const quiet = !!idle && !!(await idleWith(idle, 'Done: Say before'));
       check(working && queued && asking && questioning && quiet, `${tag}: a Codex turn runs with a message queued behind it, an approval and a question wait, and another conversation is idle`,
@@ -182,6 +188,12 @@ async function run(t) {
         mark(`${how}: the newer host is ${nextPid || 'not alone'}`);
         const stops = hostLogLines().some((l) => l.pid === nextPid && /it stops its \d+ conversation\(s\) and lets go of them/.test(l.text));
         check(!!alone && stops, `${tag}: the earlier host stops its conversations and exits, and the host of the newer build runs alone`, { before, now: hostProcesses(base), claimed, stops });
+        /* Whether the newer host read the held conversation's history from the earlier host before that host had gone:
+           where it did not, it never heard of its queue from there, and the queue goes on all the same (N5). */
+        const heldKey = held ? `codex:${held.id}` : '';
+        const unread = hostLogLines().some((l) => l.pid === nextPid && l.text.startsWith(`history of ${heldKey}: `));
+        const readLater = hostLogLines().some((l) => l.pid === nextPid && l.text === `${heldKey}: its history came from the earlier host; its windows read it again whole`);
+        mark(`${how}: the newer host read the held conversation's history from the earlier host before it went: ${unread && !readLater ? 'no' : 'yes'}`);
         // N2. The turns that ran were stopped on the earlier host's app-server, each once, the approval and the question declined.
         const since = () => logged().slice(linesBefore);
         const interrupts = (c) => since().filter((l) => l.method === 'turn/interrupt' && c && l.params && l.params.threadId === c.id).length;
