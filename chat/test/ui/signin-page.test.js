@@ -406,7 +406,7 @@ const settle = () => new Promise((r) => setImmediate(r));
    and changed(key) tells the host one of them changed. */
 function host({ channel = 'Work', opens = true, account = null, env = {}, config = () => ({}), terminals = false } = {}) {
   const vscode = createFakeVscode();
-  /* With `terminals`, the window has VS Code's terminals: Sign In to Claude Code opens one, and closed(i) closes it. */
+  /* With `terminals`, the window has VS Code's terminals: Sign In to an Agent opens one, and closed(i) closes it. */
   const closes = new Set();
   if (terminals) {
     vscode.window.terminals = [{ name: 'bash' }];
@@ -551,7 +551,7 @@ test('with CLAUDE_CODE_SKIP_AUTH_LOGIN on, in the environment or among the varia
 
 /* ---- the command ---- */
 
-test('Sign In to Claude Code takes the way of signing in: Anthropic Console adds the program\'s --console, nothing else adds anything', async () => {
+test('Sign In to an Agent, for Claude Code, takes the way of signing in: Anthropic Console adds the program\'s --console, nothing else adds anything', async () => {
   const fake = require('../host/fake-vscode');
   const { vscode } = fake.create();
   const terminals = [];

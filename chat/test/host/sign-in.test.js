@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for src/host/sign-in.js: which engine and channel Sign In to Claude Code or Codex uses, asked or named by the
+ * Tests for src/host/sign-in.js: which engine and channel Sign In to an Agent uses, asked or named by the
  * command's arguments, and the terminal it opens.
  */
 const test = require('node:test');

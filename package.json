@@ -562,7 +562,7 @@
       },
       {
         "command": "agentTower.chat.signIn",
-        "title": "Sign In to Claude Code or Codex",
+        "title": "Sign In to an Agent",
         "category": "Agent Tower"
       },
       {
@@ -2035,7 +2035,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Claude Code. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Bedrock\", \"env\": { \"CLAUDE_CODE_USE_BEDROCK\": \"1\", \"AWS_PROFILE\": \"my-profile\", \"AWS_REGION\": \"us-east-1\" } }`. New conversations use the first, and you can change a conversation's channel under its message box, but reordering the list does not move a conversation that has already started. To use the program's own account, run **Sign In to an Agent** for the channel."
         },
         "agentTower.chat.rememberModelPerConversation": {
           "type": "boolean",
@@ -2135,7 +2135,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to Claude Code or Codex** for the channel."
+          "markdownDescription": "Ways to start Codex. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"Work\", \"program\": \"/path/to/codex\", \"args\": [\"--profile\", \"work\"] }`. New conversations use the first, and you can change a conversation's channel under its message box. To use the program's own account, run **Sign In to an Agent** for the channel."
         },
         "agentTower.chat.codex.contextWindow": {
           "type": "object",
@@ -2241,7 +2241,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Each channel in this list is a way to start Antigravity's `agy`. A channel has a name and can include a program, arguments to pass before the extension's own arguments, and environment variables, as in `{ \"name\": \"API key\", \"env\": { \"GEMINI_API_KEY\": \"...\" } }`. Antigravity conversations run on the first channel. To sign `agy` in, run **Sign In to Claude Code or Codex** and pick Antigravity; the command then runs `agy acp --login` in a terminal."
+          "markdownDescription": "Each channel in this list is a way to start Antigravity's `agy`. A channel has a name and can include a program, arguments to pass before the extension's own arguments, and environment variables, as in `{ \"name\": \"API key\", \"env\": { \"GEMINI_API_KEY\": \"...\" } }`. Antigravity conversations run on the first channel. To sign `agy` in, run **Sign In to an Agent** and pick Antigravity; the command then runs `agy acp --login` in a terminal."
         },
         "agentTower.chat.claude.detachedEndNotices": {
           "type": "boolean",

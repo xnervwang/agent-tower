@@ -99,7 +99,7 @@
  *   - the sign-in page over the conversation while Claude Code finds no sign-in, or after a turn it ended for want of
  *     one ('claudeSignIn' { needed, failed, forced }, `forced` the way in a forceLoginMethod of the managed settings
  *     leaves, the engine's accountInfo() forcedLogin), never while the variables say the sign-in is left to something else
- *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to Claude Code in a
+ *     (claude-account.js signInSkipped); its Claude.ai subscription ('claudeSignIn') runs Sign In to an Agent in a
  *     terminal, and its Anthropic Console ('claudeSignIn' { method: 'console' }) asks that command for Console's
  *     sign-in; the page hears 'claudeSignInState' { state: 'pending' } while that terminal runs and { state: 'idle' } once
  *     none opened or the account was read again after it, and its Cancel ('claudeSignInClose') puts it away until a turn
@@ -1011,7 +1011,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     if (accountSub || !e || typeof e.onDidChangeAccountInfo !== 'function') return;
     try { accountSub = e.onDidChangeAccountInfo(() => { if (!disposed) { accountRead(); followRows(); } }); } catch (_) { accountSub = null; }
   }
-  /* The page's Claude.ai subscription signs in as Sign In to Claude Code does; its Anthropic Console asks that command
+  /* The page's Claude.ai subscription signs in as Sign In to an Agent does; its Anthropic Console asks that command
      for Console's sign-in (`method`). The page hears whether a terminal opened for it ('claudeSignInState'): 'pending'
      while it runs there, 'idle' when none opened. */
   function signIn(method) {

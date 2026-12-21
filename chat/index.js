@@ -53,7 +53,7 @@
  *   src/host/codex-settings.js    the settings the Codex engine reads, wake-ups and detached-command notices among them
  *   src/host/claude-settings.js   the settings the Claude Code engine reads: its notices about the work left running,
  *                                 the permission mode new conversations start in, Bypass permissions, and Thinking
- *   src/host/sign-in.js           Sign In to Claude Code or Codex, in a terminal with the channel's program
+ *   src/host/sign-in.js           Sign In to an Agent, in a terminal with the channel's program
  *
  * AGENT_TOWER_CHAT_TEST_BACKEND, an absolute path to a module shaped like src/opencode/index.js, stands in for OpenCode in
  * the window tests; AGENT_TOWER_CHAT_TEST_CONTROL makes activate() return a few internals for them.
@@ -2237,7 +2237,7 @@ function start(context, log, gate, channel, core) {
   /* OpenCode's credentials as the terminal opens, to tell afterwards what the sign-in saved. The listing takes about a
      second, much less than signing in, so it is read while the terminal starts. */
   let credsAtStart = null;
-  /* Sign In to Claude Code or Codex, optionally for the engine and channel a link names (src/host/sign-in.js). */
+  /* Sign In to an Agent, optionally for the engine and channel a link names (src/host/sign-in.js). */
   /* Claude Code's account read again after it signed in or out: the engine's (src/engines/claude/index.js
      accountChanged), which the conversation host passes on, then Account & usage's parts. */
   const claudeAccountChanged = () => {

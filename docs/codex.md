@@ -40,7 +40,7 @@ New conversations use the first channel in the list. If you have more than one c
 
 When you change how a channel starts Codex (its `program`, `args` or `env`), each conversation on it moves to a Codex started with the new settings only when it has nothing left running there: a turn, a command in a background terminal, a subagent, or an approval waiting for you. Until then it stays where it is, so that work is not cut off.
 
-To sign a channel in to its own account, run **Sign In to Claude Code or Codex** and pick that channel ([Sign in](#sign-in)). Once you have several channels, you can check the `Channel` row in the Codex block of Account & usage in the Conversations sidebar ([Usage & billing](#usage--billing)) or pick which channel's settings you see in the [Codex Settings](#codex-settings) tab, and **Log Out of Codex** first asks which channel you want to log out of; its confirmation ends with `on the channel <name>` ([Check the account and log out](#check-the-account-and-log-out)).
+To sign a channel in to its own account, run **Sign In to an Agent** and pick that channel ([Sign in](#sign-in)). Once you have several channels, you can check the `Channel` row in the Codex block of Account & usage in the Conversations sidebar ([Usage & billing](#usage--billing)) or pick which channel's settings you see in the [Codex Settings](#codex-settings) tab, and **Log Out of Codex** first asks which channel you want to log out of; its confirmation ends with `on the channel <name>` ([Check the account and log out](#check-the-account-and-log-out)).
 
 This entry adds a channel named `Work` that starts its own program with the arguments `--profile work`:
 
@@ -62,7 +62,7 @@ The page asks `How do you want to sign in?`:
 
 After you sign in, the page shows a few notes, including `Codex can make mistakes`. Select **Continue** to open the new conversation's page. If sign-in fails, the reason appears above `How do you want to sign in?`.
 
-To sign in from a terminal, run **Sign In to Claude Code or Codex** from the Command Palette. Choose Codex, then choose a channel if you have more than one. The command runs `codex login` in a terminal with the channel's program, arguments and environment. You can also select **Sign in** for Codex under Account & usage in the Conversations sidebar to run the same command without choosing an agent.
+To sign in from a terminal, run **Sign In to an Agent** from the Command Palette. Choose Codex, then choose a channel if you have more than one. The command runs `codex login` in a terminal with the channel's program, arguments and environment. You can also select **Sign in** for Codex under Account & usage in the Conversations sidebar to run the same command without choosing an agent.
 
 Codex keeps your account in `auth.json` in `CODEX_HOME`, Codex's home folder. Agent Tower never sees the sign-in tokens.
 
@@ -598,7 +598,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all fou
 | **Add to Codex Chat** (the editor's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the lines you selected, or the line the cursor is on, to that chat page's message box, as Codex's own command of that name does; the page shows them as a card |
 | **Set Goal...**, **Pause Goal**, **Resume Goal**, **Clear Goal** | Give a conversation a goal, or pause, resume or remove it: [Goals](#goals) |
 | **Install the Work Plan Plugin into Codex**, **Stop Loading the Work Plan Plugin in Codex**, **Trust the Work Plan Hooks in Codex** | Install Agent Tower's work plan plugin into Codex, have Codex stop loading it, or trust its hooks: [The work plan in Codex](#the-work-plan-in-codex) |
-| **Sign In to Claude Code or Codex** | Runs `codex login` in a terminal: [Sign in](#sign-in) |
+| **Sign In to an Agent** | Runs `codex login` in a terminal: [Sign in](#sign-in) |
 | **Log Out of Codex** | Signs Codex out of its account after asking `Log out?`: [Check the account and log out](#check-the-account-and-log-out) |
 | **Codex Settings**, **Open Codex config.toml** | Open the Codex Settings tab, or Codex's `config.toml` in the editor: [Codex Settings](#codex-settings) |
 | **Cycle Codex Speed** | Switches Codex to its next speed, with a ChatGPT or Amazon Bedrock sign-in: [Speed](#speed) |

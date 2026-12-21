@@ -198,7 +198,7 @@ function detailMode(vscode) {
 /* How a turn the busy server failed is started again when its Retry is clicked, as Codex's page starts it: a turn with
    nothing typed, that says what started it. */
 const CAPACITY_RETRY = 'capacity_retry_manual';
-/* Sign In to Claude Code or Codex (src/host/sign-in.js), which Sign in under a turn Codex refused for want of a sign-in runs. */
+/* Sign In to an Agent (src/host/sign-in.js), which Sign in under a turn Codex refused for want of a sign-in runs. */
 const SIGN_IN = 'agentTower.chat.signIn';
 
 /* The name of a plan's tab when the plan's first line is no title of one #, as a Claude Code page's tab is named

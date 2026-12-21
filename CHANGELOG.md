@@ -55,6 +55,7 @@
 - A turn started by a subagent's report counts as yours, just like a turn that begins when a background task ends. When the turn ends, you get the finished notification and the page chimes. If a subagent sends a message while it's still running, a turn started by that message still doesn't count as yours.
 - **Show Status** shows the version and build id of the Agent Tower build that installed the work plan plugin for Claude Code, OpenCode and Codex. The **Agent Tower Chat** output channel names the same build.
 - **Agent Tower: Restart Background Host** is now **Agent Tower: Restart Background Process**, and the docs, setting descriptions and messages all call it the background process. Keybindings bound to its command id, `agentTower.chat.restartBackgroundHost`, keep working.
+- **Agent Tower: Sign In to Claude Code or Codex** is now **Agent Tower: Sign In to an Agent**, because it also signs in Antigravity. Keybindings bound to its command id, `agentTower.chat.signIn`, keep working.
 
 ## 1.6.0 - 2026-12-19
 
