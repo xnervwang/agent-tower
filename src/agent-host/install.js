@@ -63,6 +63,9 @@ const COPIED = Object.freeze([
   'chat/src/host/history-from.js',
   /* Whose turn a record's events show (host.js makeRecord), and the chat page's reading of a message it uses. */
   'chat/src/host/turn-owner.js',
+  /* Whether an agent's program is on this machine, as the windows decide it (module-api.js programHere, before a
+     supervisor's new conversation). */
+  'chat/src/host/new-engine.js',
   /* Whether a record's turn answered with quiet replies only (host.js noteState). */
   'chat/src/host/quiet-turn.js',
   'chat/src/ui/view-model.js',
