@@ -31,7 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { HOLD } = require('../helper/stand-in-turns/host-mix');
 
@@ -140,7 +140,7 @@ async function run(t) {
     const claim = await until(() => { const c = readClaim(d); return c && c.build && c.build !== oldBuild ? c : null; }, 30000) || readClaim(d);
     const newBuild = (claim && claim.build) || '';
     check(!!newBuild && newBuild !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
-    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== oldPid && buildOfProc(now[0]) === newBuild ? now : null; }, MOVE_MS);
+    const alone = await until(() => soleHost(base, { not: oldPid, ok: (p) => buildOfProc(p) === newBuild, from: logFrom }), MOVE_MS);
     const newPid = alone ? alone[0].pid : 0;
     const stopsLogged = hostLogLines().some((l) => l.pid === newPid && /it stops its \d+ conversation\(s\) and lets go of them/.test(l.text));
     mark(`the newer host runs alone ${!!alone}`);

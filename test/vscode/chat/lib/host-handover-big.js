@@ -28,7 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { HOLD } = require('../helper/stand-in-turns/host-mix');
 const { BIG } = require('../helper/stand-in-turns/host-big');
@@ -159,7 +159,7 @@ async function run(t) {
     mark('reloading the window');
     await reloaded();
     mark('the window of the package under test is up');
-    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== oldPid && buildOfProc(now[0]) !== oldBuild ? now : null; }, MOVE_MS);
+    const alone = await until(() => soleHost(base, { not: oldPid, ok: (p) => buildOfProc(p) !== oldBuild, from: logFrom }), MOVE_MS);
     mark(`the new host runs alone: ${!!alone}`);
     check(!!alone, `${label}: the host of ${OLD} stops its conversations and exits, and the host of the new build runs alone`, { hosts: hostProcesses(base) });
     const newPid = alone ? alone[0].pid : 0;

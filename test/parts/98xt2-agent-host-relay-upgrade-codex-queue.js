@@ -17,6 +17,9 @@
  *   - the turn the earlier host stopped as it was asked to leaves the message queued behind it paused; that stop was not
  *     the user's, so the queue goes on in the newer host, and the message is answered there once;
  *   - a queue the user paused before the upgrade, behind a turn that no longer runs, stays paused;
+ *   - the same two where the earlier host has gone before the newer host could read the conversation's history from
+ *     it, so that the newer host never heard of the queue from there: the stopped one goes on there once, the user's
+ *     stays paused;
  *   - so does one the user paused with a turn whose reply had asked a question, the conversation waiting on the user's
  *     answer as the upgrade comes;
  *   - a queue that goes on by itself as the conversation opens again, its message's turn running with nothing said yet:
@@ -24,10 +27,13 @@
  *   - a queue the newer host cannot read: the message is not sent again from the newer host, so that it is never
  *     answered twice;
  *   - a message that waited in the earlier host's conversation, where the app-server has no queue, behind the turn that
- *     host stopped: it is sent once in the newer host, with what went with it, and answered once;
+ *     host stopped: it is sent once in the newer host, with what went with it, and answered once, without waiting
+ *     on a queue that never comes;
  *   - one the earlier host's conversation cannot give: it is not answered twice.
  *
- * The moments are fixed by the checks: a turn is held until the check ends it or the host stops it.
+ * The moments are fixed by the checks: a turn is held until the check ends it or the host stops it, and the newer host's
+ * read of a history through the earlier host (relay.js open(), then history()) is held until the earlier host has
+ * exited, where a check says so.
  */
 const path = require('path');
 
@@ -37,6 +43,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const { createHost } = H('host.js');
   const remote = H('remote.js');
   const handoff = H('handoff.js');
+  const relayModule = H('relay.js');
   const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
   const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
@@ -66,6 +73,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
        build's conversations were sent, with what went with it. */
     const local = new Set();
     const untaken = new Set();
+    /* Set while a check makes a conversation: the sets the next one made goes into, before anything reads it. */
+    const making = { into: [] };
     const waitingIn = new Map();
     const sentTo = [];
     const engineFor = (build) => {
@@ -98,12 +107,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
            read. */
         w.history = async (o) => {
           const r = await conv.history(o);
-          emitQueue();
+          /* An app-server with no queue gives none. */
+          if (!local.has(conv.id)) emitQueue();
           if (!turn && !q().paused && q().items.length) next();
           return r;
         };
         w.send = (text, extra) => {
-          if (build === 'b2') sentTo.push({ id: conv.id, text, extra });
+          if (build === 'b2') { sentTo.push({ id: conv.id, text, extra }); logs.push(`b2: test: sent ${conv.id} ${text}`); }
           if (turn && local.has(conv.id)) {
             const messageId = `w${++qn}`;
             return new Promise((resolve) => { here.push({ messageId, text, extra, resolve }); });
@@ -168,7 +178,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         return w;
       };
       return { ...fake.engine, id: 'codex', label: 'Codex',
-        createSession: async (cwd) => wrap(await fake.engine.createSession(cwd)),
+        createSession: async (cwd) => { const c = wrap(await fake.engine.createSession(cwd)); for (const set of making.into) set.add(c.id); return c; },
         session: async (id) => wrap(await fake.engine.session(id)) };
     };
     const makeHost = (build, installed) => {
@@ -200,10 +210,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, waitingIn, sentTo, makeHost, window, newer, tearDown };
+    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, making, waitingIn, sentTo, makeHost, window, newer, tearDown };
   }
-  const made = async (k, w, words) => {
-    const conv = await w.createSession(k.base, {});
+  /* A new conversation of window `w`, put into the sets `into` (k.local, k.untaken) as it is made. */
+  const made = async (k, w, words, into = []) => {
+    k.making.into = into;
+    let conv;
+    try { conv = await w.createSession(k.base, {}); } finally { k.making.into = []; }
     await conv.history();
     if (words) await conv.send(words);
     return { conv, key: `codex:${conv.id}`, id: conv.id };
@@ -298,14 +311,83 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   }
 
   {
+    /* The newer host reads a relayed conversation's history from the earlier host only after the requests asked before
+       it (host.js earlierInTurn()), its stop among them, and the earlier host may have closed all it has by then: here
+       the read of these two comes back only once the earlier host has exited, failing, so that the newer host never
+       heard of their queues from there. */
+    const k = setUp('relay-codex-queue-unread');
+    const late = new Set();
+    const readLate = new Set();
+    const createRelay = relayModule.createRelay;
+    let h1 = null;
+    relayModule.createRelay = (o) => {
+      const rl = createRelay(o);
+      const open = rl.open;
+      rl.open = async (id, cwd) => {
+        const c = await open(id, cwd);
+        if (!late.has(String(id))) return c;
+        const w = Object.create(c);
+        w.history = async (opts) => {
+          if (opts && Number.isInteger(opts.before)) return c.history(opts);
+          await until(() => h1 && h1.exited, 20000);
+          readLate.add(String(id));
+          throw Object.assign(new Error('no conversation host runs, and none is started now'), { code: 'notRunning' });
+        };
+        return w;
+      };
+      return rl;
+    };
+    try {
+      h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const busy = await made(k, w1, 'hello');
+      late.add(busy.id);
+      busy.running = busy.conv.send(HOLD);
+      busy.running.catch(() => {});
+      await until(() => k.turns.has(busy.id));
+      busy.conv.send('queued, its history unread').catch(() => {});
+      await until(() => k.queueOf(busy.id).items.length === 1);
+      const paused = await made(k, w1, 'hello');
+      late.add(paused.id);
+      paused.running = paused.conv.send(HOLD);
+      paused.running.catch(() => {});
+      await until(() => k.turns.has(paused.id));
+      paused.conv.send('paused by the user, its history unread').catch(() => {});
+      await until(() => k.queueOf(paused.id).items.length === 1);
+      await paused.conv.abort();
+      await until(() => k.queueOf(paused.id).paused === true);
+      await w1.dispose();
+      const w2 = k.window('b2', 200, NEW);
+      await w2.listSessions();
+      await until(() => h1.exited, 15000);
+      const h2 = k.newer();
+      const here = (c) => !!h2 && !!h2.records.get(c.key) && !h2.records.get(c.key).relay;
+      await until(() => here(busy) && here(paused), 15000);
+      eq([h1.exited === true, readLate.has(busy.id), readLate.has(paused.id), here(busy), here(paused)], [true, true, true, true, true],
+        'the earlier build\'s host stops its conversations and exits before the newer host has read their histories from it, and each opens in the newer host');
+      await until(() => k.said(busy.id, 'queued, its history unread') === 1, 8000);
+      await wait(300);
+      eq([k.said(busy.id, 'queued, its history unread'), k.queueOf(busy.id).items.length], [1, 0],
+        'the message queued behind the turn the earlier host stopped, whose history the newer host never read from there, is answered once in the newer host, its queue going on there');
+      eq([k.said(paused.id, 'paused by the user, its history unread'), k.queueOf(paused.id).paused, k.queueOf(paused.id).items.length], [0, true, 1],
+        'a queue the user paused before the upgrade stays paused the same way');
+    } catch (e) {
+      bad(`a queue behind a stopped turn whose history the newer host had not read: ${(e && e.stack) || e}; host log: ${tail(k)}`);
+    } finally {
+      relayModule.createRelay = createRelay;
+      await k.tearDown();
+    }
+  }
+
+  {
     const k = setUp('relay-codex-waiting');
     try {
       const h1 = k.makeHost('b1', OLD);
       await h1.listen();
       const w1 = k.window('b1', 100, OLD);
       /* A conversation whose app-server has no queue: a message sent while its turn runs waits in the conversation. */
-      const waits = await made(k, w1, 'hello');
-      k.local.add(waits.id);
+      const waits = await made(k, w1, 'hello', [k.local]);
       waits.running = waits.conv.send(HOLD);
       waits.running.catch(() => {});
       await until(() => k.turns.has(waits.id));
@@ -313,9 +395,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       waits.conv.send('waited in the conversation', { files }).catch(() => {});
       await until(() => (k.waitingIn.get(`b1:${waits.id}`) || []).length === 1);
       /* One whose waiting message the earlier build's conversation cannot give. */
-      const kept = await made(k, w1, 'hello');
-      k.local.add(kept.id);
-      k.untaken.add(kept.id);
+      const kept = await made(k, w1, 'hello', [k.local, k.untaken]);
       kept.running = kept.conv.send(HOLD);
       kept.running.catch(() => {});
       await until(() => k.turns.has(kept.id));
@@ -335,6 +415,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const sent = k.sentTo.filter((x) => x.id === waits.id && x.text === words);
       eq([k.said(waits.id, words), k.replied(waits.id, words), sent.length, sent.length ? sent[0].extra : null], [1, 1, 1, { files }],
         'a message that waited in the earlier host\'s conversation behind the turn that host stopped is sent once in the newer host, with its files, and answered once');
+      /* Its app-server has no queue, so none ever comes: the message is not held back for it. */
+      const sentAt = k.logs.findIndex((l) => l === `b2: test: sent ${waits.id} ${words}`);
+      const gaveUp = k.logs.findIndex((l) => l.startsWith(`b2: ${waits.key}: its queue could not be read`));
+      eq([sentAt >= 0, gaveUp < 0 || sentAt < gaveUp], [true, true], 'it is sent without waiting for a queue of its program, which has none');
       await wait(300);
       eq(k.said(kept.id, 'waited but not given') <= 1, true, `one the earlier host's conversation cannot give is not answered twice (sent ${k.said(kept.id, 'waited but not given')} time(s))`);
     } catch (e) {

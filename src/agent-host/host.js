@@ -553,10 +553,12 @@ function createHost(deps) {
      program or held behind a turn, by key: [{ text, extra?, at }], sent to each once it is open here (goOnTaken()). */
   const listedEarlier = new Map();
   const takenOver = new Map();
-  /* The conversations whose program keeps its own queue (Codex's) with messages in it as the earlier host was asked to
-     stop, by key, with the time that host was asked (stopEarlier(), 0 when it never was): a turn that stop cut leaves
-     the queue paused from then on, as a stopped turn does, and that queue goes on here once it is open; one paused
-     before then the user paused, and it stays paused (goOnStoppedQueue()). */
+  /* The conversations whose program may keep its own queue (Codex's) that the earlier host was asked to stop, not open
+     here then, by key: { at, known }, `at` the time that host was asked (stopEarlier(), 0 when it never was), `known`
+     whether its events showed messages in that queue. A turn that stop cut leaves the queue paused from then on, as a
+     stopped turn does, and that queue goes on here once it is open; one paused before then the user paused, and it
+     stays paused (goOnStoppedQueue()). Each Codex conversation is in it whether or not its events came here: the
+     earlier host may have stopped before this one read its history from there (cutQueues()). */
   const queuesCut = new Map();
   /* Loading the engines with no window (noWindowConfigure): { state, at, reason?, detail?, incomplete? }, state one of
      'waiting' (no configure yet), 'reading' (noWindowConfigure() runs), 'loaded', 'failed', 'none' (nothing to load
@@ -3130,13 +3132,14 @@ function createHost(deps) {
      OpenCode's and Claude Code's), kept for it once the earlier host has stopped (stopEarlier()). The items of the
      latest `queue` event of a conversation whose program keeps its own queue (Codex's) are not kept: that program keeps
      them with the conversation, and they go from there, once each (queuesCut, goOnStoppedQueue(), going by `stopAt`,
-     the time the earlier host was asked to stop), rather than being sent again from here as well. */
+     the time the earlier host was asked to stop), rather than being sent again from here as well. A Codex
+     conversation's queue is looked at whether or not its events came here (cutQueues()). */
   function keepHeld(rec, stopAt) {
     const all = rec.ring.all();
     const held = rec.held.size ? all.filter((ev) => ev && ev.type === 'userMessage' && ev.held === true && rec.held.has(ev.messageId)) : [];
     const list = held.map((ev) => ({ text: String(ev.text || ''), extra: extraOfAttachments(ev.attachments), at: Number(ev.at) || now(), id: ev.messageId }));
     if (rec.queuedItems > 0) {
-      queuesCut.set(rec.key, Number(stopAt) || 0);
+      if (rec.engine !== 'codex') queuesCut.set(rec.key, { at: Number(stopAt) || 0, known: true });
       log(`${rec.key}: ${rec.queuedItems} message(s) waited in its program's queue as the earlier host stopped; the queue goes on here once it opens, unless the user had paused it`);
     }
     if (!list.length) return;
@@ -3144,12 +3147,16 @@ function createHost(deps) {
     log(`${rec.key}: ${list.length} message(s) waited behind its turn in the earlier host as it stopped; each is sent here once it opens`);
   }
   /* The messages kept for `rec` as the earlier host stopped (takenOver), now that it is open here: each one its record
-     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. */
+     does not have (carried.js fateOf(): missing, or begun and stopped with nothing said) is sent once. A queue its
+     events showed messages in goes on first, as it would have there; one not known to hold any is looked at alongside,
+     so that a program that keeps none, whose queue never comes, does not hold those messages back for QUEUE_READ_MS. */
   async function goOnTaken(rec) {
     if (queuesCut.has(rec.key)) {
-      const stopAt = queuesCut.get(rec.key);
+      const cut = queuesCut.get(rec.key);
       queuesCut.delete(rec.key);
-      await goOnStoppedQueue(rec, stopAt);
+      const going = goOnStoppedQueue(rec, cut.at);
+      if (cut.known) await going;
+      else going.catch((e) => log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`));
     }
     const list = takenOver.get(rec.key);
     if (!list) return;
@@ -3198,6 +3205,26 @@ function createHost(deps) {
       await new Promise((r) => setTimeout(r, 50));
     }
   }
+  /* Each Codex conversation the earlier host was asked to stop at `stopAt` (what it listed, and those relayed from it)
+     that is not open here yet goes into queuesCut, its queue looked at once it opens here (goOnStoppedQueue()): known to
+     hold messages where the events relayed from that host showed some, else not known, as when that host stopped
+     before this one read the conversation's history from it, or its program keeps no queue. One open here already
+     was not stopped there; with no `stopAt` (the stop was never sent) only one known to hold messages goes in, as no
+     stop of that host paused any. */
+  function cutQueues(stopAt) {
+    const at = Number(stopAt) > 0 ? Number(stopAt) : 0;
+    const keys = new Map();
+    for (const [key, u] of listedEarlier) keys.set(key, u.engine);
+    for (const rec of records.values()) if (rec.relay) keys.set(rec.key, rec.engine);
+    for (const [key, engine] of keys) {
+      const rec = records.get(key);
+      if (engine !== 'codex' || (rec && !rec.relay)) continue;
+      const known = !!rec && rec.queuedItems > 0;
+      if (!known && !at) continue;
+      queuesCut.set(key, { at, known });
+      if (!known) log(`${key}: the earlier host stopped it; its queue, if its program keeps one, goes on here once it opens if that stop paused it`);
+    }
+  }
   /*
    * The earlier host has gone, by exiting once it had nothing left or by handing over what it had left at once (its
    * programs left running, with its journals and carried.json): what it left is taken on as a host that starts takes it
@@ -3208,7 +3235,7 @@ function createHost(deps) {
   function predecessorGone() {
     const r = relay;
     if (!r) return Promise.resolve();
-    if (r.stopAsked) for (const rec of records.values()) if (rec.relay) keepHeld(rec, r.stopAt);
+    if (r.stopAsked) { for (const rec of records.values()) if (rec.relay) keepHeld(rec, r.stopAt); cutQueues(r.stopAt); }
     for (const rec of records.values()) if (rec.relay) rec.relay.moving();
     leftDone = false;
     const work = (async () => {
