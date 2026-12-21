@@ -1,6 +1,6 @@
 # Antigravity
 
-You can chat with Claude Code, Codex, Google's Antigravity agent and OpenCode on the same [chat page](chat.md). Antigravity CLI is the agent's command line program, `agy`. Agent Tower runs `agy acp`, the CLI's built-in server, which uses the Agent Client Protocol (ACP) to talk to editors.
+Set up Google's Antigravity agent and start a conversation on the same [chat page](chat.md) you use for Claude Code, Codex and OpenCode. Antigravity's command line program, Antigravity CLI, is `agy`, and Agent Tower runs the CLI's built-in server, `agy acp`, which talks to editors over the Agent Client Protocol (ACP).
 
 ## Start an Antigravity conversation
 
@@ -30,7 +30,7 @@ If you have the Google Antigravity extension for VS Code, you may not need the i
 
 ### Where Agent Tower looks for agy
 
-When your [channel](#channels) has no `program`, Agent Tower uses the first `agy` it finds in this order:
+When your [channel](#choose-how-agy-starts) has no `program`, Agent Tower uses the first `agy` it finds in this order:
 
 1. Each folder on `PATH` (`agy.exe` on Windows).
 2. On Windows, `%LOCALAPPDATA%\agy\bin`.
@@ -57,12 +57,12 @@ Sign in to `agy` to list, start or open Antigravity conversations. The error `Si
 
 | Account | How to sign in |
 | --- | --- |
-| Personal Google account | Run **Sign In to Claude Code or Codex** from the Command Palette and choose Antigravity |
+| Personal Google account | Run **Agent Tower: Sign In to Claude Code or Codex** from the Command Palette and choose Antigravity |
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. `agy acp` uses the saved sign-in |
-| Gemini API key | Set `GEMINI_API_KEY` in the channel's `env` ([example](#channels)), and set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; Google's [Authenticate](https://antigravity.google/docs/install/) page says the key alone has no effect |
+| Gemini API key | Set `GEMINI_API_KEY` in the channel's `env` ([example](#choose-how-agy-starts)), and set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; Google's [Authenticate](https://antigravity.google/docs/install/) page says the key alone has no effect |
 | Google Cloud credentials you set up with `gcloud`, Application Default Credentials (ADC) | Run `gcloud auth application-default login --project <project ID>`, then set `AGY_ADC_AUTH` to `true` in the channel's `env` |
 
-If you have more than one channel, **Sign In to Claude Code or Codex** asks which one to sign in to; conversations use only the first channel ([Channels](#channels)).
+If you have more than one channel, **Agent Tower: Sign In to Claude Code or Codex** asks which one to sign in to.
 
 The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
@@ -78,7 +78,7 @@ To check your sign-in, open or start an Antigravity conversation. To check the s
 - `Antigravity agy acp: running as process <pid>, channel <name>`, or `Antigravity agy acp: not running in this window`.
 - `Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity`. This line appears when `agy` refuses a request because you need to sign in. It stays until a request succeeds.
 
-## Channels
+## Choose how agy starts
 
 `agentTower.chat.antigravity.channels` lists the ways you can start `agy`. Agent Tower reads the channel list from your User settings or, in a Remote-SSH window, from the remote machine's settings.
 
@@ -98,7 +98,7 @@ Antigravity conversations use the first channel in the list. Here, `Personal` st
 ]
 ```
 
-## The agy process
+## When Agent Tower starts and stops agy
 
 By default, `agentTower.chat.runInBackground` is on, and Agent Tower runs one `agy acp` in its background process for all VS Code windows on the machine. A turn keeps running when you close its tab. See [Conversations in the background](background.md). If you turn the setting off, each window runs its own `agy acp`.
 
@@ -121,21 +121,19 @@ The models you can choose on the chat page depend on the Google account or API k
 
 The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. When you open the mode picker, each mode's description appears under its name. Press Shift+Tab in the message box to switch to the next mode. What you choose in either picker during a turn applies from your next message.
 
-Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is the ID from `agy`. The command **Choose Model for New Conversations** lists the models of every agent and saves the one you pick in `agentTower.chat.model`; you can also write that form there yourself.
+Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is the ID from `agy`. The command **Agent Tower: Choose Model for New Conversations** lists the models of every agent and saves the one you pick in `agentTower.chat.model`; you can also write that form there yourself.
 
 ## Messages sent while a turn runs
 
-In Claude Code and OpenCode conversations, a message you send during a turn [waits as `Queued`](chat.md#messages-sent-while-a-turn-runs). In an Antigravity conversation, your message joins the running turn unless you have already stopped it.
+In Claude Code and OpenCode conversations, a message you send during a turn is [held as `Queued`](chat.md#messages-sent-while-a-turn-runs) until the turn ends. In an Antigravity conversation, `agy` has 10 seconds to end the turn after you stop it.
 
 | When you send it | What happens to the message |
 | --- | --- |
-| Before you stop the turn | Joins this turn |
-| Within 10 seconds after you stop the turn, before it has ended | Starts the next turn |
-| More than 10 seconds after you stopped the turn, if `agy` has not stopped it | Waits until Agent Tower restarts `agy` |
+| Before you stop the turn | Your message goes to `agy`, joins the running turn and appears on the chat page at once. `agy` ends the turn when it has answered every message it took in. |
+| During those 10 seconds, while the turn is still running | Starts the next turn |
+| After those 10 seconds, if `agy` has not ended the turn | Waits until Agent Tower restarts `agy` (see below) |
 
-Before you stop the turn, your message goes to `agy` and appears on the chat page at once. `agy` ends the turn when it has answered every message it took in.
-
-If the turn is still running 10 seconds after you stop it, Agent Tower ends the turn. The conversation shows `agy did not stop the turn within 10 seconds, so it was ended here.` Agent Tower then restarts `agy` as soon as no other Antigravity conversation in the window is running a turn.
+If `agy` hasn't ended the turn by then, Agent Tower ends it. The conversation shows `agy did not stop the turn within 10 seconds, so it was ended here.` Agent Tower restarts `agy` as soon as no other Antigravity conversation using that `agy` is running a turn. By default, all VS Code windows share the same `agy` in Agent Tower's background process. With `agentTower.chat.runInBackground` off, each window runs its own `agy`.
 
 ## The work plan in Antigravity
 
@@ -149,7 +147,7 @@ Agent Tower installs or updates the plugin when you open a VS Code window in a t
 
 All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower does not replace the copy a newer build installed. If another plugin named `agent-work-plan` occupies the folder, Agent Tower skips installation without changing the folder.
 
-The plugin needs Python 3.7 or later. On Windows, you can run **Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
+The plugin needs Python 3.7 or later. On Windows, you can run **Agent Tower: Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
 
 ### How the model keeps the plan
 
@@ -177,10 +175,10 @@ The plugin's three skills hold the model's instructions for the [work plan](work
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | Ways to start `agy`, each with a program, arguments and environment variables. Antigravity conversations run on the first one: [Channels](#channels) |
+| `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | Ways to start `agy`, each with a program, arguments and environment variables: [Choose how agy starts](#choose-how-agy-starts) |
 | `agentTower.chat.engine` | `auto` | Until you pick an agent on the **New** bar, `antigravity` selects Antigravity there, and `auto` the first agent whose program Agent Tower finds: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | `agentTower.chat.model` | empty | The model of new conversations, written `antigravity/<model>` for an Antigravity model: [Models, thinking level and mode](#models-thinking-level-and-mode) |
-| `agentTower.chat.runInBackground` | `true` | Runs `agy` in Agent Tower's background process, which the windows on the machine share; off, each window runs its own: [The agy process](#the-agy-process) |
+| `agentTower.chat.runInBackground` | `true` | Runs `agy` in Agent Tower's background process, which the windows on the machine share; off, each window runs its own `agy`: [When Agent Tower starts and stops agy](#when-agent-tower-starts-and-stops-agy) |
 | `agentTower.chat.tellAntigravityYourTimeZone` | `true` | Tells Antigravity's model your time zone when it differs from that of the machine `agy` runs on. Applies only in the Custom [token mode](token-costs.md) |
 
 ## Commands
