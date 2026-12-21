@@ -34,7 +34,7 @@ The script refuses the following paths. It writes nothing, and the agent gets a 
 
 Agent Tower keeps one registration file per conversation at `~/.agent-tower-chat/resources/<source id>/<session id>.json`. If you set `AGENT_TOWER_CHAT_HOME`, the `resources` folder is under that directory. The source ID is `claude-code`, `codex` or `opencode`.
 
-When a path is registered, the entry records the path, its kind (`file`, `dir` or `worktree`), the time, the name of the machine that made the item, and the path's device and inode number. Agent Tower compares the two numbers later to check whether the path still points to the same file or folder. Entries can include a note. For a worktree, the script also records the repository's main work tree; for a shared entry, it records which conversation the entry came from.
+When a path is registered, the entry records the path, its kind (`file`, `dir` or `worktree`), the time, the name of the machine that made the item, and the path's device and inode number. Agent Tower compares the two numbers later to check whether the path still points to the same file or folder. The numbers are stored as text, so that a large inode number, which NTFS can give, keeps every digit. On Windows, Agent Tower compares only the low 32 bits of the device number, the part that both Python and Node report there. An earlier version of Agent Tower treats an entry stored this way as having no numbers, and leaves its box unticked. Entries can include a note. For a worktree, the script also records the repository's main work tree; for a shared entry, it records which conversation the entry came from.
 
 Agent Tower can read a registration written by a newer version, but does not change it.
 
