@@ -20,7 +20,8 @@
  *   The script says Sent; the target is sent the message after the supervisor's line (src/supervisor-line.js); and the
  *   host's log says it confirmed the request from the lead's own call, which it does only while it lists 'supervise'
  *   for Antigravity (src/agent-host/checks.js).
- * - A picture of the lead's page with the call and the script's answer.
+ * - Pictures of the lead's page with the call and the script's answer, and of the target's with the message drawn as
+ *   the lead's. A page is read and pictured with its tab in front, where VS Code draws it.
  * With no Python 3.7 or later on the machine, the script is not run and that is said.
  */
 const fs = require('fs');
@@ -106,6 +107,12 @@ async function run(t) {
     const set = await until(() => w.call(`const c = vscode.workspace.getConfiguration().inspect("${agy.SETTING}"); return c && Array.isArray(c.globalValue) && c.globalValue.length === 1 ? c.globalValue[0].env : null;`).catch(() => null), 30000, 500);
     if (!check(!!set && set.HOME === channelHome && set.USERPROFILE === channelHome, `${NAME}: the Antigravity channel, in the window's user settings, runs the stand-in agy with a home folder of its own`, set)) return;
     const k = agy.kit({ page: w.page, call: w.call, until });
+    /* Brings conversation `id`'s tab to the front and gives its page, once VS Code draws it there. */
+    const front = async (id) => {
+      await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+        if (!t) return false; await vscode.commands.executeCommand("vscode.openWith", t.input.uri, t.input.viewType, { viewColumn: t.group.viewColumn, preserveFocus: false }); return true;`, id).catch(() => false);
+      return until(async () => { const f = await k.pageOf(id); return f && await f.evaluate(() => document.visibilityState === 'visible').catch(() => false) ? f : null; }, 30000, 300);
+    };
     await w.call(agy.LISTEN);
 
     // AR2. The lead and the conversation it leads.
@@ -144,17 +151,24 @@ async function run(t) {
     if (!check(fs.existsSync(script), `${NAME}: the plugin in the channel's folder has steward-relay.py`, script)) return;
     const before = agy.prompts(log).length;
     await w.ext('return api.test.send(arg.id, arg.text);', { id: lead.id, text: `run ${relayCommand(python, script, targetKey)}` });
-    const answer = await until(async () => { const r = await lead.f.evaluate(lastReply).catch(() => ''); return /\b(Sent|Not sent)\b/.test(r) ? r : null; }, 120000, 1000);
-    check(!!answer && /^Sent: /m.test(answer), `${NAME}: steward-relay.py, run by the lead, says Sent`, answer || await lead.f.evaluate(lastReply).catch(() => ''));
+    const leadPage = await front(lead.id);
+    const said = async () => (leadPage ? leadPage.evaluate(lastReply).catch(() => '') : '');
+    const answer = await until(async () => { const r = await said(); return /\b(Sent|Not sent)\b/.test(r) ? r : null; }, 120000, 1000);
+    check(!!answer && /^Sent: /m.test(answer), `${NAME}: steward-relay.py, run by the lead, says Sent`, answer || await said());
     const got = await until(() => agy.prompts(log).slice(before).find((p) => p.includes(MESSAGE) && p.includes('Sent by the supervisor')) || null, 60000, 500);
     check(!!got && got.includes(`"${LEAD}"`), `${NAME}: the target is sent the message after the supervisor's line naming the lead`, got || agy.prompts(log).slice(before));
     const confirmed = await until(() => (new RegExp(`confirm request relay from ${leadKey}: confirmed`).test(hostLogText(prof.base)) ? true : null), 30000, 1000);
-    const said = hostLogText(prof.base).split('\n').filter((l) => l.includes('confirm request') || l.includes('supervisor request'));
-    check(!!confirmed, `${NAME}: the conversation host confirmed the request from the lead's own call`, said.slice(-6));
-    await lead.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; }).catch(() => {});
+    const logged = hostLogText(prof.base).split('\n').filter((l) => l.includes('confirm request') || l.includes('supervisor request'));
+    check(!!confirmed, `${NAME}: the conversation host confirmed the request from the lead's own call`, logged.slice(-6));
+    const bottom = (f) => (f ? f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; }).catch(() => {}) : null);
+    await bottom(leadPage);
     await w.page.mouse.move(2, 300);
     await shot('antigravity-relay-01-sent', { on: w.page, part: EDITOR, features: ['antigravity-relay'],
-      expect: `The Antigravity conversation "${LEAD}" in the editor: under your message, a run_command row whose command runs steward-relay.py with ${targetKey} and the message "${MESSAGE}", and the reply "Sent: it reached the conversation as the user's message." Not: "Not sent", or an error notice.` });
+      expect: `The Antigravity conversation "${LEAD}" in front in the editor: under your message, a run_command row whose command runs steward-relay.py with ${targetKey} and the message "${MESSAGE}", and the reply "Sent: it reached the conversation as the user's message." Not: "Not sent", or an error notice.` });
+    await bottom(await front(target.id));
+    await w.page.mouse.move(2, 300);
+    await shot('antigravity-relay-02-delivered', { on: w.page, part: EDITOR, features: ['antigravity-relay'],
+      expect: `The Antigravity conversation "${TARGET}" in front in the editor: after its first turn, the message "${MESSAGE}" with "Sent by ${LEAD}" under it, and the stand-in's reply repeating the supervisor's line "Sent by the supervisor "${LEAD}" (antigravity:<id>) for the user:" and the message. Not: the message missing, or an error notice.` });
     void sleep;
   } finally {
     if (w) {

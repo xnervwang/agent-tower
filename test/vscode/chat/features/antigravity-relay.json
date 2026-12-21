@@ -5,7 +5,8 @@
     "antigravity-relay"
   ],
   "looks": [
-    "antigravity-relay-01-sent"
+    "antigravity-relay-01-sent",
+    "antigravity-relay-02-delivered"
   ],
   "settings": [
     "agentTower.chat.antigravity.channels"
