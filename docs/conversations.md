@@ -175,7 +175,7 @@ Rest your pointer on a row for 600 ms to see its details.
 
 The details box appears below the row, or above it if there isn't room below.
 
-Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the logo, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons also show their names on hover.
+Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the agent icon, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons also show their names on hover.
 
 ## Open a conversation
 
@@ -291,7 +291,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
+Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 
