@@ -589,7 +589,7 @@ function dimShare(fg, bg, least) {
       const line = el('div', 'sl-note sl-notice sl-countdown');
       line.append(el('span', 'sl-note-text', c.text));
       for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
-        const b = button('sl-note-btn', '', label);
+        const b = button(act === 'keep' ? 'sl-note-btn sl-primary' : 'sl-note-btn', '', label);
         b.dataset.tempKey = c.key;
         b.dataset.tempAct = act;
         line.append(b);

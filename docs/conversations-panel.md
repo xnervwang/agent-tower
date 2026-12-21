@@ -52,7 +52,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
-You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question.
+You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question. Either way, if **Conversations** lists the conversation, the question's row is selected there too.
 
 ![The Answer view with a question from a conversation's work plan and an answer typed in the box](../images/shots/answer.png)
 
@@ -72,7 +72,9 @@ You can switch questions and come back to what you typed. While the window stays
 
 The box clears once the conversation has your answer as a message, unless you've changed the text since sending it. If your answer was only put in the conversation's input box, it stays in the **Answer** box too.
 
-Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.`
+Once the row stops asking the question, the box is disabled and you see `This row is no longer asking this. Look at the conversation to see what it needs now.` under the `Row N` line and on the status line.
+
+If the row asks the same question again later, **Answer** treats it as a new one: the status line no longer says what happened to your last answer.
 
 ### What the status line says
 
