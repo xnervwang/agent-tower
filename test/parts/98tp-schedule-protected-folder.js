@@ -93,7 +93,7 @@ module.exports = async ({ eq, root }) => {
 
   /* ── What the form and the reasons say ── */
   const words = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
-  const SAYS = 'When this task runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access files in your Documents folder. '
+  const SAYS = 'When this task runs while VS Code is closed, macOS can ask whether the program the background process runs with, such as node, may access files in your Documents folder. '
     + 'Choose Allow then, or that run fails.';
   eq([words.protectedText(`${HOME}/Documents/work/project`, mac), words.protectedText(`${HOME}/work/project`, mac), words.protectedText(`${HOME}/Documents/p`, { platform: 'linux', home: HOME })],
     [SAYS, '', ''], 'the form\'s sentence for such a folder names the place and the program, and says the run needs Allow; none for another folder, or on another system');

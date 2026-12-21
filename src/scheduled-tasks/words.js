@@ -23,7 +23,7 @@
  *   protectedText(folder, { platform, home })
  *                         what the form says under Run while VS Code is closed for a task whose folder is one macOS
  *                         asks the user about before a program may use it (src/schedules/protected-folder.js): that
- *                         macOS can ask then, naming the program the background host runs with, and that the run needs
+ *                         macOS can ask then, naming the program the background process runs with, and that the run needs
  *                         Allow; '' for any other folder, and on other systems
  *
  * No editor API here.
@@ -153,7 +153,7 @@ function closedText(engine, kind = 'conversation') {
 function protectedText(folder, opts = {}) {
   const p = placeOf(folder, opts);
   if (!p) return '';
-  return `When this task runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access files in ${p.where}. `
+  return `When this task runs while VS Code is closed, macOS can ask whether the program the background process runs with, such as node, may access files in ${p.where}. `
     + 'Choose Allow then, or that run fails.';
 }
 
