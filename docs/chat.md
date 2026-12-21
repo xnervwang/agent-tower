@@ -21,7 +21,7 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
 
-If the agent's program isn't installed, its icon on the bar is grey, and starting a conversation with it opens a dialog with the agent's install command. After you install it, click **Installed, Check Again** to start the conversation.
+A grey agent icon on the **New** bar means Agent Tower couldn't find the agent's program on your machine. If you try to start a conversation with that agent, a dialog shows the install command. Run the command, then click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it.
 
 Other ways to start a conversation use the same agent:
 
@@ -90,7 +90,9 @@ For Claude Code, the banner tells you where the conversation is open, for exampl
 
 When you reopen a window, VS Code restores its chat tabs only if Agent Tower was running there at the last tab save. VS Code saves tabs about once a minute and when it quits. Over Remote-SSH, a save while the connection is down drops the chat tabs.
 
-Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read keeps the bell on its tab and stays unread in the **Conversations** sidebar.
+Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open.
+
+About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read keeps the bell on its tab and stays unread in the **Conversations** sidebar.
 
 If VS Code is forced to quit or your computer shuts down before the next save, VS Code brings back any chat tab you closed since the last save. Agent Tower closes it again when the window reopens. Closing a temporary conversation's tab before you send a message deletes the conversation. If VS Code brings back the empty tab, Agent Tower closes it too.
 
@@ -148,11 +150,21 @@ Each picture has a named thumbnail in the message box with an **x** to remove it
 
 ### Typing a message
 
-Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. In Claude Code and OpenCode, once you reach the oldest message in this conversation, pressing Up recalls messages from other conversations in the same program, newest first, as it does in the program's terminal UI. In a new conversation, Up starts with that history. Claude Code recalls messages you sent in the same folder. OpenCode recalls messages you sent in any folder and includes prompts you typed in its own terminal UI. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, to the next mode in Antigravity, or to the next approval mode in Codex.
+Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line.
+
+Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message.
+
+In Claude Code and OpenCode, once you reach the oldest message in this conversation, pressing Up recalls messages from other conversations in the same program, newest first, as it does in the program's terminal UI. In a new conversation, Up starts with that history. Claude Code recalls messages you sent in the same folder. OpenCode recalls messages you sent in any folder and includes prompts you typed in its own terminal UI.
+
+Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, to the next mode in Antigravity, or to the next approval mode in Codex.
+
+#### New lines
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 
 You can also press Alt+Enter (Option+Enter on macOS) for a new line in the page's other text boxes, for example when you type a side question, comment on a plan, edit your message or type in a dialog. On macOS, Ctrl+F and Ctrl+P in a text box move the caret forward a character and up a line, except in Codex conversations, which leave them to VS Code as Codex's own panel does.
+
+#### Slash commands
 
 Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
 
@@ -192,7 +204,7 @@ If you send a message during a Claude Code or OpenCode turn, it waits at the end
 
 On the last queued message, select **Send now** to stop the agent's current work and start on the message. If several messages are waiting, select **Send all now**. Stopping an OpenCode turn puts its queued messages back into the message box unsent.
 
-During an Antigravity turn, `agy` receives your message at once and adds it to the current turn. The message never waits as `Queued`, so the queue controls don't apply. After you stop the turn, a message you send while it is still ending waits and then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
+In an Antigravity conversation, `agy` receives your message at once and adds it to the running turn. Your message doesn't get the `Queued` label, and you won't see the queue controls. If you stop the turn, any message you send before it ends will wait. That message then starts the next turn. See [Messages sent while a turn runs](antigravity.md#messages-sent-while-a-turn-runs).
 
 
 ### Attaching files
@@ -346,13 +358,21 @@ If you reopen a sketch from its thumbnail and make no changes, you can close it 
 
 ### Finding your way in a conversation
 
-A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar. In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar.
+
+In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
 
 In a Codex chat tab, the header has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
+#### The buttons under the message box
+
 Under the message box, **+**, **/**, the [context ring](#context-and-background-work) and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
 
-When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too. In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
+When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too.
+
+In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
+
+#### A new conversation's page
 
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
@@ -360,9 +380,15 @@ If the conversation uses another worktree of the folder's repository, **In workt
 
 #### The day's tip
 
-When you start a conversation with Claude Code, Codex, OpenCode or Antigravity in a chat tab or the **Agent Tower Chat** sidebar view, you see a line under the agent's mark and name. It shows the usual prompt until you send a message from any Agent Tower chat page on this computer or the folder has conversations in **Recent sessions**. For Claude Code, the prompt is "What to do first? Ask about this codebase or we can start writing code." The line then shows a sentence about an Agent Tower feature. **Learn more** opens that feature's section of the English handbook in your browser, for the version of Agent Tower you have installed. The tip matches your VS Code display language for Simplified and Traditional Chinese and uses English otherwise. Keys appear as keycaps, with Cmd on macOS where other systems show Ctrl.
+When you start a conversation in a chat tab or the **Agent Tower Chat** sidebar view, you see a line under the agent's mark and name.
 
-You see the same tip on all pages in all VS Code windows that day. The list advances each day and starts over after the last tip. It uses your computer's date, even in a Remote-SSH window. Tips skip features you have turned off. With the token mode set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The scheduled tasks tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. **Recent sessions** appears below the tip when the folder has conversations. While **Learn Claude Code** is visible, its checklist replaces both the tip and **Recent sessions**.
+At first, this line shows the page's usual prompt. For Claude Code, the prompt is "What to do first? Ask about this codebase or we can start writing code." After you send a message from any Agent Tower chat page on this computer, a tip replaces the prompt and points out a feature you might have missed. If the folder has conversations in **Recent sessions**, you see the tip even before you send a message.
+
+**Learn more** at the end of the tip opens that feature's section of the English handbook in your browser, for the version of Agent Tower you have installed. If your VS Code display language is Simplified or Traditional Chinese, you see the tip in that language, otherwise in English. Keys in a tip appear as keycaps, with Cmd on macOS where other systems show Ctrl.
+
+Wherever you open an Agent Tower chat page in VS Code, you see the same tip for the day. Agent Tower uses your computer's date to move to the next tip each day, even in a Remote-SSH window. It follows a fixed order, skips tips for features you've turned off and starts over after the last tip.
+
+With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The [scheduled tasks](scheduled-tasks.md) tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
 
 #### Bookmarks
 
@@ -380,7 +406,13 @@ The rail sits beside the scrollbar. While a permission request, question or plan
 
 On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus. While the list of your messages is open, the rail stays visible and the conversation narrows to make room for it, so it covers no text.
 
-`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
+#### Find conversations and text
+
+`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them.
+
+The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it.
+
+`/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab. A match in the folded part of a long message opens the message.
 
@@ -390,15 +422,25 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as the Claude Code panel does. The steps before and after the narration fold into separate lines. While the turn runs, the line shows the panel's wording for the current step, such as `Running a command…` or `Thinking…`, and the call count so far: `Thinking… 2 tool calls`. When you get a reply, a summary such as `Read 2 files, ran a command · 1 failed` replaces the count (`9 tool calls`). A line with only thinking in it reads `Thought for 12s`. The time, delay, context share and model for those steps appear on one line above the folded text. Click a line to see its steps, including thinking; click it again or select **Collapse** under the steps to fold them.
+In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as the Claude Code panel does. The steps before and after the narration fold into separate lines.
+
+While the turn runs, the line shows the panel's wording for the current step, such as `Running a command…` or `Thinking…`, and the call count so far: `Thinking… 2 tool calls`. When you get a reply, a summary such as `Read 2 files, ran a command · 1 failed` replaces the count (`9 tool calls`). A line with only thinking in it reads `Thought for 12s`.
+
+The time, delay, context share and model for those steps appear on one line above the folded text. Click a line to see its steps, including thinking; click it again or select **Collapse** under the steps to fold them.
 
 On a Codex page, **Focus view** keeps each message Codex writes between tool calls visible and folds the steps on either side into separate lines, as in the Codex panel. Thinking rows among tool calls fold into the line; one with no tool call nearby stays hidden.
 
+#### What a folded line says
+
 While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
 
-A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`. For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. The line counts each file once for reads and once for edits, even if Codex reads or edits it twice. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
+A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
+
+For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. The line counts each file once for reads and once for edits, even if Codex reads or edits it twice. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
+
+#### Thinking rows and the subagent filter
 
 On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
@@ -424,7 +466,9 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A scheduled prompt shows in a box headed `Scheduled task started`, or `Loop woke up` for a `/loop` wake-up, with the prompt under it. If Agent Tower can't find the prompt's text, only the `Scheduled task started` line shows.
 
-Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box that opens at the ring closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
+Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box that opens at the ring closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer.
+
+In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
 
 The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
@@ -475,7 +519,11 @@ A shell command's permission request and its tool call row show the agent's desc
 
 An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. With OpenCode 2.0.29 or later, [**Permissions**](opencode.md#permission-rules-mcp-servers-skills-and-instructions) lists those rules and removes them. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
 
-On a Codex request card, the **Tell Codex what to do instead** box appears below the numbered answer buttons. The box takes the next number in the sequence. For a command request, the last answer is **Deny and stop the turn**. Press the box's number to move focus into it, or press Esc in the box to return focus to the card without answering the request. If you type in the box and press Enter, the request is denied as with **Deny**. What you typed appears in the conversation as a message from you to Codex. Choosing **Deny** or **Deny and stop the turn** also sends what you typed. With **Deny**, Codex continues the turn and uses your words in it. Your words start a new turn if the current turn ends before Codex can use them or if you choose **Deny and stop the turn**. The box does not appear on a subagent's request or on an MCP server's request to open a link.
+On a Codex request card, the **Tell Codex what to do instead** box appears below the numbered answer buttons. The box takes the next number in the sequence. For a command request, the last answer is **Deny and stop the turn**. Press the box's number to move focus into it, or press Esc in the box to return focus to the card without answering the request.
+
+If you type in the box and press Enter, the request is denied as with **Deny**. What you typed appears in the conversation as a message from you to Codex. Choosing **Deny** or **Deny and stop the turn** also sends what you typed.
+
+With **Deny**, Codex continues the turn and uses your words in it. Your words start a new turn if the current turn ends before Codex can use them or if you choose **Deny and stop the turn**. The box does not appear on a subagent's request or on an MCP server's request to open a link.
 
 #### Where a request's diff opens
 
@@ -569,7 +617,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | Language of the sender labels, such as `Sent by`, and of the notice shown when a supervisor changes a conversation's model: `auto` (VS Code's display language), `chinese` or `english` |
-| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code and Codex conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code, Codex and Antigravity conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |
 | `agentTower.chat.workPlanQuietWhenReplyMatches` | empty | A regular expression (Python syntax). When the latest reply matches it, the work plan skips its reminders around compaction and its notes on the [time zone](token-costs.md#what-each-feature-adds) and reply images |

@@ -88,6 +88,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     m.sched.stop();
   }
 
+  /* ── The user's answer to running tasks while VS Code is closed: only while it is open ── */
+  {
+    const m = make();
+    m.sched.start();
+    await flush();
+    m.sched.create({ task: spec('claude') }, { kind: 'user' });
+    eq(m.sched.holdsHost(), true, 'an active task that runs while VS Code is closed holds the host');
+    const answer = (autostart) => writeJson(path.join(m.store.root, 'enabled.json'), { format: 1, writer: {}, enabled: true, runInBackground: true, autostart });
+    answer(false);
+    await m.sched.tick();
+    eq([m.sched.holdsHost(), m.held[m.held.length - 1], m.sched.wantsEntry()], [false, false, true],
+      'once the user chose to run tasks only while VS Code is open, it no longer holds the host, which ends with the last window, and the host is told; the task still wants the entry, which the answer keeps out');
+    answer(true);
+    await m.sched.tick();
+    eq([m.sched.holdsHost(), m.held[m.held.length - 1]], [true, true], 'the user allowing it again, it holds the host again');
+    m.sched.stop();
+  }
+
   /* ── A task of an agent this build does not know ── */
   {
     const m = make();
@@ -214,6 +232,28 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const u = fakeApi('claude');
     const x = await dispatcher(u.api)(runOf('claude', { target: { kind: 'conversation', key: 'gemini:abc', engine: 'gemini', sessionId: 'abc', cwd: '/work/project' } }), { prompt: 'Look.' });
     eq([x.outcome, String(x.reason || '').split(':')[0], u.said.opened.length], ['skipped', 'agent-unknown', 0], 'a run of an agent the registry does not have opens nothing');
+  }
+
+  /* With no window, a task kept to VS Code being open: one set to run only while it is open, or every task once the user
+     chose that, is skipped although the host could continue its conversation; with a window open it runs. */
+  {
+    const f = fakeApi('claude');
+    const r = await dispatcher(f.api)(runOf('claude', { whenClosed: false }), { prompt: 'Look at the queue.' });
+    eq([r.outcome, String(r.reason || '').split(':')[0], f.said.opened.length, f.said.delivered.length], ['skipped', 'no-window', 0, 0],
+      'with no VS Code window open, a run of a task set to run only while VS Code is open is skipped, no-window, touching nothing');
+    let only = true;
+    const kept = (api) => dispatchOf.create({ api, settleMs: 0, pollMs: 10, trustOf: () => ({ state: 'trusted' }), archived: () => false, closedTemporary: () => false, realpath: (p) => p, onlyWhileOpen: () => only });
+    const g = fakeApi('claude');
+    const x = await kept(g.api)(runOf('claude'), { prompt: 'Look at the queue.' });
+    eq([x.outcome, String(x.reason || '').split(':')[0], g.said.opened.length, g.said.delivered.length], ['skipped', 'no-window', 0, 0],
+      'and so is a run of a task set to run while VS Code is closed, once the user chose to run tasks only while VS Code is open');
+    const h = fakeApi('claude', { windows: 1 });
+    const y = await kept(h.api)(runOf('claude', { whenClosed: false }), { prompt: 'Look at the queue.' });
+    eq([y.outcome, h.said.delivered.length], ['done', 1], 'with a window open both run');
+    only = false;
+    const k = fakeApi('claude');
+    const z = await kept(k.api)(runOf('claude'), { prompt: 'Look at the queue.' });
+    eq([z.outcome, k.said.delivered.length], ['done', 1], 'the user allowing it, a task set to run while VS Code is closed runs with no window');
   }
 
   /* A turn begun as the run is about to send. */

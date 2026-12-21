@@ -2995,9 +2995,13 @@ function start(context, log, gate, channel, core) {
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
+  /* The tab icon of conversation `s.sessionId` for `activity`: the icons of its agent, the one this window's router gave it
+     to, or failing that the one `s.engine` names (a tab whose conversation the background process has, or whose resume
+     failed, named by that failure: the router of a window that reloaded has not given such a one out); none for an
+     agent not known. */
   const iconFor = (activity, s) => {
     const id = s && s.sessionId;
-    const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || '');
+    const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || (s && typeof s.engine === 'string' && s.engine) || '');
     if (!set) return undefined;
     /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
        supervisor's icon of its state, the letter gold in a gold frame. */
