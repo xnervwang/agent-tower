@@ -10,7 +10,7 @@
 - [Chat pages](chat.md): starting and opening conversations, and the parts of the page all four agents share
 - [Claude Code](claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
-- [Antigravity](antigravity.md): installing `agy`, signing it in with a Google account or an API key, and its channels
+- [Antigravity](antigravity.md): installing `agy`, signing it in with a Google account or an API key, its channels and its work plan plugin
 - [OpenCode](opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](background.md): why a turn keeps going when you close its tab
 
@@ -30,7 +30,7 @@
 - [Scheduled tasks](scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
 - [Manage scheduled tasks](scheduled-tasks-manage.md): the Scheduled tasks view, a task's runs, and the tasks on a conversation's chat page
 - [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times and tasks that pause themselves
-- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background host with no window open, and the entry each system uses to start it
+- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
 - [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
 - [Tasks a model asks for](scheduled-tasks-models.md): approving or rejecting the tasks a model asks for
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out

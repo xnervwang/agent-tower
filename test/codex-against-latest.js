@@ -223,6 +223,17 @@ function fixtureText(fx) {
   ].join('\n')}\n`;
 }
 
+/* The name npm gives the package of codex `version` for `platform` (PACKAGE@<version>-<platform>). */
+const tarballName = (version, platform = npmPlatform()) => `codex-${version}-${platform}.tgz`;
+
+/* The codex program of `tgz`, a package of PACKAGE for `platform`, unpacked into `work`: only the program, as codex or
+   codex.exe. */
+async function fromTarball(tgz, work, platform = npmPlatform()) {
+  const program = path.join(work, platform.startsWith('win32') ? 'codex.exe' : 'codex');
+  if (!(await pickProgram(tgz, program))) throw new Error(`${tgz} has no package/vendor/*/bin/codex`);
+  return { program, from: tgz };
+}
+
 /* The codex program of npm's PACKAGE at tag `tag`, for this machine, unpacked into `work`. */
 async function fromNpm(work, tag) {
   const platform = npmPlatform();
@@ -235,8 +246,7 @@ async function fromNpm(work, tag) {
   if (!res.ok || !res.body) throw new Error(`the package download returned ${res.status}`);
   await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tgz));
   if (!integrityOk(tgz, dist.integrity)) throw new Error(`the package of ${version}-${platform} is not the one npm records (sha512)`);
-  const program = path.join(work, platform.startsWith('win32') ? 'codex.exe' : 'codex');
-  if (!(await pickProgram(tgz, program))) throw new Error(`the package of ${version}-${platform} has no package/vendor/*/bin/codex`);
+  const { program } = await fromTarball(tgz, work, platform);
   fs.rmSync(tgz, { force: true });
   return { program, from: `npm (${PACKAGE}@${tag}, ${platform})` };
 }
@@ -303,4 +313,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { npmPlatform, integrityOk, pickProgram, fromNpm, fixtureOf, fixtureText, main };
+module.exports = { npmPlatform, integrityOk, pickProgram, tarballName, fromTarball, fromNpm, fixtureOf, fixtureText, main, REGISTRY, PACKAGE, PLATFORMS };

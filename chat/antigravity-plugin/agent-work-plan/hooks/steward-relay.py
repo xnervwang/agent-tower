@@ -90,7 +90,9 @@ closed only with --confirmed. --open starts a new conversation in the VS Code wi
 sends it the message and prints its session id, or says that no window has the folder open. This steward leads the
 conversation it opens. With --temp the new conversation is temporary: the session list does not show it, and once it is
 closed Agent Tower deletes it from disk after a grace period. Use it for one-off work; an existing conversation cannot be
-made temporary from here.
+made temporary from here. The new conversation is one of this steward's own agent, so when that agent's conversations
+cannot be temporary (plan_agent.TEMPORARY false, as for Antigravity, whose agy cannot delete one), the script refuses
+--temp before it writes a request, and nothing is opened.
 --windows prints the open windows and their folders.
 
 --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
@@ -218,7 +220,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import SESSION_NAME, listed  # noqa: E402
-from plan_common import epoch, note_suggestion, read_title, title_fault, utc_minute, utf8_output  # noqa: E402
+from plan_common import epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output  # noqa: E402
 import plan_agent as A  # noqa: E402
 import agent_states  # noqa: E402
 import steward_table  # noqa: E402
@@ -268,6 +270,9 @@ BARE_HINT = (" %s was read as a Claude Code session id; name a Codex conversatio
              "antigravity:<session id> and an OpenCode one opencode:<session id>.")
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
+# For --open --temp from a steward whose agent's conversations cannot be temporary (plan_agent.TEMPORARY).
+NO_TEMPORARY = ("Not done: %s conversations cannot be temporary, and the conversation you open would be one, so nothing "
+                "was opened. Tell the user, and open it without --temp only if they want an ordinary conversation.")
 # How the tab of a conversation --open or --resume opened came up (the answer's "shown").
 SHOWN = {
     "none": " No tab was opened for it: it runs in the background, and the user sees it when they open it.",
@@ -409,6 +414,19 @@ def resume_said(r, text):
     return "Not done: %s" % reason, False
 
 
+def written(directory, request):
+    """supervising.write_request(). A write refused where this agent says why that happens (refused_write) is printed
+    with that, and (None, None) returned; any other error is raised as before."""
+    try:
+        return write_request(directory, request)
+    except OSError as e:
+        why = refused_write(e)
+        if not why:
+            raise
+        print("Not done: the request could not be written (%s).%s" % (e, why))
+        return None, None
+
+
 def read_input():
     # Read as bytes: on Windows the console code page would otherwise decode the message, and fail on Chinese.
     raw = sys.stdin.buffer.read()
@@ -494,10 +512,12 @@ def archive(args):
         return 1
     directory = os.path.join(sup, RELAY_DIR)
     rid = str(uuid.uuid4())
-    request_file, result = write_request(directory, stamped({
+    request_file, result = written(directory, stamped({
         "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": me,
         "term": steward_table.term_of(table, ids[0]), "terms": {sid: steward_table.term_of(table, sid) for sid in ids},
         "at": int(time.time() * 1000)}, me, "", ids=" ".join(ids)))
+    if request_file is None:
+        return 1
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -626,10 +646,12 @@ def transfer(args):
         return 1
     directory = os.path.join(sup, RELAY_DIR)
     text = reason[:MAX_REASON] if auto else ""
-    request_file, result = write_request(directory, stamped({
+    request_file, result = written(directory, stamped({
         "id": str(uuid.uuid4()), "action": "transfer", "to": target, "ids": keys, "named": named, "text": text, "steward": me,
         "saidAt": at, "terms": {key: steward_table.term_of(table, key) for key in keys}, "at": int(time.time() * 1000),
         **({"auto": True} if auto else {})}, me, text, to=target, ids=" ".join(named), auto=auto))
+    if request_file is None:
+        return 1
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -770,7 +792,7 @@ def suggest_title(args):
     try:
         earlier = note_suggestion(mine, key, was, new, why)
     except OSError as e:
-        print("Not done: your titling record could not be written (%s)." % e)
+        print("Not done: your titling record could not be written (%s).%s" % (e, refused_write(e)))
         return 1
     if earlier:
         print('Not noted: "%s" was already suggested at %s; do not bring it up again.'
@@ -855,6 +877,9 @@ def main(argv):
             or len(rest) > 2 or (switching and valued.get(action) not in ("on", "off")) or (drafting and not ROW.match(row)):
         print(USAGE)
         return 2
+    if temporary and not getattr(A, "TEMPORARY", True):
+        print(NO_TEMPORARY % A.AGENT)
+        return 1
     other = not opening and not handing and not switching and not naming and steward_table.is_other(steward_table.managed_id(target))
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))
@@ -916,7 +941,9 @@ def main(argv):
     stamped(request, me, text, **{"--close": {"to": target, "confirmed": confirmed}, "--open": dict({"folder": target, "temp": temporary}, **shown),
                                   "--resume": dict({"to": target}, **shown), "--handoff": {}, "--draft": {"to": target, "row": row}}[action])
     directory = os.path.join(sup, RELAY_DIR)
-    request_file, result = write_request(directory, request)
+    request_file, result = written(directory, request)
+    if request_file is None:
+        return 1
     # An open also waits for the new tab to send its first message, and a resume for the panel to show the conversation.
     deadline = time.time() + (RESUME_WAIT_SECONDS if resuming else OPEN_WAIT_SECONDS if opening else OTHER_WAIT_SECONDS)
     while time.time() < deadline:

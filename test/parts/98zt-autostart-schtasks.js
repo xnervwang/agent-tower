@@ -36,7 +36,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>Agent Tower</Author>
-    <Description>Starts the background host of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=d4a3bb6491da9d39</Description>
+    <Description>Starts the background process of Agent Tower when you sign in and every 5 minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. agent-tower autostart 0123456789abcdef spec=97ff17d6d741633e</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     + 'started late rather than not at all, one at a time, at normal priority');
   const other = S.xmlFor({ id: ID, user: 'DESKTOP\\someone', command: action.command, args: action.args, cwd: `${WIN}\\.agent-tower` });
   const moved = S.xmlFor({ id: ID, user: SID, command: action.command, args: action.args.replace('task', 'task '), cwd: `${WIN}\\.agent-tower` });
-  eq([S.specIn(other, ID), S.specIn(moved, ID) === 'd4a3bb6491da9d39', S.specIn(other, 'fedcba9876543210')], ['d4a3bb6491da9d39', false, ''],
+  eq([S.specIn(other, ID), S.specIn(moved, ID) === '97ff17d6d741633e', S.specIn(other, 'fedcba9876543210')], ['97ff17d6d741633e', false, ''],
     'the spec word says what the task does whoever it runs as, changes with anything else, and is of its own id only');
   eq(S.xmlFor({ id: ID, user: 'A&B<C>', command: 'C:\\a & b\\x.exe', args: '"C:\\a & b"', cwd: 'C:\\a&b' }).includes('<UserId>A&amp;B&lt;C&gt;</UserId>') ? 'escaped' : 'not', 'escaped',
     'what the definition names is escaped for XML');
@@ -138,6 +138,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['the noted Node, with ELECTRON_RUN_AS_NODE', /host-node[\s\S]*electron=1[\s\S]*\$env:ELECTRON_RUN_AS_NODE = '1'/],
       ['the host started by its copy\'s launch.js', /Join-Path \(Split-Path -Parent \$copy\) 'launch\.js'[\s\S]*& \$node \$launch --start \$copy \$base/],
       ['the host\'s pid read through a pipe, which a GUI Node (VS Code\'s Code.exe) needs to be waited for and read', /\$said = @\(& \$node \$launch --start \$copy \$base 2>&1 \| ForEach-Object \{ \[string\]\$_ \}\)/],
+      ['the copy taken only when it is whole', /-and \(WholeCopy \$main\)\) \{ \$copy = \$main \}/],
+      ['a whole copy judged as install.js wholeCopy() judges one: its folder\'s build in its MANIFEST.json, every file it lists inside it and there',
+        /function WholeCopy[\s\S]*-cmatch '-\(\[0-9a-f\]\{12\}\)\$'[\s\S]*\[string\]\$m\.hash -cne \$hash[\s\S]*\$f\.StartsWith\('\/'\) -or \$f\.Contains\('\.\.'\)[\s\S]*\[IO\.File\]::Exists\(\(Join-Path \$dir/],
+      ['a main.js left of a copy that is not whole, told apart from one that is not there', /if \(-not \$copy -and \[IO\.File\]::Exists\(\$main\)\) \{ Tell 'no-copy' .*is not a whole copy[^\n]*\n.*if \(-not \$copy\) \{ Tell 'no-copy'/],
     ]) eq(re.test(t), true, `the launcher has ${what}`);
     eq([/if \(-not \$copy -and -not \$node\) \{ Tell 'nothing-to-start' /.test(t), /if \(-not \$copy -and -not \$node\) \{ Forget/.test(t)], [true, false],
       'with neither the host\'s copy nor a Node left while a copy of Agent Tower is kept, it keeps its task and logs nothing-to-start, as the sh launcher does');

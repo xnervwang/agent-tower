@@ -4581,6 +4581,44 @@ async function main() {
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
+    if (!real && step('retitle-shells')) {
+      /* lib/retitle-shells.js gets a window of its own, with its own home, chat home and Codex home, and with its
+         conversations in the conversation host, as by default: Claude Code on the stand-in claude program and Codex on
+         the stand-in app-server, which plays a rename from a shell's command line and lists the threads it renamed. */
+      const q = { exts: path.join(root, 'exts-retitle-shells'), user: path.join(root, 'user-retitle-shells'), folder: p.folder, control: path.join(root, 'ctl-retitle-shells') };
+      const homeR = path.join(root, 'home-retitle-shells');
+      const homes = cleanEnv(homeR, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-retitle-shells'), CODEX_HOME: path.join(root, 'codex-home-retitle-shells'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'retitle-shells-stand-in.jsonl');
+      const codexLog = path.join(root, 'retitle-shells-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'retitle-lines.js')].join(path.delimiter);
+      let last = null;
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the retitle-shells window failed: ${r.out}`);
+        writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+          'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }],
+          'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-retitle-shells-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/retitle-shells').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-retitle-shells'), { recursive: true }); } catch (e) { console.log(`  note  the retitle-shells window's logs were not copied: ${e.message}`); }
+        try {
+          fs.cpSync(path.join(homeR, '.agent-tower', 'run'), path.join(OUT, 'host-run-retitle-shells'), { recursive: true,
+            filter: (src) => { try { return fs.statSync(src).isDirectory() || /\.(log|json)$/.test(src); } catch (_) { return false; } } });
+        } catch (e) { console.log(`  note  the retitle-shells window's conversation host logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
+    }
     await stepFiles.before('claude-mode-line-kept');
     /* An auto mode line closed on a Claude Code page stays closed for the user on this computer: on a new page, after a
        reload, after VS Code is quit and opened again with the pages' own storage emptied, and in another VS Code on the

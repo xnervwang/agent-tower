@@ -9,8 +9,10 @@
  * steward-peek.py names the conversation by the title agy gave it, as steward.py and the Conversations view do, rather
  * than the placeholder a conversation started here is recorded with. agy names a conversation itself and Agent Tower
  * cannot rename one, so the first title agy lists in place of the placeholder, or for a conversation with no record, is
- * the extension's; a later change, which Agent Tower did not make and cannot place, is the user's once the record is
- * SETTLE_MS old; sub-agents and rows still showing the placeholder get none.
+ * the extension's; so is one agy gave in a session update to the agy Agent Tower runs the conversation in (the row's
+ * namedHere), and a change within NAMED_WITHIN_MS of the extension's record, agy naming it again from its first
+ * messages; any other change, which can only come from agy's list, is the user's once the record is SETTLE_MS old;
+ * sub-agents and rows still showing the placeholder get none.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -22,7 +24,7 @@ const KEPT = 'a9000000-0000-4000-8000-0000000000b3';
 
 module.exports = async ({ eq, note, root, tmp }) => {
   const { createTitleRecords, PLACEHOLDER } = require(path.join(root, 'chat', 'src', 'host', 'title-record.js'));
-  const { noteAntigravityTitles, SETTLE_MS } = require(path.join(root, 'chat', 'src', 'host', 'antigravity-titles.js'));
+  const { noteAntigravityTitles, SETTLE_MS, NAMED_WITHIN_MS } = require(path.join(root, 'chat', 'src', 'host', 'antigravity-titles.js'));
   const plans = tmp('antigravity-titles');
   let now = 1_000_000_000_000;
   const records = createTitleRecords({ dir: () => plans, now: () => now });
@@ -37,7 +39,13 @@ module.exports = async ({ eq, note, root, tmp }) => {
   eq(noteAntigravityTitles(records, [row(NEW, 'Another title')], { now: now + 1000 }), 0, 'a change within SETTLE_MS of the record is left until the list settles');
   now += SETTLE_MS + 1000;
   noteAntigravityTitles(records, [row(NEW, 'Another title')], { now });
-  eq([records.read(NEW).title, records.read(NEW).by], ['Another title', 'user'], 'a later change, which Agent Tower did not make, is the user\'s');
+  eq([records.read(NEW).title, records.read(NEW).by], ['Another title', 'extension'], 'agy naming it again within NAMED_WITHIN_MS of its first title is still agy\'s');
+  now += NAMED_WITHIN_MS + 1000;
+  noteAntigravityTitles(records, [row(NEW, 'Renamed in the app')], { now });
+  eq([records.read(NEW).title, records.read(NEW).by], ['Renamed in the app', 'user'], 'a later change that only agy\'s list shows, which Agent Tower did not make, is the user\'s');
+  now += NAMED_WITHIN_MS + 1000;
+  noteAntigravityTitles(records, [row(NEW, 'Named by agy here', { namedHere: true })], { now });
+  eq([records.read(NEW).title, records.read(NEW).by], ['Named by agy here', 'extension'], 'a title agy gave in a session update to the agy Agent Tower runs the conversation in is agy\'s, whenever it comes');
 
   records.write(KEPT, { title: 'Set by the user', by: 'user', at: now });
   noteAntigravityTitles(records, [row(KEPT, 'Set by the user')], { now: now + SETTLE_MS * 2 });

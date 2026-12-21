@@ -22,46 +22,31 @@
  * and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION (a release whose
- * host keeps its work going after a newer build claims it), downloaded into the run's folder (oldPackage()).
+ * host keeps its work going after a newer build claims it; AGENT_TOWER_OLD_VERSION names another): its package in the
+ * folder that holds the repository when it is there, else downloaded into the run's folder (oldPackage()).
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
+const { fetchVsix } = require('./old-extensions');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const TOWER = 'xnervwang.agent-tower';
 const OLD_VERSION = '1.1.0';
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const ASKS = 'Hello there, please fix the failing test';
 const EDITOR = '#workbench\\.parts\\.editor';
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 
-/* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION downloaded into `dir` once, from the Visual Studio
-   Marketplace, which keeps every release, or else from Open VSX, which keeps only the latest few. */
-async function oldPackage(dir) {
-  const given = process.env.AGENT_TOWER_OLD_VSIX;
+/* The released package: AGENT_TOWER_OLD_VSIX, or else OLD_VERSION as lib/old-extensions.js fetchVsix() gives it,
+   beside the repository or downloaded into `dir` once. o: { env, beside }, for the tests. */
+async function oldPackage(dir, o = {}) {
+  const env = o.env || process.env;
+  const given = env.AGENT_TOWER_OLD_VSIX;
   if (given && fs.existsSync(given)) return given;
-  const version = process.env.AGENT_TOWER_OLD_VERSION || OLD_VERSION;
-  const file = path.join(dir, `agent-tower-${version}.vsix`);
-  if (fs.existsSync(file)) return file;
-  fs.mkdirSync(dir, { recursive: true });
-  const urls = [
-    `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/xnervwang/vsextensions/agent-tower/${version}/vspackage`,
-    `https://open-vsx.org/api/xnervwang/agent-tower/${version}/file/xnervwang.agent-tower-${version}.vsix`,
-  ];
-  const failed = [];
-  let body = null;
-  for (const url of urls) {
-    const r = await fetch(url, { redirect: 'follow' }).catch((e) => ({ ok: false, status: e.message }));
-    const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-    if (b && b.subarray(0, 2).toString() === 'PK') { body = b; break; }
-    failed.push(`${url}: ${b ? 'not a .vsix' : `HTTP ${r.status}`}`);
-  }
-  if (!body) throw new Error(`downloading Agent Tower ${version}: ${failed.join('; ')}`);
-  fs.writeFileSync(`${file}.part`, body);
-  fs.renameSync(`${file}.part`, file);
-  return file;
+  return fetchVsix(TOWER, env.AGENT_TOWER_OLD_VERSION || OLD_VERSION, dir, { beside: o.beside });
 }
 
 /* The build id in the path a host process runs from: src/agent-host/install.js names each copy of the host after its
@@ -147,13 +132,28 @@ async function run(t) {
       .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || '';
   };
   const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
-  const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
+  /* Reloads the window and waits for its chat tabs to settle: the dropped ones opened again and the restored ones
+     named after their titles (api.test.startTabs; the released package has no such call, and is taken as settled once
+     api.test is there). Naming a restored tab opens a tab under its title before it closes the old one
+     (chat/src/host/restored-names.js), so a read in between finds that conversation's tab twice, and a page opened
+     from the old tab goes when the old tab is closed. */
+  const reloaded = async () => {
+    await w.reload();
+    await until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000);
+    return w.ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
+  };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
+  /* The ids a conversation's tab can be under. A Codex tab opened before its first message keeps the id it opened with
+     in its resource after that message starts the conversation, which the extension takes as the new id
+     (chat/src/host/chat-editor.js, heirs in agenttower-source.js): a restored tab is put under the new id only when it
+     is replaced (chat/src/host/restored-front.js). */
+  const under = new Map();
+  const namesOf = (id) => under.get(id) || [id];
   /* The tab of `id` in front, and its page once its message box is there. */
   const front = async (id, ms = 30000) => {
-    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
-      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, id).catch(() => {});
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]));
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, namesOf(id)).catch(() => {});
     return t.frameWith(w.page, '#input', ms, id);
   };
   /* Types `words` into the page of `id` once its box accepts input, and sends them. */
@@ -185,7 +185,8 @@ async function run(t) {
     const urls = {};
     const stamp = String(buildOrder(dir).installed || '');
     const open = (await tabs()) || [];
-    check(ids.every((id) => open.includes(id)), `host-mix: ${label}, every conversation's tab is there`, { ids, open });
+    const count = (id) => open.filter((x) => namesOf(id).includes(x)).length;
+    check(ids.every((id) => count(id) === 1), `host-mix: ${label}, every conversation's tab is there, once`, { ids: ids.map(namesOf), open });
     for (const id of ids) {
       const f = await front(id);
       const s = f ? await f.evaluate(loaded).catch((e) => ({ error: String(e) })) : null;
@@ -235,6 +236,7 @@ async function run(t) {
        the new conversation's id. */
     const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
     check(!!cx && !!(await answered(cx, 'Running it.')), 'host-mix: a Codex conversation answers and is idle');
+    if (cx && cxStart && cx !== cxStart) under.set(cx, [cx, cxStart]);
     const ids = [busy && busy.id, ask && ask.id, idle && idle.id, ocWait, oc, cx].filter(Boolean);
     const first = hostProcesses(base);
     const oldBuild = buildOfProc(first[0]);
@@ -283,6 +285,8 @@ async function run(t) {
     try { fs.writeFileSync(path.join(t.root, 'host-mix-release'), 'go'); } catch (_) { /* gone */ }
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, 'host-mix-last.png') }).catch(() => {});
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'host-mix-host.log')); } catch (_) { /* none */ }
+    /* The window's own VS Code logs, its extension's among them: the run's root, where they are, is removed after it. */
+    try { fs.cpSync(path.join(user, 'logs'), path.join(t.out, 'vscode-logs-hm'), { recursive: true }); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
     await stopHostFirstOnWindows({ askHost, d, base, until });
     await w.close().catch(() => {});

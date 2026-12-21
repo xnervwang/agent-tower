@@ -56,7 +56,7 @@ from plan_path import (ARCHIVE_AFTER, ARCHIVED_TITLE_CHARS, AWAITS_ON, AWAITS_TI
                        MAX_QUESTION_CHARS, PLAN_FORMAT, PLAN_NAME, ROW_NUMBER, SESSION_HINT, SETTING_PREFIX, STATES,
                        STATUS_PARTS, WAITING_ON, WAITING_ON_WORD, archived, awaits_of, children, closed_file,
                        conversation_key, conversation_title, detail_over, epoch, newer_format, now_stamp, own_key,
-                       plan_lock, questions_in, settings, width, write_atomic)
+                       plan_lock, questions_in, refused_write, settings, width, write_atomic)
 import plan_path
 
 # The word that stands for an empty --waiting-on, for an agent that has one (Antigravity: plan_agent.py).
@@ -406,12 +406,13 @@ def run(args):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
         except OSError as e:
-            raise Refused("Could not create %s for the plan (%s)." % (os.path.dirname(path), e.strerror or e))
+            raise Refused("Could not create %s for the plan (%s).%s" % (os.path.dirname(path), e.strerror or e, refused_write(e)))
     missed = []
-    with plan_lock(path, missed.append) as held:
+    errors = []
+    with plan_lock(path, missed.append, errors.append) as held:
         if not held and missed:
             raise Refused("Nothing was written, because the plan's lock could not be taken: %s. Run the same command "
-                          "again." % missed[0])
+                          "again.%s" % (missed[0], refused_write(errors[0]) if errors else ""))
         return change(path, args)
 
 

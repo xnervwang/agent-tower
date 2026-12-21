@@ -30,7 +30,7 @@ An empty list shows `No conversations yet`.
 
 ### When an agent doesn't list its conversations
 
-If an agent takes longer than 10 seconds to list its conversations, you still see the rows Agent Tower last read from it, and its list replaces them when it arrives. `<Agent> did not list its conversations in time` appears above the list only after three lists in a row came late and the rows you see are at least three minutes old. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
+If an agent takes longer than 10 seconds to send its list of conversations, you still see the rows from that agent's last list in the sidebar. The new list replaces those rows when it arrives. You see `<Agent> did not list its conversations in time` above the list only if the agent has been late three times in a row and Agent Tower last read the displayed rows from that agent at least three minutes ago. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
 
 ### When Codex can't be found
 
@@ -54,7 +54,9 @@ For any other error reading OpenCode's conversations, you see `Couldn't list Ope
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu. Choose where to start the conversation with the split button next to the icon:
+At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu you open by clicking the icon.
+
+Choose where to start the conversation with the split button next to the icon:
 
 - **New in tab**: Open a conversation in a new editor tab.
 - **New in sidebar**: Open a conversation in the **Agent Tower Chat** view.
@@ -130,11 +132,11 @@ Hover over a row or highlight it with the arrow keys to show its buttons. They r
 
 ## How rows are ordered
 
-In each group and in **Ungrouped**, conversations you have open in this window come first, whether they're in a tab or in the sidebar. Next come conversations you don't have open in this window but have open somewhere else: in another VS Code window, a terminal or another program. If no tab or window shows a conversation but its agent still runs it in the background, it counts as open somewhere else. Conversations that aren't open anywhere come last, starting with the one with the most recent message.
+In each group and in **Ungrouped**, conversations you have open in this window come first, whether they're in a tab or in the sidebar. Next come conversations open somewhere else but not in this window: in another VS Code window, a terminal or another program. If no tab or window shows a conversation but its agent still runs it in the background, it counts as open somewhere else. Conversations that aren't open anywhere come last, starting with the one with the most recent message.
 
-Among conversations you have open in this window, rows are ordered by the 15-minute slot of their last message, newest slot first. Conversations open somewhere else follow the same order among themselves. Slots start at :00, :15, :30 and :45 on your machine's clock.
+The first two sets of rows each put the newest 15-minute slot first. A conversation's last message determines its slot. Slots start at :00, :15, :30 and :45 on your machine's clock.
 
-Within its slot, a row's position depends on when the conversation joins the rows open here or the rows open somewhere else, and on when a message arrives.
+Within a slot, a row's position depends on when you opened the conversation here or when it became open only somewhere else, and on when its messages arrive.
 
 | What happens | Where the row goes |
 | --- | --- |
@@ -149,7 +151,7 @@ Within its slot, a row's position depends on when the conversation joins the row
 | You pin it, or a turn starts or stops while a tab, window or terminal shows it, with no new message | It stays where it is |
 | You reload the window, or open a new one | Each slot is sorted by last message |
 
-Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear. If a conversation changes between open here, open somewhere else and closed, its row moves at once to its new place. This can happen when you open it here or close its tab here, when it opens or closes somewhere else, or when its agent starts or stops running it in the background. The other rows stay in place.
+Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear. If a conversation changes between open here, open somewhere else and closed, its row moves at once to its new place.
 
 In **Archived sessions**, the most recently archived conversation comes first. When you show background runs and sub-agents, each appears indented directly below the conversation that started it.
 
@@ -162,7 +164,7 @@ Rest your pointer on a row for 600 ms to see its details.
 | `Codex · Ungrouped` | Always: the agent and the section |
 | `Session ID: <id>` | Always |
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them; the time is written like `2026-03-01 09:12` |
-| `Deleted on <date> (in <time>): <days> days after it was archived or last active, whichever is later` | In `Archived sessions`, `<days>` being the `agentTower.sessions.deleteAfterDays` setting. For a conversation the list doesn't delete when it's due, the reason instead, such as `Not deleted automatically: it is pinned` |
+| `Deleted on <date> (in <time>): <days> days after it was archived or last active, whichever is later` | In `Archived sessions`, `<days>` being the `agentTower.sessions.deleteAfterDays` setting; the date is written like `2026-03-01`. For a conversation the list doesn't delete when it's due, the reason instead, such as `Not deleted automatically: it is pinned` |
 | `A dialog waits for you`, `Asked you a question and stopped`, `Asked you a question and is still working`, `A turn is running`, `Background work is running` | When the row has a dot |
 | `Supervisors: <title> (lead); observing: <title>` | When other conversations [supervise](supervisor.md#see-who-leads-a-conversation) it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that is not open: no VS Code window shows it, and its agent does not go on in Agent Tower's background process |
 | `Open in this window`, `Open in this window, in the sidebar`, `Open in the VS Code window "<name>"`, `Runs in <place>`, `Running in the background, no tab open` | Where it is open, and where a turn runs |
@@ -173,7 +175,7 @@ Rest your pointer on a row for 600 ms to see its details.
 
 The details box appears below the row, or above it if there isn't room below.
 
-Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the logo, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons also show their names on hover.
+Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the agent icon, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons also show their names on hover.
 
 ## Open a conversation
 
@@ -265,9 +267,13 @@ Look in `Recently closed` for conversations you closed in this window, either in
 
 `Recently closed` shows up to 10 conversations by default. Set `agentTower.sessions.recentlyClosed` to change the number, or set it to 0 to hide the section. The most recently closed conversation comes first, and each row shows `closed <age>`.
 
-Agent Tower records a conversation as closed when its chat tab closes, or when the chat sidebar stops showing it: you close it there with **Close the Sidebar's Conversation**, open another conversation in its place, or remove the **Agent Tower Chat** view from the side bar. Hiding the side bar doesn't close the conversation in it. It stays open in this window with a solid blue stripe, as a tab behind another tab does. `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
+Agent Tower records a conversation as closed when its chat tab closes. In the chat sidebar, you can close the conversation with **Close the Sidebar's Conversation**. Agent Tower also records it as closed if you open another conversation in its place or remove the **Agent Tower Chat** view from the side bar. If you hide the side bar, its conversation stays open in this window. Its row keeps the same solid blue stripe you see for a conversation whose tab is behind another tab.
+
+`Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
 
 This section leaves out a conversation while it's open in this window, while another VS Code window on this machine shows it, or while its agent still runs it in the background.
+
+### The 50 most recently closed
 
 In the other sections, a grey stripe marks the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps the history used by both `Recently closed` and the grey stripes. Temporary conversations don't appear in that history.
 
@@ -285,7 +291,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
+Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 
@@ -319,7 +325,7 @@ The list appears in English regardless of your VS Code display language. If you 
 
 `Started`, `Last active` and the dates in `Archived sessions` use the time zone of the machine the extension runs on. In a remote window, that's the remote machine's time zone.
 
-You can start Claude Code, Codex and OpenCode conversations in a tab or in the sidebar. A temporary Claude Code conversation starts only in a tab. All agents but Antigravity let you delete and rename conversations, though renaming in OpenCode requires OpenCode 2.
+You can start Claude Code, Codex, Antigravity and OpenCode conversations in a tab or in the sidebar. A temporary Claude Code conversation starts only in a tab. Claude Code, Codex and OpenCode let you delete and rename conversations, though renaming in OpenCode requires OpenCode 2.
 
 When another extension adds conversations through the [protocol](protocol.md), it decides which actions it offers, whether it shows account and usage information and which of its own items it adds to the row menu.
 

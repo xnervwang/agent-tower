@@ -623,17 +623,18 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
     function emit(evs) {
       for (const ev of evs) {
-        if (ev.type === 'title') h.title = ev.title;
+        /* A title in a session update is the one the program gave the conversation here (summary's namedHere). */
+        if (ev.type === 'title') { h.title = ev.title; h.namedHere = true; }
         for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
       }
       if (evs.length && !h.running) saveSoon();
     }
     function snapshotState() {
-      return { title: h.title, raw: h.raw, commandList: h.commandList, lastUserAt: h.lastUserAt, lastReplyAt: h.lastReplyAt, optionsKey, mapper: m.snapshot() };
+      return { title: h.title, namedHere: h.namedHere === true, raw: h.raw, commandList: h.commandList, lastUserAt: h.lastUserAt, lastReplyAt: h.lastReplyAt, optionsKey, mapper: m.snapshot() };
     }
     function restoreState(b) {
       if (!b || typeof b !== 'object') return;
-      if (typeof b.title === 'string') h.title = b.title;
+      if (typeof b.title === 'string') { h.title = b.title; h.namedHere = b.namedHere === true; }
       if (Array.isArray(b.raw)) noteConfig(b.raw);
       if (Array.isArray(b.commandList)) h.commandList = b.commandList;
       h.lastUserAt = Number(b.lastUserAt) || 0;
@@ -675,7 +676,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
         const busy = [...handles.values()].some((x) => x !== h && x.running);
         log(`${PROGRAM} did not stop the turn of ${id} within ${stopWaitMs / 1000}s; ${busy ? 'it restarts once the other conversations\' turns end' : 'restarting it'}`);
         item.giveUp(Object.assign(new EngineError('stuck', `${PROGRAM} did not stop the turn within ${Math.round(stopWaitMs / 1000)} seconds, so it was ended here. ${busy
-          ? `${PROGRAM} restarts once the turns running in this window's other conversations end, and a message you send here waits until then.`
+          ? `${PROGRAM} restarts once no other conversation using this ${PROGRAM} is running a turn, and a message you send here waits until then.`
           : `${PROGRAM} restarts, and the conversation carries on with the next message.`}`), { code: 'stuck' }));
         restartWhenIdle(p, id);
       }, stopWaitMs);
@@ -1176,6 +1177,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       open: !!h,
       channel: channelNow().name,
     };
+    if (h && h.title && h.namedHere === true) out.namedHere = true;
     if (h && h.status === 'waiting') out.waitingFor = h.waitingKind === 'question' ? { kind: 'question' } : { kind: 'permission', tool: h.waitingTool };
     const p = proc;
     if (h && !h.disposed && p && !p.conn.closed && h.loadedGen === p.gen) out.live = true;

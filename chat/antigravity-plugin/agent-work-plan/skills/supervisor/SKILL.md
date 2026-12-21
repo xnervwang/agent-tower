@@ -175,7 +175,8 @@ To pass something on to a conversation you lead:
    and its agent is not running in Agent Tower's background process, open it with `--resume` and the message (below).
    When the script cannot confirm whether it sent the message, read the conversation's latest messages with
    `steward-peek.py --said` and the session id or key, and resend the message only if it is missing. Follow "Leading and
-   observing" below when the script reports that another supervisor leads the conversation or that it has no lead.
+   observing" below instead when the script reports that another supervisor leads the conversation, that it has no lead,
+   or that it is not one you manage.
 8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
    it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
    message.

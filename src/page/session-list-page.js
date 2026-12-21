@@ -222,7 +222,7 @@ function dimShare(fg, bg, least) {
      each state (rowIcons): the icon its conversation's tab has in that state if it is started, and the framed one of a
      conversation not started otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
      that state, when the source gives those, and then the answer is 'steward'. False when there is none, and the row
-     draws the logo and its own dot. The New bar's agent button and its menu draw newLogo()'s. */
+     draws the logo and its own dot. Where an agent and no conversation is named, newLogo() draws its icon. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
   const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
   const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
@@ -241,8 +241,9 @@ function dimShare(fg, bg, least) {
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
   /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
   const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
-  /* The New bar's agent button's and its menu's icon of a source (newBarIcon), or its logo when its source gives no
-     row icons. */
+  /* The icon of a source where an agent and no conversation is named, as the New bar's agent button and its menu draw
+     it (newBarIcon): there, in the other menus that list the agents, on a notice's line and at the head of its Account &
+     usage block; its logo when its source gives no row icons. */
   const newLogo = (img, sourceId) => {
     const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]);
     const src = n ? (light() ? n.icon.light : n.icon.dark) || '' : '';
@@ -579,7 +580,7 @@ function dimShare(fg, bg, least) {
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, n.id);
+      newLogo(img, n.id);
       line.append(img, el('span', 'sl-note-text', n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
@@ -589,7 +590,7 @@ function dimShare(fg, bg, least) {
       const line = el('div', 'sl-note sl-notice sl-countdown');
       line.append(el('span', 'sl-note-text', c.text));
       for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
-        const b = button('sl-note-btn', '', label);
+        const b = button(act === 'keep' ? 'sl-note-btn sl-primary' : 'sl-note-btn', '', label);
         b.dataset.tempKey = c.key;
         b.dataset.tempAct = act;
         line.append(b);
@@ -613,7 +614,9 @@ function dimShare(fg, bg, least) {
     /* Folded, the section still shows the bars near or at their limit, as Claude Code's session list opens its usage
        meter by itself for one (session-list-page.css). */
     account.classList.toggle('sl-near', list.some((a) => (a.info.bars || []).some(nearLimit)));
-    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length]);
+    /* A head's icon is the New bar's (newLogo), which turns grey while the agent is not installed. */
+    const icons = Object.entries(model.rowIcons || {}).map(([id, set]) => [id, !!set, !!(set && set.missing)]);
+    const sig = JSON.stringify([list, light(), Object.keys(model.logos || {}).length, icons]);
     if (account._sig === sig) return;
     account._sig = sig;
     const kv = (r) => { const d = el('div', 'sl-kv'); d.append(el('span', 'sl-kv-k', r.label), el('span', 'sl-kv-v', r.value)); if (r.tooltip) d.title = r.tooltip; return d; };
@@ -622,7 +625,7 @@ function dimShare(fg, bg, least) {
       const block = el('div', 'sl-acct');
       const head = el('div', 'sl-acct-head');
       const img = el('img', 'sl-logo-img');
-      setLogo(img, a.id);
+      newLogo(img, a.id);
       head.append(img, el('span', 'sl-acct-name', a.label));
       for (const l of a.info.links || []) {
         const b = button('sl-link', '', l.label);
@@ -831,7 +834,7 @@ function dimShare(fg, bg, least) {
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
-    if (it.logo) { const img = el('img', 'sl-logo-img'); if (it.newIcon) newLogo(img, it.logo); else setLogo(img, it.logo); label.append(img); }
+    if (it.logo) { const img = el('img', 'sl-logo-img'); newLogo(img, it.logo); label.append(img); }
     label.append(it.label);
     b.append(label);
     if (it.filter) b.dataset.filter = it.filter;
@@ -1084,7 +1087,7 @@ function dimShare(fg, bg, least) {
   /* The New bar's agent menu. */
   function openAgentMenu() {
     const srcs = (model.sources || []).filter((s) => (s.create || []).length);
-    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, newIcon: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
+    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
     openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
   }

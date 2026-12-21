@@ -59,6 +59,19 @@ Why the title should change
 EOF
 ```
 
+When using Claude Code's PowerShell tool, put the title in a single-quoted here-string and pipe it to `retitle.py`;
+PowerShell has no here-documents. Open the here-string with `@'` and start the closing `'@` in column 1. Keep the first
+line to set `$OutputEncoding` to UTF-8 because Windows PowerShell 5.1 pipes text to programs as ASCII by default and
+loses non-ASCII characters in the title. Place `--asked` or `--suggest` after the script path. With `--suggest`, put the
+reason on the lines after the title inside the here-string.
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+New title
+'@ | python3 "<plugin folder>\hooks\retitle.py"
+```
+
 If the user asked for this rename in this turn, mark it that way. The window honors that mark only if the user typed their latest message in this conversation no more than 30 minutes before the request. A message a supervisor sent for the user does not count. For a rename that meets these conditions, only the width limit applies.
 
 The VS Code window hosting this conversation checks that the request came from this conversation and renames it. It usually answers within about 15 seconds, and within about 25 at most.

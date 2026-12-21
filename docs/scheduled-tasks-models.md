@@ -6,23 +6,29 @@ In Claude Code, Codex and OpenCode, the model can request a [scheduled task](sch
 
 If you ask the model to check something again tomorrow morning, it can ask Agent Tower to schedule a prompt for the same conversation. The task waits for your approval before it can run.
 
-The model has these tools by default. It has them while scheduled tasks are on and your token mode is **All features**, the default, or **Custom** with `agentTower.chat.scheduleTools` on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`. An Antigravity conversation has none of these tools, so its model can't ask for a task.
+With scheduled tasks on, the default token mode, **All features**, gives the model the scheduled-task tools. In **Custom** mode, the model has the tools when scheduled tasks and `agentTower.chat.scheduleTools` are both on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`. An Antigravity conversation has none of these tools, so its model can't ask for a task.
 
-In Claude Code and Codex, start a new conversation if you turned on the tools after your conversation started. Only a conversation that Agent Tower's background host runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
+In Claude Code and Codex, a conversation that started before you turned on the tools doesn't get them; start a new one. Only a conversation that Agent Tower's background process runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
 
-A task the model creates sends only to its own conversation and can run at most once every 5 minutes. A conversation can have at most 5 tasks of its own that may still run. Each task must end: it expires after 7 days unless the model specifies another number of days, up to 30. The model can set a time limit of 1 minute to 24 hours for each run.
+A task the model creates is held to these limits:
 
-You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. **Run while VS Code is closed** is on by default for tasks a model creates, unless the conversation's agent cannot continue a conversation while no VS Code window is open.
+- It sends only to its own conversation.
+- It runs at most once every 5 minutes.
+- Up to 5 of a conversation's own tasks can remain eligible for future runs. Tasks that ended, were cancelled or were stopped at the model's request do not count.
+- It expires after 7 days unless the model specifies another number of days, up to 30.
+- Each run times out after two hours unless the model sets a time limit from 1 minute to 24 hours.
+
+The model can list, change or stop only the tasks that its conversation created or that send to it. It cannot start a run itself. If the model asks to delete a task, Agent Tower pauses it and shows `Paused: its conversation asked to stop it`. You can then resume or delete it.
+
+You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. For tasks a model creates, **Run while VS Code is closed** is on by default unless the agent needs an open VS Code window to continue the conversation.
 
 ## Approve or reject a model's task
 
-Each new task or change the model makes to a task's prompt or run times needs your approval. The task cannot run while its row says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. You can also review the request above the message box: [On the chat page](scheduled-tasks-manage.md#on-the-chat-page).
+You approve each task the model makes, and each change it makes to a task's prompt or run times. The task cannot run while its row says **Waiting for your approval**. Choose **Approve…** to review it or **Reject** to cancel it. To review the request on the chat page, see [Over the message box](scheduled-tasks-manage.md#over-the-message-box).
 
-The **Approve…** dialog shows the conversation the task sends to, its run times and time zone, when it ends, who asked for it, its version number and the full prompt. You approve only that version. If the task has changed since Agent Tower read the list, Agent Tower leaves it unapproved and asks you to review it again.
+The **Approve…** dialog shows the destination conversation under **Sends to**, the run times and time zone under **When**, and the end date under **Ends**. **Asked for by** identifies the requester, **Revision** gives the version number, and **Prompt** shows the full prompt. Choose **Approve** in the dialog to approve that version only. If the task has changed since the view loaded the list, it stays unapproved and Agent Tower asks you to review it again.
 
 **Reject** asks you to confirm: `It will not run. The conversation that asked for it is not told.` If you confirm, the task ends as **Cancelled**.
-
-The model can list, change or stop only tasks its conversation created or tasks that send to that conversation. It cannot start a run itself. If the model asks to delete a task, Agent Tower pauses it and shows `Paused: its conversation asked to stop it`. You can then resume or delete it.
 
 ## See also
 

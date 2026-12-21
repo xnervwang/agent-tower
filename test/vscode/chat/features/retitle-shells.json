@@ -1,0 +1,15 @@
+{
+  "id": "retitle-shells",
+  "what": "A conversation renames itself by running the work plan plugin's retitle.py from a shell, the window reading the command as that shell reads it whatever the system it runs on, with its conversations in the conversation host: a Claude Code conversation from its PowerShell tool in the form the plugin's retitle skill teaches for it, and a Codex conversation from the line Codex reports its command as, Windows PowerShell with -Command and the script on Windows and /bin/bash -lc and the script on Linux and macOS; each conversation's tab then reads its new title. On a machine with no Python the renames are left out and a note says so",
+  "steps": [
+    "retitle-shells"
+  ],
+  "looks": [
+    "rs1-renamed-tabs"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -178,19 +178,25 @@ function createAntigravity(opts = {}) {
 
   /* Show MCP Servers' listing for conversation `sessionId` (chat/src/host/mcp-servers.js): `agy mcp list` after the
      channel's own arguments, with the program and environment a start of agy for that conversation would have
-     (handle.js launchFor), in the conversation's folder `cwd` when it exists, where agy reads that workspace's own
-     servers (https://antigravity.google/docs/mcp/).
-     Resolves { command, output, failed }: the command line, what it printed on its standard output and error, and
-     why it did not succeed ('' when it did). Rejects with the program's EngineError when there is no agy to run. */
+     (handle.js launchFor), in the conversation's folder `cwd` when it exists. agy 1.6 lists there only the servers of
+     its global configuration, ~/.gemini/config/mcp_config.json, so the listing also names those of the enabled plugins,
+     which `agy plugin list --json` gives on the same channel, and those of the workspace configuration in the folder,
+     .agents/mcp_config.json (https://antigravity.google/docs/mcp/, "Global and workspace server configs").
+     Resolves { command, output, failed, plugins: { command, servers: [{ plugin, name }], failed }, workspace: { file,
+     servers: [name], why } }: each command line, what `agy mcp list` printed on its standard output and error, why a
+     command did not succeed ('' when it did), and why no workspace servers were read ('' when the file was).
+     Rejects with the program's EngineError when there is no agy to run. */
   const mcpListMs = opts.mcpListMs > 0 ? opts.mcpListMs : MCP_LIST_MS;
   api.mcpListing = function mcpListing({ sessionId = '', cwd = '' } = {}) {
     let launch;
     try { launch = api.launchFor(typeof sessionId === 'string' ? sessionId : ''); } catch (e) { return Promise.reject(e); }
-    const args = [...launch.channel.args, 'mcp', 'list'];
-    const command = [launch.found.path, ...args].join(' ');
     const isDir = (p) => { try { return !!p && fs.statSync(p).isDirectory(); } catch (_) { return false; } };
-    const where = typeof cwd === 'string' && isDir(cwd) ? cwd : isDir(root) ? root : undefined;
-    return new Promise((resolve) => {
+    const folder = typeof cwd === 'string' && isDir(cwd) ? cwd : '';
+    const where = folder || (isDir(root) ? root : undefined);
+    /* Runs agy with `more` after the channel's arguments: { command, stdout, output, failed }. */
+    const run = (more) => new Promise((resolve) => {
+      const args = [...launch.channel.args, ...more];
+      const command = [launch.found.path, ...args].join(' ');
       childProcess.execFile(launch.found.path, args, { cwd: where, env: launch.env, timeout: mcpListMs, maxBuffer: MCP_LIST_MAX, windowsHide: true }, (err, stdout, stderr) => {
         const output = [String(stdout || ''), String(stderr || '')].map((x) => x.replace(ANSI, '').trim()).filter(Boolean).join('\n');
         let failed = '';
@@ -199,9 +205,32 @@ function createAntigravity(opts = {}) {
         else if (err && typeof err.code === 'number') failed = `exited with code ${err.code}`;
         else if (err && err.signal) failed = `was stopped by ${err.signal}`;
         else if (err) failed = `could not be started: ${err.message}`;
-        resolve({ command, output, failed });
+        resolve({ command, stdout: String(stdout || ''), output, failed });
       });
     });
+    const plugins = run(['plugin', 'list', '--json']).then((r) => {
+      if (r.failed) return { command: r.command, servers: [], failed: r.failed };
+      let list;
+      try { list = JSON.parse(r.stdout); } catch (_) { list = null; }
+      if (!Array.isArray(list)) return { command: r.command, servers: [], failed: 'printed no JSON list of plugins' };
+      const servers = [];
+      for (const p of list) {
+        if (!p || typeof p !== 'object' || p.enabled === false || !Array.isArray(p.mcpServers)) continue;
+        for (const name of p.mcpServers) if (typeof name === 'string' && name) servers.push({ plugin: String(p.name || ''), name });
+      }
+      return { command: r.command, servers, failed: '' };
+    });
+    const workspace = (() => {
+      if (!folder) return { file: '', servers: [], why: 'the conversation has no folder here' };
+      const file = path.join(folder, '.agents', 'mcp_config.json');
+      let text;
+      try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return { file, servers: [], why: e && e.code === 'ENOENT' ? 'there is no such file' : `it could not be read: ${e.message}` }; }
+      let v;
+      try { v = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) { return { file, servers: [], why: `it is not JSON: ${e.message}` }; }
+      const s = v && typeof v === 'object' && v.mcpServers && typeof v.mcpServers === 'object' && !Array.isArray(v.mcpServers) ? v.mcpServers : null;
+      return s ? { file, servers: Object.keys(s), why: '' } : { file, servers: [], why: 'it has no mcpServers object' };
+    })();
+    return Promise.all([run(['mcp', 'list']), plugins]).then(([own, p]) => ({ command: own.command, output: own.output, failed: own.failed, plugins: p, workspace }));
   };
   return api;
 }

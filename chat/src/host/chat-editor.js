@@ -155,7 +155,9 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   iconFor(activity, snapshot)
  *                            optional: the tab's icon ({ light, dark } Uris) for the conversation's activity, 'working',
  *                            'waiting', 'background' or 'stopped', and its snapshot; or undefined to leave it. For a
- *                            conversation the Agent Tower background process has, the snapshot is { sessionId } alone
+ *                            conversation the Agent Tower background process has, and for one whose resume failed, the
+ *                            snapshot is { sessionId, engine } alone, `engine` the agent the failure named ('' for none):
+ *                            this window's router may not know the conversation, as after a reload
  *   onDidChangeLook(fn, sessionId)
  *                            optional: fires when the label or icon for the same state changes (the colour theme, the
  *                            conversation's plan)
@@ -652,7 +654,7 @@ class ChatEditorProvider {
     const acts = typeof this.deps.backgroundAct === 'function';
     const liveIn = (state) => (acts && TURN_THERE.has(String(state || '')) ? { live: true } : {});
     const banner = { text, retry: true, busy: false, ...liveIn(r.background) };
-    this.heldIcon(id, tab, r.background);
+    this.heldIcon(id, tab, r.background, engine);
     if (tab.view) {
       try {
         tab.view.banner(banner);
@@ -680,7 +682,7 @@ class ChatEditorProvider {
       const subs = [];
       const again = () => this.retry(id, tab);
       const changed = (info) => {
-        if (info && typeof info.state === 'string') this.heldIcon(id, tab, info.state);
+        if (info && typeof info.state === 'string') this.heldIcon(id, tab, info.state, engine);
         if (!tab.view) return;
         try {
           if (info && info.words) tab.view.banner({ text: info.words, retry: true, busy: false, ...liveIn(info.state) });
@@ -696,10 +698,11 @@ class ChatEditorProvider {
 
   /* The icon of a tab whose conversation the Agent Tower background process has, by what it does there (`state`, the
      host's: 'working', 'waiting', 'background', or anything else, drawn as stopped), as the tab had it while the
-     conversation ran here; once the conversation opens here, its own activity gives the icon (attach()). */
-  heldIcon(id, tab, state) {
+     conversation ran here, the icon of `engine`, the agent that process names for it; once the conversation opens here,
+     its own activity gives the icon (attach()). */
+  heldIcon(id, tab, state, engine = '') {
     let next;
-    try { next = this.deps.iconFor ? this.deps.iconFor(String(state || ''), { sessionId: id }) : undefined; } catch (_) { next = undefined; }
+    try { next = this.deps.iconFor ? this.deps.iconFor(String(state || ''), { sessionId: id, engine: String(engine || '') }) : undefined; } catch (_) { next = undefined; }
     if (next && !tab.gone && tab.panel.iconPath !== next) tab.panel.iconPath = next;
   }
 
@@ -724,7 +727,7 @@ class ChatEditorProvider {
       tab.view = view;
     }
     this.titleHeld(id, tab);
-    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id }) });
+    resumeFailed.dressTab(tab.panel, engine, { known: this.known(id), icon: () => this.deps.iconFor && this.deps.iconFor('stopped', { sessionId: id, engine }) });
     return true;
   }
 

@@ -58,6 +58,16 @@ echo "the host says hello"
   };
 
   const ID = 'xnervwang.agent-tower';
+  /* A copy of the host as install() leaves it: main.js, a file beside it, and the MANIFEST.json that lists both. */
+  const copyAt = (main, body = '// the copy\n') => {
+    const dir = path.resolve(main, '..', '..', '..');
+    fs.mkdirSync(path.dirname(main), { recursive: true });
+    fs.writeFileSync(main, body);
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}\n');
+    const hash = path.basename(dir).slice(-12);
+    fs.writeFileSync(path.join(dir, 'MANIFEST.json'), JSON.stringify({ version: '2.0.0', hash, files: ['package.json', 'src/agent-host/main.js'], takes: {} }, null, 1));
+    return dir;
+  };
   /* A folder of Agent Tower's files under a home of its own, as the host and a window leave it. */
   const world = (name, { extension = true, build = true, copy = true, runtime = true, spaces = false } = {}) => {
     const top = tmp(name);
@@ -68,7 +78,7 @@ echo "the host says hello"
     L.install(d);
     if (extension) fs.mkdirSync(path.join(home, '.vscode-server', 'extensions', `${ID}-2.0.0`), { recursive: true });
     const main = path.join(d.host, '2.0.0-abcdef012345', 'src', 'agent-host', 'main.js');
-    if (copy) { fs.mkdirSync(path.dirname(main), { recursive: true }); fs.writeFileSync(main, '// the copy\n'); }
+    if (copy) copyAt(main);
     if (build) fs.writeFileSync(path.join(d.run, 'build.json'), `${JSON.stringify({ build: 'abcdef012345', at: 1, main, installed: 1, version: '2.0.0' })}\n`);
     const rec = path.join(top, 'started');
     const node = path.join(d.runtime, HASH, 'node');
@@ -177,6 +187,36 @@ echo "the host says hello"
     fs.writeFileSync(path.join(w.d.run, 'build.json'), '{"build":"x","main":"/a\\"b/src/agent-host/main.js"}');
     launch(w);
     eq(words(w).slice(-1), ['no-build'], 'a main with an escape in it is not read');
+  }
+
+  {
+    /* The copy build.json names, as install() left it and as a cleaner, a scanner or a kill mid-copy can leave it. */
+    const copyDir = (w) => path.join(w.d.host, '2.0.0-abcdef012345');
+    const manifest = (w) => path.join(copyDir(w), 'MANIFEST.json');
+    const notWhole = (w) => [['no-copy', `${copyDir(w)} is not a whole copy: a file its MANIFEST.json lists is gone`]];
+    for (const [name, spoil, why] of [
+      ['lost-file', (w) => fs.unlinkSync(path.join(copyDir(w), 'package.json')), 'a file its MANIFEST.json lists is gone'],
+      ['no-manifest', (w) => fs.unlinkSync(manifest(w)), 'it has no MANIFEST.json'],
+      ['other-build', (w) => fs.writeFileSync(manifest(w), JSON.stringify({ version: '2.0.0', hash: 'fedcba987654', files: ['src/agent-host/main.js'] })), 'its MANIFEST.json is another build\'s'],
+      ['outside', (w) => fs.writeFileSync(manifest(w), JSON.stringify({ version: '2.0.0', hash: 'abcdef012345', files: ['src/agent-host/main.js', '../2.0.0-abcdef012345/package.json'] })), 'its MANIFEST.json lists a file outside it'],
+    ]) {
+      const w = world(`launcher-copy-${name}`);
+      spoil(w);
+      launch(w);
+      launch(w);
+      eq([logged(w).map((l) => l.slice(1)), !!(await recorded(w, 0))], [notWhole(w), false],
+        `a copy whose main.js is there but ${why} is not started, and that is logged once: the next window installs the copy again`);
+    }
+    const flat = world('launcher-copy-flat-manifest');
+    fs.writeFileSync(manifest(flat), JSON.stringify({ version: '2.0.0', hash: 'abcdef012345', files: ['package.json', 'src/agent-host/main.js'], takes: {} }));
+    launch(flat);
+    eq((await recorded(flat) || []).slice(1, 2), [`arg=${flat.main}`], 'a MANIFEST.json on one line is read as well as one install() writes over several');
+    const pre = world('launcher-copy-prerelease', { copy: false, build: false });
+    const main = path.join(pre.d.host, '2.1.0-beta.1-abcdef012345', 'src', 'agent-host', 'main.js');
+    copyAt(main);
+    fs.writeFileSync(path.join(pre.d.run, 'build.json'), JSON.stringify({ build: 'abcdef012345', main }));
+    launch(pre);
+    eq((await recorded(pre) || []).slice(1, 2), [`arg=${main}`], 'the copy of a version with a hyphen in it (2.1.0-beta.1) starts: its build is what follows the last hyphen');
   }
 
   if (!noLocalNode) note('the launcher with no Node is checked where /usr/local/bin has no node');
@@ -317,8 +357,7 @@ echo "the host says hello"
       'with no folder noted, no other machine\'s folder is looked in: nothing starts, and the entry stays');
     const own = renamed('launcher-renamed-own-build', (w) => {
       const main = path.join(w.base, 'run', NEW, 'host', '2.1.0-fedcba987654', 'src', 'agent-host', 'main.js');
-      fs.mkdirSync(path.dirname(main), { recursive: true });
-      fs.writeFileSync(main, '// the copy a window of the new name claimed\n');
+      copyAt(main, '// the copy a window of the new name claimed\n');
       fs.writeFileSync(path.join(w.base, 'run', NEW, 'build.json'), JSON.stringify({ build: 'fedcba987654', main }));
     });
     const ownRec = await recorded(own.w);
@@ -347,7 +386,7 @@ echo "the host says hello"
     fs.writeFileSync(file, '2026-12-20T18:59:12Z\tnothing-to-start\tneither the host\'s copy nor a Node is left in /h/.agent-tower/run/box\n');
     const news = S.launcherNews(file, 0);
     eq([news.problems.map((p) => p.word), S.launcherText(news, 'darwin')], [['nothing-to-start'],
-      'While VS Code was closed, the launcher that starts the background host found neither a build of Agent Tower nor a Node to start it with (neither the host\'s copy nor a Node is left in /h/.agent-tower/run/box), so scheduled tasks may not have run.'],
+      'While VS Code was closed, the launcher that starts the background process found neither a build of Agent Tower nor a Node to start it with (neither the host\'s copy nor a Node is left in /h/.agent-tower/run/box), so scheduled tasks may not have run.'],
     'the window\'s summary counts nothing-to-start as a problem and says it');
   }
 

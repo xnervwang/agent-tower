@@ -76,7 +76,8 @@
  *
  * The system's entry that starts the host while no window is open is wanted (wantsEntry(), onWant) while the windows'
  * switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent the host
- * can continue with no window. Nothing runs while
+ * can continue with no window. Such a task holds the host (holdsHost(), onHold) as well, unless the user chose to run the
+ * tasks only while VS Code is open (enabled.json autostart false); a run waiting or under way holds it. Nothing runs while
  * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
  * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
  *
@@ -423,8 +424,11 @@ function createScheduler(deps = {}) {
       if (at && (!next || at < next)) next = at;
     }
     soonest = next;
+    /* The user's answer to running the tasks while VS Code is closed: no to that, and a task kept for it no longer keeps
+       the host up once the last window goes; it still wants the entry, which that answer keeps out. */
+    const closedAllowed = store.enabled().autostart !== false;
     const was = holding;
-    holding = on && (hold || running.size > 0 || queue.length > 0);
+    holding = on && ((hold && closedAllowed) || running.size > 0 || queue.length > 0);
     if (was !== holding && deps.onHold) { try { deps.onHold(holding); } catch (_) { /* the listener's own */ } }
     const wasWanting = wanting;
     wanting = on && hold;

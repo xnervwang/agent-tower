@@ -142,6 +142,8 @@
  *                                           without it the title is the start of its first message
  *                                namedAt    when Codex last named it, epoch milliseconds: the time of its line in
  *                                           Codex's session index (src/engines/codex/items.js); absent when not known
+ *                              Antigravity's rows have `namedHere`, true when the title came in a session update from
+ *                              the agy that runs the conversation here, which is agy naming it (chat/src/antigravity).
  *                              Claude Code's rows have `branch`, `worktree` (the name under .claude/worktrees/), `hover`
  *                              and `leftRunning` too, the last as { detached, workers, sessions }: commands it detached,
  *                              `claude -p` workers and `claude --bg` sessions it started that still run.

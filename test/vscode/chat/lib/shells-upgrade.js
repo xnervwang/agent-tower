@@ -9,8 +9,8 @@
  * alone and contribute only their settings (src/old-extensions.js). This build warns about them once (1.1.0 had stayed
  * silent about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next
  * window quiet. In a separate VS Code with its own home folder (run.js instance()), with no Marketplace, so that
- * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is downloaded as a .vsix
- * (old-extensions.js fetchVsix()).
+ * nothing puts a release from there in place of the stand-ins. Agent Tower 1.1.0 is a .vsix from old-extensions.js
+ * fetchVsix(): the one beside the repository when it is there, else downloaded.
  *
  * Then, on another home, 1.1.0 beside the full releases records in the workspace that it asked about the official
  * panels' tabs (it does so with none open), and the full releases are uninstalled before this build first starts: this
@@ -23,6 +23,8 @@ const { pack } = require('./tab-icons');
 const corpusHome = require('../../lib/corpus');
 
 const TOWER = 'xnervwang.agent-tower';
+/* The release the upgrade starts from. */
+const FROM = '1.1.0';
 const CORE = 'xnervwang.agent-plus', CLAUDE = 'xnervwang.claude-code-plus';
 const SID = '00000000-1111-4222-8333-0000000000a1';
 const NO_MARKETPLACE = { 'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
@@ -54,7 +56,7 @@ async function run(t) {
   const record = {};
   const keep = (part, what) => { record[part] = what; fs.writeFileSync(path.join(t.out, 'shells-upgrade.json'), JSON.stringify(record, null, 2)); };
   let first;
-  try { first = await oldExt.fetchVsix(TOWER, '1.1.0', path.join(dir, 'tower-1.1.0')); } catch (e) { check(false, 'shells-upgrade: a marketplace gives Agent Tower 1.1.0', String(e.message)); return; }
+  try { first = await oldExt.fetchVsix(TOWER, FROM, path.join(dir, `tower-${FROM}`)); } catch (e) { check(false, `shells-upgrade: a marketplace gives Agent Tower ${FROM}`, String(e.message)); return; }
   const full = [
     standIn(dir, CORE, 'Agent Plus', '1.27.0', { contributes: { viewsContainers: { activitybar: [{ id: 'standInAgentPlus', title: 'Agent Plus', icon: 'README.md' }] },
       views: { standInAgentPlus: [{ id: 'standInAgentPlus.list', name: 'Conversations' }] } } }),
@@ -149,4 +151,4 @@ async function run(t) {
   } finally { await b.close().catch(() => {}); }
 }
 
-module.exports = { run };
+module.exports = { run, FROM };

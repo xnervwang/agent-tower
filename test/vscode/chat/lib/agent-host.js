@@ -10,7 +10,7 @@
  * turn. A question answered in the page still has its answer picked after the next reload, the page drawn again from
  * the events the host kept. A reply that streams for several seconds is under way when the window reloads again: afterwards the page has it
  * whole, each word once. Through both reloads one host process runs, and it holds the conversation once; the session
- * list has one row of it and the host's state file one entry. Restart Background Host with nothing busy asks nothing;
+ * list has one row of it and the host's state file one entry. Restart Background Process with nothing busy asks nothing;
  * another host process takes over and the open page goes on with it, and Show Logs brings in the host's lines for the
  * message the page sent it, its length and not its words, and when the conversation took it. With the conversation's tab closed, after a
  * reload the same host still holds it once with no window on it, and the list still has one row of it besides Recently
@@ -192,12 +192,12 @@ async function run(t) {
   await shot('ah1-after-reload', { part: EDITOR, features: ['background conversations', 'reload'],
     expect: `The chat tab in front (tabs of earlier steps may be beside it). Its page shows "${FIRST}" with the scripted reply and its tool rows, the permission request answered (no open request box above the message box), the question "Do you prefer red or blue?" answered with Blue, then "${SLOW}" and a reply of the words w1 to w24, each once, in order. No error notice.` });
 
-  // H3b. Restart Background Host with nothing busy: no question, a new host process, and the open page goes on. The
+  // H3b. Restart Background Process with nothing busy: no question, a new host process, and the open page goes on. The
   //      window counts the host it starts (H4 counts on that).
   const startsThen = await ext('return api.test.hostStarts();');
   call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
   const restarted = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== still[0].pid ? now : null; }, 30000);
-  check(!!restarted, 'Restart Background Host with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
+  check(!!restarted, 'Restart Background Process with no conversation busy ends the host process, and the open chat tab starts another one by itself', hostProcesses(base));
   const startsNow = await ext('return api.test.hostStarts();');
   check(Number.isInteger(startsThen) && Number.isInteger(startsNow) && startsNow > startsThen, 'the window counts the host it started', { startsThen, startsNow });
   if (f) {

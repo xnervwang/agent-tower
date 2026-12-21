@@ -70,8 +70,8 @@ class AnswerView {
     this.states = new Map();
     /* What was sent for each question, so a draft is cleared only if it is still that text. */
     this.sent = new Map();
-    /* The wording each state was recorded against: a row asked something else now is a different question, and the
-       outcome of the last one does not belong to it. */
+    /* What each state was recorded against, as { question, since }: a row asked something else now, or the same words
+       again later, is a different question, and the outcome of the last one does not belong to it (ask()). */
     this.asked = new Map();
     /* Which sending each question's state belongs to. The key is the row, and an answer to what the row asked before
        can still be on its way when it asks something new and that is answered too; its outcome is not this one's. */
@@ -144,15 +144,7 @@ class AnswerView {
     if (!q || !q.sessionId || !q.row) return;
     const key = questionKey(q.sourceId, q.sessionId, q.row);
     this.current = Object.assign({}, q, { key });
-    /* A row asks one question at a time, and the key is the row. A row that has gone on to ask something else is a
-       question of its own, so the outcome recorded against the last one is dropped; the draft stays, since the reader
-       typed it and only they can say whether it still fits. */
-    if (this.asked.has(key) && this.asked.get(key) !== (q.question || '')) {
-      this.states.delete(key);
-      this.sent.delete(key);
-      this.tickets.delete(key);
-    }
-    this.asked.set(key, q.question || '');
+    this.ask(key, q);
     if (!this.drafts.has(key)) this.drafts.set(key, '');
     this.trim();
     this.paint(true);
@@ -180,13 +172,26 @@ class AnswerView {
     const same = ['question', 'rowTitle', 'note', 'detail', 'running', 'since', 'conversation']
       .every((k) => next[k] === was[k]) && !was.gone && this.age(next.since) === this.shownAge;
     this.current = next;
-    if (this.asked.get(next.key) !== (next.question || '')) {
-      this.states.delete(next.key);
-      this.sent.delete(next.key);
-      this.tickets.delete(next.key);
-      this.asked.set(next.key, next.question || '');
-    }
+    this.ask(next.key, next);
     if (!same) this.paint();
+  }
+
+  /*
+   * Records what row `key` asks now, from `q` as the Conversations tree gives it. A row asks one question at a time, and
+   * the key is the row. A row that has gone on to ask something else, or that asks the same words again later (its
+   * `since` is when it was asked), is a question of its own, so the outcome recorded against the last one is dropped;
+   * the draft stays, since the reader typed it and only they can say whether it still fits. An answer still on its way
+   * when the same words are asked again keeps its outcome: it answers those words as they are asked now.
+   */
+  ask(key, q) {
+    const now = { question: q.question || '', since: Number(q.since) || 0 };
+    const was = this.asked.get(key);
+    if (was && (was.question !== now.question || (was.since !== now.since && !this.sending(key)))) {
+      this.states.delete(key);
+      this.sent.delete(key);
+      this.tickets.delete(key);
+    }
+    this.asked.set(key, now);
   }
 
   /**
@@ -205,7 +210,7 @@ class AnswerView {
     this.suggested.set(key, { text, question: q.question || '', from: String(from || '') });
     /* The status line reports the last answer; left in place, it would seem to report this draft. */
     this.states.delete(key);
-    if (!this.asked.has(key)) this.asked.set(key, q.question || '');
+    if (!this.asked.has(key)) this.asked.set(key, { question: q.question || '', since: Number(q.since) || 0 });
     this.trim();
     if (this.view && this.current && this.current.key === key && this.current.mode !== 'brief') {
       this.view.webview.postMessage({ type: 'suggest', key, text, old: now });
@@ -257,6 +262,13 @@ class AnswerView {
     if (this.view) this.view.webview.html = this.html();
     this.shownBrief = '';
     this.paint();
+  }
+
+  /** Puts the caret in the box of the question on screen. Called once the view has the focus: the box show() focuses
+      while VS Code is still moving the focus to the view does not keep it, and the page's body has the focus instead. */
+  focusBox() {
+    if (!this.view || !this.current || this.current.mode === 'brief') return;
+    this.view.webview.postMessage({ type: 'focus', key: this.current.key });
   }
 
   setRestricted(on) {
@@ -332,6 +344,7 @@ class AnswerView {
       focus: !!focus,
       conversation: q.conversation || '',
       row: t.answerRow(q.row, q.rowTitle || '', ago),
+      gone: q.gone ? t.answerGone : '',
       question: q.question || '',
       note: q.note || '',
       detail: q.detail || '',
@@ -371,6 +384,9 @@ class AnswerView {
   #main { display: none; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: auto; }
   #conversation { font-weight: 600; }
   #row { color: var(--vscode-descriptionForeground); }
+  /* A question no longer asked says so here as well as on the status line: in a low panel the status line is below what
+     the view shows, and the question would read as one still waiting for an answer. */
+  #gone { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
   #question { white-space: pre-wrap; }
   #suggested { color: var(--vscode-descriptionForeground); font-style: italic; }
   #suggested:empty { display: none; }
@@ -416,6 +432,7 @@ class AnswerView {
 <div id="main">
   <div id="conversation"></div>
   <div id="row"></div>
+  <div id="gone" style="display: none"></div>
   <div id="question"></div>
   <details id="more"><summary>${attr(t.answerMore)}</summary><div id="detail"></div></details>
   <div id="suggested"></div>
@@ -476,6 +493,7 @@ class AnswerView {
     /* Cleared only while the box still holds what was sent: anything typed since belongs to the reader. */
     if (m.type === 'clear') { if (m.key === key && $('text').value === m.text) { $('text').value = ''; ready(); } return; }
     if (m.type === 'suggest') { if (m.key === key && $('text').value === m.old) { $('text').value = m.text; ready(); } return; }
+    if (m.type === 'focus') { if (m.key === key && can) $('text').focus(); return; }
     if (m.type === 'empty') {
       $('main').style.display = 'none'; $('brief').style.display = 'none'; $('empty').style.display = ''; $('empty').textContent = m.text;
       return;
@@ -496,6 +514,8 @@ class AnswerView {
     busy = m.busy;
     $('conversation').textContent = m.conversation;
     $('row').textContent = m.row;
+    $('gone').textContent = m.gone || '';
+    $('gone').style.display = m.gone ? '' : 'none';
     $('question').textContent = m.question;
     const more = [m.note, m.detail].filter(Boolean).join('\\n\\n');
     $('more').style.display = more ? '' : 'none';

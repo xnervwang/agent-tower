@@ -25,7 +25,12 @@
  * stand-in claude (chat/helper/claude-stand-in.js), whose turns no picture sends; Codex's on the stand-in app-server
  * (test/fake-codex-app-server.js) with shots/demo-codex.js, which reads the copied rollouts; OpenCode's on the chat
  * window test's fake backend with shots/demo-opencode.js, which holds the pack's OpenCode conversations. Claude Code's
- * channel has a made-up API key and a model address that answers nothing.
+ * channel has a made-up API key and a model address that answers nothing. Whatever Agent Tower looks up on PATH
+ * rather than in a channel, such as the claude it installs its work plan plugin with, finds the stand-ins too
+ * (demoPath()): no claude, codex, opencode or agy of the machine's runs in the demo HOME, where it would write its own
+ * setup. The demo HOME has the fonts of the account running the script (bringFonts()), and once the window is closed
+ * the script stops each process still running with that HOME (stopLeftovers()), such as Agent Tower's background
+ * process and the stand-in app-server it started.
  *
  * The pictures come from the modules in test/vscode/shots/, in this order: shared.js (what the three kinds of
  * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>). A module exports
@@ -106,6 +111,13 @@ const STAND_IN = path.join(__dirname, 'chat', 'helper', 'claude-stand-in.js');
 const STAND_IN_PROFILE = 'readme-shots';
 const FAKE_CODEX = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const CODEX_EXTRA = [path.join(SHOTS_DIR, 'demo-codex.js'), path.join(REPO, 'test', 'fake-codex', 'account.js')];
+/* The programs Agent Tower looks for on PATH, for an engine whose channel names no program of its own or for its work
+   plan plugin's install; the demo window's PATH holds none of them but the stand-ins (demoPath()). */
+const AGENT_PROGRAMS = ['claude', 'codex', 'opencode', 'agy'];
+/* The font Claude Code's and OpenCode's pages ask for first that a Linux machine may have (chat/src/ui/chat-fonts.js). */
+const PAGE_FONT = 'Roboto';
+/* How long a process left with the demo HOME has to end once it is asked to, before it is killed. */
+const STOP_WAIT_MS = 5000;
 /* How long before the run each kind's conversations last spoke. */
 const AGO = { claude: 20 * 60e3, opencode: 50 * 60e3, codex: 2 * 3600e3 };
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -200,6 +212,80 @@ function cleanEnv(root, more) {
   return { ...env, ...more };
 }
 
+/*
+ * The PATH of the demo VS Code: `bin` first, where it writes the stand-ins as claude and codex and a link to this node,
+ * then each folder of `from` that holds none of AGENT_PROGRAMS. Agent Tower installs its work plan plugin with the
+ * first claude on PATH whatever the channels say, and runs a codex or opencode found there for a channel that names
+ * none; the machine's own would set itself up in the demo HOME (a wrapper that sets itself up as it first runs writes
+ * configuration naming its own servers and models there), and its folder often holds other such tools. Returns
+ * { path, left }: the PATH, and the folders of `from` left out.
+ */
+function demoPath(bin, home, from = process.env.PATH || process.env.Path || '') {
+  const win = process.platform === 'win32';
+  const exts = win ? ['.exe', '.cmd', '.bat', '.ps1', ''] : [''];
+  const holds = (dir) => AGENT_PROGRAMS.some((n) => exts.some((e) => { try { return fs.statSync(path.join(dir, n + e)).isFile(); } catch (_) { return false; } }));
+  fs.mkdirSync(bin, { recursive: true });
+  if (!win) {
+    const sh = (name, lines) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${lines.join('\n')}\n`, { mode: 0o755 });
+    sh('claude', [`exec ${JSON.stringify(process.execPath)} ${JSON.stringify(STAND_IN)} "$@"`]);
+    sh('codex', [`export CODEX_HOME=${JSON.stringify(path.join(home, '.codex'))}`, `export FAKE_CODEX_EXTRA=${JSON.stringify(CODEX_EXTRA.join(path.delimiter))}`,
+      `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_CODEX)} "$@"`]);
+    /* Agent Tower starts its background process with the first node on PATH, which may have been in a folder left out. */
+    fs.symlinkSync(process.execPath, path.join(bin, 'node'));
+  }
+  const kept = [], left = [];
+  for (const dir of String(from).split(path.delimiter)) {
+    if (!dir || kept.includes(dir) || left.includes(dir)) continue;
+    (holds(dir) ? left : kept).push(dir);
+  }
+  return { path: [bin, ...kept].join(path.delimiter), left };
+}
+
+/*
+ * The fonts of the account running the script, linked into `home` where fontconfig looks for a user's fonts:
+ * ~/.fonts and ~/.local/share/fonts. Claude Code's and OpenCode's pages ask for PAGE_FONT before sans-serif, which a
+ * machine often has only there; without it they fall back to a wider sans-serif and their lines break elsewhere.
+ * Says so when the demo window's fontconfig (with `env`, which --fonts may give a file of its own) finds no PAGE_FONT.
+ */
+function bringFonts(home, env) {
+  if (process.platform === 'win32' || process.platform === 'darwin') return;
+  const own = os.homedir();
+  const data = process.env.XDG_DATA_HOME || path.join(own, '.local', 'share');
+  for (const [from, to] of [[path.join(own, '.fonts'), path.join(home, '.fonts')], [path.join(data, 'fonts'), path.join(home, '.local', 'share', 'fonts')]]) {
+    if (!fs.existsSync(from) || fs.existsSync(to)) continue;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.symlinkSync(from, to);
+  }
+  const r = cp.spawnSync('fc-match', ['-f', '%{family}', PAGE_FONT], { env, encoding: 'utf8' });
+  if (r.error) { log(`no fc-match to ask whether the demo window has ${PAGE_FONT}`); return; }
+  const got = String(r.stdout || '').trim();
+  if (!got.split(',').some((f) => f.trim() === PAGE_FONT)) {
+    log(`the demo window has no ${PAGE_FONT} font: Claude Code's and OpenCode's pages, which ask for it, are drawn in ${got || 'another font'}, so their lines break elsewhere than with it`);
+  }
+}
+
+/* The processes of this account whose HOME is `home`, by pid, from /proc (Linux), leaving this one out. */
+function processesOf(home) {
+  let names = [];
+  try { names = fs.readdirSync('/proc'); } catch (_) { return []; }
+  const want = `HOME=${home}`;
+  return names.filter((n) => /^\d+$/.test(n) && Number(n) !== process.pid).filter((n) => {
+    try { return fs.readFileSync(`/proc/${n}/environ`, 'latin1').split('\0').includes(want); } catch (_) { return false; }
+  }).map(Number);
+}
+
+/* Stops what the window left running with the demo HOME once it is closed: Agent Tower's background process, whose
+   parent is then init, the programs it started, and anything else. Each is asked to end, then killed after STOP_WAIT_MS. */
+async function stopLeftovers(home) {
+  const pids = processesOf(home);
+  if (!pids.length) return;
+  for (const pid of pids) { try { process.kill(pid, 'SIGTERM'); } catch (_) { /* gone */ } }
+  await until(async () => !processesOf(home).length, STOP_WAIT_MS, 200).catch(() => null);
+  const still = processesOf(home);
+  for (const pid of still) { try { process.kill(pid, 'SIGKILL'); } catch (_) { /* gone */ } }
+  log(`stopped ${pids.length} processes left running with the demo HOME${still.length ? `, ${still.length} of them killed` : ''}`);
+}
+
 /* The time zone of the demo window: a whole-hour zone in which the run starts between noon and one, so that the demo
    conversations, which end from 20 minutes to 2 hours before the run (AGO), fall on the day of the run whatever time of
    day it is taken. A conversation of an earlier day has the date on its times and a day line in its log, which make its
@@ -262,6 +348,12 @@ function seed(pack, manifest, home, folder) {
   const write = (file, text, at) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); if (at) fs.utimesSync(file, new Date(at), new Date(at)); };
   const now = Date.now();
 
+  /* Claude Code lists Agent Tower's work plan plugin as installed, as on a machine where Agent Tower installed it:
+     the window then finds it there and runs no claude to install it. */
+  const workPlan = require(path.join(REPO, 'chat', 'src', 'claude-workplan')).REF;
+  const at = new Date(now - AGO.claude).toISOString();
+  write(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { [workPlan]: [{ scope: 'user',
+    installPath: path.join(home, '.claude', 'plugins', 'cache', ...workPlan.split('@').reverse(), '1.0.0'), version: '1.0.0', installedAt: at, lastUpdated: at }] } }, null, 2));
   fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ hasCompletedOnboarding: true,
     customApiKeyResponses: { approved: [KEY.slice(-20)], rejected: [] }, projects: { [folder]: { hasTrustDialogAccepted: true } } }, null, 2));
   for (const [id, as] of ids.claude) {
@@ -381,10 +473,15 @@ async function main() {
     control: path.join(ROOT, 'ctl'), home: path.join(ROOT, 'home') };
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, path.join(ROOT, 'run'), opt.out]) fs.mkdirSync(d, { recursive: true });
   const chatHome = path.join(p.home, '.agent-tower-chat');
-  const env = cleanEnv(ROOT, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
+  const found = demoPath(path.join(ROOT, 'bin'), p.home);
+  if (found.left.length) log(`the demo window's PATH leaves out ${found.left.join(', ')}, which hold ${AGENT_PROGRAMS.join(', ')} or some of them`);
+  const env = cleanEnv(ROOT, { PATH: found.path, AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
     TZ: noonZone(), ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
+  /* On Windows the environment names it Path, which the PATH given replaces. */
+  for (const k of Object.keys(env)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete env[k];
   log(`the demo window's time zone: ${env.TZ}`);
   for (const k of ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) if (env[k]) fs.mkdirSync(env[k], { recursive: true });
+  bringFonts(p.home, env);
 
   const exe = await te.downloadAndUnzipVSCode({ version: opt.version, cachePath: path.join(opt.cache, 'vscode') });
   const tool = te.resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true })[0];
@@ -619,6 +716,7 @@ async function main() {
   } finally {
     if (w) await w.close();
     await model.close();
+    await stopLeftovers(p.home);
   }
   if (failed) { log(`${failed} of ${todo.length} pictures not taken`); process.exitCode = 1; }
 }

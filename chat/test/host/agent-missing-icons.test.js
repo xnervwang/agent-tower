@@ -103,6 +103,6 @@ test("the New bar's agent button and its menu draw the grey icon of an agent not
   const src = read(path.join(ROOT, 'src', 'page', 'session-list-page.js'));
   assert.match(src, /newLogo\(newAgentLogo, cur\.id\);\n\s+nameButton\(newAgent, notInstalled\(cur\.id\) \? `New conversations start in \$\{cur\.label\}, which is not installed\. Click to choose another agent`/,
     "the button draws it, and its name says the agent is not installed");
-  assert.match(src, /logo: s\.id, newIcon: true,/, "the menu's items are the New bar's icons");
-  assert.match(src, /if \(it\.newIcon\) newLogo\(img, it\.logo\); else setLogo\(img, it\.logo\);/, 'and draw newLogo()');
+  assert.match(src, /const items = srcs\.map\(\(s\) => \(\{ label: s\.label, pick: s\.id, logo: s\.id, checked:/, "the menu's items name their agents");
+  assert.match(src, /if \(it\.logo\) \{ const img = el\('img', 'sl-logo-img'\); newLogo\(img, it\.logo\);/, "and draw the New bar's icons, newLogo()");
 });

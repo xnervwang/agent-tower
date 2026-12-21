@@ -1814,6 +1814,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     } catch (_) { pick = undefined; }
     if (pick !== 'Make Temporary') return 'cancelled';
     setTemp(go.map((r) => [r.sourceId, r.sessionId]), { by: 'convert', addedAt: now() });
+    /* Said as a Keep is, so that the output channel does not read as if a Keep had not held. */
+    for (const r of go) say(`session list: "${withoutMarks(r.title) || r.sessionId}" made temporary`);
     for (const r of go) tempSeenHere.add(r.key);
     schedule(0);
     return 'done';

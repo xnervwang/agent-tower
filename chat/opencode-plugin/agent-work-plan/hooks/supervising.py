@@ -36,7 +36,7 @@ import time
 import uuid
 
 from plan_common import (check_title, listed, model_choice, model_name, note_renamed, read_model, read_title,
-                         recent_titling, title_fault, title_rule, write_atomic, TITLING_SUFFIX)
+                         recent_titling, refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX)
 import steward_table
 
 RELAY_DIR = "relay"
@@ -309,7 +309,7 @@ def _send(data, request, local, me, wait, claimed_wait):
     try:
         request_file, result_file = write_request(directory, request)
     except OSError as e:
-        return _result("failed", "the request could not be written (%s)." % e, local)
+        return _result("failed", "the request could not be written (%s).%s" % (e, refused_write(e)), local)
     got, how = wait_for(request_file, result_file, wait, claimed_wait)
     if got is not None:
         local["answered"] = True

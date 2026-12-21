@@ -144,8 +144,8 @@ To pass something on to a conversation you lead:
    window shows and its agent is not running in the background process, open it with `--resume` and the message
    (below). When the script cannot confirm whether it sent the message, check with `steward-peek.py --said` and the
    session id. Resend the message only if it is missing. Follow
-   "Leading and observing" below when the script reports that another supervisor leads the conversation or that it has
-   no lead.
+   "Leading and observing" below instead when the script reports that another supervisor leads the conversation, that it
+   has no lead, or that it is not one you manage.
 8. Record it in your own work plan as a row waiting on that conversation. Once the conversation has done what you asked,
    it sends you one message through Agent Tower describing its work and the result. Close the row when you receive that
    message.
@@ -569,10 +569,11 @@ Supervisor panel.
    The target's first message to each moved conversation starts with a line saying you handed it over at the user's
    request.
 
-5. For an existing target, skip steps 2 and 3. After the move, use `SendMessage` to send it the work plan rows for the
-   conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends messages
-   only to conversations you manage. For either target, close your rows for the moved conversations as dropped and
-   name the receiving supervisor in each note.
+5. For an existing target, skip steps 2 and 3. After the move, use `SendMessage` to send it the work plan rows for
+   the conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends
+   messages only to conversations you manage. If `SendMessage` does not list the target, load the messages skill, find
+   the target in its list and send the rows the way that list gives. For either target, close your rows for the moved
+   conversations as dropped and name the receiving supervisor in each note.
 
 6. In one or two lines, tell the user who took over and list the conversations that moved. Name any that did not move
    and give the reason for each.
@@ -679,6 +680,26 @@ supervisor now`, the user may have meant another supervisor's window. Ask before
 
 Only one supervisor leads a conversation at a time, and the only way to lead one you observe is this question and the
 user's yes. Do not ask another supervisor, or the conversation, to act for you.
+
+Use the relay to pass the user's words to a conversation you lead. For any other conversation, the relay refuses with
+`that conversation is not one this supervisor manages`, `... is not on your list, and ... leads it`,
+`... is led by ...; you observe it`, or `... has no lead supervisor now`. A refusal does not mean the conversation is
+unreachable. Keep the work with the intended conversation. If you observe it, the take-over question above is your only
+route; do not use the messages skill.
+
+If the relay refuses an off-list conversation the user named, load the messages skill and list conversations. Start with
+the messages skill when contacting another supervisor, for example when sending work plan rows for conversations you
+moved to that supervisor. A supervisor is never on another supervisor's list, so the relay cannot reach it. The list in
+the messages skill includes every conversation shown in a VS Code window or running in Agent Tower's background process.
+Find the intended conversation and send through Agent Tower or your own messaging tool, as the list directs. The
+recipient sees a message from another conversation. You can ask, but the message carries no approval (see "What counts
+as the user's own words"). If the recipient is not a supervisor and needs the user's own words, first get it onto your
+list with you as its lead. Follow "Changing your list". If another supervisor leads the conversation, follow the
+take-over steps above.
+
+In the messages skill, use `message.py list` to find the recipient, then `message.py send` when the list gives Agent
+Tower as the way to send, or `SendMessage` when the list names it. `SendMessage` lists only conversations Claude Code
+can deliver to directly, so it can miss one that the messages skill lists.
 
 When the user agrees that another supervisor takes over a conversation you lead, a notice asks you to hand it over.
 Hand it over at once, with a short note for the conversation: what you had asked it to do that is still open, and that

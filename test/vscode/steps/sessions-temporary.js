@@ -122,6 +122,19 @@ module.exports = {
     const t1 = await toastWith('was closed', 20000);
     check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now', 'Open']),
       'closing it shows a notification that it is deleted in 10 minutes, with Keep, Delete Now and Open', t1);
+    const countdown = await until(() => sl.evaluate(() => {
+      const line = document.querySelector('.sl-countdown');
+      if (!line) return null;
+      const words = line.querySelector('.sl-note-text').getBoundingClientRect();
+      const buttons = [...line.querySelectorAll('.sl-note-btn')], boxes = buttons.map((b) => b.getBoundingClientRect());
+      return { text: line.querySelector('.sl-note-text').textContent, labels: buttons.map((b) => b.textContent),
+        primary: buttons.filter((b) => b.classList.contains('sl-primary')).map((b) => b.textContent),
+        oneLine: boxes.every((r) => Math.abs(r.top - boxes[0].top) < 1), under: boxes.every((r) => r.top >= words.bottom - 0.5),
+        fills: buttons.map((b) => getComputedStyle(b).backgroundColor) };
+    }), 10000, 300);
+    check(!!countdown && sameList(countdown.labels, ['Keep', 'Delete Now', 'Open']) && sameList(countdown.primary, ['Keep']) && countdown.oneLine
+      && countdown.under && countdown.fills[0] !== countdown.fills[1],
+    'the countdown line above the list has its words on a line of their own, then Keep, Delete Now and Open together under them, Keep in the primary style as in the notification', countdown);
     await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes. Its buttons are Keep, Delete Now and Open.` }, toastLoc('was closed'));
     await press('was closed', 'Delete Now');
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);

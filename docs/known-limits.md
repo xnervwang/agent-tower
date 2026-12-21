@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. You can't rename or delete an [Antigravity](antigravity.md#limits) conversation. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code and Codex conversations, and its OpenCode conversations on OpenCode 2, support all the features below. An [Antigravity](antigravity.md#limits) conversation has no temporary conversations, renaming, deleting or account and usage information. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
@@ -70,16 +70,9 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 
 ## Scheduled tasks
 
-When your scheduled tasks can run depends on your operating system, and some limits apply when you close a VS Code window.
+On Linux, [scheduled tasks](scheduled-tasks.md) can run with VS Code closed from the time the machine starts; on macOS and Windows, only after you log in. An Antigravity conversation's tasks run only while VS Code is open. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
-- On Linux, scheduled tasks can run as soon as your machine starts, even if no one is logged in. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
-- On macOS, tasks can run once you log in, with VS Code open or closed; if you missed several scheduled runs before login, only the latest runs. Running tasks before login requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
-- On Windows, the same limits apply: tasks can run once you sign in, with VS Code open or closed, and only the latest missed run catches up. Running tasks before sign-in requires an administrator to install a system service, and Agent Tower does not install one. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
-- On macOS, a task whose folder is in your Documents, Desktop or Downloads folder or in iCloud Drive can run while VS Code is closed only after you allow access: when it runs, macOS can ask whether the background host's program, such as node, may access that folder, and if no one chooses **Allow**, the run fails. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
-- If a run fails or a task pauses itself while no VS Code window is open, you'll see the notification in the next window you open. See [When a window opens again](scheduled-tasks-closed.md#when-a-window-opens-again).
-- If you revoke trust for a folder while no VS Code window has it open, its tasks keep running until you open the folder in a window again. See [Limits](scheduled-tasks.md#limits).
-- When no VS Code window is open, runs use the settings saved by a window and your login shell's environment. They don't receive the keys and tokens from your Agent Tower channel settings. See [With no window open](scheduled-tasks-closed.md#with-no-window-open).
-- If you uninstall Agent Tower with `code --uninstall-extension` while VS Code is closed, the system entry that starts the background host stays and your scheduled tasks keep running. About a minute after you next open VS Code, the entry is removed and the background host stops running your scheduled tasks, even if you close VS Code again. See [Uninstall](uninstall.md#uninstall-it).
+If you uninstall Agent Tower with `code --uninstall-extension` while VS Code is closed, the system entry that starts Agent Tower's [background process](background.md) stays and your scheduled tasks keep running. About a minute after you next open VS Code, the entry is removed and the background process stops running your scheduled tasks, even if you close VS Code again. See [Uninstall](uninstall.md#uninstall-it).
 
 ## Limits in other chapters
 
@@ -95,6 +88,9 @@ When your scheduled tasks can run depends on your operating system, and some lim
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
 - A supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
+- A scheduled run with no VS Code window open doesn't receive the keys and tokens from your Agent Tower channel settings: [Scheduled tasks](scheduled-tasks-closed.md#with-no-window-open).
+- If a scheduled run fails or a task pauses itself while no VS Code window is open, you see a notice in the next window you open: [Scheduled tasks](scheduled-tasks-closed.md#when-a-window-opens-again).
+- If you revoke trust for a folder that no VS Code window has open, its scheduled tasks keep running until a window opens it again: [Scheduled tasks](scheduled-tasks.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
-- Antigravity conversations cannot be renamed, deleted or rewound, and the list shows only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
+- Antigravity conversations cannot be renamed, deleted or rewound, and the **Conversations** sidebar lists only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).

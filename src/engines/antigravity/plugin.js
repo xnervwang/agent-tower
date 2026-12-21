@@ -49,13 +49,15 @@
  *            { installed, ours, current, why, loaded, configEntry, version }: `configEntry` is config.json's `enabled`
  *            for the plugin, null without one; `why` is 'current', 'not installed', 'not ours', 'files differ' or
  *            'python differs' (that last only when `python` is given).
+ *   held({ home })
+ *            { ours, loaded }, as status() gives them, without reading this build's files of the plugin.
  *   setLoaded({ home, enabled })
  *            { enabled }, or with `skipped` ('not installed', 'foreign') when there is no copy of ours to write in.
  *   uninstall({ home })
  *            removes this copy and config.json's entry for it: { removed, config, plans }, `config` 'removed', 'none',
  *            'unparsed' (config.json is not plain JSON, as with comments: it is left as it is) or 'left' (the folder is
  *            another plugin's). The plans are left where they are, in `plans`: nothing else removes that folder.
- *   planDir(home), pluginDir(home), homeIn(env, userHome)
+ *   planDir(home), pluginDir(home), homeIn(env, userHome), programHome(env, { platform, userHome })
  *   writeSettings(home, values, { marker }), writeClientZone(home, zone)
  *            the hooks' config.json and the reader's time zone in the plans folder (shared/host/hook-settings.js)
  */
@@ -84,6 +86,12 @@ const RUN_PYTHON_MCP = Object.freeze([`\${PLUGIN_ROOT}/hooks/${RUN_PYTHON}`, '--
 const HOOK_COMMAND = /^python3 (\S.*)$/;
 
 const homeIn = (env = process.env, userHome = os.homedir()) => path.join(userHome, '.gemini');
+/* The Antigravity folder agy started with `env` uses: agy takes its home folder from USERPROFILE on Windows and HOME
+   elsewhere, as Go's os.UserHomeDir does, and from `userHome` where that variable is unset or empty. */
+function programHome(env = process.env, { platform = process.platform, userHome = os.homedir() } = {}) {
+  const given = env && typeof env === 'object' ? env[platform === 'win32' ? 'USERPROFILE' : 'HOME'] : '';
+  return path.join(typeof given === 'string' && given ? given : userHome, '.gemini');
+}
 const pluginDir = (home) => path.join(home, 'config', 'plugins', PLUGIN);
 const planDir = (home) => path.join(home, 'plugins', 'data', DATA_DIR);
 const configFile = (home) => path.join(home, 'config', 'config.json');
@@ -304,6 +312,14 @@ function status({ home, source = SOURCE, python, platform = process.platform, ma
   return { installed, ours: !!mine, current: why === 'current', why, loaded: loadedIn(home), configEntry: configEntry(home), version: mine ? mine.version || '' : '' };
 }
 
+/* Whether the copy in `home` is Agent Tower's and Antigravity loads it, read from that copy alone: the conversation
+   host's copy of the build (src/agent-host/install.js) has none of the plugin's own files, which status() reads. */
+function held({ home } = {}) {
+  const dir = pluginDir(home);
+  const ours = fs.existsSync(dir) && !!markerOf(dir);
+  return { ours, loaded: ours && loadedIn(home) };
+}
+
 function setLoaded({ home, enabled } = {}) {
   const dir = pluginDir(home);
   if (!fs.existsSync(dir)) return { enabled: !!enabled, skipped: 'not installed' };
@@ -339,6 +355,6 @@ const writeSettings = (home, values, { marker = '' } = {}) => hookSettings.write
 const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(home), zone);
 
 module.exports = {
-  PLUGIN, DATA_DIR, SOURCE, MARKER, SHIPPED_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, homeIn, pluginDir, planDir, configFile,
-  pluginVersion, sourceDigest, fitOf, fitCopy, configEntry, install, status, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
+  PLUGIN, DATA_DIR, SOURCE, MARKER, SHIPPED_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, homeIn, programHome, pluginDir, planDir, configFile,
+  pluginVersion, sourceDigest, fitOf, fitCopy, configEntry, install, status, held, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
 };
