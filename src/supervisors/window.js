@@ -162,7 +162,9 @@ function create(deps) {
       const activity = it ? it.activity : had.activity || 'stopped';
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
-        title: (c && c.title) || (it && it.title) || had.title || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
+        /* The core's list has a title whole; a window's report cuts it to its MAX_TITLE (src/attention.js), with no
+           ellipsis, so it does not replace one the core's list gave. */
+        title: (c && c.title) || had.title || (it && it.title) || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
         activity, running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,

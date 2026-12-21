@@ -382,6 +382,36 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
+  /* ── A title a source lists in full: the window's session table, and so the Supervisor panel's row, keeps it whole
+     rather than as the windows' attention files keep it, cut to their length with no ellipsis ── */
+  {
+    const until = async (fn, n = 150) => { for (let i = 0; i < n && !fn(); i++) await wait(20); };
+    const attention = require(path.join(root, 'src', 'attention.js'));
+    const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
+    let views = null;
+    const SUP = '01a20000-0000-7000-8000-0000aaaa0050', LONG = '01a20000-0000-7000-8000-0000aaaa0051';
+    const TITLE = Array.from({ length: 12 }, (_, i) => `part ${i + 1} of the export and budget work`).join(', ');
+    /* A window shows it, as the host counts the windows attached to it. */
+    const h = withHost(row('codex', LONG, 'working', { attached: 1 }), { 'agentTower.notifications.enabled': false },
+      { views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+        viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
+    h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' },
+        { sessionId: LONG, title: TITLE, cwd: '/w', lastActiveAt: 1000, running: true, state: 'working', activity: 'working' }],
+      shows: (x) => x === SUP, canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
+    const listen = h.b.api.onDidChangeAllConversations(() => {});
+    await until(() => views && views._parts.supervisors().service());
+    const sup = views._parts.supervisors(), svc = sup.service();
+    const reported = () => { try { return attention.readAll(path.join(path.dirname(sup.dir), attention.ATTENTION_DIR), Date.now()).merged.has(attention.keyOf('codex', LONG)); } catch (_) { return false; } };
+    await until(() => { svc.refresh(); return reported() && svc.sessions().some((c) => c.sessionId === LONG); }, 300);
+    const listed = svc.sessions().find((c) => c.sessionId === LONG) || {};
+    const drawn = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [] }).groups.flatMap((g) => g.rows).find((r) => r.title.startsWith('part 1 '));
+    eq([reported(), TITLE.length > 120, listed.title === TITLE, !!drawn && drawn.title === TITLE], [true, true, true, true],
+      "a title longer than the attention files keep stays whole in the window's session table and on the Supervisor panel's row, once this window's attention file reports the conversation too");
+    listen.dispose();
+    h.close();
+  }
+
   /* ── A supervisor's message reaches a conversation whose agent goes on in the host with no window, opening no tab ── */
   {
     const crypto = require('crypto');
