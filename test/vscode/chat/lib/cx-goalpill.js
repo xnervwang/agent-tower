@@ -21,9 +21,10 @@
  * the buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line, its
  * right edge is level with the send button's, and so is the ring's where the ring ends the line under a wider row.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
- * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
- * and its words from 393, except on a row on one line short of room for every word, where each shows its words whole
- * or its icon alone; the pill's dot is the map's idle grey; the context ring is followed by the share of the
+ * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its words from 393 and,
+ * on narrower pages, its words only where the parts of the official footer's one line fit the row with them (so at 346
+ * pixels by the font's widths), else its icon alone, except on a row on one line short of room for every word, where
+ * each shows its words whole or its icon alone; the pill's dot is the map's idle grey; the context ring is followed by the share of the
  * context window in use that its name for a screen reader gives, whole, level with the ring and clear of it, or by
  * nothing while the name gives none. Then, the window itself as wide as each page, Work locally shows its icon alone
  * on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives up its smallest
@@ -109,6 +110,17 @@ function measure(w) {
       return l ? l.parts.slice(1).map((p, i) => Math.round((p.left - l.parts[i].right - g) * 10) / 10) : []; })(),
     pillCut: cut(sum), pillText: sum ? sum.textContent : '',
     model: { words: words(model), cut: cut(model) }, mode: { words: words(mode), cut: cut(mode) }, ide: { words: words(ide), cut: cut(ide) },
+    /* What the official footer needs for its one line as the row now stands, against the row's room: the widths of the
+       parts it holds there (attach, the approval mode, Plan or Goal, the model, IDE context, send or stop), the row's
+       gap between each two, and 8px between its two groups. */
+    ideRoom: (() => {
+      const parts = ['#attach', '.cx-mode', '#planToggle', ':scope > .goal-chip', '.model-pill', '#ideCtx', '#send', '#stop']
+        .map((q) => tools.querySelector(q)).filter((e) => shown(e)).map((e) => e.getBoundingClientRect().width);
+      const st = getComputedStyle(tools);
+      const room = tools.clientWidth - (parseFloat(st.paddingLeft) || 0) - (parseFloat(st.paddingRight) || 0);
+      const need = parts.reduce((a, b) => a + b, 0) + (parseFloat(st.columnGap) || 0) * Math.max(0, parts.length - 1) + 8;
+      return { need: Math.round(need * 10) / 10, room: Math.round(room * 10) / 10 };
+    })(),
     dot: bg.dataset.dot, dotColour: sum ? getComputedStyle(sum, '::before').backgroundColor : '', grey,
     ring: (() => {
       const ring = document.getElementById('ring');
@@ -174,7 +186,10 @@ function wordsAsOfficial(m) {
      under it. */
   if (m.layout === 'row' && m.w < WIDEST) return ['', 'Ask for approval'].includes(m.mode.words) && ['', 'IDE context'].includes(m.ide.words);
   const mode = m.w <= 440 ? m.mode.words === '' : m.w >= 500 ? m.mode.words === 'Ask for approval' : true;
-  const ide = m.w <= 346 ? m.ide.words === '' : m.w >= 393 ? m.ide.words === 'IDE context' : true;
+  /* Below 393 pixels the official footer keeps IDE context's words where its one line has room for them, which turns on
+     the font's widths: either is right there, and words only where they fit. */
+  const ide = m.w >= 393 ? m.ide.words === 'IDE context'
+    : m.ide.words === '' || (m.ide.words === 'IDE context' && !!m.ideRoom && m.ideRoom.need <= m.ideRoom.room + 0.5);
   return mode && ide;
 }
 
@@ -281,7 +296,7 @@ async function run(t) {
           line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left, then the context ring and the pill',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
         const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'IDE context and the approval mode each show their words whole or only their icon, as the row gives up their words to stay on one line'
-          : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`;
+          : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w < 393 ? 'its words whole where the footer\'s one line has room for them, else its icon alone' : 'its words whole'}, as the official footer`;
         check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         if (m.layout !== 'row') {
