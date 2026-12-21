@@ -142,13 +142,56 @@ SESSION_HINT = "If a subagent you started is working on it, set the row to doing
 READ_HINT = "Read it with a tool (read_file is enough)"
 
 
+# A word that Windows PowerShell, PowerShell 7 and cmd.exe all pass on to the program as it is, unquoted.
+WINDOWS_BARE = re.compile(r"[A-Za-z0-9_.:\\/+-]+\Z", re.ASCII)
+# What PowerShell reads inside double quotes: a variable or subexpression after $, an escape after a backquote, and the
+# end of the string at a double quote, which it also reads in the typographic ones (no Windows path holds the plain one).
+POWERSHELL_ONLY = re.compile('[$`"\u201c\u201d\u201e]')
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice.
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+
+
+def windows_line(words):
+    """`words`, the program and its arguments, as one command line for run_command on Windows, whose shell this
+    plugin does not know: Windows PowerShell, PowerShell 7 and cmd.exe each read it as these words.
+
+    A word of WINDOWS_BARE characters is left bare, and any other is put in double quotes, which all three read alike.
+    The program's word is quoted from its second character on: PowerShell reads a line that starts with a quote as a
+    string, and cmd.exe /c without /s drops the first and the last quote of such a line, while both read C"..." as
+    one word. cmd.exe still puts the value of a variable it has in place of %NAME% inside double quotes, and of !NAME!
+    with delayed expansion on.
+
+    A word that holds $, a backquote or a double quote cannot be written for all three: the line is then the one Windows
+    PowerShell and PowerShell 7 read, the shell run_command uses on Windows, with each word that needs it in single
+    quotes and & in front of a quoted program."""
+    first = words[0]
+    if not any(POWERSHELL_ONLY.search(w) for w in words) and (WINDOWS_BARE.match(first) or re.match(r"[A-Za-z]", first)):
+        program = first if WINDOWS_BARE.match(first) else '%s"%s"' % (first[0], first[1:])
+        return " ".join([program] + [w if WINDOWS_BARE.match(w) else '"%s"' % w for w in words[1:]])
+    quoted = [w if WINDOWS_BARE.match(w) else "'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in words]
+    return ("& " if quoted[0] != first else "") + " ".join(quoted)
+
+
 def _command(path):
-    from plan_common import row_command
+    """The row command for the plan at `path`, starting Python as plan_common.launcher() finds it."""
+    from plan_common import ROW_TOOL, launcher, row_command
+    if os.name == "nt":
+        return windows_line(launcher() + [ROW_TOOL, path])
     return row_command(path)
 
 
+def _quoted():
+    """Whether the row command needs & in front in PowerShell, which a line of windows_line() carries itself."""
+    from plan_common import launcher_quoted
+    return os.name != "nt" and launcher_quoted()
+
+
 def row_help(path, command, quoted):
-    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
+    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it and
+    `quoted` whether it needs & in front in PowerShell, as plan_common gives them. On Windows the command is
+    windows_line()'s instead (_command())."""
+    if os.name == "nt":
+        command, quoted = _command(path), _quoted()
     return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on, question, awaits "
             "and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and awaits_title. "
             "Both read the clock themselves. Call set_row and add_row through call_mcp_tool when they are missing from your "
@@ -229,9 +272,8 @@ def stop_output(payload, text):
 def offer_how(path):
     """The offer of a plan comes before any injected block, so it also gives the row command for when the server is
     unavailable, starting Python as plan_common.launcher() finds it."""
-    from plan_common import launcher_quoted
     return "start one now with %s, plan=%s; if the server is unavailable, use run_command with %s add <state> TITLE%s" % (
-        MCP_TOOLS, path, _command(path), " (in PowerShell, with & and a space in front)" if launcher_quoted() else "")
+        MCP_TOOLS, path, _command(path), " (in PowerShell, with & and a space in front)" if _quoted() else "")
 
 
 def settle_how(path):
