@@ -5,7 +5,7 @@ With Agent Tower, you can chat with Claude Code, Codex, Antigravity and OpenCode
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows. A few features work only on Linux, such as finding the commands a conversation left running detached: see [Known limits](known-limits.md#only-on-linux).
-- Each agent's program on the machine where Agent Tower runs: `claude` for [Claude Code](claude.md), `codex` for [Codex](codex.md), `agy` for [Antigravity](antigravity-setup.md#install-antigravity-cli) and `opencode` for [OpenCode](opencode.md#install-opencode). If Agent Tower can't find one, it offers to install it. Run **Agent Tower: Install an Agent…** to see which are installed; see [Install the agents](install-agents.md).
+- Each agent's program on the machine where Agent Tower runs. If Agent Tower can't find one, it offers to install it, and **Agent Tower: Install an Agent…** shows which are installed. See [Install the agents](install-agents.md).
 - The [work plan](work-plan.md) needs Python 3.7 or later on the agent's machine.
 - With Remote-SSH, install Agent Tower on the remote machine, where the agents run.
 

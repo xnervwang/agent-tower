@@ -12,7 +12,7 @@ Each conversation tracks its tasks and their status in a plan. Agent Tower colle
 
 Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower) for VS Code 1.96 or later on Linux, macOS or Windows. With Remote-SSH, install it on the remote machine where the agents run.
 
-Wherever you run the agents, work plans and supervisors need Python 3.7 or later. If Agent Tower cannot find an agent's program (`claude` for Claude Code, `codex` for Codex, `agy` for Antigravity, `opencode` for OpenCode), it offers to install it; see [Install the agents](docs/install-agents.md) and [what you need](docs/getting-started.md#what-you-need). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
+Wherever you run the agents, work plans and supervisors need Python 3.7 or later. If Agent Tower cannot find an agent's program, it offers to install it; see [Install the agents](docs/install-agents.md). Agent Tower sets up its work plan plugin in Claude Code, Codex, Antigravity and OpenCode. The first time it starts, you choose a token mode to control how much text the plugin adds to the agent's context.
 
 Click **Agent Tower - Conversations** in the activity bar, then **New in tab** or **New in sidebar** in the **New** bar at the top of the conversation list to start a conversation. To make it a supervisor, keep it in front, open **Supervisor** in VS Code's bottom panel and tick the conversations it should manage.
 
@@ -75,6 +75,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 ## Handbook
 
 - [Getting started](docs/getting-started.md): from installing to your first conversation
+- [Install the agents](docs/install-agents.md): installing Claude Code, Codex, OpenCode and Antigravity, from Agent Tower or by hand, and signing each in
 - [Coming from another extension](docs/migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 - [Chat pages](docs/chat.md): starting and opening conversations, attaching files and sketches, and the parts of the page all four agents share
 - [Claude Code](docs/claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
