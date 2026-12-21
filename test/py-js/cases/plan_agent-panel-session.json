@@ -1,0 +1,81 @@
+{
+ "module": "plan_agent",
+ "env": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "AGENT_WORK_PLAN_PANEL_SESSION": " \t5e000000-0000-0000-0000-000000000001\n"
+ },
+ "calls": [
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001"
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": "\u0085 5e000000-0000-0000-0000-000000000001\u3000"
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": "5E000000-0000-0000-0000-000000000001"
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": "other"
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": ""
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {
+     "session_id": null
+    }
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "in_panel",
+   "args": [
+    "x"
+   ]
+  }
+ ]
+}
