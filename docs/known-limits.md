@@ -72,7 +72,7 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 
 On Linux, [scheduled tasks](scheduled-tasks.md) can run with VS Code closed from the time the machine starts; on macOS and Windows, only after you log in. An Antigravity conversation's tasks run only while VS Code is open. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
-If you uninstall Agent Tower with `code --uninstall-extension` while VS Code is closed, the system entry that starts Agent Tower's [background process](background.md) stays and your scheduled tasks keep running. About a minute after you next open VS Code, the entry is removed and the background process stops running your scheduled tasks, even if you close VS Code again. See [Uninstall](uninstall.md#uninstall-it).
+If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, uninstalling Agent Tower from the command line while VS Code has no window open leaves the system entry that starts the [background process](background.md) in place, and the background process keeps running your scheduled tasks until you next start VS Code. VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or within about 5 minutes on Windows. See [Uninstall](uninstall.md#uninstall-it).
 
 ## Limits in other chapters
 

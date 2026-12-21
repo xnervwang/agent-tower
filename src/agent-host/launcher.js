@@ -23,7 +23,9 @@
  *      the old folder, where a host started before the machine was renamed runs on and runs its tasks.
  *   2. Removes its own entry, then itself, when no editor keeps a copy of Agent Tower in its extensions folder (read as
  *      chat/src/shared/installed-copies.js reads them: the editors' folders under HOME, VSCODE_EXTENSIONS, and the
- *      folders the windows ran from, which reconcile() lists in bin/extension-dirs): Agent Tower was uninstalled and
+ *      folders the windows ran from, which reconcile() lists in bin/extension-dirs; and a copy whose editor's lists of
+ *      what its profiles have installed name it nowhere, as `code --uninstall-extension` leaves it, is no copy, read as
+ *      profile-lists.js reads them, a list it cannot read keeping the copy): Agent Tower was uninstalled and
  *      its uninstall hook did not run. That alone says so: a host's copy or a Node it cannot find is a problem it logs
  *      (step 4), which the next window to open puts right, and the log is where that window tells the user of it. The
  *      entry is its crontab lines (those ending in its id), or with "launchd" its LaunchAgent's file, after which it
@@ -52,7 +54,8 @@
  * main in it), no-copy (its main.js is not there, or its copy is not whole as install.js wholeCopy() judges one, a
  * file its manifest lists gone), no-node, nothing-to-start (neither the host's copy nor a Node is
  * there), removed (the lines and the launcher went: Agent Tower is not installed), remove-failed (the crontab said no,
- * with what it said) and start-failed. Past 64 KiB the log is moved to launcher.log.1.
+ * with what it said), start-failed, and unsure (a list of what a profile has installed could not be read, so the copy
+ * counts as installed). Past 64 KiB the log is moved to launcher.log.1.
  *
  * It is written by autostart.js reconcile() whenever an entry is wanted, before the entry that runs it, and removed once
  * that is gone. reconcile() runs when the host and each window start, so a new build replaces the launcher the first
@@ -72,6 +75,7 @@ const os = require('os');
 const path = require('path');
 const { privateDir, writeAtomic } = require('./files');
 const { EDITORS, liveCopies } = require('../../chat/src/shared/installed-copies');
+const { listing, USER_DATA } = require('./profile-lists');
 const win = require('./launcher-win');
 
 const FORMAT = 1;
@@ -103,6 +107,13 @@ function script({ id = extensionId(), editors = EDITORS } = {}) {
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(id)) throw new Error(`${JSON.stringify(id)} is not an extension id the launcher can name`);
   if (!editors.every((e) => /^\.?[A-Za-z0-9._-]+$/.test(e))) throw new Error('an editor folder the launcher cannot name');
   const roots = editors.map((e) => `"$HOME/${e}/extensions"`).join(' ');
+  /* user_data()'s lines: the user data folder of each of `editors` that profile-lists.js knows. */
+  const pairs = editors.filter((e) => USER_DATA[e]).map((e) => {
+    const at = USER_DATA[e];
+    if (at.app ? !/^[A-Za-z0-9 ._-]+$/.test(at.app) : !/^[A-Za-z0-9._/-]+$/.test(at.home)) throw new Error('a user data folder the launcher cannot name');
+    const where = at.app ? `app_data '${at.app}'` : `printf '%s' "$HOME/${at.home}"`;
+    return `  if [ "$u_dir" = "$(real_dir "$HOME/${e}/extensions")" ]; then ${where}; return 0; fi`;
+  }).join('\n');
   /* sh's own ${...} is written \${...} below, and put back after: ${...} alone is this file's. */
   return String.raw`#!/bin/sh
 # agent-tower launcher format=${FORMAT}
@@ -275,8 +286,70 @@ host_runs() {
   return 1
 }
 
-# Whether the extensions folder $1 holds a copy of Agent Tower its editor has not marked for deletion; one that
-# cannot be read counts as holding one.
+# The folder for applications' data that holds the user data of the desktop editor named $1, as
+# src/agent-host/profile-lists.js appDataOf() finds it.
+app_data() {
+  if [ -n "$VSCODE_APPDATA" ]; then printf '%s/%s' "$VSCODE_APPDATA" "$1"; return 0; fi
+  if [ "$sys" = Darwin ]; then printf '%s/Library/Application Support/%s' "$HOME" "$1"; return 0; fi
+  case $XDG_CONFIG_HOME in
+    /*) printf '%s/%s' "$XDG_CONFIG_HOME" "$1" ;;
+    *) printf '%s/.config/%s' "$HOME" "$1" ;;
+  esac
+}
+
+# The user data folder of the editor whose extensions folder is $1, where the profiles other than the default one keep
+# their lists of what they have installed (profile-lists.js userDataOf()), or nothing.
+user_data() {
+  u_dir=$(real_dir "$1")
+  [ -n "$u_dir" ] || return 0
+${pairs}
+  return 0
+}
+
+# Whether the list $1 of what a profile has installed (an extensions.json of VS Code) names the copy in folder $2, of
+# version $3, as profile-lists.js names() reads one: 0 it does, 1 it does not, 2 it is not there, cannot be read, or is
+# not the JSON array of entries VS Code writes. It is read on one line with its white space taken out, as no folder
+# name, extension id or version has any; its extension and version are looked for anywhere in it, which can only take
+# a list for one that names the copy.
+lists() {
+  [ -f "$1" ] && [ -r "$1" ] || return 2
+  l_m=$(sed -n '1h;1!H;\${x;s/[[:space:]]//g;s/\n//g;p;}' "$1" 2>/dev/null) || return 2
+  case $l_m in '[]') return 1 ;; '['*']') ;; *) return 2 ;; esac
+  case $l_m in *'"identifier":{'*) ;; *) return 2 ;; esac
+  case $l_m in *"\"relativeLocation\":\"$2\""*|*"/$2\""*|*"/$2/\""*) return 0 ;; esac
+  case $l_m in *'"id":"${id}"'*) case $l_m in *"\"version\":\"$3\""*) return 0 ;; esac ;; esac
+  return 1
+}
+
+# Whether VS Code counts the copy $2 of the extensions folder $1 as installed, by the lists of what its editor's
+# profiles have installed (profile-lists.js listing()): 1 when its user data folder is there and no list names the copy,
+# as after code --uninstall-extension; 0 when one does, when one cannot be read (which is logged), and when no user data
+# folder is known or there, where the folder alone counts.
+listed() {
+  l_u=$(user_data "$1")
+  [ -n "$l_u" ] && [ -d "$l_u" ] || return 0
+  l_v=\${2#${id}-}
+  l_v=\${l_v%%-*}
+  lists "$1/extensions.json" "$2" "$l_v"
+  case $? in
+    0) return 0 ;;
+    2) tell unsure "$1/extensions.json cannot be read as VS Code writes it: $2 counts as installed"; return 0 ;;
+  esac
+  l_p=$l_u/User/profiles
+  if [ -d "$l_p" ] && { [ ! -r "$l_p" ] || [ ! -x "$l_p" ]; }; then tell unsure "$l_p cannot be read: $2 counts as installed"; return 0; fi
+  for l_f in "$l_p"/*/extensions.json; do
+    [ -e "$l_f" ] || continue
+    lists "$l_f" "$2" "$l_v"
+    case $? in
+      0) return 0 ;;
+      2) tell unsure "$l_f cannot be read as VS Code writes it: $2 counts as installed"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# Whether the extensions folder $1 holds a copy of Agent Tower its editor has not marked for deletion and still counts
+# as installed (listed); one that cannot be read counts as holding one.
 kept_in() {
   [ -e "$1" ] || return 1
   [ -d "$1" ] && [ -r "$1" ] && [ -x "$1" ] || return 0
@@ -287,7 +360,7 @@ kept_in() {
     c=\${c##*/}
     case $c in *.vsctmp|*.VSCTMP) continue ;; esac
     case $obs in *"\"$c\":true"*|*"\"$c\": true"*) continue ;; esac
-    return 0
+    if listed "$1" "$c"; then return 0; fi
   done
   return 1
 }
@@ -568,15 +641,27 @@ function nodeText(node) {
   return `# agent-tower host node format=1\ncommand=${command}\n${electron ? 'electron=1\n' : ''}`;
 }
 
+/* Whether the host-node text `text` names a program that is there for the launcher to run (its noted_node()). */
+function namesNode(text) {
+  const m = /^command=(.+)$/m.exec(String(text || ''));
+  if (!m || !path.isAbsolute(m[1])) return false;
+  try {
+    if (!fs.statSync(m[1]).isFile()) return false;
+    if (process.platform !== 'win32') fs.accessSync(m[1], fs.constants.X_OK);
+    return true;
+  } catch (_) { return false; }
+}
+
 /* Notes in run/<host>/host-node the Node `node` that the host of this machine is started with where no copy of Node is
-   under runtime/, for the launcher, whose PATH may not find it; returns whether the file changed. */
-function noteNode(d, node) {
+   under runtime/, for the launcher, whose PATH may not find it; with `spare`, only while the file names no program
+   that is there. Returns whether the file changed. */
+function noteNode(d, node, { spare = false } = {}) {
   const want = nodeText(node);
   if (!want) return false;
   const file = nodeFileOf(d);
   let had = null;
   try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
-  if (had === want) return false;
+  if (had === want || (spare && namesNode(had))) return false;
   privateDir(d.run);
   writeAtomic(file, want);
   return true;
@@ -619,10 +704,12 @@ function noteRun(d) {
  * Writes the launcher of the system `platform` for the folders `d` (dirs.js) unless it is there already, or one of a
  * later format is; on Windows with start-host.json beside it (launcher-win.js configOf(), for the user's profile folder
  * `home`), which names run/<host> itself. `extensionDirs` are extensions folders a window ran from, added to
- * bin/extension-dirs; `node` is the Node to note in run/<host>/host-node (noteNode); elsewhere bin/run-folder notes
- * the name of run/<host> (noteRun). Returns { file, changed, newer }; throws when it cannot be written.
+ * bin/extension-dirs; `node` is the Node to note in run/<host>/host-node (noteNode), and `spareNode` one to note there
+ * only while it names no program that is there (the host's own, which makes the entry again with no window's Node to
+ * note); elsewhere bin/run-folder notes the name of run/<host> (noteRun). Returns { file, changed, newer }; throws when
+ * it cannot be written.
  */
-function install(d, { extensionDirs = [], text, node = null, platform = process.platform, home = os.homedir() } = {}) {
+function install(d, { extensionDirs = [], text, node = null, spareNode = null, platform = process.platform, home = os.homedir() } = {}) {
   const file = pathOf(d, platform);
   const want = text === undefined ? (platform === 'win32' ? win.script() : script()) : text;
   let had = null;
@@ -634,6 +721,7 @@ function install(d, { extensionDirs = [], text, node = null, platform = process.
   if (had !== want) { writeAtomic(file, want, 0o700); changed = true; }
   if (noteDirs(d, extensionDirs)) changed = true;
   if (noteNode(d, node)) changed = true;
+  if (noteNode(d, spareNode, { spare: true })) changed = true;
   if (platform !== 'win32' && noteRun(d)) changed = true;
   return { file, changed, newer: false };
 }
@@ -646,11 +734,13 @@ function newerThere(d, platform = process.platform) {
 /*
  * Whether an editor keeps a copy of the extension `id` in an extensions folder, as the launcher's second step judges it
  * (its kept()): VSCODE_EXTENSIONS, the folders of `editors` under `home`, and those bin/extension-dirs lists; a copy is
- * an <id>-<digit>... folder its editor has not marked in .obsolete nor is deleting (.vsctmp), and a folder that is
- * there and cannot be read counts as keeping one. For a host the launcher started, which no window tells where it runs
- * from (src/agent-host/schedules.js).
+ * an <id>-<digit>... folder its editor has not marked in .obsolete nor is deleting (.vsctmp), and that a list of what
+ * its editor's profiles have installed still names, where those lists are known (profile-lists.js listing(): a copy
+ * `code --uninstall-extension` took out of them is not kept). A folder that is there and cannot be read counts as
+ * keeping one, and so does a copy whose lists cannot be read, which onUnsure(why) hears of. For a host the launcher
+ * started, which no window tells where it runs from (src/agent-host/schedules.js).
  */
-function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, editors = EDITORS } = {}) {
+function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, editors = EDITORS, platform = process.platform, onUnsure = () => {} } = {}) {
   const dirs = [env.VSCODE_EXTENSIONS, ...editors.map((e) => path.join(home, e, 'extensions'))];
   try { dirs.push(...fs.readFileSync(dirsFileOf(d), 'utf8').split('\n').filter((x) => path.isAbsolute(x))); } catch (_) { /* none listed */ }
   for (const dir of dirs.filter(Boolean)) {
@@ -658,19 +748,31 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
     try { st = fs.statSync(dir); } catch (e) { if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) continue; return true; }
     if (!st.isDirectory()) return true;
     try { fs.accessSync(dir, fs.constants.R_OK | fs.constants.X_OK); } catch (_) { return true; }
-    if (liveCopies(dir, id).some((c) => { try { return fs.statSync(c).isDirectory(); } catch (_) { return false; } })) return true;
+    for (const c of liveCopies(dir, id)) {
+      try { if (!fs.statSync(c).isDirectory()) continue; } catch (_) { continue; }
+      const l = listing(c, { id, home, env, platform });
+      if (l.state === 'unlisted') continue;
+      if (l.why) { try { onUnsure(l.why); } catch (_) { /* not heard */ } }
+      return true;
+    }
   }
   return false;
 }
 
-/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs,
-   run/<host>/host-node, bin/run-folder and the host-node of the folder it names, bin/launchd-loaded elsewhere, and bin/
-   when nothing else is in it; returns whether anything went. */
-function remove(d, platform = process.platform) {
+/*
+ * Removes the launcher of the system `platform` (with start-host.json on Windows), bin/launchd-loaded elsewhere, and
+ * bin/ when nothing else is in it; returns whether anything went. What the windows noted for the launcher stays:
+ * bin/extension-dirs, run/<host>/host-node, bin/run-folder and the host-node of the folder it names. The entry goes so
+ * when no task wants it, and the one that makes it again may be the host, which does not know where the windows run
+ * from nor, in a plain Node, which Node they picked; a launcher started then with none of it would not find Node (no-node)
+ * or would take Agent Tower for uninstalled. With `notes`, as the uninstall hook removes the entry, those go as well.
+ */
+function remove(d, platform = process.platform, { notes = false } = {}) {
   let changed = false;
   const was = notedRun(d);
-  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : [require('./launchd').loadedFileOf(d)]), dirsFileOf(d), nodeFileOf(d), runFileOf(d)];
-  if (was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
+  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : [require('./launchd').loadedFileOf(d)])];
+  if (notes) files.push(dirsFileOf(d), nodeFileOf(d), runFileOf(d));
+  if (notes && was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
   for (const f of files) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
   }
