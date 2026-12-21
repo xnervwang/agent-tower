@@ -189,10 +189,12 @@ function createClient(deps) {
           return hello;
         } catch (e) {
           if (got) { try { got.sock.destroy(); } catch (_) { /* gone */ } }
-          if (!GONE.has(e && e.code) || Date.now() > until) throw e;
+          if (!GONE.has(e && e.code)) throw e;
           const may = !deps.mayStart || deps.mayStart();
-          /* One that is stopping still answers: it is waited for before saying that none runs. */
+          /* One that is stopping still answers: it is waited for before saying that none runs. A host that is not to be
+             started is said to be stopped however long the try took: connectMs is the time a started one has to answer. */
           if (!may && !(e && e.code === 'stopping')) throw fail('notRunning', 'no conversation host runs, and none is started now');
+          if (Date.now() > until) throw e;
           if (may && deps.start && (!startedAt || Date.now() - startedAt >= START_AGAIN_MS)) {
             startedAt = Date.now();
             try { await deps.start(); } catch (err) { log(`starting the conversation host: ${err.message}`); }
