@@ -1,0 +1,15 @@
+{
+  "id": "host-handover-big",
+  "what": "An update installed over Agent Tower 1.6.0 from the Marketplace, with only a reload of the window, while its host has three Claude Code conversations with 72 MB of records together, one running a command with a message queued behind it, one with a command in the background and one idle: the earlier host stops them all and exits with nothing clicked, each opens in the new host with its whole record and is listed as open nowhere else, the stopped turn's queued message is answered once, each answers a message there, and a reload of the same build leaves a running turn alone",
+  "steps": [
+    "host-handover-big"
+  ],
+  "looks": [
+    "hb1-after-upgrade"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

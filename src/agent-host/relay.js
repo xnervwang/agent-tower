@@ -21,6 +21,7 @@
  *     start()                    connects
  *     open(id, cwd)              the earlier host's conversation, as remote.js gives a window one
  *     request(method, params)    any request to the earlier host
+ *     caughtUp()                 resolves once the conversations that catch up as the connection comes back have
  *     alive                      whether the earlier host is still there
  *     dispose()
  *   wrap(conv, { log, leaving })  the stand-in a record of this host keeps as its conversation: it gives `conv`'s
@@ -115,6 +116,7 @@ function createRelay({ d, info, version = '', build = '', installed = 0, log = (
     },
     open: (id, cwd) => backend.session(String(id), { cwd: String(cwd || '') }),
     request: (method, params) => backend.hostRequest(method, params),
+    caughtUp: () => (typeof backend.caughtUp === 'function' ? backend.caughtUp() : Promise.resolve()),
     /* Resolves once onGone() has run (or at once, when it is not going). */
     ended: () => ending || Promise.resolve(),
     end,
