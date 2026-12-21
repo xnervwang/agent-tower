@@ -362,13 +362,16 @@ async function run(t) {
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         let posted = false;
         for (const want of WIDTHS) {
-          /* The frame is narrower than the side bar by the same amount at every width. Where a screen pixel is more
-             than a page pixel the drag aims half of one under `want`, the middle of the widths fits() takes. */
+          /* The frame is narrower than the side bar by about the same amount at every width. Where a screen pixel is
+             more than a page pixel the drag aims half of one under `want`, the middle of the widths fits() takes, and
+             moves the side bar a pixel at least: the page's width is laid on whole screen pixels, so a move of less
+             than one can leave it where it was. */
           const px = await SP.screenPx(chat);
           let got = await pageWidth(chat);
-          for (let i = 0; i < 4 && !fits(got, want, px); i++) {
+          for (let i = 0; i < 6 && !fits(got, want, px); i++) {
             const b = await barWidth();
-            await barTo(b + want - (px > 1 ? px / 2 : 0) - got);
+            const by = want - (px > 1 ? px / 2 : 0) - got;
+            await barTo(b + (by > 0 ? Math.max(1, by) : Math.min(-1, by)));
             chat = (await inSide(p.agent, 10000)) || chat;
             got = await pageWidth(chat);
           }
