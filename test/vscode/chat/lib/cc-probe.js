@@ -139,6 +139,11 @@
  *                 box's edge, pointed at: where each page puts its Fork or rewind button and the
  *                 words it lies over (ownMark()); on Agent Tower's page also with its list of your
  *                 messages open
+ *   bottomstack   the long conversation, in the side bar at 300 and then 700 pixels, its turn waiting —
+ *                 on a command's approval with one, then three messages queued behind it: at the log's
+ *                 end, 40px and 200px short of it and in its middle, where the request, each queued
+ *                 message, the message box and the stack over it stand (stackRect()); then a fourth
+ *                 message sent with the log at its end, read again
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -586,6 +591,41 @@ function ownMark({ start, mark = false }) {
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
    it, outside Agent Tower's copy of a pinned message, its list of your messages and its jump buttons; resolves to its
    box. It does not scroll; the probe first scrolls the log to the text (lib/cc-scroll.js), which moves only the log. */
+/* Where the parts at the foot of the page stand once its log is scrolled to `where` ('end', 'middle', or a number of
+   pixels short of its end): the request waiting (Agent Tower's card in its log or over its box, Claude Code's in the
+   stack over its box), the message of each of `words` (its smallest row that shows them), the message box and, on
+   Claude Code's panel, the stack it is in; with the log's place. */
+async function stackRect({ where, words = [] }) {
+  const tower = !!document.getElementById('log');
+  const log = tower ? document.getElementById('log') : document.querySelector('[class*="messagesContainer_"]');
+  if (!log) return null;
+  const max = () => log.scrollHeight - log.clientHeight;
+  if (where === 'end') log.scrollTop = log.scrollHeight;
+  else if (where === 'middle') log.scrollTop = Math.round(max() / 2);
+  else if (typeof where === 'number') log.scrollTop = Math.max(0, max() - where);
+  for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r()));
+  await new Promise((r) => setTimeout(r, 80));
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const R = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: r1(b.left), r: r1(b.right), t: r1(b.top), b: r1(b.bottom) }; };
+  const laid = (e) => !!e && e.getClientRects().length > 0 && e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const card = tower
+    ? [...document.querySelectorAll('#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .question:not(.settled)')].filter(laid)[0]
+    : [...document.querySelectorAll('[class*="permissionsContainer_"]')].filter((e) => laid(e) && e.innerText.trim())[0];
+  const rowOf = (w) => {
+    const all = [...log.querySelectorAll('*')].filter((e) => laid(e) && (e.innerText || '').includes(w));
+    all.sort((a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width * x.height - y.width * y.height; });
+    const e = all[0];
+    if (!e) return null;
+    return e.closest(tower ? '.queued-msg, .msg' : '[class*="userMessageContainer_"]') || e;
+  };
+  const edit = [...document.querySelectorAll(tower ? '#input' : '[contenteditable]:not([contenteditable="false"]), textarea')].filter(laid)
+    .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  const box = tower ? document.getElementById('composer') : edit;
+  const stack = tower ? document.getElementById('bottom') : document.querySelector('[class*="inputContainer_"]');
+  return { w: innerWidth, h: innerHeight, away: r1(log.scrollHeight - log.scrollTop - log.clientHeight), log: R(log), card: R(card),
+    queued: words.map((w) => R(rowOf(w))), box: R(box), stack: R(stack) };
+}
+
 function findText({ text, up = '', last = false, exact = false }) {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let hit = null;
@@ -2348,6 +2388,56 @@ const PROBES = {
     await P.key('Enter');
     await sleep(3000);
     await P.snap('asked');
+  } },
+  bottomstack: { place: 'side', items: [], run: async (P) => {
+    if (!(await P.open('long'))) return;
+    await P.send('[turn:cc-compare] approval');
+    const asked = await until(() => P.frame.evaluate(stackRect, { where: null }).then((r) => (r && r.card ? r : null)).catch(() => null), 30000, 300);
+    P.note('asked', { card: asked && asked.card });
+    if (!asked) return;
+    await P.settle(3000);
+    const words = [I.QUEUED, 'Then run the slow tests as well, and tell me how long they took.', 'Also note the parser\'s new limits in the release notes.',
+      'One more: keep the old parser behind a flag until the docs are out.'];
+    const span = (x) => (x ? `${x.t}-${x.b}` : '-');
+    const out = {};
+    const measure = async (label, n) => {
+      const got = {};
+      for (const where of ['end', 40, 200, 'middle']) got[where] = await P.frame.evaluate(stackRect, { where, words: words.slice(0, n) }).catch((e) => ({ error: e.message }));
+      out[label] = got;
+      fs.mkdirSync(P.dir, { recursive: true });
+      P.note('stack', { label, ...Object.fromEntries(Object.entries(got).map(([w, r]) => [w, r && !r.error ? `card ${span(r.card)} queued ${r.queued.map(span).join(' ')} box ${span(r.box)} away ${r.away}` : r])) });
+      fs.writeFileSync(path.join(P.dir, `${P.side}-stack.json`), JSON.stringify(out, null, 1));
+      return got;
+    };
+    const sendQueued = async (n) => {
+      for (let i = 0; i < n; i++) {
+        const w = words.find((x) => !sent.includes(x));
+        sent.push(w);
+        await P.send(w);
+        await P.waitText(w, 15000);
+      }
+      await P.settle(3000);
+    };
+    const sent = [];
+    for (const want of [300, 700]) {
+      if (want !== 300) { await I.sideWidth(P.t, want); await P.refind(LIVE.approval.opening); await P.settle(3000); }
+      if (!sent.length) await sendQueued(1);
+      await measure(`w${want}-q1`, 1);
+      if (sent.length < 3) await sendQueued(3 - sent.length);
+      await measure(`w${want}-q3`, 3);
+      await P.frame.evaluate(stackRect, { where: 'end' }).catch(() => null);
+      await P.snap(`w${want}-q3-end`);
+      await P.frame.evaluate(stackRect, { where: 200 }).catch(() => null);
+      await P.snap(`w${want}-q3-up200`);
+    }
+    /* A fourth message sent with the log at its end: new content while the request waits. */
+    await P.frame.evaluate(stackRect, { where: 'end' }).catch(() => null);
+    await sendQueued(1);
+    const after = await P.frame.evaluate(stackRect, { where: null, words }).catch((e) => ({ error: e.message }));
+    out.w700_q4_after = after;
+    P.note('stack', { label: 'w700-q4-after', card: after && after.card, queued: after && after.queued, away: after && after.away });
+    fs.writeFileSync(path.join(P.dir, `${P.side}-stack.json`), JSON.stringify(out, null, 1));
+    await P.snap('w700-q4-after');
   } },
   ownmark: { place: 'side', items: [], run: async (P) => {
     if (!(await P.open('empty'))) return;
