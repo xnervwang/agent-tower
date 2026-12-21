@@ -6,13 +6,13 @@ Install Antigravity CLI (`agy`) on the machine where Agent Tower runs and [sign 
 
 Agent Tower doesn't download or install `agy` for you. In a Remote-SSH window, install `agy` on the remote machine, where Agent Tower runs.
 
-On macOS and Linux, run Google's install script, which puts `agy` at `~/.local/bin/agy`:
+On macOS and Linux, run Google's install script, which puts `agy` at `~/.local/bin/agy` (`~` stands for your home folder):
 
 ```bash
 curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
-Google's Windows installer installs `agy.exe` in `C:\Users\<username>\AppData\Local\agy\bin`. Run it in PowerShell:
+Google's Windows installer installs `agy.exe` in `C:\Users\<username>\AppData\Local\agy\bin`. Run this command in PowerShell:
 
 ```powershell
 irm https://antigravity.google/cli/install.ps1 | iex
@@ -41,7 +41,7 @@ On Windows, the message also names `%LOCALAPPDATA%\agy\bin`.
 
 For a channel whose configured program won't start:
 
-`Antigravity could not be started: <path> <reason>. Set "program" in the <name> channel of the agentTower.chat.antigravity.channels setting to the path of the agy program, or remove it to use the one Agent Tower finds.`
+`Antigravity could not be started: <path> <reason>. Set "program" in the <name> channel of the agentTower.chat.antigravity.channels setting to the path of the agy program, or remove it to use the one Agent Tower finds.` Here, "it" is the channel's `program` field.
 
 ## Sign in
 
@@ -58,7 +58,7 @@ If you have more than one channel, **Agent Tower: Sign In to an Agent** asks whi
 
 The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
-The sign-in page also opens automatically in a browser on the machine running `agy acp --login`. The browser inherits the environment variables from the channel's `env`. If the channel's `env` sets `USERPROFILE` (on Windows) or `HOME` to another folder, the browser starts with a new profile there.
+The sign-in page also opens automatically in a browser on the machine running `agy acp --login`. The browser inherits the environment variables from the channel's `env`. If the channel's `env` sets `USERPROFILE` (on Windows) or `HOME` to a folder other than your usual home folder on that machine, the browser starts with a new profile there.
 
 In a Remote-SSH window, the terminal runs on the remote machine and `agy` saves the sign-in there. Agent Tower never sees the sign-in tokens.
 

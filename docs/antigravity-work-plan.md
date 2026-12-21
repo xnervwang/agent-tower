@@ -2,7 +2,7 @@
 
 Like other agents' conversations, [Antigravity conversations](antigravity.md) keep a [work plan](work-plan.md). Agent Tower installs a plugin that provides the work plan and also lets you use an Antigravity conversation as a [supervisor](supervisor.md) for other conversations.
 
-The [work plan](work-plan.md) in Antigravity conversations needs Agent Tower's `agent-work-plan` plugin. Agent Tower copies the plugin into `~/.gemini/config/plugins/agent-work-plan`, where `agy`, Antigravity's command line program, finds it without registration.
+The [work plan](work-plan.md) in Antigravity conversations needs Agent Tower's `agent-work-plan` plugin. Agent Tower copies the plugin into `~/.gemini/config/plugins/agent-work-plan`, where `agy`, Antigravity's command line program, finds it automatically.
 
 Antigravity conversations keep their plans in `~/.gemini/plugins/data/agent-work-plan-agent-tower/`. The folder holds one file per conversation, named after the conversation's ID, and stays on disk when you uninstall Agent Tower. See [What stays on disk](uninstall.md#what-stays-on-disk).
 
@@ -12,7 +12,9 @@ Agent Tower installs or updates the plugin when you open a VS Code window in a t
 
 All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower does not replace the copy a newer build installed. If another plugin named `agent-work-plan` occupies the folder, Agent Tower skips installation without changing the folder.
 
-The plugin needs Python 3.7 or later. On Windows, you can run **Agent Tower: Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
+The plugin needs Python 3.7 or later. On Windows, you can run **Agent Tower: Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands).
+
+Hooks are actions the plugin runs at set points in a turn, such as adding the plan to the model's first request. The plugin's Model Context Protocol (MCP) server gives the model tools to change the plan. Skills are instruction files the model reads for a task. Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
 
 ## How the model keeps the plan
 
@@ -34,7 +36,7 @@ In a trusted workspace with the work plan on, you can [make an Antigravity conve
 
 The plugin's three skills hold the model's instructions for the [work plan](work-plan.md) (`maintain`), [messages between conversations](messages.md) (`messages`) and [supervising other conversations](supervisor.md) (`supervisor`). `agy` loads the plugin's skills itself. Skill search skips Antigravity conversations, regardless of the `agentTower.skillSearch` setting (see [Limits](skill-search.md#limits)).
 
-`agy` uses only the first 24,000 bytes of a skill's `SKILL.md`. For a longer skill, the plugin moves whole sections into files in the skill's `references/` folder. In `SKILL.md`, each moved section's heading has a link to the file the model opens when it needs that section. The `maintain` and `supervisor` skills use this layout.
+`agy` uses only the first 24,000 bytes of a skill's main instruction file, `SKILL.md`. For a longer skill, the plugin moves whole sections into files in the skill's `references/` folder. In `SKILL.md`, each moved section's heading has a link to the file the model opens when it needs that section. The `maintain` and `supervisor` skills use this layout.
 
 ## See also
 
