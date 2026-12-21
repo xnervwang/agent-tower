@@ -154,7 +154,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     for (const n of names) fs.mkdirSync(path.join(d.host, n, 'src', 'agent-host'), { recursive: true });
     handoff.claim(d, { build: 'bbbbbbbbbbbb', at: 1, installed: NEW, version: 't', main: path.join(d.host, names[1], 'src', 'agent-host', 'main.js') });
     const said = [];
-    main.pruneHosts(d, names[0], (l) => said.push(l), { young: 0 });
+    main.pruneHosts(d, names[0], (l) => said.push(l), { young: -Infinity });
     eq([fs.readdirSync(d.host).sort(), said.length], [names.slice(0, 2), 1],
       'a host that starts removes the copies it does not run from, and keeps the claimed build\'s, which the windows start next');
   } catch (e) { bad(`the copies a starting host removes: ${(e && e.stack) || e}`); }
