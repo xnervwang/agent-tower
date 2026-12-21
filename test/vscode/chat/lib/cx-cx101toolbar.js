@@ -11,7 +11,9 @@
  *   IDE context, Plan, Goal  Codex's own icons (cx-icons.js ideContext, planMode, goalMode) before whole words, not
  *                            over them and level with them, inside the button, the button level with the row's other
  *                            buttons, another fill under the pointer and the round × in the icon's place; Goal one
- *                            button, Clear goal, with no separate × beside it, and at 262px only its icon, centred;
+ *                            button, Clear goal, with no separate × beside it, at 541px its word where the row has room
+ *                            for it beside the words it keeps (a system's wider font can leave none) and else only its
+ *                            icon, centred, and at 262px only its icon, centred;
  *                            IDE context at 541px only its icon, centred in a 28px button, the row kept to one line
  *                            (it is the first part to lose its words when the row has no room for all of them), and
  *                            its words at 786px, where every word fits
@@ -80,6 +82,30 @@ function readButton(sel) {
     font: words ? getComputedStyle(words).fontSize : '', words: words ? words.textContent.trim() : '',
     icon: own ? own.innerHTML : '', ownShown: own ? getComputedStyle(own).visibility : '', xShown: x ? getComputedStyle(x).visibility : '',
     xMark: x ? x.innerHTML : '', codicons: b.querySelectorAll(':scope > .codicon').length };
+}
+
+/* What the row needs for Goal to show its words, against the row's room: the widths of its shown parts as they are,
+   the row's gap between each two, 8px between its two groups (codex-chrome.js ROW_KEEP), and Goal's word with the
+   chip's gap before it, in the font the page draws it in. The word's width turns on the system's font, so on a page
+   541 pixels wide it fits beside the approval mode's words on one system and not on another. */
+function goalRoom() {
+  const row = document.getElementById('tools');
+  const chip = row && row.querySelector(':scope > .goal-chip');
+  const label = chip && chip.querySelector('.goal-chip-text');
+  if (!row || !chip || !label) return null;
+  const parts = [...row.children].filter((e) => !e.hidden && e.getClientRects().length && !e.classList.contains('spacer')
+    && getComputedStyle(e).display !== 'none' && !/^(absolute|fixed)$/.test(getComputedStyle(e).position) && e.getBoundingClientRect().width > 0)
+    .map((e) => e.getBoundingClientRect().width);
+  const st = getComputedStyle(row);
+  const room = row.clientWidth - (parseFloat(st.paddingLeft) || 0) - (parseFloat(st.paddingRight) || 0);
+  const lc = getComputedStyle(label);
+  const ruler = document.createElement('canvas').getContext('2d');
+  ruler.font = `${lc.fontStyle} ${lc.fontWeight} ${lc.fontSize} ${lc.fontFamily}`;
+  const word = Math.ceil(ruler.measureText(String(label.textContent || '').trim()).width);
+  const shownWords = getComputedStyle(label).display !== 'none';
+  const need = parts.reduce((a, b) => a + b, 0) + (parseFloat(st.columnGap) || 0) * Math.max(0, parts.length - 1) + 8
+    + (shownWords ? 0 : word + (parseFloat(getComputedStyle(chip).columnGap) || 0));
+  return { need: Math.round(need * 10) / 10, room: Math.round(room * 10) / 10, word };
 }
 
 async function run(t) {
@@ -175,8 +201,17 @@ async function run(t) {
       return { over: Math.abs(c.left - o.left) <= 1.5 && Math.abs(c.right - o.right) <= 1.5 && Math.abs(c.top - o.top) <= 1.5 && Math.abs(c.bottom - o.bottom) <= 1.5,
         crossShown: !!x && getComputedStyle(x).display !== 'none', label: offBtn.getAttribute('aria-label') };
     });
-    check(plain(goal) && goal.words === 'Goal' && ICONS.against(goal.icon, 'goalMode').same && parts.over && !parts.crossShown && parts.label === 'Clear goal',
-      'Goal is a single Clear goal button, as on Codex\'s page, with Codex\'s target and "Goal" inside it, whole, level and not over each other, and no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
+    /* Goal's word goes with Plan's where the row has no room for every word (codex-chrome.js wordsOff): it shows whole
+       where the row has room for it beside the words kept, and else the target alone in the middle of the button, never
+       the word cut short. */
+    const room = await chat.evaluate(goalRoom);
+    const d = Math.max(1, goal.px || 1);
+    const shape = goal.words === 'Goal' ? plain(goal)
+      : goal.words === '' && !!room && room.need > room.room + 0.5 && goal.codicons === 0 && !!goal.cell && inside(goal.cell, goal.at)
+        && Math.abs((goal.cell.left - goal.at.left) - (goal.at.right - goal.cell.right)) <= d && (goal.level === null || goal.level <= d);
+    check(shape && ICONS.against(goal.icon, 'goalMode').same && parts.over && !parts.crossShown && parts.label === 'Clear goal',
+      'Goal is a single Clear goal button, as on Codex\'s page, with Codex\'s target inside it and "Goal" after it, whole, level and not over it, where the row has room for the word beside the words it keeps, else the target alone in the middle of the button, and no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts, room });
+    console.log(`  note  cx-cx101toolbar: at 541 pixels in goal mode Goal shows ${goal.words ? 'its word' : 'its target alone'}; the row needs ${room ? room.need : '?'}px of ${room ? room.room : '?'}px for the word (${room ? room.word : '?'}px)`);
     await chat.hover('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && hot.ownShown === 'hidden' && hot.background !== goal.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
