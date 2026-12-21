@@ -16,11 +16,23 @@
  * window needs it: a window showing a conversation connects again within seconds, and the conversations go on. When a
  * conversation whose engine cannot be taken on is working, waiting or running something in the background, it asks
  * first, since that stops; a host from before restarting was possible is stopped instead, after asking the same way.
+ *
+ * unreachedNotice(e): what the user is told of a request no background process took (src/agent-host/client.js
+ * unreached()), as these commands say it and the other notices of a request that failed so (chat/index.js fail(), a
+ * page's showError(), the tab of a conversation that did not open): the reason in plain words, and none of the paths
+ * the connection's own error names. '' for any other error.
  */
+
+const { unreached } = require('../../../src/agent-host/client');
 
 const STATES = Object.freeze({ working: 'working', waiting: 'waiting for you', background: 'running in the background' });
 const STOP = 'Stop';
 const RESTART = 'Restart';
+
+function unreachedNotice(e) {
+  const why = unreached(e);
+  return why ? `The background process could not be reached: ${why}.` : '';
+}
 
 /* The confirmation for `list` (the host's conversations): { message, detail }. */
 function confirmation(list) {
@@ -46,7 +58,7 @@ function confirmation(list) {
 async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, unmark = () => {}, log = () => {} }) {
   const mark = () => { try { markStopped(); } catch (e) { log(`marking that the user stopped the host: ${(e && e.message) || e}`); } };
   let list;
-  try { list = await askHost('conversations'); } catch (e) { log(`listing the background conversations: ${(e && e.message) || e}`); tell(`The background conversations could not be listed: ${(e && e.message) || e}`); return false; }
+  try { list = await askHost('conversations'); } catch (e) { log(`listing the background conversations: ${(e && e.message) || e}`); tell(unreachedNotice(e) || `The background conversations could not be listed: ${(e && e.message) || e}`); return false; }
   if (!Array.isArray(list)) { mark(); tell('No conversations run in the background.'); return false; }
   const c = confirmation(list);
   if (!(await confirm(c.message, c.detail))) return false;
@@ -55,7 +67,8 @@ async function stopBackground({ confirm, tell, askHost, markStopped = () => {}, 
   let r;
   try { r = await askHost('stop'); } catch (e) {
     try { unmark(); } catch (_) { /* left */ }
-    tell(`The background conversations could not be stopped: ${(e && e.message) || e}`);
+    log(`stopping the background conversations: ${(e && e.message) || e}`);
+    tell(unreachedNotice(e) || `The background conversations could not be stopped: ${(e && e.message) || e}`);
     return false;
   }
   const n = r && Number(r.stopped) >= 0 ? Number(r.stopped) : list.length;
@@ -75,7 +88,7 @@ function restartConfirmation(busy) {
 /* deps as stopBackground's, with askHost(method, params) and confirm's button RESTART. */
 async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   let list;
-  try { list = await askHost('conversations'); } catch (e) { tell(`The background process could not be reached: ${(e && e.message) || e}`); return false; }
+  try { list = await askHost('conversations'); } catch (e) { log(`listing the background conversations: ${(e && e.message) || e}`); tell(unreachedNotice(e) || `The background process could not be reached: ${(e && e.message) || e}`); return false; }
   if (!Array.isArray(list)) { tell('No background process runs. One starts when a conversation needs it.'); return false; }
   const busy = list.filter((c) => STATES[c.state]);
   /* A host from before `keeps` stops everything it runs. */
@@ -87,14 +100,14 @@ async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
   try {
     await askHost('yield', { now: true });
   } catch (e) {
-    if (!e || e.code !== 'unsupported') { tell(`The background process could not be restarted: ${(e && e.message) || e}`); return false; }
+    if (!e || e.code !== 'unsupported') { log(`restarting the background process: ${(e && e.message) || e}`); tell(unreachedNotice(e) || `The background process could not be restarted: ${(e && e.message) || e}`); return false; }
     const all = busy.filter((c) => !stops.includes(c));
     if (all.length) { const c = restartConfirmation(all); if (!(await confirm(c.message, c.detail))) return false; }
-    try { await askHost('stop'); } catch (err) { tell(`The background process could not be restarted: ${(err && err.message) || err}`); return false; }
+    try { await askHost('stop'); } catch (err) { log(`stopping the background process to restart it: ${(err && err.message) || err}`); tell(unreachedNotice(err) || `The background process could not be restarted: ${(err && err.message) || err}`); return false; }
   }
   log(`restarted the conversation host (${list.length} conversation(s) open, ${busy.length} busy)`);
   tell('The background process is restarting. Conversations go on, and open chat tabs connect to the new one by themselves.');
   return true;
 }
 
-module.exports = { stopBackground, confirmation, restartBackground, restartConfirmation, STOP, RESTART };
+module.exports = { stopBackground, confirmation, restartBackground, restartConfirmation, unreachedNotice, STOP, RESTART };

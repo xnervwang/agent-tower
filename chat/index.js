@@ -333,12 +333,15 @@ function start(context, log, gate, channel, core) {
     if (told.length > 50) told.shift();
     return Promise.resolve(noticeTime.info(vscode, text, ...buttons)).catch(() => undefined);
   };
-  /* OpenCode's own errors (not installed, not found where the settings say) already say what to do. */
+  /* OpenCode's own errors (not installed, not found where the settings say) already say what to do. One of a request
+     that no background process took (none runs, the connection was refused or lost, it did not answer) is said as the
+     background process's notices say it, without the paths its error names; the log keeps those. */
   const fail = (what, e) => {
     const own = e && (e.name === 'OpenCodeError' || e.code === 'notFound' || e.code === 'configuredNotFound');
+    const away = own ? '' : background.unreachedNotice(e);
     const text = own ? e.message : `${what}: ${(e && e.message) || e}`;
     log(text);
-    Promise.resolve(noticeTime.error(vscode, text)).catch(() => {});
+    Promise.resolve(noticeTime.error(vscode, away || text)).catch(() => {});
   };
   const named = () => String(vscode.workspace.getConfiguration(brand.prefix).get('model') || '').trim();
 

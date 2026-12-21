@@ -122,6 +122,8 @@ const COPIED = Object.freeze([
   /* What engine-source.js requires for a Codex account's links. */
   'chat/src/host/codex-commands.js',
   'chat/src/host/codex-settings-panel.js',
+  /* What codex-commands.js requires to word a request that found no background process. */
+  'chat/src/host/background.js',
   /* The addresses its page loads its files from, which codex-settings-panel.js requires. */
   'src/page-mark.js',
   'chat/media/codex-settings.js',

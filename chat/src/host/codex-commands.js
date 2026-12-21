@@ -27,6 +27,8 @@ const brand = require('../brand');
 const { createCodexSettings } = require('./codex-settings-panel');
 const page = require('../../media/codex-settings');
 const notices = require('../../../src/notice-time');
+/* What a command that asked the background process and found none says (background.js unreachedNotice). */
+const { unreachedNotice } = require('./background');
 
 const COMMANDS = Object.freeze({
   openSettings: `${brand.prefix}.openCodexSettings`,
@@ -154,11 +156,11 @@ function createCodexCommands(deps) {
     if (!e || typeof e.serviceTiers !== 'function' || typeof e.setServiceTier !== 'function') { tell('Codex has not started in this window.'); return false; }
     const o = targetOf(arg);
     let st = null;
-    try { st = await e.serviceTiers(o); } catch (err) { notices.error(vscode, `Codex could not list its speeds: ${messageOf(err)}`); return false; }
+    try { st = await e.serviceTiers(o); } catch (err) { notices.error(vscode, unreachedNotice(err) || `Codex could not list its speeds: ${messageOf(err)}`); return false; }
     if (!st || st.available !== true) { tell('Codex offers its speeds only with a ChatGPT or Amazon Bedrock sign-in.'); return false; }
     if (!Array.isArray(st.tiers) || !st.tiers.length) { tell(`Codex offers no other speed for ${st.model || 'this model'}.`); return false; }
     const next = nextTier(st);
-    try { await e.setServiceTier({ ...o, tier: next }); } catch (err) { notices.error(vscode, `Codex did not change its speed: ${messageOf(err)}`); return false; }
+    try { await e.setServiceTier({ ...o, tier: next }); } catch (err) { notices.error(vscode, unreachedNotice(err) || `Codex did not change its speed: ${messageOf(err)}`); return false; }
     const name = next ? (st.tiers.find((x) => x.id === next) || {}).name || next : 'Standard';
     tell(`Codex speed: ${name}. Its conversations use it from their next turn.`);
     return next;
@@ -206,7 +208,7 @@ function createCodexCommands(deps) {
       await e.signOut(channel ? { channel } : {});
     } catch (err) {
       log(`Codex log out: ${messageOf(err)}`);
-      notices.error(vscode, `Codex could not log out: ${messageOf(err)}`);
+      notices.error(vscode, unreachedNotice(err) || `Codex could not log out: ${messageOf(err)}`);
       return false;
     }
     return true;
@@ -228,7 +230,7 @@ function createCodexCommands(deps) {
           return true;
         }),
         vscode.commands.registerCommand(COMMANDS.openConfig, (arg) => openConfig(targetOf(arg)).catch((err) => {
-          notices.error(vscode, `Codex's config.toml could not be opened: ${messageOf(err)}`);
+          notices.error(vscode, unreachedNotice(err) || `Codex's config.toml could not be opened: ${messageOf(err)}`);
           return false;
         })),
         vscode.commands.registerCommand(COMMANDS.signOut, (arg) => signOut(arg)),
