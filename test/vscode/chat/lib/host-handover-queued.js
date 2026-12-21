@@ -28,7 +28,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { idleCount } = require('./host-mix');
 
@@ -154,7 +154,7 @@ async function run(t) {
     check(!!claim && !!claim.build && claim.build !== oldBuild, `${label}: the newer build is claimed`, { claim, oldBuild });
     const newBuild = (claim && claim.build) || '';
     const oldPid = first[0] ? first[0].pid : 0;
-    const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== oldPid && newBuild && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
+    const alone = await until(() => soleHost(base, { not: oldPid, ok: (p) => !!newBuild && buildOfProc(p) === newBuild, from: logFrom }), HANDOVER_MS);
     const newPid = alone ? alone[0].pid : 0;
     const stops = hostLogLines().some((l) => l.pid === newPid && /it stops its 1 conversation\(s\) and lets go of them/.test(l.text));
     mark(`the newer host runs alone ${!!alone}`);

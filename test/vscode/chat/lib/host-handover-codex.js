@@ -31,7 +31,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses, processesWith, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -177,7 +177,7 @@ async function run(t) {
         check(r.status === 0, `${tag}: the package under test installs over the window's build, in the same folders`, r.out);
         await reloaded();
         const claimed = ((await until(() => { const c = readClaim(d); return c && c.build && c.build !== buildOfProc(before[0]) ? c : null; }, 30000)) || {}).build || '';
-        const alone = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== hostPid && buildOfProc(now[0]) === claimed ? now : null; }, HOST_MS);
+        const alone = await until(() => soleHost(base, { not: hostPid, ok: (p) => buildOfProc(p) === claimed, from: logFrom }), HOST_MS);
         const nextPid = alone ? alone[0].pid : 0;
         mark(`${how}: the newer host is ${nextPid || 'not alone'}`);
         const stops = hostLogLines().some((l) => l.pid === nextPid && /it stops its \d+ conversation\(s\) and lets go of them/.test(l.text));
@@ -240,7 +240,7 @@ async function run(t) {
       // C2. The host changes hands.
       if (how === 'restart') w.call('return vscode.commands.executeCommand("agentTower.chat.restartBackgroundHost");', undefined, 60000).catch(() => {});
       else if (hostPid) process.kill(hostPid, 'SIGKILL');
-      const next = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== hostPid ? now : null; }, HOST_MS);
+      const next = await until(() => soleHost(base, { not: hostPid, from: logFrom }), HOST_MS);
       mark(`${how}: the next host is ${next ? next[0].pid : 'not there'}`);
       check(!!next, `${tag}: the next host runs`, { before, now: hostProcesses(base) });
       /* The pages are worked only once the next host has taken the app-server on and read its output up to where the
