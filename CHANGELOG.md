@@ -20,6 +20,8 @@
 - In the **Supervisor** panel, buttons now use VS Code's standard button border. Without it, buttons looked like plain text in two cases: secondary buttons in Dark Modern have no background color of their own, and high-contrast themes mark buttons only by their borders.
 - On Windows, Agent Tower accepts messages to other conversations and a supervisor's requests when an agent sends them through PowerShell. It reads the command the same way PowerShell does and omits the line ending PowerShell adds to the message.
 - The work plan tools `set_row` and `add_row` no longer offer an empty `waiting_on` value in OpenCode conversations or in Codex conversations that use a Gemini provider. Gemini models reject empty values.
+- On Claude Code and Codex chat pages, you could see a connection error when opening a conversation or waiting for a reply if the background process had an incomplete copy of Agent Tower's files. Agent Tower now checks the copy against its file list and replaces it before startup if any files are missing.
+- Uninstalling Agent Tower removes its work plan plugin from Claude Code and Codex when VS Code uses `--extensions-dir` or runs in portable mode. Previously, `claude plugin list` still showed `agent-work-plan@agent-tower` with the error `Marketplace agent-tower failed to load`.
 
 ### New
 
