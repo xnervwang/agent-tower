@@ -44,6 +44,9 @@ const context = {
 const until = async (f, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const DB = path.join(process.env.AGENT_TOWER_CHAT_HOME, 'fake-backend.json');
 const readDb = () => JSON.parse(fs.readFileSync(DB, 'utf8'));
+/* A file of the conversation's folder as a confirmation lists it, for a regular expression: relative to the folder and
+   with the system's separator, as Claude Code's panel lists it. */
+const listed = (...names) => path.join(...names).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('a rewind with Claude Code\'s choices: code alone, the choice confirmed with its files, Cancel, a fork with the files back, and the conversation alone', async () => {
   control.state.config['agentTower.chat.model'] = 'fake/fake-small';
@@ -105,7 +108,7 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   panel.fromPage({ type: 'rewind', itemId: second().id, mode: 'code' });
   await until(() => fs.readFileSync(file, 'utf8') === 'old\n');
   assert.deepStrictEqual([said().message, said().buttons], ['Rewind code', ['Rewind']]);
-  assert.match(said().options.detail, /across 1 file:\n {2}rewound\/a\.txt\nThis file is replaced or deleted/);
+  assert.match(said().options.detail, new RegExp(`across 1 file:\n {2}${listed('rewound', 'a.txt')}\nThis file is replaced or deleted`));
   await until(() => codeLines().length === 1);
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().map((u) => u.text), codeLines()], ['old\n', ['Say: first', 'Say: second'], ['Code rewind successful']],
     'the file is back, the conversation keeps both messages, and has the engine\'s line on it');
@@ -121,7 +124,7 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
     'on the page the choices are a list to pick from, then Rewind');
   assert.deepStrictEqual(said().ask.choices.map((c) => c.description), ['This message and the later ones will be removed.',
     'This message and the later ones will be removed. The code will be unchanged.', 'The conversation will be unchanged.'], "each choice's words under it");
-  assert.match(said().options.detail, /^1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/);
+  assert.match(said().options.detail, new RegExp(`^1 line will be removed and 1 line will be added across 1 file:\n {2}${listed('rewound', 'a.txt')}\n`));
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), chatItems().length, readDb().sessions[id].staged], ['new\n', 2, undefined], 'Cancel leaves the files and the messages, and drops the staging');
 
   /* Code and conversation. */
@@ -170,7 +173,8 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   const before = opened.length;
   panel.fromPage({ type: 'forkFrom', itemId: chatItems().find((u) => u.text === 'Say: fifth').id, code: true });
   await until(() => opened.length > before && control.state.said.some((x) => x.kind === 'warning' && /^Code rewind completed, but 1 file was skipped: /.test(x.message)));
-  assert.match(control.state.said.filter((x) => x.message === 'Fork and rewind').pop().options.detail, /across 2 files:\n {2}rewound\/a\.txt\n {2}rewound\/link\.txt \(left as it is\)\n/);
+  assert.match(control.state.said.filter((x) => x.message === 'Fork and rewind').pop().options.detail,
+    new RegExp(`across 2 files:\n {2}${listed('rewound', 'a.txt')}\n {2}${listed('rewound', 'link.txt')} \\(left as it is\\)\n`));
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), fs.lstatSync(link).isSymbolicLink()], ['old\n', true], 'the file is back and the link left alone');
   assert.ok(control.state.said.some((x) => x.kind === 'warning' && /^Code rewind completed, but 1 file was skipped: the tracked path is \(or became\) a link/.test(x.message)),
     'the engine\'s line on the file it left alone is a warning');
@@ -190,7 +194,7 @@ test('a rewind with Claude Code\'s choices: code alone, the choice confirmed wit
   const lines6 = codeLines().length;
   panel.fromPage({ type: 'rewind', itemId: chatItems().find((u) => u.text === 'Say: sixth').id, mode: 'code' });
   await until(() => codeLines().length > lines6);
-  assert.match(said().options.detail, /^1 file won’t be restored or deleted, because a backup failed\.\n1 line will be removed and 1 line will be added across 1 file:\n {2}rewound\/a\.txt\n/,
+  assert.match(said().options.detail, new RegExp(`^1 file won’t be restored or deleted, because a backup failed\\.\n1 line will be removed and 1 line will be added across 1 file:\n {2}${listed('rewound', 'a.txt')}\n`),
     "the file whose backup failed is said first, in the Claude Code panel's words, and not listed");
   assert.deepStrictEqual([fs.readFileSync(file, 'utf8'), fs.readFileSync(kept, 'utf8')], ['old\n', 'kept\n'], 'the other file is back and that one left as it is');
   extension.deactivate();
