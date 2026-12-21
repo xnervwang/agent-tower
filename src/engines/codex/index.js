@@ -732,7 +732,7 @@ function createEngine(ctx = {}) {
       }
       /* A program that cannot be started is said before a start, naming it and its setting (program-check.js). */
       const why = programCheck.unusable(launch.command, { platform: ctx.platform || process.platform, env: launch.env });
-      if (why) throw programCheck.notStarted(channel, launch.command, why);
+      if (why) throw programCheck.notStarted(channel, launch.command, why, { platform: ctx.platform || process.platform });
       let handle = null;
       handle = await startAppServer({ program: launch.command, args: launch.args, env: { ...launch.env, [HOST_ENV]: String(hostPid) } }, {
         clientInfo: { name: 'agent_tower', title: 'Agent Tower', version },
