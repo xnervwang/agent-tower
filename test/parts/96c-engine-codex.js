@@ -435,11 +435,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
           'the skills budget and the skill turned off are written into config.toml once, before the first conversation opens, beside the user\'s own entry');
         settings = { contextWindow: settings.contextWindow, skillsListBudget: 0, disabledSkills: [] };
         if (changed) changed();
+        /* The stand-in logs a request before it handles it, and rewrites its settings file in place: until it has handled
+           the last write, the file still holds the old settings, or nothing at all while it is being rewritten. */
+        const back = { config: [{ name: 'Mine:two', enabled: false }] };
+        const skillsRead = () => { try { return skillsNow(); } catch (_) { return null; } };
         const until = Date.now() + 5000;
-        while (writes().length < 4 && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
-        eq([writes().slice(2), skillsNow()],
+        while ((writes().length < 4 || JSON.stringify(skillsRead()) !== JSON.stringify(back)) && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+        eq([writes().slice(2), skillsRead()],
           [[{ method: 'config/value/write', keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }, { method: 'skills/config/write', name: 'Plug:one', enabled: true }],
-            { config: [{ name: 'Mine:two', enabled: false }] }],
+            back],
           'back at their defaults, what was written is taken out, and the user\'s own entry stays');
         c1.dispose(); old.dispose();
       } finally { await cfgEngine.dispose(); }
