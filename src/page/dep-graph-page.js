@@ -362,7 +362,7 @@
       waits.push(`${t} ${e.count}`);
     }
     if (n.waitsUnknown) waits.push(`${words.unnamed} ${n.waitsUnknown}`);
-    row(words.waitingFor, waits.length ? waits.join('；') : words.nothing);
+    row(words.waitingFor, waits.length ? waits.join('\n') : words.nothing);
     row(words.subagents, Number.isInteger(n.subagents) ? String(n.subagents) : words.unknownCount);
     const doing = (n.rows || []).filter((r) => r.state === 'doing').slice(0, 3).map((r) => `${r.number}. ${r.title}`);
     if (doing.length) row(words.doing, doing.join('\n'));

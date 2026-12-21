@@ -98,8 +98,8 @@ body {
 #pop[hidden] { display: none; }
 .pop-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; word-break: break-word; }
 .pop-place { color: var(--dg-dim); font-size: 11px; margin-bottom: 8px; }
-.pop-row { display: grid; grid-template-columns: 64px 1fr; gap: 6px; margin: 4px 0; }
+.pop-row { display: grid; grid-template-columns: 84px 1fr; gap: 6px; margin: 4px 0; }
 .pop-label { color: var(--dg-dim); }
-.pop-text { white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pop-text { white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .pop-buttons { display: flex; gap: 8px; margin-top: 10px; }
 .box.you .badge.b-steward { fill: var(--dg-you-ink); stroke: none; }

@@ -91,11 +91,14 @@ function otherWindow(home) {
 
 const graphFrame = (t, ms = 30000) => t.frame(() => !!document.getElementById('graph') && document.querySelectorAll('#graph .box').length > 2, ms);
 
+/* The chat tabs' group is locked, so the graph opens in a group beside it; that group is made the whole editor area once. */
+let maximized = false;
 async function openGraph(t) {
   otherWindow(t.demo.home);
   await t.exec('agentTower.openDependencyGraph');
   const f = await graphFrame(t);
   if (!f) t.log('depgraph: the graph tab drew nothing in 30 s');
+  if (!maximized) { maximized = true; await t.exec('workbench.action.toggleMaximizeEditorGroup').catch((e) => t.log(`depgraph: maximize: ${e.message}`)); await t.sleep(800); if (f) await f.click('#fit').catch(() => {}); }
   await t.sleep(1500);
   return f;
 }
@@ -113,7 +116,8 @@ const shots = [
       await t.open('codex');
       /* Codex's tab closed: its conversation goes on in Agent Tower's background process. */
       await t.exec('workbench.action.closeActiveEditor');
-      await t.sleep(3000);
+      /* The session list and the graph see the closed tab at their next look, every 15 s. */
+      await t.sleep(20000);
       await openGraph(t);
       await t.sleep(2500);
     },
@@ -145,6 +149,7 @@ const shots = [
     /* The Conversations list with the counts on its rows. */
     name: 'depgraph-list',
     async arrange(t) {
+      if (maximized) { maximized = false; await t.exec('workbench.action.toggleMaximizeEditorGroup').catch(() => {}); }
       await t.list();
       await t.sleep(16000);
     },
@@ -160,7 +165,7 @@ for (const kind of ['claude', 'codex', 'opencode']) {
       const f = await t.open(kind, 0);
       if (!f) { t.log(`depgraph-map-${kind}: the page did not open`); return; }
       await t.sleep(1500);
-      const ok = await f.evaluate(() => { const b = document.getElementById('mapViewBtn'); if (b && !b.hidden) { b.click(); return true; } return false; });
+      const ok = await f.evaluate(() => { const b = document.getElementById('mapBtn'); if (b && !b.hidden) { b.click(); return true; } return false; });
       if (!ok) t.log(`depgraph-map-${kind}: no map view button`);
       await t.sleep(3000);
     },
