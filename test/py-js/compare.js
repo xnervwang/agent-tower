@@ -13,11 +13,14 @@
  * first), where <name>.py and <name>.js stand side by side with the agent's own plan_agent. Each side gets a root
  * folder of its own, made fresh from the case's files; "{ROOT}" in the case's arguments, standard input and
  * environment is that folder, and in what a side wrote it is put back as "{ROOT}", so the two can be compared.
+ * "{ROOT/}" is the same folder written with forward slashes, which a JSON file can hold as it is on Windows too.
  * "{HOSTNAME}" in the same places, and in the paths of the case's files, is this machine's name as
  * socket.gethostname() gives it, and "{HOST}" the name of its folder under the host's run/ (dirs.js hostName()):
  * the first label of that name, every other character than a letter, digit, _ or - as _, at most 64 characters.
  * HOME is {ROOT}/home unless the case sets it. Python runs as `python3` (--python or PYTHON to change it) with
- * PYTHONDONTWRITEBYTECODE=1; Node is the program running this check. Exit status 0 when every case agrees, 1 when one
+ * PYTHONDONTWRITEBYTECODE=1 and PYTHONIOENCODING=utf-8 (on Windows Python's pipes are cp1252 otherwise); Node is the
+ * program running this check. On Windows a line end of \r\n counts as \n in what either side wrote: Python writes
+ * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
  * does not, 2 for a case that cannot be read.
  *
  * A case is a JSON file:
@@ -109,7 +112,10 @@ const HOST = (HOSTNAME.split('.')[0] || 'localhost').replace(/[^A-Za-z0-9_-]/g, 
 
 /* `value` with "{ROOT}", "{HOST}" and "{HOSTNAME}" in every string replaced. */
 function fill(value, root) {
-  if (typeof value === 'string') return value.split('{ROOT}').join(root).split('{HOSTNAME}').join(HOSTNAME).split('{HOST}').join(HOST);
+  if (typeof value === 'string') {
+    return value.split('{ROOT/}').join(root.replace(/\\/g, '/')).split('{ROOT}').join(root)
+      .split('{HOSTNAME}').join(HOSTNAME).split('{HOST}').join(HOST);
+  }
   if (Array.isArray(value)) return value.map((v) => fill(v, root));
   if (value && typeof value === 'object') { const o = {}; for (const k of Object.keys(value)) o[k] = fill(value[k], root); return o; }
   return value;
@@ -148,7 +154,10 @@ function treeOf(root) {
 function rootForms(root) {
   const forms = new Set();
   for (const r of [fs.realpathSync(root), root]) {
-    for (const p of [r, r.replace(/\\/g, '/')]) { forms.add(p); forms.add(JSON.stringify(p).slice(1, -1)); }
+    for (const p of [r, r.replace(/\\/g, '/')]) {
+      const once = JSON.stringify(p).slice(1, -1);
+      forms.add(p); forms.add(once); forms.add(JSON.stringify(once).slice(1, -1));
+    }
   }
   return [...forms].sort((a, b) => b.length - a.length);
 }
@@ -156,6 +165,7 @@ function rootForms(root) {
 /* `text` with this side's root written as "{ROOT}" and the case's masks applied. */
 function norm(text, root, masks) {
   let t = String(text);
+  if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
   for (const m of masks) t = t.replace(m, '<masked>');
   return t;
@@ -164,7 +174,7 @@ function norm(text, root, masks) {
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
-  const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', ...fill(c.env || {}, root) };
+  const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', ...fill(c.env || {}, root) };
   delete env.ELECTRON_RUN_AS_NODE;
   let r;
   if (c.module) {
