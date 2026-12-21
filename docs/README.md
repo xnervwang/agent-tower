@@ -10,7 +10,9 @@
 - [Chat pages](chat.md): starting and opening conversations, and the parts of the page all four agents share
 - [Claude Code](claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
-- [Antigravity](antigravity.md): installing `agy`, signing it in with a Google account or an API key, its channels and its work plan plugin
+- [Antigravity](antigravity.md): starting Antigravity conversations, models and modes, messages sent during a turn, when `agy` runs, and its settings, commands and limits
+- [Set up Antigravity](antigravity-setup.md): installing `agy`, signing it in with a Google account or an API key, and its channels
+- [Work plans and supervisors in Antigravity](antigravity-work-plan.md): the work plan plugin, how the model keeps the plan, and Antigravity supervisors
 - [OpenCode](opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](background.md): why a turn keeps going when you close its tab
 

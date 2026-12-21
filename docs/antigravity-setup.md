@@ -1,0 +1,97 @@
+# Set up Antigravity
+
+Install Antigravity CLI (`agy`) on the machine where Agent Tower runs and [sign in](#sign-in) with a supported account or credential. Choose a [channel](#choose-how-agy-starts) to set how Agent Tower starts `agy`. Then [start an Antigravity conversation](antigravity.md#start-an-antigravity-conversation).
+
+## Install Antigravity CLI
+
+Agent Tower doesn't download or install `agy` for you. In a Remote-SSH window, install `agy` on the remote machine, where Agent Tower runs.
+
+On macOS and Linux, run Google's install script, which puts `agy` at `~/.local/bin/agy`:
+
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+Google's Windows installer installs `agy.exe` in `C:\Users\<username>\AppData\Local\agy\bin`. Run it in PowerShell:
+
+```powershell
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+If you have the Google Antigravity extension for VS Code, you may not need the install script. That extension downloads its own copy of `agy` to `~/.gemini/bin/agy`.
+
+### Where Agent Tower looks for agy
+
+When your [channel](#choose-how-agy-starts) has no `program`, Agent Tower uses the first `agy` it finds in this order:
+
+1. Each folder on `PATH` (`agy.exe` on Windows).
+2. On Windows, `%LOCALAPPDATA%\agy\bin`.
+3. `~/.local/bin`.
+4. `~/.gemini/bin`.
+
+No window reload is needed after installation because Agent Tower checks these locations each time it starts `agy`.
+
+### When agy cannot be found or started
+
+You'll see this in the conversation if Agent Tower can't find `agy`:
+
+`Antigravity is not installed: no agy program on PATH, in ~/.local/bin or in ~/.gemini/bin. Install the Antigravity command line (agy), or set "program" in a channel of the agentTower.chat.antigravity.channels setting to the path of the agy program.`
+
+On Windows, the message also names `%LOCALAPPDATA%\agy\bin`.
+
+For a channel whose configured program won't start:
+
+`Antigravity could not be started: <path> <reason>. Set "program" in the <name> channel of the agentTower.chat.antigravity.channels setting to the path of the agy program, or remove it to use the one Agent Tower finds.`
+
+## Sign in
+
+Sign in to `agy` to list, start or open Antigravity conversations. The error `Sign in to Antigravity to continue` appears if you try any of these actions before signing in, or if a turn ends because it needs a sign-in.
+
+| Account | How to sign in |
+| --- | --- |
+| Personal Google account | Run **Agent Tower: Sign In to an Agent** from the Command Palette and choose Antigravity |
+| Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. `agy acp`, the server Agent Tower runs, uses the saved sign-in |
+| Gemini API key | Set `GEMINI_API_KEY` in the channel's `env` ([example](#choose-how-agy-starts)), and set `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json`; Google's [Authenticate](https://antigravity.google/docs/install/) page says the key alone has no effect |
+| Google Cloud credentials you set up with `gcloud`, Application Default Credentials (ADC) | Run `gcloud auth application-default login --project <project ID>`, then set `AGY_ADC_AUTH` to `true` in the channel's `env` |
+
+If you have more than one channel, **Agent Tower: Sign In to an Agent** asks which one to sign in to.
+
+The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
+
+The sign-in page also opens automatically in a browser on the machine running `agy acp --login`. The browser inherits the environment variables from the channel's `env`. If the channel's `env` sets `USERPROFILE` (on Windows) or `HOME` to another folder, the browser starts with a new profile there.
+
+In a Remote-SSH window, the terminal runs on the remote machine and `agy` saves the sign-in there. Agent Tower never sees the sign-in tokens.
+
+### Check that it works
+
+To check your sign-in, open or start an Antigravity conversation. To check the status without starting `agy`, run **Agent Tower: Show Status** and look in the **Agent Tower** output channel:
+
+- `Antigravity program: <path>, version <version>`. If Agent Tower finds no `agy`, this line gives the reason instead.
+- `Antigravity agy acp: running as process <pid>, channel <name>`, or `Antigravity agy acp: not running in this window`.
+- `Antigravity sign-in: agy asks for one; run Sign In to an Agent and pick Antigravity`. This line appears when `agy` refuses a request because you need to sign in. It stays until a request succeeds.
+
+## Choose how agy starts
+
+`agentTower.chat.antigravity.channels` lists the ways you can start `agy`. Agent Tower reads the channel list from your User settings or, in a Remote-SSH window, from the remote machine's settings.
+
+| Field | What it does |
+| --- | --- |
+| `name` | The channel's name. Required |
+| `program` | The `agy` program to start, where `~` stands for your home folder. Empty, Agent Tower looks for one as [Where Agent Tower looks for agy](#where-agent-tower-looks-for-agy) describes |
+| `args` | Arguments that go before Agent Tower's own `acp --disable-telemetry`, which starts the server with `agy`'s telemetry turned off |
+| `env` | Environment variables for `agy`, such as `GEMINI_API_KEY`, which also needs the `modelProvider` setting in [Sign in](#sign-in) |
+
+Antigravity conversations use the first channel in the list. Here, `Personal` starts the copy of `agy` that Agent Tower finds. Move the `API key` channel above `Personal` to start `agy` with your Gemini API key.
+
+```json
+"agentTower.chat.antigravity.channels": [
+  { "name": "Personal" },
+  { "name": "API key", "env": { "GEMINI_API_KEY": "<your API key>" } }
+]
+```
+
+## See also
+
+- [Antigravity](antigravity.md)
+- [Chat pages](chat.md)
+- [Settings and commands](settings.md)
