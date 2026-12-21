@@ -2011,6 +2011,10 @@ function create(host, opts = {}) {
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
         titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
+        madeAhead: (sourceId, sessionId) => {
+          const source = registry.get(sourceId), ahead = source ? sources.optional(source, 'madeAhead') : null;
+          try { return !!ahead && ahead(sessionId) === true; } catch (_) { return false; }
+        },
         opened: (o) => afterOpen(o), endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
@@ -2023,6 +2027,7 @@ function create(host, opts = {}) {
       scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
         rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
         isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
+        newAgent: () => sessionList.list.newAgent(),
         front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }

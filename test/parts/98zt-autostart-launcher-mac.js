@@ -279,10 +279,15 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     const renamed = dirsOf.dirs(d.base, process.platform, 'renamed-air');
     fs.mkdirSync(renamed.run, { recursive: true });
     fs.writeFileSync(L.nodeFileOf(renamed), L.nodeText({ command: '/opt/homebrew/bin/node', env: {} }));
-    const off = await A.reconcile({ wanted: false, backend: A.fake({ d: renamed, text: b.table.text }), d: renamed });
-    eq([on.state, off, fs.existsSync(L.nodeFileOf(d)), fs.existsSync(L.nodeFileOf(renamed)), fs.existsSync(L.runFileOf(d)), fs.existsSync(path.join(d.run, 'build.json')), fs.existsSync(path.dirname(L.pathOf(d)))],
-      ['installed', { state: 'absent', reason: null, changed: true }, false, false, false, true, false],
-      'not wanted, under a new name: the Node noted under the name noted goes with the one under the new name, then bin/run-folder and bin/; the rest of the old folder stays');
+    const table = b.table.text;
+    const off = await A.reconcile({ wanted: false, backend: A.fake({ d: renamed, text: table }), d: renamed });
+    eq([on.state, off, fs.existsSync(L.nodeFileOf(d)), fs.existsSync(L.nodeFileOf(renamed)), fs.existsSync(L.runFileOf(d)), fs.existsSync(L.pathOf(d))],
+      ['installed', { state: 'absent', reason: null, changed: true }, true, true, true, false],
+      'not wanted, under a new name, as when its last task is paused: the launcher goes, and the Nodes noted under either name and the name noted stay for the entry made again, which a host may make with no Node to note');
+    const hook = await A.reconcile({ wanted: false, force: true, backend: A.fake({ d: renamed, text: table }), d: renamed });
+    eq([hook.state, fs.existsSync(L.nodeFileOf(d)), fs.existsSync(L.nodeFileOf(renamed)), fs.existsSync(L.runFileOf(d)), fs.existsSync(path.join(d.run, 'build.json')), fs.existsSync(path.dirname(L.pathOf(d)))],
+      ['absent', false, false, false, true, false],
+      'forced, as the uninstall hook does: the Node noted under the name noted goes with the one under the new name, then bin/run-folder and bin/; the rest of the old folder stays');
   }
 
   {
@@ -328,6 +333,24 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     eq([first.changed, again.changed, none.changed, fs.readFileSync(L.nodeFileOf(d), 'utf8'), fs.statSync(L.nodeFileOf(d)).mode & 0o077],
       [true, false, false, '# agent-tower host node format=1\ncommand=/usr/local/bin/node\n', 0], 'install() notes it under run/<host>/, readable by its owner only, once; with none to note it keeps what is there');
     L.remove(d);
-    eq(fs.existsSync(L.nodeFileOf(d)), false, 'and remove() takes it away with the launcher');
+    eq([fs.existsSync(L.pathOf(d)), fs.readFileSync(L.nodeFileOf(d), 'utf8')], [false, '# agent-tower host node format=1\ncommand=/usr/local/bin/node\n'],
+      'remove() takes the launcher away and leaves the noted Node, which the entry made again needs when the host makes it, with no Node of a window to note');
+    L.remove(d, process.platform, { notes: true });
+    eq(fs.existsSync(L.nodeFileOf(d)), false, 'and with notes (the uninstall hook) it takes the noted Node too');
+
+    /* The Node to note only where none that is there is noted: the host's own, when the host makes the entry. */
+    const s = dirsOf.dirs(path.join(tmp('spare-node'), '.agent-tower'));
+    const real = path.join(tmp('spare-node-bin'), 'node');
+    fs.writeFileSync(real, '#!/bin/sh\n', { mode: 0o755 });
+    const spare = { command: '/opt/host/bin/node', env: {} };
+    const put = L.install(s, { spareNode: spare });
+    eq([put.changed, fs.readFileSync(L.nodeFileOf(s), 'utf8')], [true, L.nodeText(spare)], 'with no Node noted, install() notes the spare one');
+    L.install(s, { node: { command: real, env: {} } });
+    const kept = L.install(s, { spareNode: spare });
+    eq([kept.changed, fs.readFileSync(L.nodeFileOf(s), 'utf8')], [false, L.nodeText({ command: real, env: {} })], 'a Node that is there, noted by a window, is not replaced by the spare one');
+    fs.writeFileSync(L.nodeFileOf(s), L.nodeText({ command: '/nowhere/node', env: {} }));
+    eq([L.install(s, { spareNode: spare }).changed, fs.readFileSync(L.nodeFileOf(s), 'utf8')], [true, L.nodeText(spare)], 'one that is not there is');
+    eq(L.install(s, { node: { command: real, env: {} }, spareNode: spare }).changed && fs.readFileSync(L.nodeFileOf(s), 'utf8'), L.nodeText({ command: real, env: {} }),
+      'given both, the Node to note is noted, and the spare one is not needed');
   }
 };

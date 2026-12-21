@@ -117,6 +117,52 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     forms2.dispose();
   }
 
+  /* ── The agents agentTower.sessions.newConversationAgents offers ── */
+  {
+    const ids = (list) => list.map((a) => a.engine);
+    const allOff = { claude: false, codex: false, antigravity: false, opencode: false };
+    eq([ids(F.newAgents({ value: {} })), ids(F.newAgents({ value: { codex: false, antigravity: false } })), ids(F.newAgents({ value: { codex: false, antigravity: false }, keep: 'codex' })),
+      ids(F.newAgents({ value: allOff, fallback: 'opencode' })), ids(F.newAgents({ value: allOff, keep: 'codex', fallback: 'opencode' })), ids(F.newAgents({ value: allOff, fallback: 'zeta' }))],
+    [['claude', 'codex', 'antigravity', 'opencode'], ['claude', 'opencode'], ['claude', 'codex', 'opencode'], ['opencode'], ['codex', 'opencode'], ['claude']],
+    'a new conversation is offered in the agents the setting leaves on, and in the agent of the task being changed; with all of them off, in the New bar\'s agent');
+    const panels = [];
+    const vscode = { ViewColumn: { Active: -1 }, window: { createWebviewPanel: (type, title) => {
+      const said = [], got = [];
+      const panel = { type, title, said, disposed: false, webview: { html: '', cspSource: 'x', postMessage: (m) => { said.push(m); return true; }, onDidReceiveMessage: (fn) => { got.push(fn); } },
+        reveal() {}, onDidDispose() {}, dispose() { panel.disposed = true; }, send: async (m) => { for (const fn of got) fn(m); await wait(10); } };
+      panels.push(panel);
+      return panel;
+    } } };
+    const made = [], changed = [], asked = [];
+    const client = { create: async (t) => { made.push(t); return { id: 'aaaaaaaaaab5' }; }, update: async (id, rev, patch) => { changed.push([id, patch]); return { revision: 4 }; } };
+    let value = { codex: false };
+    const forms = F.createForms({ vscode, client, choices: () => [], readerZone: () => LA, now: () => NOW, newOn: () => true, folders: () => folders,
+      newChoices: async (engine) => { asked.push(engine); return {}; }, newAgentsValue: () => value, newBarAgent: () => 'opencode' });
+    const optionsOf = (html) => [...html.matchAll(/<option value="([a-z]+)"[^>]*>(?:Claude Code|Codex|Antigravity|OpenCode)<\/option>/g)].map((m) => m[1]);
+    forms.open(null);
+    const fresh = panels[panels.length - 1];
+    eq([optionsOf(fresh.webview.html), /<option value="claude" selected>Claude Code<\/option>/.test(fresh.webview.html)], [['claude', 'antigravity', 'opencode'], true],
+      'a new task\'s form offers the agents the setting leaves on, the first of them chosen');
+    await fresh.send({ type: 'choices', engine: 'codex' });
+    await fresh.send({ type: 'save', draft: d({ engine: 'codex' }) });
+    eq([asked, made.length, fresh.said[fresh.said.length - 1]], [[], 0, { type: 'error', text: 'Choose the agent of the new conversation.' }],
+      'an agent turned off gets no choices asked for and cannot be saved');
+    forms.dispose();
+    const kept = { id: 'aaaaaaaaaab6', revision: 3, name: 'Fresh start', tz: LA, schedule: { type: 'cron', cron: '3 9 * * 1-5' }, prompt: 'Look.', catchUp: true, whenClosed: true,
+      target: { kind: 'new', engine: 'codex', cwd: '/w/budget', settings: { model: 'gpt-x', effort: 'high', permissionMode: 'ask' } } };
+    forms.open({ task: kept });
+    const edit = panels[panels.length - 1];
+    eq([optionsOf(edit.webview.html), /<option value="codex" selected>Codex<\/option>/.test(edit.webview.html)], [['claude', 'codex', 'antigravity', 'opencode'], true],
+      'changing a task whose agent is turned off, the form still lists that agent, chosen');
+    await edit.send({ type: 'save', draft: d({ name: 'Renamed', prompt: 'Look.' }) });
+    eq([changed, edit.disposed], [[['aaaaaaaaaab6', { name: 'Renamed' }]], true], 'and saves the task with it');
+    forms.dispose();
+    value = { claude: false, codex: false, antigravity: false, opencode: false };
+    forms.open(null);
+    eq(optionsOf(panels[panels.length - 1].webview.html), ['opencode'], 'with every agent off, the form offers the New bar\'s agent');
+    forms.dispose();
+  }
+
   /* ── The page ── */
   {
     const script = F.formShell('<form id="form"></form>', 'n0nce', 'x').match(/<script nonce="n0nce">([\s\S]*?)<\/script>/)[1];
@@ -207,6 +253,29 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(asked.filter((a) => a[0] !== 'list').map((a) => [a[0], a[1].patch || null]), [['update', { permission: { recorded: '', unasked: true } }], ['resume', null]],
       'confirmed, it is changed to run so and resumed');
     w.dispose();
+    {
+      /* The setting as this window reads it, and the New bar's agent the window is given. */
+      const shown = [];
+      vscode.window.createWebviewPanel = (type, title) => { const p = { type, title, webview: { html: '', cspSource: 'x', postMessage() {}, onDidReceiveMessage() {} }, reveal() {}, onDidDispose() {}, dispose() {} }; shown.push(p); return p; };
+      const w2 = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'], rows: () => [], others: () => [],
+        front: () => ({}), link, base, now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null, trustedFolders: () => [], newAgent: () => 'opencode-plus' });
+      const engines = () => [...((shown[shown.length - 1] || { webview: { html: '' } }).webview.html.match(/<select name="engine" id="engine">([\s\S]*?)<\/select>/) || ['', ''])[1].matchAll(/value="([a-z]+)"/g)].map((m) => m[1]);
+      control.state.config['agentTower.sessions.newConversationAgents'] = { codex: false };
+      await w2.newTask();
+      const someOff = engines();
+      control.state.config['agentTower.sessions.newConversationAgents'] = { claude: false, codex: false, antigravity: false, opencode: false };
+      for (const p of shown) p.dispose();
+      w2.dispose();
+      const w3 = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'], rows: () => [], others: () => [],
+        front: () => ({}), link, base, now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null, trustedFolders: () => [], newAgent: () => 'opencode-plus' });
+      await w3.newTask();
+      eq([someOff, engines()], [['claude', 'antigravity', 'opencode'], ['opencode']],
+        'the window\'s form follows agentTower.sessions.newConversationAgents, and with every agent off offers the agent of the New bar\'s source');
+      w3.dispose();
+      delete control.state.config['agentTower.sessions.newConversationAgents'];
+      const views = fs.readFileSync(path.join(root, 'src', 'views.js'), 'utf8');
+      eq(/newAgent: \(\) => sessionList\.list\.newAgent\(\)/.test(views), true, 'the window is given the New bar\'s agent from the session list');
+    }
     undo();
   }
 };

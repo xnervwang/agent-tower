@@ -389,7 +389,10 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that they get the
    panel's width less that indent:
    beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
-   wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
+   wrapping, so that the row's time stays at the end of its first line. A title wraps onto two lines at most: one with
+   no room on them ends in an ellipsis at the end of the second (the line clamp), and its hover is then the whole title
+   (fitNames() in the page). A supervisor's title is not clamped, since the clamp would hide its icon with the words
+   after the second line; it wraps onto as many lines as it needs. A row's dot is in the fixed colours of the chat
    tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
    an unticked row too. The buttons have the border VS Code draws round its own, with the padding a pixel smaller for
    it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast theme marks
@@ -426,6 +429,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.name:not(.sup){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .name.sup{padding-right:22px}.name .steward{margin-right:-22px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
@@ -496,7 +500,16 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); };
+/* A row's title that the line clamp cuts at the end of its second line has the whole title as its hover, before what a
+   click does, which is the hover of one that is whole. */
+const fitNames = () => {
+  for (const a of document.querySelectorAll('li.row a.name')) {
+    if (a.dataset.go === undefined) a.dataset.go = a.title;
+    const hover = a.scrollHeight > a.clientHeight + 1 ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
+    if (a.title !== hover) a.title = hover;
+  }
+};
+const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); fitNames(); };
 window.addEventListener('resize', fitTitle);
 /* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
    more lines, so a list that fits only without the bar would keep it once it had it (after the panel was shorter for a
@@ -509,7 +522,7 @@ const fitScroll = () => {
   root.style.overflowY = root.scrollHeight <= root.clientHeight ? 'hidden' : '';
 };
 let fitDue = false;
-const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); }, 0); };
+const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); fitNames(); }, 0); };
 if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(document.body);
 window.addEventListener('resize', fitSoon);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
@@ -522,6 +535,7 @@ document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.
 mixed();
 fitTitle();
 fitScroll();
+fitNames();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }

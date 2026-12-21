@@ -1187,6 +1187,61 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     dl.dispose();
   }
 
+  /* ── The agents agentTower.sessions.newConversationAgents turns off ── */
+  {
+    const t = setup();
+    const made = {};
+    for (const id of ['claude-code', 'codex', 'opencode-plus']) {
+      made[id] = source(id, [conv(`${id}-n`)]);
+      t.entries.push({ id, source: made[id] });
+    }
+    let value = {}, given = '';
+    t.host.settings = () => ({ newConversationAgents: value });
+    t.host.newDefault = () => given;
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    const told = [];
+    list.onDidChangeNewAgent((id) => told.push(id));
+    const bar = async () => { await list.refresh(); const m = list.model(); return [m.newSource, m.newSources]; };
+    const all = ['claude-code', 'codex', 'opencode-plus'];
+    eq(await bar(), ['claude-code', all], 'with the setting as it comes, every agent that can start conversations is offered, and the New bar starts as before');
+    list.chooseNew('codex', 'tab');
+    eq(await bar(), ['codex', all], 'and the agent picked in the bar is the bar\'s');
+    value = { codex: false };
+    eq([await bar(), list.newAgent(), told[told.length - 1], t.host.globalMemento.get(L.LAST_NEW_KEY).agent],
+      [['claude-code', ['claude-code', 'opencode-plus']], 'claude-code', 'claude-code', 'codex'],
+      'with the agent picked turned off, it is offered nowhere and the bar shows the first agent still on, telling the chat pages; the pick itself is kept');
+    const group = await list.groupAct('newGroup');
+    await list.groupAct('newInGroup', group.renameGroup);
+    eq([made['claude-code'].calls.filter((c) => c[0] === 'create').length, made.codex.calls.filter((c) => c[0] === 'create').length], [1, 0],
+      'New Conversation in This Group with no agent named starts one in the agent the bar shows now');
+    given = 'opencode';
+    list.newDefaultChanged();
+    eq(await bar(), ['opencode-plus', ['claude-code', 'opencode-plus']], 'the agent the chat pages\' settings give comes before the order, as without the setting');
+    given = '';
+    value = {};
+    eq(await bar(), ['codex', all], 'turned on again, the agent picked is back on the bar');
+    value = { codex: false, claude: false };
+    eq(await bar(), ['opencode-plus', ['opencode-plus']], 'with two agents off, the one left is the bar\'s');
+    value = { claude: false, codex: false, antigravity: false, opencode: false };
+    eq([await bar(), t.host.globalMemento.get(L.LAST_NEW_KEY).agent], [['opencode-plus', ['opencode-plus']], 'codex'],
+      'with every agent off, the bar keeps the agent it shows rather than going back to the one picked, and only that one is offered');
+    const later = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await later.refresh();
+    eq([later.model().newSource, later.model().newSources], ['codex', ['codex']], 'a window opened then shows the agent picked, and offers only it');
+    later.dispose();
+    value = {};
+    eq(await bar(), ['codex', all], 'and with them on again, everything is as it was');
+    list.dispose();
+
+    const o = setup();
+    for (const id of ['claude-code', 'other']) o.entries.push({ id, source: source(id, [conv(`${id}-o`)]) });
+    o.host.settings = () => ({ newConversationAgents: { claude: false, codex: false, antigravity: false, opencode: false } });
+    const ol = L.createSessionList(o.host, { now, since: now0 - 300 * DAY });
+    await ol.refresh();
+    eq([ol.model().newSource, ol.model().newSources], ['other', ['other']], 'an agent the setting does not name is never turned off');
+    ol.dispose();
+  }
+
   /* ── A source's sessions and actions, cut to the protocol's limits ── */
   const s = L.sessionOf({ sessionId: 'x', title: 'T', kind: 'nope', parentId: 'x', elsewhere: Array.from({ length: 12 }, () => ({ kind: 'weird', label: 'L'.repeat(200), detail: ['d'.repeat(500)] })),
     badges: [{ text: 'goal' }, { text: '' }, { text: 'c' }, { text: 'd' }], processes: 3, hover: ['a', 5, '', 'b'], actions: ['x', 3] });

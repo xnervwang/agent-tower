@@ -78,8 +78,10 @@
  * The entry (autostart.js reconcile) is made to be there while the core wants it (wantsEntry(): the switch on and a
  * task of this machine active, approved and set to run with VS Code closed, of such an agent) and the user allowed it (enabled.json
  * `autostart` true, which a window writes once the user answers), and not there otherwise: when the module starts,
- * after each request that changes a task, and when the core's wish changes (a task that expires). Its result goes to
- * the host's log. opts.autostart ({ reconcile, backend? }, main.js gives autostart.js) turns this on.
+ * after each request that changes a task, and when the core's wish changes (a task that expires). The Node this host
+ * runs on goes with it as the spare one (autostart.js ownNode), noted for the launcher where no window noted one. Its
+ * result goes to the host's log. opts.autostart ({ reconcile, backend?, ownNode? }, main.js gives autostart.js) turns
+ * this on.
  *
  * With opts.uninstalled (main.js), a host no window has connected to in its life, as one the launcher started, runs
  * nothing once no editor keeps a copy of Agent Tower (launcher.js kept()): its uninstall hook did not run, and
@@ -133,12 +135,15 @@ function create(opts = {}) {
       try { if (api.windows() > 0) windowSeen = true; } catch (_) { /* as before */ }
       if (windowSeen) return '';
       let kept = true;
-      try { kept = require('./launcher').kept(d, keptOpts); } catch (_) { kept = true; }
+      const onUnsure = (w) => { if (w !== unsureSaid) { unsureSaid = w; say(`scheduled tasks: ${w}: Agent Tower's copy counts as installed`); } };
+      try { kept = require('./launcher').kept(d, { onUnsure, ...keptOpts }); } catch (_) { kept = true; }
       const why = kept ? '' : 'uninstalled: no editor keeps a copy of Agent Tower, and no window has reached this host';
       if (why !== blockedSaid) { blockedSaid = why; say(why ? `scheduled tasks: nothing runs: ${why}` : 'scheduled tasks: a copy of Agent Tower is installed again; the tasks run'); }
       return why;
     }
     let blockedSaid = '';
+    /* The last list of a profile that could not be read, said once while it lasts. */
+    let unsureSaid = '';
 
     async function targetGone(task) {
       const t = task.target || {};
@@ -193,7 +198,10 @@ function create(opts = {}) {
           const consent = store.enabled().autostart;
           const wanted = needed && consent === true;
           let r;
-          try { r = await opts.autostart.reconcile({ wanted, d, log: say, ...(opts.autostart.backend ? { backend: opts.autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
+          /* The Node this host runs on, for a launcher no window noted one for (autostart.js ownNode). */
+          let spareNode = null;
+          try { spareNode = (typeof opts.autostart.ownNode === 'function' ? opts.autostart.ownNode : require('./autostart').ownNode)(); } catch (_) { spareNode = null; }
+          try { r = await opts.autostart.reconcile({ wanted, d, log: say, spareNode, ...(opts.autostart.backend ? { backend: opts.autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
           const next = { state: r.state, reason: r.reason || null, wanted, needed, consent, at: now() };
           const changed = !entry || entry.state !== next.state || entry.reason !== next.reason || entry.wanted !== next.wanted || entry.needed !== next.needed || entry.consent !== next.consent;
           entry = next;

@@ -322,6 +322,39 @@ module.exports = {
       await f.selectOption('select[data-subject]', '');
       const back = await until(async () => (await heading()) === 'Release supervisor', 15000, 300);
       check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
+      /* A row's title with no room for all of it on two lines is cut at the end of the second with an ellipsis, drawn by
+         the line clamp, so that its box is two lines high and its words reach further, and its hover gives the whole
+         title before what a click does; a title that fits is whole, with the hover it had. The title here is longer
+         than two lines of the widest panel. The picture shows the ellipsis. */
+      const LONG = ['Port the parser to the streaming tokenizer and keep the old entry points working for one more release',
+        'move every error message it writes into the shared catalogue so that the translations pick them up',
+        'measure the memory the new tokenizer saves on the largest fixtures of the benchmark suite and on the nightly corpus',
+        'write down each behaviour that changes for the callers in the migration notes before the release branch is cut',
+        'and ask the docs team to review them'].join(', ');
+      const nameOf = (key) => f.evaluate((k) => {
+        const a = document.querySelector(`li.row a.name[data-open="${k}"]`);
+        if (!a) return null;
+        const s = getComputedStyle(a);
+        return { text: a.textContent, clamp: s.webkitLineClamp, display: s.display, overflow: s.overflowY, cut: a.scrollHeight > a.clientHeight + 1,
+          height: a.clientHeight, full: a.scrollHeight, hover: a.title };
+      }, key);
+      /* Renamed as a user would, so that its tab, which the stand-in source finds by its title, is renamed with it. */
+      const retitle = (title) => call(`${API} return api.rename({ sourceId: 'codex', sessionId: 'svp-a', title: arg });`, title);
+      const renamed = await retitle(LONG);
+      try {
+        const cut = (await until(async () => { const x = await nameOf('codex:svp-a'); return x && x.text === LONG && x.cut && x.hover.startsWith(LONG) && x; }, 15000, 300))
+          || await nameOf('codex:svp-a');
+        const whole = await nameOf('codex:svp-b');
+        check(!!cut && cut.text === LONG && cut.cut && cut.clamp === '2' && cut.overflow === 'hidden' && cut.hover === `${LONG}\nGo to the conversation`
+          && !!whole && whole.text === 'Docs pass' && !whole.cut && whole.hover === 'Go to the conversation',
+        'a row\'s title with no room for all of it on two lines ends in an ellipsis at the end of the second, its hover the whole title and then what a click does; one that fits is whole, its hover as it was',
+        { renamed, cut: cut && { ...cut, text: `${cut.text.length} characters: ${cut.text.slice(0, 40)}…` }, whole, length: LONG.length });
+        await look('supervisor-panel-long-title', { expect: 'The Supervisor view: the title of the row that begins Port the parser to the streaming tokenizer takes two lines, and the second line ends in an ellipsis (…), the rest of the title not drawn; the row Docs pass is on one line, whole, with no ellipsis.' },
+          page.locator('#workbench\\.parts\\.panel'));
+      } finally {
+        await retitle('Port the parser');
+        await until(async () => (await rows()).some((r) => r.title === 'Port the parser'), 15000, 300);
+      }
       /* With the other two closed, nothing is left to tick: the panel says no other conversation is open in a window
          or runs in the background, Agent Tower counting both as open. */
       const panelText = () => f.evaluate(() => (document.querySelector('#body') || document.body).innerText);

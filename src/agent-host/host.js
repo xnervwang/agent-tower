@@ -424,6 +424,8 @@ function createHost(deps) {
   let otherWindow = false;
   let uninstallTimer = null;
   let leavingUninstalled = false;
+  /* The last list of what a profile has installed that could not be read (uninstalled.js gone()), logged once. */
+  let unsureSaid = '';
   const letGoSettleMs = deps.letGoSettleMs > 0 ? deps.letGoSettleMs : LET_GO_SETTLE_MS;
   const keptWithinMs = deps.keptWithinMs > 0 ? deps.keptWithinMs : KEPT_WITHIN_MS;
   const keptSentMs = deps.keptSentMs > 0 ? deps.keptSentMs : KEPT_SENT_MS;
@@ -2451,7 +2453,8 @@ function createHost(deps) {
     if (leavingUninstalled) return true;
     const none = !authed().length && !closing && !!server && copies.size > 0 && !otherWindow;
     if (!none) { if (uninstallTimer) { clearTimeout(uninstallTimer); uninstallTimer = null; } return false; }
-    if ([...copies.values()].every((copy) => uninstalled.gone(copy))) {
+    const onUnsure = (why) => { if (why !== unsureSaid) { unsureSaid = why; log(`${why}: the extension counts as installed`); } };
+    if ([...copies.values()].every((copy) => uninstalled.gone(copy, { onUnsure }))) {
       if (uninstallTimer) { clearTimeout(uninstallTimer); uninstallTimer = null; }
       leavingUninstalled = true;
       log('exiting: the extension was uninstalled and no window is left');

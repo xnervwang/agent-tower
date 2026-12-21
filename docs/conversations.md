@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations. Each appears with its icon, filled rather than outlined, in this order: Claude Code, Codex, Antigravity, OpenCode. The agents under **New Conversation in This Group** in a group's menu have the same filled icons. A tick marks the current agent.
+Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations, except those you turn off in `agentTower.sessions.newConversationAgents` (see [Choose which agents are offered](#choose-which-agents-are-offered)). Each appears with its icon, filled rather than outlined, in this order: Claude Code, Codex, Antigravity, OpenCode. The agents under **New Conversation in This Group** in a group's menu have the same filled icons. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
@@ -86,6 +86,18 @@ With the hourglass on, **New Session** starts a temporary conversation and turns
 To start a conversation inside a group, select **New Conversation in This Group** from the [group's menu](organize-conversations.md#group-conversations), then choose an agent from the list.
 
 To create a group first, click **New Group**, the button after **New Session** in the title bar. See [Group conversations](organize-conversations.md#group-conversations).
+
+### Choose which agents are offered
+
+In VS Code's **Settings** editor, `agentTower.sessions.newConversationAgents` has one check box per agent: `claude` (Claude Code), `codex` (Codex), `antigravity` (Antigravity) and `opencode` (OpenCode). All four are on by default. When you turn an agent off, it disappears from these lists:
+
+- The agent menu on the **New** bar.
+- The agent list for **New Conversation in This Group** in a group's menu.
+- The **Agent** list for a [scheduled task that starts a new conversation](scheduled-tasks-new-conversations.md).
+
+If you turn off the agent shown on the **New** bar, the bar switches to the first agent still on. It checks the agent you picked in its menu first, then the agent selected by `agentTower.chat.engine`, then Claude Code, Codex, Antigravity and OpenCode in that order. The bar remembers your pick and shows it again when you turn it back on. If you turn off all four agents, the bar keeps its current agent and the three lists offer only that agent.
+
+When you edit a scheduled task whose agent is turned off, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. Commands that name an agent still work as before: **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation**.
 
 ## Sections of the list
 

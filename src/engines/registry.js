@@ -412,6 +412,10 @@ function engineOfRecord(rec) {
   const e = rec && typeof rec === 'object' ? rec.engine : rec;
   return typeof e === 'string' && e ? e : OLD.id;
 }
+/** Whether agentTower.sessions.newConversationAgents, whose value is `value`, lists engine `id` where the agent of a new
+    conversation is chosen: an engine is left out only where the value sets it to false, and '' (a source of no engine)
+    never is. */
+const listedForNew = (value, id) => !id || !(value && typeof value === 'object' && value[id] === false);
 /** The engine whose chat page engine `id`'s conversations get (FIELDS page); '' for no engine. */
 const pageOf = (id) => (byId(id) || {}).page || '';
 /** The engines that have a chat page of their own, in ENGINE_IDS's order. */
@@ -420,4 +424,5 @@ const PAGE_ENGINES = Object.freeze(ENGINE_IDS.filter((id) => byId(id).page === i
 module.exports = {
   FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
+  listedForNew,
 };

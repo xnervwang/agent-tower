@@ -13,8 +13,10 @@
  *      instance's state.json runs a main.js of src\agent-host and began no later than a minute after the time written
  *      beside it (Win32_Process: CommandLine, CreationDate).
  *   2. Removes its scheduled task, then itself and the files beside it, when no editor keeps a copy of Agent Tower in
- *      an extensions folder (as the sh launcher judges it). When neither the host's copy nor a Node is left while a copy
- *      is still kept, it keeps its task and logs nothing-to-start, which the next window reports (summary.js).
+ *      an extensions folder (as the sh launcher judges it, the lists of what each profile has installed read as
+ *      profile-lists.js reads them, from the user data folders start-host.json names). When neither the host's copy
+ *      nor a Node is left while a copy is still kept, it keeps its task and logs nothing-to-start, which the next
+ *      window reports (summary.js).
  *   3. Leaves when run\<host>\stopped.json is there.
  *   4. Starts the host with the main.js of run\<host>\build.json, by running that copy's own launch.js (--start) with
  *      the Node copied under a runtime folder, else the one noted in run\<host>\host-node (launcher.js noteNode(): on a
@@ -30,7 +32,9 @@
  *
  * What the script needs that the extension knows, it gets from start-host.json beside it (configOf()), written with
  * it: the extension's id, the task's name, run\<host>\ (dirs.js hostName(), which the script would not work out the same
- * way), the pipe's name, and the editors' extensions folders under the user's profile. Its text is the same for every
+ * way), the pipe's name, the editors' extensions folders under the user's profile, and for each of those whose editor
+ * profile-lists.js knows, the editor's user data folder (userData: [{ extensions, userData }]), found with the
+ * environment of the window or host that writes the file, which has %APPDATA%. Its text is the same for every
  * folder <base>, which it takes from its own path; it is ASCII and uses no PowerShell escape character, as Windows
  * PowerShell 5.1 reads a script without a byte order mark in the system's code page.
  *
@@ -41,6 +45,7 @@
  */
 const path = require('path');
 const { EDITORS } = require('../../chat/src/shared/installed-copies');
+const { userDataOf } = require('./profile-lists');
 const dirsOf = require('./dirs');
 
 const NAME = 'start-host.ps1';
@@ -50,16 +55,18 @@ const TASK_PREFIX = 'AgentTower-autostart-';
 
 const taskNameOf = (id) => `${TASK_PREFIX}${id}`;
 
-/* What start-host.json says for the folders `d` (dirs.js, of Windows), the extension `id`, and the user's profile
-   folder `home`. */
-function configOf(d, { id, home, editors = EDITORS }) {
+/* What start-host.json says for the folders `d` (dirs.js, of Windows), the extension `id`, the user's profile folder
+   `home`, and the environment `env` that %APPDATA% is read from. */
+function configOf(d, { id, home, editors = EDITORS, env = process.env }) {
+  const roots = editors.map((e) => path.win32.join(home, e, 'extensions'));
   return {
     format: CONFIG_FORMAT,
     extension: id,
     task: taskNameOf(dirsOf.hashOf(d.base)),
     run: d.run,
     pipe: path.win32.basename(String(d.socket || '')),
-    roots: editors.map((e) => path.win32.join(home, e, 'extensions')),
+    roots,
+    userData: roots.map((r) => ({ extensions: r, userData: userDataOf(r, { home, env, platform: 'win32' }) })).filter((x) => x.userData),
   };
 }
 
@@ -178,8 +185,65 @@ function HostRuns {
   return $false
 }
 
-# Whether the extensions folder $dir holds a copy of Agent Tower its editor has not marked for deletion; one that
-# cannot be read counts as holding one.
+# The user data folder of the editor whose extensions folder is $dir, where the profiles other than the default one keep
+# their lists of what they have installed (start-host.json userData, profile-lists.js userDataOf()), or nothing.
+function UserData([string]$dir) {
+  $f = Full $dir
+  foreach ($p in @($conf.userData)) {
+    if ($null -ne $p -and $p.extensions -and $p.userData -and (Full ([string]$p.extensions)) -eq $f) { return [string]$p.userData }
+  }
+  return ''
+}
+
+# Whether the list $file of what a profile has installed (an extensions.json of VS Code) names the copy in folder
+# $folder, of version $version, as profile-lists.js names() reads one: 'yes', 'no', or 'unknown' when it is not there,
+# cannot be read, or is not the JSON array of entries VS Code writes.
+function Lists([string]$file, [string]$folder, [string]$version) {
+  $t = ReadText $file
+  if ($null -eq $t) { return 'unknown' }
+  $t = $t.Trim()
+  if ($t -eq '[]') { return 'no' }
+  if (-not ($t.StartsWith('[') -and $t.EndsWith(']'))) { return 'unknown' }
+  try { $list = ConvertFrom-Json $t } catch { return 'unknown' }
+  foreach ($e in @($list)) {
+    if ($null -eq $e -or $null -eq $e.identifier -or -not ($e.identifier.id -is [string])) { return 'unknown' }
+    if (($e.relativeLocation -is [string]) -and $e.relativeLocation -ieq $folder) { return 'yes' }
+    $loc = $e.location
+    $p = ''
+    if ($loc -is [string]) { $p = $loc } elseif ($null -ne $loc) { if ($loc.path) { $p = [string]$loc.path } elseif ($loc.fsPath) { $p = [string]$loc.fsPath } }
+    if ($p) { $parts = $p.TrimEnd('/', '\') -split '[\\/]'; if ($parts[$parts.Length - 1] -ieq $folder) { return 'yes' } }
+    if ($e.identifier.id -ieq [string]$conf.extension -and $version -and [string]$e.version -ceq $version) { return 'yes' }
+  }
+  return 'no'
+}
+
+# Whether VS Code counts the copy $folder of the extensions folder $dir as installed, by the lists of what its editor's
+# profiles have installed (profile-lists.js listing()): false when its user data folder is there and no list names the
+# copy, as after code --uninstall-extension; true when one does, when one cannot be read (which is logged), and when no
+# user data folder is known or there, where the folder alone counts.
+function Listed([string]$dir, [string]$folder) {
+  $u = UserData $dir
+  if (-not $u -or -not [IO.Directory]::Exists($u)) { return $true }
+  $version = $folder.Substring(([string]$conf.extension).Length + 1).Split('-')[0]
+  $own = Join-Path $dir 'extensions.json'
+  $r = Lists $own $folder $version
+  if ($r -eq 'yes') { return $true }
+  if ($r -eq 'unknown') { Tell 'unsure' ($own + ' cannot be read as VS Code writes it: ' + $folder + ' counts as installed'); return $true }
+  $profiles = Join-Path $u 'User\profiles'
+  if (-not [IO.Directory]::Exists($profiles)) { return $false }
+  try { $each = [IO.Directory]::GetDirectories($profiles) } catch { Tell 'unsure' ($profiles + ' cannot be read: ' + $folder + ' counts as installed'); return $true }
+  foreach ($p in $each) {
+    $f = Join-Path $p 'extensions.json'
+    if (-not [IO.File]::Exists($f)) { continue }
+    $r = Lists $f $folder $version
+    if ($r -eq 'yes') { return $true }
+    if ($r -eq 'unknown') { Tell 'unsure' ($f + ' cannot be read as VS Code writes it: ' + $folder + ' counts as installed'); return $true }
+  }
+  return $false
+}
+
+# Whether the extensions folder $dir holds a copy of Agent Tower its editor has not marked for deletion and still
+# counts as installed (Listed); one that cannot be read counts as holding one.
 function KeptIn([string]$dir) {
   if ([IO.File]::Exists($dir)) { return $true }
   if (-not [IO.Directory]::Exists($dir)) { return $false }
@@ -193,7 +257,7 @@ function KeptIn([string]$dir) {
     if ($n.Length -le $prefix.Length -or -not [char]::IsDigit($n[$prefix.Length])) { continue }
     if ($n -match '\.vsctmp$') { continue }
     if ($obs.ContainsKey($n)) { continue }
-    return $true
+    if (Listed $dir $n) { return $true }
   }
   return $false
 }

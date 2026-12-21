@@ -40,7 +40,7 @@ Only open conversations appear as rows. A conversation is open while a VS Code w
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
-Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`.
+Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`. The new conversation that the chat sidebar keeps ready while it has nothing else to show doesn't appear until you send it a message, just as the **Conversations** sidebar leaves it out.
 
 A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
 
@@ -56,7 +56,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
+Click a title to open the conversation. A title that doesn't fit on two lines ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its gold-framed letter icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 

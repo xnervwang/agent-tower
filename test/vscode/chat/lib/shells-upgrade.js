@@ -141,13 +141,18 @@ async function run(t) {
   for (const id of [CLAUDE, CORE]) b.code(['--uninstall-extension', id]);
   b = await t.instance('shells-tabs', { home: home2, folder: folder2, extra: extra2, install: [], tower: true, settings: NO_MARKETPLACE });
   try {
-    const st = await until(() => b.ext('return api.test.officialTabsState();').then((x) => (x && x.marked ? x : null)).catch(() => null), 90000);
+    /* offer() (chat/src/host/official-tabs.js) writes its mark before it takes 1.1.0's record and asks, and each write
+       waits for VS Code to store it, so a reading taken just after the mark still shows OLD_SEEN set. With no tab open
+       the offer ends by clearing it: milliseconds after the mark when it asks again, and never when it does not. */
+    const stateOf = () => b.ext('return api.test.officialTabsState();').catch(() => null);
+    const begun = await until(() => stateOf().then((x) => (x && x.marked ? x : null)), 90000);
+    const st = begun && (await until(() => stateOf().then((x) => (x && x.marked && !x.oldSeen ? x : null)), 10000) || await stateOf());
     const logs = [];
     const walk = (d) => { let n = []; try { n = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const e of n) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/Agent Tower Chat\.log$/.test(e.name)) logs.push(p); } };
     const said = await until(() => { logs.length = 0; walk(path.join(b.profile.user, 'logs')); return logs.some((f) => /asked by an earlier release while the extensions Agent Tower replaces were on this machine/.test(fs.readFileSync(f, 'utf8'))) || null; }, 60000, 1000);
-    keep('tabs', { state: st, said: !!said, logs, gathers: gathers() });
+    keep('tabs', { begun, state: st, said: !!said, logs, gathers: gathers() });
     check(!!st && st.asked && !st.oldSeen && !!said,
-      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
+      'shells-upgrade: this build, first started after the full releases were uninstalled, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { begun, st, said: !!said, logs });
   } finally { await b.close().catch(() => {}); }
 }
 

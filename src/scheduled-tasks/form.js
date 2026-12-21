@@ -29,8 +29,10 @@
  * While agentTower.chat.scheduledNewConversations is on (deps.newOn()), the list of conversations ends with Start a new
  * conversation each time, which shows the fields of the new conversation in place of the conversation's: the folder
  * it works in (this window's folders first, then the folders this machine's windows recorded as trusted, deps.folders()),
- * the agent (one the background host runs whose settings are declared, registry inHost and settingsDeclared, each
- * carrying why it cannot run while VS Code is closed, registry startsWithoutWindow), and its model, effort and mode,
+ * the agent (one the background host runs whose settings are declared, registry inHost and settingsDeclared, of those
+ * agentTower.sessions.newConversationAgents leaves on as the form opens, deps.newAgentsValue(), or with none on the New
+ * bar's, deps.newBarAgent(), and always the one a task being changed has; each carrying why it cannot run while VS
+ * Code is closed, registry startsWithoutWindow), and its model, effort and mode,
  * each blank for the agent's own default. What the agent offers for those three the page asks the extension for when
  * the agent changes, which asks the host (deps.newChoices, schedules.newChoices) and fills the inputs' suggestions with
  * the answer; any value may be typed, and a run whose new conversation does not offer it fails. When the host answers
@@ -45,7 +47,7 @@
  *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task), platform, home }) -> { open(item, opts), isOpen(id), dispose }
+ *     confirmUnasked(task), newAgentsValue(), newBarAgent(), platform, home }) -> { open(item, opts), isOpen(id), dispose }
  */
 const crypto = require('crypto');
 const os = require('os');
@@ -65,8 +67,16 @@ const PRESETS = Object.freeze([
 const FIELDS = ['name', 'target', 'prompt', 'schedule', 'tz', 'catchUp', 'whenClosed'];
 /* The value of the target list's choice that starts a new conversation each time. */
 const NEW = 'new';
-/* The agents a task can start a new conversation of: [{ engine, label }], in listing order. */
-const newAgents = () => registry.ENGINES.filter((d) => d.inHost && d.settingsDeclared).map((d) => ({ engine: d.id, label: d.label }));
+/* The agents a task can start a new conversation of: [{ engine, label }], in listing order. Of the agents the background
+   host runs whose settings are declared, those agentTower.sessions.newConversationAgents (`value`) leaves on, or with
+   none left on the New bar's agent (`fallback`), else the first; and `keep`, the agent of the task being changed. */
+function newAgents({ value = {}, keep = '', fallback = '' } = {}) {
+  const all = registry.ENGINES.filter((d) => d.inHost && d.settingsDeclared);
+  let on = all.filter((d) => registry.listedForNew(value, d.id));
+  if (!on.length) on = all.filter((d) => d.id === fallback);
+  if (!on.length) on = all.slice(0, 1);
+  return all.filter((d) => on.includes(d) || d.id === keep).map((d) => ({ engine: d.id, label: d.label }));
+}
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pad = (n) => String(n).padStart(2, '0');
@@ -109,13 +119,13 @@ function scheduleOf(d) {
 }
 
 /* What is wrong with the fields, '' when nothing is. opts: { choice (the conversation chosen, or null), now, folders
-   (the folders a new conversation may work in) }. */
-function draftError(d, { choice, now = Date.now(), folders = [] } = {}) {
+   (the folders a new conversation may work in), agents (those it may be of, newAgents()) }. */
+function draftError(d, { choice, now = Date.now(), folders = [], agents = newAgents() } = {}) {
   if (!String(d.name || '').trim()) return 'Give the task a name.';
   if (String(d.name).trim().length > NAME_MAX) return `The name is longer than ${NAME_MAX} characters.`;
   if (d.target === NEW) {
     if (!d.folder || !path.isAbsolute(d.folder) || !folders.includes(d.folder)) return 'Choose the folder the new conversation works in.';
-    if (!newAgents().some((a) => a.engine === d.engine)) return 'Choose the agent of the new conversation.';
+    if (!agents.some((a) => a.engine === d.engine)) return 'Choose the agent of the new conversation.';
   } else if (!choice) return 'Choose the conversation it sends the prompt to.';
   if (!String(d.prompt || '').trim()) return 'Write the prompt it sends.';
   if (String(d.prompt).length > PROMPT_MAX) return 'The prompt is longer than 20,000 characters.';
@@ -209,8 +219,8 @@ function previewOf(d, { now = Date.now(), readerZone = '' } = {}) {
 }
 
 /* The fields as the form starts with them, for task `task` (null for a new one); `folder` the one a new conversation
-   is offered first. */
-function startOf(task, { readerZone = '', front = '', now = Date.now(), folder = '' } = {}) {
+   is offered first, `agents` the agents it may be of (newAgents()), the first of them chosen. */
+function startOf(task, { readerZone = '', front = '', now = Date.now(), folder = '', agents = newAgents() } = {}) {
   const t = task || {};
   const p = presetOf(t.schedule || { type: 'cron', cron: '0 9 * * 1-5' });
   const tz = zoneOk(t.tz) ? t.tz : zoneOk(readerZone) ? readerZone : 'UTC';
@@ -219,7 +229,7 @@ function startOf(task, { readerZone = '', front = '', now = Date.now(), folder =
   const st = (nt && nt.settings) || {};
   return {
     name: String(t.name || ''), target: nt ? NEW : t.target ? `${t.target.sourceId || ''}\n${t.target.sessionId || ''}` : front, prompt: String(t.prompt || ''),
-    folder: nt ? String(nt.cwd || '') : folder, engine: nt ? String(nt.engine || '') : ((newAgents()[0] || {}).engine || ''),
+    folder: nt ? String(nt.cwd || '') : folder, engine: nt ? String(nt.engine || '') : ((agents[0] || {}).engine || ''),
     model: String(st.model || ''), effort: String(st.effort || ''), mode: String(st.permissionMode || ''),
     preset: p.preset, minute: p.minute === undefined ? 0 : p.minute, time: p.time || '09:00', weekday: p.weekday === undefined ? 1 : p.weekday,
     at: p.at || `${soon.year}-${pad(soon.month)}-${pad(soon.day)}T${pad(soon.hour)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
@@ -229,8 +239,9 @@ function startOf(task, { readerZone = '', front = '', now = Date.now(), folder =
 
 /* The form's HTML for m: { title, editing, start (startOf()), choices, missing (the chosen one when it is not among
    them), zones, preview (previewOf()), error, newOn (whether a task may start a new conversation), folders ([{ path,
-   here }], the folders a new conversation may work in), platform and home (the system and the user's home folder,
-   which say whether macOS asks about a folder, by default this process's) }. */
+   here }], the folders a new conversation may work in), agents (the agents it may be of, by default newAgents()),
+   platform and home (the system and the user's home folder, which say whether macOS asks about a folder, by default
+   this process's) }. */
 function formHtml(m) {
   const s = m.start;
   const where = { platform: m.platform || process.platform, home: m.home === undefined ? os.homedir() : m.home };
@@ -260,7 +271,7 @@ function formHtml(m) {
   const folders = (Array.isArray(m.folders) ? m.folders : []).concat(isNew && s.folder && !(m.folders || []).some((f) => f.path === s.folder) ? [{ path: s.folder, here: false, missing: true }] : []);
   const folderSelect = `<select name="folder" id="folder">${folders.length ? '' : '<option value="" disabled selected>No trusted folder</option>'}`
     + folders.map((f) => opt(f.path, `${path.basename(f.path) || f.path}${f.here ? ' (this window)' : f.missing ? ' (not trusted now)' : ''} — ${f.path}`, f.path === s.folder, fencedOf(f.path))).join('') + '</select>';
-  const agents = newAgents();
+  const agents = Array.isArray(m.agents) ? m.agents : newAgents();
   const agentSelect = `<select name="engine" id="engine">${agents.map((a) => opt(a.engine, a.label, a.engine === s.engine, closedOf(a, 'new'))).join('')}</select>`;
   const typed = (name, label, value, hint) => `<div class="field p-new"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="text" list="${name}s" value="${esc(value)}" `
     + `placeholder="The agent's default" spellcheck="false" maxlength="200"><datalist id="${name}s"></datalist>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</div>`;
@@ -441,7 +452,8 @@ const zones = () => {
  * Schedule a task for this conversation.
  */
 function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
-  newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false, platform = process.platform, home = os.homedir() }) {
+  newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false, newAgentsValue = () => ({}), newBarAgent = () => '',
+  platform = process.platform, home = os.homedir() }) {
   const open = new Map();
   function show(item, opts = {}) {
     const task = item && item.task ? item.task : null;
@@ -450,8 +462,12 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     let zone = readerZone();
     let places = [];
     try { places = (folders() || []).filter((f) => f && typeof f.path === 'string' && path.isAbsolute(f.path)); } catch (_) { places = []; }
+    /* The agents a new conversation may be of, as the setting is when the form opens, for its list and its checks alike. */
+    const agents = newAgents({ value: (() => { try { return newAgentsValue() || {}; } catch (_) { return {}; } })(),
+      keep: task && task.target && task.target.kind === 'new' ? String(task.target.engine || '') : '',
+      fallback: (() => { try { return String(newBarAgent() || ''); } catch (_) { return ''; } })() });
     const start = startOf(task, { readerZone: zone, front: opts && typeof opts.target === 'string' ? opts.target : front(), now: now(),
-      folder: (places[0] || {}).path || '' });
+      folder: (places[0] || {}).path || '', agents });
     const offerNew = (() => { try { return newOn() === true; } catch (_) { return false; } })();
     const list = choices();
     /* A task names its conversation by engine and session id; the one of the list that is it, else one kept as it was. */
@@ -475,13 +491,13 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     const draw = () => {
       const p = previewOf(start, { now: now(), readerZone: zone });
       panel.webview.html = formShell(formHtml({ title: task ? `Edit Scheduled Task` : 'New Scheduled Task', editing: !!task, start, choices: list, missing, zones: zones(), preview: p, error: '',
-        newOn: offerNew, folders: places, platform, home }),
+        newOn: offerNew, folders: places, agents, platform, home }),
         crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
     };
     const post = (m) => { try { panel.webview.postMessage(m); } catch (_) { /* closed */ } };
     const save = async (d) => {
       const choice = d.target === NEW ? null : findChoice(String(d.target || ''));
-      const why = draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(start.target === NEW && start.folder ? [start.folder] : []) });
+      const why = draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(start.target === NEW && start.folder ? [start.folder] : []), agents });
       if (why) { post({ type: 'error', text: why }); return; }
       const next = taskOf(d, choice);
       const patch = task ? patchOf(task, next) : null;
@@ -512,7 +528,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         if (msg.type === 'cancel') { panel.dispose(); return; }
         const d = msg.draft && typeof msg.draft === 'object' ? draftFrom(msg.draft) : null;
         if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })) }); return; }
-        if (msg.type === 'choices' && typeof msg.engine === 'string' && newAgents().some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
+        if (msg.type === 'choices' && typeof msg.engine === 'string' && agents.some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
         if (msg.type === 'save' && d) { await save(d); return; }
         if (msg.type === 'reopen' && task) {
           const fresh = await reopen(task.id);

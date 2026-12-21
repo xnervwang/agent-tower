@@ -16,6 +16,13 @@
  * AgentTower-autostart-<id> (launcher-win.js taskNameOf()), in the root folder of the Task Scheduler library, as a user
  * who is not an administrator may not be able to make a folder there. Its definition (xmlFor()):
  *
+ *   Security      a security descriptor (RegistrationInfo/SecurityDescriptor, which schtasks /create /xml registers the
+ *                 task with) that gives full access to SYSTEM, the Administrators and the user (by SID). Without it the
+ *                 task takes the default one of whoever registers it: VS Code run as administrator registers it with the
+ *                 user's elevated token, which makes the Administrators group its owner and leaves the user read
+ *                 access alone, so that the host and the launcher, which run with the user's own token, cannot remove
+ *                 it (schtasks: Access is denied) and it runs on after Agent Tower is gone. With a user named only as
+ *                 DOMAIN\name (no SID found), there is none.
  *   Triggers      LogonTrigger for this user (UserId: the user's SID), and a TimeTrigger from a fixed time in the past
  *                 that repeats every INTERVAL_MIN minutes for ever. Every 5 minutes: each run starts conhost and
  *                 Windows PowerShell, about half a second of a core and an antivirus scan of the script, where cron's
@@ -88,13 +95,17 @@ function actionOf({ systemRoot, launcher, id }) {
   };
 }
 
+/* The task's security descriptor for the user `who` (a SID): full access to SYSTEM, the Administrators and the user.
+   '' for a user named by name, with no SID. */
+const sddlOf = (who) => (/^S-1-[0-9-]+$/.test(String(who || '')) || who === '' ? `D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${who})` : '');
+
 /* The task's definition. */
 function xmlFor({ id, user, command, args, cwd }) {
   if (!/^[0-9a-f]{16}$/.test(String(id))) throw Object.assign(new Error(`path: ${JSON.stringify(id)} is not an id`), { reason: 'path' });
   const body = (spec, who) => `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Author>Agent Tower</Author>
+${sddlOf(who) ? `    <SecurityDescriptor>${sddlOf(who)}</SecurityDescriptor>\n` : ''}    <Author>Agent Tower</Author>
     <Description>Starts the background process of Agent Tower when you sign in and every ${INTERVAL_MIN} minutes while none runs, so that its scheduled tasks run with VS Code closed. Agent Tower removes this task once no scheduled task needs it. ${MARK} ${id} spec=${spec}</Description>
   </RegistrationInfo>
   <Triggers>
@@ -146,7 +157,7 @@ function xmlFor({ id, user, command, args, cwd }) {
   </Actions>
 </Task>
 `;
-  /* The spec leaves the user out: it says what the task does, whoever it runs as. */
+  /* The spec leaves the user out: it says what the task does, whoever it runs as, the security descriptor included. */
   return body(dirsOf.hashOf(body('', '')), user);
 }
 
@@ -259,4 +270,4 @@ function entry({ d, launcher, id, env = process.env, home, run = crontab.runComm
   };
 }
 
-module.exports = { entry, xmlFor, actionOf, bytesOf, specIn, disabledIn, sidIn, failureOf, quotedArg, INTERVAL_MIN, MARK };
+module.exports = { entry, xmlFor, sddlOf, actionOf, bytesOf, specIn, disabledIn, sidIn, failureOf, quotedArg, INTERVAL_MIN, MARK };

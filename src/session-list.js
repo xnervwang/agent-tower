@@ -331,7 +331,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let newSeen = null;
 
   const settings = () => Object.assign({ archiveAfterDays: 14, deleteArchived: true, deleteAfterDays: 90, recentlyClosed: 10, hideBackground: true,
-    tempMinutes: 10 }, host.settings ? host.settings() : {});
+    newConversationAgents: {}, tempMinutes: 10 }, host.settings ? host.settings() : {});
   const entries = () => (registry.entries || []).filter((e) => sources.supports(e.source, 'sessions'));
   const fire = () => { for (const fn of listeners) { try { fn(); } catch (_) { /* a failing listener is ignored */ } } };
 
@@ -1491,17 +1491,36 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.globalMemento.update(LAST_NEW_KEY, { ...lastNew(), where: at, agent: sourceId }))
       .then(() => { if (pickedHere === sourceId) pickedHere = null; schedule(0); }, () => schedule(0));
   }
+  /* Of `srcs` as the model lists them, those that can start conversations, and of them those whose agent
+     agentTower.sessions.newConversationAgents leaves on (`on`). */
+  function creatable(srcs) {
+    const value = settings().newConversationAgents;
+    const can = srcs.filter((x) => (x.create || []).length);
+    return { can, on: can.filter((x) => engineRegistry.listedForNew(value, engineRegistry.engineOfSource(x.id))) };
+  }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, skipping those that cannot start conversations, if any can. */
+     first of NEW_ORDER, of those that can start conversations and agentTower.sessions.newConversationAgents leaves on.
+     With none left on, the bar keeps the agent it showed last (newSeen), so that turning off the last agent does not
+     change it; failing that, the same order of those that can start conversations. */
   function newSourceOf(srcs) {
-    const can = srcs.filter((x) => (x.create || []).length);
+    const { can, on } = creatable(srcs);
+    const kept = !on.length && newSeen ? can.find((x) => sourceIds.same(x.id, newSeen)) : null;
+    if (kept) return kept.id;
+    const pool = on.length ? on : can;
     for (const want of [pickedNew(), defaultNew()]) {
-      const hit = want ? can.find((x) => sourceIds.same(x.id, want)) : null;
+      const hit = want ? pool.find((x) => sourceIds.same(x.id, want)) : null;
       if (hit) return hit.id;
     }
-    const first = byAgent(can)[0];
+    const first = byAgent(pool)[0];
     return first ? first.id : (srcs[0] || {}).id || '';
+  }
+  /* The ids of the agents the New bar's menu and New Conversation in This Group offer, of `srcs` as the model lists
+     them: those that can start conversations and agentTower.sessions.newConversationAgents leaves on; with none left on,
+     `shown`, the agent the bar shows. */
+  function newListOf(srcs, shown) {
+    const { can, on } = creatable(srcs);
+    return (on.length ? on : can.filter((x) => x.id === shown)).map((x) => x.id);
   }
   const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
@@ -2095,9 +2114,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (info && typeof info === 'object') accounts.push({ id: e.id, label: sources.labelOf(e.source), info: accountOf(info) });
     }
     const last = (host.globalMemento && host.globalMemento.get(LAST_NEW_KEY)) || {};
+    const newSource = newSourceOf(srcs);
     return {
       sections, counts: rules.counts(visible), groups: groups.map((g) => ({ id: g.id, name: g.name })), sources: srcs, accounts,
-      newSource: newSourceOf(srcs), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
+      /* `sources` holds every agent, whose rows and filter need it; `newSources` the ids of those offered for a new
+         conversation (newListOf). */
+      newSource, newSources: newListOf(srcs, newSource), newWhere: last.where === 'sidebar' ? 'sidebar' : 'tab',
       problems: shown.map((e) => ({ id: e.id, label: sources.labelOf(e.source), text: (lists.get(e.id) || {}).problem || '' })).filter((p) => p.text),
       notices: shown.map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       /* The temporary conversations counting down to their deletion, each a line above the sections with Keep, Delete Now

@@ -82,6 +82,14 @@ function newBarIcon(set, solid = false) {
   return icon ? { icon, missing: false } : null;
 }
 
+/* The agents the New bar's menu and New Conversation in This Group offer: the model's sources that can start
+   conversations, of those its newSources names (agentTower.sessions.newConversationAgents), all of them when it names
+   none, as a model built before that list did. */
+function newAgentsOf(model) {
+  const ids = model && Array.isArray(model.newSources) ? model.newSources : null;
+  return ((model && model.sources) || []).filter((s) => (s.create || []).length && (!ids || ids.includes(s.id)));
+}
+
 /*
  * The filter menu, as Claude Code's Sessions view has it: Active, then Status, then Tabs, any of them chosen at once,
  * and this list's Pinned after them. A conversation has one status: Needs input while it waits on the user (a red dot
@@ -789,7 +797,7 @@ function dimShare(fg, bg, least) {
     const holdsAll = (g) => keys.every((k) => { const se = sectionEls.get(`group:${g.id}`); return !!se && se._p.rows.has(k); });
     return (model.groups || []).filter((g) => !holdsAll(g)).map((g) => ({ label: g.name, pick: g.id }));
   }
-  const agentItems = () => (model.sources || []).filter((s) => (s.create || []).length).map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true }));
+  const agentItems = () => newAgentsOf(model).map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true }));
   function itemsFor(ctx, keys) {
     const out = [];
     let last = '';
@@ -1090,7 +1098,7 @@ function dimShare(fg, bg, least) {
   }
   /* The New bar's agent menu. */
   function openAgentMenu() {
-    const srcs = (model.sources || []).filter((s) => (s.create || []).length);
+    const srcs = newAgentsOf(model);
     const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, solid: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
     openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
