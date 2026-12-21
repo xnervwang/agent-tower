@@ -21,6 +21,8 @@
  * command string on Windows) is read the way PowerShell reads it instead (psPipelines()): a backslash is a plain
  * character, and the text the script reads is what a here-string or a string piped straight into it holds.
  * src/host/retitle.js and src/agent-host/schedule-calls.js read retitle.py and schedule-task.py commands the same way.
+ * A command Codex reports as the line of words it started a shell with is read as that shell reads the script among
+ * them (lineScript()).
  *
  * No editor API here: the conversation host loads this file too.
  */
@@ -605,4 +607,90 @@ function programDialect(word) {
   return base === 'bash' || base === 'zsh' || base === 'sh' ? 'posix' : '';
 }
 
-module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, programDialect, COMMAND_ENGINES };
+/* Characters a POSIX shell reads as more than part of a word when they are not quoted. */
+const POSIX_SPECIAL = '|&;<>()$`*?[{}';
+
+/*
+ * The words a POSIX shell splits `text` into as one simple command, its quotes and backslashes taken out, or null when
+ * the shell would read more than words in it: an operator, an expansion, a pattern, a comment or a quote left open. A
+ * line break outside quotes ends a word as a blank does.
+ */
+function posixWords(text) {
+  const s = String(text);
+  const words = [];
+  let word = null;
+  const add = (t) => { word = (word === null ? '' : word) + t; };
+  for (let i = 0; i < s.length;) {
+    const c = s[i];
+    if (c === ' ' || c === '\t' || c === '\n') { if (word !== null) words.push(word); word = null; i++; continue; }
+    if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      if (j < 0) return null;
+      add(s.slice(i + 1, j));
+      i = j + 1;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1, t = '';
+      for (;;) {
+        if (j >= s.length || s[j] === '$' || s[j] === '`') return null;
+        if (s[j] === '"') break;
+        if (s[j] === '\\' && '"\\$`\n'.includes(s[j + 1] || 'x')) { if (s[j + 1] !== '\n') t += s[j + 1]; j += 2; continue; }
+        t += s[j++];
+      }
+      add(t);
+      i = j + 1;
+      continue;
+    }
+    if (c === '\\') {
+      if (i + 1 >= s.length) return null;
+      if (s[i + 1] !== '\n') add(s[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (POSIX_SPECIAL.includes(c) || ((c === '#' || c === '~') && word === null)) return null;
+    add(c);
+    i++;
+  }
+  if (word !== null) words.push(word);
+  return words;
+}
+
+/* The options Codex takes before -Command in a list that starts PowerShell (extract_powershell_command() in its
+   shell-command crate). */
+const PS_OPTIONS = ['-nologo', '-noprofile'];
+
+/*
+ * The script command list `words` runs, and how its shell reads it: { text, dialect }, or null for a list that starts
+ * PowerShell in another way. A list that starts PowerShell runs the script after -Command or -c, which follows only the
+ * options above and ends the list; another list runs its words, or the script of one such as ['bash', '-lc', script],
+ * in a POSIX shell.
+ */
+function listScript(words) {
+  const w = words.map(String);
+  if (programDialect(w[0]) === 'powershell') {
+    let i = 1;
+    while (i < w.length && PS_OPTIONS.includes(w[i].toLowerCase())) i++;
+    return /^-(command|c)$/i.test(w[i] || '') && i + 2 === w.length ? { text: w[i + 1], dialect: 'powershell' } : null;
+  }
+  return { text: w.length >= 3 && /^-l?c$/.test(w[1]) ? w[2] : w.join(' '), dialect: 'posix' };
+}
+
+/*
+ * The script command line `line` runs, as listScript() gives it from the line's words (posixWords()), when the line
+ * starts PowerShell, or a POSIX shell with -c or -lc and the script as its only other word: the words Codex starts a
+ * command's shell with (derive_exec_args() in its core crate), which its app-server joins into the line it reports
+ * (shlex_join()). Any other line is run as it is by a POSIX shell. null for a line that starts PowerShell in another
+ * way.
+ */
+function lineScript(line) {
+  const s = String(line);
+  const w = posixWords(s);
+  const shell = w && w.length ? programDialect(w[0]) : '';
+  if (shell === 'powershell') return listScript(w);
+  if (shell === 'posix' && w.length === 3 && /^-l?c$/.test(w[1])) return { text: w[2], dialect: 'posix' };
+  return { text: s, dialect: 'posix' };
+}
+
+module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, programDialect,
+  posixWords, listScript, lineScript, COMMAND_ENGINES };

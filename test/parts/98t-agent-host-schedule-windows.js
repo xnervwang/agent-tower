@@ -9,6 +9,7 @@
  * shellDialect()). In PowerShell the parameters are the JSON a here-string or a string piped straight into the script
  * holds. The forms a POSIX shell runs give the results they gave before PowerShell was known, which are pinned below.
  */
+const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, root }) => {
@@ -69,4 +70,16 @@ module.exports = async ({ eq, root }) => {
     eq(await c.madeRequest(CLAUDE, 'claude', 'list', {}, { at: t, via: 'command' }), false, 'a tool that runs no command confirms nothing');
     c.dispose();
   }
+
+  /* ── The PowerShell form the Claude Code plugin's schedules skill teaches, its placeholders filled in ── */
+  const skill = fs.readFileSync(path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'skills', 'schedules', 'SKILL.md'), 'utf8');
+  const PLUGIN = 'C:\\Users\\dev\\.claude\\plugins\\cache\\agent-tower\\agent-work-plan\\1.0.0';
+  const blocks = [...skill.matchAll(/^```powershell\n([\s\S]*?)^```$/gm)].map((m) => m[1].replace(/<plugin folder>/g, PLUGIN).replace(/<task id>/g, 'abcdef012345'));
+  eq(blocks.length, 1, 'the schedules skill teaches one PowerShell block');
+  eq(calls.commandCalls(blocks[0] || '', PS), [
+    { op: 'create', call: { name: 'Build check', prompt: 'Check whether the nightly build passed and report the failures.', cron: '0 9 * * 1-5' } },
+    { op: 'list', call: {} },
+    { op: 'update', call: { id: 'abcdef012345', revision: 1, every_minutes: 60 } },
+    { op: 'delete', call: { id: 'abcdef012345' } },
+  ], 'each of its four commands reads back with the parameters the skill gives');
 };
