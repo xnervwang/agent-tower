@@ -51,7 +51,8 @@ the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered 
 runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
 told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
 Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
-UTF-8, not a here-document, and gets the command with & in front when its program is quoted. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+UTF-8, not a here-document, and gets the command as PowerShell reads it: quoted words in its single quotes, and & in
+front of a quoted program. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -82,6 +83,7 @@ if __name__ == "__main__" and nothing_to_say(sys.argv):
 
 import hashlib  # noqa: E402
 import json  # noqa: E402
+import re  # noqa: E402
 import shlex  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -228,11 +230,21 @@ def lead_open(directory, lead):
     return steward_table.shown(steward_table.open_windows(directory), lead) or agent_states.in_host(lead)
 
 
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice (the Antigravity
+# plugin's plan_agent.POWERSHELL_SINGLE).
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+
+
 def handoff_command(powershell=False):
-    """The handoff command line; for `powershell`, with & and a space in front of a quoted program, which PowerShell
-    wants (plan_common.launcher_quoted()), as the Antigravity plugin's windows_line() puts it in a row command."""
-    return ("& " if powershell and launcher_quoted() else "") + " ".join(
-        [shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
+    """The handoff command line, each word that needs it quoted as shlex.quote() quotes it. For `powershell`, such a
+    word is in single quotes as PowerShell reads them, each single quote in it written twice, and & and a space go in
+    front of a quoted program (plan_common.launcher_quoted()), as the Antigravity plugin's windows_line() writes a
+    line for PowerShell."""
+    words = launcher() + [RELAY, "--handoff"]
+    if not powershell:
+        return " ".join(shlex.quote(w) for w in words)
+    quoted = [w if shlex.quote(w) == w else "'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in words]
+    return ("& " if launcher_quoted() else "") + " ".join(quoted)
 
 
 def watched(lead, table, open_now=True, sid=""):
