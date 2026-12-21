@@ -6098,7 +6098,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
           && d.ring.edge === DOT_GREEN && d.ring.width === '2px' && d.ring.fill === 'rgba(0, 0, 0, 0)',
         `in ${name}, the dots are the chat tabs' fixed colours: Port the parser's turn solid ${DOT_GREEN}, Docs pass waiting for you solid ${DOT_RED}, and background work alone a 2px ring of that green`, d);
         const fill = tone === 'light' ? 'nearly white, with a light grey border' : tone === 'hc' ? 'black, with a light blue border' : 'a dark grey a little lighter than the panel, with a thin grey border';
-        return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter. Before its title Port the parser has a small filled green dot, and Docs pass, which now waits for an answer, a small filled red dot, the same bright green and red as in the pictures in the other themes.` };
+        return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter. Before its title Port the parser has a small filled green dot, and Docs pass, which now waits for an answer, a small filled red dot, the same bright green and red as in the pictures in the other themes. Select all and Clear, after the switches, each read as a button, with a filled background or an outline round its word (in the high-contrast theme an outline), not as bare words on the panel.` };
       };
       /* VS Code's own box, in the Settings editor, in theme `name`: the same size, colours and corners as the panel's unticked one. */
       const ownIn = async (tone, name) => {
@@ -7943,7 +7943,22 @@ exports.handle = (method, p, fake) => {
         check(!!words && /^Closed: the conversation's tab was closed/m.test(words), `the supervisor's steward-relay.py --close ${cxKey} says the tab was closed`, words);
         const gone = await until(async () => ((await cxTab(cx)) ? null : true), 20000, 300);
         check(!!gone, 'and the Codex conversation\'s tab, restored and never clicked, is closed', await cxTabs());
-        await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a white C outlined in gold in a gold frame, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed, then the reply Asked Agent Tower to close that tab. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
+        /* The log follows its end, so the start of this turn is under the pinned message, as in the Claude Code panel.
+           Once the reply is in, the Bash row is scrolled to the top of the log, which stops it below the pin (the page
+           keeps the pin's room as the log's scroll-padding-top), and again once the pin has settled. In a window this
+           low the reply is then below what the log shows, so it is checked here rather than in the picture. */
+        const replied = await until(() => lead.evaluate((t) => [...document.querySelectorAll('#log .msg.reply')].some((r) => r.textContent.includes(t)) || null,
+          'Asked Agent Tower to close that tab.').catch(() => null), 15000, 200);
+        check(!!replied, 'and the supervisor replies Asked Agent Tower to close that tab.', null);
+        const bashToTop = () => lead.evaluate(() => {
+          const b = [...document.querySelectorAll('#log .tool')].reverse().find((e) => /steward-relay\.py/.test(e.textContent));
+          if (b) b.scrollIntoView({ block: 'start' });
+        }).catch(() => {});
+        await bashToTop();
+        await sleep(400);
+        await bashToTop();
+        await sleep(300);
+        await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, its tab\'s icon an orange square with a white C outlined in gold in a gold frame, no crown after its title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed; the Bash row\'s title and its first line of command are below the pinned message, none of them under it. The reply Asked Agent Tower to close that tab. comes after the output and may be below the part of the log the window shows. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
 
         /* The host carries the requests out once it has started again (src/agent-host/owner.js). */
         const hostCarries = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
