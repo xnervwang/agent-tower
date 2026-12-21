@@ -34,7 +34,8 @@
  *       under it in the bar.
  * The agent behind the page can send it a view of its own while a step's view is up (the Codex page's stand-in
  * app-server, which then has no queue): a view that is not drawn within its time is sent again, at most UPDATES times,
- * and how many times it took is noted.
+ * and how many times it took is noted; so are the places read again on a view sent again where the queue changed
+ * between two of their reads.
  * Where each part stood is noted with the numbers it was read at. Pictures: the Claude Code page with its approval and
  * three messages queued, 200px short of the log's end, at each width. The layout is put back as it was.
  */
@@ -261,8 +262,18 @@ async function run(t) {
                 console.log(`  note  bottom stack, ${at}: the page draws no request with ${queued} queued (${JSON.stringify(r && { card: r.card, queued: r.queued.length })})`);
                 continue;
               }
-              const reads = {};
-              for (const where of PLACES) reads[where] = await read(where);
+              /* The places are read on one view: where the agent's own view comes between two reads and takes the queue
+                 away, the bar loses its height and a request in the log moves with it, which is that view's doing and
+                 not the page's. So the step's view is sent again and the places read again, at most UPDATES times. */
+              let reads = {};
+              for (let tries = 0; tries < UPDATES; tries++) {
+                reads = {};
+                for (const where of PLACES) reads[where] = await read(where);
+                const n = reads.end ? reads.end.queued.length : -1;
+                if (n > 0 && PLACES.every((w) => reads[w] && reads[w].queued.length === n)) break;
+                console.log(`  note  bottom stack, ${at}: the queue changed between the reads (${PLACES.map((w) => (reads[w] ? reads[w].queued.length : '-')).join(', ')}), read again on the view sent again`);
+                if (!(await post(ask, queued))) break;
+              }
               const end = reads.end;
               if (!check(!!end && !!end.card && end.away < 2, `${at}: the page reads at the log's end with its request shown`, end && { away: end.away, card: end.card })) continue;
               console.log(`  note  bottom stack, ${at}: request ${span(end.card)} (in #${end.card.in}), queued ${end.queued.map(span).join(' ')}, working line ${span(end.status)}, plan bar ${span(end.plan)}, box ${span(end.box || end.where)}, bar ${end.bar.t}, log ${end.log.t}-${end.log.b}; `
