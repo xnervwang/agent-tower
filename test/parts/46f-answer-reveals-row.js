@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Opening a question in the Answer view selects that question's row in the Conversations tree beside it, without taking
- * the focus from the Answer view, whichever way the question was opened: a click on its row, or
- * agentTower.answerQuestionOf from a plan bar, which would otherwise leave the tree's selection on whatever was clicked
- * last. The tree gives each row's parent for that (getParent), a stopped conversation's being the Stopped group. A
+ * Opening a question in the Answer view selects that question's row in the Conversations tree beside it and moves the
+ * tree's focus to it, then gives the Answer view the focus, whichever way the question was opened: a click on its row,
+ * or agentTower.answerQuestionOf from a plan bar, which would otherwise leave the tree's selection and focus on whatever
+ * was clicked last. The tree gives each row's parent for that (getParent), a stopped conversation's being the Stopped group. A
  * question of a conversation the tree does not list selects nothing.
  */
 const fs = require('fs');
@@ -51,9 +51,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await h['agentTower.answerQuestionOf']({ sourceId: 'codex', sessionId: 'run' });
   const first = said();
   eq([first && first.label, first && first.id === drawn('Running one', '2'), first && first.select, first && first.focus, first && first.kinds],
-    ['2. Main or hotfix?', true, true, false, ['conversation']],
-    'agentTower.answerQuestionOf selects the question\'s row in the tree, the row the tree draws, under its conversation, without focusing the tree');
-  eq(b.control.state.commands.slice(-1)[0] && b.control.state.commands.slice(-1)[0][0], 'agentTower.answer.focus', 'and the Answer view has the focus after it');
+    ['2. Main or hotfix?', true, true, true, ['conversation']],
+    'agentTower.answerQuestionOf selects the question\'s row in the tree, the row the tree draws, under its conversation, and moves the tree\'s focus to it');
+  eq(b.control.state.commands.slice(-1)[0] && b.control.state.commands.slice(-1)[0][0], 'agentTower.answer.focus', 'and then the Answer view takes the focus');
 
   await h['agentTower.answerQuestionOf']({ sourceId: 'codex', sessionId: 'run', row: '3' });
   eq((said() || {}).label, '3. Tag it 2.4?', 'with a row it selects that row');

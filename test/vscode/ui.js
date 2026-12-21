@@ -393,7 +393,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         badge: after && !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '',
         cut: !!box && box.scrollWidth > box.clientWidth, shown: readable(box),
         room: label && box ? Math.round(label.getBoundingClientRect().right - box.getBoundingClientRect().right) : 0,
-        fits: el.getBoundingClientRect().right <= view.right + 0.5, selected: el.classList.contains('selected'),
+        fits: el.getBoundingClientRect().right <= view.right + 0.5, selected: el.classList.contains('selected'), focused: el.classList.contains('focused'),
         aria: el.getAttribute('aria-label') || '' };
     }).filter((r) => r.title);
   }, HEADERS[view]);

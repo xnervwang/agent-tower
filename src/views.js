@@ -1849,9 +1849,11 @@ function create(host, opts = {}) {
       if (!copied) { noticeTime.info(vscode, t.prefillLost(r.outcome === 'uncertain' ? '' : r.reason || t.prefillNone, text)); return; }
       noticeTime.info(vscode, r.outcome === 'uncertain' ? t.prefillUnsure : t.prefillCopied(r.reason || t.prefillNone));
     },
-    /* The question's row in the Conversations tree is selected too, without the focus, so that the tree beside the
-       Answer view shows the same question when it was opened some other way than a click on that row (a plan bar's
-       agentTower.answerQuestionOf); otherwise the tree keeps whatever was clicked last. */
+    /* The question's row in the Conversations tree is selected too, so that the tree beside the Answer view shows the
+       same question when it was opened some other way than a click on that row (a plan bar's
+       agentTower.answerQuestionOf); otherwise the tree keeps whatever was clicked last. The tree's focus moves to that
+       row as well, or the row clicked last would keep the focus ring beside the selected one, and then the Answer view
+       takes the focus. */
     answerQuestion: async (q) => {
       if (!q) return;
       if (q.sessionId && q.row) remember(q);
@@ -1860,7 +1862,7 @@ function create(host, opts = {}) {
       const entry = q.sessionId && q.row ? registry.entry(q.sourceId) : null;
       const row = entry ? conversationsTree.questionElement(entry.id, q.sessionId, q.row) : null;
       if (row && typeof conversationsView.reveal === 'function') {
-        await Promise.resolve(conversationsView.reveal(row, { select: true, focus: false })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+        await Promise.resolve(conversationsView.reveal(row, { select: true, focus: true })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
       }
       await vscode.commands.executeCommand('agentTower.answer.focus');
     },
