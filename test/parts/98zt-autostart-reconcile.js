@@ -102,7 +102,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([first, fs.readFileSync(L.dirsFileOf(d), 'utf8'), r.changed], ['/x/.vscode-server/extensions\n', '/x/.vscode-server/extensions\n/w/.cursor-server/extensions\n', true],
       'the extensions folders the windows ran from are listed for the launcher, each once, absolute paths only');
     await A.reconcile({ wanted: false, backend: b, d });
-    eq(fs.existsSync(L.dirsFileOf(d)), false, 'and the list goes with the launcher');
+    eq([fs.existsSync(L.pathOf(d)), fs.readFileSync(L.dirsFileOf(d), 'utf8')], [false, '/x/.vscode-server/extensions\n/w/.cursor-server/extensions\n'],
+      'not wanted, the launcher goes and the list stays: the host that makes the entry again does not know where the windows run from, and a launcher without the list would take a copy in such a folder for uninstalled');
+    await A.reconcile({ wanted: false, force: true, backend: b, d });
+    eq(fs.existsSync(L.dirsFileOf(d)), false, 'forced (the uninstall hook), the list goes too');
   }
 
   {
@@ -158,9 +161,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const again = await A.reconcile({ wanted: true, backend: b, d, platform: 'darwin', node });
     eq([again.changed, calls.filter((c) => c === 'bootstrap').length], [false, 1], 'wanted again: nothing is loaded twice');
     const off = await A.reconcile({ wanted: false, backend: b, d, platform: 'darwin' });
-    eq([off, fs.existsSync(plist), loaded.size, fs.existsSync(L.pathOf(d, 'darwin')), fs.existsSync(L.nodeFileOf(d))], [{ state: 'absent', reason: null, changed: true }, false, 0, false, false],
-      'not wanted: the agent is unloaded and its file goes, then the launcher and the noted Node');
+    eq([off, fs.existsSync(plist), loaded.size, fs.existsSync(L.pathOf(d, 'darwin')), fs.existsSync(L.nodeFileOf(d))], [{ state: 'absent', reason: null, changed: true }, false, 0, false, true],
+      'not wanted: the agent is unloaded and its file goes, then the launcher; the noted Node stays for the entry made again');
     eq(fs.existsSync(path.dirname(L.pathOf(d, 'darwin'))), false, 'and bin/ with them: nothing the entry wrote there is left');
+    await A.reconcile({ wanted: true, backend: b, d, platform: 'darwin', node: null });
+    eq(fs.readFileSync(L.nodeFileOf(d), 'utf8'), L.nodeText(node), 'made again by one with no Node to note (a host in a plain Node), the launcher still has the window\'s');
+    await A.reconcile({ wanted: false, force: true, backend: b, d, platform: 'darwin' });
+    eq([fs.existsSync(plist), fs.existsSync(L.nodeFileOf(d)), fs.existsSync(path.dirname(L.pathOf(d, 'darwin')))], [false, false, false],
+      'forced (the uninstall hook): the noted Node goes as well');
 
     /* Turned off in Login Items & Extensions, which only unloads it. */
     const b2 = A.backendFor({ d, env: { HOME: home, [C.TEST_MACHINE]: '1' }, platform: 'darwin', run, home, uid: 501, machine: 'platform-uuid:0123456789abcdef0123456789abcdef' });
@@ -211,5 +219,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const picks = [];
     const pick = (o) => { picks.push(o); return { command: '/usr/local/bin/node', env: {} }; };
     eq([A.hostNode({ versions: { node: '22.0.0' }, pick }), picks.length], [null, 0], 'in a plain Node no Node is noted: its copy is under runtime/');
+    eq([A.ownNode({ execPath: '/opt/node/bin/node', versions: { node: '22.0.0' } }), A.ownNode({ execPath: '/Applications/Code.app/Contents/MacOS/Electron', versions: { node: '22.0.0', electron: '39.0.0' } }),
+      A.ownNode({ execPath: 'node', versions: { node: '22.0.0' } })],
+    [{ command: '/opt/node/bin/node', env: {} }, { command: '/Applications/Code.app/Contents/MacOS/Electron', env: { ELECTRON_RUN_AS_NODE: '1' } }, null],
+    'the Node this process runs on, to note where none is: process.execPath, as Node when it is VS Code\'s program; none for a path that is not absolute');
+    const d = folder('reconcile-spare');
+    const b = A.fake({ d });
+    const spare = { command: '/opt/node/bin/node', env: {} };
+    await A.reconcile({ wanted: true, backend: b, d, node: null, spareNode: spare });
+    eq(fs.readFileSync(L.nodeFileOf(d), 'utf8'), L.nodeText(spare), 'wanted, with no Node noted and none to note: the spare one is noted, so that the launcher finds a Node');
   }
 };

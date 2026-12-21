@@ -154,6 +154,46 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     } finally { part2.dispose(); }
   }
 
+  /* ---------- the Node the launcher starts the host with, across a pause ---------- */
+  {
+    /* The user allowed the entry in a window, which noted the Node it picked (window.js reconcile, the Node a launcher
+       may not find on its own PATH), then paused the only task that runs with VS Code closed and resumed it in that
+       same window: the host takes the entry away and makes it again, and the window does not make it again. */
+    const base = tmp('wiring-host-node');
+    const d = dirs(base);
+    writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, autostart: true });
+    const f = fakeApi({ windows: 1 });
+    f.recs.set(`claude:${SID}`, { key: `claude:${SID}`, permission: { mode: 'default', rank: [1] } });
+    const table = autostart.fake({ d });
+    const part = schedules.create({ base, dirs: d, info: {}, log: () => {}, autostart: counting(table) })(f.api);
+    const noted = () => { try { return fs.readFileSync(launcher.nodeFileOf(d), 'utf8'); } catch (_) { return null; } };
+    const cycle = async (id) => {
+      await f.call('schedules.pause', { id });
+      await until(async () => (await table.state()).state === 'absent' && !fs.existsSync(launcher.pathOf(d)));
+      const paused = noted();
+      await f.call('schedules.resume', { id });
+      await until(async () => (await table.state()).state === 'installed');
+      return paused;
+    };
+    try {
+      const cwd = tmp('wiring-host-node-cwd');
+      writeTrust({ base, folder: cwd, trusted: true, writer: {} });
+      const made = await f.call('schedules.create', { task: taskOf(cwd) });
+      await until(async () => (await table.state()).state === 'installed');
+      const program = path.join(tmp('wiring-host-node-app'), 'Code Helper (Plugin)');
+      fs.writeFileSync(program, '#!/bin/sh\n', { mode: 0o755 });
+      const windowNode = { command: program, env: { ELECTRON_RUN_AS_NODE: '1' } };
+      await autostart.reconcile({ wanted: true, backend: table, d, node: windowNode });
+      const paused = await cycle(made.id);
+      eq([paused, noted()], [launcher.nodeText(windowNode), launcher.nodeText(windowNode)],
+        'the Node the window noted stays while the entry is away for the pause, and is there for the launcher once the host made the entry again');
+      fs.unlinkSync(launcher.nodeFileOf(d));
+      await cycle(made.id);
+      eq(noted(), launcher.nodeText({ command: process.execPath, env: {} }),
+        'with no Node noted (as a build that took it away with the entry left it), the host that makes the entry again notes the Node it runs on itself, so that the launcher does not end in no-node');
+    } finally { part.dispose(); }
+  }
+
   /* ---------- a host the launcher started, after Agent Tower was uninstalled ---------- */
   {
     const base = tmp('wiring-gone');

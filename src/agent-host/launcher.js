@@ -641,15 +641,27 @@ function nodeText(node) {
   return `# agent-tower host node format=1\ncommand=${command}\n${electron ? 'electron=1\n' : ''}`;
 }
 
+/* Whether the host-node text `text` names a program that is there for the launcher to run (its noted_node()). */
+function namesNode(text) {
+  const m = /^command=(.+)$/m.exec(String(text || ''));
+  if (!m || !path.isAbsolute(m[1])) return false;
+  try {
+    if (!fs.statSync(m[1]).isFile()) return false;
+    if (process.platform !== 'win32') fs.accessSync(m[1], fs.constants.X_OK);
+    return true;
+  } catch (_) { return false; }
+}
+
 /* Notes in run/<host>/host-node the Node `node` that the host of this machine is started with where no copy of Node is
-   under runtime/, for the launcher, whose PATH may not find it; returns whether the file changed. */
-function noteNode(d, node) {
+   under runtime/, for the launcher, whose PATH may not find it; with `spare`, only while the file names no program
+   that is there. Returns whether the file changed. */
+function noteNode(d, node, { spare = false } = {}) {
   const want = nodeText(node);
   if (!want) return false;
   const file = nodeFileOf(d);
   let had = null;
   try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
-  if (had === want) return false;
+  if (had === want || (spare && namesNode(had))) return false;
   privateDir(d.run);
   writeAtomic(file, want);
   return true;
@@ -692,10 +704,12 @@ function noteRun(d) {
  * Writes the launcher of the system `platform` for the folders `d` (dirs.js) unless it is there already, or one of a
  * later format is; on Windows with start-host.json beside it (launcher-win.js configOf(), for the user's profile folder
  * `home`), which names run/<host> itself. `extensionDirs` are extensions folders a window ran from, added to
- * bin/extension-dirs; `node` is the Node to note in run/<host>/host-node (noteNode); elsewhere bin/run-folder notes
- * the name of run/<host> (noteRun). Returns { file, changed, newer }; throws when it cannot be written.
+ * bin/extension-dirs; `node` is the Node to note in run/<host>/host-node (noteNode), and `spareNode` one to note there
+ * only while it names no program that is there (the host's own, which makes the entry again with no window's Node to
+ * note); elsewhere bin/run-folder notes the name of run/<host> (noteRun). Returns { file, changed, newer }; throws when
+ * it cannot be written.
  */
-function install(d, { extensionDirs = [], text, node = null, platform = process.platform, home = os.homedir() } = {}) {
+function install(d, { extensionDirs = [], text, node = null, spareNode = null, platform = process.platform, home = os.homedir() } = {}) {
   const file = pathOf(d, platform);
   const want = text === undefined ? (platform === 'win32' ? win.script() : script()) : text;
   let had = null;
@@ -707,6 +721,7 @@ function install(d, { extensionDirs = [], text, node = null, platform = process.
   if (had !== want) { writeAtomic(file, want, 0o700); changed = true; }
   if (noteDirs(d, extensionDirs)) changed = true;
   if (noteNode(d, node)) changed = true;
+  if (noteNode(d, spareNode, { spare: true })) changed = true;
   if (platform !== 'win32' && noteRun(d)) changed = true;
   return { file, changed, newer: false };
 }
@@ -744,14 +759,20 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
   return false;
 }
 
-/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs,
-   run/<host>/host-node, bin/run-folder and the host-node of the folder it names, bin/launchd-loaded elsewhere, and bin/
-   when nothing else is in it; returns whether anything went. */
-function remove(d, platform = process.platform) {
+/*
+ * Removes the launcher of the system `platform` (with start-host.json on Windows), bin/launchd-loaded elsewhere, and
+ * bin/ when nothing else is in it; returns whether anything went. What the windows noted for the launcher stays:
+ * bin/extension-dirs, run/<host>/host-node, bin/run-folder and the host-node of the folder it names. The entry goes so
+ * when no task wants it, and the one that makes it again may be the host, which does not know where the windows run
+ * from nor, in a plain Node, which Node they picked; a launcher started then with none of it would not find Node (no-node)
+ * or would take Agent Tower for uninstalled. With `notes`, as the uninstall hook removes the entry, those go as well.
+ */
+function remove(d, platform = process.platform, { notes = false } = {}) {
   let changed = false;
   const was = notedRun(d);
-  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : [require('./launchd').loadedFileOf(d)]), dirsFileOf(d), nodeFileOf(d), runFileOf(d)];
-  if (was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
+  const files = [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : [require('./launchd').loadedFileOf(d)])];
+  if (notes) files.push(dirsFileOf(d), nodeFileOf(d), runFileOf(d));
+  if (notes && was && was !== path.basename(d.run)) files.push(path.join(d.base, 'run', was, NODE_FILE));
   for (const f of files) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
   }
