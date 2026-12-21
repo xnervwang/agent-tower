@@ -12,7 +12,15 @@
  *
  * One host runs at a time: it holds run/<host>/host.lock, a folder made with mkdir. A host that finds the lock taken
  * goes through the handshake with the entry; when that works it leaves, and when for LOCK_WAIT_MS it does not (and the
- * process named in the lock is gone, or LOCK_STALE_MS has passed) the lock is moved aside and taken.
+ * process named in the lock is gone, or LOCK_STALE_MS has passed) the lock is moved aside and taken. A host whose
+ * process still runs may lose its lock so, when it did not answer for that long (its event loop stuck, the process
+ * stopped): the conversations it has open stay its own, by their leases (leases.js), and the host that took the lock
+ * neither opens them nor takes on their programs and journals (heldHosts, adoptLeft()); a window that asks for one hears
+ * why (leaseHeld, with the process named). The host that lost the lock finds out within checkMs of answering again
+ * (reviewLock()) and hands its conversations over one at a time to the host that holds it (retire()), which relays
+ * them meanwhile as from a host of an earlier build. One that never answers again is ended only when a window's user
+ * asks for it (endHeld); what it leaves is then taken on as from a host that crashed (takeOverLeft()), as also once it
+ * exits on its own.
  *
  * Each conversation the host has open is a record: its Conversation object, its events numbered in a ring (ring.js)
  * after the history it had when it opened, the windows attached to it, and a lease (leases.js). Each event goes into
@@ -138,6 +146,9 @@
  *                                         gives them whole, for the window that waits for it to be let go, which
  *                                         answers its prompts with `key` (respondPermission, respondQuestion); null
  *                                         otherwise
+ *   endHeld { instanceId, pid }           { ended, pid, reason?, conversations? }: ends the host of another instance that
+ *                                         holds conversations here and does not answer, once a window's user confirmed it
+ *                                         (heldHosts), and takes on what it left
  *   yield { build, loadedAt, installed, version } or { now }
  *                                         { yielding }: hands the host over to a newer build once that cuts off
  *                                         nothing a conversation does (holdsHandover()), or at once with `now`
@@ -190,7 +201,7 @@ const { EngineError } = require('../engines/contract');
 const { createRing } = require('./ring');
 const { createJournal } = require('./journal');
 const { heldBy } = require('./runners');
-const { createLeases } = require('./leases');
+const { createLeases, holderRuns } = require('./leases');
 const { createState } = require('./state');
 const { privateDir, writeSecret, readJson, writeAtomic, proof, sameProof, processAlive, removeAside } = require('./files');
 const { PROTOCOLS, instanceDirs } = require('./dirs');
@@ -247,6 +258,25 @@ const MAX_ENDED_WORK = 20;
 /* How many subagents that ended a record remembers, so that a late step of one does not count it as running again. */
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
+/* How often, while a host of another instance that still runs holds conversations here, this host looks whether that
+   one hands them over or has gone (heldHosts). */
+const HELD_CHECK_MS = 5000;
+/* How long endHeld waits for the process it ended to be gone. */
+const END_WAIT_MS = 5000;
+/* How many of the conversations a held host has open a leaseHeld error names. */
+const LEASES_NAMED = 50;
+
+/* What tells a file from another made at the same path later: its device, inode and change time. */
+const fileId = (st) => ({ dev: st.dev, ino: st.ino, ctime: st.ctimeMs });
+
+/* The command line of process `pid` on Windows, from Win32_Process, or null when it cannot be read. */
+function commandLineOf(pid) {
+  return new Promise((resolve) => {
+    if (!(Number(pid) > 0)) { resolve(null); return; }
+    require('child_process').execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`],
+      { windowsHide: true, timeout: 15000, encoding: 'utf8' }, (err, out) => resolve(err ? null : String(out || '').trim() || null));
+  });
+}
 const HANDOVER_WAIT_MS = 10000;
 /* How long after a message was handed to a conversation the listings wait for the conversation to give it back; each
    listing waits this way for at most listings.js HOLD_MAX_MS from when it was asked. */
@@ -369,6 +399,15 @@ function pendingItems(ev) {
  *   shared                 optional: the shared folder whose session list records say which conversations are
  *                          temporary and closed (closed-temps.js); sharedHome() when not given
  *   onExit()               called once, after the host has closed
+ *   pid, start             test seams: the process this host names itself by in its lock, leases, stamps and
+ *                          retiring.json, and its start (proc-start.js startOf()); this process's by default
+ *   checkMs                how often the host looks at the lock and at the hosts that hold conversations here, besides
+ *                          the background work of its conversations (CHECK_MS; test seam)
+ *   heldCheckMs            how often, while a host of another instance holds conversations here, this one looks
+ *                          whether that host hands them over or has gone (HELD_CHECK_MS; test seam)
+ *   platform, commandLineOf(pid)
+ *                          test seams of endHeld: the system (process.platform), and a Promise of the command line of
+ *                          process `pid` or null, read only on Windows
  */
 function createHost(deps) {
   const now = deps.now || Date.now;
@@ -391,8 +430,15 @@ function createHost(deps) {
   const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
   const instanceId = crypto.randomBytes(8).toString('hex');
   const inst = instanceDirs(d, instanceId);
-  const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
+  /* The process this host names itself by, and its start (pid, start: test seams). */
+  const myPid = Number(deps.pid) > 0 ? Number(deps.pid) : process.pid;
+  let myStart = null;
+  if (deps.start !== undefined) myStart = deps.start === null ? null : String(deps.start);
+  else { try { myStart = procStart.startOf(myPid); } catch (_) { myStart = null; } }
+  const self = { instanceId, pid: myPid, start: myStart, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
     installed: Number(deps.installed) || 0 };
+  const checkMs = deps.checkMs > 0 ? deps.checkMs : CHECK_MS;
+  const heldCheckMs = deps.heldCheckMs > 0 ? deps.heldCheckMs : HELD_CHECK_MS;
   const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'queuedHandover', 'received', 'handsOverEach'];
   const successorWaitMs = deps.successorWaitMs > 0 ? deps.successorWaitMs : SUCCESSOR_WAIT_MS;
   const turnDueMs = deps.turnDueMs > 0 ? deps.turnDueMs : TURN_DUE_MS;
@@ -422,6 +468,10 @@ function createHost(deps) {
   let metaJson = '';
   let lockTaken = false;
   let checkTimer = null;
+  /* What tells the socket file of the fixed entry this host listens on (entryOurs()), and the server of an entry left
+     open as its file became another host's (dropEntry()). */
+  let entryId = null;
+  let lostEntry = null;
   const conns = new Set();
   /* Each connection's number, which names its window to the host's modules (windowOf()). */
   let connSeq = 0;
@@ -1272,7 +1322,133 @@ function createHost(deps) {
 
   async function lease(engine, id) {
     const got = await leases.acquire(engine, id);
-    if (!got.ok) throw new HostError('leaseHeld', `The conversation ${id} is held by a lease this host could not take.`);
+    if (!got.ok) throw heldError(engine, id, got.holder);
+  }
+  /* Why conversation `id` of `engine` cannot open here, its lease holder `h` still running. One held by a host of
+     another instance that still runs and is not relayed here is noted (noteHeldHost()), and the error names it in `detail`
+     ({ instanceId, pid, conversations: [{ engine, id }] }, the conversations whose leases it holds), for the window to
+     say which process has it and to offer to end it (endHeld). */
+  function heldError(engine, id, h) {
+    const pid = h && Number(h.pid) > 0 ? Number(h.pid) : 0;
+    const iid = h && typeof h.instanceId === 'string' ? h.instanceId : '';
+    if (!pid || !iid || iid === instanceId || (relay && relay.info.instanceId === iid) || !holderRuns(h)) {
+      return new HostError('leaseHeld', `The conversation ${id} is held by a lease this host could not take.`);
+    }
+    noteHeldHost(h, engine, id);
+    const e = new HostError('leaseHeld', `The conversation ${id} is open in the host of instance ${iid} (process ${pid}), which still runs and does not answer on the entry.`);
+    e.detail = { instanceId: iid, pid, conversations: leasesOf(iid) };
+    return e;
+  }
+  /* The conversations whose leases the host of instance `iid` holds: [{ engine, id }], LEASES_NAMED at most. */
+  const leasesOf = (iid) => leases.all().filter((h) => h.instanceId === iid).slice(0, LEASES_NAMED).map((h) => ({ engine: String(h.engine), id: String(h.id) }));
+
+  /* ---------- the hosts of other instances that still run and hold conversations here ---------- */
+
+  /*
+   * heldHosts: instanceId → { instanceId, pid, start, keys: Map<key, { engine, id }>, ending }, the hosts of other
+   * instances whose process still runs and that hold what this host may not take: one whose lock this host took as
+   * stale while it did not answer (takeLock()), one whose leases stand (scanHeld(), leases.js holderRuns()), one that
+   * writes a journal adoptLeft() left to it (runners.js heldBy()). While any is there, the host looks every heldCheckMs
+   * (reviewHeld()) whether it hands its conversations over one at a time (retire(), its retiring.json there): this host
+   * relays them then, as from a host of an earlier build; or whether it has gone: this host takes on what it left as
+   * from a host that crashed (takeOverLeft()). Either way each window hears that its conversations may open
+   * (sessionsChanged with `released`), and a page that said why it could not open one opens it again.
+   */
+  const heldHosts = new Map();
+  let heldTimer = null;
+  /* Notes host `h` (a lease's holder { instanceId, pid, start }, or a stamp { instance, pid, start }), and conversation
+     `id` of `engine` it holds when given; returns its entry, or null for this host's own instance or process. */
+  function noteHeldHost(h, engine = '', id = '') {
+    const iid = String((h && (h.instanceId || h.instance)) || '');
+    const pid = Number(h && h.pid) || 0;
+    if (!iid || iid === instanceId || !(pid > 0) || pid === self.pid || pid === process.pid || closing) return null;
+    let x = heldHosts.get(iid);
+    if (!x) {
+      x = { instanceId: iid, pid, start: h.start === undefined || h.start === null ? null : String(h.start), keys: new Map(), ending: false };
+      heldHosts.set(iid, x);
+      log(`the host of instance ${iid} (process ${pid}) still runs and holds conversations here; they stay its own until it hands them over or has gone`);
+    }
+    if (engine && id) x.keys.set(keyOf(String(engine), String(id)), { engine: String(engine), id: String(id) });
+    if (!heldTimer) {
+      heldTimer = setInterval(() => reviewHeld(), heldCheckMs);
+      if (typeof heldTimer.unref === 'function') heldTimer.unref();
+    }
+    return x;
+  }
+  /* The leases of hosts of other instances that still run (leases.js holderRuns()), each noted. */
+  function scanHeld() {
+    if (closing) return;
+    for (const h of leases.all()) {
+      if (h.instanceId === instanceId || (relay && relay.info.instanceId === h.instanceId) || !holderRuns(h)) continue;
+      noteHeldHost(h, h.engine, h.id);
+    }
+  }
+  /* Each window hears that the conversations of `x` may open now. */
+  function released(x) {
+    for (const { id } of x.keys.values()) broadcast('sessionsChanged', { sessionId: id, released: true });
+  }
+  /* The host of entry `x` hands its conversations over one at a time from `r` (its retiring.json): they are relayed. */
+  function relayHeld(x, r) {
+    heldHosts.delete(x.instanceId);
+    log(`the host of instance ${x.instanceId} (process ${x.pid}) hands its conversations over to this one`);
+    startRelay(r);
+    released(x);
+  }
+  function reviewHeld() {
+    if (closing) return;
+    for (const x of [...heldHosts.values()]) {
+      if (x.ending) continue;
+      /* Relayed: what it leaves is taken on once it has gone (predecessorGone()). */
+      if (relay && relay.info.instanceId === x.instanceId) { heldHosts.delete(x.instanceId); continue; }
+      if (!relay) {
+        const r = relays.findRetiring(d, instanceId);
+        if (r && r.instanceId === x.instanceId) { relayHeld(x, r); continue; }
+      }
+      if (procStart.alive(x.pid, x.start)) continue;
+      heldHosts.delete(x.instanceId);
+      log(`the host of instance ${x.instanceId} (process ${x.pid}), which held ${x.keys.size} conversation(s) here, has gone; taking on what it left`);
+      takeOverLeft().then(() => released(x));
+    }
+    if (!heldHosts.size && heldTimer) { clearInterval(heldTimer); heldTimer = null; }
+  }
+  /* Takes on what a host that was held here left, as a host that starts takes on what one that crashed left: its runners
+     (runners.js inventory()) and journals (adoptLeft()), the requests that may start a program waiting meanwhile. After
+     what was being taken on already, and once the engines are there. */
+  function takeOverLeft() {
+    const before = leftStopped;
+    leftDone = false;
+    const work = (async () => {
+      await Promise.resolve(before).catch(() => {});
+      await configured;
+      try {
+        const list = runners && typeof runners.inventory === 'function' ? await runners.inventory() : [];
+        kept = kept.concat(Array.isArray(list) ? list : []);
+      } catch (e) { log(`looking at the runners the host that was held here left: ${e.message}`); }
+      try { await adoptLeft(); } catch (e) { log(`taking on what the host that was held here left: ${(e && e.stack) || e}`); }
+    })();
+    leftStopped = work.then(() => {
+      leftDone = true;
+      reviewHost();
+      handoff.review();
+    });
+    return leftStopped;
+  }
+  /* Whether the process of held host `x` is that host still, by its start as its lease or lock names it; on Windows,
+     where no start is read, by its command line: this home folder's copy of the host's main.js. Null when that
+     cannot be told. */
+  async function sameHost(x) {
+    const win = (deps.platform || process.platform) === 'win32';
+    if (x.start !== null && !win) {
+      let s = null;
+      try { s = procStart.startOf(x.pid); } catch (_) { s = null; }
+      return s === null ? null : s === x.start;
+    }
+    if (!win) return null;
+    let line = null;
+    try { line = await (typeof deps.commandLineOf === 'function' ? deps.commandLineOf(x.pid) : commandLineOf(x.pid)); } catch (_) { line = null; }
+    if (typeof line !== 'string' || !line.trim()) return null;
+    const low = line.toLowerCase();
+    return /agent-host[\\/]+main\.js/.test(low) && low.includes(path.resolve(d.base).toLowerCase());
   }
 
   /* Whether `dir`, a conversation's folder, is not there any more. */
@@ -1317,7 +1493,14 @@ function createHost(deps) {
       /* One the earlier host still has (retire()) is relayed from it. */
       const holder = relay && relay.alive ? leases.holder(engine, sid) : null;
       if (holder && holder.instanceId === relay.info.instanceId && retiringHolder(holder)) return relayedRecord(sid, engine, cwd);
-      await lease(engine, sid);
+      try { await lease(engine, sid); } catch (e) {
+        /* Held by a host that has begun to hand its conversations over to this one since it was last looked at. */
+        const x = e && e.code === 'leaseHeld' && e.detail && !relay ? heldHosts.get(e.detail.instanceId) : null;
+        const r = x ? relays.findRetiring(d, instanceId) : null;
+        if (!r || r.instanceId !== x.instanceId) throw e;
+        relayHeld(x, r);
+        return relayedRecord(sid, engine, cwd);
+      }
       let conv;
       try {
         conv = await b.session(sid, { ...(cwd ? { cwd } : {}), ...(given ? { folders: given } : {}) });
@@ -1552,6 +1735,9 @@ function createHost(deps) {
       if (holder) {
         held.add(f);
         log(`leaving the journal of ${(m && m.key) || f} to the host ${holder.instance || 'unknown'} (process ${holder.pid}), which still runs and has not let go of it`);
+        const k = String((m && m.key) || '');
+        const at = k.indexOf(':');
+        noteHeldHost(holder, at > 0 ? k.slice(0, at) : '', at > 0 ? k.slice(at + 1) : '');
         continue;
       }
       if (m && m.key) folders.set(m.key, f);
@@ -2096,6 +2282,43 @@ function createHost(deps) {
       if (retiring && retiring.successor === c) { retiring.opencode = !!(p && p.opencode); reviewRetire(); }
       return true;
     },
+    /* A window's user confirmed ending the host that holds a conversation here and does not answer (heldHosts), as a
+       leaseHeld error named it ({ instanceId, pid }). Its process is ended only when it is that host still (sameHost());
+       one that cannot be told so is left running. Once it has gone, what it left is taken on as from a host that
+       crashed (takeOverLeft()) before the answer: { ended: true, pid, conversations }; otherwise { ended: false, pid,
+       reason }: 'notHeld' (no such host holds conversations here now), 'handingOver' (it hands them over to this one
+       already), 'unknown' (the process cannot be told to be that host), 'stillRuns' (it did not end within
+       END_WAIT_MS), or 'refused' with `said`. */
+    async endHeld(p) {
+      const iid = String((p && p.instanceId) || '');
+      const pid = Number(p && p.pid) || 0;
+      scanHeld();
+      if (relay && relay.info.instanceId === iid) return { ended: false, pid, reason: 'handingOver' };
+      const x = heldHosts.get(iid);
+      if (!x || x.pid !== pid || x.ending) return { ended: false, pid, reason: 'notHeld' };
+      x.ending = true;
+      try {
+        if (procStart.alive(x.pid, x.start)) {
+          const same = await sameHost(x);
+          if (same !== true) {
+            log(`not ending process ${pid}: it cannot be told to be the host of instance ${iid}${same === false ? ' (it is another process now)' : ''}`);
+            return { ended: false, pid, reason: 'unknown' };
+          }
+          log(`ending the host of instance ${iid} (process ${pid}), which holds ${x.keys.size} conversation(s) here and does not answer, as a window's user asked`);
+          try { process.kill(pid, 'SIGKILL'); } catch (e) {
+            if (!e || e.code !== 'ESRCH') { log(`ending process ${pid}: ${(e && e.message) || e}`); return { ended: false, pid, reason: 'refused', said: String((e && e.message) || e) }; }
+          }
+          const until = now() + END_WAIT_MS;
+          while (procStart.alive(x.pid, x.start) && now() < until) await new Promise((r) => setTimeout(r, 50));
+          if (procStart.alive(x.pid, x.start)) return { ended: false, pid, reason: 'stillRuns' };
+        }
+        heldHosts.delete(iid);
+        if (!heldHosts.size && heldTimer) { clearInterval(heldTimer); heldTimer = null; }
+        await takeOverLeft();
+        released(x);
+        return { ended: true, pid, conversations: [...x.keys.values()] };
+      } finally { x.ending = false; }
+    },
     windowActions(p, c) { c.actions = (Array.isArray(p && p.names) ? p.names : []).filter((x) => typeof x === 'string').slice(0, 50); return true; },
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
@@ -2339,13 +2562,16 @@ function createHost(deps) {
 
   /* ---------- start and stop ---------- */
 
-  /* Takes run/<host>/host.lock unless a host answers on the entry. True once it is this host's. */
+  /* What the lock holds: this host's instance, process and its start, and build. */
+  const lockOf = () => JSON.stringify({ instanceId, pid: self.pid, start: self.start, build: self.build, at: now() });
+  /* Takes run/<host>/host.lock unless a host answers on the entry. True once it is this host's. A lock taken as stale
+     from a host whose process still runs leaves that host what it holds (noteHeldHost()). */
   async function takeLock() {
     privateDir(d.run);
     for (let i = 0; i < 5; i++) {
       try {
         fs.mkdirSync(d.lock, { mode: 0o700 });
-        fs.writeFileSync(path.join(d.lock, 'instance.json'), JSON.stringify({ instanceId, pid: process.pid, at: now() }), { mode: 0o600 });
+        fs.writeFileSync(path.join(d.lock, 'instance.json'), lockOf(), { mode: 0o600 });
         lockTaken = true;
         return true;
       } catch (e) {
@@ -2363,7 +2589,9 @@ function createHost(deps) {
         await new Promise((r) => setTimeout(r, 300));
       }
       if (freed) continue;
-      log(`the lock of instance ${holder.instanceId || 'unknown'} (process ${holder.pid || 'unknown'}) is stale; taking it`);
+      const runs = procStart.alive(Number(holder.pid), holder.start);
+      log(`the lock of instance ${holder.instanceId || 'unknown'} (process ${holder.pid || 'unknown'}) is stale; taking it${runs ? '; that process still runs, and the conversations it has open stay its own' : ''}`);
+      if (runs) noteHeldHost(holder);
       removeAside(d.lock);
     }
     throw new Error('the single-instance lock could not be taken');
@@ -2375,9 +2603,7 @@ function createHost(deps) {
     /* Each checkpoint this host's programs keep, and each journal it writes, says that this host wrote it, so that a host
        that takes the lock from this one while it still runs leaves them to it (runners.js inventory(), adoptLeft()). */
     {
-      let start = null;
-      try { start = procStart.startOf(process.pid); } catch (_) { start = null; }
-      stamp = { instance: instanceId, pid: process.pid, start, build: self.build, version: self.version, installed: self.installed };
+      stamp = { instance: instanceId, pid: self.pid, start: self.start, build: self.build, version: self.version, installed: self.installed };
       if (runners && typeof runners.setWriter === 'function') runners.setWriter(stamp);
       journal.setWriter(stamp);
     }
@@ -2404,6 +2630,7 @@ function createHost(deps) {
     }
     server.on('error', (e) => log(`the entry: ${e.message}`));
     if (process.platform !== 'win32') { try { fs.chmodSync(d.socket, 0o600); } catch (_) { /* the folder is 0700 anyway */ } }
+    if (process.platform !== 'win32') { try { entryId = fileId(fs.statSync(d.socket)); } catch (_) { entryId = null; } }
     state.flush();
     const claimed = readClaim(d);
     if (claimed && self.build && claimed.build === self.build) buildAt = Math.max(buildAt, claimed.at);
@@ -2427,14 +2654,19 @@ function createHost(deps) {
         reviewHost();
       });
     }
+    /* The conversations another host that still runs holds (heldHosts). */
+    scanHeld();
     /* An engine may learn that a background command ended only when asked (OpenCode looks for its process): with no
-       window to ask, the host does, so that `pending` empties. */
+       window to ask, the host does, so that `pending` empties. The lock is looked at then too (reviewLock()), and the
+       leases of hosts that still run (scanHeld()). */
     checkTimer = setInterval(() => {
+      reviewLock();
+      scanHeld();
       for (const rec of records.values()) {
         if (!turnOver(rec.conv) || !(rec.background.size || (rec.pending && rec.pending.length))) continue;
         try { if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); } catch (_) { /* asked again next time */ }
       }
-    }, CHECK_MS);
+    }, checkMs);
     if (typeof checkTimer.unref === 'function') checkTimer.unref();
     /* A program that ends after the last window has gone, as an engine stops one nothing uses, leaves the host with no
        runner and no window: that starts its wait to exit as a window leaving does. */
@@ -2474,6 +2706,64 @@ function createHost(deps) {
     lockTaken = false;
     const h = readJson(path.join(d.lock, 'instance.json'));
     if (h && h.instanceId === instanceId) removeAside(d.lock);
+  }
+
+  /* Whether the fixed entry is still this host's: on Linux and macOS the socket file it listens on, which a host that
+     took the lock from this one replaced with its own (told apart by its device, inode and change time: the new file
+     may get the inode the removed one had); on Windows the named pipe, which no other host can open while this one
+     listens. */
+  function entryOurs() {
+    if (process.platform === 'win32') return !!server;
+    if (!entryId) return true;
+    let now2 = null;
+    try { now2 = fileId(fs.statSync(d.socket)); } catch (_) { return false; }
+    return now2.dev === entryId.dev && now2.ino === entryId.ino && now2.ctime === entryId.ctime;
+  }
+  /* Stops listening on the fixed entry; resolves once that is done. Closing a listening socket removes its file (libuv
+     unlinks the path it was bound to), and on Linux and macOS that file is another host's once that host took the lock
+     from this one and listens there (entryOurs() false): such a server is left open, not keeping the process up, until
+     the process exits, which removes nothing. */
+  function dropEntry(mine) {
+    const s = server;
+    server = null;
+    if (!s) return Promise.resolve();
+    if (!mine && process.platform !== 'win32') {
+      try { s.unref(); } catch (_) { /* gone */ }
+      lostEntry = s;
+      return Promise.resolve();
+    }
+    return new Promise((r) => { const t = setTimeout(r, 2000); try { s.close(() => { clearTimeout(t); r(); }); } catch (_) { clearTimeout(t); r(); } });
+  }
+  /*
+   * Looks at the lock, every checkMs. A host whose lock another took as stale while this one did not answer (takeLock())
+   * finds it naming that host, which the windows reach on the fixed entry: this host hands its conversations over to it
+   * one at a time (retire()), as to the host of a newer build, and exits once none is left. A lock that is gone, or
+   * names a process that no longer runs, while the entry is still this host's is taken again: the host that moved it
+   * aside found the entry its own to keep, as on Windows, where it cannot open the named pipe this host listens on.
+   * A lock that cannot be read while its folder is there is one being written, and looked at the next time.
+   */
+  function reviewLock() {
+    if (!lockTaken || closing || retiring) return;
+    const file = path.join(d.lock, 'instance.json');
+    const h = readJson(file);
+    if (h && h.instanceId === instanceId) return;
+    const there = fs.existsSync(d.lock);
+    if (!h && there) return;
+    const other = h && procStart.alive(Number(h.pid), h.start) && Number(h.pid) !== self.pid;
+    if (!other && entryOurs()) {
+      if (there) removeAside(d.lock);
+      try {
+        fs.mkdirSync(d.lock, { mode: 0o700 });
+        fs.writeFileSync(file, lockOf(), { mode: 0o600 });
+        log(h ? `the lock named instance ${h.instanceId || 'unknown'} (process ${h.pid || 'unknown'}), which no longer runs, and the entry is still this host's; this host takes the lock again`
+          : 'the lock was gone and the entry is still this host\'s; this host takes the lock again');
+      } catch (e) { if (!e || e.code !== 'EEXIST') log(`taking the lock again: ${(e && e.message) || e}`); }
+      return;
+    }
+    lockTaken = false;
+    log(h ? `the lock is instance ${h.instanceId || 'unknown'}'s (process ${h.pid || 'unknown'}, build ${h.build || 'unknown'}), taken while this host did not answer; handing the conversations over to it one at a time`
+      : 'the lock is gone and another host has the entry; handing the conversations over one at a time');
+    retire({ build: h && typeof h.build === 'string' ? h.build : '', lost: true });
   }
 
   /* Stops the turns that run, and the commands each conversation left running in the background, and waits for both,
@@ -2565,7 +2855,7 @@ function createHost(deps) {
       s.on('error', (e) => log(`the entry for the newer host: ${e.message}`));
       ownServer = s;
       if (process.platform !== 'win32') { try { fs.chmodSync(inst.socket, 0o600); } catch (_) { /* the folder is 0700 anyway */ } }
-      writeAtomic(inst.retiring, `${JSON.stringify({ instanceId, pid: process.pid, socket: inst.socket, build: self.build, to: retiring.to, at: now() })}\n`);
+      writeAtomic(inst.retiring, `${JSON.stringify({ instanceId, pid: self.pid, socket: inst.socket, build: self.build, to: retiring.to, at: now() })}\n`);
     } catch (e) {
       log(`no entry could be opened for the newer host (${(e && e.message) || e}); handing over all at once`);
       retiring = null;
@@ -2576,9 +2866,12 @@ function createHost(deps) {
     unhearHolds();
     for (const sub of moduleSubs.splice(0)) { try { if (typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } }
     listings.stop(new HostError('stopping', 'the conversation host is handing over to a newer build'));
+    /* The entry's file is removed only while it is this host's: a host that took the lock from this one listens on a
+       file of its own there (reviewLock(), `lost`). */
+    const mine = !(w && w.lost) && entryOurs();
     ownsEntry = false;
-    if (server) { const s = server; server = null; try { s.close(); } catch (_) { /* closed */ } }
-    if (process.platform !== 'win32') { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+    dropEntry(mine);
+    if (process.platform !== 'win32' && mine) { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
     if (hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     if (noWindowTimer) { clearTimeout(noWindowTimer); noWindowTimer = null; }
@@ -2716,13 +3009,16 @@ function createHost(deps) {
         log(`left ${count} message(s) of ${left.length} conversation(s) that no turn had answered to the next conversation host (${carried.FILE})`);
       }
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }
-      if (server) await new Promise((r) => { const t = setTimeout(r, 2000); server.close(() => { clearTimeout(t); r(); }); });
+      const entryMine = entryOurs();
+      await dropEntry(entryMine);
       if (ownServer) await new Promise((r) => { const t = setTimeout(r, 2000); ownServer.close(() => { clearTimeout(t); r(); }); });
       if (checkTimer) clearInterval(checkTimer);
+      if (heldTimer) { clearInterval(heldTimer); heldTimer = null; }
       if (retiring && retiring.timer) { clearTimeout(retiring.timer); retiring.timer = null; }
       if (relay) { const rl = relay; relay = null; await rl.dispose(); }
-      /* The fixed entry is the newer host's once this one let go of it (retire()). */
-      if (process.platform !== 'win32' && ownsEntry) { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
+      /* The fixed entry is the newer host's once this one let go of it (retire()), or once a host that took the lock from
+         this one listens there (entryOurs()). */
+      if (process.platform !== 'win32' && ownsEntry && entryMine) { try { fs.unlinkSync(d.socket); } catch (_) { /* removed with the server */ } }
       if (process.platform !== 'win32' && ownServer) { try { fs.unlinkSync(inst.socket); } catch (_) { /* removed with the server */ } }
       try { fs.rmSync(inst.dir, { recursive: true, force: true }); } catch (_) { /* left for the next host */ }
       releaseLock();
@@ -2747,8 +3043,9 @@ function createHost(deps) {
       const r = records.get(keyOf(String(engine), String(id)));
       return r && !r.relay ? { epoch: String(r.epoch), seq: r.ring.seq } : null;
     },
-    /* For the tests. */
+    /* For the tests. reviewLock(): looks at the lock now, as every checkMs. */
     busy: (key) => { const r = records.get(key); return !!r && busy(r); },
+    reviewLock: () => reviewLock(),
     get leftStopped() { return leftStopped; },
     noWindowLoad: () => ({ ...noWindow }),
     moduleApi,

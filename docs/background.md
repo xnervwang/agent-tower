@@ -40,6 +40,14 @@ If Agent Tower's background process crashes or is killed without handing over yo
 - In Codex, OpenCode and Antigravity (`agy`), the tab shows a running turn again from its start while the turn continues. Each step appears once, and pending permission requests and questions appear again. If no turn is running in Codex, your conversation continues where you left off.
 - If your message is still waiting in Agent Tower and has not reached the agent when the background process stops, it is lost. Send it again. This includes a message you queued behind an OpenCode turn or one you sent after you stopped an Antigravity turn.
 
+## If the background process stops answering
+
+If the background process still runs but stops answering for about 30 seconds, the next window that needs it starts a new background process. This can happen if your machine is overloaded or the process is suspended. The new process leaves open conversations with the earlier process so each runs in only one process; in each affected tab, you see "This conversation could not be opened: it is still open in an earlier Agent Tower background process (process <number>), which has stopped answering."
+
+If the earlier process answers again, it hands over its conversations one at a time, as it does [after you update Agent Tower](#after-you-update-agent-tower). A turn in progress finishes in the earlier process, and the tab opens the conversation on its own after handover. The earlier process exits once it hands over its last conversation.
+
+If the earlier process still does not answer, select **End the Earlier Background Process** below the message to see its process number and open conversations. Agent Tower only ends the process if you confirm with **End Process**; on Windows, it also checks that the command line identifies Agent Tower's background process and, if it cannot tell, leaves it running and shows you the process number so you can end it yourself in Task Manager. Once the earlier process ends, the new process takes over its conversations as described in [If the background process stops](#if-the-background-process-stops), and the tab opens the conversation.
+
 ## Scheduled tasks
 
 [Scheduled tasks](scheduled-tasks.md) run only in the background process. If you turn off `agentTower.chat.runInBackground`, no scheduled tasks run. While a task that runs with VS Code closed is active, the background process stays running even when it has nothing to do and no window is open. If you've allowed Agent Tower to add a system entry for restarting the background process, the system starts the process again when it isn't running. See [When each system runs tasks](scheduled-tasks.md#when-each-system-runs-tasks).

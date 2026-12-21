@@ -3068,6 +3068,11 @@ function start(context, log, gate, channel, core) {
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names
        the download command. */
     failAction: (id, f, r) => {
+      /* One an earlier background process still has open: its button ends that process, once the user confirms. */
+      if (f && f.code === 'leaseHeld') {
+        return require('./src/host/held-host').actionFor({ vscode, endHeld: (p) => backend.endHeldHost(p), titleOf: (x) => tabTitle(marks.withoutMarks(restoredTitleOf(x))),
+          reopen: (x) => editor.reopen(x), log }, id, r);
+      }
       if (!f || !reopensAfterDownload(f) || !fetcher.available()) return null;
       if (f.code === 'tooOld' && openCodeConfigured()) return null;
       const { DOWNLOAD_HINT } = require('./src/opencode/server');

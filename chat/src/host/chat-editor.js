@@ -22,7 +22,9 @@
  * it go (watchBackground). A Codex
  * conversation that failed to open otherwise shows the row
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
- * has something to do about gets a button for it under the text.
+ * has something to do about gets a button for it under the text. One an earlier Agent Tower background process still
+ * has open (the host's leaseHeld, src/host/held-host.js) opens on its own once that process hands it over or has gone
+ * (onReleased).
  *
  * From the moment a tab is resolved until its chat page is made, it shows the block a chat page opens with
  * (src/ui/opening-splash.js): the agent's logo, its name with the conversation's title, and Opening…; the chat page has
@@ -573,6 +575,7 @@ class ChatEditorProvider {
     /* What the page offers to do about it (deps.failAction), as downloading the OpenCode it lacked. */
     let action = null;
     try { action = !r.pid && this.deps.failAction ? this.deps.failAction(id, tab.failure, r) || null : null; } catch (_) { action = null; }
+    if (r.code === 'leaseHeld') this.followRelease(id, tab);
     if (action) {
       tab.panel.webview.options = { ...(tab.panel.webview.options || {}), enableScripts: true };
       tab.panel.webview.html = actionPage(`This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label);
@@ -583,6 +586,13 @@ class ChatEditorProvider {
       return;
     }
     tab.panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
+  }
+
+  /* A tab of a conversation an earlier Agent Tower background process still has open opens it once that process lets
+     it go (onReleased). */
+  followRelease(id, tab) {
+    if (tab.released || !this.deps.onReleased) return;
+    try { const s = this.deps.onReleased(id, () => this.retry(id, tab)); if (s) tab.released = s; } catch (_) { /* opened again by hand */ }
   }
 
   /* Shows the history of `id`, which another program has open; false when there is no such page for its engine. */

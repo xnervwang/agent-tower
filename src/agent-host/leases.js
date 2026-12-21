@@ -5,21 +5,37 @@
 'use strict';
 /*
  * One conversation is open in one host at a time. Before a host opens one it creates
- * run/<host>/leases/<engine>-<hash of the id>.json exclusively (O_EXCL), holding { engine, id, instanceId, pid, at }.
- * One host holds the single-instance lock (host.js); beside it may run only an earlier host that hands its
- * conversations over to it one by one (handoff.js), whose leases stand until it lets each conversation go: `live(holder)`
- * says whether a lease's holder is such a host, still running. A lease of any other instance is left over from one
- * that stopped without removing it: it is moved aside and removed (files.js removeAside), and taken again. A lease
- * that cannot be read for a moment is one another process is still writing.
+ * run/<host>/leases/<engine>-<hash of the id>.json exclusively (O_EXCL), holding { engine, id, instanceId, pid, start, at },
+ * `start` the start of its process (proc-start.js startOf(), null where that cannot be read, as on Windows).
+ * A lease stands as long as the process that holds it runs, whoever holds the single-instance lock (host.js): a host
+ * whose lock was taken as stale while it did not answer still has those conversations open, and hands them over once
+ * it finds the lock gone (host.js reviewLock(), retire()). Its process is the one the lease names, started when the
+ * lease says (holderRuns(), the judgement runners.js heldBy() makes of a checkpoint's stamp: where no start is known,
+ * the pid alone); one of this process is of a host that is no longer one, as one host runs in a process. A lease that
+ * names no start, from a build before leases named it, stands only while `live(holder)` says so: whether its holder is
+ * an earlier host that hands its conversations over one by one (handoff.js) and still runs. Any other lease is left
+ * over from one that stopped without removing it: it is moved aside and removed (files.js removeAside), and taken
+ * again. A lease that cannot be read for a moment is one another process is still writing.
  */
 const fs = require('fs');
 const path = require('path');
 const { hashOf } = require('./dirs');
 const { readJson, removeAside } = require('./files');
+const procStart = require('../supervisors/proc-start');
 
 const ENGINE = /^[a-z][a-z0-9-]{0,31}$/;
 
-/* self: { instanceId, pid }; live(holder), optional, whether the host of another instance's lease still runs. */
+/* Whether the process lease holder `h` names still runs, started when the lease says (above); false for a lease that
+   names no start, and for one of this process. */
+function holderRuns(h) {
+  if (!h || typeof h !== 'object' || !Object.prototype.hasOwnProperty.call(h, 'start')) return false;
+  const pid = Number(h.pid);
+  if (!(pid > 0) || pid === process.pid) return false;
+  return procStart.alive(pid, h.start);
+}
+
+/* self: { instanceId, pid, start }; live(holder), optional: whether the holder of another instance's lease that names
+   no start still runs as a host whose leases stand (above). */
 function createLeases({ dir, self, now = Date.now, live = () => false }) {
   const mine = new Map();
   const fileOf = (engine, id) => {
@@ -36,7 +52,7 @@ function createLeases({ dir, self, now = Date.now, live = () => false }) {
       for (let i = 0; i < 5; i++) {
         try {
           const fd = fs.openSync(file, 'wx', 0o600);
-          try { fs.writeSync(fd, JSON.stringify({ engine, id: String(id), instanceId: self.instanceId, pid: self.pid, at: now() })); } finally { fs.closeSync(fd); }
+          try { fs.writeSync(fd, JSON.stringify({ engine, id: String(id), instanceId: self.instanceId, pid: self.pid, start: self.start === undefined ? null : self.start, at: now() })); } finally { fs.closeSync(fd); }
           mine.set(file, String(id));
           return { ok: true };
         } catch (e) {
@@ -44,7 +60,7 @@ function createLeases({ dir, self, now = Date.now, live = () => false }) {
         }
         const h = readJson(file);
         if (ours(h)) { mine.set(file, String(id)); return { ok: true }; }
-        if (h) { let up = false; try { up = live(h) === true; } catch (_) { up = false; } if (up) return { ok: false, holder: h }; }
+        if (h) { let up = false; try { up = holderRuns(h) || live(h) === true; } catch (_) { up = false; } if (up) return { ok: false, holder: h }; }
         if (!h) {
           let age = Infinity;
           try { age = now() - fs.statSync(file).mtimeMs; } catch (_) { continue; }
@@ -66,12 +82,18 @@ function createLeases({ dir, self, now = Date.now, live = () => false }) {
         if (ours(readJson(file))) { try { fs.unlinkSync(file); } catch (_) { /* gone */ } }
       }
     },
-    /* The holder of a lease ({ engine, id, instanceId, pid, at }), or null. */
+    /* The holder of a lease ({ engine, id, instanceId, pid, start, at }), or null. */
     holder(engine, id) {
       try { return readJson(fileOf(engine, id)); } catch (_) { return null; }
+    },
+    /* Every lease that can be read now, as holder() gives each. */
+    all() {
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch (_) { return []; }
+      return names.filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(dir, n))).filter((h) => h && typeof h === 'object' && h.engine && h.id);
     },
     fileOf,
   };
 }
 
-module.exports = { createLeases };
+module.exports = { createLeases, holderRuns };
