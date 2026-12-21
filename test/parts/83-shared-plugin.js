@@ -15,7 +15,7 @@ const path = require('path');
 
 const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 /* Hooks not every agent's part ships: file name -> the agents whose part has it. */
-const ONLY = {};
+const ONLY = { 'skill-search.py': ['claude', 'codex', 'opencode'], 'tell-skill-search.py': ['claude', 'codex', 'opencode'] };
 /* A session id in each agent's format. */
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
   opencode: 'ses_df3c20000ffeFakeSession016', antigravity: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' };

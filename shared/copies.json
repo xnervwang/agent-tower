@@ -29,14 +29,13 @@
     "antigravity": {
       "to": "chat/antigravity-plugin/agent-work-plan",
       "hooks": ["*"],
-      "except": ["retitle.py"],
+      "except": ["retitle.py", "skill-search.py", "tell-skill-search.py"],
       "own": ["antigravity/*"],
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
         "claude/steward-peek.py"],
       "skills": ["maintain", "messages", "supervisor"],
       "skillsMax": 24000,
-      "skillsMove": { "maintain": ["The file"] },
-      "vendor": ["skillfind"]
+      "skillsMove": { "maintain": ["The file"] }
     }
   },
   "files": [
