@@ -64,6 +64,16 @@ function readEnds({ titles, report }) {
     rest: line ? text(line.querySelector('.focus-rest')) : '', log: text(document.getElementById('log')) };
 }
 
+/* Whether a colour as getComputedStyle gives it is transparent. */
+const empty = (c) => /^(transparent|rgba\(0, 0, 0, 0\))$/.test(String(c || ''));
+/* Whether a command's dot as readEnds reads it ({ border: "<width> <style>", fill }) is a ring: a solid edge 1.5px wide
+   as a page whose screen pixel is px page pixels draws it, on whole screen pixels (1px at level 0, 1.44px in a window
+   zoomed out to level -2), with no fill. */
+function ring(d, px) {
+  const [width, style] = String((d && d.border) || '').split(' ');
+  return style === 'solid' && SP.isEdge(width, 1.5, px) && empty(d.fill);
+}
+
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { call, check, shot, until, sleep } = t;
@@ -90,16 +100,8 @@ async function run(t) {
     const rebuild = v1.steps.find((s) => s.words === REBUILD) || {};
     check(!!ended && !!rebuild.end && rebuild.end.text === 'Stopped' && !rebuild.end.failed && rebuild.out === null,
       `the stopped subagent's command "${REBUILD}" says Stopped in the outcome pill, and its box shows only the command`, rebuild);
-    /* A ring: a solid edge 1.5px wide as the page draws it on whole screen pixels (one screen pixel, 1.44px, in a
-       window zoomed out to level -2), with no fill, transparent as getComputedStyle gives it. The reading's border is
-       "<width> <style>". */
     const px = await SP.screenPx(t.page);
-    const empty = (c) => /^(transparent|rgba\(0, 0, 0, 0\))$/.test(String(c || ''));
-    const ring = (d) => {
-      const [width, style] = String((d && d.border) || '').split(' ');
-      return style === 'solid' && SP.isEdge(width, 1.5, px) && empty(d.fill);
-    };
-    check(!!ended && ring(rebuild.dot) && !!lint.dot && !empty(lint.dot.fill) && !ring(lint.dot),
+    check(!!ended && ring(rebuild.dot, px) && !!lint.dot && !empty(lint.dot.fill) && !ring(lint.dot, px),
       `the stopped command's dot is an empty ring, as the Claude Code panel draws a stopped call, and the failed command "${LINT}" keeps its filled dot`, { rebuild: rebuild.dot, lint: lint.dot });
 
     // S2. The foreground rows opened: no box of the subagent.
@@ -144,4 +146,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, ASK };
+module.exports = { run, ASK, ring };
