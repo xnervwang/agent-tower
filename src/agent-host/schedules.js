@@ -70,8 +70,10 @@
  * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, dispose() }
  * (archive() looks at the conversations to archive now): holdsHost() is true
  * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent
- * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), or a run is
- * waiting or under way, for host.js not to end as idle then; fn(holding) hears each change of it.
+ * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), unless the
+ * user chose to run the tasks only while VS Code is open (enabled.json `autostart` false), or a run is waiting or under
+ * way, for host.js not to end as idle then; fn(holding) hears each change of it. With that answer, and for a task set to
+ * run only while VS Code is open, a run due while no window is open is skipped (schedule-dispatch.js, no-window).
  *
  * The entry (autostart.js reconcile) is made to be there while the core wants it (wantsEntry(): the switch on and a
  * task of this machine active, approved and set to run with VS Code closed, of such an agent) and the user allowed it (enabled.json
@@ -150,6 +152,7 @@ function create(opts = {}) {
     }
 
     const delivery = !opts.dispatch && opts.deliver ? require('./schedule-dispatch').create(Object.assign({ api, base, log: say, trustOf,
+      onlyWhileOpen: () => store.enabled().autostart === false,
       onRecorded: (task, mode) => { if (scheduler.notePermission(task.id, task.revision, mode)) say(`scheduled tasks: task ${task.id} keeps the permission mode its first run found, ${mode}`); } },
     typeof opts.deliver === 'object' ? opts.deliver : {})) : null;
 

@@ -17,8 +17,10 @@
  * (midTurnMessage).
  *
  * In order, a run:
- *   0. Is skipped, no-window, when no VS Code window is open and the host cannot continue a conversation of its engine
- *      without one; agent-unknown for an engine the registry does not have (the core leaves such a task alone already).
+ *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open: set to run only
+ *      while VS Code is open (whenClosed false), or any task once the user chose to run the tasks only so
+ *      (opts.onlyWhileOpen()), or the host cannot continue a conversation of its engine without one; agent-unknown for an
+ *      engine the registry does not have (the core leaves such a task alone already).
  *   1. Has the engines loaded. A host no window has configured loads them without one (host.js loadWithoutWindow()):
  *      a load that failed is failed, env-failed; one that loaded an engine or a channel short of what it needs
  *      (`incomplete`, engines-config.js loadable()) fails a run of a conversation of that engine or on that channel,
@@ -56,8 +58,8 @@
  *      the agent not answering.
  *
  * A task that starts a new conversation each time (target kind 'new', SPEC) runs so, each run starting one:
- *   0. Is skipped, no-window, when no VS Code window is open and the host cannot start a conversation of its engine
- *      without one; agent-unknown as above.
+ *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open, as above, or the
+ *      host cannot start a conversation of its engine without one; agent-unknown as above.
  *   1. Has the engines loaded, as above.
  *   2. Looks at the folder as above (folder-changed, untrusted), and at the conversation the task's latest run started
  *      (run.previousKey): while it still runs (a turn, a wait for the user, work in the background) the run is skipped,
@@ -77,7 +79,8 @@
  *
  * opts: api (the module API), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
  * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
- * platform and home (the system and the user's home folder, which say whether macOS asks about a folder).
+ * platform and home (the system and the user's home folder, which say whether macOS asks about a folder),
+ * onlyWhileOpen() (true once the user chose to run the tasks only while VS Code is open).
  *
  * No editor API here.
  */
@@ -394,11 +397,22 @@ function create(opts = {}) {
     return r;
   }
 
+  /* Why a run waits for a VS Code window although its agent could go on without one, or '': the task is set to run only
+     while VS Code is open, or the user chose that for every task. */
+  function keptToWindows(task) {
+    if (task.whenClosed === false) return 'the task runs only while VS Code is open';
+    let only = false;
+    try { only = typeof opts.onlyWhileOpen === 'function' && opts.onlyWhileOpen() === true; } catch (_) { only = false; }
+    return only ? 'the scheduled tasks run only while VS Code is open, as the user chose' : '';
+  }
+
   return async function dispatch(task, run) {
     const t = task.target || {};
     /* 0. */
     const desc = registry.byId(t.engine);
     if (!desc) return out('skipped', `agent-unknown: ${JSON.stringify(String(t.engine || ''))} is no agent this version of Agent Tower knows`);
+    const kept = keptToWindows(task);
+    if (kept && windowsNow() === 0) return out('skipped', `no-window: ${kept}`);
     if (t.kind === 'new') return startNew(task, run, desc);
     if (!desc.resumesWithoutWindow && windowsNow() === 0) return out('skipped', `no-window: ${desc.label} cannot continue a conversation while no VS Code window is open`);
     const e = await engines(t.engine);
