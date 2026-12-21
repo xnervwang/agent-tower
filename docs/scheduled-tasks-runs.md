@@ -49,7 +49,7 @@ The task shows `Paused:` with the reason in red.
 | `its folder moved or changed` | Whether the folder is still at its path, and is the same folder, not a link to another | Records the folder as it is now |
 | `its folder is not trusted` | Trust the folder in VS Code, in a window that opens it | Runs the task again once a window has recorded the folder as trusted |
 | `the conversation now runs with wider permissions than when the task was made` | The conversation's permission mode, for example whether it was switched to bypass permissions | Takes the conversation's current mode as the task's mode from then on |
-| `it failed three times in a row` and the kind of failure | The reasons of the latest runs, under the task's arrow | Runs the task again, counting failures from zero |
+| `it failed three times in a row` and the failure's reason, `it timed out three times in a row`, or `it was skipped three times in a row because the conversation was waiting for you to approve or answer something` | The reasons of the latest runs, under the task's arrow | Runs the task again, counting failures from zero |
 
 Resuming a one-time task restores its scheduled time unless the scheduler already sent the prompt, in which case it marks the task as finished. The task runs at the restored time if it's still ahead; otherwise, the rules for [Missed times](#missed-times) apply.
 

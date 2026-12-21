@@ -80,11 +80,22 @@ const REASONS = Object.freeze({
   'unasked-unconfirmed': 'its new conversations would run every tool without asking, which you have not confirmed',
 });
 
+/* A pause after three runs in a row that ended alike (src/schedules/scheduler.js): pausedReason `failures: <class>`, the
+   class the reason's first word of a failed run, or timeout, or waiting-approval, which the view shows as Skipped, so
+   those three say they were skipped. The class goes in words as a run for it says it; one with none is named as is. */
+function failuresText(cls) {
+  if (cls === 'waiting-approval') return `it was skipped three times in a row because ${REASONS['waiting-approval']}`;
+  if (cls === 'timeout') return 'it timed out three times in a row';
+  if (!cls || cls === 'failed') return REASONS.failures;
+  return `${REASONS.failures} (${typeof REASONS[cls] === 'string' ? REASONS[cls] : cls})`;
+}
+
 function reasonText(reason) {
   const s = String(reason || '').trim();
   if (!s) return '';
   const i = s.indexOf(':');
   const word = i < 0 ? s : s.slice(0, i).trim(), detail = i < 0 ? '' : s.slice(i + 1).trim();
+  if (word === 'failures') return failuresText(detail);
   const known = REASONS[word];
   return known ? (detail ? `${known} (${detail})` : known) : s;
 }
