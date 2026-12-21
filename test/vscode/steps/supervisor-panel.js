@@ -324,30 +324,18 @@ module.exports = {
       check(!!back, 'choosing The conversation in front again shows the list of the conversation in front', await heading());
       /* A row's title with no room for all of it on two lines is cut at the end of the second with an ellipsis, drawn by
          the line clamp, so that its box is two lines high and its words reach further, and its hover gives the whole
-         title before what a click does; a title that fits is whole, with the hover it had. The title is made for the
-         panel it is drawn in: on one line it is at least three times as wide as a row, so that it has no room on two
-         lines whatever the window's size and font, where a title of fixed words that takes more than two lines in one
-         window can fit on two in a wider one or in a narrower font. Whether a title has room is read from a copy of it
-         at its width with no clamp, not drawn, so not from the panel's own measure: its scroll height is not one
-         (src/supervisors/view.js, fitNames()). The picture shows the ellipsis. */
-      const WORDS = ['Port the parser to the streaming tokenizer and keep the old entry points working for one more release',
+         title before what a click does; a title that fits is whole, with the hover it had. The room is the same in
+         every window: the page is held to 480 px wide while the long title is shown, as a panel that narrow would
+         have it, where these words take many more than two lines. Their length cannot make up for a wide window
+         instead: the core keeps a title to 500 characters (src/sources.js), and a panel as wide as a large screen
+         holds about that many on two lines. Whether a title has room is read from a copy of it at its width with no clamp, not drawn, so not
+         from the panel's own measure: its scroll height is not one (src/supervisors/view.js, fitNames()). The picture
+         shows the ellipsis. */
+      const LONG = ['Port the parser to the streaming tokenizer and keep the old entry points working for one more release',
         'move every error message it writes into the shared catalogue so that the translations pick them up',
         'measure the memory the new tokenizer saves on the largest fixtures of the benchmark suite and on the nightly corpus',
         'write down each behaviour that changes for the callers in the migration notes before the release branch is cut',
         'and ask the docs team to review them'].join(', ');
-      const reach = await f.evaluate((text) => {
-        const li = document.querySelector('li.row');
-        if (!li) return null;
-        const s = document.createElement('span');
-        s.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
-        s.textContent = text;
-        li.append(s);
-        const out = { words: s.getBoundingClientRect().width, row: li.getBoundingClientRect().width };
-        s.remove();
-        return out;
-      }, WORDS);
-      const times = reach && reach.words > 0 ? Math.max(1, Math.ceil((3 * reach.row) / reach.words)) : 3;
-      const LONG = Array.from({ length: times }, () => WORDS).join('; ');
       const nameOf = (key) => f.evaluate((k) => {
         const a = document.querySelector(`li.row a.name[data-open="${k}"]`);
         if (!a) return null;
@@ -358,22 +346,26 @@ module.exports = {
         const unclamped = c.getBoundingClientRect().height;
         c.remove();
         return { text: a.textContent, clamp: s.webkitLineClamp, display: s.display, overflow: s.overflowY, cut: unclamped > r.height + 1,
-          height: r.height, unclamped, width: r.width, hover: a.title };
+          height: r.height, unclamped, width: r.width, page: document.body.getBoundingClientRect().width, hover: a.title };
       }, key);
+      const holdWidth = (w) => f.evaluate((x) => { document.body.style.maxWidth = x; }, w);
       /* Renamed as a user would, so that its tab, which the stand-in source finds by its title, is renamed with it. */
       const retitle = (title) => call(`${API} return api.rename({ sourceId: 'codex', sessionId: 'svp-a', title: arg });`, title);
-      const renamed = await retitle(LONG);
+      let renamed = null;
       try {
+        await holdWidth('480px');
+        renamed = await retitle(LONG);
         const cut = (await until(async () => { const x = await nameOf('codex:svp-a'); return x && x.text === LONG && x.cut && x.hover.startsWith(LONG) && x; }, 15000, 300))
           || await nameOf('codex:svp-a');
         const whole = await nameOf('codex:svp-b');
         check(!!cut && cut.text === LONG && cut.cut && cut.clamp === '2' && cut.overflow === 'hidden' && cut.hover === `${LONG}\nGo to the conversation`
           && !!whole && whole.text === 'Docs pass' && !whole.cut && Math.abs(cut.height - 2 * whole.height) <= 1 && whole.hover === 'Go to the conversation',
         'a row\'s title with no room for all of it on two lines ends in an ellipsis at the end of the second, its hover the whole title and then what a click does; one that fits is whole, its hover as it was',
-        { renamed, reach, times, cut: cut && { ...cut, text: `${cut.text.length} characters: ${cut.text.slice(0, 40)}…`, hover: `${cut.hover.length} characters, ending ${JSON.stringify(cut.hover.slice(-30))}` }, whole, length: LONG.length });
-        await look('supervisor-panel-long-title', { expect: 'The Supervisor view: the title of the row that begins Port the parser to the streaming tokenizer takes two lines, and the second line ends in an ellipsis (…), the rest of the title not drawn; the row Docs pass is on one line, whole, with no ellipsis.' },
+        { renamed, cut: cut && { ...cut, text: `${cut.text.length} characters: ${cut.text.slice(0, 40)}…`, hover: `${cut.hover.length} characters, ending ${JSON.stringify(cut.hover.slice(-30))}` }, whole, length: LONG.length });
+        await look('supervisor-panel-long-title', { expect: 'The Supervisor view, its list held to the left part of the panel, about 480 pixels wide: the title of the row that begins Port the parser to the streaming tokenizer takes two lines, and the second line ends in an ellipsis (…), the rest of the title not drawn; the row Docs pass is on one line, whole, with no ellipsis.' },
           page.locator('#workbench\\.parts\\.panel'));
       } finally {
+        await holdWidth('').catch(() => {});
         await retitle('Port the parser');
         await until(async () => (await rows()).some((r) => r.title === 'Port the parser'), 15000, 300);
       }
