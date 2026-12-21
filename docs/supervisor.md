@@ -120,7 +120,7 @@ When all 100 conversations are in use, the row stays unticked and you'll see `No
 
 Each managed conversation has at most one lead, and only the lead acts on it. Any other supervisor that manages it is an observer.
 
-When a supervisor starts or resumes a conversation that has no lead, that supervisor becomes its lead. A conversation left without a lead at any other time goes to whichever supervisor has been managing it the longest.
+When a supervisor starts or resumes a conversation that has no lead, that supervisor becomes its lead. A conversation left without a lead at any other time goes to whichever supervisor has been managing it the longest. [A handover you confirmed with **Take over**](#take-the-lead) takes priority over both if the old lead gave up the conversation before the handover finished. The supervisor you chose becomes the lead as long as it still manages the conversation.
 
 A conversation that's been left without a lead stays that way until a supervisor that manages it is open and isn't archived. When you tick that conversation in an open supervisor, that supervisor becomes its lead at once, even if a supervisor that isn't open started managing it earlier. A supervisor that already manages the conversation becomes its lead when it opens again if the conversation still has no lead. If several open supervisors manage it and aren't archived, the rule in the previous paragraph picks the lead from among them.
 
@@ -253,7 +253,9 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute.
+When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when a message from another conversation is [held in the message box](messages.md#messages-held-for-you-to-review) for you to read and then send or discard. Agent Tower may leave an incoming message there when the receiving conversation runs tools without asking permission. If Claude Code holds one itself, it shows a card asking you to send or discard it.
+
+A new question for you in the plan also triggers an immediate notice. Each supervisor gets at most one notice per minute, whatever it's about. Changes that come during the minute after a notice wait until the minute is up. If a conversation starts waiting for you and a new question appears in the plan during that minute, both arrive in one notice with any other changes waiting to be grouped, as the next paragraph describes.
 
 Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once.
 
