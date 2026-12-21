@@ -1073,16 +1073,17 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
     : null;
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView.
-     A view already shown that is to take the keyboard is asked once more FOCUS_AGAIN_MS later. VS Code's webview reads
-     whether it has the focus only every 250 ms (its pre/index.html trackFocus): a click on the view's own title bar,
-     the + for one, takes the focus from the page, and when that read lands between the click and the view's focus, the
-     blur it reports comes after the focus and VS Code does not pass the focus on into the page, which then has no
-     keyboard until it is clicked. */
+     The view's own page for a new conversation, already shown, that is to take the keyboard (the + in its title bar on
+     that page) is asked once more FOCUS_AGAIN_MS later, while it still shows that page. VS Code's webview reads whether
+     it has the focus only every 250 ms (its pre/index.html trackFocus): the click on the title bar takes the focus from
+     the page, and when that read lands between the click and the view's focus, the blur it reports comes after the
+     focus and VS Code does not pass the focus on into the page, which then has no keyboard until it is clicked. */
   const FOCUS_AGAIN_MS = 400;
   let focusAgain = null;
   function showView(preserveFocus = false) {
     if (view && preserveFocus) { try { view.show(true); return Promise.resolve(); } catch (_) { /* by the command */ } }
-    const shown = !!view && view.visible === true;
+    const ownPage = () => !!view && view.visible === true && !!holder && standing;
+    const shown = ownPage();
     return Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch((e) => {
       log(`showing the chat sidebar: ${(e && e.message) || e}`);
       if (view) { try { view.show(preserveFocus); } catch (_) { /* not shown */ } }
@@ -1091,7 +1092,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       clearTimeout(focusAgain);
       focusAgain = setTimeout(() => {
         focusAgain = null;
-        if (view && view.visible === true) Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch(() => {});
+        if (ownPage()) Promise.resolve(vscode.commands.executeCommand(`${viewId}.focus`)).catch(() => {});
       }, FOCUS_AGAIN_MS);
       if (focusAgain && typeof focusAgain.unref === 'function') focusAgain.unref();
     });
