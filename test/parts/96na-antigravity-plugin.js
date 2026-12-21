@@ -219,10 +219,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       hook(at({ hookEventName: 'PostToolUse', toolCall: { id: 'd1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' }));
       const stop = hook(at({ hookEventName: 'Stop', executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }));
       const reason = String(stop.out.reason || '');
-      /* Each path is one word quoted for the shell as shlex.quote() quotes it: bare when it holds only characters that
-         need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes, as is every path with
-         backslashes on Windows, where run_command uses Windows PowerShell, which takes a single-quoted word as it is. */
-      const word = (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
+      /* Each path is one word, quoted for the shell: elsewhere as shlex.quote() quotes it, bare when it holds only
+         characters that need no quoting, as under a Linux or macOS temporary folder, and otherwise in single quotes; on
+         Windows, where run_command may use Windows PowerShell, PowerShell 7 or cmd.exe, bare or in double quotes, which
+         all three read alike (plan_agent.windows_line(), run in each of them below). */
+      const word = process.platform === 'win32' ? (tail) => `(?:[^\\s'"$\`]*${tail}|"[^"$\`]*${tail}")` : (tail) => `(?:[^\\s']*${tail}|'[^']*${tail}')`;
       const fallback = new RegExp(`unavailable, use run_command with py -3 ${word('/hooks/plan-row\\.py')} ${word(`${conv}\\.json`)} add <state> TITLE`);
       eq([/keeping no work plan/.test(reason), reason.includes(`plan=${path.join(data, `${conv}.json`)}`), fallback.test(reason.split(path.sep).join('/'))],
         [true, true, true], 'the offer of a plan names the row tools with the plan file, and for an unavailable server the row command with the Python found here');
@@ -232,6 +233,108 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const skill = fs.readFileSync(path.join(root, ROOT, 'skills', 'maintain', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
     eq([skill.includes('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/plan-row.py'), /the first row.{0,200}note the plugin added once[^.]*to offer one/.test(skill)],
       [false, true], 'the maintain skill gives no python3 command of its own for the first row, and points to the command in the offer of a plan');
+  }
+
+  /* The line the row command is on Windows (plan_agent.windows_line()), the same on every system: a word that needs
+     quoting in double quotes, the program's from its second character, and, for a word with $ or a backquote, the line
+     for PowerShell alone. */
+  {
+    const cases = [
+      [['py', '-3', 'C:\\h\\plan-row.py', 'C:\\d\\c.json'], 'py -3 C:\\h\\plan-row.py C:\\d\\c.json'],
+      [['python', 'C:\\a b\\plan-row.py', 'C:\\a b\\c.json'], 'python "C:\\a b\\plan-row.py" "C:\\a b\\c.json"'],
+      [['C:/a b/python.exe', 'C:\\a b\\plan-row.py', 'C:\\d\\c.json'], 'C":/a b/python.exe" "C:\\a b\\plan-row.py" C:\\d\\c.json'],
+      [['python', "C:\\o'b & 100% (x86)\\plan-row.py", 'C:\\d\\c.json'], "python \"C:\\o'b & 100% (x86)\\plan-row.py\" C:\\d\\c.json"],
+      [['python', 'C:\\a$b\\plan-row.py', 'C:\\d\\c.json'], "python 'C:\\a$b\\plan-row.py' C:\\d\\c.json"],
+      [['C:/a b/python.exe', "C:\\o'b `x\\plan-row.py", 'C:\\d\\c.json'], "& 'C:/a b/python.exe' 'C:\\o''b `x\\plan-row.py' C:\\d\\c.json"],
+      [['python', 'C:\\O\u2019B \u201cx\u201d\\plan-row.py', 'C:\\d\\c.json'], "python 'C:\\O\u2019\u2019B \u201cx\u201d\\plan-row.py' C:\\d\\c.json"],
+      [['//srv/a b/python.exe', 'C:\\d\\plan-row.py', 'C:\\d\\c.json'], "& '//srv/a b/python.exe' C:\\d\\plan-row.py C:\\d\\c.json"],
+    ];
+    const r = cp.spawnSync(python, ['-B', '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); import plan_agent; '
+      + 'sys.stdout.write(json.dumps([plan_agent.windows_line(w) for w in json.load(sys.stdin)]))', path.join(root, ROOT, 'hooks')],
+    { input: JSON.stringify(cases.map(([w]) => w)), encoding: 'utf8', env: { ...baseEnv, PYTHONIOENCODING: 'utf-8' } });
+    let lines = null;
+    try { lines = JSON.parse(r.stdout); } catch (_) { lines = { unparsed: r.stdout, err: (r.stderr || '').slice(-300) }; }
+    eq(lines, cases.map(([, line]) => line),
+      'on Windows the row command is one line Windows PowerShell, PowerShell 7 and cmd.exe read alike, and for a path with $ or a backquote the line for PowerShell');
+  }
+
+  /* The row command of the offer run as the model runs it, typed into the shell: on Windows into Windows PowerShell,
+     PowerShell 7 and cmd.exe (with /s and without), each of which run_command may use there, and elsewhere into sh. The
+     plugin is under a home folder with no space, one with a space, where on Windows Python is started by its path
+     there, one with characters those shells read outside quotes, and one with a $, which on Windows only PowerShell
+     takes. Each run adds a row, which must then be in the plan file. */
+  {
+    const win = process.platform === 'win32';
+    const ps = (exe) => (line, env) => cp.spawnSync(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')],
+      { encoding: 'utf8', env, windowsHide: true, timeout: 60000 });
+    const cmd = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+    const shells = [];
+    if (win) {
+      shells.push(['Windows PowerShell', ps(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')), true]);
+      if (cp.spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0'], { windowsHide: true, timeout: 60000 }).status === 0) shells.push(['PowerShell 7', ps('pwsh'), true]);
+      else note('no PowerShell 7 (pwsh) here: the row command was run in Windows PowerShell and cmd.exe only');
+      shells.push(['cmd.exe /s /c', (line, env) => cp.spawnSync(cmd, ['/d', '/s', '/c', `"${line}"`], { encoding: 'utf8', env, windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 }), false]);
+      shells.push(['cmd.exe /c', (line, env) => cp.spawnSync(cmd, ['/d', '/c', line], { encoding: 'utf8', env, windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 }), false]);
+    } else {
+      shells.push(['sh', (line, env) => cp.spawnSync('/bin/sh', ['-c', line], { encoding: 'utf8', env, timeout: 60000 }), true]);
+    }
+    const exe = cp.spawnSync(python, ['-c', 'import os, sys; b = os.path.join(sys.base_prefix, "python.exe"); print(b if os.path.isfile(b) else sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+    const homes = [['agy-row-home', false, false], ['agy row home', true, false], ["agy o'b & 100% (x86) ^!", false, false], ['agy a$b', false, true]];
+    const got = [];
+    const forms = [];
+    const links = [];
+    try {
+      for (const [name, byPath, onlyPs] of homes) {
+        const h = tmp(name);
+        const g = path.join(h, '.gemini');
+        const pl = path.join(g, 'config', 'plugins', 'agent-work-plan');
+        fs.cpSync(path.join(root, ROOT), pl, { recursive: true });
+        const d = path.join(g, 'plugins', 'data', 'agent-work-plan-agent-tower');
+        fs.mkdirSync(d, { recursive: true });
+        fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({ remindMinCalls: 1, offerMinToolCalls: 1, offerMinTurns: 1 }));
+        let program = python;
+        if (win && byPath) {
+          /* The Python Agent Tower fetches is started by its path in the home folder, which then holds a space. */
+          const link = path.join(h, 'py dir');
+          fs.symlinkSync(path.dirname(exe), link, 'junction');
+          links.push(link);
+          program = path.join(link, path.basename(exe)).split(path.sep).join('/');
+        }
+        fs.writeFileSync(path.join(pl, 'hooks', 'launcher.json'), JSON.stringify({ row: [program] }));
+        const conv = 'c0ffee00-0000-4000-8000-0000000000f' + homes.findIndex(([n]) => n === name);
+        const run = (ev, more) => cp.spawnSync(python, ['-B', path.join('hooks', 'run-event.py')], { cwd: pl, encoding: 'utf8', timeout: 60000,
+          input: JSON.stringify({ ...event(ev, { conversationId: conv, rootConversationId: conv, transcriptPath: path.join(h, 'transcript.jsonl'), ...more }) }),
+          env: { ...baseEnv, HOME: h, USERPROFILE: h } });
+        run('PreInvocation', { invocationNum: 0, lastUserInput: 'sort out the release notes' });
+        run('PostToolUse', { toolCall: { id: 'e1', name: 'run_command', args: { CommandLine: 'ls' } }, result: 'a b' });
+        let reason = '';
+        try { reason = String(JSON.parse(run('Stop', { executionNum: 0, terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }).stdout).reason || ''); } catch (_) { reason = ''; }
+        const m = /use run_command with (.+) add <state> TITLE/.exec(reason);
+        const command = m ? m[1] : '';
+        const plan = path.join(d, `${conv}.json`);
+        forms.push([name, win ? (onlyPs ? command.startsWith(`${program} '`) : !/'/.test(command.replace(/"[^"]*"/g, ''))) : command.startsWith(`${program} `)]);
+        for (const [shell, start, takesDollar] of shells) {
+          if (onlyPs && win && !takesDollar) continue;
+          const title = `by-${shell.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '')}`;
+          const r = start(`${command} add todo ${title}`, { ...baseEnv, HOME: h, USERPROFILE: h });
+          let titles = [];
+          try { titles = (JSON.parse(fs.readFileSync(plan, 'utf8')).nodes || []).map((n) => n.title); } catch (_) { titles = []; }
+          got.push([name, shell, r.status, titles.includes(title) ? 'added' : `not added: ${(r.stderr || r.stdout || String(r.error || '')).trim().slice(-200)}`]);
+        }
+        /* The block injected once the plan has a row gives the same command. */
+        const block = run('PreInvocation', { invocationNum: 0, lastUserInput: 'next turn' });
+        let said = '';
+        try { said = steps(JSON.parse(block.stdout)).join('\n'); } catch (_) { said = ''; }
+        forms.push([`${name}: block`, !!command && said.includes(`use run_command with ${command} set|add`)]);
+      }
+    } finally {
+      /* The junction alone, not the folder it points to. */
+      for (const link of links) { try { fs.rmdirSync(link); } catch (_) { fs.unlinkSync(link); } }
+    }
+    eq(forms, homes.flatMap(([name]) => [[name, true], [`${name}: block`, true]]),
+      `the offer and the injected block give the row command ${win ? 'in double quotes, and for a path with $ the line for PowerShell' : 'quoted as shlex.quote() quotes it'}`);
+    eq(got, got.map(([name, shell]) => [name, shell, 0, 'added']),
+      `the row command adds the row when typed into ${shells.map(([s]) => s).join(', ')}, under a home folder with no space, with a space, with ' & % ( ) ^ ! and with $`);
   }
 
   /* Events it does not answer, a subagent's events, and input it cannot read all give {}. */
