@@ -47,6 +47,10 @@ const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]'
 const HANDOVER_MS = 120000;
 /* How long the step watches the swapped window while the work goes on, in case a host hands over during it. */
 const WATCH_MS = 20000;
+/* How long the command's page has, after a window comes back, to be found and to show the command running, in all:
+   on a Windows runner it was still catching up 40 s after the window came back and showed the command running 20 s
+   later, and on a GitHub macOS runner it was not found in the first 30 s. */
+const PAGE_BACK_MS = 60000;
 
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
@@ -175,19 +179,30 @@ async function round(t, n, mix) {
   /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
      A page can take a while to come back after a reload, the first one most: on a Windows runner the command's page,
      the first one read, was still catching up 40 s after the window came back and showed the command running 20 s
-     later, while the older host ran the command all along. `busy` says whether that page was found and how long it
-     took to show the command running. */
+     later, while the older host ran the command all along. So the page is looked for again until it comes back, and a
+     page that went away is looked for anew, within PAGE_BACK_MS in all with the wait for the command to show as
+     running. `busy` says whether that page was found, how long it took to be found (-1 if it was not) and how long to
+     show the command running. */
   const work = async (busy, ask, ocWait) => {
     const from = Date.now();
-    const fb = await front(busy.id, 30000);
-    const found = Date.now() - from;
-    const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 30000));
+    let fb = null;
+    let found = -1;
+    const shows = (f) => f.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null)
+      .catch(() => { fb = null; return null; });
+    const running = !!(await until(async () => {
+      if (!fb) {
+        fb = await front(busy.id, 5000);
+        if (!fb) return null;
+        if (found < 0) found = Date.now() - from;
+      }
+      return shows(fb);
+    }, PAGE_BACK_MS));
     const shown = Date.now() - from;
     const fa = await front(ask.id, 30000);
     const asking = !!fa && !!(await until(() => fa.$(ALLOW), 10000));
     const fo = ocWait ? await front(ocWait, 30000) : null;
     const ocAsking = !!fo && !!(await until(() => fo.$(ALLOW), 10000));
-    return { running, asking, ocAsking, busy: { page: !!fb, foundMs: found, runningMs: running ? shown : -1 } };
+    return { running, asking, ocAsking, busy: { page: found >= 0, foundMs: found, runningMs: running ? shown : -1 } };
   };
   const opened = [];
   let out = null;
