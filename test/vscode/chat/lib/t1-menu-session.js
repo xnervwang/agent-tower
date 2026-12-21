@@ -10,8 +10,9 @@
  *   - /help in a conversation whose program has not started (the folder not trusted for Claude Code, its question
  *     answered with Cancel) opens the Slash commands dialog, its filter box and the commands, and starts no program;
  *   - with nothing running in the background, /workflows and /tasks open the Agent map with this conversation's card
- *     alone, and leave no pill under the box, while it is open (the pill's element takes no room there) and once it
- *     closes;
+ *     alone, and after it, while agentTower.chat.scheduledTasks is on, as by default, Agent Tower's Scheduled tasks
+ *     section with only its entry, Schedule a task for this conversation (lib/map-schedule-entry.js), and leave no pill
+ *     under the box, while it is open (the pill's element takes no room there) and once it closes;
  *   - Open Claude in Terminal, the Customize section's last row, opens a terminal named Claude Code in the
  *     conversation's folder that, as Claude Code's, runs the user's shell and in it the channel's program with the
  *     channel's arguments alone (no --resume), and closes once that ends with exit code 0;
@@ -27,6 +28,7 @@ const path = require('path');
 const { shellKind, commandLine } = require('../../../../chat/src/host/claude-terminal');
 const { kit, readMenu, rowOf, sectionOf, startsIn, sentIn, linesOf, STAND_IN, EDITOR } = require('./t1-menu');
 const HOLD = require('../helper/stand-in-turns/t1-menu-hold');
+const SE = require('./map-schedule-entry');
 
 const TRUST = 'Trust this folder in Claude Code?';
 const ASK = 'Start a new session?';
@@ -116,6 +118,7 @@ async function run(t) {
     /* The message goes once its program has started, as a message typed while it starts may come back to the box. */
     check(!!await until(() => (startsIn(log).length > startsThen ? true : null), 30000), 'with the folder trusted, its stand-in program starts once the page is up', linesOf(log));
     check(await k.send(f, log, `[turn:echo] ${READY}`), 'the first message goes to the stand-in program', { sent: sentIn(log), box: (await f.evaluate(readMenu)).input });
+    const sched = await SE.scheduledOn(call).catch(() => null);
     /* The message holds READY too: the reply is its second time in the log. */
     const replied = await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && x.log.split(READY).length > 2 ? x : null; }, 30000, 500);
     check(!!replied, "a first message plays the stand-in's turn, which ends with its reply", (await f.evaluate(readMenu)).log.slice(0, 500));
@@ -125,9 +128,13 @@ async function run(t) {
       await f.press('#input', 'Enter');
       const map = await until(async () => { const x = await f.evaluate(readMap); return x.open ? x : null; }, 10000);
       const got = map || await f.evaluate(readMap);
-      check(!!map && map.title === 'Agent map' && map.sections.length === 1 && /\bmap-me\b/.test(map.sections[0].cls) && map.sections[0].cards.length === 1
-        && /Main agent/.test(map.sections[0].cards[0]) && map.sections[0].dots[0] === 'dot-stopped' && !map.pill,
+      const mine = SE.others(got.sections, (s) => s.cls);
+      check(!!map && map.title === 'Agent map' && mine.length === 1 && /\bmap-me\b/.test(mine[0].cls) && mine[0].cards.length === 1
+        && /Main agent/.test(mine[0].cards[0]) && mine[0].dots[0] === 'dot-stopped' && !map.pill,
       `/${name} with nothing in the background opens the Agent map with this conversation's card alone, "Main agent" on it, its dot that of an idle conversation, and no pill`, got);
+      const tail = await until(async () => { const x = await f.evaluate(SE.readSchedule); return SE.bare(x, sched) ? x : null; }, 5000);
+      check(!!tail, sched ? `and after it, as ${SE.SETTING} is on, Agent Tower's Scheduled tasks section with no count and no card, only "${SE.ENTRY}"`
+        : `and, as ${SE.SETTING} is off, no Scheduled tasks section`, tail || { on: sched, sections: await f.evaluate(SE.readSchedule) });
       /* The pill's element holds the dialog, so it stays shown; it takes no room in the row under the box and draws nothing. */
       /* Of no width or no height it paints none of its fill; it draws nothing if no edge, shadow, outline or summary of its own shows either. */
       const bare = (x) => !!x && x.position === 'absolute' && (x.width === 0 || x.height === 0) && x.edges.every((w) => w === 0)
@@ -136,7 +143,7 @@ async function run(t) {
         `and while it is open the pill's element takes no room under the box and draws nothing there, no empty circle beside the context ring`, got.box);
       if (map && name === 'workflows') {
         await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
-          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." at its top (the reply under it may be covered by the dialog), and near the top of the page a dialog titled "Agent map" with a close button. Under its title the quiet line "Agents and tasks show here while they run.", then, with no section heading, one row: a grey dot, the conversation\'s title "[turn:echo] Ready." in bold and a chevron at the row\'s right, and under the title the grey line "Main agent · Default" with the tokens in context. No other row (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box: nothing between the context ring and the model\'s name.' });
+          expect: `A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." at its top (the reply under it may be covered by the dialog), and near the top of the page a dialog titled "Agent map" with a close button. Under its title the quiet line "Agents and tasks show here while they run.", then, with no section heading, one row: a grey dot, the conversation's title "[turn:echo] Ready." in bold and a chevron at the row's right, and under the title the grey line "Main agent · Default" with the tokens in context.${sched ? ` Under it a section headed "SCHEDULED TASKS" with no count, holding only a "${SE.ENTRY}" button.` : ''} No other row (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box: nothing between the context ring and the model's name.` });
       }
       await f.locator('#background .map-close').first().click({ timeout: 5000 }).catch(() => f.press('#input', 'Escape'));
       const shut = await until(async () => { const x = await f.evaluate(readMap); return !x.shown ? x : null; }, 5000);

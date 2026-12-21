@@ -19,10 +19,11 @@ const path = require('path');
 const GLOBAL = Object.freeze([
   /^agentTower\.timeZone$/, /^agentTower\.chat\.timeZone$/, /^agentTower\.chat\.sound$/, /^claude\.(thinkingLevel|lastPermissionMode)$/,
   /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.peerOrder:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/, /^agentTower\.chat\.conversationViews$/,
-  /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
-  /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|chromeExtensionNoticeDismissed)$/,
+  /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart|officialButtonsTold)$/,
+  /^agentTower\.chat\.(plusSettingsTaken|renamedSettingsTaken|openCodeWanted|openCodeRecentModels|openCodeModel|chromeExtensionNoticeDismissed)$/,
   /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
-  /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory|codexPromptRecall)$/,
+  /^agentTower\.chat\.(claudePromptHistory|openCodePromptHistory|codexPromptRecall|messageSent)$/,
+  /^agentTower\.scheduledTasks\.(told|autostart|launcherSeen)$/,
 ]);
 /* Kept for this workspace. */
 const WORKSPACE = Object.freeze([

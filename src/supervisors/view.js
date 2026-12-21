@@ -385,7 +385,9 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
    wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
    tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
-   an unticked row too. */
+   an unticked row too. The buttons have the border VS Code draws round its own, with the padding a pixel smaller for
+   it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast theme marks
+   a button only with its contrast border. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -396,7 +398,7 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .steward{display:inline-flex;margin-left:6px;vertical-align:-.2em}.steward svg{width:16px;height:16px}
 .steward .lt,body.vscode-light .steward .dk,body.vscode-high-contrast-light .steward .dk{display:none}body.vscode-light .steward .lt,body.vscode-high-contrast-light .steward .lt{display:inline-flex}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
-button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
 .every{display:flex;align-items:center;gap:4px;white-space:nowrap}.every:has(input:disabled){opacity:.6}input:disabled{pointer-events:none}
 input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;

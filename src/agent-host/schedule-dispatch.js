@@ -33,11 +33,12 @@
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
  *      that waits for the user to approve or answer something is not sent to (waiting-approval).
  *   4. Looks at the folder and the permission mode: a folder whose real path is not there, or is not the one the task
- *      was made for (task.trust.realPath), is folder-changed; one the windows marked not trusted (trust.js trustOf) is
- *      untrusted; a conversation whose permission mode now lets more run without asking than when the task was made
- *      (task.permission.recorded, src/schedules/permission.js) is permission-widened. Each pauses the task. A task made
- *      while the mode could not be read takes the mode the first run finds (onRecorded), unless that mode runs every
- *      tool unasked.
+ *      was made for (task.trust.realPath; on Windows compared without regard to case, folder-key.js sameFolder(), as
+ *      VS Code gives a drive letter in lower case and the real path has it as the disk keeps it), is folder-changed;
+ *      one the windows marked not trusted (trust.js trustOf) is untrusted; a conversation whose permission mode now lets
+ *      more run without asking than when the task was made (task.permission.recorded, src/schedules/permission.js) is
+ *      permission-widened. Each pauses the task. A task made while the mode could not be read takes the mode the first
+ *      run finds (onRecorded), unless that mode runs every tool unasked.
  *   5. Sends the prompt under the scheduled task's first line (chat/src/timer-line.js), which says the schedule sent it,
  *      not the user, answering nothing; what an engine adds to such a message is the host's delivery's (codex-deliver.js
  *      extra(): Codex's turnTrigger agent_tower_schedule). A turn begun since the wait ended is waited for again where
@@ -93,6 +94,7 @@ const registry = require('../engines/registry');
 const { SETTLE_MS } = require('../engines/codex/wakeup');
 const { wallOf } = require('../schedules/time');
 const { placeOf } = require('../schedules/protected-folder');
+const { sameFolder } = require('./folder-key');
 
 const POLL_MS = 5000;
 /* How long a program that did not start must have been waited for to be taken for one macOS held back at its prompt:
@@ -215,7 +217,7 @@ function create(opts = {}) {
     let real = '';
     try { real = realpath(cwd); } catch (_) { return out('skipped', `folder-changed: its folder ${cwd} is not there`); }
     const was = task.trust && typeof task.trust.realPath === 'string' ? task.trust.realPath : '';
-    if (was && real !== was) return out('skipped', `folder-changed: its folder ${cwd} is ${real} now, not ${was}`);
+    if (was && !sameFolder(real, was, { platform: where.platform })) return out('skipped', `folder-changed: its folder ${cwd} is ${real} now, not ${was}`);
     let tr = null;
     try { tr = trustOf(cwd); } catch (_) { tr = null; }
     if (tr && tr.state === 'untrusted') return out('skipped', `untrusted: VS Code does not trust its folder ${tr.realPath || real}`);

@@ -1,0 +1,14 @@
+{
+  "id": "bottom-stack",
+  "what": "The foot of the Claude Code, Codex, OpenCode and Antigravity pages while a request waits: the request (a command's approval, a plan to accept, a question) stands still as the log scrolls and as rows come in, the messages queued behind the turn and the working line end the log over it rather than under it, and it stands clear of the plan bar and the message box, whole on the page, about 700 and 300 pixels wide",
+  "steps": [
+    "bottom-stack"
+  ],
+  "looks": [
+    "bottom-stack-claude-700",
+    "bottom-stack-claude-300"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

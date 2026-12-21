@@ -338,9 +338,9 @@ input[type=checkbox]:disabled{opacity:.5;cursor:default}.check:has(input:disable
 .preview .label{display:block;font-weight:600;margin:0 0 2px}.preview ol{margin:0 0 6px;padding-left:1.4em}.preview .none{opacity:.8}
 .error{color:var(--vscode-errorForeground);min-height:1.2em;margin:0 0 10px}.error.notice{color:var(--vscode-editorWarning-foreground,var(--vscode-foreground))}
 .buttons{display:flex;gap:8px}
-button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:4px 14px;cursor:pointer;border-radius:2px}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:3px 13px;cursor:pointer;border-radius:2px}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
-button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
+button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
 button:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}`;
 
 /* The page's script: it sends the fields whenever one changes, and on Create or Save, and shows what comes back. */

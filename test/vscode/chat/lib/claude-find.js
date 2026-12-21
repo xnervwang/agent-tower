@@ -8,8 +8,9 @@
  * page's own bar (chat/media/claude-find.js) and not VS Code's find box, both with the keyboard in the page and with it
  * on the tab's title, where the key reaches VS Code and Find in Conversation passes it to the page
  * (agentTower.chat.findBarTabInFront). Words typed count their matches ("1 of N") and Esc closes the bar. The
- * conversation is a new Claude Code one, which needs no program before its first message, with a made-up turn posted
- * to its page the way the extension posts one. VS Code's find box, opened once by its own command, shows the selector
+ * conversation is a new Claude Code one, Claude Code's channel the stand-in claude program while the step runs
+ * (lib/claude-program.js), with a made-up turn posted to its page the way the extension posts one; no message is sent
+ * to the program. VS Code's find box, opened once by its own command, shows the selector
  * the checks read is the box's. Then a turn that calls an MCP tool: while its Request is folded the bar does not look
  * in the call's input, as Claude Code's panel draws none there, and going to the result's match opens the row and
  * leaves Request folded; with Request open the input counts too.
@@ -17,6 +18,7 @@
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { helpers } = require('./window');
+const { withClaudeProgram } = require('./claude-program');
 
 const WORD = 'needle';
 /* A word of the reply the second search types over the first one's, which the bar keeps and selects when it opens again. */
@@ -93,7 +95,7 @@ function readBar() {
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
-async function run(t) {
+async function steps(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   const { viaUi } = helpers(call);
   /* The step before may have just reloaded the window: a moment after it starts, Agent Tower opens again the chat tabs
@@ -118,8 +120,8 @@ async function run(t) {
   } else {
     console.log("  note  Claude Code did not ask whether it trusts the folder here");
   }
-  /* No program is signed in here, so the page is Claude Code's sign-in page over the conversation, as its panel's is:
-     its Cancel shows the conversation. */
+  /* Where Claude Code finds no sign-in, the page is its sign-in page over the conversation, as its panel's is: its
+     Cancel shows the conversation. The stand-in's channel decides the sign-in itself, so with it none shows. */
   const signInCancel = chat.locator('#clSignIn:not([hidden]) .signin-button', { hasText: 'Cancel' });
   if (await until(async () => ((await signInCancel.count()) > 0) || null, 20000)) {
     await signInCancel.first().click();
@@ -237,5 +239,9 @@ async function run(t) {
   }
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 }
+
+/* The steps with the stand-in claude program as Claude Code's channel: a new Claude Code conversation opens no tab
+   while no program is found (lib/claude-program.js). */
+const run = (t) => withClaudeProgram(t, () => steps(t));
 
 module.exports = { run, viewOf, mcpViewOf, readBar, readMcp };

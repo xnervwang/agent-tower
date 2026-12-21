@@ -8,7 +8,9 @@
  * folder reached through a link, or written with a trailing separator, is the same folder, and two windows that open it
  * by different paths find the same file. The real path is fs.realpathSync's native form, which on macOS and Windows
  * also gives the folder's casing as the disk keeps it; on Windows, whose paths are compared without case, the hash is
- * taken of the lower-cased path. A folder that does not exist has no real path and no key.
+ * taken of the lower-cased path. A folder that does not exist has no real path and no key. sameFolder() compares two
+ * real paths by that same rule, for a check that a folder is still the one it was (schedule-dispatch.js): on Windows
+ * c:\work and C:\Work are one folder.
  *
  * Used by the windows and by the host alike.
  */
@@ -31,6 +33,12 @@ function keyOfReal(real, { platform = process.platform } = {}) {
   return crypto.createHash('sha256').update(platform === 'win32' ? r.toLowerCase() : r).digest('hex').slice(0, 16);
 }
 
+/* Whether real paths `a` and `b` are one folder: the same path, without regard to case on Windows; false for an empty one. */
+function sameFolder(a, b, { platform = process.platform } = {}) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  return platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 /* { realPath, key } of folder `p`, or null when it cannot be resolved. */
 function folderKey(p, opts = {}) {
   const realPath = realFolder(p, opts);
@@ -39,4 +47,4 @@ function folderKey(p, opts = {}) {
 
 const KEY = /^[0-9a-f]{16}$/;
 
-module.exports = { realFolder, keyOfReal, folderKey, KEY };
+module.exports = { realFolder, keyOfReal, folderKey, sameFolder, KEY };
