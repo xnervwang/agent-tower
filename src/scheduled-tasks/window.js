@@ -366,7 +366,7 @@ function create(deps) {
       const yes = 'Delete';
       const starts = item.task.target && item.task.target.kind === 'new';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true,
-        detail: starts ? 'It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found in the session list.'
+        detail: starts ? 'It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found under Archived in the Conversations list.'
           : 'It stops running. Its conversation stays as it is.' }, yes);
       if (pick !== yes) return;
       r = await ask().remove(item.task.id);
