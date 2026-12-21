@@ -24,7 +24,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 
 | State | Icon | What it means |
 | --- | --- | --- |
-| discussing | Amber speech bubbles | Being talked over, not agreed yet |
+| discussing | Yellow speech bubbles | Being talked over, not agreed yet |
 | to do | Purple circle | Agreed, not started |
 | doing | Blue triangle | Under way |
 | waiting | Grey clock | Held up: on you, a build or CI, someone else, another conversation or something else |
@@ -32,7 +32,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 | done | Green check | Finished |
 | dropped | Faint grey slashed circle | Decided against, with the reason in its description |
 
-A waiting row with a question for you shows an amber question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
+A waiting row with a question for you shows a yellow question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
 
 Done and dropped rows are closed; every other state, parked included, is open.
 
@@ -131,6 +131,8 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | The plan as it was a moment ago | All | The file was being written | Nothing: it is read again about 2 seconds after it was written |
 | `No work plan for the conversation in front.` although the conversation has a plan file | All | The file is over 8 MB | See [Limits](#limits) |
 
+Antigravity shows no row when Python 3 is missing. Its plugin then has no hooks, MCP server or skills, so the model gets neither the plan nor the tools to change it. See [When Agent Tower installs the plugin](antigravity.md#when-agent-tower-installs-the-plugin).
+
 With both copies loaded, each Codex conversation has two plans, and both plugins send the same reminders to the agent.
 
 ## Steer the plan
@@ -143,7 +145,7 @@ Refer to a row by its number, as in `close 3` or `put 2.1 back to todo`. To answ
 
 While the plan has open rows, the plugin reminds the agent of the plan at the start of each turn. When the open rows have changed since the plugin last showed them, the reminder lists them with their numbers. Otherwise, the reminder is a single line with the file's location.
 
-In Claude Code and Codex, the plugin also gives the agent a skill with rules for keeping the plan. OpenCode gets only the shorter instructions that come with the plan each turn.
+In Claude Code, Codex and Antigravity, the plugin also gives the agent a skill with rules for keeping the plan. OpenCode gets only the shorter instructions that come with the plan each turn.
 
 | When | The agent |
 | --- | --- |
