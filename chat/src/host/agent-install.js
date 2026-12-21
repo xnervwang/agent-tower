@@ -73,6 +73,7 @@ const newEnginePick = require('./new-engine');
 const engineRegistry = require('../../../src/engines/registry');
 const { language } = require('../../../src/conversations-text');
 const { createInstallTerminal } = require('./install-terminal');
+const noticeTime = require('../../../src/notice-time');
 
 /* Each engine's install steps, from its description in the registry (src/engines/registry.js install). */
 const STEPS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.install])));
@@ -352,7 +353,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
       return { label: engineRegistry.labelOf(id), description: state === 'found' ? t.found : state === 'missing' ? t.absent : t.unknown, engine: id, buttons: button };
     };
     const pickOne = async (id) => {
-      if (known(id) === 'found') { Promise.resolve(vscode.window.showInformationMessage(t.installed(engineRegistry.labelOf(id)))).catch(() => {}); return true; }
+      if (known(id) === 'found') { Promise.resolve(noticeTime.info(vscode, t.installed(engineRegistry.labelOf(id)))).catch(() => {}); return true; }
       return offer(id);
     };
     if (typeof vscode.window.createQuickPick !== 'function') {
@@ -382,7 +383,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
     const step = stepOf(engine, platform);
     if (!step || !order.includes(engine)) return Promise.resolve(false);
     const t = wordsOf(lang());
-    return Promise.resolve(vscode.window.showErrorMessage(String(text), t.install(step.name)))
+    return Promise.resolve(noticeTime.error(vscode, String(text), t.install(step.name)))
       .then((pick) => (pick === t.install(step.name) ? offer(engine) : false), () => false);
   }
 
