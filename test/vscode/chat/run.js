@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>]
+ * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>] [--time-limit <minutes>|off]
  *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
  *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
  *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]] [--corpus <folder>]
@@ -163,7 +163,13 @@
  * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. --no-shots (or
  * AGENT_TOWER_CHAT_UI_SHOTS=off) leaves out the steps' pictures in <out>/shots, for a run whose pictures are not looked
  * at; the failures' are kept. Exits non-zero
- * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. Needs playwright-core
+ * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. The steps and the closing of
+ * the window have time limits (lib/run-deadline.js): a window that has not closed CLOSE_MS after it was asked to (a
+ * dialog can hold it open) is ended with the processes the run started, and the run goes on as it would, with a line
+ * saying so; a run that has not finished its steps within --time-limit minutes (or AGENT_TOWER_CHAT_UI_TIME_LIMIT; by
+ * default 90 and 5 for each step it takes; off for none) says which step was under way, ends its window and those
+ * processes, and exits with 1; and a process still kept alive CLOSE_MS after the run ended stops what it started and
+ * exits with the status the run gave. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
  * VSCODE_VERSION is downloaded with @vscode/test-electron (found the same way) into --cache, by default a folder under
@@ -218,6 +224,8 @@ const SHARD_TIMES = flag('--shard-times', process.env.AGENT_TOWER_CHAT_UI_SHARD_
 const PLAN = has('--plan');
 const WITHIN = flag('--within');
 const RERUNS = flag('--reruns', '10');
+/* The whole run's time limit in minutes, or off (lib/run-deadline.js timeLimitMs). */
+const TIME_LIMIT = flag('--time-limit', process.env.AGENT_TOWER_CHAT_UI_TIME_LIMIT || '');
 /* --no-shots, or AGENT_TOWER_CHAT_UI_SHOTS=off: a run whose pictures nobody looks at, such as a full run that keeps
    only its failures. shot() then does not wait its `settle`, which is for a picture's steady look, and takes no
    picture and writes no look.json; it still clears VS Code's notice and puts a scrolled frame back. A step that needs
@@ -296,6 +304,10 @@ const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
 const shards = require('./lib/shards');
 const reruns = require('./lib/reruns');
+const deadline = require('./lib/run-deadline');
+/* What the time limits stop (lib/run-deadline.js): the run's temporary folder, its window once open, and the step under
+   way, set by main() as it gets them. */
+const LIVE = { root: '', window: null, step: () => 'start' };
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { pickMenuItem } = require('./lib/menu-pick');
@@ -426,6 +438,11 @@ const RESULT = { failed: new Map(), vsix: '', exe: '', vscode: '' };
 const CLOCK = shards.clock();
 /* The run with an option of its own, or '' for the run of the steps in lib/steps.js NEEDS. */
 const runName = () => (RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '');
+/* The run's time limit is over (lib/run-deadline.js timeIsUp): the step under way is counted failed and the step
+   times so far are kept before the window and the processes are ended and the run exits with 1, its failed steps not
+   run alone. */
+const timeIsUp = (ms) => deadline.timeIsUp({ ms, step: LIVE.step(), window: LIVE.window, root: LIVE.root, say: (line) => console.log(line),
+  keep: (at) => { RESULT.failed.set(at, (RESULT.failed.get(at) || 0) + 1); CLOCK.stop(); saveTimes(); } });
 const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
 /* Writes the step times so far to <out>/step-times.json, once some step has one, with the time before the first step:
    fetching VS Code, making a corpus, installing the package, opening the window. */
@@ -524,6 +541,8 @@ async function main() {
     return;
   }
   if (picked) console.log(`  note  ${pickedBy} picks ${[...picked].join(', ')}`);
+  const limitMs = deadline.timeLimitMs(TIME_LIMIT, picked ? picked.size : Object.keys(stepFilter.NEEDS).length);
+  if (limitMs) deadline.armTimeLimit({ ms: limitMs, onExpire: () => { timeIsUp(limitMs); } });
   const playwright = need('playwright-core');
   const exe = EXE || await need('@vscode/test-electron').downloadAndUnzipVSCode({ version: VSCODE_VERSION,
     cachePath: path.resolve(CACHE || path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-vscode')) });
@@ -531,6 +550,7 @@ async function main() {
 
   /* Resolved, since macOS's temporary folder is a link and Windows's can come in its short 8.3 form. */
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-ui-')));
+  LIVE.root = root;
   const shots = path.join(OUT, 'shots');
   fs.mkdirSync(shots, { recursive: true });
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
@@ -684,6 +704,7 @@ async function main() {
   let failed = 0, passed = 0, skipped = 0;
   /* The window once it opens, and the name of the step under way (set by `step` below). */
   let win = null, stepNow = RUN || 'start';
+  LIVE.step = () => stepNow;
   /* A failed check saves the window as it was at that moment: <out>/failures/<n>-<step>.png, and beside it a .json with
      the check and each frame's address and visible text. */
   const KEPT_FAILURES = 20;
@@ -746,6 +767,7 @@ async function main() {
   const compared = comparing ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
   const w = await open({ exe, profile: p, env: mainWindow.env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
+  LIVE.window = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
@@ -876,13 +898,17 @@ async function main() {
     await ext('return api.test.engineSources.dispose();');
     try { return await body(); } finally { await ext('return api.test.engineSources.start();').catch(() => {}); }
   };
-  /* Closes the window after the failures are saved, then copies VS Code's logs. */
+  /* Closes the window after the failures are saved, then copies VS Code's logs. A window that has not closed within
+     CLOSE_MS is ended, with the processes the run started (lib/run-deadline.js closeOrStop). */
   const closeWindow = async () => {
-    agentHostWatching = false;
-    await agentHostWatch;
-    if (agentHostCleared) console.log(`  note  cleared VS Code's notice "${AGENT_HOST_FAILED}" ${agentHostCleared} time(s)`);
-    await Promise.all(keeping);
-    await w.close();
+    const closing = (async () => {
+      agentHostWatching = false;
+      await agentHostWatch;
+      if (agentHostCleared) console.log(`  note  cleared VS Code's notice "${AGENT_HOST_FAILED}" ${agentHostCleared} time(s)`);
+      await Promise.all(keeping);
+      await w.close();
+    })();
+    await deadline.closeOrStop({ closing, window: w, root, say: (line) => console.log(line) });
     try { fs.cpSync(path.join(p.user, 'logs'), path.join(OUT, 'vscode-logs'), { recursive: true }); } catch (e) { console.log(`  note  VS Code's logs were not copied: ${e.message}`); }
   };
   const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
@@ -4858,4 +4884,5 @@ async function main() {
   process.exitCode = failed ? 1 : 0;
 }
 
-main().then(afterRun).catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; });
+main().then(afterRun).catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; })
+  .finally(() => deadline.exitWithin({ stop: () => deadline.stopRun({ window: LIVE.window, root: LIVE.root }), say: (line) => console.log(line) }));

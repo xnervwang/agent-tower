@@ -14,6 +14,9 @@ const { titleOf, cut, VIEW_TYPE } = require('../../src/host/plan-preview');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const chatText = require('./page-text');
+/* Its checks wait for nothing but short timers, so a run of this file that does not end has its main thread stuck in a
+   synchronous call: the process is then ended, saying what it is stuck in. */
+require('../hang-guard').watch();
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));

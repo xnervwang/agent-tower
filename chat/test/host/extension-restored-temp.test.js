@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { within, WAIT_MS } = require('../hang-guard');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -67,7 +68,7 @@ test.after(() => {
   extension.deactivate();
   for (const d of context.subscriptions.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
 });
-const until = async (fn, ms = 5000) => {
+const until = async (fn, ms = WAIT_MS) => {
   const end = Date.now() + ms;
   for (;;) {
     const v = await fn();
@@ -102,7 +103,7 @@ test('restored tabs of temporary conversations are named with the hourglass, and
   vscode.window.tabGroups.close = async (tabs) => { control.closeTabs([].concat(tabs)); return true; };
   const names = () => group.tabs.map((t) => (t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split('/').slice(1).join('/') : t.label));
   const api = extension.activate(context, { core });
-  assert.strictEqual(await api.test.startTabs(), true);
+  assert.strictEqual(await within(api.test.startTabs(), WAIT_MS, 'the start of the window: the dropped tabs opened again and the restored ones named (api.test.startTabs)'), true);
   const now = names();
   assert.ok(now.includes(`${OC}/${HOURGLASS} Docs for the parser`), `OpenCode's temporary one is named with the hourglass: ${now}`);
   assert.ok(now.includes(`${CL}/${HOURGLASS} Port the lexer to Rust a\u2026`), `and Claude Code's, its title shortened as tab titles are: ${now}`);
