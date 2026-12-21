@@ -18,8 +18,9 @@
  *   - each conversation opens in the newer host; the held command's turn was stopped, not ended (its command never
  *     finishes there), and the message queued behind it is answered once there;
  *   - each conversation answers a message there;
- *   - each message reached a claude program once (the stand-in's log of what it read), and each was answered once on
- *     its page, counted again a few seconds on.
+ *   - each message reached a claude program once (the stand-in's log of what it read), the one queued behind the
+ *     stopped turn a program of the newer host (the earlier program read it as it queued it, and was stopped with it),
+ *     and each was answered once on its page, counted again a few seconds on.
  *
  * Before and after the update it prints the hosts', runners' and claude programs' count and resident memory (on Linux,
  * from /proc). It takes the picture he1-after-handover of the busy conversation's page once the newer host runs alone.
@@ -164,9 +165,15 @@ async function run(t) {
     await sleep(3000);
     const read = (busy ? busy.received() : []).filter((x) => typeof x.received === 'string');
     const times = (words) => read.filter((x) => x.received.includes(words)).length;
-    const counts = { idlenew: times('Say the single word idlenew'), busyqueued: times('Say the single word busyqueued'), busyafter: times('Say the single word busyafter'), hold: times('[turn:host-mix] hold') };
+    /* The earlier host's program of the busy conversation, which read the message queued behind its turn as Claude Code
+       queues it; a program that can take it back (cancel_async_message) has it taken back before the stop, and one that
+       cannot, as the stand-in by default, is stopped with it. */
+    const earlier = (read.find((x) => x.received.includes('[turn:host-mix] hold')) || {}).pid;
+    const counts = { idlenew: times('Say the single word idlenew'), busyafter: times('Say the single word busyafter'), hold: times('[turn:host-mix] hold'),
+      busyqueued: read.filter((x) => x.received.includes('Say the single word busyqueued') && x.pid !== earlier).length, busyqueuedThere: read.filter((x) => x.received.includes('Say the single word busyqueued') && x.pid === earlier).length };
     mark(`messages read by the claude programs: ${JSON.stringify(counts)}`);
-    check(counts.idlenew === 1 && counts.busyqueued === 1 && counts.busyafter === 1 && counts.hold === 1, `${label}: each message reached a claude program once`, counts);
+    check(counts.idlenew === 1 && counts.busyqueued === 1 && counts.busyafter === 1 && counts.hold === 1 && counts.busyqueuedThere <= 1,
+      `${label}: each message reached a claude program once, the one queued behind the stopped turn a program of the newer host`, counts);
     const repliesOnce = { idle: await replied(idle.id, 'idlenew', 1, 15000), busy: await replied(busy.id, 'busyqueued', 1, 15000), after: await replied(busy.id, 'busyafter', 1, 15000) };
     check(repliesOnce.idle === 1 && repliesOnce.busy === 1 && repliesOnce.after === 1, `${label}: and each was answered once on its page`, repliesOnce);
     await front(busy.id);
