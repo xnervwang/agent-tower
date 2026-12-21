@@ -1637,14 +1637,15 @@ body.vscode-high-contrast .exit-code {
    Its place in the log's flow is 2px under the one its inset holds it at, so that the inset holds it there at the log's
    end too: the log's scroll is laid on whole screen pixels, which leaves the end of its content up to a screen pixel
    over its padding's edge (up to 1.3 CSS pixels in a window zoomed out to level -2), and sticky only ever lifts a box.
-   One with another waiting under it (media/claude-card-gap.js marks it) ends where that one begins. A Claude Code
-   page's card has its own (claude-card-gap.css). */
+   One with another waiting under it (media/claude-card-gap.js marks it) ends 2px over that one, the most the inset
+   lifts the last one by, so that the last one is not lifted over it. A Claude Code page's card has its own
+   (claude-card-gap.css). */
 #log > .permission:not(.settled), #log > .question:not(.settled) {
   order: 1;
   margin-bottom: -2px;
 }
 #log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
-  margin-bottom: 0;
+  margin-bottom: 2px;
 }
 /* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
 .permission:not(.settled), .question:not(.settled) {

@@ -91,7 +91,7 @@ test('of requests waiting at once, one with another under it ends the gap over i
   assert.deepEqual(of(CHAT, '#log > .question:not(.settled)'), last, 'a question waiting in the log as well');
   for (const kind of ['permission', 'question']) {
     const sel = `#log > .${kind}[data-cc-card-next]:not(.settled)`;
-    assert.equal(of(CHAT, sel)['margin-bottom'], '0', `${sel}: ends where the next begins`);
+    assert.equal(of(CHAT, sel)['margin-bottom'], '2px', `${sel}: ends as far over the next as the next is lifted at most`);
     assert.ok(compare(specificity(sel), specificity(`#log > .${kind}:not(.settled)`)) > 0);
     assert.ok(compare(specificity(CARD), specificity(sel)) > 0, 'a Claude Code page\'s own rules over both');
   }
