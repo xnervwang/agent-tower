@@ -848,15 +848,18 @@ async function main() {
   /* A macOS runner gives VS Code a smaller window than the 1440 by 900 the steps are written for, 1024 by 677, where the
      chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
      to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
-     take the same level. A window of that size keeps its zoom. */
-  if (process.platform === 'darwin') {
+     take the same level. A window of that size keeps its zoom. AGENT_TOWER_CHAT_UI_ZOOM=<level> sets the level on any
+     system instead, 0 for none: a Linux or Windows run can look at a page zoomed out as a Mac runner's is, and a Mac
+     runner's at no zoom. */
+  const zoomGiven = /^-?\d+$/.test(process.env.AGENT_TOWER_CHAT_UI_ZOOM || '') ? Number(process.env.AGENT_TOWER_CHAT_UI_ZOOM) : null;
+  if (zoomGiven !== null || process.platform === 'darwin') {
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
-    ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
+    ZOOM.level = zoomGiven !== null ? zoomGiven : at ? fitZoom(at[0], at[1]) : 0;
     if (ZOOM.level) {
-      console.log(`  note  the window is ${at[0]} by ${at[1]}; it is zoomed to level ${ZOOM.level}`);
+      console.log(`  note  the window is ${at && at[0]} by ${at && at[1]}; it is zoomed to level ${ZOOM.level}${zoomGiven !== null ? ' (AGENT_TOWER_CHAT_UI_ZOOM)' : ''}`);
       await setting('window.zoomLevel', ZOOM.level);
-      await until(async () => ((await page.evaluate(() => window.innerWidth).catch(() => 0)) > at[0] ? true : null), 15000);
-    }
+      await until(async () => { const w = await page.evaluate(() => window.innerWidth).catch(() => 0); return at && w && w !== at[0] ? true : null; }, 15000);
+    } else if (zoomGiven !== null) console.log('  note  AGENT_TOWER_CHAT_UI_ZOOM=0: the window is not zoomed');
   }
   /* Clears VS Code's notice that its Agent Host did not start. On Linux with a glibc older than 2.28 the Agent Host's
      native module cannot load, and from VS Code 1.150 the notice comes after every start and reload, over the right end
