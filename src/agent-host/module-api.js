@@ -36,6 +36,9 @@
  *                          router's createSession() takes them ({ engine, model, effort, channel, permissionMode }, each
  *                          engine taking those it knows). It needs no window: the host's engines start it, and its tab
  *                          opens only when something asks a window for one
+ *   programHere(engine)    Promise of whether the program of `engine` is on this machine, as the windows decide it
+ *                          (chat/src/host/new-engine.js programHere: a channel that names one, or the engine's own
+ *                          lookup finds one): true or false, null when the engine is not loaded here or could not say
  *   options(hostKey)       the settings the conversation offers now, as its options() gives them: [{ id, name, value,
  *                          values: [{ value, name, disabledBy? }] }], [] when the host does not have it open
  *   setOption(hostKey, id, value)
@@ -557,6 +560,15 @@ function createModuleApi(inner) {
       .map((m) => ({ id: engineRegistry.bareModel(m), name: String(m.name || m.id) })).slice(0, 500);
   }
   const runsUnasked = (engine) => { try { return inner.runsUnasked ? inner.runsUnasked(String(engine || '')) : null; } catch (_) { return null; } };
+  async function programHere(engine) {
+    const b = inner.backend();
+    let list = [];
+    try { list = b && typeof b.engines === 'function' ? b.engines() || [] : []; } catch (_) { list = []; }
+    const e = (Array.isArray(list) ? list : []).find((x) => x && x.id === String(engine || ''));
+    if (!e) return null;
+    const r = await require('../../chat/src/host/new-engine').programHere(e);
+    return r === true || r === false ? r : null;
+  }
 
   const api = {
     sessions,
@@ -570,6 +582,7 @@ function createModuleApi(inner) {
     setOption,
     models,
     runsUnasked,
+    programHere,
     deliver,
     setModel,
     rename,

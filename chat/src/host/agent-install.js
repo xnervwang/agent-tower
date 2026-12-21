@@ -58,7 +58,7 @@
  *                     to do after but what the caller does
  *     choose()        Install an Agent: a pick of the agents, each saying whether it is installed, a missing one with
  *                     an Install button, which offer()s it
- *     tell(engine, text)  an error notification `text` with Install <name>, which offer()s it
+ *     tell(engine, text, { then })  an error notification `text` with Install <name>, which offer()s it, with `then`
  *     hostChanged()   the conversation host's state may have changed: the icons follow a stop or a start, and the
  *                     engines not loaded at the last look are looked for
  *     onDidChange(fn) fn() once missing() has changed for any agent
@@ -379,12 +379,12 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
     return id ? pickOne(id) : false;
   }
 
-  function tell(engine, text) {
+  function tell(engine, text, { then } = {}) {
     const step = stepOf(engine, platform);
     if (!step || !order.includes(engine)) return Promise.resolve(false);
     const t = wordsOf(lang());
     return Promise.resolve(noticeTime.error(vscode, String(text), t.install(step.name)))
-      .then((pick) => (pick === t.install(step.name) ? offer(engine) : false), () => false);
+      .then((pick) => (pick === t.install(step.name) ? offer(engine, typeof then === 'function' ? { then } : {}) : false), () => false);
   }
 
   return {

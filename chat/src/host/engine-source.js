@@ -234,6 +234,15 @@ const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab')
 /* How Agent Tower has a supervisor's conversation open (a session action's or openHere's `args`): { background }, a tab
    behind the one in front; { unshown }, no tab; undefined as the user opens it. */
 const shownAs = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : undefined);
+/* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
+   where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
+const firstOf = (args) => {
+  const f = args && args.first && typeof args.first === 'object' ? args.first : null;
+  if (!f || typeof f.text !== 'string' || !f.text.trim()) return {};
+  const s = f.supervisor && typeof f.supervisor === 'object' && typeof f.supervisor.sourceId === 'string' && typeof f.supervisor.sessionId === 'string'
+    ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
+  return { first: { text: f.text, supervisor: s } };
+};
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -1083,7 +1092,7 @@ function createEngineSource(agent, deps) {
       try {
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {});
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args));
         const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };

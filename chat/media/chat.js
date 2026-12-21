@@ -1473,6 +1473,11 @@
   }
   /* What a Codex page says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
+  /* What the page says once Install under a turn's error that its agent's program is not installed found the program
+     and sent that turn's message again (chat-panel.js installAndResend), in VS Code's display language as the
+     supervisor's badge reads it (badgeLanguage). */
+  const INSTALL_RESENT = Object.freeze({ en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。' });
+  const installResentWords = (ui) => INSTALL_RESENT[badgeLanguage('auto', ui)] || INSTALL_RESENT.en;
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
      its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
   function speakerTag(lang, s, supervisor) {
@@ -3482,6 +3487,7 @@
     FOLDS_KEPT,
     HEAD_SHOWN,
     HIGHLIGHT_MAX,
+    INSTALL_RESENT,
     LINE_HOLD_MS,
     LOG_BLOCK,
     LONG_BLOCK_CHARS,
@@ -3571,6 +3577,7 @@
     inTextField,
     inputField,
     inputText,
+    installResentWords,
     isShell,
     keepTakenLinks,
     keptSteps,
@@ -8540,11 +8547,12 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         const w = b.dataset.engine;
-        if (w) api.postMessage({ type: 'installAgent', engine: w });
+        if (w) api.postMessage({ type: 'installAgent', engine: w, notice: b.dataset.notice || '' });
       });
       entry.installBtn = b;
     }
     entry.installBtn.dataset.engine = want.engine;
+    entry.installBtn.dataset.notice = String(item.id || '');
     put(entry.installBtn, `Install ${String(want.name || want.engine)}`);
     const home = (entry.fail && entry.el.querySelector('.error-ways')) || entry.el;
     if (entry.installBtn.parentNode !== home) home.append(entry.installBtn);
@@ -20681,6 +20689,13 @@
       renderSide();
     } else if (m.type === 'note') {
       showNote(typeof m.text === 'string' ? m.text : '', m.level);
+    } else if (m.type === 'installResent') {
+      /* The message sent again after its agent was installed: its words leave the message box where the agent gave them
+         back unsent, and the list of those kept for Up. */
+      const sent = String(m.text == null ? '' : m.text);
+      if (sent.trim() && input.value.trim() === sent.trim()) { input.value = ''; saveDraft(); paintSend(); }
+      for (let i = unsentTexts.length - 1; i >= 0; i--) if (unsentTexts[i].trim() === sent.trim()) unsentTexts.splice(i, 1);
+      showNote(P.installResentWords(supBadge.ui));
     } else if (m.type === 'unsent') {
       /* Messages of yours that were not sent, as Claude Code's panel gives one back: into an empty message box, or else
          kept for Up in the empty box; either way the page says so. */

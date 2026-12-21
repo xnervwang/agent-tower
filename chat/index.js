@@ -2679,11 +2679,32 @@ function start(context, log, gate, channel, core) {
      and the dialog of an agent not installed waits for the user, who may install the agent meanwhile. Then one that is
      not temporary is answered '' at once, and the core takes the next new conversation of that agent shown here as the
      one started (docs/protocol.md, 'create'); a temporary one waits, as the core registers it by its id alone. */
-  const listCreate = (engine, temporary, run) => {
+  /* One a supervisor asks for (`first`, its first message and the supervisor, docs/protocol.md) of an agent a fresh look
+     finds not installed is not started: it is kept with that message until the agent is installed from the
+     notification that says so, then started, given the message, and the supervisor told (src/host/kept-starts.js). */
+  const listCreate = (engine, temporary, run, first) => {
+    if (first && typeof first.text === 'string' && first.text.trim()) {
+      return installs.look([engine]).then(() => {
+        if (!installs.missing(engine)) return run();
+        keptStarts.keep(engine, first, run);
+        return '';
+      });
+    }
     if (temporary || !installs.missing(engine)) return run();
     Promise.resolve().then(run).catch(() => {});
     return Promise.resolve('');
   };
+  const supervisorKeys = require('../src/supervisors/keys');
+  const keptStarts = require('./src/host/kept-starts').createKeptStarts({ installs, log, labelOf: (e) => engineRegistry.labelOf(e) || e,
+    keyOf: (engine, id) => supervisorKeys.keyOf(engineRegistry.sourceIdOf(engine), id),
+    /* The first message goes as the supervisor's own request would deliver it once the conversation started, and the
+       supervisor's notice as its other notices go (src/supervisors/service.js tell). */
+    deliver: (id, text, engine) => (core && typeof core.deliver === 'function' ? core.deliver({ sourceId: engineRegistry.sourceIdOf(engine), sessionId: id, text })
+      : Promise.resolve({ outcome: 'notReceived', reason: "Agent Tower's core is not running in this window" })),
+    notify: (s, text) => (core && typeof core.deliver === 'function'
+      ? core.deliver({ sourceId: s.sourceId, sessionId: s.sessionId, text: require('./src/notices').withEnd(`${require('../src/supervisors/table').NOTICE_HEAD}, not a message from the user: ${text}`) })
+      : Promise.resolve({ outcome: 'notReceived', reason: "Agent Tower's core is not running in this window" })) });
+  subs.push(keptStarts);
   offerDefault();
   noteNewEngine();
   /* The first look waits for start() to return: by then every part the engines' contexts read is made, and so is the
@@ -3915,12 +3936,14 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
     /* Install an Agent: with no agent named, a pick of the four, each saying whether it is installed; one named, its
        dialog (src/host/agent-install.js). `how` { from: 'page' } is a chat page's Install under a turn that could not
-       start the program: the page stays, and no new conversation opens after. */
-    vscode.commands.registerCommand(INSTALL_AGENT, (engine, how) => {
+       start the program: the page stays, no new conversation opens after, and the answer is whether the program is
+       found now, by which the page sends that turn's message again (src/ui/chat-panel.js installAndResend). */
+    vscode.commands.registerCommand(INSTALL_AGENT, async (engine, how) => {
       const id = typeof engine === 'string' ? engine.trim() : '';
       if (!id) return installs.choose();
       if (!newEnginePick.ORDER.includes(id)) { warn(`There is no agent named ${id} to install here.`); return false; }
-      return installs.offer(id, how && typeof how === 'object' && how.from === 'page' ? { then: () => {} } : {});
+      if (!(how && typeof how === 'object' && how.from === 'page')) return installs.offer(id, {});
+      return (await installs.offer(id, { then: () => {} })) === true && installs.known(id) === 'found';
     }),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
     vscode.commands.registerCommand(`${brand.prefix}.openClaudeInTerminal`, (arg) => claudeTerminal.open(arg && typeof arg === 'object' && !Array.isArray(arg)
@@ -4353,7 +4376,7 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...opts, engine: 'opencode', where })),
+    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...placeHow(opts), ...(opts && opts.temporary === true ? { temporary: true } : {}), engine: 'opencode', where }), opts && opts.first),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -4655,7 +4678,7 @@ function start(context, log, gate, channel, core) {
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
-          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) })), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), opts && opts.first), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),

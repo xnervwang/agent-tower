@@ -1,6 +1,6 @@
 {
   "id": "install-agent",
-  "what": "An agent that is not installed is installed from Agent Tower's dialog: Install <Agent> runs the maker's install command (a stand-in) in the Install <Agent> terminal, the program is found again without a restart and the new conversation opens; a command that fails says so with its exit code and the steps by hand; Install an Agent lists the agents and whether each is installed",
+  "what": "An agent that is not installed is installed from Agent Tower's dialog: Install <Agent> runs the maker's install command (a stand-in) in the Install <Agent> terminal, the program is found again without a restart and the new conversation opens; a command that fails says so with its exit code and the steps by hand; Install under a turn that could not start the program installs it and sends that turn's message again, once; Install an Agent lists the agents and whether each is installed",
   "steps": [
     "install-agent"
   ],
@@ -9,7 +9,9 @@
     "install-agent-02-installed",
     "install-agent-03-pick",
     "install-agent-04-failed",
-    "install-agent-05-checked"
+    "install-agent-05-checked",
+    "install-agent-06-turn-error",
+    "install-agent-07-resent"
   ],
   "settings": [
     "agentTower.chat.codex.channels"

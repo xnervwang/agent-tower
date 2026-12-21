@@ -59,6 +59,12 @@ const OPEN_TRIES = 5;
 const OPEN_RETRY_MS = 1000;
 
 const realPath = (p) => { try { return fs.realpathSync(p); } catch (_) { return path.resolve(p); } };
+/* The session action's arguments for a supervisor's new conversation (src/supervisors/relay.js openOf): 'none' opens it
+   with no page, 'tab' behind the tab in front, 'show' in front; and its first message with the supervisor that asks
+   (`first`), which a source that cannot start it now, as one whose agent is not installed here, may keep, to start it
+   once it can and tell the supervisor (docs/protocol.md). `asker` is the supervisor's key as keys.js parse() gives it. */
+const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
+const createArgs = (open, asker, text) => ({ ...placeArgs(open), first: { text: String(text || ''), supervisor: asker ? { sourceId: asker.sourceId, sessionId: asker.sessionId } : null } });
 const foldCase = process.platform === 'win32' || process.platform === 'darwin' ? (s) => s.toLowerCase() : (s) => s;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -262,9 +268,6 @@ function create(deps) {
     try { if (typeof deps.opened === 'function') deps.opened({ sourceId, sessionId, title: String(o.title || ''), by: String(o.by || ''), show: o.open === 'show' }); }
     catch (e) { say(`supervisors: after opening ${sessionId}: ${(e && e.message) || e}`); }
   };
-  /* The session action's arguments for `open` (src/supervisors/relay.js openOf): 'none' opens the conversation with no
-     page, 'tab' behind the tab in front, 'show' in front. */
-  const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
   /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`: with no tab
      unless `open` asks for one. */
   const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) => {
@@ -277,7 +280,7 @@ function create(deps) {
     if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], placeArgs(place)], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, p, text)], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
@@ -494,6 +497,24 @@ function create(deps) {
     setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
       ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
       : notHere('this window does not show it')),
+    /* A supervisor's new conversation the host could not start because its agent is not installed there: the source of
+       this window, whose first folder is the one asked for, takes the create with its first message (`first`, its own
+       create's arguments), which a source whose agent is not installed keeps until the user installs it here; 'kept'
+       then. Where this window finds the agent and the source starts the conversation, its first message is delivered,
+       and the answer names it. */
+    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor }) => {
+      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+      const source = host.registry.get(sourceId);
+      if (!source || !sources.supports(source, 'sessions')) return notHere('this window cannot start a conversation of that agent');
+      const asker = supervisor && typeof supervisor.sourceId === 'string' && typeof supervisor.sessionId === 'string' ? supervisor : null;
+      let r = null;
+      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text)], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
+      const made = r && Array.isArray(r.results) ? r.results[0] : null;
+      if (!made || made.outcome !== 'done') return { outcome: 'notReceived', reason: (made && made.reason) || 'the new conversation was not started' };
+      if (!made.sessionId) return { outcome: 'kept', reason: '' };
+      const d = await call('deliver', { sourceId, sessionId: made.sessionId, text: String(text || '') }, no('nothing in this window delivers it'));
+      return { outcome: d.outcome, reason: d.reason || '', sessionId: made.sessionId };
+    },
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
@@ -541,4 +562,4 @@ function create(deps) {
   };
 }
 
-module.exports = { create, CONTEXT };
+module.exports = { create, createArgs, CONTEXT };
