@@ -62,7 +62,7 @@ If row 3 isn't in the plan, the line reads `waiting for row 3 (no such row)`. Cl
 
 ## The supervisor label
 
-Look for the grey capsule with a compass just before the arrow. It shows your conversation's lead supervisor as `Supervisor: <title>`. Click the label to go to the lead's conversation.
+Look for the capsule with a compass just before the arrow. It shows your conversation's lead supervisor as `Supervisor: <title>`, in the colour of the lead's agent: orange for Claude Code, green for Codex, blue for OpenCode and magenta for Antigravity. Click the label to go to the lead's conversation.
 
 The label adds `not open` in grey when no VS Code window shows the lead and its agent isn't running in Agent Tower's background process. If your conversation has only observing supervisors, the label reads `No lead supervisor`. Clicking the label when there's no lead shows the plan in the **Work plan** view.
 
@@ -94,7 +94,8 @@ You'll see the same theme colours on the bubbles as on rows in the **Work plan**
 | to do bubble | Purple icon (`charts.purple`) | A light tint of the icon's colour |
 | `N to decide` | Dark text; white in the light high contrast theme | Solid amber (`charts.yellow`) |
 | `All rows done` | Green check (`charts.green`) and grey text | |
-| The supervisor label | Text colour, with `not open` in grey | A faint grey capsule |
+| The supervisor label, when it names a lead | Compass and text in the colour of the lead's agent, with `not open` in grey | A light tint of the same colour, with a stronger tint at its edge |
+| Any other supervisor label | Grey compass and text colour | A faint grey capsule |
 
 In light themes, the doing and discussing icons are darker, as is the question mark in the hover lists. In high contrast themes, each bubble and the supervisor label have an outline.
 
