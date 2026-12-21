@@ -19,7 +19,8 @@
  *               image { id, ok, dataUrl | reason }, draft { text }, conversations { rev, list, self }, composer
  *               { ctrlEnter, ctrlJ, attachFile, attachSelection, typingDelay, typingDelayLogAbove }, keyTimes { id }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
- *               subagents, codexExec?, wakeups?, goal?, schedules? }, stopWork { key, ok }, mapAction { key, action, ok }, scheduling { on, asks },
+ *               subagents, codexExec?, wakeups?, goal?, schedules? }, agentLinks { links, off }, mapView { on }, stopWork { key, ok },
+ *               mapAction { key, action, ok }, scheduling { on, asks },
  *               taskAnswered { id, ok }, view { focus,
  *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
@@ -33,7 +34,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -10017,13 +10018,14 @@
     }
     const subs = agentMap ? listOf(agentMap.subagents) : [];
     const sub = (toolId && subs.find((x) => String(x.id) === toolId)) || subs.find((x) => x.title === title);
-    if (sub) { bgEl.open = true; showDetail(sub.key); }
+    if (sub) { if (MV) setMapView(true); bgEl.open = true; showDetail(sub.key); }
   }
   /* The calls that start a subagent: Claude Code's Agent (Task before it), OpenCode's task, which name it by what it does. */
   const SUBAGENT_CALL = /^(?:Agent|Task|task|subagent)$/;
   /* The row of the `claude --bg` session `job` on the agent map, opened and lit. */
   function showJob(job) {
     const one = agentMap ? listOf(agentMap.sessions).find((x) => String(x.id) === job) : null;
+    if (MV) setMapView(true);
     bgEl.open = true;
     if (mapDetail) showDetail('');
     const row = one ? [...bgList.querySelectorAll('.map-fold')].find((d) => d.dataset.key === one.key) : null;
@@ -14643,7 +14645,7 @@
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
-      show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
+      show: sub ? () => { if (MV) setMapView(true); bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is doing while it works, from the program's progress messages as the agent map keeps them
          (SPROG.rowEnd), as the panel's row says it. Nothing shows before the first progress message. A subagent in the
          foreground has no icon and no ring around its dot, and shows nothing at the row's right while its call has not
@@ -15286,6 +15288,7 @@
      it then: with this conversation's card alone (C.soloMap) and no pill under the box, until it closes. */
   let soloOpen = false;
   function openMap() {
+    if (MV) { setMapView(true); return; }
     if (bgEl.hidden) { soloOpen = true; drawMap(); }
     if (!bgEl.hidden) bgEl.open = true;
   }
@@ -15445,6 +15448,7 @@
     const b = taskOfRow(item);
     if (!b || bgEl.hidden) return;
     const task = agentMap ? listOf(agentMap.background).find((x) => x.kind === 'command' && x.id === b.id) : null;
+    if (MV) setMapView(true);
     bgEl.open = true;
     if (task) showDetail(task.key);
   }
@@ -15497,7 +15501,8 @@
   });
   bgList.addEventListener('click', (e) => {
     if (e.target === bgList || e.target.closest('.map-close')) { bgEl.open = false; return; }
-    if (e.target.closest('.map-back')) { showDetail(''); return; }
+    /* Beside the map view, the details close rather than give way to the list of the map's items. */
+    if (e.target.closest('.map-back')) { if (mapOn) bgEl.open = false; else showDetail(''); return; }
     const act = e.target.closest('.map-act[data-act]');
     if (act) {
       const key = act.dataset.key || '';
@@ -15564,6 +15569,7 @@
     /* A row the filter hides, or a call whose progress Main folds away, shows again under All. */
     if ((subView === 'main' && entry.share) || !C.subagentShown(entry.item, subView)) setSubView('all');
     bgEl.open = false;
+    setMapView(false);
     scrollLogTo(entry.el, true);
     if (entry.childC && entry.childC.details) entry.childC.details.open = true;
     entry.el.classList.add('flash');
@@ -15582,6 +15588,136 @@
     if (!m || typeof m !== 'object') return;
     if (m.type === 'taskOutput' && outputs) outputs.answer(m);
     else if (m.type === 'stopWork' && m.ok !== true && m.key) stopFailed.add(String(m.key));
+  });
+
+  /* ---------- the agent map as a view in the conversation's place ---------- */
+
+  /*
+   * One click on the map button beside Focus view, or on the pill under the box, shows the agent map in the place of
+   * the conversation (media/agent-map-view.js), and another shows the conversation again; /tasks and /workflows show it
+   * too. The message box stays, so the conversation can still be written to, and the page's keys work as they do over
+   * the conversation. A map item's details open beside the picture in the dialog the pill used to open, which then
+   * covers nothing (agent-map-view.css). A request waiting in the conversation is counted at the view's top, whose
+   * Answer shows the conversation at the first one. The view is kept on or off for each conversation the page shows
+   * ('setMapView'), as Focus view is. What links this conversation to others comes from the host ('agentLinks',
+   * core.depGraph.of() through chat-panel.js postLinks); without it the view draws what the conversation started and
+   * says the links are not available.
+   */
+  let mapOn = false;
+  let agentLinks = null;
+  let linksOff = true;
+  let asksTimer = null;
+  const MV = window.ChatMapView && window.ChatMapGraph ? window.ChatMapView.create({
+    middle: $('middle'),
+    pick: (info, id) => pickOnMap(info, id),
+    answer: () => answerFromMap(),
+    back: () => setMapView(false),
+  }) : null;
+  const mapBtn = el('button', 'tool-btn toggle');
+  mapBtn.id = 'mapBtn';
+  mapBtn.type = 'button';
+  mapBtn.hidden = !MV;
+  mapBtn.title = 'Show the agent map';
+  mapBtn.setAttribute('aria-label', mapBtn.title);
+  mapBtn.setAttribute('aria-pressed', 'false');
+  mapBtn.append(icon('type-hierarchy'));
+  focusBtn.after(mapBtn);
+  mapBtn.addEventListener('click', () => setMapView(!mapOn));
+  /* The requests waiting in the conversation that are not over the message box: those docked there stay in sight. */
+  function asksInLog() {
+    let n = 0;
+    for (const e of nodes.values()) {
+      if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog' || e.approvalCard)
+        && !e.item.decision && !e.sent && e.el && !e.el.hidden && e.el.parentElement !== dock) n++;
+    }
+    return n;
+  }
+  /* The room the message box takes at the bottom of the page, which the view and the details beside it stop above. */
+  function placeMapView() {
+    if (!MV) return;
+    const room = bottom ? bottom.offsetHeight : 0;
+    MV.el.style.bottom = `${room}px`;
+    const mid = $('middle').getBoundingClientRect();
+    document.body.style.setProperty('--mv-top', `${Math.max(0, Math.round(mid.top))}px`);
+    document.body.style.setProperty('--mv-bottom', `${room}px`);
+  }
+  const mapRoom = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (mapOn) placeMapView(); }) : null;
+  function feedMapView() {
+    if (!MV) return;
+    const shown = shownMap(agentMap);
+    const me = agentMap && agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {};
+    const dot = agentMap ? meDot(me, agentMap) : headWaits ? 'waiting' : head && head.status && head.status !== 'idle' ? 'working' : '';
+    MV.update({ map: shown, links: agentLinks, linksOff, me: { title: (head && head.title) || me.title || '', dot: headWaits ? 'waiting' : dot } });
+  }
+  function setMapView(on, { tell = true } = {}) {
+    if (!MV) { if (on) openMap(); return; }
+    on = !!on;
+    if (on === mapOn) { if (on) feedMapView(); return; }
+    mapOn = on;
+    document.body.classList.toggle('map-view', on);
+    mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
+    mapBtn.setAttribute('aria-label', mapBtn.title);
+    if (!on && bgEl.open) bgEl.open = false;
+    clearInterval(asksTimer);
+    asksTimer = null;
+    if (on) {
+      placeMapView();
+      if (mapRoom && bottom) mapRoom.observe(bottom);
+      feedMapView();
+      MV.asks(asksInLog());
+      asksTimer = setInterval(() => MV.asks(asksInLog()), 1000);
+      api.postMessage({ type: 'background' });
+    } else if (mapRoom) mapRoom.disconnect();
+    MV.show(on);
+    if (tell) api.postMessage({ type: 'setMapView', on });
+  }
+  window.addEventListener('resize', () => { if (mapOn) placeMapView(); });
+  /* Back to the conversation at the first request that waits there. */
+  function answerFromMap() {
+    setMapView(false);
+    const e = waitingAsk();
+    if (!e || !e.el) return;
+    scrollLogTo(e.el, true);
+    e.el.classList.add('flash');
+    setTimeout(() => e.el.classList.remove('flash'), 1200);
+    if (typeof e.el.focus === 'function') e.el.focus({ preventScroll: true });
+  }
+  /* What a click on a node of the picture does: another conversation opens in its tab; a subagent of a Codex
+     conversation opens in its tab too; any other item of the map shows its details beside the picture, or the list of
+     the map's items when it has none of its own; a plan row is lit. */
+  function pickOnMap(info, id) {
+    if (info.kind === 'conv' || ((info.kind === 'sub' || info.kind === 'work') && info.sourceId && info.sessionId)) {
+      if (info.sourceId && info.sessionId) api.postMessage({ type: 'openConversation', sourceId: info.sourceId, sessionId: info.sessionId });
+      return;
+    }
+    if (info.kind === 'row') { MV.light(id); return; }
+    if (bgEl.hidden || !agentMap) return;
+    /* On a Codex page a card of work that has its call in the conversation shows that call, as the card does there. */
+    if (LOOK === 'codex' && info.kind === 'work') {
+      const item = entriesOf(agentMap).find((x) => x.key === info.detail);
+      const row = item ? rowOf(item) : '';
+      const entry = row ? nodes.get(row) : null;
+      if (entry && entry.el) {
+        setMapView(false);
+        scrollLogTo(entry.el, true);
+        entry.el.classList.add('flash');
+        setTimeout(() => entry.el.classList.remove('flash'), 1200);
+        return;
+      }
+    }
+    const key = info.kind === 'me' ? (LOOK === 'panel' ? ME_KEY : '') : String(info.detail || '');
+    const has = key && (key === ME_KEY || listOf(agentMap.subagents).some((x) => x.key === key) || listOf(agentMap.background).some((x) => x.key === key && x.kind === 'command'));
+    bgEl.open = true;
+    showDetail(has && LOOK === 'panel' ? key : '');
+  }
+  /* While the view shows, the pane beside it is marked, so that the picture keeps clear of it. */
+  bgEl.addEventListener('toggle', () => { document.body.classList.toggle('map-pane', mapOn && bgEl.open); });
+  /* The pill shows the view, or the conversation again, rather than opening the dialog over the page. */
+  bgSum.addEventListener('click', (e) => {
+    if (!MV) return;
+    e.preventDefault();
+    setMapView(!mapOn);
   });
 
   /* ---------- the box over the context ring ---------- */
@@ -16087,7 +16223,7 @@
     }, 100);
   }
   function refocusBox() {
-    if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
+    if (asksWaiting || menu || (bgEl.open && !mapOn) || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
     input.focus();
   }
 
@@ -16165,7 +16301,7 @@
      while a dialog, a menu or a list is open: the list under the message box, a box or menu of the page's own, the
      agent map, the outline, or any dialog, menu or list shown (P.layerShown). */
   function cxCovered(card) {
-    return !!menu || !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
+    return !!menu || !infoBox.hidden || (bgEl.open && !mapOn) || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
   }
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
@@ -16173,10 +16309,19 @@
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
+      /* Over the map view with nothing open on it, Esc out of the message box shows the conversation again. */
+      if (mapOn && !bgEl.open && !menu && infoBox.hidden && subMenu.hidden && ctxBox.hidden && !P.inTextField(document.activeElement)) {
+        e.preventDefault();
+        setMapView(false);
+        return;
+      }
       const waiting = openPermission();
       const asked = waiting ? null : dockedAsk();
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
+      /* Over the map view, Esc in the empty message box shows the conversation again when it has nothing else to do, as a
+         Codex page keeps the keyboard in the box. */
+      if (mapOn && act === null && document.activeElement === input && !input.value) { e.preventDefault(); setMapView(false); return; }
       /* With the focus on a Claude Code or OpenCode page's waiting card, Esc is the card's own, as on the Claude Code
          panel (CESC.cardEscape): it declines the request as Esc in the card's box does (escapeFromDeny()), not
          stopping the turn, and does nothing on a folded card or while the key is held down. */
@@ -16188,7 +16333,7 @@
          cancels the question, the turn stopping with it (CS, where Esc in the empty box brings it). */
       if (typeof CS !== 'undefined' && CS && asked && !asked.askFolded && !e.repeat && (act === 'abort' || act === 'cancelAsk') && asked.el.contains(document.activeElement)) { e.preventDefault(); answerAsk(asked, false); return; }
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
-      if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
+      if (act === 'closeBox' && bgEl.open && mapDetail && !mapOn) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
@@ -16199,8 +16344,9 @@
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }
-    /* The agent map covers the page, so the keys of what is under it do nothing while it is open. */
-    if (bgEl.open) return;
+    /* The agent map covers the page, so the keys of what is under it do nothing while it is open; beside the map view
+       it covers nothing. */
+    if (bgEl.open && !mapOn) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const at = openPermission();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
@@ -20450,6 +20596,7 @@
     const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
     if (sids !== mapSids) { mapSids = sids; paintSenders(); }
     applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+    feedMapView();
   }
 
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
@@ -20775,6 +20922,12 @@
       if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
       takeMap(m);
+    } else if (m.type === 'agentLinks') {
+      agentLinks = m.links && typeof m.links === 'object' ? m.links : null;
+      linksOff = m.off === true;
+      feedMapView();
+    } else if (m.type === 'mapView') {
+      setMapView(m.on === true, { tell: false });
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));

@@ -111,6 +111,12 @@
  *              agent's alike). act() does a button of a task's card when the page sends 'mapAction' { key, action } for
  *              one the card has and can use now, and the page gets 'mapAction' { key, action, ok } back; onDidChange(fn)
  *              calls fn() when the tasks may differ, and the map is sent again
+ *   depGraph   { of(sourceId, sessionId), onDidChange(fn), takeMapWanted(sourceId, sessionId), onDidWantMap(fn) }:
+ *              core.depGraph, what links the conversation to other conversations (its supervisors, those it supervises,
+ *              relays, messages, plan rows waiting on it or on others), which the page's agent map view draws
+ *              (postLinks, 'agentLinks' { links, off }); takeMapWanted() says once that the dependency graph asked for
+ *              the conversation to open on its agent map, and onDidWantMap(fn) calls fn(sourceId, sessionId) when it asks
+ *              that of a conversation already open, which the page is then told ('mapView' { on: true })
  *   readRange  (path, startLine, endLine) => text or null: lines of a file named with @<path>#L.. in a message
  *   foldLines  () => the agentTower.chat.foldedMessageLines setting, how many lines of a long message of the user's or a
  *              supervisor's the page shows before it folds the rest; postFold() sends it to the page as 'fold' { lines }
@@ -1065,6 +1071,12 @@ class ChatPanel {
     this.signals = typeof opts.signals === 'boolean' ? opts.signals : !!this.stopWork;
     this.mapExtras = opts.mapExtras && typeof opts.mapExtras === 'object' ? opts.mapExtras : null;
     this.schedules = opts.schedules && typeof opts.schedules.schedules === 'function' ? opts.schedules : null;
+    this.depGraph = opts.depGraph && typeof opts.depGraph.of === 'function' ? opts.depGraph : null;
+    /* The links the page was last given, as JSON, and for which conversation id; whether the page shows its agent map
+       view, which a page loaded again shows again. */
+    this.linksKey = '';
+    this.linksFor = null;
+    this.mapViewOn = false;
     this.found = { detached: [], runs: [], codexExec: [] };
     /* The comments on each open plan request, by request id ({ id, selectedText, comment, start, end }, as
        media/plan-notes.js takes them), which the chat page and the plan's tab both show and add to. */
@@ -1228,6 +1240,12 @@ class ChatPanel {
     }
     if (this.schedules && typeof this.schedules.onDidChange === 'function') {
       this.subs.push(toOff(this.schedules.onDidChange(() => this.postMap())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidChange === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidChange(() => this.postLinks())));
+    }
+    if (this.depGraph && typeof this.depGraph.onDidWantMap === 'function') {
+      this.subs.push(toOff(this.depGraph.onDidWantMap((sourceId, sessionId) => this.wantMap(sourceId, sessionId))));
     }
     if (this.ideContext && typeof this.ideContext.onDidChange === 'function') {
       this.subs.push(toOff(this.ideContext.onDidChange(() => { if (this.ready) this.postIdeContext(); })));
@@ -2062,6 +2080,53 @@ ${files.scripts}
     if (!this.ready || this.disposed) return;
     const map = this.mapToSend();
     if (map) this.post(map);
+    /* A new conversation's links once it has an id. */
+    if (this.linksFor !== this.ownConversationId()) this.postLinks();
+  }
+
+  ownConversationId() {
+    return this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+  }
+  /* The id of the source that lists this conversation (src/agent-host/module-api.js sourceIdOf; OpenCode's own, which
+     depends on which of its ids is in use). */
+  ownSourceId() {
+    const engine = (this.conversation && this.conversation.engine) || '';
+    let sourceId = '';
+    try { sourceId = engine === 'opencode' ? ownId.current() : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
+    return sourceId || engine;
+  }
+  /* What links this conversation to others (core.depGraph.of()), sent to the page as 'agentLinks' { links, off } when it
+     differs from what the page was last given; `off` when this window's Agent Tower gives none. The time it was read
+     does not count as a difference. */
+  postLinks() {
+    /* Without core.depGraph the page knows no links from the start (agent-map-view.js linksOff). */
+    if (!this.ready || this.disposed || !this.depGraph) return;
+    const id = this.ownConversationId();
+    this.linksFor = id;
+    let links = null;
+    if (this.depGraph && id) {
+      try { links = this.depGraph.of(this.ownSourceId(), id) || null; } catch (_) { links = null; }
+    }
+    const msg = { type: 'agentLinks', links, off: !this.depGraph };
+    const key = JSON.stringify({ off: msg.off, links: links && typeof links === 'object' ? { ...links, at: 0 } : links });
+    if (key === this.linksKey) return;
+    this.linksKey = key;
+    this.post(msg);
+  }
+  /* Whether `sourceId` and `sessionId` name this conversation; `sourceId` may be its source's id or its engine's. */
+  namesThis(sourceId, sessionId) {
+    const id = this.ownConversationId();
+    if (!id || sessionId !== id) return false;
+    const engine = (this.conversation && this.conversation.engine) || '';
+    const s = String(sourceId || '');
+    return s === engine || s === this.ownSourceId() || (engine === 'opencode' && /^opencode(?:-plus)?$/.test(s));
+  }
+  /* The dependency graph asked for this conversation on its agent map: its page comes to the front on it. */
+  wantMap(sourceId, sessionId) {
+    if (this.disposed || !this.namesThis(sourceId, sessionId)) return;
+    this.mapViewOn = true;
+    try { if (typeof this.panel.reveal === 'function') this.panel.reveal(this.panel.viewColumn, false); } catch (_) { /* not shown then */ }
+    if (this.ready) this.post({ type: 'mapView', on: true });
   }
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
@@ -2270,6 +2335,8 @@ ${files.scripts}
   sendReset(shift = 0) {
     this.posted = this.state;
     this.mapKey = '';
+    /* The links go after the reset, below. */
+    this.linksFor = this.ownConversationId();
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
@@ -2286,6 +2353,8 @@ ${files.scripts}
     this.postSupervisorBadge();
     this.supervisorsSent = '';
     this.postSupervisors();
+    this.linksKey = '';
+    this.postLinks();
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
@@ -3255,6 +3324,12 @@ ${files.scripts}
           try { this.onTimeZone(msg.tz); } catch (_) { /* the caller's */ }
         }
         this.sendReset();
+        /* The agent map view, when the page showed it before it was loaded again, or the dependency graph asked for it
+           before the page was ready. */
+        if (this.depGraph && typeof this.depGraph.takeMapWanted === 'function') {
+          try { if (this.depGraph.takeMapWanted(this.ownSourceId(), this.ownConversationId()) === true) this.mapViewOn = true; } catch (_) { /* not asked */ }
+        }
+        if (this.mapViewOn) this.post({ type: 'mapView', on: true });
         if (this.suggestion) this.post({ type: 'suggestion', text: this.suggestion });
         this.pauseSuggestions(false);
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
@@ -3640,6 +3715,10 @@ ${files.scripts}
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
           Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
         }
+        break;
+      /* The page's agent map view turned on or off, which it shows again when it is loaded again. */
+      case 'setMapView':
+        this.mapViewOn = msg.on === true;
         break;
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {

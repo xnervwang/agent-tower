@@ -1477,6 +1477,8 @@ function start(context, log, gate, channel, core) {
       signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : conv.engine === 'opencode' ? openCodeMap(entry.id) : undefined,
       schedules: scheduledPage.mapPart(core && core.scheduledTasks, taskKey),
+      /* What links the conversation to others, for the page's agent map view (src/ui/chat-panel.js postLinks). */
+      depGraph: core && core.depGraph && typeof core.depGraph.of === 'function' ? core.depGraph : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });

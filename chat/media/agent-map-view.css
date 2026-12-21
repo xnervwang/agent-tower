@@ -1,0 +1,155 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The agent map as a view in the conversation's place (media/agent-map-view.js): while it shows, the log, the welcome
+   page, the rail and the outline are hidden and the message box stays under it. A map item's details open beside the
+   picture rather than over the page: the dialog the pill used to open stands at the right of the view, with no shade
+   over the rest, and the page's keys keep working. */
+body.map-view #log,
+body.map-view #welcome,
+body.map-view #rail,
+body.map-view #outline,
+body.map-view #toBottom {
+  display: none !important;
+}
+#mapView {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--vscode-foreground);
+  font-size: 12px;
+}
+#mapView[hidden] {
+  display: none;
+}
+body.map-view #middle {
+  position: relative;
+}
+#mapView .mv-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView .mv-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+#mapView .mv-spacer {
+  flex: 1;
+}
+#mapView .mv-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+#mapView .mv-back {
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  cursor: pointer;
+}
+#mapView .mv-back:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+#mapView .mv-asks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--vscode-foreground);
+  background: color-mix(in srgb, var(--vscode-charts-yellow, #e5c07b) 22%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--vscode-charts-yellow, #e5c07b) 55%, transparent);
+}
+#mapView .mv-asks[hidden],
+#mapView .mv-note[hidden] {
+  display: none;
+}
+#mapView .mv-answer {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  cursor: pointer;
+}
+#mapView .mv-answer:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+#mapView .mv-note {
+  padding: 4px 10px;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-canvas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  outline: 0;
+}
+#mapView .mv-canvas > svg {
+  flex: none;
+  margin: auto;
+  padding: 16px;
+}
+#mapView .mv-drawing {
+  margin: auto;
+  color: var(--vscode-descriptionForeground);
+}
+#mapView .mv-legend {
+  padding: 4px 10px 6px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  border-top: 1px solid var(--vscode-widget-border, #7f7f7f33);
+}
+#mapView g.node[data-node] {
+  cursor: pointer;
+}
+#mapView g.node[data-node]:focus {
+  outline: none;
+}
+#mapView g.node[data-node]:hover > :is(rect, path, polygon, circle, ellipse),
+#mapView g.node[data-node]:focus-visible > :is(rect, path, polygon, circle, ellipse) {
+  filter: brightness(1.25);
+}
+#mapView g.node.mv-lit > :is(rect, path, polygon, circle, ellipse),
+#mapView g.node[data-node]:focus-visible > :is(rect, path, polygon, circle, ellipse) {
+  stroke: var(--vscode-focusBorder) !important;
+  stroke-width: 3px !important;
+}
+
+/* The details of a map item, beside the picture. */
+body.map-view #background > .bg-list {
+  inset: auto;
+  top: var(--mv-top, 0);
+  right: 0;
+  bottom: var(--mv-bottom, 0);
+  width: min(440px, 50vw);
+  align-items: stretch;
+  justify-content: stretch;
+  background-color: transparent;
+}
+body.map-view #background > .bg-list > .map-dialog {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: none;
+  left: 0 !important;
+  top: 0 !important;
+}
+body.map-view.map-pane #mapView {
+  right: min(440px, 50vw);
+}

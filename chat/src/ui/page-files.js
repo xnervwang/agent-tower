@@ -508,6 +508,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-sub-rows.css'],
   /* The mark of Sketch's rows, and an attached sketch's picture flying into its card (media/sketch.js). */
   ['media', 'sketch.css'],
+  /* The agent map as a view in the conversation's place, and the details of its items beside it, after the sheets of
+     the map's dialog, whose place and frame it replaces while the view shows. */
+  ['media', 'agent-map-view.css'],
   /* Last: it shows the page, which its HTML keeps hidden until every style sheet before it has applied. */
   ['media', 'page-shown.css'],
 ].map(Object.freeze));
@@ -785,6 +788,10 @@ const SCRIPTS = Object.freeze([
      chat.js reads as window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
   ['media', 'claude-command-note.js'],
   ['media', 'mermaid-view.js', 'library'],
+  /* The agent map as a view in the conversation's place: its picture as Mermaid code (window.ChatMapGraph), and the
+     view that draws it with mermaid-view.js and takes clicks on its nodes (window.ChatMapView), which chat.js makes. */
+  ['media', 'agent-map-graph.js'],
+  ['media', 'agent-map-view.js'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   /* Undo and Redo from VS Code's Edit menu and the Command Palette, which chat.js attaches as window.EditHistory; it uses
      no other page script, so it stays out of the run from kit.js to chat.js. */
