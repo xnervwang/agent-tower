@@ -20,6 +20,7 @@
  * (SUBROWS.awayUsage), and its screen-reader line under it says Finished.
  */
 const kit = require('./t7-bg-kit');
+const SP = require('./screen-px');
 const { SUBROWS } = require('../helper/stand-in-turns/cc-probe');
 
 const ASK = '[turn:cc-probe] subrows ends';
@@ -89,10 +90,15 @@ async function run(t) {
     const rebuild = v1.steps.find((s) => s.words === REBUILD) || {};
     check(!!ended && !!rebuild.end && rebuild.end.text === 'Stopped' && !rebuild.end.failed && rebuild.out === null,
       `the stopped subagent's command "${REBUILD}" says Stopped in the outcome pill, and its box shows only the command`, rebuild);
-    /* A ring: a solid edge (1.5px, drawn on whole screen pixels) with no fill, transparent as getComputedStyle gives
-       it. */
+    /* A ring: a solid edge 1.5px wide as the page draws it on whole screen pixels (one screen pixel, 1.44px, in a
+       window zoomed out to level -2), with no fill, transparent as getComputedStyle gives it. The reading's border is
+       "<width> <style>". */
+    const px = await SP.screenPx(t.page);
     const empty = (c) => /^(transparent|rgba\(0, 0, 0, 0\))$/.test(String(c || ''));
-    const ring = (d) => !!d && /^[12](\.5)?px solid$/.test(d.border) && empty(d.fill);
+    const ring = (d) => {
+      const [width, style] = String((d && d.border) || '').split(' ');
+      return style === 'solid' && SP.isEdge(width, 1.5, px) && empty(d.fill);
+    };
     check(!!ended && ring(rebuild.dot) && !!lint.dot && !empty(lint.dot.fill) && !ring(lint.dot),
       `the stopped command's dot is an empty ring, as the Claude Code panel draws a stopped call, and the failed command "${LINT}" keeps its filled dot`, { rebuild: rebuild.dot, lint: lint.dot });
 
