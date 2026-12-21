@@ -32,11 +32,14 @@ function fakeConversation() {
   };
 }
 
+/* done() releases the locks, which closes their watch on the folder, before it removes the folder: on Windows a
+   process with a worker thread (../hang-guard.js watch) does not end while an fs.watch stays open on a removed folder. */
 async function opened() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sub-progress-'));
   const made = [];
+  const locks = createLocks({ dir, pid: fakePid(1), alive: () => true });
   const manager = createSessionManager({
-    locks: createLocks({ dir, pid: fakePid(1), alive: () => true }),
+    locks,
     info: async (id) => ({ id, cwd: '/work/folder', status: 'idle' }),
     makeConversation: async ({ id }) => { const c = fakeConversation(); c.id = id; made.push(c); return c; },
     isLooking: () => false,
@@ -45,7 +48,7 @@ async function opened() {
     now: () => 900000,
   });
   await manager.open(A);
-  return { manager, c: made[0], done: () => { manager.dispose(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { manager, c: made[0], done: () => { manager.dispose(); locks.releaseAll(); locks.dispose(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
 test("a running subagent's progress reaches its card on the agent map, and a later event with none keeps the last", async () => {
