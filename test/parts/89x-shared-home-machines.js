@@ -50,6 +50,23 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   const domains = [HERE, 'linux-host:build-7.example:pid:[4026532001]', 'darwin:macbook.local', 'linux:abc:', 'odd domain:/x'];
   eq(py(`import proc_alive\nprint(json.dumps([proc_alive.machine_name(d) for d in ${JSON.stringify(domains)}]))`), domains.map(pythons.nameOf),
     'and each domain the file name pythons.js gives it');
+  /* Each system as a supported Python names it (sys.platform; on Android before 3.13 "linux" with
+     sys.getandroidapilevel()), and the name Node gives it (process.platform). */
+  const systems = [['linux', false, 'linux'], ['darwin', false, 'darwin'], ['win32', false, 'win32'], ['freebsd', false, 'freebsd'],
+    ['freebsd14', false, 'freebsd'], ['openbsd7', false, 'openbsd'], ['sunos5', false, 'sunos'], ['aix', false, 'aix'], ['aix7', false, 'aix'],
+    ['android', false, 'android'], ['linux', true, 'android'], ['cygwin', false, 'cygwin']];
+  eq(py(`import proc_alive
+real, out = sys.platform, []
+for name, android in [${systems.map(([n, a]) => `(${JSON.stringify(n)}, ${a ? 'True' : 'False'})`).join(', ')}]:
+    sys.platform = name
+    if android:
+        sys.getandroidapilevel = lambda: 24
+    elif hasattr(sys, "getandroidapilevel"):
+        del sys.getandroidapilevel
+    out.append(proc_alive._platform())
+sys.platform = real
+print(json.dumps(out))`), systems.map((s) => s[2]),
+    'and of each system the name Node gives it; Cygwin\'s, whose pids are not the Windows ones, stays its own');
 
   /* A temporary file's name: the pid and a random number, in the form the sweeps know. */
   const names = py(`import plan_common
