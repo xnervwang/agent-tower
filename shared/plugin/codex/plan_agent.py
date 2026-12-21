@@ -9,6 +9,7 @@ from the plugin. It is this plugin's own, not a copy from shared/.
 import json
 import os
 import re
+import shlex
 
 AGENT = "Codex"
 SETTING_PREFIX = "agentTower.chat"
@@ -130,8 +131,24 @@ SESSION_HINT = "If a sub-agent or a codex exec run you started is working on it,
 READ_HINT = "Read it with a tool (cat is enough)"
 
 
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice.
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+
+
+def powershell_line(command):
+    """`command`, words quoted for a POSIX shell as plan_common.row_command() gives them, as the line Windows PowerShell
+    and PowerShell 7 run: each word in single quotes, with & in front, without which PowerShell reads a quoted first
+    word as a string rather than a program. On Windows Codex runs the model's shell commands in PowerShell, and in
+    cmd.exe only where it finds no PowerShell."""
+    return "& " + " ".join("'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in shlex.split(command))
+
+
 def row_help(path, command, quoted):
-    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it."""
+    """The injected block's lines on how to change a row of the plan at `path`; `command` is the row command for it and
+    `quoted` whether PowerShell needs & in front of it. On Windows the command is given as powershell_line() writes it,
+    & included."""
+    if os.name == "nt":
+        command, quoted = powershell_line(command), False
     return ["To change a row, use %s with plan=%s: set_row takes row, state, note, detail, waiting_on, "
             "question, awaits and awaits_title; add_row takes state, title, under, note, waiting_on, question, awaits and "
             "awaits_title. Both read the clock themselves and need no "
