@@ -497,6 +497,24 @@ function create(deps) {
     setModel: ({ sourceId, sessionId, model, effort, by }) => (deps.showsHere(sourceId, sessionId) === true
       ? call('setModel', { sourceId, sessionId, model, effort, by }, { outcome: 'failed', reason: 'this window cannot change its model' })
       : notHere('this window does not show it')),
+    /* A supervisor's new conversation the host could not start because its agent is not installed there: the source of
+       this window, whose first folder is the one asked for, takes the create with its first message (`first`, its own
+       create's arguments), which a source whose agent is not installed keeps until the user installs it here; 'kept'
+       then. Where this window finds the agent and the source starts the conversation, its first message is delivered,
+       and the answer names it. */
+    keepStart: async ({ sourceId, folder, text, open: place = 'none', supervisor }) => {
+      if (!firstIs(folder)) return notHere('another folder is this window\'s first');
+      const source = host.registry.get(sourceId);
+      if (!source || !sources.supports(source, 'sessions')) return notHere('this window cannot start a conversation of that agent');
+      const asker = supervisor && typeof supervisor.sourceId === 'string' && typeof supervisor.sessionId === 'string' ? supervisor : null;
+      let r = null;
+      try { r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], createArgs(place, asker, text)], null)), sleep(ACTION_MS).then(() => null)]); } catch (_) { r = null; }
+      const made = r && Array.isArray(r.results) ? r.results[0] : null;
+      if (!made || made.outcome !== 'done') return { outcome: 'notReceived', reason: (made && made.reason) || 'the new conversation was not started' };
+      if (!made.sessionId) return { outcome: 'kept', reason: '' };
+      const d = await call('deliver', { sourceId, sessionId: made.sessionId, text: String(text || '') }, no('nothing in this window delivers it'));
+      return { outcome: d.outcome, reason: d.reason || '', sessionId: made.sessionId };
+    },
     temporary: async ({ sourceId, sessionId }) => {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }

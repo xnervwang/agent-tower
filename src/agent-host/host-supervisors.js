@@ -187,7 +187,20 @@ function createHostSupervisors(api, deps) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
     let made;
-    try { made = await api.create(folder, { engine }); } catch (e) { return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`); }
+    try { made = await api.create(folder, { engine }); } catch (e) {
+      /* Its agent is not installed (the engine's own search found no program): a window that has the folder first keeps
+         the request with its first message and offers to install the agent; once installed there the conversation
+         starts with that message and the supervisor is told (src/supervisors/window.js keepStart). */
+      if (e && e.notInstalled === true) {
+        const w = await api.windowAction('keepStart', { sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
+          supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, {}).catch(() => null);
+        if (w && w.outcome === 'kept') {
+          return { outcome: 'uncertain', reason: `${keys.labelOf(asker) || 'its agent'} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
+        }
+        if (w && typeof w.sessionId === 'string' && w.sessionId) return { outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) };
+      }
+      return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`);
+    }
     const sourceId = api.sourceIdOf(made.engine || engine);
     if (place === 'tab' || place === 'show') await showFirst(sourceId, made.id, folder, made.key, { open: place, by });
     const d = await api.deliver(made.key, String(text || ''));
@@ -311,8 +324,8 @@ function createHostSupervisors(api, deps) {
   return {
     dir,
     service: () => svc,
-    /* For tests: what a supervisor's close and resume requests do here. */
-    requests: { close, resume },
+    /* For tests: what a supervisor's close, resume and open requests do here. */
+    requests: { close, resume, open },
     step,
     pass,
     running: () => running,
