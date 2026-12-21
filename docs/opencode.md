@@ -14,7 +14,7 @@ On an OpenCode chat page, use the model button under the message box to open the
 
 ## Install OpenCode
 
-On Linux or macOS, run `curl -fsSL https://opencode.ai/v2/install | bash` to install OpenCode 2. On Windows, use `npm install -g @opencode/cli`. To download it from GitHub instead, choose **Download OpenCode 2.4.1** in the Command Palette. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode) in Install the agents. To download it from GitHub instead, choose **Download OpenCode 2.4.1** in the Command Palette. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 

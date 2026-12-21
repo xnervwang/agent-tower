@@ -3,6 +3,7 @@
 ## Start here
 
 - [Getting started](getting-started.md): from installing to your first conversation
+- [Install the agents](install-agents.md): installing Claude Code, Codex, OpenCode and Antigravity, from Agent Tower or by hand, and signing each in
 - [Coming from another extension](migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 
 ## The four agents

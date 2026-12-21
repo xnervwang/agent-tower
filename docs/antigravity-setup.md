@@ -6,17 +6,7 @@ Install Antigravity CLI (`agy`) on the machine where Agent Tower runs and [sign 
 
 Agent Tower doesn't download or install `agy` for you. In a Remote-SSH window, install `agy` on the remote machine, where Agent Tower runs.
 
-On macOS and Linux, run Google's install script, which puts `agy` at `~/.local/bin/agy` (`~` stands for your home folder):
-
-```bash
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-Google's Windows installer installs `agy.exe` in `C:\Users\<username>\AppData\Local\agy\bin`. Run this command in PowerShell:
-
-```powershell
-irm https://antigravity.google/cli/install.ps1 | iex
-```
+Google's install commands for macOS, Linux and Windows, and the folders they put `agy` in, are in [Install Antigravity CLI](install-agents.md#install-antigravity-cli) in Install the agents.
 
 If you have the Google Antigravity extension for VS Code, you may not need the install script. That extension downloads its own copy of `agy` to `~/.gemini/bin/agy`.
 
