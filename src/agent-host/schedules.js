@@ -133,12 +133,15 @@ function create(opts = {}) {
       try { if (api.windows() > 0) windowSeen = true; } catch (_) { /* as before */ }
       if (windowSeen) return '';
       let kept = true;
-      try { kept = require('./launcher').kept(d, keptOpts); } catch (_) { kept = true; }
+      const onUnsure = (w) => { if (w !== unsureSaid) { unsureSaid = w; say(`scheduled tasks: ${w}: Agent Tower's copy counts as installed`); } };
+      try { kept = require('./launcher').kept(d, { onUnsure, ...keptOpts }); } catch (_) { kept = true; }
       const why = kept ? '' : 'uninstalled: no editor keeps a copy of Agent Tower, and no window has reached this host';
       if (why !== blockedSaid) { blockedSaid = why; say(why ? `scheduled tasks: nothing runs: ${why}` : 'scheduled tasks: a copy of Agent Tower is installed again; the tasks run'); }
       return why;
     }
     let blockedSaid = '';
+    /* The last list of a profile that could not be read, said once while it lasts. */
+    let unsureSaid = '';
 
     async function targetGone(task) {
       const t = task.target || {};
