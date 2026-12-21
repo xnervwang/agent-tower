@@ -11,7 +11,8 @@
  * change made before; a change the user makes reaches this extension host only with the next answer. As in VS Code
  * 1.147 (editorGroupModel.ts), a tab opened behind goes right after the one in front in the order of tabs last in
  * front, and closing the tab in front puts up the one after it in that order, or, with
- * workbench.editor.focusRecentEditorAfterClose off, the tab to its right (the one to its left for the last tab).
+ * workbench.editor.focusRecentEditorAfterClose off, the tab to its right (the one to its left for the last tab); VS
+ * Code puts that one up before it takes the closed one out, and tells this extension host in that order.
  *
  * The user brings a tab to the front, or the focus to another group, as a restored tab is put under its title and
  * before this extension host has heard of it: what the user picked stays in front and keeps the focus. With nothing
@@ -99,24 +100,23 @@ function editors({ focusRecent = true } = {}) {
   };
   const remove = (grp, d, preserveFocus) => {
     const n = grp.list.indexOf(d);
-    let up = null;
-    if (grp.active === d && grp.mru.length > 1) up = focusRecent ? grp.mru[1] : (n === grp.list.length - 1 ? grp.list[n - 1] : grp.list[n + 1]);
-    grp.list.splice(n, 1);
-    grp.mru = grp.mru.filter((x) => x !== d);
-    closed(grp.column, d.id);
     if (grp.active === d) {
-      grp.active = null;
+      const up = grp.mru.length > 1 ? (focusRecent ? grp.mru[1] : (n === grp.list.length - 1 ? grp.list[n - 1] : grp.list[n + 1])) : null;
       if (up) {
         setFront(grp, up);
         if (!preserveFocus && focus === grp.column) setFocus(grp.column);
-      }
+      } else grp.active = null;
     }
+    grp.list.splice(n, 1);
+    grp.mru = grp.mru.filter((x) => x !== d);
+    closed(grp.column, d.id);
   };
   /* Answers a request of this extension host: VS Code does it, then this extension host hears of every change so far. */
   const answer = async (fn) => { await tick(); const v = fn(); deliver(); await tick(); return v; };
   const byUri = (uri) => { for (const grp of main) { const d = grp.list.find((x) => String(x.uri) === String(uri)); if (d) return { grp, d }; } return null; };
   const byApi = (t) => byUri(t && t.input && t.input.uri);
   let beforeClose = null;
+  const onOpen = new Map();
 
   const vscode = {
     window: {
@@ -153,6 +153,8 @@ function editors({ focusRecent = true } = {}) {
           setFront(grp, d);
           if (o.activation !== 3 && !o.preserveFocus) setFocus(grp.column);
         }
+        const then = onOpen.get(uri.path.slice(1));
+        if (then) { onOpen.delete(uri.path.slice(1)); then(); }
         return undefined;
       }),
     },
@@ -182,6 +184,8 @@ function editors({ focusRecent = true } = {}) {
     },
     /* The user's click reaches VS Code just before the next close this extension host asks for. */
     clickBeforeClose(column, id) { beforeClose = () => this.click(column, id); },
+    /* Runs `fn` once VS Code has opened the tab of id/name. */
+    afterOpen(path, fn) { onOpen.set(path, fn); },
     /* VS Code's own record: each group's tabs as id/name with the one in front starred, and the column with the focus. */
     now() {
       return { groups: main.map((grp) => grp.list.map((d) => `${grp.active === d ? '*' : ''}${d.uri.path.slice(1)}`)), focus };
@@ -209,7 +213,7 @@ test('restored-front: a tab the user brings up while the restored tab in front i
   await settle();
   assert.deepEqual(m.now(), { groups: [['*a/Title a', 'r/Title r']], focus: 1 }, 'a stays in front; r is under its title in its place, behind');
   assert.deepEqual(kept, []);
-  assert.match(lines.find((l) => /before its page was made/.test(l)) || '', /; another tab was in front of the group as the old one closed, and stays there$/);
+  assert.match(lines.find((l) => /before its page was made/.test(l)) || '', /; another tab is in front of the group$/);
 });
 
 test('restored-front: with nothing picked, the tab under the title takes the restored tab\'s place, in front and with the focus', async () => {
@@ -244,7 +248,21 @@ test('restored-front: a restored tab in front whose title tab is already there b
   assert.equal(front.take(uriOf('r', 'New conversation'), () => {}, async () => null), true);
   await settle();
   assert.deepEqual(m.now(), { groups: [['p/Title p', '*r/Title r']], focus: 1 });
-  assert.match(lines.find((l) => /before its page was made/.test(l)) || '', /; VS Code put another tab in front as the old one closed, and the new one was brought up$/);
+  assert.match(lines.find((l) => /before its page was made/.test(l)) || '', /; the tab under its title was in the group already, and was brought up as the old one closed$/);
+});
+
+test('restored-front: a tab another restored tab\'s renaming opens behind meanwhile does not take the restored tab\'s place in front', async () => {
+  const m = editors();
+  m.start([[1, [['p', 'Title p'], ['x', 'New conversation'], ['r', 'New conversation']], 'r']]);
+  const lines = [];
+  const front = createRestoredFront(deps(m.vscode, lines), { settleMs: 200 });
+  const names = createRestoredNames(deps(m.vscode, lines), { settleMs: 200, wait: () => tick() });
+  /* The tabs behind are renamed as the tab in front is put under its title: the renaming of x asks for its tab under
+     the title once VS Code has opened r's. */
+  m.afterOpen('r/Title r', () => { names.run(); });
+  assert.equal(front.take(uriOf('r', 'New conversation'), () => {}, async () => null), true);
+  await settle();
+  assert.deepEqual(m.now(), { groups: [['p/Title p', 'x/Title x', '*r/Title r']], focus: 1 }, 'r under its title in front, x under its title behind');
 });
 
 test('restored-names: a restored tab the user brings up just as it is put under its title leaves the tab under its title in front', async () => {
