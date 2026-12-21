@@ -26,7 +26,8 @@
  *   CQ6 with the log at its end, one more message comes into the queue: it joins the rows in the bar, the approval stays
  *       on the bar (moving with its top as the panel grows), and the last row of the queue shows whole.
  * The stand-in app-server can send the page a view of its own while the step's is up, which has no queue: a view not
- * drawn within its time is sent again, at most SENDS times, and how many it took is noted. Pictures: each width with one
+ * drawn within its time is sent again, at most SENDS times, and how many it took is noted; so are the places read again
+ * on a view sent again where the queue changed between two of their reads. Pictures: each width with one
  * message in the tall tab and four in the short one, with and without the approval. The layout is put back as it was.
  */
 const path = require('path');
@@ -259,8 +260,17 @@ async function run(t) {
           for (const queued of tall < 1 ? [4] : [1, 4]) {
             const at = `${vw}x${vh}, ${ask === 'none' ? 'no request' : 'an approval'} waiting, ${queued} queued`;
             if (!check(await post('reset', ask, queued, at), `cx queue dock, ${at}: the page draws the view`, await read(null))) continue;
-            const reads = {};
-            for (const where of PLACES) reads[where] = await read(where);
+            /* The places are read on one view: where the app-server's own view comes between two reads and takes the
+               queue away, the rows are gone from the later reads, which is that view's doing and not the page's. So the
+               step's view is sent again and the places read again, at most SENDS times. */
+            let reads = {};
+            for (let tries = 0; tries < SENDS; tries++) {
+              reads = {};
+              for (const where of PLACES) reads[where] = await read(where);
+              if (PLACES.every((w) => reads[w] && reads[w].rows.length === queued)) break;
+              console.log(`  note  cx queue dock, ${at}: the queue changed between the reads (${PLACES.map((w) => (reads[w] ? reads[w].rows.length : '-')).join(', ')} rows), read again on the view sent again`);
+              if (!(await post('reset', ask, queued, at))) break;
+            }
             const end = reads.end;
             if (!check(!!end && end.rows.length === queued && end.away < 2, `cx queue dock, ${at}: the page reads at the log's end with the queue drawn`, end && { away: end.away, rows: end.rows.length })) continue;
             console.log(`  note  cx queue dock, ${at}: queue ${span(end.queue)} in #${end.queue.parent} (${end.queue.clientH} of ${end.queue.scrollH}px shown, max ${end.queue.maxH}), rows ${end.rows.map(span).join(' ')}, `
@@ -272,8 +282,13 @@ async function run(t) {
               `cx queue dock, ${at}, CQ1: the queue is in the bar, none of it in the log, over the message box's panel and under the page's header`,
               { queue: end.queue, plan: end.plan, where: end.where, box: end.box, head: end.head });
             // CQ2.
-            const drift = PLACES.slice(1).map((w) => ({ where: w, by: Math.max(...end.rows.map((x, i) => moved(x, reads[w] && reads[w].rows[i]))) }));
-            check(drift.every((d) => d.by <= STILL), `cx queue dock, ${at}, CQ2: each row of the queue stands where it stood as the log scrolls from its end to 40px and 200px short of it and to its middle`,
+            /* A place read with another number of rows than the end says so (`rows`), not a distance worked out of the
+               rows it lacks. */
+            const drift = PLACES.slice(1).map((w) => {
+              const rows = reads[w] ? reads[w].rows.length : 0;
+              return { where: w, rows, by: rows === end.rows.length ? Math.max(...end.rows.map((x, i) => moved(x, reads[w].rows[i]))) : null };
+            });
+            check(drift.every((d) => d.rows === end.rows.length && d.by <= STILL), `cx queue dock, ${at}, CQ2: each row of the queue stands where it stood as the log scrolls from its end to 40px and 200px short of it and to its middle`,
               { drift, end: end.rows.map(span) });
             // CQ3.
             if (ask !== 'none') {
