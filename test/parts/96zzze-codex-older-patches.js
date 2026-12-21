@@ -121,9 +121,11 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       [200, 'response_item', { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: "apply_patch <<\"PATCH\"\n*** Begin Patch\n*** Add File: e.txt\n+e\n*** End Patch\nPATCH" }), call_id: 'call_e' }],
       [300, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['apply_patch', '--help'] }), call_id: 'call_h' }],
       [400, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_0', name: 'apply_patch', input: '*** Begin Patch\n*** End Patch' }],
-      [500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_m', name: 'apply_patch', namespace: 'some_server', input: NOTES }]], 'th2');
+      [500, 'response_item', { type: 'custom_tool_call', status: 'completed', call_id: 'call_m', name: 'apply_patch', namespace: 'some_server', input: NOTES }],
+      [600, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command', "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: p.txt\n+p\n*** End Patch\nEOF"] }), call_id: 'call_p' }],
+      [700, 'response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['pwsh', '-NoProfile', '-Command', "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: q.txt\n+q\n*** End Patch\nEOF"] }), call_id: 'call_q' }]], 'th2');
     eq((older.callsOf(shells).get('t2') || []).map((c) => [c.item.type, c.item.id, c.item.type === 'fileChange' ? c.item.changes.map((x) => x.path) : c.item.command]),
-      [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help']],
+      [['fileChange', 'call_l', ['/y/l.txt']], ['fileChange', 'call_e', ['/x/e.txt']], ['commandExecution', 'call_h', 'apply_patch --help'], ['fileChange', 'call_p', ['/x/p.txt']], ['fileChange', 'call_q', ['/x/q.txt']]],
       'a command that passes apply_patch a patch, inline or through a script, becomes a file change, and one that passes it anything else stays a command; an empty patch and another server\'s apply_patch give nothing');
   });
 

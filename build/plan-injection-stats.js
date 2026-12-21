@@ -80,12 +80,15 @@ const WATERMARK = /^The context (?:has passed|is) [\d,]+ tokens/;
 
 /* changes.py, ported: whether a tool call changed something. */
 const CHANGING_TOOLS = ['Write', 'Edit', 'NotebookEdit', 'MultiEdit', 'apply_patch'];
-const SHELL_TOOLS = ['Bash', 'exec_command', 'shell', 'local_shell'];
+const SHELL_TOOLS = ['Bash', 'PowerShell', 'exec_command', 'shell', 'local_shell'];
 const CHANGING_SHELL = new RegExp(
   '\\bgit\\s+(commit|add|push|mv|rm|apply|checkout|reset|revert|tag|stash)\\b'
   + '|\\b(tee|mkdir|rmdir|touch|mv|cp|rm|chmod|chown|ln|truncate|install)\\s'
   + '|\\bsed\\s+-i'
   + '|(?:^|(?<=[\\s|;&]))\\d?>>?\\s*(?![\\d&=(-]|/dev/)[^\\s|;&]', 'm');
+/* The cmdlets a PowerShell command writes with, whatever their case: the part of CHANGING_SHELL in changes.py read with
+   (?i:...), which a JavaScript pattern cannot scope. */
+const CHANGING_CMDLETS = /\b(?:Remove-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Copy-Item|Move-Item|Rename-Item|Set-Item|Expand-Archive|Compress-Archive)\b/i;
 const WRITING_OPEN = new RegExp(
   '\\bopen\\(\\s*(?:[^,()\'"]|\'[^\']*\'|"[^"]*"|\\([^()]*\\))+,\\s*(?:mode\\s*=\\s*)?[\'"][^\'"]*[wax]'
   + '|\\bopen\\([^)]*\\bmode\\s*=\\s*[\'"][^\'"]*[wax]'
@@ -125,7 +128,8 @@ function changes(name, input) {
   if (CHANGING_TOOLS.includes(name)) return true;
   if (!SHELL_TOOLS.includes(name)) return false;
   const command = shellCommand(input);
-  return Boolean(command) && (CHANGING_SHELL.test(shellWords(command)) || WRITING_OPEN.test(command));
+  const words = command ? shellWords(command) : '';
+  return Boolean(command) && (CHANGING_SHELL.test(words) || CHANGING_CMDLETS.test(words) || WRITING_OPEN.test(command));
 }
 
 /* How a call relates to the plan: 'row' (writes a row), 'plan' (any other use of the plan), or '' (none). */

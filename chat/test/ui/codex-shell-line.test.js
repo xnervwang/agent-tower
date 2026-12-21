@@ -96,3 +96,36 @@ test('a command given as its words shows the script the line of those words woul
   assert.equal(CT.shellCommand({ command: ['bash', '-lc', 'ls -la'] }), 'ls -la');
   assert.equal(CT.shellCommand({ command: ['python3', '-c', 'print(1)'] }), 'python3 -c print(1)', 'no shell: the words as they are, joined');
 });
+
+test('the page reads a command in the dialect the host reads its script in, and names none for a line that names no shell', () => {
+  for (const line of ALL) {
+    const r = lineScript(line);
+    assert.equal(CT.commandDialect({ command: line }), r && r.text !== String(line) ? r.dialect : '', line);
+  }
+  for (const words of LISTS) {
+    const r = lineScript(shlexJoin(words));
+    assert.equal(CT.commandDialect({ command: words }), r && r.text !== shlexJoin(words) ? r.dialect : '', shlexJoin(words));
+  }
+});
+
+test('the other pages read a call of each agent in the dialect the host\'s shellDialect gives it on each system', () => {
+  const P = require('../../media/chat.js');
+  const { shellDialect } = require('../../src/host/shell-calls');
+  for (const [engine, agent] of [['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['opencode', 'OpenCode']]) {
+    for (const name of ['Bash', 'PowerShell', 'run_command', 'bash', 'exec_command', 'shell']) {
+      for (const os of ['win32', 'linux', 'darwin']) assert.equal(P.callDialect(agent, name, os), shellDialect(engine, name, os), `${agent} ${name} ${os}`);
+    }
+  }
+});
+
+test('a shell call\'s programs are marked only where its command is read as a POSIX shell reads it', () => {
+  const chatText = require('./page-text');
+  const fs = require('fs');
+  const path = require('path');
+  const PAGE = chatText.script();
+  const TL = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-timeline.js'), 'utf8');
+  assert.ok(!/item\.name !== 'PowerShell'/.test(PAGE), 'chat.js no longer tells PowerShell by the tool\'s name alone');
+  assert.match(PAGE, /SW\.paint\(entry\.inPre, [^;]*posixCall\(item\)\)/, 'chat.js marks programs by the call\'s dialect');
+  assert.match(PAGE, /CFD\.paint\([^;]*bash: posixCall\(item\)/, 'and folds here-documents by it');
+  assert.match(TL, /words\.paint\(entry\.inPre, line, [^;]*commandDialect\(/, 'the Codex page marks programs by the line\'s dialect');
+});

@@ -132,6 +132,14 @@
     const script = w ? wordsScript(w) : null;
     return script === null ? s.trim() : script;
   }
+  /* How the shell a command's line names reads the script unwrapShell() shows of it, 'powershell' or 'posix', as
+     lineScript() gives it with the script; '' for a line that names no such shell. A list of words is read as those
+     words. */
+  function commandDialect(raw) {
+    const input = inputOf(raw);
+    const w = typeof input.command === 'string' ? posixWords(input.command) : Array.isArray(input.command) ? input.command.map(String) : null;
+    return w && wordsScript(w) !== null ? programDialect(w[0]) : '';
+  }
   /* The command a call ran as Codex's page names it: the commands Codex read out of the line (its input's
      commandActions), joined as Codex's page joins them, else the line without its shell. Each of those commands goes
      without a shell too: as Codex starts a command its automatic review looks at, it gives the whole line, shell and
@@ -1488,7 +1496,9 @@
         if (entry.open && entry.inShown !== line) {
           entry.inShown = line;
           const words = typeof window !== 'undefined' ? window.ClaudeShellWords : null;
-          if (words) words.paint(entry.inPre, line, true);
+          /* Its programs are marked only where a POSIX shell reads it: not in the script of the PowerShell program's
+             words, nor in a line a review declined, which is shown whole, as a POSIX shell reads it. */
+          if (words) words.paint(entry.inPre, line, line === shellCommand(item.input) ? commandDialect(item.input) !== 'powershell' : true);
           else entry.inPre.textContent = line;
         }
         /* So does the row's own line, where no read, search or listing names the row. */
@@ -3686,7 +3696,7 @@
     return { line: '', quiet: true, button: '', reason: '' };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, commandDialect, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice, signedInReading,

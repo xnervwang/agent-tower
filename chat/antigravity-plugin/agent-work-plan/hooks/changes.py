@@ -16,7 +16,7 @@ import sys
 # Tools that change something by definition, and the names a shell call goes by, as the agent names them (plan_agent).
 # Everything else - reading, searching, fetching, measuring - is a turn looking at the world rather than altering it,
 # and owes the plan nothing.
-from plan_agent import CHANGING_TOOLS, SHELL_TOOLS
+from plan_agent import AGENT, CHANGING_TOOLS, SHELL_TOOLS
 # A shell command that changes something. Bash cannot be judged by its name, so it is judged by what it runs, and the
 # uncertain cases are resolved towards silence: a command this misses makes a reminder miss a turn, while a command it
 # wrongly catches puts the reminder back on the turns it was just taken off.
@@ -24,12 +24,15 @@ from plan_agent import CHANGING_TOOLS, SHELL_TOOLS
 # Matched after shell_words, which turns each quoted string into one word and drops here-document bodies; on the raw
 # text `awk '$3 > 5'`, `grep 'p->next'` and `grep 'rm '` would count as writes. A redirect must start a shell word and
 # may have a descriptor (`2> err.log`); it does not count when it targets another descriptor (`2>&1`), /dev/, or a
-# number, which is an arithmetic comparison.
+# number, which is an arithmetic comparison. A PowerShell command changes something through the commands above, which
+# PowerShell has aliases of, or through the cmdlets that write, whatever their case.
 CHANGING_SHELL = re.compile(
     r"\bgit\s+(commit|add|push|mv|rm|apply|checkout|reset|revert|tag|stash)\b"
     r"|\b(tee|mkdir|rmdir|touch|mv|cp|rm|chmod|chown|ln|truncate|install)\s"
     r"|\bsed\s+-i"
     r"|(?:^|(?<=[\s|;&]))\d?>>?\s*(?![\d&=(-]|/dev/)[^\s|;&]"
+    r"|(?i:\b(?:Remove-Item|Set-Content|Add-Content|Clear-Content|Out-File|New-Item|Copy-Item|Move-Item|Rename-Item"
+    r"|Set-Item|Expand-Archive|Compress-Archive)\b)"
 )
 # A file opened for writing by an inline or here-document script, so this runs on the whole command. Only the mode
 # argument counts: open(path) and open(path, "rb") are reads, whatever the file name.
@@ -127,6 +130,21 @@ WRITES = (
     "python3 - <<'EOF'\nfrom pathlib import Path\nPath('x').open('w').write('y')\nEOF",
     "python3 fix.py > plan.json",
 )
+# The same through every name a shell call goes by, in the words a PowerShell command changes or reads something with:
+# Claude Code's PowerShell tool, and the commands Codex and Antigravity run in PowerShell on Windows.
+PS_READS = (
+    "Get-ChildItem -Recurse src | Select-Object -First 5",
+    "Get-Content a.txt",
+    "Select-String -Pattern 'Remove-Item' -Path x.ps1",
+)
+PS_WRITES = (
+    "Remove-Item -Recurse build",
+    "Set-Content notes.txt 'x'",
+    "'x' | Out-File a.txt",
+    "New-Item -ItemType Directory out",
+    "copy-item a b",
+    "git commit -m x",
+)
 
 
 def selftest():
@@ -137,12 +155,18 @@ def selftest():
         wrong += [c for c in READS[:3] if changes(shell, json.dumps({"cmd": c}))]
         missed += [c for c in WRITES[:3] if not changes(shell, json.dumps({"cmd": c}))]
     missed += [tool for tool in CHANGING_TOOLS if not changes(tool, "*** Begin Patch")]
+    for shell in SHELL_TOOLS:
+        shape = (lambda c: {"command": c}) if shell in ("Bash", "PowerShell") else (lambda c: json.dumps({"cmd": c}))
+        wrong += [c for c in PS_READS if changes(shell, shape(c))]
+        missed += [c for c in PS_WRITES if not changes(shell, shape(c))]
+    if AGENT == "Claude Code" and "PowerShell" not in SHELL_TOOLS:
+        missed.append("Claude Code's PowerShell tool")
     for c in wrong:
         print("FAIL read-only, counted as a change: %r" % c)
     for c in missed:
         print("FAIL a change, counted as read-only: %r" % c)
-    print("PASS %d read-only commands" % (len(READS) - len(wrong)))
-    print("PASS %d changing commands" % (len(WRITES) - len(missed)))
+    print("PASS %d read-only commands" % (len(READS) + len(PS_READS) * len(SHELL_TOOLS) - len(wrong)))
+    print("PASS %d changing commands" % (len(WRITES) + len(PS_WRITES) * len(SHELL_TOOLS) - len(missed)))
     print("all checks pass" if not wrong and not missed else "%d checks FAILED" % (len(wrong) + len(missed)))
     return 1 if wrong or missed else 0
 

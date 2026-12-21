@@ -2370,6 +2370,17 @@
      too, whose row the Claude Code panel draws like a Bash row. */
   const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const isShell = (name) => SHELLS.test(String(name || ''));
+  /*
+   * How the shell that runs call `name` of a conversation of `agent`, the page's agent, reads its command on `os`, the
+   * extension host's process.platform: 'powershell' or 'posix', as the conversation host's shellDialect() gives it
+   * (chat/src/host/shell-calls.js). The page cannot load that file, so this is a copy of that rule: a change to one is to
+   * be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same answers.
+   */
+  function callDialect(agent, name, os) {
+    if (agent === 'Claude Code') return name === 'PowerShell' ? 'powershell' : 'posix';
+    if (agent === 'Codex') return os === 'win32' && name === 'exec_command' ? 'powershell' : 'posix';
+    return agent === 'Antigravity' && os === 'win32' ? 'powershell' : 'posix';
+  }
 
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
      (Claude Code first, Codex last) or "Exit code: 2" (OpenCode, last); null for any other call or output. */
@@ -3499,6 +3510,7 @@
     blankRuns,
     blockCuts,
     boundedCache,
+    callDialect,
     cardsBesideWords,
     changesSpot,
     childEnded,
@@ -4664,6 +4676,11 @@
   /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
      programs of a command of several parts marked, its hyphenated words kept on one row (claude-shell-words.js). */
   const SW = window.ClaudeShellWords || null;
+  /* Whether a shell call's command is read as a POSIX shell reads it, which SW marks the programs of and CFD reads the
+     here-documents of: on a Codex page by the shell its line names (codex-timeline.js commandDialect()), else as
+     callDialect gives it for this page's agent on the extension host's system (caps.hostOs). */
+  const posixCall = (item) => ((LOOK === 'codex' && window.CodexTimeline && window.CodexTimeline.commandDialect(item.input))
+    || P.callDialect(AGENT, item.name, caps.hostOs)) !== 'powershell';
   /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
      (claude-monitor-started.js). */
   const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
@@ -10905,12 +10922,12 @@
             SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
               openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
           } else if (typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
-          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), a PowerShell's without
-             its programs, and a Monitor's box has its fields under its command (MR). */
-          if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
+          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), one PowerShell runs
+             without its programs (posixCall), and a Monitor's box has its fields under its command (MR). */
+          if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), !!monitorCmd || posixCall(item));
           /* After the command is written: a long one folds (CFD), by its rows or by its lines, its Open in editor opening
-             the command; a PowerShell's here-documents are not read. */
-          if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
+             the command; the here-documents of one PowerShell runs are not read. */
+          if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: posixCall(item), open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
           else if (CFD) CFD.clear(entry);
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
           /* An MCP call's input under its Request shows one field per line, as the panel lists it, with Open in editor

@@ -73,6 +73,11 @@ test('Copy as Markdown on a Codex page: the title\'s spaces and #, the shell tak
   assert.equal(CXP.codexMarkdown([], ''), '# Conversation\n');
   const ran = (calls) => CXP.codexMarkdown([{ kind: 'user', text: 'Go' }, ...calls, { kind: 'text', text: 'Done.' }], 'T');
   assert.match(ran([shell("/bin/bash -lc 'npm test'")]), /> - Ran `npm test`\n/, 'the shell\'s wrapper taken off without Codex\'s reading');
+  assert.match(ran([shell(String.raw`"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-ChildItem src'`)]), /> - Ran `Get-ChildItem src`\n/,
+    'and PowerShell\'s, as Codex reports a command on Windows');
+  assert.match(ran([shell(`/bin/bash -lc 'echo $HOME && echo '"'it'"`)]), /> - Ran `echo \$HOME && echo 'it'`\n/, 'a script shlex quoted in chunks is read whole');
+  assert.match(ran([shell('x', { actions: [{ type: 'unknown', command: "/bin/bash -lc 'git status'" }] })]), /> - Ran `git status`\n/,
+    'as is the whole line Codex gives as its one reading of a command its review looked at');
   assert.match(ran([shell("/bin/bash -lc 'npm ci'"), shell("/bin/bash -lc 'npm test'")]),
     /> <details><summary>Ran 2 commands<\/summary>\n>\n> - Ran `npm ci`\n> - Ran `npm test`\n>\n> <\/details>/);
   const patch = { kind: 'tool', name: 'apply_patch', state: 'done', input: JSON.stringify({ patchText: '*** Begin Patch\n*** Update File: /home/me/project/src/a.js\n@@\n-old\n+new\n*** End Patch' }) };

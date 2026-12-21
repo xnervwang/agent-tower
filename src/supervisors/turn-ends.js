@@ -32,6 +32,8 @@
  *
  * No editor API here.
  */
+const { shellCommand } = require('../../chat/src/host/shell-calls');
+
 const MAX_KEPT = 1000;
 const MAX_ENDED = 20;
 const UNFINISHED = new Set(['failed', 'stopped', 'died']);
@@ -47,7 +49,7 @@ const endedWords = (id, title, outcome) => `background session ${title ? `"${Str
 /* The words for a worker, session id `sid`, that ended in the middle of a turn. */
 const workerWords = (sid) => `\`claude -p\` worker (${sid.slice(0, 8)}) ended in the middle of a turn`;
 
-/* The ids of the `claude --bg` sessions a Bash command stops or removes. */
+/* The ids of the `claude --bg` sessions a command of the Bash or the PowerShell tool stops or removes. */
 function ownStops(command) {
   const out = [];
   for (const m of command.matchAll(OWN_STOP)) out.push(m[1]);
@@ -92,8 +94,9 @@ function createEndedWork() {
   return {
     event(k, ev) {
       if (!ev || typeof k !== 'string' || !k) return;
-      if (ev.type === 'toolCall' && ev.name === 'Bash' && ev.input && typeof ev.input.command === 'string') {
-        const ids = ownStops(ev.input.command);
+      const command = ev.type === 'toolCall' ? shellCommand('claude', ev.name, ev.input) : null;
+      if (command !== null) {
+        const ids = ownStops(command);
         if (ids.length) { const b = bgOf(k); for (const id of ids) b.own.add(id); }
         return;
       }

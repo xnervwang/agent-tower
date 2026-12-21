@@ -47,6 +47,7 @@
  * these calls at all; what was read is cached per file until the file changes.
  */
 const fs = require('fs');
+const { listScript, programDialect } = require('../../../chat/src/host/shell-calls');
 
 const MAX_BYTES = 64 << 20;
 const FILES_KEPT = 8;
@@ -150,14 +151,17 @@ function changesOf(patch, cwd) {
 }
 
 /* The patch, and the folder the command first changes to, for the words `apply_patch <patch>`, a heredoc script that
-   feeds the patch to apply_patch, or a shell's `-c` or `-lc` running that script; null for any other command. */
+   feeds the patch to apply_patch, or a shell's `-c` or `-lc` running that script, or PowerShell's -Command, whose script
+   Codex reads the same heredoc out of (maybe_parse_apply_patch() in its apply-patch crate; the script as
+   chat/src/host/shell-calls.js listScript() takes it out of the words); null for any other command. */
 const HEREDOC = /^\s*(?:cd\s+('[^']*'|"[^"]*"|[^\s'"&;|]+)\s*&&\s*)?(?:apply_patch|applypatch)\s*<<-?\s*(['"]?)([A-Za-z_][\w-]*)\2[ \t]*\n([\s\S]*?)\n\3\s*$/;
 function patchOfCommand(command) {
   if (Array.isArray(command)) {
     const words = command.map(String);
     if (words.length === 2 && /^(?:apply_patch|applypatch)$/.test(words[0])) return { patch: words[1], dir: '' };
     if (words.length === 3 && /(?:^|[\\/])(?:ba|z)?sh$/.test(words[0]) && /^-l?c$/.test(words[1])) return patchOfCommand(words[2]);
-    return null;
+    const ps = programDialect(words[0]) === 'powershell' ? listScript(words) : null;
+    return ps ? patchOfCommand(ps.text) : null;
   }
   const m = typeof command === 'string' ? HEREDOC.exec(command) : null;
   return m ? { patch: m[4], dir: m[1] ? m[1].replace(/^(['"])([\s\S]*)\1$/, '$2') : '' } : null;

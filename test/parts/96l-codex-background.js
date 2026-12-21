@@ -100,6 +100,11 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq([scriptOf("/bin/bash -lc 'echo '\\''hi'\\''; sleep 5'"), scriptOf('/bin/bash -lc "printf \\"%s\\" \\$HOME"'), scriptOf('/usr/bin/env ls -l')],
       ["echo 'hi'; sleep 5", 'printf "%s" $HOME', '/usr/bin/env ls -l'],
       'a command line Codex wraps in a shell is shown as its script, single or double quoted, and any other as it is');
+    eq([scriptOf(`"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe" -Command 'Get-ChildItem -Recurse src | Select-Object -First 5'`),
+      scriptOf(`'C:\\Program Files\\PowerShell\\7\\pwsh.exe' -NoProfile -Command 'Start-Sleep 30'`),
+      scriptOf(`/bin/bash -lc 'echo $HOME && echo '"'it'"`)],
+    ['Get-ChildItem -Recurse src | Select-Object -First 5', 'Start-Sleep 30', "echo $HOME && echo 'it'"],
+    'so is one Codex starts PowerShell with on Windows, and one whose script shlex quoted in chunks');
 
     /* ── a conversation opened again finds what it left running ── */
     events.length = 0;

@@ -163,6 +163,7 @@ const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
 const { createQuietTurn } = require('../../../chat/src/host/quiet-turn');
+const { lineScript } = require('../../../chat/src/host/shell-calls');
 const turnFigures = require('./turn-figures');
 const { createLiveOutput } = require('./live-output');
 const { isTimerMessage } = require('../../../chat/src/timer-line');
@@ -372,15 +373,13 @@ function pidOfCommand(script, procs, taken) {
   return p ? p.pid : 0;
 }
 
-/* The script of a command line Codex wraps in a shell, `/bin/bash -lc '<script>'`, as Codex's own list of background
-   terminals shows it; any other command line as it is. */
+/* The script of a command line Codex wraps in a shell, as Codex's own list of background terminals shows it: the one
+   after `/bin/bash -lc` on Linux and macOS, or after the PowerShell program's -Command on Windows, as the conversation
+   host reads it out of the line (chat/src/host/shell-calls.js lineScript()); any other command line as it is. */
 function scriptOf(command) {
   const cmd = String(command || '');
-  const single = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c '((?:[^']|'\\'')*)'$/.exec(cmd);
-  if (single) return single[1].replace(/'\\''/g, '\'');
-  const double = /^(?:\S*\/)?(?:bash|sh|zsh|dash) -l?c "((?:[^"\\]|\\.)*)"$/.exec(cmd);
-  if (double) return double[1].replace(/\\(["\\$`])/g, '$1');
-  return cmd;
+  const run = lineScript(cmd);
+  return run ? run.text : cmd;
 }
 
 /* A pending question's fields for refreshWaiting(): one answered without the user when nobody does does not make the
