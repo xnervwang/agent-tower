@@ -67,6 +67,7 @@
   - This stops turns in progress and any commands or subagents left running in the background, and denies pending permission requests and questions in stopped turns.
   - The new process then reopens each conversation from its saved transcript, and its chat tab reloads with the whole conversation. Reopening a Codex conversation can take up to a minute.
   - Messages queued behind a stopped turn are sent once after the conversation reopens, and any message you send during the switch arrives exactly once. A Codex queue you paused before the update stays paused. To continue a stopped turn's work, send a new message.
+- When you update from 1.6.0 to 2.0.0, a Codex conversation loses any messages that Agent Tower hasn't yet sent to Codex. Later updates carry them over.
 
 ## 1.6.0 - 2026-12-19
 
