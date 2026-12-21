@@ -131,7 +131,7 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | The plan as it was a moment ago | All | The file was being written | Nothing: it is read again about 2 seconds after it was written |
 | `No work plan for the conversation in front.` although the conversation has a plan file | All | The file is over 8 MB | See [Limits](#limits) |
 
-Antigravity shows no row when Python 3 is missing. Its plugin then has no hooks, MCP server or skills, so the model gets neither the plan nor the tools to change it. See [When Agent Tower installs the plugin](antigravity.md#when-agent-tower-installs-the-plugin).
+Antigravity shows no row when Python 3 is missing. Without Python 3, Agent Tower's work plan plugin for Antigravity has no hooks, MCP server or skills. As a result, the model doesn't see the work plan and has no tools to change it. See [When Agent Tower installs the plugin](antigravity.md#when-agent-tower-installs-the-plugin).
 
 With both copies loaded, each Codex conversation has two plans, and both plugins send the same reminders to the agent.
 
