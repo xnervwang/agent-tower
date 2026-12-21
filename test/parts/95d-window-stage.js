@@ -42,7 +42,10 @@ module.exports = ({ eq, tmp, root }) => {
   const drained = stage('drained', `${SAY(steps)} (async () => { await new Promise((r) => setTimeout(r, 500).unref()); console.log('VS Code window: 2 passed, 0 failed, 1 notes'); })();`);
   eq(drained, { status: 1, lines: [...steps, cut('exit status 0'), after] },
     'so does one whose Node ends on its own while it waits on nothing but an unreferenced timer');
-  eq(stage('killed', `${SAY(steps)} process.kill(process.pid, 'SIGKILL');`), { status: 1, lines: [...steps, cut('signal SIGKILL'), after] }, 'and one that is killed');
+  /* Windows has no signals: a Node that kills itself so is terminated with exit code 1, and its parent is told that
+     code and no signal. */
+  const killed = process.platform === 'win32' ? 'exit status 1' : 'signal SIGKILL';
+  eq(stage('killed', `${SAY(steps)} process.kill(process.pid, 'SIGKILL');`), { status: 1, lines: [...steps, cut(killed), after] }, 'and one that is killed');
   eq(stage('silent', 'process.exitCode = 0;'), { status: 1, lines: ['  FAIL  the window stage ran to its end: it stopped before its first step, before its summary line, with exit status 0',
     'VS Code window: 0 passed, 1 failed, 0 notes; screenshots in /s'] }, 'and one that printed nothing');
   const done = [...steps, 'VS Code window: 2 passed, 0 failed, 1 notes; screenshots in /x'];

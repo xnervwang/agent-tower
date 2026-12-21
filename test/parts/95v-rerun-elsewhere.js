@@ -93,7 +93,9 @@ module.exports = async ({ eq, tmp, root }) => {
     ['alone-06', 'core', 'core', ['sessions-rows'], '^(sessions-rows)$', [], { AGENT_TOWER_UI_STEPS: '^(sessions-rows)$' }, 610, [], true, ['pool', 'ec2']]],
   'each step a run left becomes a segment of its own that runs it alone, longest first, of the kind and tags the plan of a whole run gives it, so it goes to a class that can run it; '
     + 'a step two runs left is run once, and nothing is taken from a run alone\'s own folder');
-  eq([p.kind, p.reruns, p.read.map((f) => path.relative(results, f)).sort(), p.skipped.map((s) => [path.relative(results, s.file), /cannot be read/.test(s.why)]),
+  /* A file's path under the results, with forward slashes on every system. */
+  const under = (f) => path.relative(results, f).split(path.sep).join('/');
+  eq([p.kind, p.reruns, p.read.map(under).sort(), p.skipped.map((s) => [under(s.file), /cannot be read/.test(s.why)]),
     p.queue.slots.map((s) => [s.name, s.segments.map((x) => x.name)])],
   ['agent-tower-full-plan', true, ['L01/fake/reruns.json', 'L02/fake/reruns.json', 'look/core/reruns.json'], [['bad/reruns.json', true]],
     [['pool-1', ['alone-02', 'alone-05']], ['pool-2', ['alone-03', 'alone-04']], ['ec2-1', ['alone-01', 'alone-06']]]],
