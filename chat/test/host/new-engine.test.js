@@ -90,8 +90,9 @@ test('at auto, New Conversation starts the first of Claude Code, Codex, Antigrav
   assert.deepStrictEqual(ORDER, ['claude', 'codex', 'antigravity', 'opencode'], 'the New bar\'s order');
   assert.strictEqual(await pick([engine('opencode', '/bin/opencode'), engine('codex', '/bin/codex'), engine('claude', '/bin/claude')]), 'claude');
   assert.strictEqual(await pick([engine('claude', ''), engine('codex', '/bin/codex'), engine('opencode', '/bin/opencode')]), 'codex', 'Claude Code not found');
-  assert.strictEqual(await pick([engine('claude', new Error('no')), engine('codex', ''), engine('opencode', '/bin/opencode')]), 'opencode',
-    'a lookup that fails counts as not found');
+  assert.strictEqual(await pick([engine('claude', new Error('no')), engine('codex', ''), engine('opencode', '/bin/opencode')]), '',
+    'a lookup that fails says nothing: no agent later in the order is picked over Claude Code, which may be there');
+  assert.strictEqual(await pick([engine('claude', '/bin/claude'), engine('codex', new Error('no'))]), 'claude', 'one that fails after the agent found changes nothing');
   assert.strictEqual(await pick([engine('claude', '', [{ name: 'Mine', program: '/opt/claude' }]), engine('codex', '/bin/codex')]), 'claude',
     'a channel that names its program counts as found');
   assert.strictEqual(await pick([engine('opencode', '/bin/opencode'), engine('antigravity', '/bin/agy'), engine('codex', ''), engine('claude', '')]), 'antigravity',

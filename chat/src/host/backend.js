@@ -239,7 +239,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
         return e || (typeof made.engineView === 'function' ? made.engineView(id) || null : null);
       } catch (_) { return null; }
     },
-    /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }]. */
+    /* The engines that loaded: [{ id, label, loginArgs, channels(), program(), askProgram() }] (src/engines/index.js). */
     engines: () => { try { const b = get(); return typeof b.engines === 'function' ? b.engines() : []; } catch (_) { return []; } },
     isChild: (id) => { try { return !!made && typeof made.isChild === 'function' && made.isChild(id) === true; } catch (_) { return false; } },
     listModels: () => call('listModels').then((l) => (Array.isArray(l) ? l : [])),

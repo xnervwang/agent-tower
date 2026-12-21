@@ -12,8 +12,9 @@
  * once the engine setting goes back to auto. With `inHost`, agentTower.chat.runInBackground is on and the window's
  * engines are the views of a conversation host started in this process (src/agent-host/), which answers their
  * program(); with `stopped` too, the user has the host stopped (src/agent-host/stopped.js), none runs, and the window
- * does not look, the bar keeping the first agent of the order. Each test file is a process of its own, so the extension
- * starts once in it.
+ * does not look, the bar keeping the first agent of the order. With `unanswered` too, the host answers each engine's
+ * program() with an error until the test lets it answer: the window learns nothing of the programs then, and the bar
+ * keeps the first agent of the order. Each test file is a process of its own, so the extension starts once in it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -22,7 +23,7 @@ const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
 
-function defineTests({ inHost = false, stopped = false } = {}) {
+function defineTests({ inHost = false, stopped = false, unanswered = false } = {}) {
   const ROOT = path.join(__dirname, '..', '..');
   const TOP = path.join(ROOT, '..');
   const { vscode, control } = fake.create();
@@ -46,6 +47,8 @@ function defineTests({ inHost = false, stopped = false } = {}) {
      handover; its engines are the real ones, under this run's home and PATH. */
   let host = null;
   let configured = 0;
+  /* While set, the host answers program() with an error, as one whose engines could not say. */
+  let refusing = unanswered;
   const startHost = async () => {
     const H = (f) => require(path.join(TOP, 'src', 'agent-host', f));
     const { createContexts } = H('context.js');
@@ -53,7 +56,12 @@ function defineTests({ inHost = false, stopped = false } = {}) {
     const d = H('dirs.js').dirs();
     const contexts = createContexts({ log: () => {}, d });
     host = H('host.js').createHost({ d, version: require(path.join(TOP, 'package.json')).version, build: H('remote.js').windowBuild(), log: () => {},
-      idleConversationMs: 600000, idleHostMs: 600000, makeBackend: () => createRouter({ engines: contexts.contexts(), log: () => {} }),
+      idleConversationMs: 600000, idleHostMs: 600000, makeBackend: () => {
+        const b = createRouter({ engines: contexts.contexts(), log: () => {} });
+        const own = b.engines;
+        b.engines = () => own().map((e) => ({ ...e, program: () => (refusing ? Promise.reject(new Error('the engine could not say')) : e.program()) }));
+        return b;
+      },
       onConfigure: (p) => { configured += 1; contexts.update(p); }, onExit: () => {} });
     assert.deepStrictEqual(await host.listen(), { listening: true }, 'the conversation host of this run listens');
   };
@@ -86,6 +94,24 @@ function defineTests({ inHost = false, stopped = false } = {}) {
   const shown = () => [bar.defaults[bar.defaults.length - 1], control.state.context['agentTower.chat.newEngine']];
   const mode = inHost ? 'with the engines in the conversation host' : 'with the engines in the window';
   let api = null;
+
+  if (unanswered) {
+    test('at auto, while the conversation host cannot say where any agent\'s program is, the New bar keeps the first agent of the order', async () => {
+      await startHost();
+      api = extension.activate(context, { core });
+      assert.strictEqual(await api.test.autoLook(), 'claude', 'the look gives the agent auto had');
+      assert.deepStrictEqual([bar.defaults, api.test.hostStarts()], [['claude-code'], 0],
+        'no answer moves the bar: not to Antigravity, whose channel names a program, past Claude Code, which may be there');
+    });
+    test('once the host answers again, the bar goes to the first agent whose program is there', async () => {
+      refusing = false;
+      control.setConfig('agentTower.chat.engine', 'codex');
+      control.setConfig('agentTower.chat.engine', 'auto');
+      assert.strictEqual(await api.test.autoLook(), 'antigravity', 'Claude Code and Codex have none, and Antigravity\'s channel names one');
+      assert.deepStrictEqual(shown(), ['antigravity', 'antigravity'], 'the bar and the title bar\'s context key name Antigravity');
+    });
+    return;
+  }
 
   if (stopped) {
     test('while the user has the conversation host stopped, the window does not look, and the bar keeps the first agent of the order', async () => {

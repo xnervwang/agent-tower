@@ -1344,6 +1344,8 @@ function createEngineSource(agent, deps) {
   /* The row above the session list while Codex's program is not found: neither on PATH nor in Codex's VS Code
      extension (the engine's program()), and no channel of agentTower.chat.codex.channels names one. It is looked for
      again each time the list is read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found.
+     A look the engine could not answer, as while no conversation host answers (src/engines/index.js askProgram()),
+     changes nothing and tells the window nothing.
      Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no Codex
      conversation has been started or opened: many who use these pages never use Codex. */
   if (deps.backend && typeof deps.backend.engines === 'function' && agent.engine === 'codex') {
@@ -1360,6 +1362,7 @@ function createEngineSource(agent, deps) {
     let looking = null;
     checkProgram = () => {
       if (looking) return looking;
+      let unsaid = false;
       looking = (async () => {
         let e = null;
         try { e = (deps.backend.engines() || []).find((x) => x && x.id === agent.engine) || null; } catch (_) { e = null; }
@@ -1369,13 +1372,14 @@ function createEngineSource(agent, deps) {
         try { channels = typeof e.channels === 'function' ? e.channels() || [] : []; } catch (_) { channels = []; }
         if ((Array.isArray(channels) ? channels : []).some((c) => c && typeof c.program === 'string' && c.program.trim())) { missing = false; return; }
         let found = '';
-        try { found = typeof e.program === 'function' ? String((await e.program()) || '') : ''; } catch (_) { found = ''; }
+        const ask = typeof e.askProgram === 'function' ? () => e.askProgram() : typeof e.program === 'function' ? () => e.program() : () => '';
+        try { found = String((await ask()) || ''); } catch (_) { unsaid = true; return; }
         missing = !found;
       })().catch(() => { missing = null; }).finally(() => {
         looking = null;
         update();
         /* The window shows its button for new Codex conversations once the program is known to be there. */
-        if (missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
+        if (!unsaid && missing !== null && typeof deps.programFound === 'function') { try { deps.programFound(agent.engine, missing === false); } catch (_) { /* no button */ } }
       });
       return looking;
     };

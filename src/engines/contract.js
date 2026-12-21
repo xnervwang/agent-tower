@@ -64,7 +64,8 @@
  *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no
  *                              such extension has one; a channel that names a program runs that one. The window's work
  *                              plan pass installs the plugin with the same pick (src/engines/codex/index.js
- *                              defaultProgram)
+ *                              defaultProgram). A view of the conversation host's engine (src/agent-host/remote.js)
+ *                              rejects while no host answers: nothing is known of the program then
  *   owns(id)                   whether a conversation id is this engine's (a boolean or a Promise of one). Asked only
  *                              for an id the router has not seen listed or created, such as a tab VS Code restored,
  *                              which may be a conversation the engine started and that has had no message yet. An id

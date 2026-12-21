@@ -2599,10 +2599,12 @@ function start(context, log, gate, channel, core) {
     noteNewEngine();
     try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
   };
-  /* The last look's Promise of the agent it found, for the window tests (autoLook). */
+  /* The last look's Promise of the agent it found, for the window tests (autoLook). A look that could not tell, as
+     while no conversation host answers, leaves the agent as it was. */
   let looked = Promise.resolve(autoEngine);
   const lookAuto = () => (looked = newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
+      if (!id) return autoEngine;
       if (id !== autoEngine) {
         autoEngine = id;
         offerDefault();
