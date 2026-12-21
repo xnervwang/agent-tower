@@ -62,6 +62,8 @@ const KEEP_CLOSED_MS = 15 * 60e3;
    window knows: that reading can take as long as starting a private OpenCode (session-index.js). */
 const FIRST_WAIT_MS = 1500;
 const ACCOUNT_MS = 5000;
+/* A reading of the rows that takes this long is logged with the time each part of it took. */
+const SLOW_ROWS_MS = 2000;
 
 function emitter() {
   const listeners = new Set();
@@ -490,9 +492,13 @@ function createSessionSource(deps) {
   }
 
   async function allRows(folders) {
+    const t0 = now();
+    const took = [];
+    const mark = (what) => { took.push([what, now()]); };
     startWatching();
-    if (!reading.at) await rescan().catch(() => {});
+    if (!reading.at) { await rescan().catch(() => {}); mark('looking for OpenCode elsewhere'); }
     const { dirs, trees } = await scope(folders);
+    mark('the worktrees');
     let records;
     const read = deps.index.list({ folders: dirs, fresh: takeOwn() });
     let early = false;
@@ -510,6 +516,7 @@ function createSessionSource(deps) {
         throw e;
       }
     }
+    mark("OpenCode's records");
     if (!early) {
       setNotice(null);
       /* No statistics were read while OpenCode was too old; clearing account.at makes Account & usage read them when it
@@ -519,10 +526,17 @@ function createSessionSource(deps) {
     }
     const known = deps.elsewhere.noteRuns(records, reading);
     const far = await others();
+    mark('the other windows');
     const hosted = await hostRuns();
+    mark('the conversation host');
     const branches = new Map();
     if (deps.git) {
       for (const cwd of new Set(records.map((r) => r.cwd).filter(Boolean))) branches.set(cwd, await deps.git.branchOf(cwd).catch(() => ''));
+      mark(`the branches of ${branches.size} folder${branches.size === 1 ? '' : 's'}`);
+    }
+    if (now() - t0 >= SLOW_ROWS_MS) {
+      let at = t0;
+      log(`reading the rows took ${now() - t0} ms: ${took.map(([what, t]) => { const ms = t - at; at = t; return `${what} ${ms} ms`; }).join(', ')} (${records.length} record${records.length === 1 ? '' : 's'})`);
     }
     /* The stamp of the rows just listed, which is older than the database's while a change waits. */
     if (typeof deps.index.readStamp === 'function') dbStamp = deps.index.readStamp() || dbStamp;

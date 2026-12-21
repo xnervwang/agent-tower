@@ -17,8 +17,10 @@
  * (midTurnMessage).
  *
  * In order, a run:
- *   0. Is skipped, no-window, when no VS Code window is open and the host cannot continue a conversation of its engine
- *      without one; agent-unknown for an engine the registry does not have (the core leaves such a task alone already).
+ *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open: set to run only
+ *      while VS Code is open (whenClosed false), or any task once the user chose to run the tasks only so
+ *      (opts.onlyWhileOpen()), or the host cannot continue a conversation of its engine without one; agent-unknown for an
+ *      engine the registry does not have (the core leaves such a task alone already).
  *   1. Has the engines loaded. A host no window has configured loads them without one (host.js loadWithoutWindow()):
  *      a load that failed is failed, env-failed; one that loaded an engine or a channel short of what it needs
  *      (`incomplete`, engines-config.js loadable()) fails a run of a conversation of that engine or on that channel,
@@ -31,11 +33,12 @@
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
  *      that waits for the user to approve or answer something is not sent to (waiting-approval).
  *   4. Looks at the folder and the permission mode: a folder whose real path is not there, or is not the one the task
- *      was made for (task.trust.realPath), is folder-changed; one the windows marked not trusted (trust.js trustOf) is
- *      untrusted; a conversation whose permission mode now lets more run without asking than when the task was made
- *      (task.permission.recorded, src/schedules/permission.js) is permission-widened. Each pauses the task. A task made
- *      while the mode could not be read takes the mode the first run finds (onRecorded), unless that mode runs every
- *      tool unasked.
+ *      was made for (task.trust.realPath; on Windows compared without regard to case, folder-key.js sameFolder(), as
+ *      VS Code gives a drive letter in lower case and the real path has it as the disk keeps it), is folder-changed;
+ *      one the windows marked not trusted (trust.js trustOf) is untrusted; a conversation whose permission mode now lets
+ *      more run without asking than when the task was made (task.permission.recorded, src/schedules/permission.js) is
+ *      permission-widened. Each pauses the task. A task made while the mode could not be read takes the mode the first
+ *      run finds (onRecorded), unless that mode runs every tool unasked.
  *   5. Sends the prompt under the scheduled task's first line (chat/src/timer-line.js), which says the schedule sent it,
  *      not the user, answering nothing; what an engine adds to such a message is the host's delivery's (codex-deliver.js
  *      extra(): Codex's turnTrigger agent_tower_schedule). A turn begun since the wait ended is waited for again where
@@ -56,8 +59,8 @@
  *      the agent not answering.
  *
  * A task that starts a new conversation each time (target kind 'new', SPEC) runs so, each run starting one:
- *   0. Is skipped, no-window, when no VS Code window is open and the host cannot start a conversation of its engine
- *      without one; agent-unknown as above.
+ *   0. Is skipped, no-window, when no VS Code window is open and the task is kept to one being open, as above, or the
+ *      host cannot start a conversation of its engine without one; agent-unknown as above.
  *   1. Has the engines loaded, as above.
  *   2. Looks at the folder as above (folder-changed, untrusted), and at the conversation the task's latest run started
  *      (run.previousKey): while it still runs (a turn, a wait for the user, work in the background) the run is skipped,
@@ -77,7 +80,8 @@
  *
  * opts: api (the module API), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
  * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
- * platform and home (the system and the user's home folder, which say whether macOS asks about a folder).
+ * platform and home (the system and the user's home folder, which say whether macOS asks about a folder),
+ * onlyWhileOpen() (true once the user chose to run the tasks only while VS Code is open).
  *
  * No editor API here.
  */
@@ -90,6 +94,7 @@ const registry = require('../engines/registry');
 const { SETTLE_MS } = require('../engines/codex/wakeup');
 const { wallOf } = require('../schedules/time');
 const { placeOf } = require('../schedules/protected-folder');
+const { sameFolder } = require('./folder-key');
 
 const POLL_MS = 5000;
 /* How long a program that did not start must have been waited for to be taken for one macOS held back at its prompt:
@@ -212,7 +217,7 @@ function create(opts = {}) {
     let real = '';
     try { real = realpath(cwd); } catch (_) { return out('skipped', `folder-changed: its folder ${cwd} is not there`); }
     const was = task.trust && typeof task.trust.realPath === 'string' ? task.trust.realPath : '';
-    if (was && real !== was) return out('skipped', `folder-changed: its folder ${cwd} is ${real} now, not ${was}`);
+    if (was && !sameFolder(real, was, { platform: where.platform })) return out('skipped', `folder-changed: its folder ${cwd} is ${real} now, not ${was}`);
     let tr = null;
     try { tr = trustOf(cwd); } catch (_) { tr = null; }
     if (tr && tr.state === 'untrusted') return out('skipped', `untrusted: VS Code does not trust its folder ${tr.realPath || real}`);
@@ -309,7 +314,10 @@ function create(opts = {}) {
       const e = end.error || {};
       const msg = String(e.message || e.kind || 'the turn ended in an error').replace(/\s+/g, ' ').slice(0, 200);
       const fenced = alone ? fencedWhy(task, rec, e, clock() - sentAt) : '';
-      if (fenced) return out('failed', `protected-folder: ${fenced}; ${msg}`, { ...base, summary: reply });
+      /* Refused, what the program printed as it ended (the tail of a crash) says nothing a reader can follow: the
+         reason says it in a sentence. Timed out, the agent's own words say what it waited for. */
+      const detail = REFUSED.test(String(e.message || '')) ? 'macOS did not let the agent\'s program use the folder (EPERM)' : msg;
+      if (fenced) return out('failed', `protected-folder: ${fenced}; ${detail}`, { ...base, summary: reply });
       return out('failed', `turn-failed: ${msg}`, { ...base, summary: reply });
     }
     if (widened) return out('done', widened.reason, { ...base, summary: reply });
@@ -394,11 +402,22 @@ function create(opts = {}) {
     return r;
   }
 
+  /* Why a run waits for a VS Code window although its agent could go on without one, or '': the task is set to run only
+     while VS Code is open, or the user chose that for every task. */
+  function keptToWindows(task) {
+    if (task.whenClosed === false) return 'the task runs only while VS Code is open';
+    let only = false;
+    try { only = typeof opts.onlyWhileOpen === 'function' && opts.onlyWhileOpen() === true; } catch (_) { only = false; }
+    return only ? 'the scheduled tasks run only while VS Code is open, as the user chose' : '';
+  }
+
   return async function dispatch(task, run) {
     const t = task.target || {};
     /* 0. */
     const desc = registry.byId(t.engine);
     if (!desc) return out('skipped', `agent-unknown: ${JSON.stringify(String(t.engine || ''))} is no agent this version of Agent Tower knows`);
+    const kept = keptToWindows(task);
+    if (kept && windowsNow() === 0) return out('skipped', `no-window: ${kept}`);
     if (t.kind === 'new') return startNew(task, run, desc);
     if (!desc.resumesWithoutWindow && windowsNow() === 0) return out('skipped', `no-window: ${desc.label} cannot continue a conversation while no VS Code window is open`);
     const e = await engines(t.engine);

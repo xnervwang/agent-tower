@@ -9,7 +9,8 @@
  * A window takes the plugin's settings values from its own settings; the conversation host, which reads no settings,
  * from the config.json a window writes for the hooks (valuesIn). Their `enabled` false or `unloaded` true turns the plan
  * off. The plugin counts as loaded while Agent Tower's copy is in Antigravity's plugins folder and Antigravity loads it
- * (src/engines/antigravity/plugin.js status).
+ * (src/engines/antigravity/plugin.js held, which reads only that copy, since the conversation host's copy of the build
+ * has none of the plugin's files).
  *
  *   createAntigravityPlanOn({ home, now, everyMs })
  *     on(values)   whether `values` keep the plan on; null values (none written yet) count as the defaults, on
@@ -39,7 +40,7 @@ function createAntigravityPlanOn({ home = () => plugin.homeIn(process.env), now 
       const t = now();
       if (t - seen.at < everyMs) return seen.on;
       let on = false;
-      try { const s = plugin.status({ home: home() }); on = s.ours && s.loaded; } catch (_) { on = false; }
+      try { on = plugin.held({ home: home() }).loaded; } catch (_) { on = false; }
       seen = { at: t, on };
       return on;
     },

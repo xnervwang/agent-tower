@@ -244,7 +244,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([x.memo.get(W.CONSENT_KEY), enabled.read(x.base).autostart, (await x.table.state()).state], [true, true, 'installed'], 'allowed later from the view, the entry is written');
       eq(x.sch.asked.filter((n) => n === 'schedules.entry').length > before, true, 'and the host is asked to make its own reading of it again');
       eq(fs.readFileSync(launcher.dirsFileOf(dirs(x.base)), 'utf8').split('\n').filter(Boolean), ['/x/exts'], 'the launcher\'s list of extensions folders has the window\'s');
-      eq([x.w.model().entry.text, x.w.model().entry.act, x.w.model().entry.label], ['Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', 'onlyOpen', 'Only While Open'],
+      eq([x.w.model().entry.text, x.w.model().entry.act, x.w.model().entry.label], ['Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.', 'onlyOpen', 'Only While Open'],
         'the view says tasks run with VS Code closed, with a button to go back to running them only while it is open');
       await x.w.act({ type: 'act', act: 'onlyOpen' });
       await settle();
@@ -291,7 +291,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const all = S.launcherNews(file, 0);
     eq([all.started, all.problems.map((p) => p.word), all.latest], [2, ['no-node', 'remove-failed'], Date.parse('2026-12-19T12:00:00Z')], 'the launcher\'s log: its starts and its problems');
     eq(S.launcherNews(file, Date.parse('2026-12-19T10:30:00Z')).problems.map((p) => p.word), ['remove-failed'], 'only what came after the last look');
-    eq(S.launcherText(all, 'linux'), 'While VS Code was closed, the launcher that starts the background host found no Node to start it with, and could not remove its crontab lines (denied: no), so scheduled tasks may not have run.',
+    eq(S.launcherText(all, 'linux'), 'While VS Code was closed, the launcher that starts the background process found no Node to start it with, and could not remove its crontab lines (denied: no), so scheduled tasks may not have run.',
       'in one sentence');
     const x = start();
     try {
@@ -310,7 +310,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       link: sch.link, base: x.base, now: () => NOW, machine: 'm-here', stopped: () => false, pollMs: 3600e3, autostart: null });
     try {
       await settle();
-      const told = control.state.said.filter((m) => /the launcher that starts the background host/.test(m.message));
+      const told = control.state.said.filter((m) => /the launcher that starts the background process/.test(m.message));
       eq([told.length, memo.get(W.LAUNCHER_SEEN_KEY)], [1, Date.parse('2026-12-19T12:00:00Z')], 'a window that opens after the launcher\'s problems tells them once, and keeps when it looked');
     } finally { w.dispose(); undo(); }
   }

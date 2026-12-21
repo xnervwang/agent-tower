@@ -386,7 +386,7 @@ echo "the host says hello"
     fs.writeFileSync(file, '2026-12-20T18:59:12Z\tnothing-to-start\tneither the host\'s copy nor a Node is left in /h/.agent-tower/run/box\n');
     const news = S.launcherNews(file, 0);
     eq([news.problems.map((p) => p.word), S.launcherText(news, 'darwin')], [['nothing-to-start'],
-      'While VS Code was closed, the launcher that starts the background host found neither a build of Agent Tower nor a Node to start it with (neither the host\'s copy nor a Node is left in /h/.agent-tower/run/box), so scheduled tasks may not have run.'],
+      'While VS Code was closed, the launcher that starts the background process found neither a build of Agent Tower nor a Node to start it with (neither the host\'s copy nor a Node is left in /h/.agent-tower/run/box), so scheduled tasks may not have run.'],
     'the window\'s summary counts nothing-to-start as a problem and says it');
   }
 

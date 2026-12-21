@@ -18,7 +18,9 @@
  *   /review  lit by "/rev" and taken with Enter, is put in the box with a space after it, for words to follow, and is
  *            not sent
  *   MCP      Show MCP Servers with that page in front writes what the channel's `agy mcp list` printed (the stand-in's
- *            made-up servers) under the command that ran, and the way to add one with `agy mcp add`, and nothing of
+ *            made-up servers) under the command that ran, then the servers of the plugins the stand-in's
+ *            `agy plugin list --json` gives as enabled and a line for the folder's workspace configuration, and the way
+ *            to add one with `agy mcp add`, and nothing of
  *            OpenCode's
  * The channel and the tabs are put back.
  */
@@ -124,6 +126,10 @@ async function run(t) {
     const said = String(mcp || '');
     check(/^\$ \S.*fake-agy\.js mcp list \(/.test(said) && said.includes('docs-search  http  enabled  https://docs.example/mcp') && said.includes('`agy mcp add`') && !said.includes('opencode mcp') && !said.includes("OpenCode's"),
       "antigravity commands: Show MCP Servers with an Antigravity page in front writes what the channel's agy mcp list printed, and nothing of OpenCode's", said);
+    const lines = said.split('\n');
+    const under = (head) => { const i = lines.findIndex((l) => l.startsWith(head)); return i < 0 ? null : lines[i + 1]; };
+    check(under("MCP servers of agy's enabled plugins (") === 'work_plan (plugin agent-work-plan)' && /^\(none|\S/.test(under('MCP servers of this workspace') || ''),
+      "antigravity commands: after it, the servers of agy's enabled plugins from the channel's agy plugin list --json, and a line for the workspace's .agents/mcp_config.json", said);
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
   } finally {
     for (const id of made) await k.close(id);

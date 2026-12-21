@@ -962,3 +962,24 @@ test('delete with keepScratch leaves the scratch folder, and describeDeletion na
     'keepScratch goes to remove(), which leaves the folder to Agent Tower; without it the delete is as before');
   fs.rmSync(home, { recursive: true, force: true });
 });
+
+test('a reading of the rows that takes SLOW_ROWS_MS or more is logged with how long each part of it took', async () => {
+  const clock = { at: 1000 };
+  const lines = [];
+  let slowHost = true;
+  const index = { list: async () => { clock.at += 7000; return [rec('ses_a')]; }, all: async () => [], stamp: async () => 's1' };
+  const elsewhere = { scan: async () => { clock.at += 500; return { at: 1, procs: [], tabs: new Map(), active: new Set() }; },
+    placesOf: () => [], kindOf: () => 'user', noteRuns: () => ({}) };
+  const source = createSessionSource({ index, elsewhere, manager: { has: () => false, snapshot: () => null }, ours: () => false, holder: () => null,
+    otherWindows: async () => [], hosted: async () => { if (slowHost) clock.at += 3000; return []; }, canRename: () => false, canFork: () => false,
+    commands: {}, platform: 'linux', now: () => clock.at, setInterval: () => 0, clearInterval: () => {}, log: (l) => lines.push(l) });
+  const { sessions } = await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(sessions.map((s) => s.sessionId), ['ses_a']);
+  assert.deepEqual(lines.filter((l) => l.startsWith('reading the rows')), ["reading the rows took 10500 ms: looking for OpenCode elsewhere 500 ms, the worktrees 0 ms, "
+    + "OpenCode's records 7000 ms, the other windows 0 ms, the conversation host 3000 ms (1 record)"]);
+  lines.length = 0;
+  slowHost = false;
+  index.list = async () => { clock.at += 1500; return [rec('ses_a')]; };
+  await source.listSessions({ folders: ['/w/p'] });
+  assert.deepEqual(lines.filter((l) => l.startsWith('reading the rows')), [], 'a reading under SLOW_ROWS_MS is not logged');
+});

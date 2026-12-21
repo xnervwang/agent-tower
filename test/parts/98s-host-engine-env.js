@@ -121,14 +121,16 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.mkdirSync(path.join(second, 'projects', '-work-parser'), { recursive: true });
     const transcript = path.join(second, 'projects', '-work-parser', `${CL}.jsonl`);
     fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', sessionId: CL, timestamp: '2026-12-20T10:00:00.000Z', message: { role: 'user', content: 'hi' } })}\n`);
-    const api = { engineEnvs: () => [{ CLAUDE_CONFIG_DIR: path.join(top, 'first') }, { CLAUDE_CONFIG_DIR: second }], engineEnv: () => ({ CODEX_HOME: path.join(top, 'codex') }) };
-    eq([K.claudeTranscriptIn(api, CL), K.claudeTranscriptIn({ engineEnvs: () => [{ CLAUDE_CONFIG_DIR: path.join(top, 'first') }] }, CL), K.codexHomeIn(api), K.codexHomeIn({})],
-      [transcript, '', path.join(top, 'codex'), process.env.CODEX_HOME || path.join(os.homedir(), '.codex')],
-      'a conversation the host does not run is looked for in the Claude Code folder of each channel, and Codex\'s home is that of its first channel; this process\'s own where the host gives none');
+    const api = { engineEnvs: () => [{ CLAUDE_CONFIG_DIR: path.join(top, 'first') }, { CLAUDE_CONFIG_DIR: second }] };
+    const codexApi = { engineEnvs: () => [{ CODEX_HOME: path.join(top, 'codex') }, { CODEX_HOME: path.join(top, 'codex-2') }] };
+    eq([K.claudeTranscriptIn(api, CL), K.claudeTranscriptIn({ engineEnvs: () => [{ CLAUDE_CONFIG_DIR: path.join(top, 'first') }] }, CL), K.codexHomesIn(codexApi), K.codexHomesIn({})],
+      [transcript, '', [path.join(top, 'codex'), path.join(top, 'codex-2')], [process.env.CODEX_HOME || path.join(os.homedir(), '.codex')]],
+      'a conversation the host does not run is looked for in the Claude Code folder of each channel, and Codex\'s homes are those of its channels; this process\'s own where the host gives none');
     const asked = [];
-    const agyHome = require(path.join(root, 'src', 'engines', 'antigravity', 'plugin')).homeIn();
-    eq([K.antigravityHomeIn({ engineEnv: (...a) => { asked.push(a); return { HOME: top }; } }), asked, K.antigravityHomeIn({})], [agyHome, [['antigravity', '', '']], agyHome],
-      'Antigravity\'s folder is worked out from the environment of its first channel too, which its plugin reads no variable of');
+    const agy = require(path.join(root, 'src', 'engines', 'antigravity', 'plugin'));
+    const homeVar = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+    eq([K.antigravityHomesIn({ engineEnvs: (...a) => { asked.push(a); return [{ [homeVar]: top }]; } }), asked, K.antigravityHomesIn({})], [[path.join(top, '.gemini')], [['antigravity', '']], [agy.programHome(process.env)]],
+      'Antigravity\'s folders are those agy uses with the environment of each channel, its home folder there; this process\'s own where the host gives none');
   }
 
   /* The host gives the modules the environments main.js has from its contexts. */

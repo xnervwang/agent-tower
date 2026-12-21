@@ -166,3 +166,32 @@ test('a message joining a turn whose agy does not start is withdrawn unsent, as 
   const shown = events.filter((e) => e.type === 'userMessage').map((e) => e.messageId);
   assert.deepEqual(events.filter((e) => e.type === 'userMessageWithdrawn').map((e) => [e.messageId, e.reason]), shown.map((id) => [id, 'unsent']));
 });
+
+test("a run turn of the stand-in runs its command as agy's run_command does, naming the conversation in its environment", async (t) => {
+  const { shellCommand } = require('../../src/host/shell-calls');
+  const { ag } = setup(t);
+  const conv = await ag.createSession(CWD);
+  const events = record(conv);
+  const command = process.platform === 'win32' ? 'Write-Output "id=$env:ANTIGRAVITY_CONVERSATION_ID"' : 'echo "id=$ANTIGRAVITY_CONVERSATION_ID"';
+  const end = await conv.send(`run ${command}`);
+  assert.equal(end.type, 'turnEnd');
+  const call = events.find((e) => e.type === 'toolCall');
+  assert.deepEqual([call.name, shellCommand('antigravity', call.name, call.input)], ['run_command', command]);
+  assert.equal(events.find((e) => e.type === 'toolResult').content.trim(), `id=${conv.id}`);
+  assert.equal(events.filter((e) => e.type === 'text').map((e) => e.delta).join(''), `id=${conv.id}`);
+});
+
+test("a turn agy does not stop while another conversation's turn runs is ended here, saying agy restarts once no conversation using it runs a turn", async (t) => {
+  const { ag, agents } = setup(t, { stopWaitMs: 50 });
+  const busy = await ag.createSession(CWD);
+  const stuck = await ag.createSession(CWD);
+  const running = busy.send('hold on');
+  const ending = stuck.send('stuck for good');
+  await until(() => agents[0].sent('session/prompt').length === 2, 'both prompts sent');
+  stuck.abort();
+  const end = await ending;
+  assert.deepEqual([end.reason, end.error && end.error.kind, end.error && end.error.message], ['error', 'stuck',
+    'agy did not stop the turn within 0 seconds, so it was ended here. agy restarts once no other conversation using this agy is running a turn, and a message you send here waits until then.']);
+  busy.abort();
+  await running;
+});

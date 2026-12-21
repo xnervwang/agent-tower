@@ -8,11 +8,11 @@
  * bottom panel's Scheduled tasks tab, where the Scheduled tasks view is alone, and its three commands, in a window of its
  * own (lib/scheduled-kit.js) whose user settings never set it.
  *
- * - Not set: the bottom panel has a Scheduled tasks tab, after the Conversations tab, which keeps its three views
- *   (Conversations, Answer, Resources); the Agent Tower - Conversations container in the side bar has the session list
- *   alone; the command palette lists New
- *   Scheduled Task, Show Scheduled Tasks and Pause All Scheduled Tasks; and the window writes schedules/enabled.json with
- *   enabled and runInBackground true.
+ * - Not set: the bottom panel has a Scheduled tasks tab, after the Conversations tab, which keeps its views: Conversations
+ *   and Answer, and Resources too while some conversation on the machine has registered something (src/resources-view.js;
+ *   nothing has in this window's home, so it is not there); the Agent Tower - Conversations container in the side bar
+ *   has the session list alone; the command palette lists New Scheduled Task, Show Scheduled Tasks and Pause All
+ *   Scheduled Tasks; and the window writes schedules/enabled.json with enabled and runInBackground true.
  * - Off: the tab goes, the palette lists none of the three, enabled.json says enabled false, and Show Scheduled Tasks
  *   run through the API says the tasks are off.
  * - On: the tab and the three commands come back, and enabled.json says enabled true.
@@ -36,7 +36,7 @@ const { windowFor, storeOf, blockHost, kit, PANEL, ROOT } = require('./scheduled
 const NAME = 'scheduled-view';
 const SETTING = 'agentTower.chat.scheduledTasks';
 const OFF_WORDS = 'Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.';
-const GONE_WORDS = 'The background host is not running, so no task runs and the list cannot be read.';
+const GONE_WORDS = 'The background process is not running, so no task runs and the list cannot be read.';
 const scheduled = (x) => /^scheduled tasks$/i.test(x);
 const tabbed = (x) => /^scheduled tasks\b/i.test(x);
 
@@ -63,9 +63,15 @@ async function run(t) {
     const talks = tabs.findIndex((x) => /^conversations\b/i.test(x));
     check(talks >= 0 && tabs.findIndex(tabbed) > talks,
       `${NAME}: with ${SETTING} not set, the bottom panel has a Scheduled tasks tab of its own, after the Conversations tab`, tabs);
-    const panes = await k.panes();
-    check(panes.map((x) => x.toLowerCase()).join() === 'conversations,answer,resources',
-      `${NAME}: and the Conversations tab keeps its three views, Conversations, Answer and Resources`, panes);
+    /* Resources is in the panel only while a registration is on the machine (src/resources.js anyRegistered()). */
+    const { createResources } = require(path.join(ROOT, 'src', 'resources.js'));
+    const registered = createResources({ home: () => prof.env.AGENT_TOWER_CHAT_HOME }).anyRegistered();
+    const views = registered ? 'conversations,answer,resources' : 'conversations,answer';
+    const panes = (await until(async () => { const p = await k.panes(); return p.map((x) => x.toLowerCase()).join() === views ? p : null; }, 10000)) || await k.panes();
+    check(panes.map((x) => x.toLowerCase()).join() === views,
+      registered ? `${NAME}: and the Conversations tab keeps its three views, Conversations, Answer and Resources, as a conversation has registered something`
+        : `${NAME}: and the Conversations tab keeps its views, Conversations and Answer, without Resources while no conversation has registered anything`,
+      { panes, registered });
     const side = await k.sidePanes();
     check(!side.some(scheduled), `${NAME}: and the Agent Tower - Conversations container in the side bar has no Scheduled tasks view`, side);
     const setRows = await k.palette('Scheduled Task');
@@ -114,7 +120,7 @@ async function run(t) {
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled) and a greyed Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a '
+        + '(filled) and a greyed Pause All, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 

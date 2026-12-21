@@ -11,7 +11,7 @@
  *
  * Three times over, the host changes hands with four Codex conversations on that channel's app-server: one runs a turn
  * held until the step releases it, with a message queued behind it; one waits on an approval; one waits on a question;
- * one is idle. The host is restarted with Restart Background Host; then the package under test is installed over the
+ * one is idle. The host is restarted with Restart Background Process; then the package under test is installed over the
  * window's build with --force and the window only reloaded, so that the host hands its conversations over to that
  * newer build one at a time; then the host is killed, and the window starts the next one. On a restart and a kill the
  * app-server goes on under the next host: the same process, not sent initialize again nor asked to resume a

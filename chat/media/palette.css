@@ -6,7 +6,7 @@
 
 /* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.svg): its
    orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page; and a magenta on an
-   Antigravity page, which no part of the icon has. This sheet is the one place they are written; every other sheet, and the page's scripts, take them from its variables. A page loads it before
+   Antigravity page, which no part of the icon has. This sheet is the one place they are written; every other sheet, and the page's scripts, take them from its variables, the plan bar's script (shared/page/plan-bar.js) with this sheet's colour as the fallback, for a page that draws the bar without this sheet. A page loads it before
    chat.css (src/ui/page-files.js STYLES), and so do the session list, the sidebar's home page and the plan preview.
 
    Each agent's colours are one block below:

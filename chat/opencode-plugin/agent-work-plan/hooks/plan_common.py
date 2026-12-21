@@ -10,6 +10,7 @@ order.
 """
 import contextlib
 import datetime
+import errno
 import json
 import os
 import re
@@ -608,6 +609,17 @@ def newer_format(doc):
     return fmt if isinstance(fmt, int) and not isinstance(fmt, bool) and fmt > PLAN_FORMAT else None
 
 
+# The errors of a write refused whatever the file's own permissions, as a sandbox refuses it.
+REFUSED_ERRNOS = (errno.EACCES, errno.EPERM, errno.EROFS)
+
+
+def refused_write(error):
+    """What a message about a write that failed with `error` ends with: a space and plan_agent.WRITE_REFUSED when the
+    write was refused and this agent says why that happens, else ""."""
+    note = getattr(A, "WRITE_REFUSED", "")
+    return " " + note if note and isinstance(error, OSError) and error.errno in REFUSED_ERRNOS else ""
+
+
 def write_atomic(path, text):
     """Atomic write: write a temporary file and rename it into place. Raises on failure.
 
@@ -751,8 +763,9 @@ LOCK_POLL = 0.025
 
 
 @contextlib.contextmanager
-def plan_lock(plan, on_miss=None):
-    """Hold the lock on `plan` for the body of a `with`. `on_miss` is called with a reason when it was not taken."""
+def plan_lock(plan, on_miss=None, on_error=None):
+    """Hold the lock on `plan` for the body of a `with`. `on_miss` is called with a reason when it was not taken, and
+    `on_error` before it with the error that kept the lock from being made, when one did."""
     lock = plan + LOCK_SUFFIX
     deadline = time.monotonic() + LOCK_WAIT
     held = False
@@ -770,17 +783,23 @@ def plan_lock(plan, on_miss=None):
         except PermissionError as e:
             # Windows refuses to make it again while the removed one is still open somewhere, as access denied.
             if os.name != "nt":
+                if on_error:
+                    on_error(e)
                 if on_miss:
                     on_miss("could not make %s (%s)" % (lock, e.strerror or e))
                 break
             denied = e
         except OSError as e:
+            if on_error:
+                on_error(e)
             if on_miss:
                 on_miss("could not make %s (%s)" % (lock, e.strerror or e))
             break
         if time.monotonic() >= deadline:
             if on_miss:
                 if denied is not None:
+                    if on_error:
+                        on_error(denied)
                     on_miss("could not make %s for %g seconds (%s)" % (lock, LOCK_WAIT, denied.strerror or denied))
                 else:
                     on_miss("%s was still held after %g seconds" % (lock, LOCK_WAIT))

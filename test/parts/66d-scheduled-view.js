@@ -106,21 +106,21 @@ module.exports = async ({ eq, root }) => {
   [true, true], 'its arrow open, it lists its latest runs, each when, how it ended and why, the unseen ones marked');
   const caught = V.body(V.model({ tasks: [item(task('ccccccccccc1', 'C'), {}, [run(1, 'done', { catchUp: true, summary: 'All 3 checks passed.' }), run(2, 'unknown')])] }, ctx({ open: ['ccccccccccc1'] })));
   eq([/<span class="what ok">Done <span class="tag">caught up<\/span><\/span><div class="summary">All 3 checks passed\.<\/div>/.test(caught),
-    /<span class="what bad">Result unknown<\/span><span class="why">the background host stopped after sending the prompt; look at the conversation to see what happened<\/span>/.test(caught)], [true, true],
+    /<span class="what bad">Result unknown<\/span><span class="why">the background process stopped after sending the prompt; look at the conversation to see what happened<\/span>/.test(caught)], [true, true],
   'a run that caught up a missed time says so, with the first words of its reply; one whose end nobody knows says what to do');
   eq(/<p class="runs none">No runs yet\.<\/p>/.test(V.body(V.model({ tasks: [item(task('ddddddddddd1', 'D'))] }, ctx({ open: ['ddddddddddd1'] })))), true, 'and a task that never ran says so');
 
   /* ── The view says when nothing runs ── */
   const banner = (c, l = list) => V.body(V.model(l, ctx(c)));
-  eq(/<div class="banner warn"><b>Scheduled tasks do not run\.<\/b> Background running is off \(<code>agentTower\.chat\.runInBackground<\/code>\), and only the background host runs them\. <button data-act="openBackground">Open the Setting<\/button><\/div>/.test(banner({ background: false })),
+  eq(/<div class="banner warn"><b>Scheduled tasks do not run\.<\/b> Background running is off \(<code>agentTower\.chat\.runInBackground<\/code>\), and only the background process runs them\. <button data-act="openBackground">Open the Setting<\/button><\/div>/.test(banner({ background: false })),
     true, 'with background running off the whole view says that no task runs, with the setting');
   const gone = banner({ host: { state: 'gone' } });
-  eq([/The background host is not running, so no task runs and the list cannot be read\. It starts when a conversation opens\. <button data-act="retry">Try Again<\/button>/.test(gone),
-    /data-act="run" data-id="aaaaaaaaaaa1" title="Run now: The background host does not answer, so the task cannot be changed now"[^>]*disabled/.test(gone),
+  eq([/The background process is not running, so no task runs and the list cannot be read\. It starts when a conversation opens\. <button data-act="retry">Try Again<\/button>/.test(gone),
+    /data-act="run" data-id="aaaaaaaaaaa1" title="Run now: The background process does not answer, so the task cannot be changed now"[^>]*disabled/.test(gone),
     /<button data-act="pauseAll" disabled/.test(gone), /Morning triage/.test(gone)], [true, true, true, true],
   'with no host answering it says so; the tasks it read last stay with their buttons greyed out');
   eq([/The background conversations are stopped \(Stop Background Conversations\), so no task runs/.test(banner({ host: { state: 'stopped' } })),
-    /runs an earlier build of Agent Tower, which has no scheduled tasks\. <button data-act="restartHost">Restart Background Host<\/button>/.test(banner({ host: { state: 'unsupported' } })),
+    /runs an earlier build of Agent Tower, which has no scheduled tasks\. <button data-act="restartHost">Restart Background Process<\/button>/.test(banner({ host: { state: 'unsupported' } })),
     /<div class="banner bad">The scheduled tasks could not be read: disk full\. <button data-act="retry">Try Again<\/button><\/div>/.test(banner({ host: { state: 'failed', reason: 'disk full' } }))],
   [true, true, true], 'and why when it knows: the user stopped the background conversations, the host has no scheduler, the read failed');
   const untrusted = banner({ trusted: false });

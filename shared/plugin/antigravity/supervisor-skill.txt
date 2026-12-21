@@ -222,6 +222,8 @@ To open a new conversation:
 
 Write the task as the user gave it, and mark anything you add of your own as step 3 under "Each message from the user" says. The script starts a new Antigravity conversation in that folder, sends the message, and prints its session id; the conversation is in the session list. The new conversation is ticked for you in the Supervisor panel, and you are its lead.
 
+A Claude Code supervisor adds `--temp` after the folder in `steward-relay.py --open <folder>` to make a one-off conversation temporary; when you use `--open`, you open an Antigravity conversation, which cannot be temporary. If you pass `--temp`, the script refuses it, prints a line starting with `Not done: Antigravity conversations cannot be temporary`, and opens no conversation; tell the user and open it without `--temp` only if they want an ordinary conversation.
+
 To open a conversation that is not open, so that you can pass something to it, use `--resume` with its session id, and
 the message, if there is one, in a here-document:
 

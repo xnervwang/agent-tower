@@ -14,11 +14,13 @@
  * view is hidden is unread until the view shows it again; the view's history button is Session History, and Hide
  * Session History while its list is open, as Claude Code's. VS Code 1.106 and later show the view in the secondary side
  * bar ('agentTower.chat.sidebarSecondary'); earlier ones in its own activity bar container ('agentTower.chat.sidebar').
- * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), and Claude Code's channel
+ * is the stand-in claude program while the step runs (lib/claude-program.js).
  */
 const sessionList = require('./session-list');
 const { settle } = require('./trust-ahead');
 const { sideLeftAsFound } = require('./editor-room');
+const { withClaudeProgram } = require('./claude-program');
 
 const SCHEME = 'agenttowerchat-session:';
 const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
@@ -234,8 +236,9 @@ async function run(t) {
          is up: Cancel, so that nothing starts. */
       const trust = await settle(t, sf, folder);
       check(trust !== '' && trust !== 'box still up', "Claude Code's question about the folder is settled before the page is used", trust);
-      /* No program is signed in here, so the page is Claude Code's sign-in page over the conversation (the step
-         claude-sidebar-signin looks at it): its Cancel shows the conversation's page. */
+      /* Where Claude Code finds no sign-in, the page is its sign-in page over the conversation (the step
+         claude-sidebar-signin looks at it): its Cancel shows the conversation's page. The stand-in's channel decides the
+         sign-in itself, so with it none shows. */
       const signInCancel = sf.locator('#clSignIn:not([hidden]) .signin-button', { hasText: 'Cancel' });
       if (await until(async () => ((await signInCancel.count()) > 0) || null, 15000)) {
         await signInCancel.first().click();
@@ -244,7 +247,7 @@ async function run(t) {
         await sf.hover('body', { position: { x: 4, y: 4 } }).catch(() => {});
       }
       await shot('sidebar-03-standby', { features: ['sidebar chat'], part,
-        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page (the step put it away with its Cancel). On top of the message box, joined to it, an amber line may say the folder is not trusted, with a Review trust button and a close button: the step answered Cancel to Claude Code\'s question about the folder, or an earlier step did. No modal box over the window. The title bar has a plus button and no close button.' });
+        expect: 'The side bar shows the chat page of a Claude Code conversation with no message yet: the page\'s empty state in the middle, and at the bottom the message box with the placeholder "Ask Claude" and its buttons. No "Chats" heading and no "Do anything" box, and no sign-in page over the page. On top of the message box, joined to it, an amber line may say the folder is not trusted, with a Review trust button and a close button: the step answered Cancel to Claude Code\'s question about the folder, or an earlier step did. No modal box over the window. The title bar has a plus button and no close button.' });
     }
     // S5b. The view's conversation is made ahead of one the user has not started: while it has no message, neither
     // Agent Tower's list of every conversation (the Conversations view and the Supervisor panel) nor the session list
@@ -287,4 +290,6 @@ async function run(t) {
   check(!!homeAgain && !!(await inView('#homeInput', 15000)), 'with OpenCode for new conversations again, the empty view shows its home page', await state());
 }
 
-module.exports = { run: sideLeftAsFound(run), VIEWS };
+/* Claude Code's channel is the stand-in claude program while the step runs: a new Claude Code conversation started in a
+   tab opens none while no program is found (lib/claude-program.js). */
+module.exports = { run: sideLeftAsFound((t) => withClaudeProgram(t, () => run(t))), VIEWS };

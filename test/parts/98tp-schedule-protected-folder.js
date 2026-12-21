@@ -35,7 +35,7 @@ module.exports = async ({ eq, root }) => {
   };
   {
     const html = page(`${HOME}/work/project`);
-    eq([html.includes('<input type="checkbox" name="whenClosed" checked>'), html.includes('The background host runs the task also while no VS Code window is open.'),
+    eq([html.includes('<input type="checkbox" name="whenClosed" checked>'), html.includes('The background process runs the task also while no VS Code window is open.'),
       /<p class="hint why" id="closed-why" hidden><\/p>/.test(html)], [true, true, true],
     'the form: Run while VS Code is closed is on, with what it does under it, and no reason it cannot be');
   }
@@ -93,7 +93,7 @@ module.exports = async ({ eq, root }) => {
 
   /* ── What the form and the reasons say ── */
   const words = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
-  const SAYS = 'When this task runs while VS Code is closed, macOS can ask whether the program the background host runs with, such as node, may access files in your Documents folder. '
+  const SAYS = 'When this task runs while VS Code is closed, macOS can ask whether the program the background process runs with, such as node, may access files in your Documents folder. '
     + 'Choose Allow then, or that run fails.';
   eq([words.protectedText(`${HOME}/Documents/work/project`, mac), words.protectedText(`${HOME}/work/project`, mac), words.protectedText(`${HOME}/Documents/p`, { platform: 'linux', home: HOME })],
     [SAYS, '', ''], 'the form\'s sentence for such a folder names the place and the program, and says the run needs Allow; none for another folder, or on another system');
@@ -162,6 +162,11 @@ module.exports = async ({ eq, root }) => {
     const refused = { reason: 'error', error: { kind: 'notStarted', message: 'Claude Code could not be started: spawn /bin/sh EPERM' } };
     const r = await runIn(DOC, { end: refused, tookMs: 200, opts: darwin });
     eq(String(r.reason).split(':')[0], 'protected-folder', 'and so is one whose program macOS refused the folder at once (EPERM), as after Don\'t Allow');
+    /* The end of a program's crash, as a program refused its folder at start prints it: no sentence a reader can follow. */
+    const tail = { reason: 'error', error: { kind: 'notStarted', message: "code: 'EPERM',\n  syscall: 'uv_cwd'\n}\n\nNode.js v22.24.0" } };
+    const t = await runIn(DOC, { end: tail, tookMs: 21000, opts: darwin });
+    eq(t.reason, `protected-folder: ${DOC} is in your Documents folder; macOS did not let the agent's program use the folder (EPERM)`,
+      'refused, the reason says so in a sentence of its own rather than quoting the end of what the program printed');
   }
   {
     const missing = { reason: 'error', error: { kind: 'notStarted', message: 'Claude Code could not be started: spawn claude ENOENT' } };

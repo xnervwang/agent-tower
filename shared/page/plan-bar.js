@@ -89,11 +89,12 @@ var agentTowerPlanBar = (function () {
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
   /* A label that opens its lead is drawn in the colour of the lead's kind of conversation, as Agent Tower's icon
      (images/icon.svg) gives them: Claude Code orange, Codex green, OpenCode blue, and Antigravity's magenta, each the
-     variable the page's palette.css gives it on the root. A lead of any other source is drawn in Claude Code's. The words and compass take
+     variable the page's palette.css gives it on the root, with that colour as its fallback for a page that draws the bar
+     without palette.css, as another extension's page may. A lead of any other source is drawn in Claude Code's. The words and compass take
      the colour itself; the fill and the edge are that colour faded, by the percentages in LEAD_MIX, light themes a step
      stronger, and the fill stronger again under the pointer. */
-  var LEAD_COLOR = { 'claude-code': 'var(--palette-claude-code-icon)', codex: 'var(--palette-codex-icon)', opencode: 'var(--palette-opencode-icon)',
-    antigravity: 'var(--palette-antigravity-icon)' };
+  var LEAD_COLOR = { 'claude-code': 'var(--palette-claude-code-icon, #ff8a5b)', codex: 'var(--palette-codex-icon, #3dd68c)',
+    opencode: 'var(--palette-opencode-icon, #5aa9ff)', antigravity: 'var(--palette-antigravity-icon, #e25fcf)' };
   var LEAD_MIX = { dark: { fill: 16, hover: 26, edge: 45 }, light: { fill: 12, hover: 20, edge: 55 } };
   var leadKind = function (sourceId) {
     var s = String(sourceId || '');

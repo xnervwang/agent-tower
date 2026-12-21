@@ -6,8 +6,11 @@
 /*
  * Each agent's colours are written in media/palette.css alone (palette.js reads them): no other style sheet of the
  * extension and no script that runs in or writes one of its pages has one of them, as #rrggbb or as its red, green and
- * blue figures, unless ALLOWED names the file with why; each palette variable a sheet or a script takes is one
- * palette.css has; every page that takes them has palette.css before the sheets that do; and the colour each agent's
+ * blue figures, unless ALLOWED names the file with why, or it is the fallback of that colour's own variable,
+ * var(--palette-<agent>-<name>, #rrggbb), which a script that draws on a page without palette.css gives it; every such
+ * fallback is its variable's colour, and the plan bar draws a lead's label in its agent's icon colour that way; each
+ * palette variable a sheet or a script takes is one palette.css has; every page that takes them has palette.css before
+ * the sheets that do; and the colour each agent's
  * page is marked with is the colour of that agent's part of Agent Tower's icon, images/icon.svg, which the tabs' icons
  * take theirs from (src/host/logo.js), or for an agent whose colour no part has, the colour its tab icon is given.
  */
@@ -46,6 +49,23 @@ function sources() {
 /* Each colour of palette.css, as #rrggbb and as its three figures. */
 const COLOURS = Object.entries(palette.PALETTE).flatMap(([agent, named]) => Object.entries(named).map(([name, hex]) => ({ agent, name, hex, rgb: palette.rgb(hex) })));
 
+/* Each palette variable of `text` given a fallback, var(--palette-<agent>-<name>, <value>), as { at, end, agent, name,
+   value }: `at` where it starts, `end` past its closing parenthesis. */
+function fallbacks(text) {
+  const out = [];
+  for (const m of text.matchAll(/var\(--palette-(claude-code|codex|opencode|antigravity)-([a-z]+) *,/g)) {
+    let depth = 1, i = m.index + m[0].length;
+    for (; i < text.length && depth; i++) { if (text[i] === '(') depth++; else if (text[i] === ')') depth--; }
+    if (depth) continue;
+    out.push({ at: m.index, end: i, agent: m[1], name: m[2], value: text.slice(m.index + m[0].length, i - 1).trim() });
+  }
+  return out;
+}
+const ownColour = (f) => !!palette.PALETTE[f.agent] && palette.PALETTE[f.agent][f.name] === f.value;
+/* `text` with each fallback that is its variable's own colour left out, on the same lines. */
+const withoutOwnFallbacks = (text) => fallbacks(text).filter(ownColour).reverse()
+  .reduce((t, f) => `${t.slice(0, f.at)}var(--palette-${f.agent}-${f.name})${t.slice(f.end)}`, text);
+
 test('palette.css names each agent\'s colours, one block for each agent', () => {
   assert.deepEqual(Object.keys(palette.PALETTE).sort(), ['antigravity', 'claude-code', 'codex', 'opencode']);
   for (const [agent, named] of Object.entries(palette.PALETTE)) assert.ok(named.icon && named.deep, `${agent}: its icon colour and a deeper one`);
@@ -57,7 +77,7 @@ test('no other sheet or page script writes one of those colours', () => {
   const found = [];
   for (const f of sources()) {
     if (ALLOWED[rel(f)]) continue;
-    const text = fs.readFileSync(f, 'utf8');
+    const text = withoutOwnFallbacks(fs.readFileSync(f, 'utf8'));
     for (const c of COLOURS) {
       const hex = new RegExp(`#${c.hex.slice(1)}(?![0-9a-f])`, 'ig');
       const figures = new RegExp(`(?<![\\d.])${c.rgb.join('[\\s,]+')}(?![\\d.])`, 'g');
@@ -69,6 +89,27 @@ test('no other sheet or page script writes one of those colours', () => {
   assert.deepEqual(found, [], `take these from palette.css's variables, or list the file in ALLOWED with why:\n${found.join('\n')}`);
   for (const [file, why] of Object.entries(ALLOWED)) {
     assert.ok(fs.existsSync(path.join(ROOT, file)) && typeof why === 'string' && why.trim(), `${file} is allowed with why`);
+  }
+});
+
+test('a palette variable given a fallback falls back to the colour palette.css gives it', () => {
+  const wrong = [];
+  for (const f of sources()) {
+    const text = fs.readFileSync(f, 'utf8');
+    for (const x of fallbacks(text).filter((y) => !ownColour(y))) {
+      const has = (palette.PALETTE[x.agent] || {})[x.name];
+      wrong.push(`${rel(f)}:${text.slice(0, x.at).split('\n').length}: ${text.slice(x.at, x.end)} (palette.css has ${has || 'no such colour'})`);
+    }
+  }
+  assert.deepEqual(wrong, [], `write each fallback as palette.css writes its variable's colour:\n${wrong.join('\n')}`);
+});
+
+test('the plan bar draws a lead\'s label in its agent\'s icon colour, which it falls back to on a page without palette.css', () => {
+  /* Other extensions draw the bar in pages of their own (docs/protocol.md, The page fragment), which need not load
+     palette.css; so does the window test's stand-in conversation. */
+  const want = Object.fromEntries(Object.keys(palette.AGENTS).map((k) => [k, `var(--palette-${k}-icon, ${palette.colour(k, 'icon')})`]));
+  for (const file of ['shared/page/plan-bar.js', 'chat/media/plan-bar.js']) {
+    assert.deepEqual(require(path.join(ROOT, file)).LEAD_COLOR, want, file);
   }
 });
 

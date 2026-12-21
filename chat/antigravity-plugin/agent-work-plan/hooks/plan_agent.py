@@ -34,6 +34,14 @@ SOURCE_ID = "antigravity"
 PLUGIN_DIR_NAME = "agent-work-plan-agent-tower"
 DATA_ENV = ()
 
+# Said after a write a command of the model's was refused (plan_common.refused_write): agy's terminal sandbox lets a
+# command write only in the workspace, temporary folders and the folders its permissions allow, and the plans and
+# Agent Tower's requests are in none of them (https://antigravity.google/docs/sandbox). The other agents' plan_agent.py
+# do not set it.
+WRITE_REFUSED = ("agy runs commands in its terminal sandbox (with --sandbox in the channel's args in "
+                 "agentTower.chat.antigravity.channels, or in Auto mode), which does not let them write here: run this "
+                 "command again outside the sandbox, or take --sandbox out of the channel's args and try again.")
+
 
 def gemini_home():
     """Antigravity's folder: the one this copy of the plugin is installed in (<folder>/config/plugins/<plugin>/hooks/),
@@ -79,6 +87,9 @@ SELF_ENV = "ANTIGRAVITY_CONVERSATION_ID"
 # (shared/copies.json), and the injection does not remind the conversation of its title (inject-work-plan.py
 # title_due). The other agents' plan_agent.py do not set it.
 RENAMES = False
+# agy cannot delete a conversation (src/engines/registry.js deletes), so none can be temporary: steward-relay.py refuses
+# --open --temp, since a supervisor opens a conversation of its own agent. The other agents' plan_agent.py do not set it.
+TEMPORARY = False
 NO_GROUPING = "its conversations are kept by id, not by project"
 
 # The MCP server in the plugin's mcp_config.json, and its name to the model: Antigravity puts the plugin's name in
