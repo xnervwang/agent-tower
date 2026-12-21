@@ -27,7 +27,8 @@
  *     behind the stopped turn, which Codex's queue did not take, the one the user sent first goes first: the message
  *     that waited, sent before the queued one, starts its turn before the queue goes on, even where turns start a
  *     moment after their message is sent; the queued one, sent first, goes on before the message that waited is sent,
- *     even where the turn the queue goes on with begins a moment after it was started;
+ *     even where the turn the queue goes on with begins a moment after it was started, or its message leaves the queue
+ *     at once and its turn begins a moment after: nothing is sent between;
  *   - so does the message that waited where the newer host heard of the queue from there, sent before the queued one;
  *   - a queue that goes on by itself as the conversation opens again, its message's turn running with nothing said yet:
  *     the message is not sent again from the newer host, and is answered once;
@@ -89,6 +90,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     /* The conversations whose queue, started again in the newer build (resumeQueue()), begins the turn of its next message
        a moment after, as Codex's does once it has read the thread/queue/start. */
     const lateQueueStart = new Set();
+    /* The conversations whose queue, started again in the newer build, takes its next message out at once and begins
+       that message's turn a moment after, as Codex may; each message the newer host sends to one in between (leftAt). */
+    const leavesEarly = new Set();
+    const leaving = new Set();
+    const sentBetween = [];
     /* Set while a check makes a conversation: the sets the next one made goes into, before anything reads it. */
     const making = { into: [] };
     const waitingIn = new Map();
@@ -131,6 +137,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         /* `own`: one the conversation starts by itself, from its queue or from what waits in it. */
         w.send = (text, extra, own = false) => {
           if (build === 'b2') { sentTo.push({ id: conv.id, text, extra }); logs.push(`b2: test: sent ${conv.id} ${text}`); }
+          if (build === 'b2' && !own && leaving.has(conv.id)) sentBetween.push({ id: conv.id, text });
           return sendIt(text, extra, own);
         };
         const sendIt = (text, extra, own) => {
@@ -183,7 +190,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
           q().paused = false;
           q().pausedAt = 0;
           if (build === 'b2' && lateQueueStart.has(conv.id)) setTimeout(next, 100);
-          else next();
+          else if (build === 'b2' && leavesEarly.has(conv.id)) {
+            const x = q().items.shift();
+            emitQueue();
+            leaving.add(conv.id);
+            setTimeout(() => { leaving.delete(conv.id); w.send(x.text, undefined, true).then((ev) => { if (x.resolve) x.resolve(ev); }); }, 100);
+          } else next();
           return true;
         };
         w.waiting = () => {
@@ -234,7 +246,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, waitsHere, slowStart, lateQueueStart, making, waitingIn, sentTo, makeHost, window, newer, tearDown };
+    return { base, store, logs, hosts, apis, turns, said, replied, queueOf, noPause, unread, local, untaken, waitsHere, slowStart, lateQueueStart, leavesEarly, sentBetween, making, waitingIn, sentTo, makeHost, window, newer, tearDown };
   }
   /* A new conversation of window `w`, put into the sets `into` (k.local, k.untaken) as it is made. */
   const made = async (k, w, words, into = []) => {
@@ -464,6 +476,18 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       k.waitsHere.add('waited behind the late turn');
       third.conv.send('waited behind the late turn').catch(() => {});
       await until(() => (k.waitingIn.get(`b1:${third.id}`) || []).length === 1);
+      /* The same, where the queue's message leaves it at once as it goes on, and its turn begins a moment after. */
+      const fourth = await made(k, w1, 'hello');
+      late.add(fourth.id);
+      k.leavesEarly.add(fourth.id);
+      fourth.running = fourth.conv.send(HOLD);
+      fourth.running.catch(() => {});
+      await until(() => k.turns.has(fourth.id));
+      fourth.conv.send('queued, out of the queue before its turn').catch(() => {});
+      await until(() => k.queueOf(fourth.id).items.length === 1);
+      k.waitsHere.add('waited behind the emptied queue');
+      fourth.conv.send('waited behind the emptied queue').catch(() => {});
+      await until(() => (k.waitingIn.get(`b1:${fourth.id}`) || []).length === 1);
       await w1.dispose();
       const w2 = k.window('b2', 200, NEW);
       await w2.listSessions();
@@ -486,6 +510,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(300);
       eq([read.has(third.id), ...order(third.id, three)], [true, three, [1, 1]],
         'so does one whose turn begins a moment after its queue goes on in the newer host: the message that waited is sent only once that turn has begun, and each is answered once');
+      const four = ['queued, out of the queue before its turn', 'waited behind the emptied queue'];
+      await until(() => here(fourth) && four.every((t) => k.replied(fourth.id, t) === 1), 8000);
+      await wait(300);
+      eq([read.has(fourth.id), k.sentBetween.filter((x) => x.id === fourth.id).map((x) => x.text), ...order(fourth.id, four)], [true, [], four, [1, 1]],
+        'and one whose message leaves the queue at once as it goes on, its turn beginning a moment after: nothing is sent to it between, the message that waited is sent once that turn has begun, and each is answered once');
     } catch (e) {
       bad(`a queue and a message that waited in the conversation, behind a stopped turn whose history the newer host had not read: ${(e && e.stack) || e}; host log: ${tail(k)}`);
     } finally {

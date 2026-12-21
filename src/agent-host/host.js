@@ -3225,23 +3225,23 @@ function createHost(deps) {
         try {
           let went = false;
           try { went = (await rec.conv.resumeQueue()) !== false; } catch (e) { log(`${rec.key}: going on with its queue: ${(e && e.message) || e}`); }
-          if (went) await queueBegun(rec, () => began);
+          if (went) await queueBegun(rec, () => began, items.length);
         } finally { eventListeners.delete(heard); }
         return;
       }
       await new Promise((r) => setTimeout(r, 50));
     }
   }
-  /* Resolves once the queue of `rec`, started again (resumeQueue()), has begun the turn of its next message (`began()`,
-     or a turn runs), has no messages left, or QUEUE_READ_MS has passed: a message sent before then, while the
-     conversation knows of no turn, would start one of its own ahead of the queue's (src/engines/codex/conversation.js
-     send()). */
-  async function queueBegun(rec, began) {
+  /* Resolves once the queue of `rec`, started again (resumeQueue()) with `held` messages in it as read before then, has
+     begun the turn of its next message (`began()`, or a turn runs), or QUEUE_READ_MS has passed; at once where it held
+     none. A queue that empties after it was started does not count: Codex takes the message out of it as it starts the
+     message's turn, before the turnStart comes, and a message sent meanwhile, while the conversation knows of no turn,
+     would start one of its own (src/engines/codex/conversation.js send() startTurn()), ahead of the queue's or refused
+     beside it, and end in that error. */
+  async function queueBegun(rec, began, held) {
+    if (!(held > 0)) return;
     for (let n = 0; n * 50 < QUEUE_READ_MS; n++) {
       if (began() || records.get(rec.key) !== rec || !turnOver(rec.conv)) return;
-      let q = null;
-      try { q = await rec.conv.queued(); } catch (_) { q = null; }
-      if (!q || !Array.isArray(q.items) || !q.items.length) return;
       await new Promise((r) => setTimeout(r, 50));
     }
     log(`${rec.key}: no turn of its queue began within ${QUEUE_READ_MS} ms of its going on; what waited for it goes on now`);
