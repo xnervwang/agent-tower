@@ -22,9 +22,10 @@
  *     fullmatch() and search() below give re's three ways of applying it. Python's $ also matches before a final
  *     newline and JavaScript's does not; a pattern that relies on that says so where it is written.
  *   - JSON goes out through json_dumps() below, never JSON.stringify, so that a file written by the Node script has the
- *     bytes the Python one wrote. A number that Python kept as a float with no fraction (1.0) comes out as 1: JavaScript
- *     has one number type. An object whose keys look like integers is ordered differently by JavaScript (integer keys
- *     first, in order); the plugin's files have none.
+ *     bytes the Python one wrote. JavaScript has one number type, so a value Python kept as a float is given as
+ *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
+ *     keys look like integers is ordered differently by JavaScript (integer keys first, in order); the plugin's files
+ *     have none.
  */
 const fs = require('fs');
 
@@ -57,7 +58,30 @@ function quote(s, ensureAscii) {
   return `${out}"`;
 }
 
-/* What Python's repr gives for a float that is not whole: JavaScript's shortest form, with Python's exponent. */
+/* A number Python kept as a float: json_dumps writes it as Python's repr of a float does, 2.0 rather than 2. */
+class PyFloat {
+  constructor(value) { this.value = Number(value); }
+  valueOf() { return this.value; }
+}
+const py_float = (value) => new PyFloat(value);
+
+/* Python's repr of float `n`: the shortest form that reads back as `n`, with ".0" on a whole one and Python's exponent
+   (1e-07, 1e+16) past the range Python writes in full. */
+function floatRepr(n) {
+  if (Number.isNaN(n)) return 'NaN';
+  if (n === Infinity) return 'Infinity';
+  if (n === -Infinity) return '-Infinity';
+  const abs = Math.abs(n);
+  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
+    const [m, e] = n.toExponential().split('e');
+    const exp = Number(e);
+    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
+  }
+  const s = String(n);
+  return /[.e]/.test(s) ? s : `${s}.0`;
+}
+
+/* What Python wrote for number `n`: an int when it is whole, else its float repr. */
 function number(n) {
   if (Number.isNaN(n)) return 'NaN';
   if (n === Infinity) return 'Infinity';
@@ -80,6 +104,7 @@ function json_dumps(value, { indent = null, ensure_ascii = true, separators = nu
     if (v === true) return 'true';
     if (v === false) return 'false';
     if (typeof v === 'number') return number(v);
+    if (v instanceof PyFloat) return floatRepr(v.value);
     if (typeof v === 'string') return quote(v, ensure_ascii);
     if (typeof v.toJSON === 'function') return walk(v.toJSON(), depth);
     const open = pad === null ? '' : `\n${pad.repeat(depth + 1)}`;
@@ -186,4 +211,4 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
   return code;
 }
 
-module.exports = { SystemExit, json_dumps, json_loads, match, fullmatch, search, shlex_quote, isoformat, sleep, run_cli };
+module.exports = { SystemExit, PyFloat, py_float, json_dumps, json_loads, match, fullmatch, search, shlex_quote, isoformat, sleep, run_cli };
