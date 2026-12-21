@@ -21,6 +21,10 @@ module.exports = async ({ eq, root, note }) => {
   eq(P.json_dumps({ z: 1, a: [1e-7, 1e21, 0.1] }, { sort_keys: true, indent: 2 }),
     '{\n  "a": [\n    1e-07,\n    1e+21,\n    0.1\n  ],\n  "z": 1\n}', 'json_dumps with sort_keys, and floats written as Python writes them');
   eq(P.json_dumps('😀'), '"\\ud83d\\ude00"', 'a character past U+FFFF as a pair of escapes');
+  eq(P.json_dumps([P.py_float(2), P.py_float(0.5), P.py_float(1e-7), P.py_float(1e16), P.py_float(123456789012345680), P.py_float(-0.0001), 3]),
+    '[2.0, 0.5, 1e-07, 1e+16, 1.2345678901234568e+17, -0.0001, 3]', 'a float Python kept, given as py_float(), written as Python wrote it');
+  eq(P.json_dumps([P.py_float(0), P.py_float(-0), -0, 0]), '[0.0, -0.0, 0, 0]', 'zero and minus zero as a float Python kept, and as an int');
+  eq(P.json_dumps([0.00005, -0.00012345, 0.0001, 1e-7, 2.5, 1e21]), '[5e-05, -0.00012345, 0.0001, 1e-07, 2.5, 1e+21]', 'a number with a fraction written as Python writes a float, in exponent form below 1e-4');
   const re = /ab+/;
   eq([!!P.match(re, 'abbx'), !!P.match(re, 'xab'), !!P.fullmatch(re, 'abb'), !!P.fullmatch(re, 'abbx'), !!P.search(re, 'xabx')],
     [true, false, true, false, true], 're.match, re.fullmatch and re.search');

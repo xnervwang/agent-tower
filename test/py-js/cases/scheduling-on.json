@@ -1,0 +1,16 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {"function":"on","args":[{"scheduleTools":true}]},
+    {"function":"on","args":[{"scheduleTools":false}]},
+    {"function":"on","args":[{"scheduleTools":1}]},
+    {"function":"on","args":[{"scheduleTools":"true"}]},
+    {"function":"on","args":[{"scheduleTools":null}]},
+    {"function":"on","args":[{"other":true}]},
+    {"function":"on","args":[{}]},
+    {"function":"on","args":[null]},
+    {"function":"on","args":[[true]]},
+    {"function":"on","args":["scheduleTools"]},
+    {"function":"on","args":[true]}
+  ]
+}

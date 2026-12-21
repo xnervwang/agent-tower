@@ -1,0 +1,283 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"Release\" (11111111-0000-4000-8000-111111111111) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "sent BY THE Supervisor \"Release\" (11111111-0000-4000-8000-111111111111) FOR the USER:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the steward \"Old\" (11111111-0000-4000-8000-111111111111) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"Codex one\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor (opencode-plus:ses_SuperVisor01) for the user:  \t"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\r\r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (CODEX:Th) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:Th) for the user: more"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    " Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A (x)\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (B\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor A (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\"(codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1 ) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (claude-code:11111111-0000-4000-8000-111111111111) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (claude-code:x) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the boss \"A\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" () for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\tB\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\r "
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"T\" (abc:def\n) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"T\" (11111111-0000-4000-8000-111111111111\n) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"T\" (claude-code:11111111-0000-4000-8000-111111111111\n) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"😀中\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"👑\" (opencode-plus:ses_SuperVisor01) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "SENT BY THE STEWARD (codex:019a-Thread1) FOR THE USER:\t \r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor "
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor ) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor ((codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"a\" \"b\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"(\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\n"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user: \r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"A\" (antigravity:Conv-01) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisoR\t\"A\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Sent by the supervisor \"😀\" (codex:019a-Thread1) for the user😀:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "😀Sent by the supervisor (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    [
+     "Sent by the supervisor \"Release\" (11111111-0000-4000-8000-111111111111) for the user:"
+    ]
+   ]
+  }
+ ]
+}
