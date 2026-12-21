@@ -23,7 +23,8 @@ const stateFile = process.env.FAKE_SCOPE_STATE || '';
 let n = 0;
 
 const read = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return {}; } };
-const write = (s) => { if (stateFile) fs.writeFileSync(stateFile, JSON.stringify(s)); };
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (s) => { if (stateFile) { const tmp = `${stateFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(s)); fs.renameSync(tmp, stateFile); } };
 const textOf = (params) => ((params.input || []).find((c) => c && c.type === 'text') || {}).text || '';
 
 function handle(method, params, fake) {

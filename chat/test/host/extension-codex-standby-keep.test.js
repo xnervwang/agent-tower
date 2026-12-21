@@ -58,7 +58,8 @@ const until = async (fn, ms = 10000) => {
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const requests = () => (fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+/* The stand-in appends to its log as it reads requests: only the lines before the last newline are whole. */
+const requests = () => { const text = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : ''; return text.slice(0, text.lastIndexOf('\n') + 1).split('\n').filter(Boolean).map((l) => JSON.parse(l)); };
 const sent = (method) => requests().filter((r) => r.method === method).map((r) => r.params);
 /* A view whose page loads are counted: each time its HTML is set. */
 function countedView() {

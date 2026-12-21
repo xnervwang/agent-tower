@@ -18,7 +18,8 @@ const fs = require('fs');
 
 const file = process.env.FAKE_DOCS_FILE || '';
 const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (_) { return {}; } };
-const write = (d) => fs.writeFileSync(file, JSON.stringify(d));
+/* Written whole through a file beside it: a reader, a test or another stand-in, finds the old content or the new. */
+const write = (d) => { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(d)); fs.renameSync(tmp, file); };
 const expand = (turns) => turns.map((t) => ({ status: 'completed', startedAt: 1797000000, completedAt: 1797000001, error: null, ...t }));
 
 function handle(method, params, fake) {
