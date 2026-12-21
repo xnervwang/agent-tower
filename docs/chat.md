@@ -4,7 +4,7 @@ You can start and reopen conversations with Claude Code, Codex, Antigravity and 
 
 Claude Code uses `claude`, which loads its settings, instructions files, hooks, skills and plugins as it does in Claude Code's panel. Codex runs through `codex app-server`, which uses Codex's own `config.toml` and `AGENTS.md`. Google's Antigravity runs through `agy acp`, its CLI's built-in Agent Client Protocol (ACP) server for editors. You can choose any model `agy` offers for the Google account or Gemini API key you sign in with. OpenCode runs as `opencode acp` with models from the providers you connect to OpenCode.
 
-For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity.md) and [OpenCode](opencode.md).
+For where Agent Tower finds each program and how to sign in, see [Claude Code](claude.md), [Codex](codex.md), [Antigravity](antigravity-setup.md) and [OpenCode](opencode.md).
 
 ![An OpenCode conversation in an editor tab; just above the message box, Agent Tower's plan bar shows its work plan](../images/shots/chat-tab.png)
 
