@@ -29,7 +29,7 @@ For an existing Antigravity conversation, the chat page shows the earlier messag
 
 ## Models, thinking level and mode
 
-The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. Under the message box, the model button shows the model name and current thinking level side by side. Click it to open the model list and choose a different level.
+The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. For each model, `agy` offers thinking levels that control how much the model reasons before it answers. Under the message box, the model button shows the model name and current thinking level side by side. Click it to open the model list and choose a different level.
 
 The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. When you open the mode picker, each mode's description appears under its name. Press Shift+Tab in the message box to switch to the next mode. What you choose in either picker during a turn applies from your next message.
 
@@ -37,7 +37,7 @@ Agent Tower names an Antigravity model `antigravity/<model>`, where `<model>` is
 
 ## Messages sent while a turn runs
 
-In Claude Code and OpenCode conversations, a message you send during a turn is [held as `Queued`](chat.md#messages-sent-while-a-turn-runs) until the turn ends. In an Antigravity conversation, `agy` has 10 seconds to end the turn after you stop it.
+In Claude Code and OpenCode conversations, a message you send during a turn is [held as `Queued`](chat.md#messages-sent-while-a-turn-runs) until the turn ends. In an Antigravity conversation, `agy` has 10 seconds to end the turn once Agent Tower sends it your stop request.
 
 | When you send it | What happens to the message |
 | --- | --- |
@@ -66,15 +66,15 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | **Sign In to an Agent** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](antigravity-setup.md#sign-in) |
 | **Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](antigravity-setup.md#check-that-it-works) |
-| **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints, which covers only `~/.gemini/config/mcp_config.json`. Below that, it names the MCP servers of the plugins that `agy plugin list --json` reports as enabled, and those in the folder's `.agents/mcp_config.json`. If Agent Tower finds no `agy`, or a command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
+| **Show MCP Servers** | A Model Context Protocol (MCP) server gives the agent tools. With an Antigravity conversation in front, Agent Tower runs `agy mcp list` in that conversation's working folder with the first channel's program, arguments and environment variables, and shows its output, which covers only `~/.gemini/config/mcp_config.json`. Below that output, Agent Tower names the MCP servers of plugins that `agy plugin list --json` reports as enabled, and those in the folder's `.agents/mcp_config.json`. If Agent Tower finds no `agy`, or a command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
 ## Limits
 
 - Over ACP, `agy` doesn't let you rename an Antigravity conversation, delete it, or rewind it to an earlier message.
 - An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open. Its model can't request a task.
-- With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), which doesn't let them write to `~/.agent-work-plan` or `~/.gemini`. Messages to other conversations, a supervisor's requests and the plugin's row command then fail unless `agy` runs the command outside the sandbox.
+- With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), which doesn't let them write to `~/.agent-work-plan` or `~/.gemini`. Messages to other conversations, a supervisor's requests and the work plan plugin's `plan-row.py` command each fail unless `agy` runs the corresponding command outside the sandbox.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE store theirs elsewhere.
-- `agy` doesn't remember **Allow in this project** for an MCP tool, such as the plan's `set_status`: it asks again in the next turn.
+- `agy` doesn't remember **Allow in this project** for an MCP tool, such as `set_status` from the work plan plugin's MCP server: it asks again in the next turn.
 - An Antigravity [supervisor](antigravity-work-plan.md#supervisors-and-skills) starts only Antigravity conversations. It refuses requests for [temporary](temporary-conversations.md) conversations.
 
 ## See also
