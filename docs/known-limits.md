@@ -79,7 +79,7 @@ When your scheduled tasks can run depends on your operating system, and some lim
 - If a run fails or a task pauses itself while no VS Code window is open, you'll see the notification in the next window you open. See [When a window opens again](scheduled-tasks-closed.md#when-a-window-opens-again).
 - If you revoke trust for a folder while no VS Code window has it open, its tasks keep running until you open the folder in a window again. See [Limits](scheduled-tasks.md#limits).
 - When no VS Code window is open, runs use the settings saved by a window and your login shell's environment. They don't receive the keys and tokens from your Agent Tower channel settings. See [With no window open](scheduled-tasks-closed.md#with-no-window-open).
-- If you uninstall Agent Tower with `code --uninstall-extension` while VS Code is closed, the entry that starts the background host stays, and tasks keep running, until you next open VS Code. Opening it removes the entry. See [Uninstall](uninstall.md).
+- If you uninstall Agent Tower with `code --uninstall-extension` while VS Code is closed, the system entry that starts the background host stays and your scheduled tasks keep running. About a minute after you next open VS Code, the entry is removed and the background host stops running your scheduled tasks, even if you close VS Code again. See [Uninstall](uninstall.md#uninstall-it).
 
 ## Limits in other chapters
 

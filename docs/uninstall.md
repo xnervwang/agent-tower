@@ -21,6 +21,8 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 
 When you uninstall the last copy of Agent Tower on your machine, the uninstall script also removes the system entry that starts the background process for [scheduled tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks). It removes the two crontab lines on Linux, the LaunchAgent on macOS or the scheduled task on Windows, along with the launcher in `~/.agent-tower/bin/`. If the script can't remove the entry, the next time the system runs the launcher, it checks for an installed copy of Agent Tower and removes the entry and itself if it finds none. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`.
 
+You can uninstall Agent Tower with `code --uninstall-extension xnervwang.agent-tower` while no VS Code window is open. VS Code removes the extension from its list of installed extensions but leaves the extension's folder on disk in the extensions directory and skips the uninstall script. On Linux, macOS and Windows, Agent Tower counts that folder as an installed copy until you next start VS Code, so the system entry stays in place. The background process keeps running your scheduled tasks, and your system starts it again if it stops. VS Code marks Agent Tower's folder for removal within a few seconds of startup. Within about a minute, the background process stops running your scheduled tasks, and the system entry and the launcher in `~/.agent-tower/bin/` are removed, even if you close VS Code again. VS Code deletes Agent Tower's folder and runs the uninstall script during that start or the one after it.
+
 ## What stays on disk
 
 | Where | What is in it |
