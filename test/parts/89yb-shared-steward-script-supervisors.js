@@ -8,7 +8,8 @@
  * runs steward-relay.py (Claude Code, and Antigravity, steward_table.SCRIPT_SOURCES) or one with the supervise_* tools
  * (Codex, OpenCode). An Antigravity supervisor is told to pass messages on with steward-relay.py, and is not told it
  * only passes on messages and renames; a Claude Code or an Antigravity conversation it leads is offered a handoff, as
- * one a Claude Code supervisor leads is. A Codex and an OpenCode supervisor are told that closing, opening and resuming
+ * one a Claude Code supervisor leads is, with the words in a here-document, except an Antigravity conversation on
+ * Windows, which is told to pipe them in a PowerShell here-string. A Codex and an OpenCode supervisor are told that closing, opening and resuming
  * are left to Claude Code and Antigravity supervisors; the rest of what they, and a conversation one of them leads, are
  * told stays word for word as it was, and so is what a Codex conversation is told about its lead. steward_table.py's
  * SCRIPT_SOURCES is src/supervisors/keys.js's. The two tables in the docs that list what only these supervisors do name
@@ -42,6 +43,9 @@ const BELONGS = 'If a message plainly belongs elsewhere (meant for another conve
 const SAY_WHERE = 'say in your reply where it seems to belong, so the user decides.';
 const HANDOFF = 'run <python> <hooks>/steward-relay.py --handoff with a here-document holding the user\'s words, where it should go (a session id, '
   + 'or a folder for a new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered.';
+/* What an Antigravity conversation is told on Windows, where its run_command uses PowerShell, which has no here-documents. */
+const HANDOFF_PS = HANDOFF.replace('with a here-document holding', () => 'with a single-quoted here-string piped into it (set $OutputEncoding = '
+  + '[Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1) holding');
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
@@ -107,8 +111,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(told('claude', CL1), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
     'a Claude Code conversation an Antigravity supervisor leads is offered a handoff to it with steward-relay.py --handoff');
   eq(told('claude', CL3).endsWith(BELONGS + HANDOFF), true, 'as one a Claude Code supervisor leads still is');
-  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + HANDOFF,
-    'an Antigravity conversation an Antigravity supervisor leads is offered a handoff with its own plugin\'s steward-relay.py --handoff');
+  eq(told('antigravity', AGM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + (process.platform === 'win32' ? HANDOFF_PS : HANDOFF),
+    'an Antigravity conversation an Antigravity supervisor leads is offered a handoff with its own plugin\'s steward-relay.py --handoff, '
+      + 'the words in a here-document, or on Windows, where its run_command uses PowerShell, in a here-string piped into it');
   eq(told('antigravity', AGM1), LEAD('Codex lead', CXS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,
     'one a Codex supervisor leads is told to say in its reply where a message belongs, as a Claude Code conversation a Codex supervisor leads is');
   eq(told('codex', CXM3), LEAD('Antigravity lead', AGS, KEY_LINE) + NOT_OPEN + BELONGS + SAY_WHERE,

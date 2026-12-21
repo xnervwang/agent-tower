@@ -49,7 +49,10 @@ A managed conversation is told about its lead (watched()); the stewards that obs
 note comes on its first turn, after its lead or the lead's term changed, and after each compaction; any other turn gets
 the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered only to a conversation whose plugin
 runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
-told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
+Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
+UTF-8, not a here-document, and gets the command as PowerShell reads it: quoted words in its single quotes, and & in
+front of a quoted program. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -80,13 +83,14 @@ if __name__ == "__main__" and nothing_to_say(sys.argv):
 
 import hashlib  # noqa: E402
 import json  # noqa: E402
+import re  # noqa: E402
 import shlex  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import (  # noqa: E402
-    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, settings,
-    side_file, utf8_output, write_quietly,
+    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, launcher_quoted, listed, model_name, read_model,
+    read_payload, settings, side_file, utf8_output, write_quietly,
 )
 from proc_alive import alive, claude_record_elsewhere, here  # noqa: E402
 import agent_states  # noqa: E402
@@ -226,16 +230,35 @@ def lead_open(directory, lead):
     return steward_table.shown(steward_table.open_windows(directory), lead) or agent_states.in_host(lead)
 
 
-def handoff_command():
-    return " ".join([shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
+# The characters PowerShell takes as a single quote; inside single quotes each is written twice (the Antigravity
+# plugin's plan_agent.POWERSHELL_SINGLE).
+POWERSHELL_SINGLE = re.compile("(['\u2018\u2019\u201a\u201b])")
+
+
+def handoff_command(powershell=False):
+    """The handoff command line, each word that needs it quoted as shlex.quote() quotes it. For `powershell`, such a
+    word is in single quotes as PowerShell reads them, each single quote in it written twice, and & and a space go in
+    front of a quoted program (plan_common.launcher_quoted()), as the Antigravity plugin's windows_line() writes a
+    line for PowerShell."""
+    words = launcher() + [RELAY, "--handoff"]
+    if not powershell:
+        return " ".join(shlex.quote(w) for w in words)
+    quoted = [w if shlex.quote(w) == w else "'%s'" % POWERSHELL_SINGLE.sub(r"\1\1", w) for w in words]
+    return ("& " if launcher_quoted() else "") + " ".join(quoted)
 
 
 def watched(lead, table, open_now=True, sid=""):
     """The whole note for managed conversation `sid` about its lead."""
     scripted = not steward_table.uses_tools(sid)
-    where = ("run %s with a here-document holding the user's words, where it should go (a session id, or a folder for a "
+    # An Antigravity conversation's run_command uses Windows PowerShell on Windows, which has no here-documents
+    # (chat/src/host/shell-calls.js shellDialect()); its skills pipe a single-quoted here-string in there instead, with
+    # $OutputEncoding set to UTF-8 first, since Windows PowerShell 5.1 pipes text to programs as ASCII by default.
+    powershell = os.name == "nt" and (steward_table.parse(sid) or ("",))[0] == "antigravity"
+    piped = ("a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; "
+             "the closing '@ in column 1)" if powershell else "a here-document")
+    where = ("run %s with %s holding the user's words, where it should go (a session id, or a folder for a "
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-             % handoff_command()) if scripted and not steward_table.uses_tools(lead) else \
+             % (handoff_command(powershell), piped)) if scripted and not steward_table.uses_tools(lead) else \
         "say in your reply where it seems to belong, so the user decides."
     return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
             "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "
