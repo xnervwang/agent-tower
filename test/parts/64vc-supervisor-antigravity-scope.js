@@ -27,6 +27,7 @@
  * line is the one the note tells it to write: the words in a here-document, run by /bin/sh, or on Windows, where agy's
  * run_command uses Windows PowerShell, in a here-string piped into the command after $OutputEncoding is set to UTF-8,
  * run by powershell.exe. The words hold Chinese, which Windows PowerShell 5.1 would otherwise pipe as question marks.
+ * There the Python's full path is quoted, and the command has & in front, without which PowerShell cannot run it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -316,9 +317,9 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     /* ── A handoff from an Antigravity conversation it leads ── */
     {
       const windows = process.platform === 'win32';
-      /* Python by its full path, with forward slashes as python-runtime.js pythons() writes a python.exe it fetched: one
-         word that needs no quoting, which PowerShell runs as a command after a pipe. */
-      const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim().replace(/\\/g, '/');
+      /* Python by its full path, which on Windows holds backslashes and so is quoted in the command: PowerShell runs a
+         quoted program after a pipe only with & in front. */
+      const exe = lf(cp.spawnSync(python, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout).trim();
       const launcherFile = path.join(hooks.agy, 'launcher.json');
       fs.writeFileSync(launcherFile, JSON.stringify({ row: [exe] }));
       const agmListeners = new Set();
@@ -327,12 +328,15 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
         const note1 = lf(cp.spawnSync(python, ['-B', path.join(hooks.agy, 'steward.py'), '--key', AGM, '--list'], { env, encoding: 'utf8' }).stdout);
         const m = /do not start background work for it here: run (.+? --handoff) with (.+?) holding the user's words/.exec(note1);
         const [command, how] = m ? [m[1], m[2]] : ['', ''];
-        const words = command.split(' ');
-        eq([how, words[0] === exe || words[0] === `'${exe}'`, words.slice(1).join(' ').replace(/'/g, '') === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
+        /* The program as steward.py quotes it (shlex.quote()), with & in front on Windows, where it is always quoted. */
+        const program = windows ? `& '${exe}'` : [exe, `'${exe}'`].find((w) => command.startsWith(`${w} `));
+        const rest = program && command.startsWith(`${program} `) ? command.slice(program.length + 1).replace(/'/g, '') : '';
+        eq([how, rest === `${path.join(hooks.agy, 'steward-relay.py')} --handoff`],
           [windows ? 'a single-quoted here-string piped into it (set $OutputEncoding = [Text.UTF8Encoding]::new($false) first; the closing \'@ in column 1)'
-            : 'a here-document', true, true],
+            : 'a here-document', true],
           'an Antigravity conversation an Antigravity supervisor leads is given the handoff command of its own plugin, with the Python found there, '
-            + 'the words to go in a here-document, or on Windows in a here-string piped into it after $OutputEncoding is set to UTF-8');
+            + 'the words to go in a here-document, or on Windows in a here-string piped into it after $OutputEncoding is set to UTF-8, the quoted '
+            + 'program with & in front');
         /* The line as the note says to write it, the encoding set only when the note asks for it. */
         const handed = 'The user asked here for the release dates (发版日期); that is the release conversation\'s work.';
         const encoding = how.includes('$OutputEncoding = [Text.UTF8Encoding]::new($false)') ? '$OutputEncoding = [Text.UTF8Encoding]::new($false)\n' : '';

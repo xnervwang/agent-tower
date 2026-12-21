@@ -51,7 +51,7 @@ the one line of still_led(). A hand-off (steward-relay.py --handoff) is offered 
 runs steward-relay.py, a Claude Code or an Antigravity one, led by a steward that runs it too; other conversations are
 told to say where a message seems to belong. The command starts Python as launcher() finds it in that plugin; on
 Windows an Antigravity conversation is told to pipe the words into it in a here-string, with $OutputEncoding set to
-UTF-8, not a here-document. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
+UTF-8, not a here-document, and gets the command with & in front when its program is quoted. What it was last told is kept in TOLD_DIR/<file name>.json in the plugin's data directory,
 replaced with an atomic rename. It holds the lead and its title (the line about a change of lead names that title as the
 one before), the lead's term, the note under "tell" in stewards.json last shown, and the compaction it followed.
 
@@ -87,8 +87,8 @@ import shlex  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_common import (  # noqa: E402
-    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, listed, model_name, read_model, read_payload, settings,
-    side_file, utf8_output, write_quietly,
+    COMPACTED_SUFFIX, SESSION_NAME, children, data_dir, launcher, launcher_quoted, listed, model_name, read_model,
+    read_payload, settings, side_file, utf8_output, write_quietly,
 )
 from proc_alive import alive, claude_record_elsewhere, here  # noqa: E402
 import agent_states  # noqa: E402
@@ -228,8 +228,11 @@ def lead_open(directory, lead):
     return steward_table.shown(steward_table.open_windows(directory), lead) or agent_states.in_host(lead)
 
 
-def handoff_command():
-    return " ".join([shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
+def handoff_command(powershell=False):
+    """The handoff command line; for `powershell`, with & and a space in front of a quoted program, which PowerShell
+    wants (plan_common.launcher_quoted()), as the Antigravity plugin's windows_line() puts it in a row command."""
+    return ("& " if powershell and launcher_quoted() else "") + " ".join(
+        [shlex.quote(w) for w in launcher()] + [shlex.quote(RELAY), "--handoff"])
 
 
 def watched(lead, table, open_now=True, sid=""):
@@ -243,7 +246,7 @@ def watched(lead, table, open_now=True, sid=""):
              "the closing '@ in column 1)" if powershell else "a here-document")
     where = ("run %s with %s holding the user's words, where it should go (a session id, or a folder for a "
              "new conversation) and why; it goes to your lead supervisor. Say in one sentence what it answered."
-             % (handoff_command(), piped)) if scripted and not steward_table.uses_tools(lead) else \
+             % (handoff_command(powershell), piped)) if scripted and not steward_table.uses_tools(lead) else \
         "say in your reply where it seems to belong, so the user decides."
     return ("Your lead supervisor is %s. It watches this conversation for the user through Agent Tower: it reads your work "
             "plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each "
