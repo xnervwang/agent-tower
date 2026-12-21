@@ -186,18 +186,32 @@ function createHostSupervisors(api, deps) {
     if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
+    /* Its agent is not installed: a window that has the folder first keeps the request with its first message and offers
+       to install the agent; once installed there the conversation starts with that message and the supervisor is told
+       (src/supervisors/window.js keepStart). The program is looked for first, as the windows look for it
+       (api.programHere), since an engine such as Claude Code's starts a conversation without its program and only
+       its first turn would say; a create that fails because the engine's search found none (notInstalled) goes the
+       same way. `null` when no window keeps it. */
+    const keepIn = async () => {
+      const w = await api.windowAction('keepStart', { sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
+        supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, {}).catch(() => null);
+      if (w && w.outcome === 'kept') {
+        return { outcome: 'uncertain', reason: `${keys.labelOf(asker) || 'its agent'} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
+      }
+      if (w && typeof w.sessionId === 'string' && w.sessionId) return { outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) };
+      return null;
+    };
+    let here = null;
+    try { here = typeof api.programHere === 'function' ? await api.programHere(engine) : null; } catch (_) { here = null; }
+    if (here === false) {
+      const kept = await keepIn();
+      if (kept) return kept;
+    }
     let made;
     try { made = await api.create(folder, { engine }); } catch (e) {
-      /* Its agent is not installed (the engine's own search found no program): a window that has the folder first keeps
-         the request with its first message and offers to install the agent; once installed there the conversation
-         starts with that message and the supervisor is told (src/supervisors/window.js keepStart). */
       if (e && e.notInstalled === true) {
-        const w = await api.windowAction('keepStart', { sourceId: api.sourceIdOf(engine), folder, text: String(text || ''), open: place,
-          supervisor: { sourceId: p.sourceId, sessionId: p.sessionId } }, {}).catch(() => null);
-        if (w && w.outcome === 'kept') {
-          return { outcome: 'uncertain', reason: `${keys.labelOf(asker) || 'its agent'} is not installed here: the new conversation starts with this message once the user installs it from the notice in VS Code, and you are told then` };
-        }
-        if (w && typeof w.sessionId === 'string' && w.sessionId) return { outcome: w.outcome, reason: w.reason || '', sessionId: w.sessionId, sessionKey: keys.keyOf(api.sourceIdOf(engine), w.sessionId) };
+        const kept = await keepIn();
+        if (kept) return kept;
       }
       return no(`the new conversation was not started: ${String((e && e.message) || e).slice(0, 200)}`);
     }
