@@ -1796,7 +1796,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         under: [cs(bar).backgroundColor, cs(document.body).backgroundColor], lead: sup.getAttribute('data-lead'),
         colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX } : null };
     });
-    const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+    /* A LEAD_COLOR value, var(--palette-<agent>-icon, #rrggbb), as the [r, g, b] of its fallback, the colour a page
+       without palette.css draws, such as this stand-in conversation's; null for a value of any other form. */
+    const leadRgb = (v) => { const m = /^var\(--palette-[a-z-]+, (#[0-9a-f]{6})\)$/i.exec(String(v)); return m ? [1, 3, 5].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
     /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR): its fill the
        colour at LEAD_MIX's share, its words and compass the colour itself. Any other label keeps the neutral grey fill
        and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
@@ -1810,7 +1812,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         `${name}: the supervisor label is 18 pixels high with 9-pixel corners, level with "to decide"`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
       if (p && p.lead) {
-        const k = p.colors, c = k && k.lead[p.lead] ? hexRgb(k.lead[p.lead]) : null;
+        const k = p.colors, c = k && k.lead[p.lead] ? leadRgb(k.lead[p.lead]) : null;
         const share = k ? k.mix[light ? 'light' : 'dark'].fill / 100 : 0;
         const words = rgbaOfCss(p.words);
         check(!!c && !!fill && c.every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - share) <= 0.01 && shows >= 15,
