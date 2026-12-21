@@ -46,6 +46,8 @@ A Claude Code conversation with no messages appears in the group for the window 
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
+#### Tick a whole group
+
 Use the box beside a group name to tick or untick every conversation in that group that isn't a supervisor. A count such as `1/2` means one of the group's two rows is ticked.
 
 The group box shows a dash when only some rows are ticked. When every row is a supervisor, the box is greyed out.
@@ -165,9 +167,13 @@ When all the processes run from the same folder, the button stops the process in
 
 If the stop fails, you'll see `The old process of "<title>" was not stopped: <reason>.`
 
+### When Agent Tower stops a process itself
+
 Agent Tower can also stop a process without asking you. If another process has a window open for the same conversation, Agent Tower stops the process whose extension host lost its window once the conversation has been idle there for two minutes.
 
-After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs. When the process left running is not one Agent Tower runs, such as `claude` in a terminal, the message goes to that process's inbox socket, the `messagingSocketPath` in its session record. If the message reaches neither, as on Windows, where Agent Tower does not post to an inbox, the lead is told that it did not reach the conversation, with the list of that work.
+After either kind of stop, the lead gets a notice naming the process and saying why it stopped. If the process was running background work, the conversation gets a message that lists that work, says it stopped with the old process, and asks it to restart whatever it still needs.
+
+When the process left running is not one Agent Tower runs, such as `claude` in a terminal, the message goes to that process's inbox socket, the `messagingSocketPath` in its session record. If the message reaches neither, as on Windows, where Agent Tower does not post to an inbox, the lead is told that it did not reach the conversation, with the list of that work.
 
 ## Ask a supervisor to act
 
@@ -232,7 +238,9 @@ A supervisor can send a message to a conversation after you close its tab, while
 
 ### Tabs a supervisor opens
 
-A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or without a page in the VS Code window whose first folder is the conversation's folder. It takes the message as yours, and the supervisor can read its latest reply and gets its notices as for any other conversation. You see it once you open it, from the session list or a link.
+
+This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
 
 The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
 
@@ -243,9 +251,21 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute. Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
+When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute.
+
+Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once.
+
+### Notices on the supervisor's page
+
+On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+
+When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back.
+
+You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
+
+### What the lead is told
 
 If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 
