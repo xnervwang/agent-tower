@@ -124,7 +124,8 @@ reaches that conversation as their own message.
    and its agent is not running in Agent Tower's background process, open it with `--resume` and the message (below).
    When the script cannot confirm whether it sent the message, read the conversation's latest messages with
    `steward-peek.py --said` and the session id or key, and resend the message only if it is missing. Follow "Leading and
-   observing" below when the script reports that another supervisor leads the conversation or that it has no lead.
+   observing" below instead when the script reports that another supervisor leads the conversation, that it has no lead,
+   or that it is not one you manage.
 
 === ask-question
 Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
@@ -532,6 +533,10 @@ conversation over:
 
    Continue with the user's request after you receive the notice that you lead the conversation or, in the
    `You lead ... now` case, after you send your introduction.
+
+=== reach-unled
+In the messages skill, use `message.py list` to find the recipient, then `message.py send` when the list gives Agent
+Tower as the way to send.
 
 === hand-over-command
 ```bash

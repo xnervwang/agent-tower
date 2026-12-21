@@ -93,8 +93,8 @@ user has to give approval in the other conversation, follow this copy instead.
    window shows and its agent is not running in the background process, open it with `--resume` and the message
    (below). When the script cannot confirm whether it sent the message, check with `steward-peek.py --said` and the
    session id. Resend the message only if it is missing. Follow
-   "Leading and observing" below when the script reports that another supervisor leads the conversation or that it has
-   no lead.
+   "Leading and observing" below instead when the script reports that another supervisor leads the conversation, that it
+   has no lead, or that it is not one you manage.
 
 === ask-question
 Pass things on this way whenever you want a conversation you lead to do something, and whenever the message carries an
@@ -447,10 +447,11 @@ Supervisor panel.
    The target's first message to each moved conversation starts with a line saying you handed it over at the user's
    request.
 
-5. For an existing target, skip steps 2 and 3. After the move, use `SendMessage` to send it the work plan rows for the
-   conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends messages
-   only to conversations you manage. For either target, close your rows for the moved conversations as dropped and
-   name the receiving supervisor in each note.
+5. For an existing target, skip steps 2 and 3. After the move, use `SendMessage` to send it the work plan rows for
+   the conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends
+   messages only to conversations you manage. If `SendMessage` does not list the target, load the messages skill, find
+   the target in its list and send the rows the way that list gives. For either target, close your rows for the moved
+   conversations as dropped and name the receiving supervisor in each note.
 
 6. In one or two lines, tell the user who took over and list the conversations that moved. Name any that did not move
    and give the reason for each.
@@ -551,6 +552,11 @@ supervisor now`, the user may have meant another supervisor's window. Ask before
 
    Continue with the user's request after you receive the notice that you lead the conversation or, in the
    `You lead ... now` case, after you send your introduction.
+
+=== reach-unled
+In the messages skill, use `message.py list` to find the recipient, then `message.py send` when the list gives Agent
+Tower as the way to send, or `SendMessage` when the list names it. `SendMessage` lists only conversations Claude Code
+can deliver to directly, so it can miss one that the messages skill lists.
 
 === hand-over-command
 ```bash
