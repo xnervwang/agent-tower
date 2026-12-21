@@ -278,7 +278,8 @@ function resultsOf(answer, ids, why) {
  * workspace storage folder of this extension, '' without one. `asksOf` says how many questions the
  * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
- * else null; `open` brings another window's conversation forward (src/window-open.js).
+ * else null; `open` brings another window's conversation forward (src/window-open.js); `depCounts(sourceId, sessionId)`,
+ * optional, gives { user, others, waitedBy } for the small counts on a row (src/dep-graph.js countsOf), or null.
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
   domain = ownDomain() } = {}) {
@@ -2024,6 +2025,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   /* `per` is what buildModel works out once for the whole model: each source's caps, label and whether it starts
      temporary conversations, and the ids of the groups not deleted. */
+  const depsOf = (r) => { try { return typeof host.depCounts === 'function' ? host.depCounts(r.sourceId, r.sessionId) || null : null; } catch (_) { return null; } };
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;
@@ -2049,6 +2051,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       key: r.key, s: r.sourceId, id: r.sessionId, title: withoutMarks(r.title) || '(untitled)', time: span, detail: r.detail, dot, stripe: rules.stripeOf(r),
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
+      /* Rows of its plan that wait on the user and on other conversations, and rows of others that wait on it (src/dep-graph.js countsOf). */
+      deps: depsOf(r),
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),

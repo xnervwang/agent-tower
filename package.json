@@ -185,6 +185,11 @@
         "icon": "$(search-fuzzy)"
       },
       {
+        "command": "agentTower.openDependencyGraph",
+        "title": "Agent Tower: Show Conversation Dependencies",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "agentTower.nextConversation",
         "title": "Agent Tower: Next Conversation"
       },
@@ -881,6 +886,11 @@
           "command": "agentTower.newSessionGroup",
           "when": "view == agentTower.sessions",
           "group": "navigation@3"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "view == agentTower.sessions",
+          "group": "navigation@4"
         },
         {
           "command": "agentTower.reopenClosedConversation",

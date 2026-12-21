@@ -279,6 +279,17 @@ Both commands include conversations in folded sections and ignore any filter or 
 
 Bring the chat sidebar forward or click into it to put its conversation in front, even while a chat tab is the active editor tab. To put a chat tab's conversation back in front, bring the tab forward, click the tab or click inside its page.
 
+## See who waits on whom
+
+Prototype. **Agent Tower: Show Conversation Dependencies** (the title bar's hierarchy button) opens one editor tab per window:
+
+- In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The rest: one `N more` box; a click shows them too.
+- A line: rows of one conversation's plan in state `waiting` that wait on another conversation, with their count. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
+- A yellow box: rows that wait on you (`waits on you n`). `?: n`: rows that wait on a conversation they do not name.
+- Box borders: solid, this window; grey, another window; dashed, Agent Tower's background process; dotted, not open.
+- A click on a box: its latest line, what it waits on and its sub-agents, with **Open conversation** and **Show agent map**. A double click opens it.
+- A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.
+
 ## Reopen a closed conversation
 
 Look in `Recently closed` for conversations you closed in this window, either in a tab or in the sidebar. Press Ctrl+Shift+T (Cmd+Shift+T on macOS) to reopen your most recently closed conversation if the last editor tab you closed in this window was a conversation tab. Otherwise, the shortcut runs VS Code's **Reopen Closed Editor**. To use **Reopen Closed Editor** everywhere, turn off `agentTower.chat.reopenClosedSessionShortcut`. It's on by default.
