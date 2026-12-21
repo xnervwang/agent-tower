@@ -136,6 +136,9 @@
       /* The lines go along the routes the layout gave, in graph-cards.css's kinds of line with its heads; a count sits
          halfway in a small pill, as GraphCards.edge puts one. */
       for (const e of next.edges) {
+        /* Under each line a band of the page's ground, so that where a line crosses one drawn before it, that one
+           breaks for it, as a crossing in a schematic does. */
+        svgEl('path', { d: e.d, class: 'am-halo' }, lines);
         /* A timer's line has no head: it is the dotted line of something that comes back on its own. */
         const line = svgEl('path', { d: e.d, class: `gc-edge gc-${e.kind}${e.cls ? ` ${e.cls}` : ''}`, 'marker-end': e.cls === 'am-timer' ? null : `url(#gc-head-${e.kind})`,
           ...(e.both ? { 'marker-start': `url(#gc-head-${e.kind})` } : {}), 'data-from': e.from, 'data-to': e.to }, lines);

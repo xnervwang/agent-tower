@@ -58,7 +58,8 @@ test('every card and chip has a place inside the picture, and no two overlap', (
   }
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${items[i].id} and ${items[j].id} overlap`);
   for (const c of r.cards) assert.deepStrictEqual([c.w, c.h], [G.CARD_W, G.CARD_H]);
-  assert.strictEqual(r.width, G.PAD * 2 + 3 * G.CARD_W + 2 * G.GUTTER, 'three columns, 64 px between them');
+  assert.ok(r.width >= G.PAD * 2 + 3 * G.CARD_W + 2 * G.GUTTER, 'three columns, 64 px or more between them');
+  assert.strictEqual(new Set(r.headings.map((h) => h.x)).size, 3);
 });
 
 test('the columns hold their sections in order, and each line has a path from its route', () => {
@@ -173,7 +174,7 @@ test('narrow: this conversation\'s column first and every other section in one c
   const r = G.build({ map: map(), links: links(), me: { title: 'Main' }, narrow: true });
   assert.deepStrictEqual(heads(r), ['mid:This conversation', 'mid:Under way', 'right:Supervised by', 'right:Waiting on this', 'right:Messages',
     'right:Started here', 'right:Manages', 'right:Waits on']);
-  assert.strictEqual(r.width, G.PAD * 2 + 2 * G.CARD_W + G.GUTTER);
+  assert.ok(r.width >= G.PAD * 2 + 2 * G.CARD_W + G.GUTTER);
   const items = all(r);
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) assert.ok(!overlap(items[i], items[j]), `${items[i].id} and ${items[j].id} overlap`);
 });
@@ -216,4 +217,81 @@ test('rows waiting on the same thing share one line: stubs into a lane, one line
   const one = G.build({ links: { rows: rows.slice(0, 2) }, me: {} });
   const line = one.edges.find((e) => e.kind === 'you');
   assert.ok(!line.bus && !line.label);
+});
+
+/* The axis-aligned pieces of each line's path, read from the path itself: a rounded corner's control point counts as
+   its corner. */
+function piecesOf(d) {
+  const out = [];
+  const tokens = d.match(/[MHVQL]|-?[\d.]+/g);
+  let i = 0, x = 0, y = 0;
+  const num = () => Number(tokens[i++]);
+  const to = (nx, ny) => { out.push({ x1: Math.min(x, nx), x2: Math.max(x, nx), y1: Math.min(y, ny), y2: Math.max(y, ny), level: ny === y, upright: nx === x }); x = nx; y = ny; };
+  while (i < tokens.length) {
+    const op = tokens[i++];
+    if (op === 'M') { x = num(); y = num(); }
+    else if (op === 'H') to(num(), y);
+    else if (op === 'V') to(x, num());
+    else if (op === 'L') to(num(), num());
+    else if (op === 'Q') { const cx = num(), cy = num(), ex = num(), ey = num(); to(cx, cy); to(ex, ey); }
+  }
+  return out;
+}
+function crossings(edges) {
+  let n = 0;
+  const all = edges.map((e) => piecesOf(e.d));
+  for (let a = 0; a < all.length; a++) for (let b = 0; b < all.length; b++) {
+    if (a === b) continue;
+    for (const h of all[a]) for (const v of all[b]) {
+      if (!h.level || h.upright || !v.upright || v.level) continue;
+      if (h.y1 > v.y1 + 0.5 && h.y1 < v.y2 - 0.5 && v.x1 > h.x1 + 0.5 && v.x1 < h.x2 - 0.5) n++;
+    }
+  }
+  return n;
+}
+
+test('every line that turns has a lane of its own, lanes 8 px apart or more, in an order without crossings', () => {
+  const rows = [
+    { number: '14', title: 'Doing this', state: 'doing' },
+    ...['15', '16', '17', '18', '19'].map((n) => ({ number: n, title: `Ask ${n}`, state: 'waiting', waitingOn: 'user', question: `Question ${n}?` })),
+    ...['20', '21'].map((n) => ({ number: n, title: `Merge ${n}`, state: 'waiting', waitingOn: 'session',
+      awaits: { kind: 'session', key: 'opencode:ses_int', sourceId: 'opencode', sessionId: 'ses_int', title: 'Integration', mutual: true } })),
+    { number: '22', title: 'Someone', state: 'waiting', waitingOn: 'session' },
+  ];
+  const l = Object.assign(links(), { rows, waitedBy: [{ key: 'opencode:ses_int', sourceId: 'opencode', sessionId: 'ses_int', title: 'Integration', rows: [{ number: '4', title: 'a' }, { number: '5', title: 'b' }] }] });
+  for (const narrow of [false, true]) {
+    const r = G.build({ map: map(), links: l, me: { title: 'Main' }, narrow });
+    const laned = r.edges.filter((e) => e.lane !== undefined);
+    assert.ok(laned.length > 8, 'most lines turn');
+    /* Lanes of one gap: those between the same two columns. */
+    const gapOf = (e) => [r.boxes[e.from].x, r.boxes[e.to].x].sort((a, b) => a - b).join('|');
+    const byGap = new Map();
+    for (const e of laned) { if (!byGap.has(gapOf(e))) byGap.set(gapOf(e), []); byGap.get(gapOf(e)).push(e.lane); }
+    for (const lanes of byGap.values()) {
+      lanes.sort((a, b) => a - b);
+      for (let i = 1; i < lanes.length; i++) assert.ok(lanes[i] - lanes[i - 1] >= G.LANE_STEP - 0.11, `lanes ${lanes[i - 1]} and ${lanes[i]} too close`);
+    }
+    assert.strictEqual(crossings(r.edges), 0, `no crossings${narrow ? ' on a narrow page' : ''}`);
+    const intoYou = r.edges.filter((e) => e.kind === 'you');
+    assert.deepStrictEqual(intoYou.map((e) => e.label), ['5']);
+    assert.strictEqual(r.edges.filter((e) => e.kind === 'mutual').length, 2);
+  }
+});
+
+test('the lane order is the one without crossings where the first guess has some', () => {
+  /* Two lines from the left side of a gap down to the right: the one from higher up has to take the lane nearer its
+     side, or the other's level part crosses it. */
+  const boxes = { a: { x: 100, y: 100, w: 200, h: 44 }, b: { x: 100, y: 160, w: 200, h: 44 }, t: { x: 364, y: 300, w: 200, h: 44 }, u: { x: 364, y: 360, w: 200, h: 44 } };
+  const lines = G.routeAll([{ from: 'b', to: 'u' }, { from: 'a', to: 't' }], boxes);
+  assert.strictEqual(crossings(lines), 0);
+  const [bu, at] = lines;
+  assert.ok(at.lane > bu.lane, 'the line from higher up, to the higher target, turns nearer the targets');
+});
+
+test('two rows waiting on a conversation that waits on this one: two red lines, its count on one of them', () => {
+  const rows = ['1', '2'].map((n) => ({ number: n, title: `Merge ${n}`, state: 'waiting', waitingOn: 'session',
+    awaits: { kind: 'session', key: 'opencode:ses_int', sourceId: 'opencode', sessionId: 'ses_int', title: 'Integration', mutual: true } }));
+  const r = G.build({ links: { rows, waitedBy: [{ key: 'opencode:ses_int', sourceId: 'opencode', sessionId: 'ses_int', title: 'Integration', rows: [{ number: '4', title: 'a' }, { number: '5', title: 'b' }] }] }, me: {} });
+  const red = r.edges.filter((e) => e.kind === 'mutual');
+  assert.deepStrictEqual(red.map((e) => e.label), ['2', '']);
 });

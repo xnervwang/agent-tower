@@ -103,15 +103,86 @@
 
   /*
    * The lines between two columns run in the gap between them as a schematic does: level out of one box, down or up in
-   * a lane of their own, and level into the other box, with rounded corners. The lanes of a gap are shared out so that
-   * lines do not cross where they need not: lines whose upper end is on the same side take the lanes nearest that side,
-   * the longest first. A line between boxes at the same height is straight. Each line gets { d, mid }, its path and the
-   * point halfway along it, where a count goes. Rows that share a bus take the lane nearest them; their stubs run
-   * level into it, and one line runs from it into what they wait on.
+   * a lane of their own, and level into the other box, with rounded corners. Rows that share a bus take one lane
+   * together; their stubs run level into it, and one line runs from it into what they wait on. Every line or bus that
+   * turns has a lane of its own, LANE_STEP or more from the next (the layout widens a gap that needs it); a line between
+   * boxes at the same height is straight. The lanes of a gap are put in the order that makes the fewest crossings, a
+   * crossing being a level part of one line running over the lane of another: every order for up to MAX_EXACT lines,
+   * the best found by moving one line at a time beyond that; among orders as good as each other, the one that keeps each
+   * line's lane nearest the side its upper end is on, a bus first, then the longest. Each line gets { d, mid, lane },
+   * its path, the point where a count goes and the x of its lane.
    */
   const LANE_MARGIN = 12;
+  const LANE_STEP = 8;
+  const MAX_EXACT = 14;
+  /* The level parts of line `e` ({ side: -1 | 1, y }, -1 the gap's left side) and the span of its lane. */
+  function partsOf(e) {
+    const parts = [...(e.ys || [e.y0]).map((y) => ({ side: e.sideA, y })), { side: e.sideB, y: e.y3 }];
+    const ys = parts.map((p) => p.y);
+    return { parts, lo: Math.min(...ys), hi: Math.max(...ys) };
+  }
+  /* How many times lines `a` and `b` cross with `a`'s lane left of `b`'s. */
+  function crossLeft(a, b) {
+    const inside = (y, q) => y > q.lo + 0.5 && y < q.hi - 0.5;
+    let n = 0;
+    for (const p of a.geo.parts) if (p.side === 1 && inside(p.y, b.geo)) n++;
+    for (const p of b.geo.parts) if (p.side === -1 && inside(p.y, a.geo)) n++;
+    return n;
+  }
+  /* The lanes of one gap in their order, fewest crossings first: an order is a list of the group's indexes. */
+  function bestOrder(group, start) {
+    const n = group.length;
+    const c = group.map((a) => group.map((b) => (a === b ? 0 : crossLeft(a, b))));
+    const costOf = (order) => { let t = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) t += c[order[i]][order[j]]; return t; };
+    let best = start.slice(), bestCost = costOf(best);
+    if (!bestCost) return best;
+    if (n <= MAX_EXACT) {
+      /* Over the sets of lines put leftmost: the least crossings among them, and how. */
+      const size = 1 << n;
+      const cost = new Float64Array(size).fill(Infinity);
+      const prev = new Int32Array(size).fill(-1);
+      cost[0] = 0;
+      for (let mask = 0; mask < size; mask++) {
+        if (cost[mask] === Infinity) continue;
+        for (const j of start) {
+          if (mask & (1 << j)) continue;
+          let add = 0;
+          for (let i = 0; i < n; i++) if (mask & (1 << i)) add += c[i][j];
+          const next = mask | (1 << j);
+          if (cost[mask] + add < cost[next]) { cost[next] = cost[mask] + add; prev[next] = j; }
+        }
+      }
+      if (cost[size - 1] < bestCost) {
+        const order = [];
+        for (let mask = size - 1; mask; mask &= ~(1 << prev[mask])) order.unshift(prev[mask]);
+        best = order;
+      }
+      return best;
+    }
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const order = best.slice();
+          const [x] = order.splice(i, 1);
+          order.splice(j, 0, x);
+          const k = costOf(order);
+          if (k < bestCost) { best = order; bestCost = k; improved = true; }
+        }
+      }
+    }
+    return best;
+  }
   function routeAll(lines, boxes, busy = new Set()) {
     const f = (v) => (Math.round(v * 10) / 10).toString();
+    /* The columns, by the left edge their boxes share, each as wide as its widest box. */
+    const colRight = new Map();
+    for (const b of Object.values(boxes)) {
+      const left = Math.round(b.x - b.w / 2);
+      colRight.set(left, Math.max(colRight.get(left) || 0, b.x + b.w / 2));
+    }
+    const leftOf = (b) => Math.round(b.x - b.w / 2);
     const gaps = new Map();
     for (const e of lines) {
       const a = boxes[e.from], b = boxes[e.to];
@@ -120,29 +191,32 @@
       e.y0 = a.y + (e.offA || 0);
       e.x3 = b.x - dir * (b.w / 2 + 3);
       e.y3 = b.y + (e.offB || 0);
-      /* A bus takes its lane for the row farthest from what they wait on. */
-      if (e.bus) {
-        e.ys = e.bus.map((rid) => boxes[rid].y);
-        e.y0 = e.ys.reduce((far, y) => (Math.abs(y - e.y3) > Math.abs(far - e.y3) ? y : far), e.ys[0]);
-      }
-      if (Math.abs(e.y3 - e.y0) < 4) continue;
-      const g = `${Math.round(Math.min(e.x0, e.x3))}`;
-      if (!gaps.has(g)) gaps.set(g, []);
+      e.sideA = -dir;
+      e.sideB = dir;
+      if (e.bus) e.ys = e.bus.map((rid) => boxes[rid].y);
+      e.geo = partsOf(e);
+      if (!e.bus && Math.abs(e.y3 - e.y0) < 4) continue;
+      /* The gap between the column of the box on the left and that of the box on the right. */
+      const [l, r] = a.x < b.x ? [a, b] : [b, a];
+      const g = `${colRight.get(leftOf(l))}|${leftOf(r)}`;
+      if (!gaps.has(g)) gaps.set(g, Object.assign([], { lo: colRight.get(leftOf(l)) + 1 + LANE_MARGIN, hi: leftOf(r) - 3 - LANE_MARGIN }));
       gaps.get(g).push(e);
     }
     for (const group of gaps.values()) {
-      const lo = Math.min(...group.map((e) => Math.min(e.x0, e.x3))) + LANE_MARGIN;
-      const hi = Math.max(...group.map((e) => Math.max(e.x0, e.x3))) - LANE_MARGIN;
-      const span = (e) => Math.abs(e.y3 - e.y0);
-      const topLeft = (e) => (e.y0 < e.y3 ? e.x0 : e.x3) < (lo + hi) / 2;
-      /* A bus goes nearest its rows, so that its many stubs cross no other lane. */
-      const order = (p, q) => (q.bus ? 1 : 0) - (p.bus ? 1 : 0) || span(q) - span(p);
-      const left = group.filter(topLeft).sort(order);
-      const right = group.filter((e) => !topLeft(e)).sort(order);
+      const { lo, hi } = group;
+      /* The order to start from, left to right: the lines whose upper end is on the left, a bus first and then the
+         longest nearest that side, then those whose upper end is on the right, the same from that side. */
+      const span = (e) => e.geo.hi - e.geo.lo;
+      const upperLeft = (e) => (e.geo.parts.reduce((t, p) => (p.y < t.y ? p : t)).side === -1);
+      const rank = (p, q) => (q.bus ? 1 : 0) - (p.bus ? 1 : 0) || span(q) - span(p);
+      const idx = group.map((e, i) => i);
+      const left = idx.filter((i) => upperLeft(group[i])).sort((i, j) => rank(group[i], group[j]));
+      const right = idx.filter((i) => !upperLeft(group[i])).sort((i, j) => rank(group[i], group[j])).reverse();
+      const order = bestOrder(group, [...left, ...right]);
       const n = group.length;
-      const step = n > 1 ? (hi - lo) / (n - 1) : 0;
-      left.forEach((e, i) => { e.lane = n > 1 ? lo + i * step : (lo + hi) / 2; });
-      right.forEach((e, i) => { e.lane = n > 1 ? hi - i * step : (lo + hi) / 2; });
+      const step = n > 1 ? Math.max(LANE_STEP, (hi - lo) / (n - 1)) : 0;
+      const first = n > 1 ? (lo + hi) / 2 - (step * (n - 1)) / 2 : (lo + hi) / 2;
+      order.forEach((gi, k) => { group[gi].lane = first + k * step; });
     }
     for (const e of lines) {
       const { x0, y0, x3, y3 } = e;
@@ -164,10 +238,7 @@
         const back = Math.min(18, (yMax - yMin) / 2);
         e.mid = Math.abs(x3 - L) - r >= 24 ? { x: (L + s2 * r + x3) / 2, y: y3 }
           : y3 >= yMax - 0.01 ? { x: L, y: y3 - back } : y3 <= yMin + 0.01 ? { x: L, y: y3 + back } : { x: (L + x3) / 2, y: y3 };
-        for (const k of ['x0', 'y0', 'x3', 'y3', 'lane', 'ys']) delete e[k];
-        continue;
-      }
-      if (e.lane === undefined) {
+      } else if (e.lane === undefined) {
         e.d = `M${f(x0)},${f(y0)} L${f(x3)},${f(y3)}`;
         e.mid = { x: (x0 + x3) / 2, y: (y0 + y3) / 2 };
       } else {
@@ -179,10 +250,14 @@
            box many lines come into (`busy`, this conversation's), halfway down its lane. */
         e.mid = !busy.has(e.to) && Math.abs(x3 - L) - r >= 24 ? { x: (L + s2 * r + x3) / 2, y: y3 } : { x: L, y: (y0 + y3) / 2 };
       }
-      for (const k of ['x0', 'y0', 'x3', 'y3', 'lane']) delete e[k];
+      if (e.lane !== undefined) e.lane = Math.round(e.lane * 10) / 10;
+      for (const k of ['x0', 'y0', 'x3', 'y3', 'ys', 'sideA', 'sideB', 'geo']) delete e[k];
     }
     return lines;
   }
+
+  /* How wide the gap between two columns has to be for `n` lanes LANE_STEP apart, past its margins. */
+  const gapFor = (n) => Math.max(GUTTER, Math.ceil(2 * LANE_MARGIN + 4 + Math.max(0, n - 1) * LANE_STEP));
 
   function build({ map = null, links = null, me = {}, showAll = false, lang = 'en', now = 0, narrow = false } = {}) {
     const W = wordsOf(lang);
@@ -327,7 +402,13 @@
         /* One that this conversation waits on too has its line from the row already: that line gets a head at both
            ends and their count. */
         if (mutual.has(k)) {
-          for (const e of edges) if (e.kind === 'mutual' && e.toKey === k) Object.assign(e, { both: true, label: n > 1 ? String(n) : '', tip });
+          /* Their count once, on the first of those lines. */
+          let counted = false;
+          for (const e of edges) {
+            if (e.kind !== 'mutual' || e.toKey !== k) continue;
+            Object.assign(e, { both: true, label: !counted && n > 1 ? String(n) : '', tip });
+            counted = true;
+          }
           if (placed.has(k)) continue;
         }
         const nid = convCard('left', 'waitingOnThis', W.waitingOnThis, w);
@@ -451,8 +532,19 @@
     const headings = [], cards = [], chips = [];
     const boxes = {};
     let height = 0;
+    /* Each gap as wide as its lanes need: one for each line between its two columns. */
+    const colOf = new Map();
+    for (const c of used) for (const sec of cols[c]) for (const it of sec.items) colOf.set(it.id, used.indexOf(c));
+    const crossing = used.slice(1).map(() => 0);
+    for (const e of edges) {
+      const a = colOf.get(e.from), b = colOf.get(e.to);
+      if (a === undefined || b === undefined || Math.abs(a - b) !== 1) continue;
+      crossing[Math.min(a, b)]++;
+    }
+    const gutters = crossing.map(gapFor);
+    const lefts = used.map((c, i) => PAD + i * CARD_W + gutters.slice(0, i).reduce((t, g) => t + g, 0));
     used.forEach((c, i) => {
-      const left = PAD + i * (CARD_W + GUTTER);
+      const left = lefts[i];
       let y = PAD;
       const sections = cols[c].filter((s) => s.items.length).sort((a, b) => order[c].indexOf(a.key) - order[c].indexOf(b.key));
       sections.forEach((s, si) => {
@@ -478,7 +570,7 @@
       });
       height = Math.max(height, y);
     });
-    const width = used.length ? PAD * 2 + used.length * CARD_W + (used.length - 1) * GUTTER : PAD * 2;
+    const width = used.length ? PAD * 2 + used.length * CARD_W + gutters.reduce((t, g) => t + g, 0) : PAD * 2;
 
     /* Each line leaves its box from the side that faces the other box and comes into the other's facing side; the
        lines on one side of a box are spread along it in the order of their other ends, so that they fan out rather
@@ -509,5 +601,5 @@
       legend, nodes, boxes, meId };
   }
 
-  return { build, routeAll, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_PER_SECTION };
+  return { build, routeAll, crossLeft, wordsOf, WORDS, CARD_W, CARD_H, CHIP_H, PAD, GUTTER, CARD_GAP, MAX_PER_SECTION, LANE_STEP };
 }));

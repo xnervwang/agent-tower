@@ -164,6 +164,12 @@ body.map-view #middle {
 #mapView .gc-card.am-ended {
   opacity: 0.6;
 }
+#mapView .am-halo {
+  fill: none;
+  stroke: var(--gc-ground);
+  stroke-width: 5;
+  stroke-linecap: butt;
+}
 /* The dots where rows join a bus, in the colour of its line. */
 #mapView .am-join { fill: var(--gc-wait); }
 #mapView .am-join.gc-you { fill: var(--gc-amber); }
