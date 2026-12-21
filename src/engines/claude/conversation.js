@@ -237,6 +237,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
+const { foreignNote } = require('../foreign-path');
 const pin = require('./channel-pin');
 const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing, missingStartPath } = require('./launch');
 const { createProtocol } = require('./protocol');
@@ -2074,7 +2075,9 @@ function createConversation(opts) {
     const missing = opts.spawn ? '' : unusable(l.command);
     if (missing && ch.wrapper) throw Object.assign(new Error(wrapperMissing(l.command, ch.wrapperSetting)), { code: 'notFound' });
     if (missing) {
-      throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.`
+      /* A path that does not exist may be another machine's, brought here with the user settings (foreign-path.js). */
+      const elsewhereNote = ch.program && missing === 'does not exist' ? foreignNote(l.command) : '';
+      throw Object.assign(new Error(ch.program ? `Claude Code could not be started: ${l.command} ${missing}. Set "program" in the ${ch.name} channel of the agentTower.chat.claude.channels setting to the path of the claude program, or remove it to use the one Agent Tower finds.${elsewhereNote ? ` ${elsewhereNote}` : ''}`
         : `Claude Code could not be started: ${l.command} ${missing}. ${NOT_FOUND}`), { code: 'notFound' });
     }
     stderr = '';
