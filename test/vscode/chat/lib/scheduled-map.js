@@ -99,6 +99,8 @@ async function run(t) {
     fs.mkdirSync(tasks, { recursive: true, mode: 0o700 });
     const { machineId, machineLabel } = require(path.join(ROOT, 'src', 'schedules', 'machine.js'));
     const { writerStamp, FORMAT } = require(path.join(ROOT, 'src', 'schedules', 'format.js'));
+    /* The folder as VS Code gives it, also as the folder the task was made for: on Windows with its drive letter in lower
+       case, which the host's real path has in upper case, and takes for the same folder (folder-key.js sameFolder). */
     const cwd = await call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const task = (id, name, extra) => ({ format: FORMAT, writer: writerStamp(), id, revision: 1, name, machine: machineId(), machineLabel: machineLabel(),
       target: { kind: 'conversation', key, engine: 'opencode', sessionId: c.id, cwd, title: 'Scheduled map' }, prompt: PROMPT,
