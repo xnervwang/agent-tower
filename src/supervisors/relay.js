@@ -68,6 +68,9 @@ const SAID_MS = 30 * 60000;
 /* How much later than the request the message --said-at names may be stamped: the engine stamps it as it is sent. */
 const SLACK_MS = 2000;
 const SCRIPT = 'steward-relay.py';
+/* The `tool` the call of a request the script writes itself carries: its file name, the Python script's or the
+   JavaScript one's that Agent Tower's Node launcher runs. */
+const SCRIPT_TOOLS = Object.freeze([SCRIPT, 'steward-relay.js']);
 const FLAGS = { rename: '--rename', close: '--close', open: '--open', resume: '--resume', handoff: '--handoff', take: '--take', drop: '--drop',
   all: '--all', new: '--new', archive: '--archive', 'take-lead': '--take-lead', 'hand-over': '--hand-over', transfer: '--transfer',
   draft: '--draft', model: '--model' };
@@ -292,7 +295,7 @@ function create(deps) {
     if (kind === 'hand-over') return keys.managedId(trimmed(c.key)) === to && trimmed(c.text) === trimmed(req.text);
     /* The kinds only steward-relay.py makes carry these fields, each always given. */
     const want = SCRIPT_FIELDS[action] ? SCRIPT_FIELDS[action](req, to) : null;
-    if (!want || c.tool !== SCRIPT || trimmed(c.text) !== trimmed(req.text)) return false;
+    if (!want || !SCRIPT_TOOLS.includes(c.tool) || trimmed(c.text) !== trimmed(req.text)) return false;
     const have = Object.keys(c).filter((k) => k !== 'tool' && k !== 'text').sort();
     if (have.join(',') !== Object.keys(want).sort().join(',')) return false;
     return have.every((k) => (k === 'to' ? keys.managedId(String(c.to || '')) === want.to : c[k] === want[k]));
