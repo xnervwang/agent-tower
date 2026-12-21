@@ -29,7 +29,7 @@
   /* The cards' size, media/graph-cards.js CARD_W and CARD_H. */
   const W = 216;
   const H = 44;
-  const GAP = 28;
+  const GAP = 22;
   const OTHERS = 'others';
 
   /* Which side of the centre a ring node goes on: 0 top (supervisors), 1 right (waited on), 2 bottom (managed and the
@@ -91,9 +91,10 @@
 
   /*
    * Box centres for model `m`: { at: Map key -> { x, y }, bounds: { x, y, w, h } }. The key 'others' is the folded box
-   * when it is drawn.
+   * when it is drawn. `aspect`, the view's height over its width, makes the ring as tall as the view is: a wide view
+   * gets a flat ring, a tall one a round ring, so the graph fills it when it is fitted.
    */
-  function layout(m) {
+  function layout(m, { aspect = 0.6 } = {}) {
     const at = new Map();
     const center = m.center || [];
     /* The centre is a column, so that the lines to the sides reach each box without crossing another. */
@@ -108,7 +109,7 @@
     const ring = (m.ring || []).map((n) => ({ key: n.key, side: sideOf(n.key, centerKeys, m.edges || []), title: n.title || '' }));
     ring.sort((a, b) => a.side - b.side || a.title.localeCompare(b.title));
     const inner = [...at.values()];
-    let rx = halfW + W + 120, ry = halfH + H + 70;
+    let rx = halfW + W + 40, ry = Math.max(halfH + H + 44, (halfW + W + 40) * Math.min(1.2, Math.max(0.35, aspect)) * 0.9);
     const per = ring.length * (W * 0.9 + GAP);
     const perimeter = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
     while (ring.length && perimeter(rx, ry) < per) { rx *= 1.1; ry *= 1.1; }
@@ -238,7 +239,8 @@
     if (doc.hidden) { pending = model; return; }
     byKey.clear();
     for (const n of [...(model.center || []), ...(model.ring || []), ...(model.outer || [])]) byKey.set(n.key, n);
-    const { at, bounds } = layout(model);
+    const sr = stage.getBoundingClientRect();
+    const { at, bounds } = layout(model, { aspect: sr.width > 0 ? sr.height / sr.width : 0.6 });
     svg.replaceChildren();
     GC.defs(svg);
     const world = el('g', { id: 'world' }, svg);
@@ -247,12 +249,14 @@
     /* The counts above the cards, so that a line passing behind a card keeps its number in sight. */
     const labels = el('g', { class: 'labels' }, world);
     const box = (k) => { const p = at.get(k); return p ? { x: p.x, y: p.y, w: W, h: k === OTHERS ? 22 : H } : null; };
+    /* Every line keeps off the cards it does not join. */
+    const avoid = [...at.keys()].map(box);
     for (const e of model.edges || []) {
       const a = box(e.from), b = box(e.to);
       if (!a || !b) continue;
       const kind = e.kind === 'manage' ? (e.lead ? 'manage' : 'observe') : e.mutual ? 'mutual' : 'wait';
       GC.edge(lines, e.kind === 'wait' ? labels : null, { from: a, to: b, kind, label: e.kind === 'wait' ? e.count : '',
-        offset: e.mutual ? (e.from < e.to ? -7 : 7) : 0, fromKey: e.from, toKey: e.to,
+        offset: e.mutual ? (e.from < e.to ? -7 : 7) : 0, fromKey: e.from, toKey: e.to, avoid,
         tip: (e.rows || []).map((r) => `${r.number}. ${r.title}`).join('\n') });
     }
     for (const [k, p] of at) {
@@ -270,10 +274,11 @@
     if (selected && byKey.has(selected)) showPop(selected); else hidePop();
   }
 
-  /* The whole graph in view, at its own size or smaller, never larger: cards stay the size of the page's text. */
+  /* The whole graph centred and filling the view, up to MAX_ZOOM times its size. */
+  const MAX_ZOOM = 1.6;
   function fit(bounds) {
     const r = stage.getBoundingClientRect();
-    const k = Math.min(1, Math.max(0.35, Math.min(r.width / bounds.w, r.height / bounds.h)));
+    const k = Math.min(MAX_ZOOM, Math.max(0.35, Math.min(r.width / bounds.w, r.height / bounds.h)));
     view = { k, x: r.width / 2 - (bounds.x + bounds.w / 2) * k, y: r.height / 2 - (bounds.y + bounds.h / 2) * k };
     fitted = true;
   }
@@ -347,7 +352,8 @@
     view = { k, x: mx - ((mx - view.x) * k) / view.k, y: my - ((my - view.y) * k) / view.k };
     apply();
   }, { passive: false });
-  root.addEventListener('resize', () => { fitted = false; apply(); });
+  /* A new size of the view lays the ring out again for its shape, and fits it. */
+  root.addEventListener('resize', () => { fitted = false; paint(); });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden && pending) { model = pending; pending = null; paint(); } });
 
   root.addEventListener('message', (ev) => {

@@ -90,4 +90,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(pts.every((p, i) => pts.every((q, j) => i === j || Math.abs(p.x - q.x) >= page.W || Math.abs(p.y - q.y) >= page.H)), true, 'thirty neighbours do not overlap either');
   eq(page.sideOf(B, new Set([A]), [{ kind: 'wait', from: A, to: B, count: 1 }]), 1, 'what the centre waits on goes to its right');
   eq(page.sideOf(C, new Set([A]), [{ kind: 'manage', from: C, to: A, count: 1 }]), 0, 'its supervisor above it');
+
+  /* A line that would pass under another card goes round it. */
+  const GC = require(path.join(root, 'chat', 'media', 'graph-cards.js'));
+  const from = { x: -300, y: -150, w: 216, h: 44 }, to = { x: 0, y: 70, w: 216, h: 44 }, between = { x: 0, y: -30, w: 216, h: 44 };
+  const straight = GC.cubic(from, to, 0, 0, 'y', 'y');
+  eq(GC.hits(straight, [between]) > 0, true, 'a line from above left into the top of the lower card passes under the card between them');
+  const routed = GC.path(from, to, 0, 0, 0.5, [from, to, between]);
+  const parts = routed.d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+  const c = { p0: { x: parts[0], y: parts[1] }, c1: { x: parts[2], y: parts[3] }, c2: { x: parts[4], y: parts[5] }, p3: { x: parts[6], y: parts[7] } };
+  eq(GC.hits(c, [between]), 0, 'told to keep off it, the line picks sides and a bend that pass no card');
+  const wide = page.layout(Object.assign({}, v), { aspect: 0.4 }), tall = page.layout(Object.assign({}, v), { aspect: 1 });
+  eq(tall.bounds.h / tall.bounds.w > wide.bounds.h / wide.bounds.w, true, 'a taller view gets a taller ring');
 };
