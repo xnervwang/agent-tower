@@ -41,9 +41,6 @@ function setup(t, script, version, more = {}) {
     execFile,
     ownQuietMs: 300,
     ownAfterTextMs: 40,
-    /* No `opencode run` writes these conversations: the check for one reads /proc in a child process
-       (src/opencode/elsewhere.js writerOf), and when a turn starts is part of what these tests look at. */
-    outsideWriter: () => '',
   });
   t.after(() => oc.dispose());
   return { oc, agents: starter.agents, root, calls };
