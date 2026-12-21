@@ -23,6 +23,10 @@
 - The work plan tools `set_row` and `add_row` no longer offer an empty `waiting_on` value in OpenCode conversations or in Codex conversations that use a Gemini provider. Gemini models reject empty values.
 - On Claude Code and Codex chat pages, you could see a connection error when opening a conversation or waiting for a reply if the background process had an incomplete copy of Agent Tower's files. Agent Tower now checks the copy against its file list and replaces it before startup if any files are missing.
 - Uninstalling Agent Tower removes its work plan plugin from Claude Code and Codex when VS Code uses `--extensions-dir` or runs in portable mode. Previously, `claude plugin list` still showed `agent-work-plan@agent-tower` with the error `Marketplace agent-tower failed to load`.
+- On Windows, a `CLAUDE.md` file you opened from Claude Code's **Memory** or **Instructions** could be replaced on disk by a new file. **Restart Claude** could overwrite the replacement with the editor's old text. It now leaves the replacement alone, as Claude Code's own panel does.
+- If you opened the window's folder through a symbolic link or a Windows junction, a new Claude Code conversation showed a project name badge as if it belonged to another project. Agent Tower now recognizes the linked folder as the window's own: the badge is gone, **Review PR** appears after `/clear`, and the Up arrow recalls the same message history whether you open the folder through the link or by its real path.
+- After a window reload, a restored chat tab you selected could open behind the other tabs and stay blank. It now opens in front.
+- Choosing **+** in the **Agent Tower Chat** view's title bar could open a conversation that ignored keystrokes until you clicked its page. The message box now has focus when the conversation opens.
 
 ### New
 
@@ -59,6 +63,10 @@
 - **Show Status** shows the version and build id of the Agent Tower build that installed the work plan plugin for Claude Code, OpenCode and Codex. The **Agent Tower Chat** output channel names the same build.
 - **Agent Tower: Restart Background Host** is now **Agent Tower: Restart Background Process**, and the docs, setting descriptions and messages all call it the background process. Keybindings bound to its command id, `agentTower.chat.restartBackgroundHost`, keep working.
 - **Agent Tower: Sign In to Claude Code or Codex** is now **Agent Tower: Sign In to an Agent**, because it also signs in Antigravity. Keybindings bound to its command id, `agentTower.chat.signIn`, keep working.
+- In 1.6.0, the earlier background process finished turns in progress and handed conversations over one at a time. Now, after you update Agent Tower and reload the window or restart VS Code, the new background process tells the earlier one to stop all conversations still running there.
+  - This stops turns in progress and any commands or subagents left running in the background, and denies pending permission requests and questions in stopped turns.
+  - The new process then reopens each conversation from its saved transcript, and its chat tab reloads with the whole conversation. Reopening a Codex conversation can take up to a minute.
+  - Messages queued behind a stopped turn are sent once after the conversation reopens, and any message you send during the switch arrives exactly once. A Codex queue you paused before the update stays paused. To continue a stopped turn's work, send a new message.
 
 ## 1.6.0 - 2026-12-19
 
