@@ -103,6 +103,16 @@ async function openGraph(t) {
   return f;
 }
 
+/* The window's colour theme, by name; resolves once it is set. */
+const theme = (t, name) => t.call("await vscode.workspace.getConfiguration('workbench').update('colorTheme', arg, vscode.ConfigurationTarget.Global); return true;", name)
+  .then(() => t.sleep(1500), (e) => t.log(`depgraph: theme ${name}: ${e.message}`));
+const LIGHT = 'Default Light Modern';
+const DARK = 'Default Dark Modern';
+/* Closes the graph tab, so that a chat page has the editor area to itself. */
+const closeGraph = (t) => t.call(`for (const g of vscode.window.tabGroups.all) for (const tab of g.tabs) {
+  if (tab.input && tab.input.viewType && String(tab.input.viewType).includes('agentTower.dependencyGraph')) await vscode.window.tabGroups.close(tab);
+} return true;`).catch((e) => t.log(`depgraph: closing the graph: ${e.message}`));
+
 const shots = [
   {
     /* The demo conversations open in this window, then the graph tab. */
@@ -146,6 +156,13 @@ const shots = [
     async restore(t) { const f = await graphFrame(t, 5000); if (f) await f.uncheck('#all').catch(() => {}); await t.sleep(800); },
   },
   {
+    /* The graph in a light theme. */
+    name: 'depgraph-tab-light',
+    async arrange(t) { await theme(t, LIGHT); const f = await openGraph(t); if (f) await f.click('#fit').catch(() => {}); await t.sleep(800); },
+    area: (t) => t.editor(),
+    async restore(t) { await theme(t, DARK); },
+  },
+  {
     /* The Conversations list with the counts on its rows. */
     name: 'depgraph-list',
     async arrange(t) {
@@ -162,6 +179,7 @@ for (const kind of ['claude', 'codex', 'opencode']) {
   shots.push({
     name: `depgraph-map-${kind}`,
     async arrange(t) {
+      await closeGraph(t);
       const f = await t.open(kind, 0);
       if (!f) { t.log(`depgraph-map-${kind}: the page did not open`); return; }
       await t.sleep(1500);
@@ -173,5 +191,20 @@ for (const kind of ['claude', 'codex', 'opencode']) {
     async restore(t) { await t.exec('workbench.action.closeActiveEditor').catch(() => {}); await t.sleep(800); },
   });
 }
+
+/* The Claude Code page's agent map view in a light theme. */
+shots.push({
+  name: 'depgraph-map-claude-light',
+  async arrange(t) {
+    await theme(t, LIGHT);
+    const f = await t.open('claude', 0);
+    if (!f) { t.log('depgraph-map-claude-light: the page did not open'); return; }
+    await t.sleep(1500);
+    await f.evaluate(() => { const b = document.getElementById('mapBtn'); if (b && !b.hidden && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+    await t.sleep(3000);
+  },
+  area: (t) => t.editor(),
+  async restore(t) { await theme(t, DARK); await t.exec('workbench.action.closeActiveEditor').catch(() => {}); },
+});
 
 module.exports = { shots, prepare, keys: () => demoKeys };
