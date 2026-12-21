@@ -50,6 +50,10 @@ function setUp({ language, engines = ['claude', 'codex', 'antigravity', 'opencod
   return { installs, here, fake, asked, changes: () => changes, stop: (v) => { stopped = v; } };
 }
 
+/* A notification starts with its time in brackets (src/notice-time.js); the checks compare what follows it. */
+const STAMP = /^\[[^\]]+\] /;
+const unstamped = (t) => String(t).replace(STAMP, '');
+
 test('a look says which agents have no program, and tells its listeners once when that changes', async () => {
   const s = setUp({ engines: ['claude', 'codex', 'opencode'] });
   s.here.add('claude');
@@ -302,7 +306,8 @@ test('Install an Agent lists the four agents with whether each is installed, a m
   picks[picks.length - 1].selectedItems = [picks[picks.length - 1].items[0]];
   for (const f of picks[picks.length - 1].accept) f();
   assert.equal(await again, true);
-  assert.equal(picks.includes('Claude Code is installed.'), true, 'an installed one says so');
+  assert.equal(picks.map(unstamped).includes('Claude Code is installed.'), true, 'an installed one says so');
+  assert.equal(STAMP.test(picks.find((m) => unstamped(m) === 'Claude Code is installed.') || ''), true, 'and that notification starts with its time');
 });
 
 test("a notice that an agent is not installed has Install, which offers it", async () => {
@@ -311,7 +316,8 @@ test("a notice that an agent is not installed has Install, which offers it", asy
   s.fake.vscode.window.showErrorMessage = async (text, ...buttons) => { errors.push({ text, buttons }); return buttons[0]; };
   s.fake.answers.push(undefined);
   assert.equal(await s.installs.tell('codex', 'Codex is not installed: no codex program.'), false);
-  assert.deepEqual(errors, [{ text: 'Codex is not installed: no codex program.', buttons: ['Install Codex'] }]);
+  assert.deepEqual(errors.map((e) => ({ ...e, text: unstamped(e.text) })), [{ text: 'Codex is not installed: no codex program.', buttons: ['Install Codex'] }]);
+  assert.equal(STAMP.test(errors[0].text), true, 'the notice starts with its time');
   assert.equal(s.fake.shown[0].message, 'Codex is not installed.');
   assert.equal(await s.installs.tell('nobody', 'x'), false, 'no notice for an agent the window does not start');
 });
