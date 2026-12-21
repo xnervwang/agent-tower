@@ -675,7 +675,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
         const busy = [...handles.values()].some((x) => x !== h && x.running);
         log(`${PROGRAM} did not stop the turn of ${id} within ${stopWaitMs / 1000}s; ${busy ? 'it restarts once the other conversations\' turns end' : 'restarting it'}`);
         item.giveUp(Object.assign(new EngineError('stuck', `${PROGRAM} did not stop the turn within ${Math.round(stopWaitMs / 1000)} seconds, so it was ended here. ${busy
-          ? `${PROGRAM} restarts once the turns running in this window's other conversations end, and a message you send here waits until then.`
+          ? `${PROGRAM} restarts once no other conversation using this ${PROGRAM} is running a turn, and a message you send here waits until then.`
           : `${PROGRAM} restarts, and the conversation carries on with the next message.`}`), { code: 'stuck' }));
         restartWhenIdle(p, id);
       }, stopWaitMs);

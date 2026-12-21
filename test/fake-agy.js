@@ -42,6 +42,7 @@
  *               is declined; a cancelled form ends the turn as cancelled
  *   steer       says "working." and waits for the conversation's next prompt
  *   hold        waits for session/cancel
+ *   stuck       says "working." and never ends, session/cancel included, as an agy that does not stop a turn
  *   mode        replies "in mode <the mode the turn runs in>"
  *   run         runs the rest of the prompt as a shell command, as agy's run_command does: a call named run_command of
  *               kind execute with the command as CommandLine, run by /bin/sh -c (PowerShell's -Command on Windows) in
@@ -78,7 +79,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'mode', 'run']);
+const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'stuck', 'mode', 'run']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* What `mcp list` prints: made-up names and addresses. */
 const MCP_SERVERS = Object.freeze(['docs-search  http  enabled  https://docs.example/mcp', 'notes  stdio  disabled  node notes-server.js']);
@@ -229,6 +230,9 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       await until(run, () => run.joined.length > 0 || run.cancelled);
     } else if (kind === 'hold') {
       await until(run, () => run.cancelled);
+    } else if (kind === 'stuck') {
+      say('working.');
+      await new Promise(() => {});
     } else if (kind === 'mode') {
       say(`in mode ${s.mode}`);
     } else if (kind === 'run') {
