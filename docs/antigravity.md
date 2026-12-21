@@ -139,29 +139,39 @@ If the turn is still running 10 seconds after you stop it, Agent Tower ends the 
 
 ## The work plan in Antigravity
 
-The [work plan](work-plan.md) in Antigravity conversations needs Agent Tower's `agent-work-plan` plugin. Agent Tower installs it in `~/.gemini/config/plugins/agent-work-plan`. `agy` finds the plugin there without registration. Agent Tower has no command for installing it.
+The [work plan](work-plan.md) in Antigravity conversations needs Agent Tower's `agent-work-plan` plugin. Agent Tower copies the plugin into `~/.gemini/config/plugins/agent-work-plan`, where `agy` finds it without registration.
 
-Agent Tower installs or updates the plugin when you open a VS Code window in a trusted workspace and when you change the [token mode](token-costs.md#choose-a-token-mode) or `agentTower.chat.workPlan`. It skips installation while the work plan is off: in Interface features mode, or in Custom mode with `agentTower.chat.workPlan` off.
+Antigravity conversations keep their plans in `~/.gemini/plugins/data/agent-work-plan-agent-tower/`. The folder holds one file per conversation, named after the conversation's ID, and stays on disk when you uninstall Agent Tower. See [What stays on disk](uninstall.md#what-stays-on-disk).
 
-All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower leaves a newer build's copy in place. If the folder holds another plugin named `agent-work-plan`, Agent Tower leaves it there and does not install its own copy.
+### When Agent Tower installs the plugin
 
-Antigravity conversations keep their plans in `~/.gemini/plugins/data/agent-work-plan-agent-tower/`. Each conversation has one file named after its ID. The folder stays on disk when you uninstall Agent Tower. See [What stays on disk](uninstall.md#what-stays-on-disk).
+Agent Tower installs or updates the plugin when you open a VS Code window in a trusted workspace and when you change the [token mode](token-costs.md#choose-a-token-mode) or `agentTower.chat.workPlan`. It skips installation in Interface features mode and in Custom mode when `agentTower.chat.workPlan` is off.
 
-The plugin needs Python 3.7 or later. On Windows, you can run **Download Python for Work Plans** to download Python from python.org. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills. The model gets no plan and has no tools for changing one.
+All VS Code windows with Agent Tower on your machine use the same plugin folder. An older build of Agent Tower does not replace the copy a newer build installed. If another plugin named `agent-work-plan` occupies the folder, Agent Tower skips installation without changing the folder.
 
-On the first model call of each turn, a plugin hook adds the conversation's plan as a system message to the request `agy` sends the model. The model changes the plan through the plugin's MCP server, which `agy` names `agent-work-plan_work_plan`. The `set_row` tool changes a row, and `add_row` adds one. The `set_summary` and `set_status` tools write the conversation's [brief](conversations-panel.md#see-where-a-conversation-stands). If the server is unavailable, the model runs the plugin's row command with `agy`'s `run_command` tool instead.
+The plugin needs Python 3.7 or later. On Windows, you can run **Download Python for Work Plans** to download Python from python.org; on Linux and macOS, install it yourself. See [Commands](chat.md#commands). Without Python, Agent Tower's copy of the plugin has no hooks, MCP server or skills, so the model receives neither the plan nor the tools to change it.
 
-After a tool call, a hook can add a reminder to the tool's output if the model is working with no row in the `doing` state. When a turn ends, a hook can keep it going so the model brings the plan up to date. The model follows the same plan instructions as other agents. See [How the agent keeps the plan](work-plan.md#how-the-agent-keeps-the-plan).
+### How the model keeps the plan
 
-To turn the plugin off without removing its files, run `agy plugin disable agent-work-plan`; Agent Tower does not turn it on again, even when you change the token mode. To turn it on again, run `agy plugin enable agent-work-plan`. In the `agy` terminal interface, use `/plugin disable agent-work-plan` or `/plugin enable agent-work-plan`. Agent Tower also turns the plugin off in Interface features mode and turns it on again when you pick another token mode. While `agy` does not load the plugin, Antigravity conversations have no work plan and cannot be supervisors.
+On the first model call of each turn, a plugin hook adds the conversation's plan as a system message to the request `agy` sends the model.
+
+The model changes the plan through the plugin's MCP server, which `agy` names `agent-work-plan_work_plan`. The model uses `set_row` to change a row's state or note and `add_row` to add a row. The `set_summary` and `set_status` tools write the conversation's [brief](conversations-panel.md#see-where-a-conversation-stands). If the server is unavailable, the model runs the plugin's [row command](work-plan.md#how-the-agent-changes-a-row), `plan-row.py`, with `agy`'s `run_command` tool instead of the server's tools.
+
+If the model is working but its plan shows no row as `doing`, a hook can append a reminder to the output of a tool call. A hook can extend a turn that would otherwise end so the model can bring the plan up to date. See [How the agent keeps the plan](work-plan.md#how-the-agent-keeps-the-plan).
+
+### Turn the plugin off
+
+Run `agy plugin disable agent-work-plan` to turn the plugin off without removing its files. You can turn it back on with `agy plugin enable agent-work-plan`. In the `agy` terminal interface, use `/plugin disable agent-work-plan` or `/plugin enable agent-work-plan`.
+
+Agent Tower disables the plugin in Interface features mode and enables it again when you pick another token mode. If you turned the plugin off with `agy plugin disable`, it stays off, even when you change the token mode. Unless `agy` loads the plugin, Antigravity conversations have no work plan and cannot be [supervisors](supervisor.md).
 
 ### Supervisors and skills
 
-In a trusted workspace, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) while the work plan is on and `agy` loads Agent Tower's copy of the plugin. The supervisor uses `run_command` to run the plugin's `steward-relay.py` and `steward-peek.py` scripts. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act). A conversation it starts is an Antigravity conversation and cannot be [temporary](temporary-conversations.md). If you ask for a temporary conversation, the supervisor starts none.
+In a trusted workspace with the work plan on, you can [make an Antigravity conversation a supervisor](supervisor.md#make-a-conversation-a-supervisor) if `agy` has loaded Agent Tower's copy of the work plan plugin. The supervisor uses `run_command` to make its requests with the plugin's `steward-relay.py` and to read a conversation's state, open plan rows and latest reply with `steward-peek.py`. Like a Claude Code supervisor, it can make every request listed under [Ask a supervisor to act](supervisor.md#ask-a-supervisor-to-act).
 
-The plugin includes three skills: `maintain` for keeping the plan, `messages` for sending and receiving messages between conversations, and `supervisor` for acting as a supervisor. `agy` loads skills itself. Skill search is not used in Antigravity conversations: Agent Tower keeps no skill list for them, and `agentTower.skillSearch` has no effect there. See [Limits](skill-search.md#limits).
+The plugin's three skills hold the model's instructions for the [work plan](work-plan.md) (`maintain`), [messages between conversations](messages.md) (`messages`) and [supervising other conversations](supervisor.md) (`supervisor`). `agy` loads the plugin's skills itself. Skill search skips Antigravity conversations, regardless of the `agentTower.skillSearch` setting (see [Limits](skill-search.md#limits)).
 
-`agy` uses only the first 24,000 bytes of a skill's `SKILL.md`. For a longer skill, the plugin moves whole sections into files in the skill's `references/` folder. Each moved section's heading stays in `SKILL.md` with a link to its file. The model opens the file when it needs that section. The `supervisor` skill uses this layout.
+`agy` uses only the first 24,000 bytes of a skill's `SKILL.md`. For a longer skill, the plugin moves whole sections into files in the skill's `references/` folder. In `SKILL.md`, each moved section's heading has a link to the file the model opens when it needs that section. The `maintain` and `supervisor` skills use this layout.
 
 ## Settings
 
@@ -181,7 +191,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | --- | --- |
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | **Sign In to Claude Code or Codex** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
-| **Agent Tower: Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
+| **Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
 | **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints. If Agent Tower finds no `agy`, or the command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
 ## Limits
@@ -189,6 +199,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 - Over ACP, `agy` doesn't let you rename an Antigravity conversation, delete it, or rewind it to an earlier message.
 - An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open. Its model can't request a task.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE store theirs elsewhere.
+- An Antigravity [supervisor](#supervisors-and-skills) starts only Antigravity conversations. It refuses requests for [temporary](temporary-conversations.md) conversations.
 
 ## See also
 

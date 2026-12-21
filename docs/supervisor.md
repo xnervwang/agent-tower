@@ -194,7 +194,7 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Move conversations to another supervisor | Claude Code, Antigravity |
 | Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
 
-When you ask an Antigravity supervisor to start a conversation, the new one runs in Antigravity, and you can't make it [temporary](temporary-conversations.md): asked for a temporary one, it starts no conversation.
+An Antigravity supervisor starts conversations in Antigravity. Antigravity conversations can't be [temporary](temporary-conversations.md), so if you ask for a temporary conversation, the supervisor doesn't start any conversation.
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
