@@ -67,6 +67,18 @@ function timerRows() {
   return { rows, raw: /\[Scheduled task|sent by its schedule/.test(document.getElementById('log').textContent) };
 }
 
+/* What the conversation host made of task `id` in folder `tasks`: its state, and how its latest run ended and why, for
+   a check that finds nothing sent. */
+function ranAs(tasks, id) {
+  const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+  let names = [];
+  try { names = fs.readdirSync(path.join(tasks, `${id}.runs`)); } catch (_) { names = []; }
+  const latest = names.map((n) => /^(\d+)-(\d+)\.json$/.exec(n)).filter(Boolean).sort((a, b) => b[1] - a[1] || b[2] - a[2])[0];
+  const s = read(path.join(tasks, `${id}.state.json`));
+  const r = latest ? read(path.join(tasks, `${id}.runs`, latest[0])) : null;
+  return { state: s ? { status: s.status, pausedReason: s.pausedReason } : null, latest: r ? { outcome: r.outcome, reason: r.reason } : null };
+}
+
 /* t: { check, shot, until, sleep, open, home } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
@@ -134,7 +146,7 @@ async function run(t) {
     const sent = await until(async () => { const r = await c.f.evaluate(timerRows).catch(() => null); return r && r.rows.length ? r : null; }, 60000, 250);
     const row = sent && sent.rows[0];
     check(!!row && row.label === 'Scheduled task "Weekday check"' && /^Look at the build log\./.test(row.preview) && row.tip === 'Sent by the scheduled task "Weekday check", not by you'
-      && !sent.raw, 'scheduled-map: Run now sends the prompt, folded to a line that names the task, and the line the model reads does not show', sent || null);
+      && !sent.raw, 'scheduled-map: Run now sends the prompt, folded to a line that names the task, and the line the model reads does not show', sent || ranAs(tasks, MINE));
     await c.f.evaluate(() => { const h = document.querySelector('#log .msg.user.line-msg[data-line="wake"] .line-head'); if (h) h.click(); });
     const opened = await until(async () => { const r = await c.f.evaluate(timerRows).catch(() => null); return r && r.rows[0] && r.rows[0].open ? r : null; }, 10000, 250);
     check(!!opened && opened.rows[0].label === 'Scheduled task "Weekday check"' && /Say what broke/.test(opened.rows[0].body) && !opened.rows[0].fired && !opened.raw,
