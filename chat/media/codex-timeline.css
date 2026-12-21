@@ -325,10 +325,13 @@ body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.
    (white-space: pre), so that the line breaks before it rather than after it, and the row cuts off the separator that a
    wrapped line then starts with. For that the figures start 3ch left of the row, the width of " · " in their monospaced
    font, the first line indented back by as much, and each part is 3ch narrower than the room, so that a part longer
-   than a line still breaks inside the row. */
+   than a line still breaks inside the row. The row stays at least one of its own lines high (1lh), the height it has
+   with its figures in its line and that of the working line it takes the place of as the turn ends: the figures'
+   block has the lines of their smaller type, which would leave the row 4px shorter and move the rows over it. */
 @container (max-width: 480px) {
   body[data-look="codex"] .figures-row {
     overflow: hidden;
+    min-height: 1lh;
   }
   body[data-look="codex"] .figures-row .figures {
     display: block;
