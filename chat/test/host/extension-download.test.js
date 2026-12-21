@@ -57,7 +57,7 @@ test('no OpenCode: with OpenCode the agent of new conversations the list says ho
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
   await settle();
   const early = source.sessionsNotice();
-  assert.match((early && early.text) || '', /^OpenCode was not found\. Install OpenCode 2 with/,
+  assert.match((early && early.text) || '', /^OpenCode was not found\. Download it with the button here/,
     'agentTower.chat.engine names OpenCode here: a list read in the background says it is missing (src/host/opencode-wanted.js)');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'and offers no download');
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
@@ -65,12 +65,12 @@ test('no OpenCode: with OpenCode the agent of new conversations the list says ho
   await settle();
   const notice = source.sessionsNotice();
   assert.ok(notice, 'once one has been asked for, the list says OpenCode is missing');
-  assert.match(notice.text, /^OpenCode was not found\. Install OpenCode 2 with/);
+  assert.match(notice.text, /^OpenCode was not found\. Download it with the button here/);
   assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show Logs', 'agentTower.chat.showLogs']]);
   /* The dialog of an agent not installed (src/host/agent-install.js) has the download among its buttons. */
   const dialogs = () => control.state.said.filter((s) => s.message === 'OpenCode is not installed.');
   assert.strictEqual(dialogs().length, 1);
-  assert.deepStrictEqual(dialogs()[0].buttons, ['Download OpenCode', 'Installed, Check Again', 'Copy Install Command', 'Open Install Page']);
+  assert.deepStrictEqual(dialogs()[0].buttons, ['Download OpenCode', 'Installed, Check Again', 'Copy Install Command', 'How to Install']);
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'no notification offers it besides');
   const notFound = () => control.state.said.filter((s) => s.kind === 'error' && s.message.startsWith('OpenCode was not found.'));
   assert.strictEqual(notFound().length, 0, 'nothing was started to fail');

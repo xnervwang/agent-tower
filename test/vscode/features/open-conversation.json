@@ -1,0 +1,15 @@
+{
+  "id": "open-conversation",
+  "what": "A doing row under a conversation, which goes to that conversation when clicked",
+  "steps": [
+    "doing-row"
+  ],
+  "looks": [
+    "doing-row"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.openConversation"
+  ],
+  "views": []
+}

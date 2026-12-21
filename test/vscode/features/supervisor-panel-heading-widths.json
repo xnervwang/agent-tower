@@ -1,0 +1,16 @@
+{
+  "id": "supervisor-panel-heading-widths",
+  "what": "The Supervisor panel's heading at every width from as wide as the window allows down to 290 px: the supervisor's title whole wherever the panel is wider than the heading's words, the two switches and Select all and Clear after them on their line or together on the lines under them, wrapping among themselves, none past the panel's right edge",
+  "steps": [
+    "supervisor-panel"
+  ],
+  "looks": [
+    "supervisor-panel-heading-290",
+    "supervisor-panel-heading-410"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.supervisor"
+  ]
+}

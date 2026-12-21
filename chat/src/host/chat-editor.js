@@ -567,7 +567,7 @@ class ChatEditorProvider {
     tabs.add(tab);
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
-    tab.failure = { code: r.code || '', engine, pid: r.pid || 0 };
+    tab.failure = { code: r.code || '', engine, pid: r.pid || 0, ...(r.notInstalled === true ? { notInstalled: true } : {}) };
     if (r.code === 'elsewhere' && !r.pid && r.background && this.background(id, tab, r)) return;
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
@@ -780,8 +780,9 @@ class ChatEditorProvider {
   }
 
   /*
-   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid }, id)`
-   * accepts, as once the program it lacked is in place. Returns how many tabs it tried.
+   * Opens again each tab of this window whose conversation did not open for a reason `test({ code, engine, pid,
+   * notInstalled? }, id)` accepts, as once the program it lacked is in place: `notInstalled` true where the engine said
+   * its program is not installed. Returns how many tabs it tried.
    */
   reopenFailed(test) {
     let n = 0;

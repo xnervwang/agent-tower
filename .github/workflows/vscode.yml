@@ -17,6 +17,9 @@
 # A full run happens by hand on main before a release is tagged. Pushes to main run check.yml instead. Nothing runs it
 # on a schedule: the chat job's steps take longer than its timeout on each of the three systems, so an unattended
 # full run only ends cancelled. Run some of the steps, or split the run across several by hand with the steps input.
+# Or run the whole of both window tests in segments, with the segments input: the plan job makes the plan of a whole
+# run on the system os names (test/vscode/full-plan.js), and the segment job runs each segment named, or all of them,
+# in a job of its own, five at a time, in place of the run and chat jobs. On macOS, try one or two segments first.
 name: vscode
 
 on:
@@ -34,6 +37,10 @@ on:
         default: all
       steps:
         description: A regular expression of window test step names to run; empty runs them all
+        type: string
+        default: ''
+      segments:
+        description: Segments of the plan of a whole run on the system in os to run instead, separated by commas, or all; empty runs the run and chat jobs
         type: string
         default: ''
       skip_checks:
@@ -82,6 +89,8 @@ jobs:
 
   run:
     needs: package
+    # A run by hand with the segments input runs the segment job in its place.
+    if: ${{ !inputs.segments }}
     strategy:
       fail-fast: false
       matrix:
@@ -137,6 +146,7 @@ jobs:
 
   chat:
     needs: package
+    if: ${{ !inputs.segments }}
     strategy:
       fail-fast: false
       matrix:
@@ -195,5 +205,114 @@ jobs:
         if: always()
         with:
           name: vscode-chat-${{ runner.os }}
+          path: vscode-results
+          if-no-files-found: warn
+
+  # Run by hand with the segments input: the plan of a whole run on the system os names, and the list of the segments
+  # named (.github/segment-matrix.js). The plan depends on the steps' files and the system it is for, not on the machine
+  # that makes it, so it is made on Linux, which can also say that os is all or that steps is given beside it.
+  plan:
+    if: inputs.segments
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      segments: ${{ steps.plan.outputs.segments }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      # Each command stops the step when it refuses its input, before anything is written to the step's outputs.
+      - name: Plan the segments
+        id: plan
+        shell: bash
+        env:
+          OS: ${{ inputs.os }}
+          STEPS: ${{ inputs.steps }}
+          SEGMENTS: ${{ inputs.segments }}
+        run: |
+          system=$(node .github/segment-matrix.js --os "$OS" --steps "$STEPS")
+          node test/vscode/full-plan.js --os "$system" --out plan.json --text
+          segments=$(node .github/segment-matrix.js --plan plan.json --segments "$SEGMENTS")
+          echo "segments=$segments" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: plan.json
+
+  # Each segment the plan job listed, in a job of its own on the system os names, made ready as the run or chat job
+  # makes its system ready for the window test the segment is of. The runner takes the segment's steps and options,
+  # such as --restricted, from the plan (test/lib/shards.js withSegment()), and refuses a step filter set beside them.
+  segment:
+    needs: [package, plan]
+    if: inputs.segments
+    name: segment ${{ matrix.segment.name }}
+    strategy:
+      fail-fast: false
+      # GitHub runs at most five macOS jobs at a time.
+      max-parallel: 5
+      matrix:
+        segment: ${{ fromJSON(needs.plan.outputs.segments) }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 45
+    env:
+      SEGMENT: ${{ matrix.segment.name }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+      - name: Install the test runner
+        shell: bash
+        run: npm install --no-save --no-package-lock @vscode/test-electron@3 playwright-core@1
+      # As in the chat job.
+      - name: Install a CJK font
+        if: runner.os == 'Linux' && matrix.segment.runner == 'chat'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
+      - name: Make the screen larger
+        if: runner.os == 'Windows' && matrix.segment.runner == 'chat'
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      # As in the run job.
+      - name: Block the model endpoints
+        shell: bash
+        run: node .github/netblock/block.js --set
+      # The output is kept in a file named after the segment, for the annotations below.
+      - name: Run the segment in VS Code
+        if: matrix.segment.runner == 'core' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1600x1000x24' node test/vscode/run.js core.vsix --plan-file plan.json --segment "$SEGMENT" --out vscode-results 2>&1 | tee "$SEGMENT.txt"
+      - name: Run the segment in VS Code
+        if: matrix.segment.runner == 'core' && runner.os != 'Linux'
+        shell: bash
+        run: |
+          set -o pipefail
+          node test/vscode/run.js core.vsix --plan-file plan.json --segment "$SEGMENT" --out vscode-results 2>&1 | tee "$SEGMENT.txt"
+      # On Linux the chat's run.js starts VS Code under xvfb-run itself.
+      - name: Run the segment of the chat pages with the fake backend
+        if: matrix.segment.runner == 'chat'
+        shell: bash
+        run: |
+          set -o pipefail
+          node test/vscode/chat/run.js --vsix core.vsix --plan-file plan.json --segment "$SEGMENT" --out vscode-results 2>&1 | tee "$SEGMENT.txt"
+      # As in the run job.
+      - name: Annotate the failures
+        if: always()
+        shell: bash
+        run: node test/vscode/annotate.js "$SEGMENT.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: vscode-segment-${{ runner.os }}-${{ matrix.segment.name }}
           path: vscode-results
           if-no-files-found: warn

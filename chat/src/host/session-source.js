@@ -57,6 +57,15 @@ const DB_POLL_MS = 3000;
 /* Where a session action's `args` from Agent Tower has a supervisor's conversation open: { background }, a tab behind
    the one in front; { unshown }, no tab; {} as the user opens it. */
 const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : {});
+/* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
+   where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
+const firstOf = (args) => {
+  const f = args && args.first && typeof args.first === 'object' ? args.first : null;
+  if (!f || typeof f.text !== 'string' || !f.text.trim()) return {};
+  const s = f.supervisor && typeof f.supervisor === 'object' && typeof f.supervisor.sourceId === 'string' && typeof f.supervisor.sessionId === 'string'
+    ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
+  return { first: { text: f.text, supervisor: s } };
+};
 /* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
    records do not have it yet. */
 const KEEP_CLOSED_MS = 15 * 60e3;
@@ -153,7 +162,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   configuredOpenCode()  optional: true when the path setting names the OpenCode to use
  *   missingNoted()   optional: whether the list says OpenCode is missing when it is; false leaves the note out, as
  *                    for a window where no OpenCode conversation has been started or opened
- *   commands         { download, logs }: the commands the notice's buttons run
+ *   commands         { download, logs, install }: the commands the notice's buttons run (install: Install an Agent)
  *   programRuns(id)  optional: whether the program of a conversation open in this window runs now, or null when that
  *                    is not known (chat/index.js programRunsHere): its row's `alive`
  *   noted(records)   optional: called with OpenCode's records each time they are read for the list
@@ -184,14 +193,16 @@ function createSessionSource(deps) {
     if (e && e.code === 'notFound') {
       if (!missing || old) { missing = true; old = ''; retellAccount(); }
       const can = !!(commands.download && deps.canDownload && deps.canDownload());
-      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }] : [];
+      /* Where no build is published for the machine, Install OpenCode says how to install it (Install an Agent). */
+      const download = can ? [{ label: 'Download OpenCode', command: commands.download, arguments: [] }]
+        : commands.install ? [{ label: 'Install OpenCode', command: commands.install, arguments: ['opencode'] }] : [];
       let noted = true;
       try { noted = typeof deps.missingNoted !== 'function' || deps.missingNoted() !== false; } catch (_) { noted = true; }
       if (!noted) { setNotice(null); log(text); return true; }
       /* The list draws the note as plain text. It reads the rows again on its own, which finds an OpenCode installed
          meanwhile. */
-      setNotice({ text: `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, ${can
-        ? 'or download it with the button here.' : 'or set the path of the one you have in agentTower.chat.opencode.path.'}`, actions: [...download, ...logs] });
+      setNotice({ text: `OpenCode was not found. ${can ? 'Download it with the button here' : 'Install it with the button here'}, or set the path of the one you have in agentTower.chat.opencode.path.`,
+        actions: [...download, ...logs] });
       log(text);
       return true;
     }
@@ -723,7 +734,7 @@ function createSessionSource(deps) {
         const temporary = !!args && args.temporary === true;
         if (temporary && !canTemporary()) return { results: [{ sessionId: '', outcome: 'refused', reason: 'Not started: this window cannot start temporary conversations.' }] };
         try {
-          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args)));
+          const id = await deps.create((args && args.where) || 'tab', Object.assign(temporary ? { temporary: true } : {}, placeOf(args), firstOf(args)));
           if (temporary && id) deps.temporary.answered(id);
           fire();
           return { results: [{ sessionId: id || '', outcome: 'done' }] };

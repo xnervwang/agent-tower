@@ -1,0 +1,13 @@
+{
+  "id": "official-keys",
+  "what": "With the Claude Code extension installed, which binds Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor as Agent Tower does, the key pressed in an editor is Agent Tower's: its chat page comes forward and the Claude Code extension's command is not run",
+  "steps": [
+    "official-keys"
+  ],
+  "looks": [
+    "official-keys"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

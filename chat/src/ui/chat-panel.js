@@ -404,6 +404,10 @@ const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
+const { resendOf } = require('./install-resend');
+/* Marks a send message the panel makes itself, to send again what went before: it carries the IDE context that went
+   then, which the page cannot give. */
+const RESEND = Symbol('resend');
 const { unreachedNotice } = require('../host/background');
 const { execFile } = require('child_process');
 /* The open pull requests Claude Code pages' Review PR #N offers, kept for all the pages of the window. */
@@ -3425,7 +3429,7 @@ ${files.scripts}
           }).catch((err) => this.showError(err));
           break;
         }
-        const ide = this.ideContextText();
+        const ide = msg[RESEND] ? msg[RESEND].ide : this.ideContextText();
         /* Without text, a message goes when the user attached something to it: images, PDF or text files, or a selection
            added with its button. The file or selection the editor offers on its own does not count. */
         const attached = (extra.images && extra.images.length) || (extra.documents && extra.documents.length) || (Array.isArray(msg.selections) && msg.selections.length);
@@ -3462,6 +3466,11 @@ ${files.scripts}
            (`before`) itself. */
         const op = crypto.randomBytes(8).toString('hex');
         const words = ide ? { ...extra, ideContext: ide } : extra;
+        /* What went, should its turn end because the agent's program is not installed: Install under that error sends it
+           again as it went (installAndResend). */
+        const sent = { ...msg };
+        delete sent[RESEND];
+        this.lastSent = { msg: sent, ide, text };
         const going = () => (this.conversation.keepsSends === true
           ? this.conversation.send(text, words, { op, before: () => this.saveFirst(op) })
           : this.saveFirst(op).then(() => (Object.keys(extra).length || ide ? this.conversation.send(text, words) : this.conversation.send(text))));
@@ -3992,6 +4001,14 @@ ${files.scripts}
       case 'showLogs':
         Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
+      /* Install <agent> under an error that says the agent's program is not installed: Install an Agent for that agent,
+         from a page, which stays where it is (chat/index.js), and once the program is found the message whose turn
+         ended with that error goes again (installAndResend). */
+      case 'installAgent':
+        if (typeof msg.engine === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(msg.engine)) {
+          this.installAndResend(msg.engine, typeof msg.notice === 'string' ? msg.notice.slice(0, 200) : '').catch((err) => this.showError(err));
+        }
+        break;
       /* Copy working directory, from the Copy menu under a reply. */
       case 'copyCwd': {
         const cwd = (this.conversation && typeof this.conversation.cwd === 'string' && this.conversation.cwd) || '';
@@ -4161,6 +4178,28 @@ ${files.scripts}
       if (this.ready) this.post(msg); else this.waiting.push(msg);
     }, UNSENT_MS);
     if (typeof b.timer.unref === 'function') b.timer.unref();
+  }
+
+  /* Install an Agent for `engine` from Install under notice `noticeId`, the error that its program is not installed; once
+     the command says the program is found (it answers true from a page then), the message whose turn ended with that
+     error is sent again, once, as it went, where nothing was sent since (install-resend.js resendOf), and the page says
+     so ('installResent', which also takes those words out of the message box where the agent gave them back). A second
+     Install under the same notice while the first runs, or after it sent again, sends nothing more. */
+  async installAndResend(engine, noticeId) {
+    const going = this.installing || (this.installing = new Set());
+    const resent = this.resentFor || (this.resentFor = new Set());
+    if (noticeId && going.has(noticeId)) return false;
+    if (noticeId) going.add(noticeId);
+    let found = false;
+    try { found = (await this.vscode.commands.executeCommand('agentTower.installAgent', engine, { from: 'page' })) === true; } finally { if (noticeId) going.delete(noticeId); }
+    if (!found || !noticeId || resent.has(noticeId) || this.disposed) return false;
+    const again = resendOf(this.state, noticeId, this.lastSent);
+    if (!again) return false;
+    resent.add(noticeId);
+    this.logLine(`${this.conversation.id}: ${engine} was installed from the page; its message is sent again`);
+    this.post({ type: 'installResent', text: again.text });
+    this.onMessage({ ...again.msg, type: 'send', [RESEND]: { ide: again.ide } });
+    return true;
   }
 
   /* Whether sendNow() works now, as the agent's queueActions() says. */

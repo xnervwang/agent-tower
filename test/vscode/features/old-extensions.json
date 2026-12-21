@@ -1,0 +1,15 @@
+{
+  "id": "old-extensions",
+  "what": "With extensions Agent Tower replaces installed beside it, one warning that names them and says a second conversation list sits beside Agent Tower's and opens conversations in the Claude Code and Codex panels, with Uninstall Them and Don't Show Again; Uninstall Them uninstalls them, the core the others depend on last, and a notice offers to reload the window, after which none of them runs and nothing more is said. Agent Tower's own conversation list has an icon of its own beside theirs",
+  "steps": [
+    "old-extensions"
+  ],
+  "looks": [
+    "old-extensions-activity-bar",
+    "old-extensions-warning",
+    "old-extensions-uninstalled"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

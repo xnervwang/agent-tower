@@ -1,0 +1,13 @@
+{
+  "id": "plan-bar-long",
+  "what": "A long plan in the plan bar: each bubble's hover lists up to 30 rows of its own state, with \"and N more\" after them, however far down the plan they are",
+  "steps": [
+    "plan-bar-long"
+  ],
+  "looks": [
+    "plan-bar-long-doing"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

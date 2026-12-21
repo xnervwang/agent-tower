@@ -1,0 +1,17 @@
+{
+  "id": "plan-summary",
+  "what": "For an extension that draws a plan bar above its agent's input box: planSummary giving a conversation's plan in the bar's figures and onDidChangePlanSummary firing when it changes, agentTower.showWorkPlanOf moving the Work plan view to a conversation, and agentTower.answerQuestionOf showing its first question in the Answer view",
+  "steps": [
+    "plan-summary"
+  ],
+  "looks": [
+    "plan-summary-plan",
+    "plan-summary-answer"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.showWorkPlanOf",
+    "agentTower.answerQuestionOf"
+  ],
+  "views": []
+}

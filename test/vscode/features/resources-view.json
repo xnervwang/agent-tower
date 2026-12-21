@@ -1,0 +1,18 @@
+{
+  "id": "resources-view",
+  "what": "The Resources view, third in the Conversations panel: what the conversation in front registered, each item by its last part with its kind and size; Unregister takes one off the list and leaves it on disk, Remove Now asks first and removes it with its registration",
+  "steps": [
+    "resources-view"
+  ],
+  "looks": [
+    "resources-view"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.resources.removeNow",
+    "agentTower.resources.unregister"
+  ],
+  "views": [
+    "agentTower.resources"
+  ]
+}

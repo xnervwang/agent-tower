@@ -1,0 +1,13 @@
+{
+  "id": "envelope-narrow",
+  "what": "A long title cut short in a narrow Conversations view, with the bell after it still whole at the row's end",
+  "steps": [
+    "narrow-panel"
+  ],
+  "looks": [
+    "narrow-panel"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

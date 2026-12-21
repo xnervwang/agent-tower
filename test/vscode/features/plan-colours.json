@@ -1,0 +1,20 @@
+{
+  "id": "plan-colours",
+  "what": "The colours of a plan's states: blue for doing, a neutral grey for waiting on someone else, amber for discussing and for questions waiting on the user, which the bar counts as to decide, purple for to do and a fainter grey for parked; in the plan bar the agents' pages draw (shared/page/plan-bar.js) in the dark, light and both high contrast themes, each bubble's icon at 3:1 or more against its tint and each bubble outlined in a high contrast theme, and in the Work plan view in the dark and light themes",
+  "steps": [
+    "plan-bar-colours"
+  ],
+  "looks": [
+    "plan-bar-dark",
+    "plan-bar-light",
+    "plan-bar-hc-dark",
+    "plan-bar-hc-light",
+    "plan-states-dark",
+    "plan-states-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.workPlan"
+  ]
+}

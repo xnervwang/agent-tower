@@ -1,0 +1,20 @@
+{
+  "id": "session-list-closed",
+  "what": "Recently closed: a conversation whose tab closed and when it closed, no stripe on its row, the setting for how many are listed, and Reopen Closed Conversation",
+  "steps": [
+    "sessions-closed"
+  ],
+  "looks": [
+    "sessions-closed",
+    "sessions-closed-light"
+  ],
+  "settings": [
+    "agentTower.sessions.recentlyClosed"
+  ],
+  "commands": [
+    "agentTower.reopenClosedConversation"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

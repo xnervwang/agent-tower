@@ -1,0 +1,13 @@
+{
+  "id": "codex-python-download",
+  "what": "On Windows, the download of the Codex work plan's row for a machine with no Python asking first, Download Python <version> from python.org? with its size and folder, and Cancel downloading nothing; python.org has such a build for Windows only",
+  "steps": [
+    "cx-python-download"
+  ],
+  "looks": [
+    "cx-python-download"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

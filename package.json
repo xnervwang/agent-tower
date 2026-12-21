@@ -571,6 +571,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.installAgent",
+        "title": "Install an Agent…",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.openCodexSettings",
         "title": "Codex Settings",
         "category": "Agent Tower"
@@ -1376,6 +1381,10 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.installAgent",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.openCodexSettings",
           "when": "isWorkspaceTrusted"
         },
@@ -1847,7 +1856,7 @@
             "antigravity": true,
             "opencode": true
           },
-          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. If you turn off the agent the **New** bar shows, or it isn't installed, the bar shows the next agent still on and installed; with none left, it keeps its agent, unless that one isn't installed and another agent is. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
+          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. To see which agents are installed and install one, run [Agent Tower: Install an Agent…](command:agentTower.installAgent). If you turn off the agent the **New** bar shows, or it isn't installed, the bar shows the next agent still on and installed; with none left, it keeps its agent, unless that one isn't installed and another agent is. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
         },
         "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
@@ -1981,7 +1990,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Path to the opencode executable. If it is empty, Agent Tower looks on PATH and in the folders OpenCode's installers use."
+          "markdownDescription": "Path to the opencode executable. If it is empty, Agent Tower looks on PATH and in the folders OpenCode's installers use. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
         },
         "agentTower.chat.opencode.askPermissions": {
           "type": "boolean",
@@ -2050,7 +2059,7 @@
               },
               "program": {
                 "type": "string",
-                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+                "markdownDescription": "The program to start. Leave it empty for the one on PATH, in the program's own VS Code extension or where its installers put it. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
               },
               "args": {
                 "type": "array",
@@ -2150,7 +2159,7 @@
               },
               "program": {
                 "type": "string",
-                "description": "The program to start. Leave it empty for the one on PATH or in the program's own VS Code extension."
+                "markdownDescription": "The program to start. Leave it empty for the one on PATH, in the program's own VS Code extension or where its installers put it. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
               },
               "args": {
                 "type": "array",
@@ -2256,7 +2265,7 @@
               },
               "program": {
                 "type": "string",
-                "description": "The program to start. Leave it empty for agy on PATH, in ~/.local/bin or in ~/.gemini/bin."
+                "markdownDescription": "The program to start. Leave it empty for agy on PATH, in ~/.local/bin or in ~/.gemini/bin. To install it, run [Agent Tower: Install an Agent…](command:agentTower.installAgent)."
               },
               "args": {
                 "type": "array",

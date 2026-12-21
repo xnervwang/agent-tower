@@ -25,8 +25,9 @@
  *                  those files go too (src/workplan removeThreadPlan); for Claude Code what its engine deletes besides
  *                  the transcript. One the engine refuses because another process holds it is refused rather than
  *                  failed
- *   notice         'sessionsNotice', for Codex: the row above the session list while its program is not found, saying
- *                  how to install it, with buttons for Codex's extension and the channels setting; gone once it is found
+ *   notice         'sessionsNotice', for Codex and Antigravity: the row above the session list while its program is not
+ *                  found, saying how to install it, with Install, which offers to (agentTower.installAgent), and a
+ *                  button for the channels setting; gone once it is found
  *   tabs           a chat tab's resource names its conversation (deps.sessionOfUri); shownIn() names the sidebar for
  *                  the conversation the sidebar shows
  *   focus          reported when a chat tab of one of these conversations comes to the front
@@ -233,6 +234,15 @@ const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab')
 /* How Agent Tower has a supervisor's conversation open (a session action's or openHere's `args`): { background }, a tab
    behind the one in front; { unshown }, no tab; undefined as the user opens it. */
 const shownAs = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : undefined);
+/* A supervisor's create's `first` { text, supervisor: { sourceId, sessionId } } (docs/protocol.md), passed on as it came
+   where it is well formed, for a start the window keeps while the agent is not installed (chat/src/host/kept-starts.js). */
+const firstOf = (args) => {
+  const f = args && args.first && typeof args.first === 'object' ? args.first : null;
+  if (!f || typeof f.text !== 'string' || !f.text.trim()) return {};
+  const s = f.supervisor && typeof f.supervisor === 'object' && typeof f.supervisor.sourceId === 'string' && typeof f.supervisor.sessionId === 'string'
+    ? { sourceId: f.supervisor.sourceId, sessionId: f.supervisor.sessionId } : null;
+  return { first: { text: f.text, supervisor: s } };
+};
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -1082,7 +1092,7 @@ function createEngineSource(agent, deps) {
       try {
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {});
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {}, firstOf(args));
         const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
@@ -1341,14 +1351,20 @@ function createEngineSource(agent, deps) {
       });
     };
   }
-  /* The row above the session list while Codex's program is not found: neither on PATH nor in Codex's VS Code
-     extension (the engine's program()), and no channel of agentTower.chat.codex.channels names one. It is looked for
-     again each time the list is read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found.
-     A look the engine could not answer, as while no conversation host answers (src/engines/index.js askProgram()),
-     changes nothing and tells the window nothing.
-     Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no Codex
-     conversation has been started or opened: many who use these pages never use Codex. */
-  if (deps.backend && typeof deps.backend.engines === 'function' && agent.engine === 'codex') {
+  /* The row above the session list while Codex's or Antigravity's program is not found where the engine looks for it
+     (its program()), and no channel of its channels setting names one. It is looked for again each time the list is
+     read, and when deps.onDidChangeMissingNoted fires, and the row goes once it is found. A look the engine could not
+     answer, as while no conversation host answers (src/engines/index.js askProgram()), changes nothing and tells the
+     window nothing. Its Install offers to install the program (chat/src/host/agent-install.js).
+     Like OpenCode's, it is left out while deps.missingNoted(engine) is false, as in a window where no conversation of
+     that agent has been started or opened: many who use these pages never use Codex or Antigravity. */
+  const MISSING_NOTICES = {
+    codex: { text: 'Codex was not found. Install it with the button here, or install OpenAI\'s Codex extension, or set the program to start in agentTower.chat.codex.channels.',
+      install: 'Install Codex', setting: 'agentTower.chat.codex.channels' },
+    antigravity: { text: 'The Antigravity CLI (agy) was not found. Install it with the button here, or set the program to start in agentTower.chat.antigravity.channels.',
+      install: 'Install Antigravity CLI', setting: 'agentTower.chat.antigravity.channels' },
+  };
+  if (deps.backend && typeof deps.backend.engines === 'function' && Object.prototype.hasOwnProperty.call(MISSING_NOTICES, agent.engine)) {
     const noticeChanged = emitter();
     subs.push(noticeChanged);
     /* Whether the program was looked for and not found; null before the first look. */
@@ -1387,10 +1403,11 @@ function createEngineSource(agent, deps) {
       try { const d = deps.onDidChangeMissingNoted(() => { update(); checkProgram(); }); if (d) subs.push(typeof d === 'function' ? { dispose: d } : d); } catch (_) { /* looked for with each list */ }
     }
     source.onDidChangeSessionsNotice = noticeChanged.event;
+    const said = MISSING_NOTICES[agent.engine];
     source.sessionsNotice = () => (shown ? {
-      text: 'Codex was not found. Install OpenAI\'s Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.',
-      actions: [{ label: 'Show Codex Extension', command: 'extension.open', arguments: [agent.extension] },
-        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: ['agentTower.chat.codex.channels'] }],
+      text: said.text,
+      actions: [{ label: said.install, command: 'agentTower.installAgent', arguments: [agent.engine] },
+        { label: 'Open Settings', command: 'workbench.action.openSettings', arguments: [said.setting] }],
     } : null);
   }
   if (typeof deps.setModel === 'function') {

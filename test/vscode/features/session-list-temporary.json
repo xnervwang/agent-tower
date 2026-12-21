@@ -1,0 +1,29 @@
+{
+  "id": "session-list-temporary",
+  "what": "Temporary conversations: the hourglass toggle beside the New bar starts one, with a marked tab and no row in the list; once closed, a notification says when it is deleted, with Keep and Delete Now; Make Temporary on an open conversation; and in a high contrast theme the toggle focused while off, its focus ring apart from its border",
+  "steps": [
+    "sessions-temporary"
+  ],
+  "looks": [
+    "sessions-temp-toggle-off",
+    "sessions-temp-toggle",
+    "sessions-temp-toggle-light",
+    "sessions-temp-toggle-light-off",
+    "sessions-temp-toggle-hc-off",
+    "sessions-temp-toggle-hc-focus",
+    "sessions-temp-toggle-hc",
+    "sessions-temp-toggle-hc-light-off",
+    "sessions-temp-toggle-hc-light",
+    "sessions-temp-open",
+    "sessions-temp-closed"
+  ],
+  "settings": [
+    "agentTower.temporaryConversations.deleteAfterMinutes"
+  ],
+  "commands": [
+    "agentTower.newTemporaryConversation"
+  ],
+  "views": [
+    "agentTower.sessions"
+  ]
+}

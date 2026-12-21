@@ -1,0 +1,12 @@
+{
+  "id": "dependency-graph",
+  "what": "The conversation dependency graph tab from the session list's title bar, one per window, and the counts of waiting rows on the list's rows",
+  "notInWindow": "no window test step yet; test/vscode/shots/depgraph.js takes its pictures",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.openDependencyGraph"
+  ],
+  "views": []
+}

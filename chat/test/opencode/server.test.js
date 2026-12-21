@@ -104,22 +104,22 @@ test('on Windows a script that starts no opencode.exe is skipped', (t) => {
 
 test('not found, or a configured path that is not there, says how to install', () => {
   const opts = { env: { PATH: '' }, home: '/h', platform: 'linux', isExecutable: () => false, readVersion: () => null };
-  assert.throws(() => findOpenCode(opts), (e) => e instanceof OpenCodeError && e.code === 'notFound' && /opencode\.ai\/install/.test(e.message));
-  assert.throws(() => findOpenCode({ ...opts, configured: '/nope/opencode' }), (e) => e.code === 'configuredNotFound' && e.message.includes('/nope/opencode'));
+  assert.throws(() => findOpenCode(opts), (e) => e instanceof OpenCodeError && e.code === 'notFound' && /opencode\.ai\/v2\/install/.test(e.message)
+    && e.notInstalled === true && e.engine === 'opencode', 'not found where it is looked for: not installed, which Agent Tower offers to install');
+  assert.throws(() => findOpenCode({ ...opts, configured: '/nope/opencode' }), (e) => e.code === 'configuredNotFound' && e.message.includes('/nope/opencode') && e.notInstalled !== true,
+    'a path the settings name that is not there is not marked not installed');
 });
 
-test('the install hint gives OpenCode 2 first, then OpenCode 1 for chatting, as docs/install-opencode.md does', () => {
+test("the install hint gives OpenCode's install script and, for Windows, its npm package, as src/engines/registry.js does", () => {
   const { INSTALL_HINT: hint } = require('../../src/opencode/server');
-  const two = hint.indexOf('`npm install -g @opencode/cli`');
-  const one = hint.indexOf('OpenCode 1 also works for chatting');
-  assert.ok(two >= 0 && one > two, hint);
-  assert.ok(hint.indexOf('opencode.ai/install') > one && hint.indexOf('`npm install -g opencode-ai`') > one, hint);
+  const steps = require('../../../src/engines/registry').byId('opencode').install;
+  assert.ok(hint.includes(`\`${steps.posix}\` on macOS and Linux`) && hint.includes(`\`${steps.win32}\` on Windows`), hint);
   assert.match(hint, /in your user settings, or in the remote machine's settings over Remote-SSH/);
 });
 
 test('the install and update hints say what to do once OpenCode is installed, which needs no reload of the window', () => {
   const { INSTALL_HINT: hint, tooOldError } = require('../../src/opencode/server');
-  assert.match(hint, /^Install OpenCode 2 with `npm install -g @opencode\/cli`, then try again\. OpenCode 1 also works for chatting/);
+  assert.match(hint, /^Install OpenCode with `curl -fsSL https:\/\/opencode\.ai\/v2\/install \| bash` on macOS and Linux, or `npm install -g @opencode\/cli` on Windows, then try again\./);
   assert.equal(tooOldError({ major: 1, minor: 2, patch: 27, text: '1.2.27' }).message,
     'OpenCode 1.2.27 is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.');
   const opts = { env: { PATH: '' }, home: '/h', platform: 'linux', isExecutable: () => false, readVersion: () => null };

@@ -706,5 +706,5 @@ test('index.js wires the part in: a Codex page\'s messages, the sidebar\'s home 
   assert.match(index, /const e = \(backend\.engines\(\) \|\| \[\]\)\.find\(\(x\) => x && x\.id === engine\);\s+return e \? newEnginePick\.programHere\(e\) : null;/, 'as New Conversation\'s auto looks for them');
   assert.match(index, /const renamedSettings = takeRenamedSettings\(\{ vscode, state: context\.globalState, workspaceState: context\.workspaceState, log, tell \}\);/);
   assert.match(index, /try \{ codexCmds\.lookAgain\(\); \} catch \(_\) \{ \/\* not made yet \*\/ \}/, 'after OpenCode is downloaded the link looks for it again');
-  assert.match(index, /missingNoted: \(engine\) => engine !== 'codex' \|\| codexUsed \|\| codexCmds\.codexWanted\(\)/);
+  assert.match(index, /missingNoted: \(engine\) => \(engine === 'codex' \? codexUsed \|\| codexCmds\.codexWanted\(\)/);
 });

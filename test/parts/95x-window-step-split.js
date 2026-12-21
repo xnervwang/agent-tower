@@ -18,6 +18,13 @@
  * steps, for every step and for a few picked; a second run and a dry run write nothing; and, as after a merge, a ui.js
  * still the older way beside the files, with one step changed, one added and one taken out, ends as running that ui.js
  * would; a step changed on both sides is left, and one added to a ui.js already the new way goes last in its window.
+ *
+ * And its features: the made-up test's ui-features.json goes into features/<id>.json, each file its feature as it
+ * was, and a second run and a dry run write nothing. After a merge, the other side's ui-features.json beside this
+ * side's files: a new feature gets its file, a key changed on one side takes that change, a feature taken out on one
+ * side and unchanged on the other goes, and one changed on both, or taken out on one and changed on the other, is left,
+ * named, in ui-features.json or as its file; the same with the older way on this side, nothing taken out without the
+ * other side of the merge, and both ways of a real merge in a git repository of its own.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -280,8 +287,147 @@ async function madeUp({ eq, tmp, vscode }) {
     'a step added the older way to a ui.js already the new way goes last in its window, and the output says so');
 }
 
+/* ---- convert-steps.js on the features of a made-up test ---------------------------------------------------------- */
+
+/* The made-up test's features, as ui-features.json lists them. */
+const FEATURES = [
+  { id: 'first-window', what: 'The first window', steps: ['first'], looks: [], settings: [], commands: [], views: [] },
+  { id: 'main', what: 'The main window', steps: ['second', 'third'], looks: ['main-a'], settings: [], commands: [], views: [] },
+  { id: 'cc-earlier', what: 'The window of an if', steps: ['fourth'], looks: [], settings: [], commands: [], views: [] },
+  { id: 'nowhere', what: 'Shown by no window', steps: [], looks: [], settings: [], commands: [], views: [], notInWindow: 'a check of its own covers it' },
+];
+const extra = (id) => ({ id, what: `The feature ${id}`, steps: ['first'], looks: [], settings: [], commands: [], views: [] });
+/* ui-features.json laid out otherwise than the features' files, as the older way had it. */
+const listText = (list) => `${JSON.stringify(list, null, 1)}\n`;
+const featureText = (f) => `${JSON.stringify(f, null, 2)}\n`;
+const featureFiles = (dir) => {
+  const d = path.join(dir, 'features');
+  return fs.existsSync(d) ? Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f), 'utf8')])) : {};
+};
+const listOf = (dir) => (fs.existsSync(path.join(dir, 'ui-features.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'ui-features.json'), 'utf8')) : null);
+
+async function movesFeatures({ eq, note, tmp, vscode }) {
+  const C = require(path.join(vscode, 'convert-steps.js'));
+  const F = require(path.join(vscode, 'lib', 'features.js'));
+  const quiet = () => {};
+  const withList = (name, opts, list) => { const d = folder(tmp, name, opts); fs.writeFileSync(path.join(d, 'ui-features.json'), listText(list)); return d; };
+  const byFile = (list) => Object.fromEntries(list.map((f) => [`${f.id}.json`, featureText(f)]).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+  /* A test still the older way, its steps and its features. */
+  const dir = withList('features-plain', { vscode, ui: OLD_UI }, FEATURES);
+  const dry = C.convert(dir, { dryRun: true, log: quiet });
+  eq([dry.features, dry.writes.filter((w) => w.startsWith('features/')).length, fs.existsSync(path.join(dir, 'features')), fs.readFileSync(path.join(dir, 'ui-features.json'), 'utf8'),
+    C.olderWay(dir).includes('ui-features.json is there')], [FEATURES.map((f) => f.id), FEATURES.length, false, listText(FEATURES), true],
+  'a dry run says which features of ui-features.json it would move and writes nothing, and the check names ui-features.json');
+  const said = [];
+  const r = C.convert(dir, { log: (l) => said.push(l) });
+  eq([r.left, r.moved.length, r.features, fs.existsSync(path.join(dir, 'ui-features.json')), C.olderWay(dir), said.includes('features into features/: 4; ui-features.json taken out')],
+    [[], 4, FEATURES.map((f) => f.id), false, [], true], 'convert-steps.js moves each feature of ui-features.json into its file with the steps, and takes ui-features.json out');
+  eq(featureFiles(dir), byFile(FEATURES), 'each file holds its feature as it was, keys in their order, two spaces of indent and a newline at the end');
+  eq(F.load(path.join(dir, 'features')).map((f) => f.id), ['cc-earlier', 'first-window', 'main', 'nowhere'], 'lib/features.js reads them in the order of their files\' names');
+  const files = featureFiles(dir);
+  const again = C.convert(dir, { log: quiet });
+  eq([again.writes, again.gone, again.left, again.features, featureFiles(dir)], [[], [], [], [], files], 'run again it changes nothing');
+
+  /* A merge: the files of this side, and the other side's ui-features.json, the older way. The merge base had two
+     features more; since, this side changed main, cc-earlier and first-window and took kept-there and changed-there out,
+     and the other side changed main and cc-earlier, took first-window and nowhere out, changed changed-there and added
+     new-one. */
+  const base = [...FEATURES, extra('kept-there'), extra('changed-there')];
+  const ours = (name) => {
+    const d = withList(name, { vscode, ui: fs.readFileSync(path.join(dir, 'ui.js'), 'utf8'), from: dir }, base);
+    C.convert(d, { log: quiet });
+    const put = (id, f) => fs.writeFileSync(path.join(d, 'features', `${id}.json`), featureText(f));
+    put('main', { ...FEATURES[1], what: 'The main window, its two steps' });
+    put('cc-earlier', { ...FEATURES[2], looks: ['cc-a'] });
+    put('first-window', { ...FEATURES[0], what: 'The first window, alone' });
+    for (const id of ['kept-there', 'changed-there']) fs.rmSync(path.join(d, 'features', `${id}.json`));
+    return d;
+  };
+  const theirs = [{ ...FEATURES[1], looks: ['main-a', 'main-b'] }, { ...FEATURES[2], looks: ['cc-b'] }, extra('kept-there'),
+    { ...extra('changed-there'), what: 'Changed there' }, extra('new-one')];
+  const merged = ours('features-merged');
+  fs.writeFileSync(path.join(merged, 'ui-features.json'), listText(theirs));
+  const reads = { readBase: (rel) => (rel === 'ui-features.json' ? listText(base) : null), readTheirs: (rel) => (rel === 'ui-features.json' ? listText(theirs) : null), readOurs: () => null };
+  const m = C.convert(merged, { log: quiet, ...reads });
+  eq([m.features, m.updated, m.gone, m.dropped.filter((d) => d.startsWith('feature ')).sort()],
+    [['new-one'], ['feature main (from ui-features.json)'], ['features/nowhere.json'],
+      ['feature kept-there (taken out on the side of the files since the merge base)', 'feature nowhere (taken out in ui-features.json since the merge base)']],
+    'merged, a new feature gets its file, one changed on one side takes the change, and one taken out on either side unchanged on the other stays out');
+  eq(JSON.parse(fs.readFileSync(path.join(merged, 'features', 'main.json'), 'utf8')), { ...FEATURES[1], what: 'The main window, its two steps', looks: ['main-a', 'main-b'] },
+    'a feature changed on both sides in keys of its own takes each side\'s change');
+  eq(m.left.slice().sort(), ['feature cc-earlier: ui-features.json and features/cc-earlier.json differ',
+    'feature changed-there: taken out on the side of the files since the merge base, and changed in ui-features.json',
+    'feature first-window: taken out in ui-features.json since the merge base, and features/first-window.json changed since'],
+  'a key changed on both sides, and a feature taken out on one side and changed on the other, are left for the person merging, named, so the script exits 1');
+  const after = featureFiles(merged);
+  eq([listOf(merged), after['cc-earlier.json'], after['first-window.json'], 'changed-there.json' in after, C.olderWay(merged)],
+    [[theirs[1], theirs[3]], featureText({ ...FEATURES[2], looks: ['cc-a'] }), featureText({ ...FEATURES[0], what: 'The first window, alone' }), false, ['ui-features.json is there']],
+    'ui-features.json keeps only what is left, this side\'s files of those stay as they were, and the check still names ui-features.json');
+  const twice = C.convert(merged, { log: quiet, ...reads });
+  eq([twice.writes, twice.gone, twice.left.slice().sort(), featureFiles(merged), listOf(merged)], [[], [], m.left.slice().sort(), after, [theirs[1], theirs[3]]],
+    'run again it changes nothing and names the same three');
+
+  /* The other way round: this side keeps the features the older way, the other side has the files. */
+  const older = ours('features-older');
+  fs.writeFileSync(path.join(older, 'ui-features.json'), listText(theirs));
+  const o = C.convert(older, { log: quiet, readBase: reads.readBase, readTheirs: () => null, readOurs: reads.readTheirs });
+  eq([o.gone, o.left.length], [['features/nowhere.json'], 3], 'with the older way on this side, a feature it took out goes as well, read from HEAD');
+  const unknown = ours('features-no-side');
+  fs.writeFileSync(path.join(unknown, 'ui-features.json'), listText(theirs));
+  const u = C.convert(unknown, { log: quiet, readBase: reads.readBase });
+  eq([u.gone, u.left.length, fs.existsSync(path.join(unknown, 'features', 'nowhere.json'))], [[], 2, true],
+    'without the other side of a merge, no feature is taken out for a side');
+
+  await movesFeaturesInGit({ eq, note, tmp, vscode, dir });
+}
+
+/* The same through git: a merge base with ui-features.json, a branch that moved its features into files and one that
+   changed ui-features.json, merged each way, convert-steps.js reading the merge base and both sides from git. */
+async function movesFeaturesInGit({ eq, note, tmp, vscode, dir }) {
+  const C = require(path.join(vscode, 'convert-steps.js'));
+  const quiet = () => {};
+  if (cp.spawnSync('git', ['--version']).status !== 0) { note('git is not installed here; convert-steps.js reading a merge from git is not tried'); return; }
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+  const git = (root, ...args) => cp.spawnSync('git', ['-c', 'commit.gpgsign=false', '-C', root, ...args], { encoding: 'utf8', env });
+  const theirs = [...FEATURES.slice(0, 3).map((f) => (f.id === 'main' ? { ...f, looks: ['main-a', 'main-b'] } : f)), extra('new-one')];
+  const repo = (name) => {
+    const root = tmp(name);
+    const vs = path.join(root, 'test', 'vscode');
+    fs.mkdirSync(path.join(vs, 'lib'), { recursive: true });
+    fs.copyFileSync(path.join(vscode, 'lib', 'steps.js'), path.join(vs, 'lib', 'steps.js'));
+    fs.copyFileSync(path.join(dir, 'ui.js'), path.join(vs, 'ui.js'));
+    fs.cpSync(path.join(dir, 'steps'), path.join(vs, 'steps'), { recursive: true });
+    fs.writeFileSync(path.join(vs, 'ui-features.json'), listText(FEATURES));
+    git(root, 'init', '-q');
+    git(root, 'add', '-A');
+    git(root, 'commit', '-q', '-m', 'base');
+    git(root, 'branch', '-q', 'older');
+    git(root, 'checkout', '-q', '-b', 'files');
+    C.convert(vs, { log: quiet });
+    git(root, 'add', '-A');
+    git(root, 'commit', '-q', '-m', 'files');
+    git(root, 'checkout', '-q', 'older');
+    fs.writeFileSync(path.join(vs, 'ui-features.json'), listText(theirs));
+    git(root, 'commit', '-q', '-am', 'older');
+    return { root, vs };
+  };
+  const want = { 'cc-earlier.json': featureText(FEATURES[2]), 'first-window.json': featureText(FEATURES[0]), 'main.json': featureText(theirs[1]), 'new-one.json': featureText(extra('new-one')) };
+  const runs = [];
+  for (const [into, from] of [['files', 'older'], ['older', 'files']]) {
+    const { root, vs } = repo(`features-git-${into}`);
+    git(root, 'checkout', '-q', into);
+    const merge = git(root, 'merge', '-q', from);
+    const r = C.convert(vs, { log: quiet });
+    runs.push([into, merge.status !== 0, fs.existsSync(path.join(root, '.git', 'MERGE_HEAD')), r.left, r.features, r.gone, fs.existsSync(path.join(vs, 'ui-features.json')), featureFiles(vs)]);
+  }
+  eq(runs, [['files', true, true, [], ['new-one'], ['features/nowhere.json'], false, want], ['older', true, true, [], ['new-one'], ['features/nowhere.json'], false, want]],
+    'merged either way, git leaves the older side\'s ui-features.json, and convert-steps.js, reading the merge base and both sides from git, moves its new feature and its change and takes out the one it took out');
+}
+
 module.exports = async ({ eq, note, tmp, root }) => {
   const vscode = path.join(root, 'test', 'vscode');
   againstStart({ eq, note, tmp, root, vscode });
   await madeUp({ eq, tmp, vscode });
+  await movesFeatures({ eq, note, tmp, vscode });
 };

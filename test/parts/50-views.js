@@ -56,8 +56,10 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(ws) }];
     const s = sources(vscode, { codex: codexDir, claude: claudeDir, ws }, logo);
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    /* The chat pages' commands (agentTower.chat.*) are registered by chat/index.js, which the host does not start here. */
-    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !control.state.handlers[c]), [], 'every command in the manifest is registered');
+    /* The chat pages' commands (agentTower.chat.*) are registered by chat/index.js, which the host does not start here, and
+       so is Install an Agent, whose installs are the chat pages' (chat/src/host/agent-install.js). */
+    const CHAT_OWN = ['agentTower.installAgent'];
+    eq(pkg.contributes.commands.map((c) => c.command).filter((c) => !c.startsWith('agentTower.chat.') && !CHAT_OWN.includes(c) && !control.state.handlers[c]), [], 'every command in the manifest is registered');
     eq(Object.keys(control.state.views).sort(), ['agentTower.conversations', 'agentTower.resources', 'agentTower.workPlan'], 'the three trees are created');
     eq(Object.keys(control.state.webviews).sort(), ['agentTower.answer', 'agentTower.scheduledTasks', 'agentTower.sessions', 'agentTower.supervisor'],
       'and the Answer view, the Scheduled tasks view, the session list and the Supervisor panel');

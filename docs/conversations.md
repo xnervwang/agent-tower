@@ -34,17 +34,21 @@ If an agent takes longer than 10 seconds to send its list of conversations, you 
 
 ### When Codex can't be found
 
-For a missing Codex program, the note reads `Codex was not found. Install OpenAI's Codex extension, or codex with npm install -g @openai/codex, or set the program to start in agentTower.chat.codex.channels.` You can select **Show Codex Extension** or use **Open Settings** to open `agentTower.chat.codex.channels`.
+For a missing Codex program, the note reads `Codex was not found. Install it with the button here, or install OpenAI's Codex extension, or set the program to start in agentTower.chat.codex.channels.` **Install Codex** offers to install it (see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it)), and **Open Settings** opens `agentTower.chat.codex.channels`.
 
-Agent Tower treats Codex as missing if it can't find the program on `PATH` or in OpenAI's Codex extension and no channel in `agentTower.chat.codex.channels` names a program. You see the note only if you've started or opened a Codex conversation in this window, `agentTower.chat.engine` is `codex`, `agentTower.chat.model` names a Codex model (starts with `codex/`), or Codex has saved conversations on this machine.
+Agent Tower treats Codex as missing if it can't find the program on `PATH`, in OpenAI's Codex extension or where Codex's installers put it, and no channel in `agentTower.chat.codex.channels` names a program. You see the note only if you've started or opened a Codex conversation in this window, `agentTower.chat.engine` is `codex`, `agentTower.chat.model` names a Codex model (starts with `codex/`), or Codex has saved conversations on this machine.
 
 Agent Tower checks for the program each time it reads the list. The note goes away once it finds Codex. For setup, see [Codex conversations](codex.md).
 
+### When the Antigravity CLI can't be found
+
+For a missing Antigravity CLI, the note reads `The Antigravity CLI (agy) was not found. Install it with the button here, or set the program to start in agentTower.chat.antigravity.channels.` with **Install Antigravity CLI** and **Open Settings**. You see it only if you've started or opened an Antigravity conversation in this window, or `agentTower.chat.engine` is `antigravity`.
+
 ### When OpenCode can't be found or can't be read
 
-If Agent Tower can't find OpenCode, the note appears only after you start or open an OpenCode conversation in this VS Code window. It reads `OpenCode was not found. Install OpenCode 2 with npm install -g @opencode/cli, or download it with the button here.` You can select **Download OpenCode** or **Show Logs**.
+If Agent Tower can't find OpenCode, the note appears only after you start or open an OpenCode conversation in this VS Code window. It reads `OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.` You can select **Download OpenCode** or **Show Logs**.
 
-If there's no published OpenCode download for your machine, the note ends with `or set the path of the one you have in agentTower.chat.opencode.path.` instead. The only button is **Show Logs**.
+If there's no published OpenCode download for your machine, the note starts with `OpenCode was not found. Install it with the button here` instead, and **Install OpenCode** shows how to install it (see [Install OpenCode](install-agents.md#opencode)).
 
 With an OpenCode version older than 1.19.6, you see `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.` This note appears even if you haven't used OpenCode in this window.
 

@@ -1,0 +1,15 @@
+{
+  "id": "claude-earlier-lists",
+  "what": "What the session list of the Claude Code extension Agent Tower replaces kept for a Claude Code conversation, its title colour and pin in that extension's global storage folder, and Claude Code's own archive, the project's groups with whether each was folded, and its unread marks in Claude Code's global state in VS Code's state database, given to the conversation's row the first time the session list lists the project's Claude Code conversations, the old files left as they were; a title renamed there is the transcript's and shows without an import",
+  "steps": [
+    "cc-earlier-lists"
+  ],
+  "looks": [
+    "cc-earlier-lists"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.sessions"
+  ]
+}
