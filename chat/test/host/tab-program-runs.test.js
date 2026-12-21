@@ -73,6 +73,14 @@ test('every engine\'s conversation says whether its program runs, among the fiel
     assert.match(src, /remoteFields: \[[^\]]*'runsNow'\]/, `${f}: among its remoteFields`);
     assert.match(src, /runsNow\(\) \{ const p = proc; return !h\.disposed && !!p && !p\.conn\.closed && h\.loadedGen === p\.gen; \}/, `${f}: loaded on the program that runs`);
   }
+  /* The window's wrapper of a conversation, which the session manager holds, passes it on. */
+  const { withModelChoice } = require('../../src/host/model-choice');
+  const program = { runs: true };
+  const wrapped = withModelChoice({ on: () => () => {}, runsNow: () => program.runs }, { needsChoice: false, choose: async () => null, tell: () => {} });
+  const seen = [wrapped.runsNow()];
+  program.runs = false;
+  seen.push(wrapped.runsNow());
+  assert.deepStrictEqual(seen, [true, false], 'the wrapper the session manager holds answers runsNow() as its conversation does');
   const index = read('chat/index.js');
   assert.match(index, /const programRunsHere = \(id\) => programRunsOf\(manager, id\);/);
   assert.match(index, /const state = tabStateOf\(dotOf\(activity, planAsks\.asks\(s\)\), \{ running: s && s\.running, programRuns: id \? programRunsHere\(id\) : null \}\);/);

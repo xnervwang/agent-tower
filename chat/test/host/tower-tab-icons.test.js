@@ -310,7 +310,7 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   /* Every conversation's tab takes its state's icon, a supervisor's tab the supervisor's of that state; an unread reply
      or a conversation marked unread changes only its title, where the window adds the envelope for every agent alike
      (label). */
-  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const lit = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*const state = s && s\.running === false \? NOT_RUNNING\[lit\] : lit;\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];\n\s*\};/);
+  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = tabStateOf\(dotOf\(activity, planAsks\.asks\(s\)\), \{ running: s && s\.running, programRuns: id \? programRunsHere\(id\) : null \}\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];\n\s*\};/);
   assert.match(INDEX, /const \{ logoFiles, tabIconSets, missingIconSets, stewardOf \} = require\('\.\/src\/host\/logo'\);/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);

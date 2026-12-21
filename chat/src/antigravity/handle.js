@@ -1025,8 +1025,8 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
          latest turns, and with `opts.before` the turns before them (host/turn-pages.js). */
       history(o) { return Promise.resolve(turnPages.historyPage(h.events.slice(), o)); },
       remoteFields: ['programVersion', 'runsNow'],
-      /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the agy that runs,
-         as the listing gives `live`. */
+      /* Whether the conversation's program runs now (src/engines/contract.js runsNow): it is loaded on the program that
+         runs, as the listing gives `live`. */
       runsNow() { const p = proc; return !h.disposed && !!p && !p.conn.closed && h.loadedGen === p.gen; },
       askPermission(params, rpcId, again = '') {
         return new Promise((resolve) => {

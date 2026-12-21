@@ -256,6 +256,7 @@ function withModelChoice(inner, deps) {
     'resumeQueue',
     'resumeTurn',
     'retrySafetyBuffered',
+    'runsNow',
     'sandboxInfo',
     'savedModel',
     'selectChromeBrowser',
