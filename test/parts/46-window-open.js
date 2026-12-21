@@ -92,7 +92,9 @@ module.exports = async ({ eq, tmp, root }) => {
       const said = [];
       const folder = { uri: { scheme: 'file', fsPath: path.join(at.appRoot, 'ws') } };
       const shown = wo.bringToFront({ env: { appRoot: at.appRoot }, workspace: { workspaceFolders: [folder] } }, (m) => said.push(m));
-      eq([shown, runs.map((r) => [r[0], r[1]])], [true, [[at.cli, [folder.uri.fsPath]]]],
+      /* On Windows each path is quoted, as the shell runs the .cmd. */
+      const q = (s) => (process.platform === 'win32' ? `"${s}"` : s);
+      eq([shown, runs.map((r) => [r[0], r[1]])], [true, [[q(at.cli), [q(folder.uri.fsPath)]]]],
         `for the ${label} layout, the command line in that install brings the window to the front`);
     }
     /* The Windows desktop build of VS Code 1.147, from its archive and its installer alike, keeps its app in a folder
