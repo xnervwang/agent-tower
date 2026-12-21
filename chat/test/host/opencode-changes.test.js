@@ -79,7 +79,10 @@ test('a click reads the changes once and opens them in a multi-file diff, each f
   const [added, changed, deleted] = arg.resources;
   assert.equal(added.originalUri, undefined, 'an added file has no left side');
   assert.equal(deleted.modifiedUri, undefined, 'a deleted file has no right side');
-  assert.equal(changed.modifiedUri.path, '/w/app/c.txt', 'files are named from the repository\'s root, by their own path');
+  /* From the root '/w', not the conversation's folder '/w/app'; resolved as this platform resolves it, so on Windows
+     with the current drive in front. */
+  const fromRoot = s.vscode.Uri.file(path.resolve(THREE.root, 'app', 'c.txt')).path;
+  assert.equal(changed.modifiedUri.path, fromRoot, 'files are named from the repository\'s root, by their own path');
   assert.equal(changed.modifiedUri.scheme, O.CHANGES_SCHEME);
   const provider = s.vscode.rec.providers.get(O.CHANGES_SCHEME);
   assert.equal(provider.provideTextDocumentContent(changed.originalUri), 'one\ntwo\n');
