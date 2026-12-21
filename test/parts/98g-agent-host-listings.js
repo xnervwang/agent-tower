@@ -7,7 +7,7 @@
  * The host's listings (src/agent-host/listings.js): one at a time in each lane, the asks of one connection with the same
  * options sharing a run, and none started while a message handed to a conversation has not been taken, for a while at
  * most. A listing that waits for its program's answers holds back neither another lane's listings nor, once it ends, the
- * next one of its own lane for as long as it took. Then a host with the
+ * next one of its own lane for as long as it took; one that ends slowMs or more after its ask is logged. Then a host with the
  * fake engine of test/fake-host-engine.js, asked for three listings at once by a connection whose message comes while
  * the first of them runs: the conversation takes in the message, over a few turns of the event loop, before the next
  * listing starts, and the two asks with the same options are answered by one listing.
@@ -134,6 +134,28 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(ran, false, 'a listing asked while a message has not reached its program waits for it');
     await c.advance(100);
     eq([ran, await soon(p)], [true, 'listed'], 'for at most HOLD_MAX_MS after it was asked, then it runs though the message has not reached its program yet');
+  }
+  {
+    /* A listing that ends slowMs or more after it was asked is logged with how long it waited to start and ran; a quicker
+       one is not. */
+    const c = clock();
+    let busy = 0;
+    let done = null;
+    const lines = [];
+    const q = createListings({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, gapMaxMs: 0, busy: () => busy, log: (l) => lines.push(l), slowMs: 5000 });
+    const a = q.run('a', () => new Promise((r) => { done = r; }), 'opencode');
+    const b = q.run('b', () => 'quick', 'opencode');
+    await turn(); await turn();
+    await c.advance(6000);
+    busy += 40;
+    done('slow');
+    eq([await a, await soon(b)], ['slow', 'quick'], 'both listings answer');
+    eq(lines, ['listing (opencode) waited 0 ms to start and ran 6000 ms, the thread busy 40 ms of it; 1 more waiting in its lane',
+      'listing (opencode) waited 6000 ms to start and ran 0 ms, the thread busy 0 ms of it; 0 more waiting in its lane'],
+    'the one that ran 6 s and the one that waited 6 s behind it are logged, with the lane and how busy the thread was');
+    lines.length = 0;
+    eq(await soon(q.run('c', () => 'fast')), 'fast', 'a listing of no lane answers');
+    eq(lines, [], 'one that ends within slowMs of its ask is not logged');
   }
 
   /* ── In a host ── */

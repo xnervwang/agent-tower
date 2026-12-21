@@ -24,14 +24,16 @@
  *     holdMaxMs after it was asked, well within the time a window waits for its answer (src/session-list.js PAGE_MS): a
  *     program that takes seconds to start would otherwise hold every listing asked meanwhile past it.
  *
- * createListings({ holding, now, setTimer, clearTimer, defer, gapMaxMs, holdStepMs, holdMaxMs, busy }) gives
+ * createListings({ holding, now, setTimer, clearTimer, defer, gapMaxMs, holdStepMs, holdMaxMs, busy, log, slowMs }) gives
  *   run(key, job, lane)   Promise of what job() resolves to; '' as the key shares the run with no other ask; `lane`
  *                         defaults to ''
  *   nudge()         holding() may have turned false: a queue waiting only for that looks again now
  *   stop(error)     refuses the asks still waiting with `error`; the ones already running are left to finish
  *   size()          the asks waiting and running, in every lane
  * busy() gives how long the thread has been busy so far, in milliseconds (by default the event loop's own count,
- * performance.eventLoopUtilization); where it gives no number, a listing's whole run counts as busy.
+ * performance.eventLoopUtilization); where it gives no number, a listing's whole run counts as busy. A listing that
+ * ended slowMs or more after it was asked is logged with how long it waited to start, how long it ran and how much of
+ * that the thread was busy, and how many asks waited behind it in its lane.
  */
 const { AsyncResource } = require('async_hooks');
 const { performance } = require('perf_hooks');
@@ -41,11 +43,13 @@ const GAP_MAX_MS = 2000;
 const HOLD_STEP_MS = 50;
 /* How long a listing waits at most for a message just handed to reach its program. */
 const HOLD_MAX_MS = 2000;
+/* A listing that takes this long from its ask to its end is logged: half of what a window waits (PAGE_MS). */
+const SLOW_MS = 5000;
 const threadBusy = () => { try { return performance.eventLoopUtilization().active; } catch (_) { return NaN; } };
 
 function createListings({ holding = () => false, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, defer = setImmediate,
-  gapMaxMs = GAP_MAX_MS, holdStepMs = HOLD_STEP_MS, holdMaxMs = HOLD_MAX_MS, busy = threadBusy } = {}) {
-  /* lane -> { queue, running, starting, timer, nextAt } */
+  gapMaxMs = GAP_MAX_MS, holdStepMs = HOLD_STEP_MS, holdMaxMs = HOLD_MAX_MS, busy = threadBusy, log = null, slowMs = SLOW_MS } = {}) {
+  /* lane -> { name, queue, running, starting, timer, nextAt } */
   const lanes = new Map();
   let stopped = null;
   /* A job runs in the context the queue was made in, not in that of whichever ask happened to start it: a job that
@@ -54,7 +58,7 @@ function createListings({ holding = () => false, now = Date.now, setTimer = setT
   const held = () => { try { return holding() === true; } catch (_) { return false; } };
   const laneOf = (name) => {
     let l = lanes.get(name);
-    if (!l) { l = { queue: [], running: false, starting: false, timer: null, nextAt: 0 }; lanes.set(name, l); }
+    if (!l) { l = { name, queue: [], running: false, starting: false, timer: null, nextAt: 0 }; lanes.set(name, l); }
     return l;
   };
   /* Whether the first listing in lane `l` is still held for a message just handed to a conversation. */
@@ -84,6 +88,13 @@ function createListings({ holding = () => false, now = Date.now, setTimer = setT
         l.running = false;
         const spent = busyNow() - busyAt;
         const took = Number.isFinite(spent) ? spent : now() - began;
+        const waited = began - item.askedAt, ran = now() - began;
+        if (typeof log === 'function' && waited + ran >= slowMs) {
+          try {
+            log(`listing (${l.name || 'every engine'}) waited ${waited} ms to start and ran ${ran} ms, the thread busy ${Number.isFinite(spent) ? `${Math.round(spent)} ms` : 'an unknown time'} of it;`
+              + ` ${l.queue.length} more waiting in its lane`);
+          } catch (_) { /* not logged */ }
+        }
         l.nextAt = now() + Math.min(gapMaxMs, Math.max(0, took));
         pump(l);
       });
