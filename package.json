@@ -1750,7 +1750,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify when a conversation stops with a reply you have not read (a bell). This notification comes only for conversations that a VS Code window on this machine shows in a tab or in the **Agent Tower Chat** sidebar. It is skipped for a conversation that a supervisor manages and for a temporary conversation. It is also skipped when something other than you started the turn and you wrote nothing in it: a supervisor's message on your behalf, a scheduled prompt, a wake-up, a message from another conversation, a message a sub-agent sent while running, or an outside event. Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with a reply you have not read. Its row in the **Conversations** sidebar also shows a bell until you read the reply. You get the notification only for a conversation shown in a tab or in the **Agent Tower Chat** sidebar of a VS Code window on this machine. Temporary conversations and conversations a supervisor manages don't get this notification. If you wrote nothing during the turn, you also get no notification when the turn started with a scheduled prompt, a wake-up, an outside event, or a message from a supervisor acting on your behalf, another conversation, or a running sub-agent. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",
@@ -1835,7 +1835,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode, and choosing a model on the OpenCode chat page does not change which agent New Conversation starts."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, antigravity/<model> for Antigravity, or any other provider/model, such as amazon-bedrock/us.xai.grok-4.7, for OpenCode. Setting this value does not select an agent. New Conversation starts the agent shown on the New bar in the Conversations sidebar. If you use Choose Model for New Conversations to pick another agent's model, the command also selects that agent on the bar. Existing conversations keep their models. If you leave this setting empty or it names another agent's model, Claude Code and Codex use their default models. OpenCode asks you to choose a model at the first message and uses it for later OpenCode conversations. Agent Tower saves the choice in this setting only when agentTower.chat.engine is opencode, and choosing a model on the OpenCode chat page does not change which agent New Conversation starts."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1892,7 +1892,7 @@
         "agentTower.chat.dailyTip": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a tip about an Agent Tower feature under the wordmark of a new conversation's empty page, with a link to the handbook. Each day brings the next tip, the same in every window. When this is off, a Claude Code page shows Claude Code's own tips there again."
+          "markdownDescription": "On the empty page of a new conversation, show a tip about an Agent Tower feature and a handbook link below the wordmark. All windows show the same tip and switch to the next one each day. Turning this off restores Claude Code's own tips in that spot."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",
@@ -1987,14 +1987,14 @@
             "opencode"
           ],
           "enumDescriptions": [
-            "The first of Claude Code, Codex, Antigravity and OpenCode whose program is found on this machine, or OpenCode when none is.",
+            "Checks for agent programs on this machine in order (Claude Code, Codex, Antigravity, OpenCode) and selects the first one found, or OpenCode if none is found.",
             "Claude Code: the claude program and its own harness.",
             "Codex: codex app-server and its own harness.",
             "Antigravity: Google Antigravity's agy acp and its own harness.",
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, Antigravity, OpenCode. If it finds none, it picks OpenCode. If you set it to `claude`, `codex`, `antigravity` or `opencode`, the bar switches to that agent, as if you had picked it there; switching back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of the agent it names. **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation** each start their named agent regardless of this setting."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower checks your machine for Claude Code, Codex, Antigravity and OpenCode in that order, selecting the first program it finds or using OpenCode if it finds none. Setting `claude`, `codex`, `antigravity` or `opencode` selects that agent just as picking it on the bar would, and the bar keeps that selection when you switch back to `auto`. This setting does not change which agent starts when you run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** or **New OpenCode Conversation**. `#agentTower.chat.model#` sets the model for new conversations; its description says which agent each value is for."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -2241,7 +2241,7 @@
             }
           ],
           "scope": "machine",
-          "markdownDescription": "Ways to start Antigravity's `agy`. Each channel names a program, arguments that go before the extension's own, and environment variables, such as `{ \"name\": \"API key\", \"env\": { \"GEMINI_API_KEY\": \"...\" } }`. Antigravity conversations run on the first channel. To sign the program in to its own account, run **Sign In to Claude Code or Codex** and pick Antigravity, which runs `agy acp --login` in a terminal."
+          "markdownDescription": "Each channel in this list is a way to start Antigravity's `agy`. A channel has a name and can include a program, arguments to pass before the extension's own arguments, and environment variables, as in `{ \"name\": \"API key\", \"env\": { \"GEMINI_API_KEY\": \"...\" } }`. Antigravity conversations run on the first channel. To sign `agy` in, run **Sign In to Claude Code or Codex** and pick Antigravity; the command then runs `agy acp --login` in a terminal."
         },
         "agentTower.chat.claude.detachedEndNotices": {
           "type": "boolean",
@@ -2494,19 +2494,19 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), Claude Code, Codex, Antigravity and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish, unless it is waiting for your approval, for an answer to a question or for an MCP server's form, and stops Codex, Antigravity and OpenCode turns. With no turn running, closing or reloading the window also stops Claude Code's background commands and subagents within two seconds. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex, Antigravity and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, conversations run in the window. Closing a chat tab stops its turn. Closing or reloading the window lets a Claude Code turn finish unless it is waiting for your approval, an answer to a question or an MCP server's form. It stops Codex, Antigravity and OpenCode turns. If no turn is running when you close or reload the window, Claude Code's background commands and subagents stop within two seconds. Changes take effect when you reload the window. To stop both the background process and the conversations it runs, use **Agent Tower: Stop Background Conversations**."
         },
         "agentTower.chat.scheduledTasks": {
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Show the **Scheduled tasks** tab in the bottom panel, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose, through Agent Tower's background host, so `#agentTower.chat.runInBackground#` must be on. While this is off, no task runs."
+          "markdownDescription": "Show the **Scheduled tasks** tab in the bottom panel, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose. Tasks run through Agent Tower's background process and require both this setting and `#agentTower.chat.runInBackground#` to be on."
         },
         "agentTower.chat.scheduledNewConversations": {
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, in a folder you choose, with the agent, model, effort and mode you choose, in place of sending its prompt to an existing conversation. Used only while `#agentTower.chat.scheduledTasks#` is on. While this is off, such tasks are shown in the Scheduled tasks view and do not run."
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2583,7 +2583,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Give Claude Code, Codex and OpenCode conversations the tools that ask for a scheduled task for themselves, which waits for your approval in the Scheduled tasks view, while `#agentTower.chat.scheduledTasks#` is on. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "While `#agentTower.chat.scheduledTasks#` is on, give each Claude Code, Codex and OpenCode conversation tools to request its own scheduled task. The task waits for your approval in the Scheduled tasks view. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
@@ -2601,7 +2601,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running Antigravity, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
+          "markdownDescription": "When your time zone differs from the Antigravity machine's time zone (for example, over Remote-SSH), Agent Tower sends the model a note with your time zone. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellOpenCodeYourTimeZone": {
           "type": "boolean",

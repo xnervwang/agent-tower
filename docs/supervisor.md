@@ -1,6 +1,6 @@
 # Supervisor panel
 
-In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, OpenCode or Antigravity conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
+In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, Antigravity or OpenCode conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
 
 ## Find the panel
 
@@ -80,7 +80,7 @@ You can make an OpenCode conversation a supervisor in any [token mode](token-cos
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
-For Antigravity, you also need a trusted workspace with the work plan on. An Antigravity conversation can be a supervisor only while Antigravity loads the copy of the work plan plugin that Agent Tower installs in Antigravity's plugins folder. Antigravity doesn't load it if you turned the plugin off in Antigravity's own settings or if another plugin of the same name is already in that folder.
+For Antigravity, you also need a trusted workspace with the work plan on. Agent Tower installs its own copy of the work plan plugin in Antigravity's plugins folder, where Antigravity finds plugins automatically. An Antigravity conversation can be a supervisor only while that copy is in the folder and Antigravity has it loaded. Turning off the plugin in Antigravity's own settings prevents it from loading. If the folder already contains another plugin with the same name, Agent Tower skips installing its own copy.
 
 ### When the conversation in front can't be one
 
@@ -151,7 +151,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full, and nothing on it can be unticked to make room.
 
-Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one per request. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -188,7 +188,7 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Move conversations to another supervisor | Claude Code, Antigravity |
 | Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
 
-A new conversation that an Antigravity supervisor starts for you is an Antigravity conversation, and you can't make it [temporary](temporary-conversations.md).
+When you ask an Antigravity supervisor to start a conversation, the new one runs in Antigravity, and you can't make it [temporary](temporary-conversations.md).
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -196,9 +196,9 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python command that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
-You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff from a conversation it leads.
+You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff, in which a conversation passes your words on to its lead because they belong elsewhere.
 
 When you ask to archive conversations, Agent Tower skips any that are working, waiting for you, or running background work. It tells the supervisor why it skipped each one and archives the rest.
 
