@@ -4586,7 +4586,8 @@ async function main() {
          conversations in the conversation host, as by default: Claude Code on the stand-in claude program and Codex on
          the stand-in app-server, which plays a rename from a shell's command line and lists the threads it renamed. */
       const q = { exts: path.join(root, 'exts-retitle-shells'), user: path.join(root, 'user-retitle-shells'), folder: p.folder, control: path.join(root, 'ctl-retitle-shells') };
-      const homes = cleanEnv(path.join(root, 'home-retitle-shells'), {});
+      const homeR = path.join(root, 'home-retitle-shells');
+      const homes = cleanEnv(homeR, {});
       const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-retitle-shells'), CODEX_HOME: path.join(root, 'codex-home-retitle-shells'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
         ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
       for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
@@ -4611,6 +4612,10 @@ async function main() {
         await require('./lib/retitle-shells').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow });
       } finally {
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-retitle-shells'), { recursive: true }); } catch (e) { console.log(`  note  the retitle-shells window's logs were not copied: ${e.message}`); }
+        try {
+          fs.cpSync(path.join(homeR, '.agent-tower', 'run'), path.join(OUT, 'host-run-retitle-shells'), { recursive: true,
+            filter: (src) => { try { return fs.statSync(src).isDirectory() || /\.(log|json)$/.test(src); } catch (_) { return false; } } });
+        } catch (e) { console.log(`  note  the retitle-shells window's conversation host logs were not copied: ${e.message}`); }
         for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
       }
     }
