@@ -430,6 +430,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
 .name:not(.sup){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.name.whole{display:block;-webkit-line-clamp:none;line-clamp:none}
 .name.sup{padding-right:22px}.name .steward{margin-right:-22px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
@@ -501,13 +502,22 @@ const fitTitle = () => {
   t.title = t.dataset.full;
 };
 /* A row's title that the line clamp cuts at the end of its second line has the whole title as its hover, before what a
-   click does, which is the hover of one that is whole. */
+   click does, which is the hover of one that is whole. The clamp cuts a title that is taller with the clamp lifted
+   (.name.whole) than with it. Both heights are measured in place, so at the title's own width and in its own font, and
+   the clamp is back before anything is drawn. The title's scroll height is not a measure of it: by CSS Overflow 4 (the
+   continue property) what the clamp hides does not extend the scrollable overflow area, so a browser that follows it
+   gives a cut title the scroll height of a whole one. All the titles are measured lifted and then all clamped, two
+   layouts however many rows there are. Run after fitScroll(), so that lifting the clamps does not bring a scroll bar
+   that would narrow the titles while they are measured. */
 const fitNames = () => {
-  for (const a of document.querySelectorAll('li.row a.name')) {
-    if (a.dataset.go === undefined) a.dataset.go = a.title;
-    const hover = a.scrollHeight > a.clientHeight + 1 ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
+  const names = Array.from(document.querySelectorAll('li.row a.name'));
+  for (const a of names) { if (a.dataset.go === undefined) a.dataset.go = a.title; a.classList.add('whole'); }
+  const lifted = names.map((a) => a.getBoundingClientRect().height);
+  for (const a of names) a.classList.remove('whole');
+  names.forEach((a, i) => {
+    const hover = lifted[i] > a.getBoundingClientRect().height + 1 ? a.textContent + '\\n' + a.dataset.go : a.dataset.go;
     if (a.title !== hover) a.title = hover;
-  }
+  });
 };
 const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); fitNames(); };
 window.addEventListener('resize', fitTitle);
