@@ -10,8 +10,10 @@
  *
  *   OpenCode     the plugin's schedule_create, schedule_list, schedule_update and schedule_delete tools
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
- *   Claude Code  schedule-task.py <create|list|update|delete> from its Bash tool, the tool's parameters as one JSON
- *                object in a here-document on the script's line (none for list)
+ *   Claude Code  schedule-task.py <create|list|update|delete> from its Bash or PowerShell tool, the tool's parameters
+ *                as one JSON object in a here-document on the script's line, or in PowerShell in a here-string or a
+ *                string piped straight into the script (none for list); the command is read the way that tool's shell
+ *                reads it (chat/src/host/shell-calls.js shellDialect())
  *
  * A request is confirmed only by a call of its op in that conversation's own events, made the way `via` says ('tool'
  * or 'command', which must be its agent's way), whose parameters are those of the request (`call`) as JSON is compared:
@@ -23,7 +25,7 @@
  *
  * No editor API here.
  */
-const { scriptRuns } = require('../../chat/src/host/shell-calls');
+const { scriptRuns, shellCommand, shellDialect } = require('../../chat/src/host/shell-calls');
 const approvedCalls = require('../../chat/src/host/approved-calls');
 
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -50,12 +52,13 @@ function canon(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 
-/* Each run of schedule-task.py in `command`, as { op, call }: `call` the JSON object of its here-document, {} for a list
-   without one; a run whose input is not a JSON object, or comes from anything but a here-document on its line, is left
-   out, since what the script read cannot be told from the command. */
-function commandCalls(command) {
+/* Each run of schedule-task.py in `command`, read in `dialect` (shell-calls.js scriptRuns()), as { op, call }: `call`
+   the JSON object of its here-document, or in PowerShell of the here-string or string piped into it, {} for a list
+   without one; a run whose input is not a JSON object, or comes from anything else, is left out, since what the script
+   read cannot be told from the command. */
+function commandCalls(command, dialect = 'posix') {
   const out = [];
-  for (const r of scriptRuns(command, SCRIPT)) {
+  for (const r of scriptRuns(command, SCRIPT, dialect)) {
     const op = r.args[0];
     if (!OPS.includes(op) || r.args.length > 2) continue;
     if (r.stdin === undefined) continue;
@@ -68,10 +71,12 @@ function commandCalls(command) {
 }
 
 /*
- * deps (all optional): now(), confirmMs, pollMs, log(line).
+ * deps (all optional): now(), confirmMs, pollMs, log(line), and platform, process.platform's value for the machine the
+ * conversations run on (that one by default).
  */
 function createScheduleCalls(deps = {}) {
   const now = deps.now || Date.now;
+  const platform = deps.platform || process.platform;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const pollMs = deps.pollMs || POLL_MS;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
@@ -98,8 +103,9 @@ function createScheduleCalls(deps = {}) {
       const input = ev.input && typeof ev.input === 'object' && !Array.isArray(ev.input) ? ev.input : {};
       const toolId = String(ev.id || '');
       if (BY_COMMAND.includes(engine)) {
-        if (name !== 'Bash' || typeof input.command !== 'string') return;
-        for (const c of commandCalls(input.command)) saw(id, { op: c.op, call: canon(c.call), via: 'command', toolId });
+        const command = shellCommand(engine, name, input);
+        if (command === null) return;
+        for (const c of commandCalls(command, shellDialect(engine, name, platform))) saw(id, { op: c.op, call: canon(c.call), via: 'command', toolId });
         return;
       }
       const m = TOOL.exec(name);
