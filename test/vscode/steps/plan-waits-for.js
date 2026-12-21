@@ -49,7 +49,7 @@ module.exports = {
       const tip3 = await hoverText(rowLoc('agentTower.workPlan', '3. Review'));
       check(tip3.includes('waiting for "Keeps a brief"') && tip3.includes('It is doing: Port the importer'),
         'the hover of a row waiting for a conversation links to it and says what that conversation is doing', tip3);
-      await look('plan-waits-for-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row 3. Review in the Work plan view: the title in bold, waiting on another conversation for 3h, then just under it a link reading waiting for "Keeps a brief" in the link colour, then It is doing: Port the importer, and last the date and time the row was opened.' },
+      await look('plan-waits-for-hover', { pointer: true, toasts: true, expect: 'A hover box beside the row 3. Review in the Work plan view: the title in bold, waiting on another conversation for 3h, then on the next line a link reading waiting for "Keeps a brief" in the link colour, then It is doing: Port the importer, and last the date and time the row was opened, each on a line of its own with the same space between them.' },
         page.locator('.monaco-hover, .workbench-hover').first());
       const link3 = hoverLink('waiting for "Keeps a brief"');
       if (await link3.count()) {
