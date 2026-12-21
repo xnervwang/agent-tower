@@ -200,7 +200,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   /* A dependent speaking a newer protocol than this build. */
   {
     const fetched = [];
-    const gallery = { version: '2.0.0', protocol: 2, accepts: [2, 1] };
+    /* The gallery's release is newer than this build, whatever version the build has. */
+    const own = require(path.join(root, 'package.json')).version.split('.').map(Number);
+    const gallery = { version: `${own[0] + 1}.0.0`, protocol: 2, accepts: [2, 1] };
     const fetchFn = async (url, init) => {
       fetched.push(url);
       if (/extensionquery/.test(url)) {
