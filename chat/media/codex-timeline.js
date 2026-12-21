@@ -55,23 +55,94 @@
     if (raw && typeof raw === 'object') return raw;
     try { const v = JSON.parse(String(raw || '')); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; }
   };
-  /* A command line without the shell it was handed to: `/bin/bash -lc 'ls -la'` is `ls -la`; one that names no shell is
-     left as it is. Codex's own parse (commandActions) is used before this. */
-  const WRAPPER = /^\s*(?:(?:\/usr)?\/bin\/)?(?:env\s+)?(?:ba|z|da|k)?sh\s+-l?c\s+([\s\S]+)$/;
+  /*
+   * The script out of a command line, as the conversation host reads it (chat/src/host/shell-calls.js lineScript(), with
+   * posixWords(), programDialect() and listScript()). The page cannot load that file, so this is a copy of that reading:
+   * a change to one is to be made in the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same
+   * script for each line it tries. Codex reports a command as the words it started the command's shell with, joined by
+   * shlex into one line quoted for a POSIX shell, a word in several quoted chunks where it needs them. The line is split
+   * into words as a POSIX shell splits it (posixWords: null for a line it would read as more than words); a list that
+   * starts PowerShell (powershell or pwsh, with or without a folder and .exe) with only -NoLogo and -NoProfile before
+   * -Command or -c and the script as its last word runs that script, and so does one that starts bash, zsh or sh with -c
+   * or -lc and the script as its only other word (wordsScript; null for any other list).
+   */
+  const POSIX_SPECIAL = '|&;<>()$`*?[{}';
+  function posixWords(text) {
+    const s = String(text);
+    const words = [];
+    let word = null;
+    const add = (t) => { word = (word === null ? '' : word) + t; };
+    for (let i = 0; i < s.length;) {
+      const c = s[i];
+      if (c === ' ' || c === '\t' || c === '\n') { if (word !== null) words.push(word); word = null; i++; continue; }
+      if (c === "'") {
+        const j = s.indexOf("'", i + 1);
+        if (j < 0) return null;
+        add(s.slice(i + 1, j));
+        i = j + 1;
+        continue;
+      }
+      if (c === '"') {
+        let j = i + 1, t = '';
+        for (;;) {
+          if (j >= s.length || s[j] === '$' || s[j] === '`') return null;
+          if (s[j] === '"') break;
+          if (s[j] === '\\' && '"\\$`\n'.includes(s[j + 1] || 'x')) { if (s[j + 1] !== '\n') t += s[j + 1]; j += 2; continue; }
+          t += s[j++];
+        }
+        add(t);
+        i = j + 1;
+        continue;
+      }
+      if (c === '\\') {
+        if (i + 1 >= s.length) return null;
+        if (s[i + 1] !== '\n') add(s[i + 1]);
+        i += 2;
+        continue;
+      }
+      if (POSIX_SPECIAL.includes(c) || ((c === '#' || c === '~') && word === null)) return null;
+      add(c);
+      i++;
+    }
+    if (word !== null) words.push(word);
+    return words;
+  }
+  function programDialect(word) {
+    const base = String(word || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+    if (base === 'pwsh' || base === 'powershell') return 'powershell';
+    return base === 'bash' || base === 'zsh' || base === 'sh' ? 'posix' : '';
+  }
+  const PS_OPTIONS = ['-nologo', '-noprofile'];
+  function wordsScript(words) {
+    const w = words.map(String);
+    const shell = w.length ? programDialect(w[0]) : '';
+    if (shell === 'powershell') {
+      let i = 1;
+      while (i < w.length && PS_OPTIONS.includes(w[i].toLowerCase())) i++;
+      return /^-(command|c)$/i.test(w[i] || '') && i + 2 === w.length ? w[i + 1] : null;
+    }
+    return shell === 'posix' && w.length === 3 && /^-l?c$/.test(w[1]) ? w[2] : null;
+  }
+  /* A command line without the shell it was handed to: `/bin/bash -lc 'ls -la'` is `ls -la`, and the line Codex reports
+     on Windows, `"C:\\…\\powershell.exe" -Command '…'`, the PowerShell script; any other line is left as it is. Codex's
+     own parse (commandActions) is used before this. */
   function unwrapShell(command) {
-    const s = String(command || '').trim();
-    const m = WRAPPER.exec(s);
-    if (!m) return s;
-    const body = m[1].trim();
-    if (/^'[\s\S]*'$/.test(body)) return body.slice(1, -1).replace(/'\\''/g, "'");
-    if (/^"[\s\S]*"$/.test(body)) return body.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
-    return body;
+    const s = String(command || '');
+    const w = posixWords(s);
+    const script = w ? wordsScript(w) : null;
+    return script === null ? s.trim() : script;
   }
   /* The command a call ran as Codex's page names it: the commands Codex read out of the line (its input's
      commandActions), joined as Codex's page joins them, else the line without its shell. Each of those commands goes
      without a shell too: as Codex starts a command its automatic review looks at, it gives the whole line, shell and
-     all, as the one command it read out of it, and its call's input is the one it started with. */
-  const commandLine = (input) => unwrapShell(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '');
+     all, as the one command it read out of it, and its call's input is the one it started with. A command given as its
+     list of words is read as those words, and shown joined when they start no such shell. */
+  function commandLine(input) {
+    if (typeof input.command === 'string') return unwrapShell(input.command);
+    if (!Array.isArray(input.command)) return '';
+    const script = wordsScript(input.command);
+    return script === null ? input.command.join(' ') : script;
+  }
   function shellCommand(raw) {
     const input = inputOf(raw);
     const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? unwrapShell(a.command) : '')).filter(Boolean) : [];

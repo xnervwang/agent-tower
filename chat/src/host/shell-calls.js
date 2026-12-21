@@ -682,6 +682,10 @@ function listScript(words) {
  * command's shell with (derive_exec_args() in its core crate), which its app-server joins into the line it reports
  * (shlex_join()). Any other line is run as it is by a POSIX shell. null for a line that starts PowerShell in another
  * way.
+ *
+ * A Codex page shows a command by the same reading (chat/media/codex-timeline.js unwrapShell()), in a copy of this,
+ * posixWords() and programDialect() of its own, since the page cannot load this file: a change to one is to be made in
+ * the other, and chat/test/ui/codex-shell-line.test.js holds the two to the same script.
  */
 function lineScript(line) {
   const s = String(line);
