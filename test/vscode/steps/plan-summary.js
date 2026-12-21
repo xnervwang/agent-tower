@@ -37,6 +37,9 @@ module.exports = {
     const f = await answerFrame({ title: 'Asked about the release branch' });
     const shown = f && await answerSays(f);
     check(!!shown && shown.question === Q1 && /^Row 1: Pick the release branch/.test(shown.row), 'agentTower.answerQuestionOf shows that conversation\'s question in the Answer view', shown);
+    /* QPLANS() put the same words to row 1 again, later than any answer an earlier step sent to it. */
+    check(!!shown && !/^Sent at/.test(shown.status) && shown.box,
+      'the same words asked again are a new question: the view does not say when the answer to the last asking was sent', shown);
     /* In a short window the box takes the focus and the page scrolls the question out of a panel that low. */
     await showConversations();
     if (f) {

@@ -51,7 +51,7 @@ Agent Tower may set `agentTower.sessions.deleteArchived` or `agentTower.sessions
 
 At the end of a row in the sidebar's **Archived sessions**, you'll see the time left until deletion, such as `23d left`. With 7 days or less left, the time appears in the theme's warning colour, and on the last day the row shows hours or minutes, such as `5h left` or `12m left`.
 
-Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on Jan 8 (in 23 days): 90 days after it was archived or last active, whichever is later`.
+Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on 2026-01-08 (in 23 days): 90 days after it was archived or last active, whichever is later`.
 
 Some rows in **Archived sessions** show the time since the last message instead, and their details give the reason:
 

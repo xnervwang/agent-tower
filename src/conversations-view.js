@@ -151,6 +151,25 @@ class ConversationsProvider {
     return [];
   }
 
+  /* The element getChildren() puts `element` under, which TreeView.reveal() walks up; undefined for a top row. A
+     conversation not running sits under the Stopped group unless it is the one in front. */
+  getParent(element) {
+    if (!element || (element.kind !== 'conversation' && element.kind !== 'question' && element.kind !== 'doing')) return undefined;
+    if (element.kind !== 'conversation') return { kind: 'conversation', c: element.c };
+    return !this.isFront(element.c) && this.data.stopped.includes(element.c) ? { kind: 'stopped' } : undefined;
+  }
+
+  /* The row of question `row` of conversation (`sourceId`, `sessionId`), as getChildren() gives it, or null while the
+     tree does not list that question. */
+  questionElement(sourceId, sessionId, row) {
+    for (const c of this.data.running.concat(this.data.stopped)) {
+      if (c.sessionId !== sessionId || ((c.source && c.source.id) || c.sourceId || '') !== sourceId) continue;
+      const q = c.questions.find((x) => x.row === row);
+      return q ? { kind: 'question', c, q } : null;
+    }
+    return null;
+  }
+
   getTreeItem(element) {
     const t = textFor(this.lang);
     if (element.kind === 'problem') {

@@ -206,12 +206,12 @@ function deleteDue(row, { days, on = true, now = Date.now() } = {}) {
 
 /* deletionOf() marks a countdown of 7d left or less `soon`, for the theme's warning colour. */
 const SOON_MS = 7 * DAY_MS;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-/* As "Jan 5", in this machine's zone. */
-function dayOf(ms, now) {
-  const d = new Date(ms);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? '' : `, ${d.getFullYear()}`}`;
+/* As "2026-01-05", in this machine's zone: the date as the same hover writes Started and Last active
+   (src/session-list.js stampOf), without the time. */
+function dayOf(ms) {
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /*
@@ -225,7 +225,7 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   if (at === null) return null;
   const rule = `${plural(days, 'day')} after it was archived or last active, whichever is later`;
   const ms = at - now, why = deleteBlocker(row);
-  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at, now)}: ${rule}` };
+  if (ms <= 0 && why) return { left: '', soon: false, hover: `Deleted once it is closed or stops: ${why}\nDue on ${dayOf(at)}: ${rule}` };
   /* Rounded, so that a conversation archived a moment ago shows the full `days`, such as 90d. */
   const d = ms >= DAY_MS ? Math.round(ms / DAY_MS) : 0;
   const h = !d && ms >= 3600e3 ? Math.min(23, Math.round(ms / 3600e3)) : 0;
@@ -233,8 +233,8 @@ function deletionOf(row, { days, on = true, now = Date.now() } = {}) {
   const left = d ? `${d}d` : h ? `${h}h` : `${m}m`;
   const until = ms <= 0 ? 'now' : `in ${d ? plural(d, 'day') : h ? plural(h, 'hour') : m ? plural(m, 'minute') : 'less than a minute'}`;
   /* One open or running is not deleted, so it shows no countdown, as one pinned does not. */
-  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at, now)} (${until}): ${rule}` };
-  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at, now)} (${until}): ${rule}` };
+  if (why) return { left: '', soon: false, hover: `Not deleted while ${why}\nDue on ${dayOf(at)} (${until}): ${rule}` };
+  return { left, soon: !d || d * DAY_MS <= SOON_MS, hover: `Deleted on ${dayOf(at)} (${until}): ${rule}` };
 }
 
 /* Search: the title or branch holds the text, ignoring case; a query of four or more characters with no space also

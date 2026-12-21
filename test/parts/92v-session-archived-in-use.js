@@ -19,8 +19,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const now0 = 400 * DAY;
   let clock = now0;
   const now = () => clock;
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const day = (ms) => { const d = new Date(ms); return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now0).getFullYear() ? '' : `, ${d.getFullYear()}`}`; };
+  /* The date as the hover writes Started and Last active, without the time. */
+  const day = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const RULE = '90 days after it was archived or last active, whichever is later';
 
   /* ── The countdown of an archived conversation that is open or running ── */

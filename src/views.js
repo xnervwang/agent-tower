@@ -1849,10 +1849,19 @@ function create(host, opts = {}) {
       if (!copied) { noticeTime.info(vscode, t.prefillLost(r.outcome === 'uncertain' ? '' : r.reason || t.prefillNone, text)); return; }
       noticeTime.info(vscode, r.outcome === 'uncertain' ? t.prefillUnsure : t.prefillCopied(r.reason || t.prefillNone));
     },
+    /* The question's row in the Conversations tree is selected too, without the focus, so that the tree beside the
+       Answer view shows the same question when it was opened some other way than a click on that row (a plan bar's
+       agentTower.answerQuestionOf); otherwise the tree keeps whatever was clicked last. */
     answerQuestion: async (q) => {
       if (!q) return;
       if (q.sessionId && q.row) remember(q);
       answerView.show(q);
+      /* The tree names a source by its registered id, which a link may give as OpenCode's other one. */
+      const entry = q.sessionId && q.row ? registry.entry(q.sourceId) : null;
+      const row = entry ? conversationsTree.questionElement(entry.id, q.sessionId, q.row) : null;
+      if (row && typeof conversationsView.reveal === 'function') {
+        await Promise.resolve(conversationsView.reveal(row, { select: true, focus: false })).catch((e) => say('reveal: ' + ((e && e.message) || e)));
+      }
       await vscode.commands.executeCommand('agentTower.answer.focus');
     },
     showBrief: async (b) => {

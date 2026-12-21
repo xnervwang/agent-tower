@@ -393,7 +393,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         badge: after && !/^(none|normal)$/.test(after) ? after.replace(/^"|"$/g, '') : '',
         cut: !!box && box.scrollWidth > box.clientWidth, shown: readable(box),
         room: label && box ? Math.round(label.getBoundingClientRect().right - box.getBoundingClientRect().right) : 0,
-        fits: el.getBoundingClientRect().right <= view.right + 0.5,
+        fits: el.getBoundingClientRect().right <= view.right + 0.5, selected: el.classList.contains('selected'),
         aria: el.getAttribute('aria-label') || '' };
     }).filter((r) => r.title);
   }, HEADERS[view]);
@@ -682,6 +682,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     return null;
   }, 20000, 300);
   const answerSays = (f) => f.evaluate(() => ({ row: document.getElementById('row').textContent, question: document.getElementById('question').textContent,
+    gone: (document.getElementById('gone') || { textContent: '' }).textContent,
     status: document.getElementById('status').textContent, text: document.getElementById('text').value, send: !document.getElementById('send').disabled,
     box: !document.getElementById('text').disabled, placeholder: document.getElementById('text').placeholder }));
   /* How the Answer view's page fits its width: whether anything scrolls sideways, whether a button runs past the

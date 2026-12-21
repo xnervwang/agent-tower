@@ -21,6 +21,9 @@ module.exports = {
     check(idle.question === Q3 && idle.box && !idle.send && idle.status === 'Not running. Send opens the conversation first, then sends the answer.',
       'its box takes an answer, Send waits for text, and the view says that Send opens the conversation first', idle);
     await showConversations();
+    const chosen = await until(async () => { const r = (await convRows() || []).filter((x) => x.selected); return r.length === 1 && r[0].title === `1. ${Q3}` && r; }, 10000, 300);
+    check(!!chosen, 'opened from the plan bar\'s command, the question\'s row is the one selected in the Conversations tree beside the Answer view',
+      (await convRows() || []).filter((x) => x.selected));
     await look('answer-not-running', { expect: 'The Answer view: Stopped with a question in bold, Row 1: Decide on the importer, the question Keep the old importer for one more release?, an empty box with its placeholder, Not running. Send opens the conversation first, then sends the answer. in grey beside or above the buttons, and Send greyed out.' },
       pane('agentTower.answer'));
     /* The session list reads the new conversation within a second of the change. */
