@@ -7,7 +7,7 @@
  * test/vscode/annotate.js, which turns a window test's output into annotations anyone can read without signing in:
  * its FAIL lines under the step they came in, and the step a run that never reached its summary stopped in. Also that
  * .github/workflows/vscode.yml keeps each window test's output in the file it then annotates, even when the job is
- * cancelled or times out.
+ * cancelled or times out: the run and chat jobs, and the segment job that runs a segment of a plan in their place.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,8 +31,9 @@ module.exports = ({ eq, root }) => {
   const annotated = (j) => { const m = /- name: Annotate the failures\n\s+if: always\(\)\n\s+shell: bash\n\s+run: node test\/vscode\/annotate\.js ([^\n]+)\n/.exec(j); return m ? m[1].split(/\s+/) : null; };
   eq([...new Set(kept(job('run')))], ['core.txt'], 'the run job keeps the output of each of its window test steps in core.txt');
   eq(kept(job('chat')), ['chat.txt', 'chat-restricted.txt'], 'the chat job keeps each of its two runs in a file of its own');
-  eq([annotated(job('run')), annotated(job('chat'))], [['core.txt'], ['chat.txt', 'chat-restricted.txt']],
+  eq([...new Set(kept(job('segment')))], ['"$SEGMENT.txt"'], 'the segment job keeps the output of its segment, whichever window test it is of, in a file named after the segment');
+  eq([annotated(job('run')), annotated(job('chat')), annotated(job('segment'))], [['core.txt'], ['chat.txt', 'chat-restricted.txt'], ['"$SEGMENT.txt"']],
     'and each job annotates those files in a step that runs even when the job is cancelled or times out');
-  eq(['run', 'chat'].map((n) => (job(n).match(/\| tee /g) || []).length === (job(n).match(/set -o pipefail/g) || []).length), [true, true],
+  eq(['run', 'chat', 'segment'].map((n) => (job(n).match(/\| tee /g) || []).length === (job(n).match(/set -o pipefail/g) || []).length), [true, true, true],
     'each kept run still fails its step when the test fails (pipefail)');
 };
