@@ -71,8 +71,9 @@ function floatRepr(n) {
   if (Number.isNaN(n)) return 'NaN';
   if (n === Infinity) return 'Infinity';
   if (n === -Infinity) return '-Infinity';
+  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
   const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
+  if (abs >= 1e16 || abs < 1e-4) {
     const [m, e] = n.toExponential().split('e');
     const exp = Number(e);
     return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
@@ -81,15 +82,11 @@ function floatRepr(n) {
   return /[.e]/.test(s) ? s : `${s}.0`;
 }
 
-/* What Python wrote for number `n`: an int when it is whole, else its float repr. */
+/* What Python wrote for number `n`: an int when it is whole and short of 1e16, else its float repr. */
 function number(n) {
-  if (Number.isNaN(n)) return 'NaN';
-  if (n === Infinity) return 'Infinity';
-  if (n === -Infinity) return '-Infinity';
   if (Number.isInteger(n) && Math.abs(n) < 1e16) return String(n);
-  let s = String(n);
-  if (Number.isInteger(n) && !/e/.test(s)) s = n.toExponential().replace(/\.0+e/, 'e');
-  return s.replace(/e([+-])(\d)$/, 'e$10$2');
+  if (Number.isInteger(n)) return floatRepr(n).replace(/\.0$/, '');
+  return floatRepr(n);
 }
 
 /**

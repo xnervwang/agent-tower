@@ -1,0 +1,24 @@
+{
+  "module": "claude_data",
+  "env": { "CLAUDE_CONFIG_DIR": "", "AGENT_WORK_PLAN_HOME": "", "AGENT_TOWER_SUPERVISORS": "" },
+  "calls": [
+    { "get": "NAME" }, { "get": "SUPERVISORS_ENV" }, { "get": "SUPERVISORS" },
+    { "function": "config_dir" },
+    { "function": "folder" },
+    { "function": "shared_home" },
+    { "function": "kept_by_agent_tower" },
+    { "function": "supervisors" },
+    { "function": "supervisors", "args": ["/given/data"] },
+    { "function": "claude_plans" },
+    { "function": "claude_plans", "args": ["/given/data"] },
+    { "function": "claude_plans", "args": [""] },
+    { "function": "claude_plans", "args": [null] },
+    { "function": "folder_in", "args": ["{ROOT}/config/plugins/data"] },
+    { "function": "folder_in", "args": [""] },
+    { "function": "folder_in", "args": ["/a/b/"] },
+    { "function": "folder_in", "args": ["/a//b/../c"] },
+    { "function": "folder_in", "args": ["./x"] },
+    { "function": "folder_in", "args": ["/"] },
+    { "function": "folder_in", "kwargs": { "parent": "/p" } }
+  ]
+}

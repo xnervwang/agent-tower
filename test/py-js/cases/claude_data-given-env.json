@@ -1,0 +1,32 @@
+{
+  "module": "claude_data",
+  "env": { "CLAUDE_CONFIG_DIR": "{ROOT}/process-config", "AGENT_WORK_PLAN_HOME": "{ROOT}/process-shared", "AGENT_TOWER_SUPERVISORS": "{ROOT}/process-named" },
+  "calls": [
+    { "function": "config_dir", "args": [{ "CLAUDE_CONFIG_DIR": "/c" }] },
+    { "function": "config_dir", "args": [{}] },
+    { "function": "config_dir", "args": [{ "CLAUDE_CONFIG_DIR": "" }] },
+    { "function": "config_dir", "args": [{ "CLAUDE_CONFIG_DIR": [] }] },
+    { "function": "config_dir", "args": [null] },
+    { "function": "config_dir", "kwargs": { "env": { "CLAUDE_CONFIG_DIR": "/k" } } },
+    { "function": "config_dir", "kwargs": { "env": null } },
+    { "function": "folder", "args": [{ "CLAUDE_CONFIG_DIR": "/c/" }] },
+    { "function": "folder", "kwargs": { "env": {} } },
+    { "function": "shared_home", "args": [{ "AGENT_WORK_PLAN_HOME": "/s" }] },
+    { "function": "shared_home", "kwargs": { "env": { "OTHER": "x" } } },
+    { "function": "kept_by_agent_tower", "args": [{ "AGENT_TOWER_SUPERVISORS": "/abs" }] },
+    { "function": "kept_by_agent_tower", "args": [{ "AGENT_TOWER_SUPERVISORS": "rel", "AGENT_WORK_PLAN_HOME": "/s" }] },
+    { "function": "kept_by_agent_tower", "args": [{ "AGENT_TOWER_SUPERVISORS": null, "AGENT_WORK_PLAN_HOME": "/s" }] },
+    { "function": "kept_by_agent_tower", "kwargs": { "env": {} } },
+    { "function": "supervisors", "args": ["/d", { "AGENT_WORK_PLAN_HOME": "/s" }] },
+    { "function": "supervisors", "args": [null, { "AGENT_TOWER_SUPERVISORS": "/abs" }] },
+    { "function": "supervisors", "kwargs": { "data": "/d", "env": { "AGENT_WORK_PLAN_HOME": "/s" } } },
+    { "function": "supervisors", "args": ["/d"], "kwargs": { "env": { "AGENT_WORK_PLAN_HOME": "/t" } } },
+    { "function": "claude_plans", "args": [null, { "CLAUDE_CONFIG_DIR": "/c" }] },
+    { "function": "claude_plans", "args": [[], { "CLAUDE_CONFIG_DIR": "/c" }] },
+    { "function": "claude_plans", "args": [{}] },
+    { "function": "claude_plans", "args": ["/d", { "CLAUDE_CONFIG_DIR": "/c" }] },
+    { "function": "claude_plans", "kwargs": { "env": { "CLAUDE_CONFIG_DIR": "/k" } } },
+    { "function": "claude_plans", "kwargs": { "data": "/d" } },
+    { "function": "claude_plans", "kwargs": { "data": "", "env": { "CLAUDE_CONFIG_DIR": "/k" } } }
+  ]
+}

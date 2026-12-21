@@ -1,0 +1,11 @@
+{
+  "module": "scheduling",
+  "files": {"host-file":"not a folder\n","host2/schedules":"a file\n","host3/schedules/requests":"a file\n"},
+  "calls": [
+    {"function":"request","args":["list","claude:x",{}],"kwargs":{"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/host-file"}}},
+    {"function":"request","args":["list","claude:x",{}],"kwargs":{"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/host-file/sub"}}},
+    {"function":"request","args":["list","claude:x",{}],"kwargs":{"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/host-file/sub/deeper"}}},
+    {"function":"request","args":["create","claude:x",{"name":"x"}],"kwargs":{"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/host2"}}},
+    {"function":"request","args":["create","claude:x",{"name":"x"}],"kwargs":{"env":{"AGENT_TOWER_HOST_HOME":"{ROOT}/host3"}}}
+  ]
+}
