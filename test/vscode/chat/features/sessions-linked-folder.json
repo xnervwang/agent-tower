@@ -1,0 +1,17 @@
+{
+  "id": "sessions-linked-folder",
+  "what": "A window whose folder is reached through a symbolic link, or a directory junction on Windows: a new Claude Code conversation started there is listed as the window's own project's, with no badge of another project, though the session list passes the folder's real path and the conversation names its folder through the link",
+  "steps": [
+    "sessions-linked-folder"
+  ],
+  "looks": [
+    "sessions-linked-folder-1-row"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

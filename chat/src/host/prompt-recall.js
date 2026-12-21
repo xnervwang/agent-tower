@@ -44,6 +44,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
+const { realPath } = require('../../../src/folders');
 const KEYS = Object.freeze({ claude: `${brand.prefix}.claudePromptHistory`, opencode: `${brand.prefix}.openCodePromptHistory`,
   codex: `${brand.prefix}.codexPromptRecall` });
 const OLD_KEYS = Object.freeze({ codex: `${brand.prefix}.codexPromptHistory` });
@@ -243,7 +244,13 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
     async list(kind, folder) {
       if (!KEYS[kind]) return [];
       let mine = all(kind);
-      if (kind === 'claude') mine = mine.filter((e) => sameFolder(e.folder, folder));
+      if (kind === 'claude') {
+        /* A folder named through a symbolic link is the folder it leads to: a conversation started here has the window's
+           name for its folder, one opened from the session list the folder's real path. Each folder is resolved once. */
+        const real = new Map();
+        const realOf = (p) => { if (!real.has(p)) real.set(p, realPath(p)); return real.get(p); };
+        mine = mine.filter((e) => sameFolder(e.folder, folder) || (!!e.folder && !!folder && sameFolder(realOf(e.folder), realOf(folder))));
+      }
       let texts = mine.map(textOf);
       if (kind === 'opencode') texts = [...await openCodeHistory().catch(() => []), ...texts];
       return lastOfEach(texts).slice(-SHOWN);

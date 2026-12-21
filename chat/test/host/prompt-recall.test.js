@@ -48,6 +48,21 @@ test('each kind keeps its own list: a Claude Code page gets what was typed in it
   assert.equal(new Set(Object.values(R.KEYS)).size, 3);
 });
 
+test('a Claude Code page gets what was typed in its folder also when one of the two names the folder through a symbolic link', async (t) => {
+  const base = fs.realpathSync(tmp());
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(base, 'real', 'proj'), { recursive: true });
+  fs.mkdirSync(path.join(base, 'other'));
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'), 'dir');
+  const real = path.join(base, 'real', 'proj'), link = path.join(base, 'link', 'proj');
+  const r = R.createPromptRecall({ memo: memoOf(), file: '', timers: timersOf() });
+  r.record('claude', 'Typed through the link', link);
+  r.record('claude', 'Typed in the real folder', real);
+  r.record('claude', 'Typed elsewhere', path.join(base, 'other'));
+  assert.deepEqual(await r.list('claude', real), ['Typed through the link', 'Typed in the real folder']);
+  assert.deepEqual(await r.list('claude', link), ['Typed through the link', 'Typed in the real folder']);
+});
+
 test('a message sent again moves to the latest place, and at most MAX of a kind are kept, SHOWN given to a page', async () => {
   let list = [];
   for (const t of ['one', 'two', 'one', '  ', 'three']) list = R.withEntry('opencode', list, t);

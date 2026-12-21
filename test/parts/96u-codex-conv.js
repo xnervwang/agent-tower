@@ -116,6 +116,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     /* Stopped by the user, and then the window reloaded. */
     engine = engineWith({ dataDir });
     let stopped = '';
+    let pausedAt = 0;
     try {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       stopped = conv.id;
@@ -124,9 +125,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await until(() => conv.status === 'working');
       conv.send('left by the stop');
       await until(() => (lastQueue(evs) || []).length === 1);
+      const before = Date.now();
       conv.abort();
       await holding;
       await until(() => conv.queued().paused === 'interrupted');
+      pausedAt = JSON.parse(fs.readFileSync(path.join(dataDir, 'paused-queues.json'), 'utf8'))[stopped];
+      eq([conv.queued().pausedAt === pausedAt, pausedAt >= before], [true, true], 'queued() gives the time the stop paused the queue, as paused-queues.json keeps it');
       conv.dispose();
     } finally { await engine.dispose(); }
     const startsBefore = sent('thread/queue/start').length;
@@ -139,6 +143,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(200);
       eq([sent('thread/queue/start').length - startsBefore, again.queued().paused, again.queued().items.map((q) => q.text)], [0, 'interrupted', ['left by the stop']],
         'a queue the user\'s stop paused is still paused when the conversation opens again');
+      eq(again.queued().pausedAt, pausedAt, 'with the time it was paused then');
       eq(await again.resumeQueue(), true, 'and Resume starts it');
       await until(() => users(evs).includes('left by the stop'));
       await wait(200);

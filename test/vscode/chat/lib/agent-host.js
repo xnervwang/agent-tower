@@ -45,6 +45,30 @@ function hostProcesses(base) {
   return lines.map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && /agent-host[\\/]+main\.js/.test(m[2]) && m[2].includes(base)).map((m) => ({ pid: Number(m[1]), args: m[2] }));
 }
 
+/* The lines of the host's log `file` from byte `from` on, each { at, pid, text }. */
+function hostLines(file, from) {
+  let s = '';
+  try { const b = fs.readFileSync(file); s = b.subarray(Math.min(from, b.length)).toString('utf8'); } catch (_) { s = ''; }
+  return s.split('\n').map((l) => /^(\S+Z) \[(\d+)\] (.*)$/.exec(l)).filter(Boolean).map((m) => ({ at: Date.parse(m[1]), pid: Number(m[2]), text: m[3] }));
+}
+
+/*
+ * The host that runs for the folder `base` once it runs alone, as the one that took over gives it: the one process
+ * hostProcesses() lists, not one of `not` (a pid or pids), that `ok(proc)` takes, and the latest to say in the host's
+ * log (from byte `from` on) that it listens on the host's entry ("listening on ..."). After a host was killed,
+ * restarted or handed over, each window that finds none answering may start one: the one that gets the entry stays and
+ * the others exit a moment on ("another conversation host answers already"), one of them perhaps after it took the
+ * earlier host's stale lock, and for that moment it may be the only one listed. [proc] or null, for until().
+ */
+function soleHost(base, { not = [], ok = () => true, from = 0 } = {}) {
+  const now = hostProcesses(base);
+  if (now.length !== 1 || [].concat(not).includes(now[0].pid) || !ok(now[0])) return null;
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const listening = hostLines(path.join(dirs(base).run, 'host.log'), from).filter((l) => /^listening on /.test(l.text));
+  const last = listening[listening.length - 1];
+  return last && last.pid === now[0].pid ? now : null;
+}
+
 /* The processes whose command line holds `word`: [{ pid, args }]. On Windows they are read from Win32_Process, as
    hostProcesses() reads them: a ps there, Git's, lists only the processes of its own runtime. The word reaches
    PowerShell through its environment, so that its own command line does not hold it. */
@@ -313,7 +337,7 @@ async function run(t) {
         await fb.fill('#input', 'Say: after the stop');
         await fb.press('#input', 'Enter');
       }
-      const up = await until(() => (hostProcesses(base).length === 1 ? hostProcesses(base) : null), 30000);
+      const up = await until(() => soleHost(base), 30000);
       const sent2 = await b.ext('return api.test.hostStarts();');
       check(!!fb && !!up && sent2 === 1 && !fs.existsSync(d.stopped), 'a message the user sends there starts the host, once, and the mark goes',
         { page: !!fb, hosts: hostProcesses(base), starts: sent2, mark: fs.existsSync(d.stopped) });
@@ -326,7 +350,7 @@ async function run(t) {
       const from = up ? up[0] : null;
       c = await second({ 'agentTower.chat.runInBackground': true }, '3', { ownBuild: true });
       await c.ext('return api.test.sessions();').catch(() => null);
-      const moved = from ? await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== from.pid ? now : null; }, 30000) : null;
+      const moved = from ? await until(() => soleHost(base, { not: from.pid }), 30000) : null;
       const was = copyOf(from), last = copyOf(moved && moved[0]);
       check(!!moved && !!was.build && !!last.build && last.build !== was.build && last.installed > was.installed && (readClaim(d) || {}).build === last.build,
         'a window of the build installed last, opened since, has the host hand over to that build once nothing is busy', { from, was, now: hostProcesses(base), last, claim: readClaim(d) });
@@ -387,4 +411,4 @@ async function stopHostFirstOnWindows({ askHost, d, base, until }) {
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
 }
 
-module.exports = { run, hostProcesses, processesWith, stopHostFirstOnWindows };
+module.exports = { run, hostProcesses, processesWith, stopHostFirstOnWindows, hostLines, soleHost };

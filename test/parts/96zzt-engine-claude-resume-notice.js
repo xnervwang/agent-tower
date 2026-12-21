@@ -119,6 +119,9 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const T0 = Date.parse('2026-12-12T08:00:00.000Z');
   const until = async (f, ms = 5000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) return false; await wait(10); } return true; };
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
+  /* How long records another process wrote stay unheard before the program is stopped for them (staleSettleMs). The
+     default is as long as until() waits, so a check that waits for the stop with until() would race it. */
+  const SETTLE = 300;
 
   /* A conversation on a transcript of one turn that started a command in the background and never saw it end, the cost
      recorded after it; and its events. */
@@ -142,7 +145,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const fake = resuming(file, how);
     const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
     const c = C.createConversation({ ctx: { env, channels: () => [{ name: 'Claude Code', program: '/fake/claude', args: [], env: {} }] },
-      cwd, sessionId: SID, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null });
+      cwd, sessionId: SID, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null, staleSettleMs: SETTLE });
     const evs = [];
     c.on((ev) => evs.push(ev));
     return { c, evs, fake, file, cwd };

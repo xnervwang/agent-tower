@@ -9,7 +9,8 @@
  *
  *   rows       OpenCode's own records (src/opencode/session-index.js), with what this window knows of the ones it has
  *              open (src/host/session-manager.js: a turn, a prompt, background work) and what the other windows of
- *              this machine report (allConversations).
+ *              this machine report (allConversations). A reading of the records that takes longer than READ_WAIT_MS
+ *              gives the records read last, and the list reads again once it is done.
  *   elsewhere  the terminal interface, `opencode run`, the background service (src/opencode/elsewhere.js), read every
  *              SCAN_MS (SLOW_SCAN_MS on macOS and Windows, where a reading starts processes) while the list asks for
  *              rows, again when the terminal interface's tabs change, and again after OpenCode's database changes,
@@ -42,6 +43,7 @@
 const fs = require('fs');
 const path = require('path');
 const { within } = require('../opencode/session-index');
+const { realPath } = require('../../../src/folders');
 const { descendants } = require('./temporary');
 const { backgroundCount } = require('./background-count');
 const titles = require('./title-record');
@@ -58,9 +60,13 @@ const placeOf = (args) => (args && args.unshown === true ? { unshown: true } : a
 /* How long a conversation this window had open is listed from what the window last knew of it, while OpenCode's
    records do not have it yet. */
 const KEEP_CLOSED_MS = 15 * 60e3;
-/* How long the first reading of OpenCode's records in this window may hold back the rows of the conversations this
-   window knows: that reading can take as long as starting a private OpenCode (session-index.js). */
-const FIRST_WAIT_MS = 1500;
+/* How long a reading of OpenCode's records may hold back the rows, once an earlier reading for the same folders has
+   records, or, before any reading, when this window knows conversations of its own. A reading can take as long as
+   starting a private OpenCode for each page of the records (session-index.js), and every reading reads them all again
+   once OpenCode's database has changed, as it does all the time while a turn runs anywhere. Past this wait the rows go
+   out with the records read last (before the first reading, with none), and the list reads again once the reading
+   is done. */
+const READ_WAIT_MS = 1500;
 const ACCOUNT_MS = 5000;
 /* A reading of the rows that takes this long is logged with the time each part of it took. */
 const SLOW_ROWS_MS = 2000;
@@ -154,7 +160,7 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *   steward(id)      optional: true for a supervisor, whose row then has `steward: true`
  *   onPoll()         optional: called before each poll of OpenCode's database, every DB_POLL_MS once the list has
  *                    read rows
- *   now, setInterval, clearInterval, log
+ *   now, setInterval, clearInterval, setTimeout, clearTimeout, log
  */
 function createSessionSource(deps) {
   const now = deps.now || (() => Date.now());
@@ -312,6 +318,16 @@ function createSessionSource(deps) {
      conversation that closes here before OpenCode's records have it, as a new one does when its first turn runs, is
      listed from that until they do, rather than missing from the list. */
   const lastHere = new Map();
+  /* The records of the last reading that came within its wait, and the folders it read them for ({ key, records }):
+     what a reading that takes longer than READ_WAIT_MS gives meanwhile. */
+  let lastRecords = null;
+  const wait = deps.setTimeout || setTimeout;
+  const unwait = deps.clearTimeout || clearTimeout;
+  /* { r } or { e } of promise `p` once it settles, or null when it has not within `ms`. */
+  function soon(p, ms) {
+    let t = null;
+    return Promise.race([p.then((r) => ({ r }), (e) => ({ e })), new Promise((done) => { t = wait(() => done(null), ms); })]).finally(() => unwait(t));
+  }
   /* The conversations this window saw a message sent in: none of them is an empty one, whatever OpenCode's records read
      before that message say. */
   const sentHere = new Set();
@@ -406,6 +422,9 @@ function createSessionSource(deps) {
 
   const platform = deps.platform || process.platform;
   const same = (a, b) => within(a, b, platform) && within(b, a, platform);
+  /* Whether `dir` is in one of `dirs`, as named or with the symbolic links on both sides resolved: Agent Tower passes
+     the folders' real paths, while a conversation open here can name its folder through a link. */
+  const inDirs = (dir, dirs) => dirs.some((d) => within(dir, d, platform)) || dirs.some((d) => within(realPath(dir), realPath(d), platform));
 
   /* The window's folders, plus the linked worktrees of their repositories that are not already among them. */
   async function scope(folders) {
@@ -511,11 +530,14 @@ function createSessionSource(deps) {
     const read = deps.index.list({ folders: dirs, fresh: takeOwn() });
     let early = false;
     const ownIds = typeof deps.manager.ids === 'function' ? deps.manager.ids() : [];
-    if ((lastHere.size || ownIds.length) && typeof deps.index.readStamp === 'function' && !deps.index.readStamp()) {
-      /* The first reading here: the conversations this window knows are listed without waiting for it, and the list
-         reads again once it is done. */
-      const quick = await Promise.race([read.then((r) => ({ r }), (e) => ({ e })), new Promise((done) => { setTimeout(() => done(null), FIRST_WAIT_MS); })]);
-      if (!quick) { early = true; records = []; read.then(() => fire(), () => fire()); }
+    const key = JSON.stringify(dirs);
+    const before = lastRecords && lastRecords.key === key ? lastRecords.records : null;
+    if (before || ((lastHere.size || ownIds.length) && typeof deps.index.readStamp === 'function' && !deps.index.readStamp())) {
+      /* A reading that takes longer than READ_WAIT_MS gives the records read last for these folders, or before the
+         first reading none, beside the conversations this window knows; the list reads again once it is done. One that
+         fails then says why above the list, as one that fails in time does, until a reading comes in time. */
+      const quick = await soon(read, READ_WAIT_MS);
+      if (!quick) { early = true; records = before || []; read.then(() => fire(), (e) => { noteFailure(e); fire(); }); }
       else if (quick.e) { if (noteFailure(quick.e)) return []; throw quick.e; }
       else records = quick.r;
     } else {
@@ -526,6 +548,7 @@ function createSessionSource(deps) {
     }
     mark("OpenCode's records");
     if (!early) {
+      lastRecords = { key, records };
       setNotice(null);
       /* No statistics were read while OpenCode was too old; clearing account.at makes Account & usage read them when it
          next asks. */
@@ -558,7 +581,7 @@ function createSessionSource(deps) {
       if (listed.has(id) || now() - k.at > KEEP_CLOSED_MS) { lastHere.delete(id); continue; }
       /* A conversation from another project stays listed while its page is in this window, under that project's
          name. */
-      const outside = !k.s.cwd || !dirs.some((d) => within(k.s.cwd, d, platform));
+      const outside = !k.s.cwd || !inDirs(k.s.cwd, dirs);
       if (outside && !(k.s.cwd && deps.manager.has(id))) continue;
       kept.push(Object.assign(recordOfHere(id, k.s), outside ? { project: path.basename(k.s.cwd) || k.s.cwd } : {}));
     }

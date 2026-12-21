@@ -10,7 +10,7 @@ Claude Code uses the message in the running turn only while it waits for a tool.
 
 ![A conversation's page with a message from another conversation, its first line naming the sender](../images/shots/messages.png)
 
-The first line reads `Message from "<title>" (<key>), not from the user:`. The message text starts on the next line. The sender's `<key>` is `<source id>:<session id>`, where the source id is `claude-code`, `codex` or `opencode`.
+The first line reads `Message from "<title>" (<key>), not from the user:`. The message text starts on the next line. The sender's `<key>` is `<source id>:<session id>`, where the source id is `claude-code`, `codex`, `antigravity` or `opencode`.
 
 Only the whole first line marks a message as coming from another conversation. A message you type that starts with `Message from` is still yours.
 

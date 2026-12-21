@@ -465,6 +465,52 @@ test('a CLAUDE.md or a memory opens in the editor, and Restart Claude saves the 
   s.extras.dispose();
 });
 
+test('a memory file replaced since it was opened is told apart from it where file ids are 64-bit numbers, as on NTFS', async (t) => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cl-memory-ids-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const claudeMd = path.join(dir, 'CLAUDE.md');
+  fs.writeFileSync(claudeMd, '# Rules\n');
+  /* The folder's files get ids above 2^53, as NTFS gives them once a record's sequence number, the id's top bits, is
+     high: there two neighbouring ids are one Number, as a stat without bigint reads them on Windows. */
+  const BASE = 0x7ffe000000000000n;
+  assert.equal(Number(BASE), Number(BASE + 1n), 'two such ids are one Number');
+  const lstat = fs.lstatSync;
+  const ids = new Map();
+  fs.lstatSync = (p, o) => {
+    const st = lstat(p, o);
+    if (typeof p === 'string' && p.startsWith(dir + path.sep)) {
+      const own = lstat(p, { bigint: true });
+      const key = `${own.dev}:${own.ino}`;
+      if (!ids.has(key)) ids.set(key, BASE + BigInt(ids.size));
+      st.ino = o && o.bigint ? ids.get(key) : Number(ids.get(key));
+    }
+    return st;
+  };
+  t.after(() => { fs.lstatSync = lstat; });
+  const calls = [];
+  const conv = Object.fromEntries(DIALOG_CALLS.map((n) => [n, async (...a) => { calls.push([n, ...a]); return {}; }]));
+  conv.memoryFileToOpen = async () => ({ path: claudeMd, created: false });
+  conv.restartProgram = async () => { calls.push(['restartProgram']); return true; };
+  const s = setup({ conv });
+  const saved = [];
+  s.vscode.window.showTextDocument = async () => {};
+  s.vscode.workspace.textDocuments = [{ isDirty: true, uri: { scheme: 'file', fsPath: claudeMd }, save: async () => { saved.push(claudeMd); return true; } }];
+  let pick;
+  const picked = new Promise((r) => { pick = r; });
+  s.vscode.window.showInformationMessage = async () => picked;
+  s.chat.onMessage({ type: 'claudeOp', seq: 1, kind: 'instructionsOpen', row: { kind: 'project', path: claudeMd, label: 'CLAUDE.md' } });
+  await settle();
+  fs.writeFileSync(`${claudeMd}.new`, '# Replaced\n');
+  fs.renameSync(`${claudeMd}.new`, claudeMd);
+  pick('Restart Claude');
+  await settle();
+  assert.equal(ids.size, 2, 'the file opened and the one renamed over it were read, each with an id of its own');
+  assert.deepEqual(saved, [], 'the editor\'s copy is not saved over the file that replaced it');
+  assert.deepEqual(s.posted('note').map((m) => m.text), [`${claudeMd} changed on disk after it was opened and was not saved, so Claude restarted with the file as last saved.`]);
+  assert.deepEqual(calls.filter((c) => c[0] === 'restartProgram').length, 1);
+  s.extras.dispose();
+});
+
 test('a hook edit\'s refusal opens only a settings file, the servers are read with mcpStatus, and a marketplace is added and removed through the engine', async () => {
   const s = setup({ conv: { mcpStatus: async () => ({ mcpServers: [{ name: 'plugin:a:b', status: 'connected' }] }), statusInfo: async () => { throw new Error('not this'); } } });
   const opened = [];

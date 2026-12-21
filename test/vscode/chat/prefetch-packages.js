@@ -11,7 +11,8 @@
  * steps whole once the folder's files are put beside its copy of the repository:
  *   - Agent Tower at the version host-mix, host-handover, host-handover-mix and version-side-by-side install
  *     (lib/host-mix.js oldPackage(), AGENT_TOWER_OLD_VERSION naming another) and at the one shells-upgrade starts from
- *     (lib/shells-upgrade.js FROM), from the Visual Studio Marketplace, as xnervwang.agent-tower-<version>.vsix
+ *     (lib/shells-upgrade.js FROM), and at the one host-handover-big installs (lib/host-handover-big.js OLD_VERSION,
+ *     AGENT_TOWER_BIG_OLD_VERSION naming another), from the Visual Studio Marketplace, as xnervwang.agent-tower-<version>.vsix
  *     (lib/old-extensions.js fetchVsix());
  *   - codex at the version cx-ask-live runs, npm's package of @openai/codex for <platform>-<arch> (by default this
  *     machine's; darwin-arm64 for the macOS virtual machines), as npm names it, codex-<version>-<platform>-<arch>.tgz
@@ -26,6 +27,7 @@ const path = require('path');
 const oldExt = require('./lib/old-extensions');
 const { OLD_VERSION } = require('./lib/host-mix');
 const { FROM } = require('./lib/shells-upgrade');
+const { OLD_VERSION: BIG_OLD } = require('./lib/host-handover-big');
 const { VERSION: CODEX } = require('./lib/cx-ask-live');
 const latest = require('../../codex-against-latest');
 
@@ -35,7 +37,7 @@ const TIMEOUT_MS = 10 * 60000;
 /* The packages to fetch for `platform`: [{ name, kind, id?, version, spec? }], Agent Tower's first, each version once. */
 function wanted({ platform = latest.npmPlatform(), env = process.env } = {}) {
   if (!latest.PLATFORMS.includes(platform)) throw new Error(`npm has no codex package for ${platform}: one of ${latest.PLATFORMS.join(', ')}`);
-  const towers = [...new Set([env.AGENT_TOWER_OLD_VERSION || OLD_VERSION, FROM])];
+  const towers = [...new Set([env.AGENT_TOWER_OLD_VERSION || OLD_VERSION, FROM, env.AGENT_TOWER_BIG_OLD_VERSION || BIG_OLD])];
   return [
     ...towers.map((version) => ({ name: oldExt.vsixName(TOWER, version), kind: 'vsix', id: TOWER, version })),
     { name: latest.tarballName(CODEX, platform), kind: 'npm', version: CODEX, spec: `${CODEX}-${platform}` },

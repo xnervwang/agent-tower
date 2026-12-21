@@ -928,7 +928,17 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await slClose();
   };
   const slFilterCounts = () => sl.evaluate(() => filterCounts([...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].map((r) => r._row), () => true));
-  const slAct = async (title, act, section) => { const r = slRowLoc(title, section); await r.hover(); await r.locator(`.sl-act[data-act="${act}"]`).click(); await page.mouse.move(5, 5); };
+  /* A row's buttons show only while the pointer is on it. A row that moves to another layer moves even under the
+     pointer, leaving it on another row with the buttons hidden, so the row is hovered again until they show. */
+  const slAct = async (title, act, section) => {
+    const r = slRowLoc(title, section), b = r.locator(`.sl-act[data-act="${act}"]`);
+    for (let i = 0; i < 5; i++) {
+      await r.hover();
+      if (await b.waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) break;
+    }
+    await b.click();
+    await page.mouse.move(5, 5);
+  };
   const slHover = () => sl.evaluate(() => { const h = document.querySelector('.sl-hover'); return h && !h.classList.contains('sl-hidden') ? h.textContent : ''; });
   /* Compares each solid dot's ring with what lies under the dot, top layer first: the row's own background, its
      section's and the list page's. Gives the rows where they differ (`off`), and in `lit` how many of the rows with a

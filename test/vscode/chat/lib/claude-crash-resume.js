@@ -25,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
+const { hostProcesses, stopHostFirstOnWindows, soleHost } = require('./agent-host');
 const { hostLines } = require('./host-handover');
 const { pointerAway } = require('./pointer-away');
 const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
@@ -128,8 +128,8 @@ async function run(t) {
     mark(`the work goes on in host ${hostPid}; killing it`);
     try { process.kill(hostPid, 'SIGKILL'); } catch (e) { check(false, `${label}: the host process can be killed`, e.message); return null; }
     const next = await until(async () => {
-      const now = hostProcesses(base);
-      if (now.length === 1 && now[0].pid !== hostPid) return now;
+      const now = soleHost(base, { not: hostPid, from: logFrom });
+      if (now) return now;
       /* A request through the host starts the next one once none answers (src/agent-host/client.js). */
       await w.ext('return api.test.sessions();').catch(() => null);
       return null;

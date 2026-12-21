@@ -50,7 +50,8 @@
  * never starts a host nor asks one to hand over, and leaves the mark of a user's stop alone. relay: { onNote(method,
  * params), every notification as it comes; onSuccessor(answer), the answer to `successor` on each connection;
  * reconnect(), whether to connect again after a drop }. Its conversations name the calls and fields their snap gives
- * (remoteCalls, remoteFields), as an engine's conversation does, and hostRequest(method, params) sends any request.
+ * (remoteCalls, remoteFields), as an engine's conversation does, hostRequest(method, params) sends any request, and
+ * caughtUp() resolves once the conversations that catch up after a drop have.
  *
  * connectWindow() is the window's other link to the host, for what the host's modules need of a window
  * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
@@ -344,8 +345,8 @@ function connectHost(options = {}) {
   function askYield(request, each = false) {
     request('yield', { build, loadedAt, installed, version, ...(each ? { each: true } : {}) }).then((r) => {
       if (r && r.yielding && r.each) {
-        log('the conversation host hands its conversations over to this window\'s version one by one, each once its turn is over');
-        notice('Agent Tower: background conversations move to this version one by one, each once its turn is over.');
+        log('the conversation host hands its conversations over to this window\'s version: the newer host has it stop them, and each starts again there');
+        notice('Agent Tower: the background conversations of the earlier version stop and start again in this version.');
       } else if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
       else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
@@ -544,8 +545,21 @@ function connectHost(options = {}) {
     const replay = (events) => { open.clear(); for (const ev of events) note(ev); };
 
     /* Attaches with `since`; a full answer replaces everything, and is handed to the pages when `redraw`. Events that
-       come while it waits (they follow its answer on the line) are kept and taken after it. */
-    async function attach(since, redraw) {
+       come while it waits (they follow its answer on the line) are kept and taken after it. A whole reading (since 0)
+       asked while one goes on that needs no more than it (no redraw where it has none) gets that one's events: a
+       conversation's whole history can be long, and a host ends a connection whose unsent answers grow past
+       wire.js BUFFER_MAX, so it is not asked for twice at once (a send's live() and a history() of the same one). */
+    function attach(since, redraw) {
+      if (!since && p.whole && (!redraw || p.whole.redraw)) return p.whole.run;
+      const run = attachNow(since, redraw);
+      if (!since) {
+        const whole = { run, redraw: !!redraw };
+        p.whole = whole;
+        run.then(() => {}, () => {}).then(() => { if (p.whole === whole) p.whole = null; });
+      }
+      return run;
+    }
+    async function attachNow(since, redraw) {
       p.attaching += 1;
       let attached = false;
       try {
@@ -1153,7 +1167,9 @@ function connectHost(options = {}) {
     /* How many conversation hosts this window started. */
     hostStarts: () => starts,
     /* Any request, for the next host's relay (options.relay). */
-    ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure() } : {}),
+    ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure(),
+      /* Resolves once each conversation that catches up after the connection came back (onReconnect) has caught up. */
+      caughtUp: () => Promise.all([...proxies.values()].map((p) => p.resyncing).filter(Boolean)).then(() => {}) } : {}),
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }

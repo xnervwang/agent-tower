@@ -109,14 +109,22 @@ async function run(t) {
     return !!went;
   };
   /* Presses the key in the file editor; resolves to the name of the page in `pages` ({ name: frame }) whose box then
-     has the keyboard. */
+     has the keyboard. As in toFile(), VS Code takes a moment to note that the file editor has the focus, and a key
+     pressed before it does reaches no command: when no box has the keyboard after 3 seconds and the file editor
+     still has it, the key is pressed again. */
   const back = async (pages) => {
-    await sleep(400);
-    await viaUi('agentTower.chat.focusInput', () => page.keyboard.press(KEY));
-    const found = await until(async () => {
+    const boxIn = (ms) => until(async () => {
       for (const [name, f] of Object.entries(pages)) { const s = await state(f); if (s && s.has && s.box) return name; }
       return null;
-    }, 10000, 150);
+    }, ms, 150);
+    await sleep(400);
+    await viaUi('agentTower.chat.focusInput', () => page.keyboard.press(KEY));
+    let found = await boxIn(3000);
+    if (!found && await inFile()) {
+      console.log('  note  page-focus-keys: the press in the file editor came before VS Code noted the editor had the focus; pressed again');
+      await viaUi('agentTower.chat.focusInput', () => page.keyboard.press(KEY));
+      found = await boxIn(10000);
+    }
     return found || 'none of the chat pages\' boxes';
   };
 

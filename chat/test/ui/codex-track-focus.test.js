@@ -519,7 +519,7 @@ test('while an approval has the message box out of the page, its row keeps its l
   assert.ok(i > 0);
   assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*const was = row\.dataset\.cxIcons \|\| '';\n\s*mark\(\[\]\);/,
     'not laid out while out of the page, and its marks are kept');
-  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
+  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*const withPage = [^\n]*;\n\s*if \(missed \|\| withPage\) fitWords\(\); else later\(\);/,
     'out of the page, its width of 0 is not recorded');
   /* composer-fit.js, the narrow box's row. */
   assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.look === 'codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');

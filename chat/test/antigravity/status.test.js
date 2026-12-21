@@ -25,7 +25,7 @@ test('the lines name the agy a channel would run and that none runs, and asking 
 test('they say when agy asked for a sign-in, and when no agy is found', async (t) => {
   const { ag } = setup(t, { env: { FAKE_AGY_SIGNED_IN: '0' } });
   await assert.rejects(ag.listSessions({ cwd: CWD }), (e) => e.code === 'auth');
-  assert.equal(ag.statusRows()[2], 'Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity');
+  assert.equal(ag.statusRows()[2], 'Antigravity sign-in: agy asks for one; run Sign In to an Agent and pick Antigravity');
   const none = setup(t, { findAgy: () => { throw new EngineError('notFound', 'Antigravity is not installed: no agy program on PATH.'); } });
   assert.deepEqual(none.ag.statusRows(), ['Antigravity program: Antigravity is not installed: no agy program on PATH.', 'Antigravity agy acp: not running in this window']);
 });
