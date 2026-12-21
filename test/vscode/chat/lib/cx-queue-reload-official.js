@@ -110,7 +110,7 @@ function readFrame() {
    buttons, and whether it says the queue waits. */
 function readTower() {
   const words = (e) => (e.innerText || '').replace(/\s+/g, ' ').trim();
-  const queued = [...document.querySelectorAll('#log .msg.user.queued-msg')].map((r) => ({ text: words(r.querySelector('.bubble') || r),
+  const queued = [...document.querySelectorAll('#queued .queued-msg')].map((r) => ({ text: words(r.querySelector('.cx-queued-text, .bubble') || r),
     buttons: [...r.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.title || '') }));
   return { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', ready: !!document.body.dataset.status,
     working: !!document.getElementById('status') && !document.getElementById('status').hidden,
@@ -273,7 +273,7 @@ async function run(t) {
     const now = back ? await back.f.evaluate(readTower).catch(() => null) : null;
     result.tower.after = { reopened: !!back, sentAfterReload: sent('tower', FOLLOW, reloadedAt), page: now };
     if (back) {
-      await back.f.hover('#log .msg.user.queued-msg').catch(() => {});
+      await back.f.hover('#queued .queued-msg').catch(() => {});
       await shot('cx-queue-reload-official-02-tower', { features: ['cx-queue-reload-official'],
         expect: 'Agent Tower\'s Codex page in a chat tab, 30 seconds after a window reload: the conversation whose first message was cut by the reload, and the follow-up queued before it, as the page shows it then (a queued row with its buttons, or sent with its reply).' });
     }
@@ -291,7 +291,7 @@ async function run(t) {
     if (result.tower.after.sentAfterReload === 0) {
       const row = now && now.queued.find((q) => q.text.includes(FOLLOW));
       const steerAt = Date.now();
-      const pressed = !!row && await back.f.evaluate(() => { const b = document.querySelector('#log .msg.user.queued-msg .queued-act[data-action="steer"]'); if (b) b.click(); return !!b; }).catch(() => false);
+      const pressed = !!row && await back.f.evaluate(() => { const b = document.querySelector('#queued .queued-msg .queued-act[data-action="steer"]'); if (b) b.click(); return !!b; }).catch(() => false);
       const went = pressed && await until(() => (sent('tower', FOLLOW, steerAt) ? true : null), 40000);
       await sleep(2000);
       result.tower.steer = { row: row || null, pressed, sent: sent('tower', FOLLOW, steerAt) };

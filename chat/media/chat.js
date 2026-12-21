@@ -3872,13 +3872,20 @@
      conversation it reads back ('faint'); Claude Code's engine gives the page none. */
   const NARRATION_HINT = 'summary';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
-     them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
-     over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
-     the queue holds a message, under the queue instead, as the panel draws its spinner row under its queued messages,
-     so that what the line grows (a retry's note under it) pushes nothing down. The line says nothing to a screen
-     reader as it ticks, as it said nothing in the bottom bar. */
+     them at the end of its transcript, on a page in the panel's look. The working line goes there too, right after the
+     rows, where the Claude Code panel's new look has its spinner row: over the queue while it is empty, and under it
+     while it holds a message, as the panel draws its spinner row under its queued messages, so that what the line grows
+     (a retry's note under it) pushes nothing down. A Codex page keeps the queue where Codex's own page lists it, in the
+     bottom bar over the message box's panel (the plan bar, Work locally and the goal bar under it), so that it stays in
+     sight as the log scrolls (codex-chrome.css #dock > #queued); the working line alone ends its log. The line says
+     nothing to a screen reader as it ticks, as it said nothing in the bottom bar. */
   function keepQueuedLast() {
-    const [a, b] = LOOK === 'panel' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
+    if (LOOK === 'codex') {
+      if (queuedEl.parentNode !== dock) dock.insertBefore(queuedEl, noteEl);
+      if (log.lastElementChild !== statusEl) log.append(statusEl);
+      return;
+    }
+    const [a, b] = queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];
     if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);
   }
   statusEl.setAttribute('aria-live', 'off');
@@ -13625,13 +13632,14 @@
   }
 
   let queuedNow = [];
-  /* Codex's own queue (head.agentQueue), at the end of the log as the Claude Code panel draws the messages its program
-     holds for a turn (heldRows): your message's box with its time, its words and Queued at its top right, which gives
-     way on hover to its buttons, Delete (removes the message and leaves the message box as it was), Edit message (as on
-     Codex's own page, the message comes out of the queue into the message box, to be sent again only by you), Steer
-     (Codex's own: sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join
-     the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
-     with Resume, over them. */
+  /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
+     the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
+     message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
+     off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
+     one); after a stop, the line saying the queue waits, with Resume, comes over them. On a Codex page each message is
+     a line of the list over the message box (cxQueuedRow), as on Codex's own page; on a page in the Claude Code panel's
+     look it is at the end of the log as the panel draws the messages its program holds for a turn (heldRows): your
+     message's box with its time, its words and Queued at its top right, which gives way on hover to the buttons. */
   let agentQueueNow = null;
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
@@ -13645,6 +13653,24 @@
       rows.push(line);
     }
     for (const it of q.items) {
+      const acts = el('div', 'queued-actions');
+      acts.setAttribute('role', 'group');
+      acts.setAttribute('aria-label', 'Queued message');
+      const act = (action, name, title, run) => {
+        const b = el('button', 'queued-act');
+        b.type = 'button';
+        b.dataset.action = action;
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.append(icon(name));
+        b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
+        return b;
+      };
+      acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
+        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
+        act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
+        act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
+      if (LOOK === 'codex') { rows.push(cxQueuedRow(it, acts)); continue; }
       /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
          (queuedBox), with the queue's buttons. */
       const relayed = it.notice || it.sender ? queuedBox(it) : null;
@@ -13664,28 +13690,69 @@
         clip.append(meta, bubble);
         box.append(clip);
       }
-      const acts = el('div', 'queued-actions');
-      acts.setAttribute('role', 'group');
-      acts.setAttribute('aria-label', 'Queued message');
-      const act = (action, name, title, run) => {
-        const b = el('button', 'queued-act');
-        b.type = 'button';
-        b.dataset.action = action;
-        b.title = title;
-        b.setAttribute('aria-label', title);
-        b.append(icon(name));
-        b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
-        return b;
-      };
-      acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
-        act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
-        act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       const state = relayed ? row.querySelector('.queued-state') : null;
       if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
+  }
+  /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
+  const CX_QUEUED_PICTURES = 3;
+  /* Message `it` of Codex's queue as a line of the list a Codex page has over its message box, as Codex's own page
+     lists its queue, with the queue's buttons `acts` at its right, showing throughout: at its left the queue's mark,
+     the mark of Agent Tower for a notice, or the round mark of the conversation a message comes from, in its colours;
+     then the pictures it carries, small; the notice's name or the sender's before the words; and the words on one
+     line, cut where the line ends (codex-chrome.css), all of them on hover. */
+  function cxQueuedRow(it, acts) {
+    const row = el('div', 'queued-msg cx-queued');
+    row.dataset.queue = it.id;
+    row.dataset.canChange = '';
+    const lead = el('span', 'cx-queued-lead');
+    lead.setAttribute('aria-hidden', 'true');
+    let from = null;
+    let words = it.text || CXP.codexQueueWords(it.attachments);
+    if (it.notice) {
+      row.classList.add('queued-notice');
+      const tpl = $('towerMark');
+      lead.append(tpl && tpl.content ? tpl.content.cloneNode(true) : icon('bell'));
+      from = el('span', 'cx-queued-from', P.noticeTitle(relayLang()));
+      words = P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text);
+    } else if (it.sender) {
+      row.classList.add('peer');
+      markSender(row, it.sender);
+      const title = senderTitle(it.sender);
+      const w = P.senderWords(supLang(), title, supervises(it.sender));
+      lead.append(el('span', 'peer-mark', P.speakerInitial(title)));
+      from = el('span', 'cx-queued-from', w.name);
+      from.title = w.full;
+    } else lead.append(queueGlyph());
+    row.append(lead);
+    const cxThumbs = it.notice ? null : hook('codexQueuedThumbs');
+    const thumbs = cxThumbs ? cxThumbs(it.attachments) : null;
+    if (thumbs) {
+      const all = [...thumbs.children];
+      for (const img of all.slice(CX_QUEUED_PICTURES)) img.remove();
+      if (all.length > CX_QUEUED_PICTURES) thumbs.append(el('span', 'queued-more', `+${all.length - CX_QUEUED_PICTURES}`));
+      row.append(thumbs);
+    }
+    if (from) row.append(from);
+    const said = String(words || '');
+    const text = el('span', 'cx-queued-text', said.replace(/\s+/g, ' ').trim());
+    text.title = said;
+    row.append(text, acts);
+    return row;
+  }
+  /* The mark at the left of a message in a Codex page's queue: a line down that turns into an arrow under two lines of
+     words, the shape of the mark Codex's own page gives a message that waits for its turn. */
+  function queueGlyph() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'cx-queued-mark');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const stroke = document.createElementNS(SVG_NS, 'path');
+    stroke.setAttribute('d', 'M3 2.5v6.25a3 3 0 0 0 3 3h7.25M11 9.5l2.25 2.25L11 14M6.5 4.5h6M6.5 7.5h3.5');
+    svg.append(stroke);
+    return svg;
   }
   /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
      while they do. Edit message is a button of the message's own. */

@@ -17,19 +17,25 @@
  * and the plan bar over the message box. On pages about 700 and 300 pixels wide, for each of them:
  *   BS1 at the log's end, 40px short of it, 200px short of it and in its middle, the request stands where it stood;
  *   BS2 at the log's end the queued messages and the working line end over the request (over the bottom bar when the
- *       request waits there), none of them under it, and the last of them shows whole;
+ *       request waits there), none of them under it, and the last of them shows whole; on a Codex page, whose queue is
+ *       in the bar over the message box as on Codex's own page (lib/cx-queue-dock.js), the working line ends over the
+ *       request and the queued messages are in the bar, clear of it: under one in the log, over one that waits in
+ *       the bar over the box;
  *   BS3 the request stands clear of the message box and the plan bar, and is whole on the page under its header: one in
  *       the log over the bar and all it holds, one in the bar over the box (or a Codex page's Work locally);
  *   BS4 the plan bar stands where it stood at each of those places, clear of the message box;
  *   BS5 with the log at its end, a call's row and one more queued message come in: the request stays where it stood,
- *       and the new row and the queued messages end over it, the last of them whole;
+ *       and the new row and the queued messages end over it, the last of them whole (on a Codex page the new row over
+ *       it and the queued messages in the bar clear of it, a request in the log moving with the bar's top as the
+ *       queue in the bar grows);
  *   BS6 two commands' approvals waiting at once, one message queued: at the log's end the two requests stand one over
  *       the other, neither over the other's part, the queued message over both. A page that shows one request at a
- *       time, as the Codex page holds the next one back (media/codex-timeline.js holdAsk), shows one, the message over
- *       it.
+ *       time, as the Codex page holds the next one back (media/codex-timeline.js holdAsk), shows one, the message
+ *       under it in the bar.
  * The agent behind the page can send it a view of its own while a step's view is up (the Codex page's stand-in
  * app-server, which then has no queue): a view that is not drawn within its time is sent again, at most UPDATES times,
- * and how many times it took is noted.
+ * and how many times it took is noted; so are the places read again on a view sent again where the queue changed
+ * between two of their reads.
  * Where each part stood is noted with the numbers it was read at. Pictures: the Claude Code page with its approval and
  * three messages queued, 200px short of the log's end, at each width. The layout is put back as it was.
  */
@@ -68,7 +74,8 @@ const REPLY = (i) => [`Part ${i + 1} reads one line of the file at a time and ke
   'Nothing in this part allocates per line: the buffer is reused, and a line longer than the buffer is read in pieces that the checker sees as one.'].join('\n\n');
 
 /* The events of a conversation of `engine` whose last turn waits on `ask` (one of ASKS, or 'two': two commands'
-   approvals, each after its call) with the first `queued` of QUEUED behind it, and `more` call rows after the request. */
+   approvals, each after its call; 'none' for a turn that runs on with no request) with the first `queued` of QUEUED
+   behind it, and `more` call rows after the request. */
 function eventsOf(engine, ask, queued, now, more = 0) {
   const at = (s) => now - 3600000 + s * 1000;
   const ev = [];
@@ -92,7 +99,7 @@ function eventsOf(engine, ask, queued, now, more = 0) {
     }
   } else if (ask === 'plan') {
     ev.push({ type: 'permission', requestId: 'bs-plan', at: at(t0 + 1), request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN } });
-  } else {
+  } else if (ask !== 'none') {
     ev.push({ type: 'question', requestId: 'bs-ask', message: 'Which tests should run first?', at: at(t0 + 1),
       schema: { type: 'object', properties: { first: { type: 'string', title: 'Which tests should run first?', enum: ['The parser tests', 'The checker tests'] } }, required: ['first'] } });
   }
@@ -141,6 +148,7 @@ async function readStack(o) {
     card: card ? { ...R(card), in: card.parentElement.id, kind: card.classList.contains('question') ? 'question' : 'permission' } : null,
     cards: [...document.querySelectorAll('#log > .permission:not(.settled), #log > .question:not(.settled)')].filter(laid).map(R),
     queued: [...document.querySelectorAll('#queued > *')].filter(laid).map(R),
+    queuedIn: (() => { const q = document.getElementById('queued'); return q && q.parentElement ? q.parentElement.id : ''; })(),
     status: laid(status) ? R(status) : null,
     plan: plan && plan.style.display !== 'none' && laid(plan) ? R(plan) : null,
     box: laid(box) ? R(box) : null,
@@ -154,8 +162,19 @@ const moved = (a, b) => !a || !b ? Infinity : Math.max(Math.abs(a.t - b.t), Math
 const span = (x) => (x ? `${x.t}-${x.b}` : '-');
 /* What the parts over the message box stand over: the top of the plan bar, else the box, else Work locally. */
 const floorOf = (r) => Math.min(...[r.plan, r.box, r.where].filter(Boolean).map((x) => x.t), r.h);
-/* The parts that end the log at its end and show over the request: the queued messages, the working line, and `rows`. */
-const tail = (r, rows = []) => [...r.queued, ...(r.status ? [r.status] : []), ...rows];
+/* The parts that end the log at its end and show over the request: the queued messages (but on a page whose queue is in
+   the bar, `docked`), the working line, and `rows`. */
+const tail = (r, rows = [], docked = false) => [...(docked ? [] : r.queued), ...(r.status ? [r.status] : []), ...rows];
+/* Whether the queued messages of a page whose queue is in the bar are there, clear of `card` (the request at the log's
+   end, or the lowest of those shown): under a request in the log, which stands over the bar, and over one that waits in
+   the bar over the message box. */
+const underCard = (r, card = r.card) => r.queuedIn === 'dock' && !!card
+  && r.queued.every((x) => (card.in === 'dock' ? x.b <= card.t + NEAR : x.t >= card.b - NEAR) && !meets(x, card));
+/* Whether request `card` of reading `r` stands where it stood in reading `was`: in place, or, for one in the log over a
+   bar that holds the queue, moved with the bar's top as the queue grew. */
+const stays = (was, r, docked) => (docked && r.card && r.card.in === 'log'
+  ? Math.abs((r.card.t - was.card.t) - (r.bar.t - was.bar.t)) <= STILL && Math.abs((r.card.b - was.card.b) - (r.bar.t - was.bar.t)) <= STILL
+  : moved(was.card, r.card) <= STILL);
 /* Whether `parts` end over the request at the log's end: over its top while it waits in the log, over the bar's top
    while it waits there, none under the request, and the lowest of them whole under the log's top (those over it may be
    scrolled out of sight, the log being taller than its view). */
@@ -185,6 +204,8 @@ async function run(t) {
     for (const p of pages) {
       await layout(0);
       const opened = await p.open();
+      /* A Codex page keeps its queue in the bar over the message box, as Codex's own page lists it. */
+      const docked = p.engine === 'codex';
       if (!check(!!opened && !!opened.id, `bottom stack: a new ${p.agent} conversation opens in a tab`, opened)) { if (opened) await opened.done(); continue; }
       try {
         let f = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 30000, opened.id);
@@ -241,8 +262,18 @@ async function run(t) {
                 console.log(`  note  bottom stack, ${at}: the page draws no request with ${queued} queued (${JSON.stringify(r && { card: r.card, queued: r.queued.length })})`);
                 continue;
               }
-              const reads = {};
-              for (const where of PLACES) reads[where] = await read(where);
+              /* The places are read on one view: where the agent's own view comes between two reads and takes the queue
+                 away, the bar loses its height and a request in the log moves with it, which is that view's doing and
+                 not the page's. So the step's view is sent again and the places read again, at most UPDATES times. */
+              let reads = {};
+              for (let tries = 0; tries < UPDATES; tries++) {
+                reads = {};
+                for (const where of PLACES) reads[where] = await read(where);
+                const n = reads.end ? reads.end.queued.length : -1;
+                if (n > 0 && PLACES.every((w) => reads[w] && reads[w].queued.length === n)) break;
+                console.log(`  note  bottom stack, ${at}: the queue changed between the reads (${PLACES.map((w) => (reads[w] ? reads[w].queued.length : '-')).join(', ')}), read again on the view sent again`);
+                if (!(await post(ask, queued))) break;
+              }
               const end = reads.end;
               if (!check(!!end && !!end.card && end.away < 2, `${at}: the page reads at the log's end with its request shown`, end && { away: end.away, card: end.card })) continue;
               console.log(`  note  bottom stack, ${at}: request ${span(end.card)} (in #${end.card.in}), queued ${end.queued.map(span).join(' ')}, working line ${span(end.status)}, plan bar ${span(end.plan)}, box ${span(end.box || end.where)}, bar ${end.bar.t}, log ${end.log.t}-${end.log.b}; `
@@ -252,8 +283,10 @@ async function run(t) {
               check(drift.every((d) => d.by <= STILL), `${at}, BS1: the request stands where it stood as the log scrolls from its end to 40px and 200px short of it and to its middle`,
                 { end: end.card, drift, at: PLACES.map((w) => reads[w] && reads[w].card) });
               // BS2.
-              check(overCard(end, tail(end)), `${at}, BS2: at the log's end the queued messages and the working line end over the request, none under it, the last of them whole`,
-                { card: end.card, bar: end.bar.t, queued: end.queued, status: end.status, log: end.log });
+              check(overCard(end, tail(end, [], docked)) && (!docked || underCard(end)), docked
+                ? `${at}, BS2: at the log's end the working line ends over the request, and the queued messages are in the bar, clear of it (under one in the log, over one in the bar)`
+                : `${at}, BS2: at the log's end the queued messages and the working line end over the request, none under it, the last of them whole`,
+              { card: end.card, bar: end.bar.t, queued: end.queued, queuedIn: end.queuedIn, status: end.status, log: end.log });
               // BS3.
               /* A request in the log stands over the bar's parts; one in the bar, over the box or Work locally. */
               const floor = end.card.in === 'log' ? floorOf(end) : Math.min(...[end.box, end.where].filter(Boolean).map((x) => x.t), end.h);
@@ -293,9 +326,10 @@ async function run(t) {
                 const r = await read(null, ids);
                 if (check(!!came && !!r && !!r.card && r.rows.every(Boolean), `${at}, BS5: a call's row and a fourth queued message come in with the log at its end`, r && { rows: r.rows, queued: r.queued.length, ids })) {
                   console.log(`  note  bottom stack, ${at}, after a row and a message came in: request ${span(r.card)}, new row ${r.rows.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, away ${r.away}`);
-                  check(moved(end.card, r.card) <= STILL && overCard(r, tail(r, r.rows)),
-                    `${at}, BS5: the request stays where it stood, and the new row and the queued messages end over it, the last of them whole`,
-                    { before: end.card, card: r.card, rows: r.rows, queued: r.queued, status: r.status, bar: r.bar.t, away: r.away });
+                  check(stays(end, r, docked) && overCard(r, tail(r, r.rows, docked)) && (!docked || underCard(r)),
+                    docked ? `${at}, BS5: the request stays on the bar (moving with its top as the queue in it grows), the new row ends over it, and the queued messages are in the bar clear of it`
+                      : `${at}, BS5: the request stays where it stood, and the new row and the queued messages end over it, the last of them whole`,
+                    { before: end.card, card: r.card, rows: r.rows, queued: r.queued, queuedIn: r.queuedIn, status: r.status, bar: r.bar.t, away: r.away });
                 }
               }
             }
@@ -308,9 +342,10 @@ async function run(t) {
             /* The Codex page shows one request at a time. */
             const want = p.engine === 'codex' ? 1 : 2;
             if (r) console.log(`  note  bottom stack, ${at6}: requests ${shown.map(span).join(' ')}, queued ${r.queued.map(span).join(' ')}, bar ${r.bar.t}`);
-            check(shown.length === want && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1]))) && r.queued.every((x) => x.b <= shown[0].t + NEAR),
-              `${at6}, BS6: at the log's end ${want === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message over it'}`,
-              r && { cards: r.cards, queued: r.queued, bar: r.bar.t, away: r.away });
+            check(shown.length === want && (want === 1 || (shown[0].b <= shown[1].t + NEAR && !meets(shown[0], shown[1])))
+              && (docked ? underCard(r, shown[shown.length - 1]) : r.queued.every((x) => x.b <= shown[0].t + NEAR)),
+              `${at6}, BS6: at the log's end ${want === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message under it in the bar'}`,
+              r && { cards: r.cards, queued: r.queued, queuedIn: r.queuedIn, bar: r.bar.t, away: r.away });
           } else check(false, `${at6}, BS6: the page draws both requests`, await read(null));
         }
       } finally {

@@ -255,12 +255,15 @@ function codexQueue() {
   const body = `
     const queuedEl = document.createElement('div');
     const T = { QUEUE_WORDS };
+    const LOOK = 'codex';
     const stamp = (at) => 'at ' + at;
     const imageCache = new Map();
     function askImage(src) { asked.push(src); }
     function drawAttImage() {}
     function openQueueMenu() {}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('paintAgentQueue')}
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    ${constLine('CX_QUEUED_PICTURES')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
     /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
@@ -268,7 +271,7 @@ function codexQueue() {
   return { ...page, asked };
 }
 
-test("a message in Codex's queue has its pictures small before its words, as Codex's own page has them", () => {
+test("a message in Codex's queue on a Codex page has its pictures small before its words, as Codex's own page has them", () => {
   const page = codexQueue();
   page.paintAgentQueue({ paused: false, items: [
     { id: 'q1', text: 'what colours?', attachments: [{ kind: 'image', name: 'image', url: URL1 }, { kind: 'image', name: 'shot.png', path: '/w/shot.png' }] },
@@ -276,16 +279,16 @@ test("a message in Codex's queue has its pictures small before its words, as Cod
     { id: 'q3', text: '', attachments: [{ kind: 'selection', name: 'a.js:3-5', path: '/w/a.js' }] },
     { id: 'q4', text: '', attachments: [{ kind: 'file', name: 'a.txt', path: '/w/a.txt' }, { kind: 'file', name: 'b.txt', path: '/w/b.txt' }] }] });
   const rows = page.queuedEl.children;
-  const thumbs = (r) => r.querySelectorAll('.bubble .queued-thumbs img');
+  const thumbs = (r) => r.querySelectorAll('.queued-thumbs img');
+  const words = (r) => r.querySelector('.cx-queued-text').textContent;
   assert.deepEqual(thumbs(rows[0]).map((i) => i.src || i.dataset.src), [URL1, '/w/shot.png'], 'one from its data: URL, one read from its file');
   assert.deepEqual(page.asked, ['/w/shot.png']);
-  const bubble = rows[0].querySelector('.bubble');
-  assert.equal(bubble.firstElementChild.className, 'queued-thumbs', 'before the words');
-  assert.equal(bubble.textContent, 'what colours?');
-  assert.equal(rows[1].querySelector('.bubble').textContent, '2 images', "a message of pictures alone is named as Codex's page names it");
+  assert.equal(rows[0].querySelector('.queued-thumbs').nextElementSibling.className, 'cx-queued-text', 'before the words');
+  assert.equal(words(rows[0]), 'what colours?');
+  assert.equal(words(rows[1]), '2 images', "a message of pictures alone is named as Codex's page names it");
   assert.equal(thumbs(rows[1]).length, 2);
-  assert.equal(rows[2].querySelector('.bubble').textContent, '1 selection');
-  assert.equal(rows[3].querySelector('.bubble').textContent, 'a.txt, b.txt', 'files by their names');
+  assert.equal(words(rows[2]), '1 selection');
+  assert.equal(words(rows[3]), 'a.txt, b.txt', 'files by their names');
   assert.match(CSS, /\.queued-thumbs \.att-img \{[^}]*width: 24px;[^}]*height: 24px;/, "Codex's 24px");
 });
 
