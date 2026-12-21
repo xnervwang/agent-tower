@@ -16,7 +16,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
 fake.install(vscode);
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-ext-dl-old-'));
-const OLD = path.join(HOME, 'old-bin', 'opencode');
+/* Named as findOpenCode looks for it on this platform: on Windows it passes over an `opencode` without an extension. */
+const OLD = path.join(HOME, 'old-bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode');
 fs.mkdirSync(path.dirname(OLD), { recursive: true });
 fs.writeFileSync(OLD, '#!/bin/sh\n', { mode: 0o755 });
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
