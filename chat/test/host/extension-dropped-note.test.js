@@ -14,6 +14,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
+const { WAIT_MS } = require('../hang-guard');
 
 const ROOT = path.join(__dirname, '..', '..');
 const { vscode, control } = fake.create();
@@ -49,7 +50,14 @@ const close = () => {
   for (const d of context.subscriptions.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
 };
 test.after(() => close());
-const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 50)); } };
+/* Each activation here is VS Code opening the window again, which gives it a session id of its own. Without one, the
+   chat pages take the activation for an extension host that started again in a window that stayed, and close and open
+   again a chat tab in front that they have not resolved (src/host/orphan-tabs.js), as they would after a restart of
+   the extension host; three seconds after the start, which on a loaded machine is before the record of the chat tabs
+   has closed the tab that VS Code brought back. */
+let windows = 0;
+const activate = () => { vscode.env.sessionId = `window-${++windows}`; return extension.activate(context); };
+const until = async (f, ms = WAIT_MS) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 50)); } };
 
 const CX1 = '019b2c4e-0000-7000-8000-00000000c0d1';
 const CX2 = '019b2c4e-0000-7000-8000-00000000c0d2';
@@ -59,14 +67,16 @@ const record = (tabs) => {
   fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs }));
 };
 
-test('the words after reopening dropped tabs are given the agent of each tab, from the record', async () => {
+test('the words after reopening dropped tabs are given the agent of each tab, from the record', async (t) => {
+  /* Closed when the check fails too: an activation left running opens the next check's tabs as well. */
+  t.after(close);
   record([{ sessionId: CX1, title: 'Port the parser', viewColumn: 1, engine: 'codex' }, { sessionId: CX2, title: 'Fix the lexer', viewColumn: 1, engine: 'codex', active: true }]);
   const opened = [];
   /* The tab in front opens with vscode.openWith, the one behind it with _workbench.openWith, as VS Code restores it. */
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
   control.state.handlers['_workbench.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
-  extension.activate(context);
-  const note = await until(() => notes.find(([t]) => t.startsWith('{')));
+  activate();
+  const note = await until(() => notes.find(([w]) => w.startsWith('{')));
   assert.deepStrictEqual(opened.sort(), [CX1, CX2].sort(), 'both tabs are opened again');
   assert.deepStrictEqual(note && [JSON.parse(note[0]), note[1]], [{ n: 2, engines: ['codex', 'codex'] }, 10000], 'the words are told each is a Codex tab');
   close();
@@ -75,8 +85,8 @@ test('the words after reopening dropped tabs are given the agent of each tab, fr
   control.state.handlers['vscode.openWith'] = () => {};
   control.state.handlers['_workbench.openWith'] = () => {};
   record([{ sessionId: CX1, title: 'Port the parser', viewColumn: 1, engine: 'codex' }, { sessionId: OC, title: 'Docs', viewColumn: 1 }]);
-  extension.activate(context);
-  const mixed = await until(() => notes.find(([t]) => t.startsWith('{')));
+  activate();
+  const mixed = await until(() => notes.find(([w]) => w.startsWith('{')));
   assert.deepStrictEqual(mixed && JSON.parse(mixed[0]), { n: 2, engines: ['codex', ''] }, 'and a tab the record names no agent for is given none');
   close();
 });
@@ -98,7 +108,8 @@ test('the record keeps the agent of each chat tab, also of a tab whose conversat
   r.dispose();
 });
 
-test('a chat tab VS Code brought back that the record saw close is closed again, and the dropped one opens', async () => {
+test('a chat tab VS Code brought back that the record saw close is closed again, and the dropped one opens', async (t) => {
+  t.after(close);
   /* VS Code restored the window's tabs of its last save, a minute old: GHOST, a temporary conversation's tab closed since
      with no message, and not CX1, opened since. The record lists CX1 and saw GHOST close. */
   const GHOST = '019b2c4e-0000-7000-8000-00000000c0d3';
@@ -110,8 +121,8 @@ test('a chat tab VS Code brought back that the record saw close is closed again,
   control.state.handlers['_workbench.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
   control.state.closedTabs.length = 0;
   control.setTabs([control.chatTab(GHOST)], 0);
-  extension.activate(context);
-  const note = await until(() => notes.find(([t]) => t.startsWith('{')));
+  activate();
+  const note = await until(() => notes.find(([w]) => w.startsWith('{')));
   const closedIds = control.state.closedTabs.map((t) => t && t.input && t.input.uri && t.input.uri.path.split('/')[1]);
   assert.ok(closedIds.includes(GHOST), `GHOST's tab is closed again: ${JSON.stringify(closedIds)}`);
   assert.deepStrictEqual([opened, note && JSON.parse(note[0]).n], [[CX1], 1], 'and CX1, which VS Code dropped, opens again');

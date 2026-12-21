@@ -5,6 +5,10 @@
 'use strict';
 /* Before anything reads the home folder: tests that start the chat pages must not reach the real one. */
 require('../../../test/lib/real-home').isolate();
+/* A test process whose main thread is stuck in a synchronous call is ended, saying what it is stuck in
+   (../hang-guard.js watch). */
+const { within, watch, WAIT_MS } = require('../hang-guard');
+watch();
 /*
  * The parts of the VS Code API that src/host/ touches, enough to run it in Node: events, URIs, tab inputs, a tab model
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
@@ -129,10 +133,17 @@ function create() {
       createOutputChannel: (name) => ({ name, info: (l) => state.log.push(l), appendLine: (l) => state.log.push(l), clear() {}, show() { state.shownChannel = name; }, dispose() {} }),
       /* VS Code shows a chat tab's page once resolveCustomEditor resolves, which is before its conversation has opened
          (chat/src/host/chat-editor.js resolveShown). The tests take the tab up once it has opened, as before, so the
-         provider they are given resolves then too (whenOpened); `raw` is the provider as registered. */
+         provider they are given resolves then too (whenOpened); `raw` is the provider as registered. Either wait that
+         has not ended after WAIT_MS fails the call with an error naming it (../hang-guard.js within), without keeping
+         the process alive for a caller that does not wait. */
       registerCustomEditorProvider: (viewType, provider, opts) => {
+        const tabOf = (doc) => String((doc && doc.uri) || 'a document with no resource');
         const settled = typeof provider.whenOpened === 'function'
-          ? Object.assign(Object.create(provider), { resolveCustomEditor: async (doc, panel, token) => { const r = await provider.resolveCustomEditor(doc, panel, token); await provider.whenOpened(doc); return r; } })
+          ? Object.assign(Object.create(provider), { resolveCustomEditor: async (doc, panel, token) => {
+            const r = await within(provider.resolveCustomEditor(doc, panel, token), WAIT_MS, `resolving the chat tab of ${tabOf(doc)} (resolveCustomEditor)`, { unref: true });
+            await within(provider.whenOpened(doc), WAIT_MS, `the opening of the conversation of the chat tab of ${tabOf(doc)} (whenOpened)`, { unref: true });
+            return r;
+          } })
           : provider;
         state.editors[viewType] = { provider: settled, raw: provider, opts };
         return { dispose() {} };
