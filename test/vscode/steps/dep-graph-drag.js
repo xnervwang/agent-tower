@@ -65,10 +65,15 @@ module.exports = {
     check(dgClean(off) && !same((await centres(f))[FLAKY], (await centres(f))[SUP], 30), 'dropped onto another card, a card moves to the nearest free spot: no overlap', dgProblems(off));
 
     /* Level with another card, a guide line shows while dragging, and the card lines up exactly when dropped. */
+    /* Fitted first, so that both cards and the place the card goes to are in the view. */
+    await f.locator('#fit').click();
+    await sleep(300);
     const now = await centres(f), csvAt = await dgPoint(f, CSV), reviewAt = await dgPoint(f, REVIEW);
+    const view = await f.locator('#stage').boundingBox();
+    const level = reviewAt.x + 320 < view.x + view.width - 130 ? reviewAt.x + 320 : reviewAt.x - 320 > view.x + 130 ? reviewAt.x - 320 : view.x + view.width - 130;
     await page.mouse.move(csvAt.x, csvAt.y);
     await page.mouse.down();
-    await page.mouse.move(reviewAt.x + 320, reviewAt.y + 3, { steps: 14 });
+    await page.mouse.move(level, reviewAt.y + 3, { steps: 14 });
     const shown = await guides(f);
     await look('dep-graph-guides', { pointer: true, expect: 'A card being dragged level with another card: a thin dashed accent line runs along the edge or middle they share, from one card to the other. The dragged card has an accent border; its lines follow it.' },
       page.locator('#workbench\\.parts\\.editor'));

@@ -267,6 +267,8 @@
   const COUNT_AT = [0.5, 0.6, 0.4, 0.68, 0.32, 0.76, 0.24, 0.84, 0.16];
   function countSpot(p, w, boxes) {
     const free = (m) => !boxes.some((r) => r && Math.abs(m.x - r.x) < r.w / 2 + w / 2 + 2 && Math.abs(m.y - r.y) < r.h / 2 + 7 + 2);
+    /* On a short line the count goes in its middle, clear of the arrow at its end. */
+    if (p.c && Math.hypot(p.c.p3.x - p.c.p0.x, p.c.p3.y - p.c.p0.y) < 90) { const m = pointAt(p.c, 0.5); if (free(m)) return m; }
     if (free(p.mid) || !p.c) return p.mid;
     for (const t of COUNT_AT) { const m = pointAt(p.c, t); if (free(m)) return m; }
     /* A line too short for its count, between two cards close together: the nearest free place around its middle. */

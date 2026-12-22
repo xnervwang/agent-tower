@@ -472,7 +472,16 @@
       const n = byKey.get(k);
       if (n) drawNode(boxes, n, p);
     }
+    /* Fit takes in the lines too: one that goes round the cards may reach past them. */
     const bounds = boundsOf(placed);
+    try {
+      const e = svg.querySelector('g.edges').getBBox();
+      if (e.width > 0 || e.height > 0) {
+        const x0 = Math.min(bounds.x, e.x - 12), y0 = Math.min(bounds.y, e.y - 12);
+        const x1 = Math.max(bounds.x + bounds.w, e.x + e.width + 12), y1 = Math.max(bounds.y + bounds.h, e.y + e.height + 12);
+        Object.assign(bounds, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      }
+    } catch (_) { /* not drawn yet */ }
     svg.dataset.bounds = JSON.stringify(bounds);
     $('empty').hidden = placed.size > 0;
     $('empty').textContent = words.empty || '';
