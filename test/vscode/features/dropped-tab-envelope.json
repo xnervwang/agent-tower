@@ -1,6 +1,6 @@
 {
   "id": "dropped-tab-envelope",
-  "what": "A chat tab VS Code did not bring back with its window, which Agent Tower opens again from its record of the window's chat tabs, opens behind the tab in front as VS Code restores a tab behind another: not clicked, it keeps the bell after its title of a reply not looked at yet, 10 and 20 seconds after the reload, its page not made and its session list row still unread; clicked, it comes to the front and the bell goes",
+  "what": "A chat tab VS Code did not bring back with its window, which Agent Tower opens again from its record of the window's chat tabs, opens behind the tab in front as VS Code restores a tab behind another: not clicked, nothing follows its title, 10 and 20 seconds after the reload, its page not made and its session list row still unread with its bell, as a tab opened so has no icon of its own until then; clicked, it comes to the front and the bell goes",
   "steps": [
     "cx-dropped-envelope"
   ],

@@ -182,7 +182,7 @@ async function run(t) {
       const boxWas = await typeTitle(`${HOURGLASS} ${FROM_TAB}`);
       check(boxWas !== null && !String(boxWas).includes(HOURGLASS), 'the rename box starts with its title without the hourglass', boxWas);
       check(await until(() => asked('thread/name/set', id).some((p) => p.name === FROM_TAB), 15000), 'Codex is asked to keep the name typed, without the hourglass', asked('thread/name/set', id));
-      check(!!await titled(id, `${HOURGLASS} ${FROM_TAB}`), `its tab is titled "${HOURGLASS} ${FROM_TAB}", with the bell after it while its reply is unread`, await titleOf(id));
+      check(!!await titled(id, `${HOURGLASS} ${FROM_TAB}`), `its tab is titled "${HOURGLASS} ${FROM_TAB}" with nothing after it, and its icon has the bell while its reply is unread`, await titleOf(id));
     }
 
     // 5. Rename in the header's Chat actions.
@@ -192,7 +192,7 @@ async function run(t) {
       await chat.evaluate(() => { [...document.querySelectorAll('.cx-pop:not(.cx-sub) .cx-pop-item')].find((x) => x.textContent.trim() === 'Rename').click(); });
       await typeTitle(FROM_PAGE);
       check(await until(() => asked('thread/name/set', id).some((p) => p.name === FROM_PAGE), 15000), 'Rename in Chat actions has Codex keep the new name', asked('thread/name/set', id));
-      check(!!await titled(id, `${HOURGLASS} ${FROM_PAGE}`), `its tab is titled "${HOURGLASS} ${FROM_PAGE}", with the bell after it while its reply is unread`, await titleOf(id));
+      check(!!await titled(id, `${HOURGLASS} ${FROM_PAGE}`), `its tab is titled "${HOURGLASS} ${FROM_PAGE}" with nothing after it, and its icon has the bell while its reply is unread`, await titleOf(id));
     }
     const names = asked('thread/name/set', id).map((p) => p.name);
     check(names.length > 0 && !names.some((n) => String(n).includes(HOURGLASS)), 'no name Codex is asked to keep has the hourglass', names);
@@ -203,7 +203,7 @@ async function run(t) {
     await h.away();
     await page.mouse.move(2, 450);
     await shot('cxtr2-renamed', { features: ['codex temporary rename'], part: EDITOR,
-      expect: `A Codex conversation tab titled "${HOURGLASS} ${FROM_PAGE}" in front, with or without a bell after the title, its page showing the message "Say: a question for a moment" and a reply. No notification.` });
+      expect: `A Codex conversation tab titled "${HOURGLASS} ${FROM_PAGE}" in front, with nothing after the title, a small white bell on its icon's bottom right corner or none, its page showing the message "Say: a question for a moment" and a reply. No notification.` });
 
     // 6. Its tab closed, then Delete Now.
     await h.close(id);

@@ -25,7 +25,7 @@
  * picked with @ and an editor selection go with a message, a subagent's progress shows on its card, and the question
  * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
  * is renamed from its tab's menu, a delivery through the source is refused while a request waits, and a reply in a tab
- * not in front puts a bell after its title. The chat tab's icon is checked for its state dot. Then a permission
+ * not in front puts the bell on its icon, nothing after its title. The chat tab's icon is checked for its state dot. Then a permission
  * request is answered from its diff's title bar, the conversation is rewound (cancelled first, which puts the files
  * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
  * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
@@ -49,7 +49,7 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
- * of them Claude Code's tab in each of its states, an unread reply as a bell after its title: each tab with Agent
+ * of them Claude Code's tab in each of its states, an unread reply as the bell on its icon: each tab with Agent
  * Tower's icon's three blocks in its agent's colour, the same icons in a window with stand-ins of Claude Code's and
  * Codex's official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -3134,7 +3134,7 @@ async function main() {
               'a message delivered through the source while the user has typed something runs as its own turn and leaves the message box as it was', { withDraft, kept });
             await chat.fill('#input', '');
 
-            // 3n. A reply in a tab not in front: a bell after its title, gone once the tab comes to the front.
+            // 3n. A reply in a tab not in front: the bell on its icon, nothing after its title.
             await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
             const secondId = await until(async () => {
               const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');

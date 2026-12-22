@@ -1,6 +1,6 @@
 {
   "id": "unread-envelope-together",
-  "what": "A chat tab's title and its session list row show the envelope of a reply not read yet at the same time: a reply that lands in the conversation in front, or just before the user moves to another, shows it on neither; one that landed behind shows it on both, and brought to the front the conversation loses it on its tab at once and on its row as soon as the list reads the chat's rows again",
+  "what": "A chat tab's icon and its session list row show the bell of a reply not read yet at the same time, and no tab's title carries one: a reply that lands in the conversation in front, or just before the user moves to another, shows it on neither; one that landed behind shows it on both, and brought to the front the conversation loses it on its tab at once and on its row as soon as the list reads the chat's rows again",
   "steps": [
     "seen-envelope"
   ],

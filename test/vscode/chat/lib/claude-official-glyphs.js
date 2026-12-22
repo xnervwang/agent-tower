@@ -235,8 +235,8 @@ async function look(t) {
       await c.f.fill('#input', '');
       await page.keyboard.press('Escape').catch(() => {});
 
-      /* The tab: its icon with no dot while the conversation is stopped and read, and still once it is marked
-         unread, which puts a bell after its title instead. */
+      /* The tab: its icon with no dot while the conversation is stopped and read, and once it is marked unread the
+         same icon with the bell on it, nothing after its title. */
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
            earlier step, or the desktop the run is on, may have moved the focus elsewhere, and on Windows another

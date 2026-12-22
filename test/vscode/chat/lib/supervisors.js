@@ -36,7 +36,8 @@ const SIDEBAR = '#workbench\\.parts\\.sidebar';
 const CROWN = '\u{1F451}';
 /* The file of a supervisor's tab icon (chat/src/host/logo.js tabIcons, STEWARD_STATES). */
 const STEWARD_ICON = /tab-steward[A-Z]/;
-/* The bell after the title of a conversation with an unread reply, as the window's dark theme draws it. */
+/* The bell an earlier build put after the title of a conversation with an unread reply, which no tab's title carries
+   now: its icon has the bell. */
 const ENVELOPE = require('../../../../src/envelope').COLOUR;
 const { writeAtomic } = require('../../../../src/files');
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';

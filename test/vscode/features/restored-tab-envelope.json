@@ -1,6 +1,6 @@
 {
   "id": "restored-tab-envelope",
-  "what": "A chat tab VS Code brings back with its window, behind another and not clicked, keeps the bell after its title of a reply not looked at yet, 10 and 20 seconds after the reload, its page not made and its session list row still unread; clicked, it comes to the front and the bell goes, as Claude Code's restored tab has it",
+  "what": "A chat tab VS Code brings back with its window, behind another and not clicked, keeps the bell of a reply not looked at yet on the icon VS Code saved with it, nothing after its title, 10 and 20 seconds after the reload, its page not made; clicked, it comes to the front and the bell goes",
   "steps": [
     "cx-restored-envelope"
   ],
