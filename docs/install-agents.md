@@ -2,13 +2,13 @@
 
 Agent Tower does not include the agents. It starts each agent's program on the machine where Agent Tower runs. In a Remote-SSH window, that's the remote machine. You can [let Agent Tower install it](#let-agent-tower-install-it) or follow the agent's section to install it yourself. If an install command fails, check the maker's install page linked in that section for the current command.
 
-After installation, start a conversation from the **New** bar in the **Conversations** sidebar. For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window.
+After installation, start a conversation from the **New** bar in the **Conversations** sidebar ([Start a conversation](chat.md#start-a-conversation)). For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window.
 
 ## Let Agent Tower install it
 
 Run **Agent Tower: Install an Agent…** in the **Command Palette** to see the four agents and which ones are installed. Choose the agent you want to install. The **New** bar's agent menu lists only installed agents.
 
-If no agent is installed, the **New** bar still shows one agent with a grey icon. Start a conversation with that agent and a dialog says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
+Before you install any of the four agents, the **New** bar shows one of them with a grey icon. If you try to start a conversation with it, you'll see a dialog that says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
 
 | Button | What it does |
 | --- | --- |
@@ -111,19 +111,23 @@ Agent Tower needs OpenCode 1.19.6 or later. Install it on the machine where Agen
 | macOS, Linux | Homebrew | `brew install anomalyco/tap/opencode-v2` |
 | macOS, Linux, Windows | npm | `npm install -g @opencode/cli` |
 
-On Windows, you can use npm or download the standalone Windows program from [OpenCode Intro](https://opencode.ai/docs/). If you download the standalone program, put it in a folder on your `PATH` (the list of folders your system searches for programs) or set the `agentTower.chat.opencode.path` setting to the program's full path. When Agent Tower can't find OpenCode, the **Download OpenCode** button appears in the notice, in the dialog, and in the OpenCode note in the **Conversations** sidebar. Click it to download OpenCode 2.4.1 from GitHub.
+On Windows, you can use npm or download the standalone Windows program from [OpenCode Intro](https://opencode.ai/docs/). If you download the standalone program, put it in a folder on your `PATH` (the list of folders your system searches for programs) or set the `agentTower.chat.opencode.path` setting to the program's full path.
+
+When Agent Tower can't find OpenCode, a notification, the `OpenCode is not installed.` dialog and a message above the **Conversations** list each have a **Download OpenCode** button. It downloads OpenCode 2.4.1 from GitHub.
 
 OpenCode Intro (read on 2026-12-21) lists the install options and processor requirements. It also has commands for Bun, pnpm, Yarn, Vite+, the Arch User Repository (AUR, with `paru`) and mise.
 
 On x64 (64-bit Intel and AMD), OpenCode needs a processor with the SSE4.2 and POPCNT instructions: Intel Nehalem (the first Core i3, i5 and i7) or newer, or AMD Bulldozer or newer. On older processors, the install script and the npm package stop with an error.
 
-See [Install OpenCode](opencode.md#install-opencode) for details on **Download OpenCode 2.4.1** and where Agent Tower looks for `opencode`.
+See [Install OpenCode](opencode.md#install-opencode) for details on **Download OpenCode** and where Agent Tower looks for `opencode`.
 
 ### Connect OpenCode to a model provider
 
-In a chat tab's model list, select **Connect a provider…**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider in the terminal and enter its credentials.
+Click the agent logo in the **New** bar and choose **OpenCode** from the menu of installed agents. Start a conversation with **New in tab** or **New in sidebar**.
 
-Click the agent's logo in the **New** bar at the top of the **Conversations** sidebar. Choose OpenCode, then click **New in tab** or **New in sidebar**. Send your first message. Unless the `agentTower.chat.model` setting names an OpenCode model, the chat page asks you to choose one. Later OpenCode conversations use the model you chose.
+Open the model list with the model button under the message box, then select **Connect a provider…**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider there and enter its credentials.
+
+When you send your first message, the chat page asks you to choose a model unless the `agentTower.chat.model` setting names an OpenCode model. Later OpenCode conversations use the model you chose.
 
 [Connect OpenCode to a model provider](opencode.md#connect-opencode-to-a-model-provider) includes instructions for Amazon Bedrock.
 
@@ -155,7 +159,7 @@ You can also install the **Google Antigravity** extension for VS Code from the [
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. Agent Tower uses the saved sign-in. |
 | Gemini API key, or Google Cloud credentials set up with `gcloud` | Follow [Sign in](antigravity-setup.md#sign-in) in Set up Antigravity. |
 
-To start a conversation, click the agent's logo in the **New** bar at the top of the **Conversations** sidebar and choose Antigravity. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
+To start a conversation, click the agent logo in the **New** bar at the top of the **Conversations** sidebar and choose **Antigravity** from its menu. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
 
 ## If Agent Tower still can't find it
 
