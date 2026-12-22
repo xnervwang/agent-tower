@@ -28,7 +28,8 @@
  * edged in black so that it parts from the square and the tab bar in either theme. It is on the icon and not after the
  * title because VS Code draws a tab's title as text alone, and no character draws a bell of one colour on every system:
  * the emoji bell is golden wherever a colour emoji font has it, and a server image of Linux has no font for any bell.
- * A tab VS Code restored and has not shown yet keeps the icon it was saved with, the bell too.
+ * A tab that has no page yet, as one VS Code restored behind another or one opened under its title in the
+ * background, has no icon of this extension's own until its page is made, and so no bell: its session list row has it.
  * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's square or frame in the
  * agent's colour and its dot, with a crown filled in a bright gold in place of the letter, no other colour round it,
  * which its tab, its rows, the Conversations view's rows and the Supervisor panel draw.

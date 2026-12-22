@@ -3511,8 +3511,8 @@ function start(context, log, gate, channel, core) {
     return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
   };
   /* A restored tab of a temporary conversation carries the hourglass before its title, as its page draws it. A reply
-     nobody here has seen is marked on the icon VS Code saved with the tab, not in its name. Once its page is built, the
-     page names it. */
+     nobody here has seen is not marked in its name: once its page is built its icon has the bell, and until then its
+     session list row has it. Once its page is built, the page names it. */
   const restoredName = (id, t) => {
     const n = ap.tabName(t);
     return n && temporaries.is(id) ? marks.withTemporary(n) : n;

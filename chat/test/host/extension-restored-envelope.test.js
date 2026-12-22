@@ -6,9 +6,8 @@
 /*
  * Through extension.js: after a reload, a chat tab VS Code restored behind another tab is put under its title with no
  * mark after it, whether or not a reply nobody here has seen waits in it (src/host/unseen-record.js): that reply is
- * marked on the icon VS Code saved with the tab (src/host/logo.js), so a tab whose resource carries its title already
- * is left where it is, with that icon. One whose resource still carries the bell an earlier build put after its title
- * loses it.
+ * marked on the tab's icon once its page is made (src/host/logo.js), so a tab whose resource carries its title already
+ * is left where it is. One whose resource still carries the bell an earlier build put after its title loses it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -85,7 +84,7 @@ test('a restored tab is put under its title with no mark, unread or not; one who
   assert.strictEqual(await api.test.startTabs(), true);
   assert.deepStrictEqual(names(), [`${OC}/Docs for the parser`, 'notes.txt', `${CL}/Port the lexer to Rust a\u2026`, `${CX}/Fix the build`],
     'each under its title, shortened as a tab\'s title is, with no bell after it, unread or not; the earlier build\'s bell is gone');
-  assert.deepStrictEqual(opened.map((o) => o.opts.index), [2, 3], 'each renamed one in its own place; the one whose resource carries its title is not opened again, and keeps the icon it was saved with');
+  assert.deepStrictEqual(opened.map((o) => o.opts.index), [2, 3], 'each renamed one in its own place; the one whose resource carries its title is not opened again');
   assert.strictEqual(control.groups[0].activeTab.label, 'notes.txt', 'the tab in front stays in front');
   assert.deepStrictEqual(api.test.chatPages(), [], 'no page is made');
   assert.deepStrictEqual([ap.nameOfUri(chatUri(OC, `Docs for the parser ${env}`)), ap.rawNameOfUri(chatUri(OC, `Docs for the parser ${env}`))],

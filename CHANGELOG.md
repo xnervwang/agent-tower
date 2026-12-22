@@ -10,7 +10,7 @@
 
 ### Changes
 
-- A chat tab with a reply you haven't read shows the bell on its icon, as a small white bell on the bottom right corner, the same bell the **Conversations** sidebar draws. The golden 🔔 after the tab's title is gone. VS Code draws tab titles as plain text, and no bell character looks the same on Linux, macOS and Windows.
+- A chat tab with a reply you haven't read shows the bell on its icon, as a small white bell on the bottom right corner, the same bell the **Conversations** sidebar draws. The golden 🔔 after the tab's title is gone. VS Code draws tab titles as plain text, and no bell character looks the same on Linux, macOS and Windows. After the window reloads, a tab behind another doesn't show the bell; its row in the **Conversations** sidebar keeps it until you look at the conversation.
 
 ## 2.0.0 - 2026-12-20
 
