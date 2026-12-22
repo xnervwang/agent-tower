@@ -26,8 +26,11 @@ function readMap() {
   const rows = dlg ? [...dlg.querySelectorAll('.map-work .map-card')].map((c) => {
     const name = c.querySelector('.map-name');
     const s = name ? getComputedStyle(name) : null;
+    /* How long it has run, at the row's right, and whether the title's end stops before it. */
+    const nums = c.querySelector('.map-nums');
     return { name: name ? name.textContent : '', hover: c.title, cut: !!name && name.scrollWidth > name.clientWidth + 0.5,
-      ellipsis: s ? s.textOverflow : '', overflow: s ? s.overflowX : '', nowrap: s ? getComputedStyle(name.parentElement).whiteSpace : '' };
+      ellipsis: s ? s.textOverflow : '', overflow: s ? s.overflowX : '', nowrap: s ? getComputedStyle(name.parentElement).whiteSpace : '',
+      time: nums ? nums.textContent.trim() : '', clear: !!name && !!nums && name.getBoundingClientRect().right <= nums.getBoundingClientRect().left + 0.5 };
   }) : [];
   const h = dlg ? dlg.querySelector('.map-top > .map-title') : null;
   const hs = h ? getComputedStyle(h) : null;
@@ -65,6 +68,10 @@ async function run(t) {
       'on one line, which the sheet cuts at the row\'s end with an ellipsis', l.rows);
     check(!!a && !!b && a.hover.split('\n')[0] === first.description && b.hover.split('\n')[0] === second.description,
       'and the hover text of each row starts with the whole description', l.rows.map((r) => r.hover));
+    /* A background task's row shows its time from its first whole second (agent-map-detail.js taskNumbers); the
+       picture is of the rows once each has it. */
+    const timed = await until(async () => { const m = await read(); return m.rows.length === 2 && m.rows.every((r) => /^\d+[smhd]/.test(r.time)) ? m : null; }, 10000, 250);
+    check(!!timed && timed.rows.every((r) => r.clear), 'once a second has passed each row says how long it has run at its right, its title stopping before that', (timed || await read()).rows);
     await shot('claude-map-task-title-01-list', { features: ['claude-map-task-title'], part: kit.EDITOR,
       expect: `The Agent map near the top of the chat tab: under the quiet words "2 background tasks" two rows, "${first.description.slice(0, 40)}" and "${second.description.slice(0, 40)}", each over "shell" and each running to the row's end, where it stops in an ellipsis before the time at the right and the chevron. Neither title stops after a few words or ends in three dots.` });
 
