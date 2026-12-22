@@ -6,7 +6,6 @@
  ],
  "stdin": "[]",
  "files": {},
- "stderr": "ignore",
  "mask": [
   "\"at\": \\d+"
  ]

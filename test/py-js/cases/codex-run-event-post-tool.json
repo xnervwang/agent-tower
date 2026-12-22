@@ -19,7 +19,6 @@
   "t/rollout.jsonl": "{\"timestamp\": \"t\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"assistant\", \"content\": [{\"type\": \"output_text\", \"text\": \"earlier\"}]}}\n{\"timestamp\": \"t\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 176256}, \"model_context_window\": 258400}}}\n",
   "data/waiting/01a2fa4e-0000-7000-8000-000000000003.f7995e58c43b5c70.json": "{\"at\": 1, \"session\": \"01a2fa4e-0000-7000-8000-000000000003\", \"thread\": \"01a2fa4e-0000-7000-8000-000000000003\", \"turn\": \"t1\", \"tool\": \"Bash\"}\n"
  },
- "stderr": "ignore",
  "mask": [
   "\"at\": \\d+"
  ]
