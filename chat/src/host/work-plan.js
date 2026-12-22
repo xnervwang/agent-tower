@@ -20,9 +20,13 @@
  *                 activation and on every change of those settings and of agentTower.skillSearch;
  *                 the plugin reads it at each user message, so a change applies from the next one.
  *   pythons/<machine> the Python this machine found (src/shared/python-runtime.js), one record per machine sharing
- *                 the home folder (src/workplan writeLauncher). With none, the plugin adds nothing, and a row above
- *                 the plan says so; on Windows python.org's build is offered once per machine and Python version
- *                 (src/shared/python-offer.js).
+ *                 the home folder (src/workplan writeLauncher). The plugin runs its scripts on Node and reads no
+ *                 record, so no row above the plan says when none was found; the records are for an OpenCode started
+ *                 before an upgrade, which still runs the plugin of an earlier build on the Python its machine's
+ *                 record names. Looking for Python, the offer of python.org's build on Windows once per machine and
+ *                 Python version (src/shared/python-offer.js), and the commands to download one and to look again
+ *                 stay for the Antigravity plugin, which still runs its hooks on Python and looks for it where this
+ *                 window downloads it (src/host/antigravity-work-plan.js).
  *   OpenCode 1    keeps no plan. The user hears it once per workspace and OpenCode version (a reload starts a new
  *                 extension host, so memory alone would say it again), and a row above the plan keeps showing it.
  *
@@ -47,6 +51,8 @@ const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationB
 const SCHEDULED = `${brand.prefix}.scheduledTasks`;
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
+/* Download Python for Work Plans and Look for Python Again for Work Plans: the OpenCode plugin no longer runs on Python,
+   and they stay for the Antigravity plugin, which does. */
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
 const RETRY = `${brand.prefix}.findPython`;
 const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
@@ -131,7 +137,8 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   /* This machine's Python record (src/workplan writeLauncher), once Python was looked for: written when the answer
      changes, and marked as rewritten on every OpenCode start and every KEEP_RECORD_MS besides, once it is an hour old
      (chat/src/claude-workplan/pythons.js MARK_EVERY_MS), so that another machine sharing the home folder never removes
-     it as a record nobody uses. */
+     it as a record nobody uses. The plugin no longer reads it: it is kept for an OpenCode started before an upgrade,
+     whose plugin of an earlier build starts its scripts with the Python this record names. */
   let looked = false;
   const keepRecord = () => {
     if (!looked || !trusted()) return;
@@ -141,6 +148,9 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   if (keeper.unref) keeper.unref();
   subs.push({ dispose: () => clearInterval(keeper) });
 
+  /* Looked for at start and by RETRY, for the record above and for the Antigravity plugin: each look fires
+     onDidChangeNotice, on which the Antigravity work plan, while it has no Python, looks for one and installs its
+     plugin again (chat/index.js, src/host/antigravity-work-plan.js sync). */
   async function findPython() {
     const tried = runtime.pythons(storage);
     let found = null;
@@ -159,7 +169,8 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     return found;
   }
 
-  /* One download at a time in this window. */
+  /* One download at a time in this window, into the folder the Antigravity plugin looks for Python in as well
+     (src/shared/python-runtime.js pythons). */
   const getPython = pythonOffer.single(() => vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: `Downloading Python ${runtime.VERSION} from python.org` },
     async () => {
@@ -177,6 +188,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     install();
     writeSettings();
     const found = await findPython();
+    /* The offer to download Python, for the Antigravity plugin (DOWNLOAD). */
     if (!found) {
       await pythonOffer.offer({ ask: (message, ...buttons) => noticeTime.info(vscode, message, ...buttons), get: getPython })
         .catch((e) => log(`asking whether to download Python failed: ${e.message}`));
@@ -245,10 +257,12 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
         return { title: 'The work plan plugin is not in place', description: 'reload the window to try again',
           detail: `${installProblem.step} failed: ${installProblem.said} ${WITHOUT}`, command: 'workbench.action.reloadWindow', arguments: [] };
       }
-      return pythonProblem;
+      /* None for a machine with no Python: the plugin runs its scripts on Node. */
+      return null;
     },
     onDidChangeNotice: noticed.event,
-    /* The row that offers Python while none was found, or null: the Claude Code and Codex plugins need it too. */
+    /* The row that offers Python while none was found, or null, which planNotice() no longer gives: for a Claude Code
+       conversation's plan while Claude Code's plugin runs its hooks on Python (chat/index.js). */
     pythonNotice() { return pythonProblem; },
     get python() { return python; },
     dispose() { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } },

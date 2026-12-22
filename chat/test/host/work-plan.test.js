@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 /* The plan offer and the reminders' quiet pattern at their defaults (src/host/plan-offer.js). */
 const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
 
-function make({ trusted = true, find, config = {}, build, download, logs } = {}) {
+function make({ trusted = true, find, config = {}, build, download, logs, extensionPath = ROOT } = {}) {
   const home = tmp();
   process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
@@ -25,7 +25,7 @@ function make({ trusted = true, find, config = {}, build, download, logs } = {})
   Object.assign(control.state.config, config);
   const said = [];
   const storage = path.join(home, 'storage');
-  const plan = createWorkPlan({ vscode, extensionPath: ROOT, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
+  const plan = createWorkPlan({ vscode, extensionPath, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
     ...(build ? { build } : {}), ...(download ? { download } : {}), ...(logs ? { log: (l) => logs.push(l) } : {}) });
   const settingsFile = path.join(home, 'plans', 'config.json');
   const read = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -150,22 +150,38 @@ test('our switch changed outside Custom says it has no effect, once, with Switch
   plan.dispose();
 });
 
-test('with no Python the plan shows a row saying so, and looking again clears it', async () => {
+test('with no Python the plan has no row above it, as the plugin runs its scripts on Node; the record says so, and the commands to download Python and to look again stay', async () => {
   let python = null;
   const { home, control, plan } = make({ find: async () => python });
   await plan.start();
-  const n = plan.planNotice();
-  assert.equal(n.title, 'Work plans need Python 3');
+  assert.equal(plan.planNotice(), null, 'no row above the plan');
+  const n = plan.pythonNotice();
+  assert.equal(n.title, 'Work plans need Python 3', 'pythonNotice() still gives the row offering Python');
   assert.equal(n.command, process.platform === 'win32' ? DOWNLOAD : RETRY);
-  assert.match(n.detail, /plugin adds nothing/);
-  assert.equal(fs.readFileSync(path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
-    '', "this machine's record says it has no Python");
+  const record = path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName());
+  assert.equal(fs.readFileSync(record, 'utf8'), '', "this machine's record says it has no Python");
   assert.ok(control.state.registered.includes(DOWNLOAD) && control.state.registered.includes(RETRY));
   python = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.9' };
   await control.state.handlers[RETRY]();
   assert.equal(plan.planNotice(), null);
+  assert.equal(plan.pythonNotice(), null);
   assert.equal(plan.python.executable, '/opt/py/bin/python');
+  assert.equal(fs.readFileSync(record, 'utf8'), '/opt/py/bin/python\npython\n', 'looking again writes the Python found into the record');
   plan.dispose();
+});
+
+test('no Python is no row above the plan, and a plugin that could not be copied still has its row', async () => {
+  const none = make({ find: async () => null });
+  await none.plan.start();
+  assert.equal(none.plan.planNotice(), null, 'no Python');
+  none.plan.dispose();
+  const broken = make({ find: async () => null, extensionPath: tmp() });
+  await broken.plan.start();
+  const row = broken.plan.planNotice();
+  assert.equal(row && row.title, 'The work plan plugin is not in place', 'no plugin to copy, and no Python either');
+  assert.deepEqual([row.description, row.command, row.arguments], ['reload the window to try again', 'workbench.action.reloadWindow', []]);
+  assert.match(row.detail, /^Copying the work plan plugin failed: [\s\S]+ Until then the plugin adds nothing to the conversations\.$/);
+  broken.plan.dispose();
 });
 
 test('on OpenCode 1 the notice that the work plan needs OpenCode 2 shows once per workspace and version, and a row above the plan keeps it; on OpenCode 2 neither shows', () => {
