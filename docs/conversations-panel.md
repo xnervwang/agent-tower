@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the current conversation has registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the conversation you select in **Conversations** has registered, or the conversation in front while none is selected. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -153,7 +153,7 @@ If the conversation leaves the list, its last brief stays open with the message 
 
 ## The Resources view
 
-**Resources** and **Work plan** show the same conversation. You can remove an item now or unregister it. **Resources** is hidden while nothing is registered. See [Resources](resources.md#the-resources-view).
+**Resources** shows the conversation you select in **Conversations**. While none is selected, it shows the conversation in front, the same one as **Work plan**. You can remove an item now or unregister it. **Resources** is hidden while nothing is registered. See [Resources](resources.md#the-resources-view).
 
 ## Restricted Mode
 
