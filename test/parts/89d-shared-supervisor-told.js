@@ -36,10 +36,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const config = tmp('told-config');
   const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
 
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const joined = Date.now();
   const stewards = () => ({
-    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' } },
-    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' } },
+    [LEAD]: { manages: [M, M2], at: 1, title: TITLES[LEAD], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS]: { manages: [M, M2], at: 2, title: TITLES[OBS], names: { [M]: 'Fix the build', [M2]: 'Port the parser' }, since: { [M]: joined, [M2]: joined } },
+    [OBS2]: { manages: [M], at: 3, title: TITLES[OBS2], names: { [M]: 'Fix the build' }, since: { [M]: joined } },
   });
   const write = (d, { version = 4, lead = {}, noLeads = false, more = {} } = {}) => {
     const t = { version, stewards: Object.assign(stewards(), more) };

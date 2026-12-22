@@ -101,10 +101,13 @@ print(json.dumps(out))`, [plan, casesFile]);
   env.AGENT_TOWER_SUPERVISORS = data;
   const plans = tmp('models-plans');
   const ocPlan = path.join(plans, 'ses_Managed03.json');
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const joined = Date.now();
   const table = (leads) => ({ version: 5,
     stewards: {
-      [LEAD]: { manages: [M, OCM], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build', [OCM]: 'Docs pass' }, paths: { [OCM]: ocPlan } },
-      [OBS]: { manages: [M], at: 2, title: 'Night supervisor', names: { [M]: 'Fix the build' } },
+      [LEAD]: { manages: [M, OCM], at: 1, title: 'Release supervisor', names: { [M]: 'Fix the build', [OCM]: 'Docs pass' }, paths: { [OCM]: ocPlan },
+        since: { [M]: joined, [OCM]: joined } },
+      [OBS]: { manages: [M], at: 2, title: 'Night supervisor', names: { [M]: 'Fix the build' }, since: { [M]: joined } },
     },
     leads: Object.assign({ [M]: { lead: LEAD, term: 3, at: 1, why: 'first' }, [OCM]: { lead: LEAD, term: 1, at: 1, why: 'first' } }, leads || {}) });
   fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify(table()));

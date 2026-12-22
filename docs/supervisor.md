@@ -28,7 +28,7 @@ The heading reads `Managed by <title>`, with the title of the conversation whose
 
 The conversation's gold crown icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
 
-The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
+In the heading `Managed by <title>`, `: <N>` counts all conversations on the list, and `, <A> active` counts [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don't count toward that.` If some conversations aren't open, `, <M> not open` follows. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
 
 You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
 
@@ -104,17 +104,21 @@ You can untick a row while **New conversations** is on, and it stays unticked. T
 
 ### Select all and Clear
 
-Use **Select all** to tick every listed conversation that isn't a supervisor. If the list fills up, **Select all** ticks as many as fit and shows `<N> not ticked: <reason>.`
+Use **Select all** to tick the listed conversations that aren't supervisors. It ticks as many as fit under the limit of 100 [active conversations](#conversation-limits) and shows `<N> not ticked: <reason>.` for the rest.
 
 Use **Clear** to untick every conversation on the list. With both switches off, clearing the list or unticking its last row makes the conversation in the heading stop being a supervisor.
 
-### When the list is full
+### Conversation limits
 
-A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
+A list can have at most 100 active conversations. Inactive conversations don't count toward that limit. A conversation is active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started. It also counts as active for an hour after it joins the list and for an hour after its last activity.
 
-A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list. A Codex, Antigravity or OpenCode conversation counts as in use even when it isn't open, so only Claude Code conversations can give up their place on a full list.
+A conversation is open if a VS Code window shows it or its agent keeps running in Agent Tower's background process. The same active conditions apply to Claude Code, Codex, Antigravity and OpenCode. When you run Codex or OpenCode outside Agent Tower, in its own VS Code extension or on the command line, Agent Tower sees only changes to the conversation's record. It counts the conversation as active for an hour after its last activity.
 
-When all 100 conversations are in use, the row stays unticked and you'll see `Not ticked: <reason>.` A line under the heading reads `This list is full at 100 conversations, all of them in use; untick one first.`
+Once the list has 100 active conversations, no conversation can join it. This applies when you tick a row, use **Select all** or move conversations to the list, when a conversation starts with **New conversations** on, and when a supervisor takes a conversation or opens a new one. If you tick a row, it stays unticked and you see `Not ticked: <reason>.` A conversation already on the list stays there when it becomes active again, so the active count can exceed 100 for a while.
+
+At 100 active conversations, a line under the heading reads `This list has 100 active conversations, the most it can have; untick one, or wait until one is no longer active.` Hover over the line to see `Active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. A conversation that is none of these doesn't count toward the limit, whichever agent it is.`
+
+A list holds up to 1000 conversations in all. When a conversation joins a list of 1000, the panel makes room by unticking the inactive conversation that has been idle longest.
 
 ## See who leads a conversation
 
@@ -142,7 +146,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
-The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
+The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest. It tells the receiving supervisor which ones it unticks.
 
 Agent Tower gives a reason for each conversation it doesn't move:
 
@@ -151,7 +155,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It isn't on the list of the supervisor you asked.
 - Another supervisor leads it.
 - It's being handed over to another supervisor.
-- The receiving list is full, and nothing on it can be unticked to make room.
+- The receiving list has reached the limit of 100 [active conversations](#conversation-limits), or it holds 1000 conversations and none is inactive.
 
 Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one at a time. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 

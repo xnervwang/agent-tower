@@ -101,7 +101,10 @@ Tower's background process while the conversations run there, its program starte
 later takes up that same conversation. It is not done while a window shows the conversation; it says so. Only its lead
 resumes a conversation; one with no lead any steward may resume, and then leads it. A
 conversation opened with --open or --resume is ticked for this steward in the Supervisor panel; the printed answer
-mentions the tick.
+mentions the tick. Neither is done while this steward's list has 100 active conversations, the most it can have: a
+conversation on it is active while it is open, at work, waiting for the user, asking the user a question in its plan or
+running background work, for an hour after it was put on the list and for an hour after its last activity; the others
+do not count toward that.
 
 --open and --resume open no tab: the conversation runs in Agent Tower's background process, or with no page in the VS
 Code window that opened it, takes the message as the user's, and is peeked and reported on as any conversation is; the
@@ -135,7 +138,7 @@ list. The script prints one line per conversation: "Archived: ..." or "Not archi
 all were archived.
 
 --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower to move
-up to 100 conversations, the most a steward's list holds, to the target Claude Code conversation. A here-document can
+up to 100 conversations at a time to the target Claude Code conversation. A here-document can
 supply one session id or key per line. Agent Tower accepts the command only if this steward ran it itself, from the
 shell tool of a Claude Code or an Antigravity conversation (src/supervisors/keys.js SCRIPT_SOURCES). A subagent cannot
 run it for this steward. Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. To move
@@ -143,9 +146,10 @@ conversations to a steward of one of those, the user unticks them in this stewar
 the target's Supervisor panel. Agent Tower moves the conversations on this
 steward's list that this steward leads or that have no lead. It skips the target itself, any steward, conversations off
 this steward's list and conversations being handed over to another steward. If another steward leads a conversation, the
-script prints which one and skips the conversation. When the target's list is full, Agent Tower unticks the
-conversations idle longest on that list to make room and says which it unticked. It skips a conversation if none on the
-target's list can make room for it. Agent Tower unticks the moved conversations for this steward and ticks them for the
+script prints which one and skips the conversation. It skips a conversation while the target's list has 100 active
+conversations. When the target's list holds 1000 conversations, the most it can hold, Agent Tower unticks the inactive
+conversations idle longest on that list to make room and says which it unticked, and skips a conversation if none on
+the target's list is inactive. Agent Tower unticks the moved conversations for this steward and ticks them for the
 target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward that
 acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the target was
 not a steward, it becomes one and leaves all lists it was on. With "All, including new ones" on, the moved conversations
@@ -247,7 +251,7 @@ FLAGS = ("--rename", "--close", "--open", "--resume", "--handoff", "--take", "--
 ROW = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 # Agent Tower archives at most this many in one call.
 ARCHIVE_MAX = 50
-TRANSFER_MAX = steward_table.MAX_MANAGED
+TRANSFER_MAX = 100
 # How much of an --auto transfer's reason goes into the request.
 MAX_REASON = 500
 LIST = ("--take", "--drop", "--all", "--new")
@@ -283,10 +287,13 @@ SHOWN = {
 LEADS = " You are its lead supervisor."
 # For a conversation the window opened without ticking it.
 NOT_TICKED = (" It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in "
-              "brackets, then run --take for this one; for a full list, untick another with --drop first.")
+              "brackets, then run --take for this one; when your list has 100 active conversations, untick another "
+              "with --drop first.")
 NOT_TICKED_UNSAID = (" It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no "
-                     "reason. If your list is full, untick another with --drop, then run --take for this one.")
-MADE_ROOM = " To make room, the window unticked %s, the conversation on your list that had been idle longest."
+                     "reason. If your list has 100 active conversations, untick another with --drop, then run --take for "
+                     "this one.")
+MADE_ROOM = (" To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: "
+             "your list held 1000 conversations, the most it can hold.")
 DONE = {
     "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
     "--open": "Opened: a new conversation was started and its first message sent.",

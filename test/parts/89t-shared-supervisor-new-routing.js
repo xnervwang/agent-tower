@@ -40,8 +40,10 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
     try { return JSON.parse(r.stdout); } catch (_) { return { status: r.status, err: (r.stderr || '').slice(-600) }; }
   };
   const names = { [N1]: 'Engine export test', [N2]: 'Lunch menu', [T1]: 'Ticked by the user', [N3]: 'Another new one' };
+  /* The managed conversations joined the lists just now, so each is active and gets its line in a list (steward.py active_of). */
+  const joined = Date.now();
   const write = (d, byNew, { others = true, manages = [N1, N2, T1] } = {}) => {
-    const stewards = { [SUP]: { manages, at: 1, title: 'Default supervisor', newSince: 1000, names, byNew } };
+    const stewards = { [SUP]: { manages, at: 1, title: 'Default supervisor', newSince: 1000, names, byNew, since: Object.fromEntries(manages.map((m) => [m, joined])) } };
     if (others) {
       stewards[PE] = { manages: [S(8)], at: 2, title: 'PE supervisor', names: { [S(8)]: 'PE work' } };
       stewards[CODEX] = { manages: [S(3)], at: 3, title: 'Docs helper', names: { [S(3)]: 'Docs' } };

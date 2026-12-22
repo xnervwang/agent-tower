@@ -62,9 +62,14 @@ module.exports = async ({ eq, tmp, root }) => {
   const logo = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
   const gold = (engine) => { const d = logo.tabDrawings(path.join(root, 'chat'), engine); return d ? d.stewardStopped.dark : ''; };
   const STEWARD = (engine) => `<span class="steward" role="img" aria-label="supervisor">${gold(engine)}</span>`;
-  eq([h0.includes(`Managed by </span><b><span class="t">Lead desk</span>${STEWARD('codex')}</b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. They still count toward the list&#39;s limit of 100.">1 not open</span></span>`),
+  eq([h0.includes(`Managed by </span><b><span class="t">Lead desk</span>${STEWARD('codex')}</b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. One that isn&#39;t open counts toward the list&#39;s limit of 100 active conversations only while it is active otherwise.">1 not open</span></span>`),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
-  'the heading names the supervisor with its gold crown icon and counts the list, how many are not open with why that still counts; a line unticks them');
+  'the heading names the supervisor with its gold crown icon and counts the list, how many are not open with when those count toward the limit; a line unticks them');
+  /* With the service's count of the active ones (service.js activeOf), the heading gives it after the count. */
+  const ma = view.model(svc({ 'codex:S1': sup(['codex:C1', 'codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
+  eq([ma.active, view.body(ma).includes('<span>: 3, <span class="active" data-why="2 of the 3 conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, '
+    + 'running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don&#39;t count toward that.">2 active</span>, ')],
+  [2, true], 'the heading counts the active ones after the whole list, its hover saying what is active and that the limit of 100 counts only those');
   eq([gold('codex') === logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardStopped.light, new RegExp(`<path d="${logo.TAB_STEWARD.crown}" fill="#FFD84A"`).test(gold('codex')), /<circle/.test(gold('codex'))], [true, true, false],
     "the icon is the one of a started conversation with no dot, the same in both themes, in gold");
   /* Its page open, its program stopped (window.js programStopped): the framed supervisor icon, filled again once it
@@ -172,9 +177,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const stale = view.body(view.model(svc({ 'codex:S1': sup([]) }, {}, { dir: (() => { const d = tmp('stale-table'); fs.writeFileSync(path.join(d, table.FILE), JSON.stringify({ version: table.VERSION + 1, table: {} })); return d; })() }), front, { windows }));
   eq([/This window runs an earlier build of Agent Tower than the one that wrote the supervisors' list.*<button data-act="reload">Reload Window<\/button>/.test(stale), /data-act="selectAll" disabled/.test(stale)], [true, true],
     'a window of an earlier build than the one that wrote the list says so, greys the list out and offers Reload Window');
-  const full = view.body(Object.assign(view.model(svc({ 'codex:S1': sup([]) }), front, { windows }), { full: true }));
-  eq(/<p class="full" data-why="In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour\. Another agent&#39;s closed conversation also keeps its place\.">This list is full at 100 conversations, all of them in use; untick one first\.<\/p>/.test(full), true,
-    'a full list says so, with what counts as in use');
+  const full = view.body(view.model(svc({ 'codex:S1': sup(['codex:A1']) }, {}, { fullFor: () => 'full' }), front, { windows }));
+  eq(/<p class="full" data-why="Active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour\. A conversation that is none of these doesn&#39;t count toward the limit, whichever agent it is\.">This list has 100 active conversations, the most it can have; untick one, or wait until one is no longer active\.<\/p>/.test(full), true,
+    'a list that takes no more says it has 100 active conversations, with what counts as active');
 
   /* ── Empty states ── */
   const alone = { ...svc({}), sessions: () => [list[0]] };

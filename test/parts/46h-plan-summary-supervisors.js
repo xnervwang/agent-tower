@@ -148,11 +148,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'a source\'s answer is cleaned: entries without two usable ids and repeats are dropped, titles cut to 200 characters, and an `observes` that is not an array is empty');
 
   const many = (p, n) => Array.from({ length: n }, (_, i) => ({ sourceId: 'codex', sessionId: p + i, title: p + i }));
-  answer = { leads: many('l', 150), observes: [{ sourceId: 'codex', sessionId: 'l0', title: 'twice' }].concat(many('o', 120)) };
+  answer = { leads: many('l', 1050), observes: [{ sourceId: 'codex', sessionId: 'l0', title: 'twice' }].concat(many('o', 1020)) };
   for (const fn of [...heard2]) fn();
-  await until(() => sup() && sup().leading.length === 100);
-  eq([sup().leading.length, sup().observing.length, sup().observing[0].sessionId, sup().manages], [100, 99, 'o0', 199],
-    'each array is read up to 100 entries, and a conversation in both arrays counts only as a lead');
+  await until(() => sup() && sup().leading.length === 1000);
+  eq([sup().leading.length, sup().observing.length, sup().observing[0].sessionId, sup().manages], [1000, 999, 'o0', 1999],
+    'each array is read up to 1000 entries, as many as a list holds, and a conversation in both arrays counts only as a lead');
 
   told2.length = 0;
   answer = { leads: [], observes: [] };

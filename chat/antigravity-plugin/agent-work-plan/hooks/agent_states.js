@@ -226,6 +226,28 @@ function shown(key, ...rest) {
   return false;
 }
 
+/*
+ * windows_of(now=None, directory=None): key -> {here, lastActiveAt} for each of another agent's conversations a live
+ * window's attention file lists: whether a window shows it, and the latest time of its last activity a window gives, 0
+ * when none gives one. Unlike read(), it keeps a conversation that has stopped with its reply read.
+ */
+function windows_of(...rest) {
+  const [now, directory] = argsOf(rest, ['now', 'directory']);
+  const out = {};
+  for (const [key, raw] of items(now, directory)) {
+    const given = raw.lastActiveAt;
+    const at = isNumber(given) && Number(given) > 0 ? given : 0;
+    const had = own(out, key) ? out[key] : null;
+    if (!had) {
+      out[key] = { here: raw.here === true, lastActiveAt: at };
+      continue;
+    }
+    had.here = had.here || raw.here === true;
+    if (Number(at) > Number(had.lastActiveAt)) had.lastActiveAt = at;
+  }
+  return out;
+}
+
 /* The folder of Agent Tower's conversation host (its src/agent-host/dirs.js home()). */
 function host_home() {
   const given = process.env.AGENT_TOWER_HOST_HOME;
@@ -349,5 +371,5 @@ function words(st) {
 
 module.exports = {
   ATTENTION_DIR, FORMAT, STALE_SECONDS, MAX_ITEMS, MAX_TOOL, WINDOW, RANK, OF_STATE, KINDS, HOST_SOURCE,
-  shared_home, reason_of, shown, host_home, hosted, in_host, open_now, read, words,
+  shared_home, reason_of, shown, windows_of, host_home, hosted, in_host, open_now, read, words,
 };

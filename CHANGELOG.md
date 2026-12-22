@@ -8,6 +8,11 @@
   - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
   - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
 
+### Changes
+
+- Each supervisor's list now holds up to 1000 conversations, and only active conversations count toward the limit of 100, whether you tick a row, the supervisor opens a conversation, or **New conversations** adds it. A Claude Code, Codex, Antigravity or OpenCode conversation counts as active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started; it also counts for an hour after it joins the list and for an hour after its last activity. When one more conversation joins a list of 1000, Agent Tower unticks the inactive conversation that has been idle longest to make room. The **Supervisor** heading shows `, <A> active` after the list count; hovering over `<A> active` shows what counts as active and that a list can have at most 100 active conversations. [Conversation limits](docs/supervisor.md#conversation-limits)
+  - At the start of each turn, the supervisor gets one line per active conversation on its list, up to 30 lines, and one sentence counting the others.
+
 ## 2.0.0 - 2026-12-20
 
 ### Fixes
