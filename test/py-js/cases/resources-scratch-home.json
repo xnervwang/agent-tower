@@ -1,0 +1,27 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": ""
+ },
+ "calls": [
+  {
+   "function": "scratch_parts",
+   "args": [
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json"
+   ]
+  },
+  {
+   "function": "refuse_place",
+   "args": [
+    "{ROOT}/home/.claude/scratch/x",
+    "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+    null
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

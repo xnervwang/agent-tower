@@ -10,10 +10,11 @@
  *
  *   OpenCode     the plugin's schedule_create, schedule_list, schedule_update and schedule_delete tools
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
- *   Claude Code  schedule-task.py <create|list|update|delete> from its Bash or PowerShell tool, the tool's parameters
+ *   Claude Code  schedule-task.py <create|list|update|delete> from its Bash or PowerShell tool, or schedule-task.js
+ *                through Agent Tower's Node launcher (chat/src/host/shell-calls.js scriptAt()), the tool's parameters
  *                as one JSON object in a here-document on the script's line, or in PowerShell in a here-string or a
  *                string piped straight into the script (none for list); the command is read the way that tool's shell
- *                reads it (chat/src/host/shell-calls.js shellDialect())
+ *                reads it (shell-calls.js shellDialect())
  *
  * A request is confirmed only by a call of its op in that conversation's own events, made the way `via` says ('tool'
  * or 'command', which must be its agent's way), whose parameters are those of the request (`call`) as JSON is compared:
@@ -33,7 +34,8 @@ const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
 const TOOL = /(?:^|[_.:/-])schedule_(create|list|update|delete)$/;
 /* Codex reports an MCP tool's call as <server>_<tool>. */
 const CODEX_SERVER = 'work_plan';
-const SCRIPT = 'schedule-task.py';
+/* The script as scriptRuns() names it: schedule-task.py run by Python, schedule-task.js by the launcher. */
+const SCRIPT = 'schedule-task';
 /* The agents that ask with a command rather than a tool. */
 const BY_COMMAND = Object.freeze(['claude']);
 const CALL_BEFORE_MS = 5 * 60 * 1000;
@@ -52,10 +54,10 @@ function canon(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 
-/* Each run of schedule-task.py in `command`, read in `dialect` (shell-calls.js scriptRuns()), as { op, call }: `call`
-   the JSON object of its here-document, or in PowerShell of the here-string or string piped into it, {} for a list
-   without one; a run whose input is not a JSON object, or comes from anything else, is left out, since what the script
-   read cannot be told from the command. */
+/* Each run of schedule-task.py or schedule-task.js in `command`, read in `dialect` (shell-calls.js scriptRuns()), as
+   { op, call }: `call` the JSON object of its here-document, or in PowerShell of the here-string or string piped into
+   it, {} for a list without one; a run whose input is not a JSON object, or comes from anything else, is left out,
+   since what the script read cannot be told from the command. */
 function commandCalls(command, dialect = 'posix') {
   const out = [];
   for (const r of scriptRuns(command, SCRIPT, dialect)) {

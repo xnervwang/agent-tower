@@ -1,0 +1,241 @@
+{
+ "module": "tell-message-from",
+ "calls": [
+  {
+   "get": "MAX_NAMED"
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     {
+      "title": "Release work",
+      "key": "codex:9f8e7d6c-5555-4444-8333-222211110000"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     {
+      "title": "a",
+      "key": "k:1"
+     },
+     {
+      "title": "a",
+      "key": "k:1"
+     },
+     {
+      "title": "a",
+      "key": "k:2"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     {
+      "title": "a",
+      "key": "k:a"
+     },
+     {
+      "title": "b",
+      "key": "k:b"
+     },
+     {
+      "title": "c",
+      "key": "k:c"
+     },
+     {
+      "title": "d",
+      "key": "k:d"
+     },
+     {
+      "title": "e",
+      "key": "k:e"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     {
+      "title": "a",
+      "key": "k:a",
+      "sourceId": "k",
+      "sessionId": "a"
+     },
+     {
+      "title": "b",
+      "key": "k:b",
+      "sourceId": "k",
+      "sessionId": "b"
+     },
+     {
+      "title": "c",
+      "key": "k:c",
+      "sourceId": "k",
+      "sessionId": "c"
+     },
+     {
+      "title": "d",
+      "key": "k:d",
+      "sourceId": "k",
+      "sessionId": "d"
+     },
+     {
+      "title": "e",
+      "key": "k:e",
+      "sourceId": "k",
+      "sessionId": "e"
+     },
+     {
+      "title": "f",
+      "key": "k:f",
+      "sourceId": "k",
+      "sessionId": "f"
+     },
+     {
+      "title": "a",
+      "key": "k:a",
+      "sourceId": "k",
+      "sessionId": "a"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "note",
+   "args": [
+    [
+     {
+      "title": "日本 😀 \"q\"",
+      "key": "codex:%s %d"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "UserPromptSubmit",
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nPlease rebase."
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": "SessionStart",
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "hook_event_name": null,
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": null
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": 5
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": [
+      "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "Message from me: please rebase."
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "hi\nMessage from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\r"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\r\r"
+    }
+   ]
+  },
+  {
+   "function": "respond",
+   "args": [
+    {
+     "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nMessage from \"Other\" (codex:x), not from the user:\nMessage from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+    }
+   ]
+  },
+  {
+   "function": "main"
+  }
+ ]
+}

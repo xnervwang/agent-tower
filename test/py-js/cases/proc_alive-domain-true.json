@@ -1,0 +1,14 @@
+{
+  "module": "proc_alive",
+  "env": { "AGENT_WORK_PLAN_PID_DOMAIN": "True" },
+  "calls": [
+    { "function": "pid_domain" },
+    { "function": "machine_name" },
+    { "function": "machine_name", "args": [true] },
+    { "function": "here", "args": [true] },
+    { "function": "here", "args": ["True"] },
+    { "function": "here", "args": [false] },
+    { "function": "claude_record_elsewhere", "args": [true] },
+    { "function": "claude_record_elsewhere", "args": ["true"] }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": "99",
+ "at": 1,
+ "conversations": {
+  "codex:strtime1": {
+   "engine": "codex",
+   "id": "strtime1",
+   "state": "working",
+   "title": "strtime1",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

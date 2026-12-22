@@ -6,7 +6,7 @@ Agent Tower's [background process](background.md) sends each scheduled task's pr
 
 Each task starts a few seconds after its scheduled time so tasks set for the same minute don't all start at once. The delay varies between tasks, but each task has the same delay on every run, always under 45 seconds.
 
-Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Choosing **Run now** schedules the run for that moment. When its turn comes, it starts without the task's usual delay of a few seconds.
+Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Choosing **Run now** schedules the run for that moment. When its turn comes, it starts without the task's usual delay of a few seconds. For a repeating task, this adds one run and leaves the next scheduled time unchanged. For a one-time task, even one you've paused, this is its one run. The scheduled time does not start another run while this one waits or runs, or after it ends.
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ A task misses its scheduled time if your machine is off or asleep, or if the bac
 
 When the background process runs again, it checks the latest missed time. With **Catch up on a missed time** on, the background process runs the task once if the latest missed time was more than 2 minutes ago and no more than 7 days ago. The run is marked **caught up** and covers any earlier missed times.
 
-A missed time that is not caught up is recorded as **Not run**. A one-time task then ends as **Missed: too late to catch up**.
+A missed time that is not caught up is recorded as **Not run**. A one-time task then ends as **Missed: too late to catch up** because its prompt was not sent. A one-time task that has run ends as **Ran once; finished**, whether the run is done, failed, timed out or has an unknown result. The same states apply when you choose **Run now**.
 
 Turn off **Catch up on a missed time** if your prompt makes sense only at its scheduled time, such as a morning summary. Even with this option on, the background process ignores scheduled times that pass while you have the task paused or while either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off.
 

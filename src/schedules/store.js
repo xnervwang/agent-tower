@@ -7,12 +7,15 @@
  * The files of the scheduled tasks, under <base>/schedules/ (<base> as src/agent-host/dirs.js has it, ~/.agent-tower or
  * AGENT_TOWER_HOST_HOME):
  *
- *   enabled.json                       { format, writer, enabled, runInBackground?, autostart?, newConversations? }:
- *                                      written by the windows, read here; `autostart` the user's answer to writing the
- *                                      system's entry that runs tasks while VS Code is closed (true, false, absent before
- *                                      they were asked); `newConversations` whether tasks that start a new conversation
- *                                      run (agentTower.chat.scheduledNewConversations; absent, as an earlier build
- *                                      writes it, is off)
+ *   enabled.json                       { format, writer, enabled, runInBackground?, autostart?, newConversations?,
+ *                                      removeOneTimeAfterDays? }: written by the windows, read here; `autostart` the
+ *                                      user's answer to writing the system's entry that runs tasks while VS Code is
+ *                                      closed (true, false, absent before they were asked); `newConversations` whether
+ *                                      tasks that start a new conversation run (agentTower.chat.scheduledNewConversations;
+ *                                      absent, as an earlier build writes it, is off); `removeOneTimeAfterDays` the days
+ *                                      a one-time task stays once it has run or was missed
+ *                                      (agentTower.chat.scheduledTasksRemoveOneTimeAfterDays; 0 keeps them; absent, or
+ *                                      not a whole number of days, is REMOVE_DAYS)
  *   tasks/<id>.json                    a task's definition
  *   tasks/<id>.state.json              its state
  *   tasks/<id>.runs/<slot>-<n>.json    one record per run, the latest RUNS_KEPT kept
@@ -60,6 +63,8 @@ const path = require('path');
 const { FORMAT, writerStamp } = require('./format');
 
 const RUNS_KEPT = 200;
+/* The days a one-time task that has run stays when enabled.json gives none. */
+const REMOVE_DAYS = 3;
 const ID_RE = /^[0-9a-f]{12}$/;
 const RUN_RE = /^(\d{1,16})-(\d{1,6})\.json$/;
 /* A file of this store is a few kilobytes; one far larger is not one of them. */
@@ -227,17 +232,19 @@ function createStore(opts = {}) {
     } catch (e) { return String((e && e.message) || e).slice(0, 300); }
   }
 
-  /* The windows' switch: { enabled, runInBackground, autostart, newConversations, tooNew }, all false when there is
-     none, autostart null while the user has not answered. */
+  /* The windows' switch: { enabled, runInBackground, autostart, newConversations, removeOneTimeAfterDays, tooNew }, all
+     false when there is none, autostart null while the user has not answered, the days REMOVE_DAYS unless given. */
   function enabled() {
-    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, tooNew: false };
+    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, removeOneTimeAfterDays: REMOVE_DAYS, tooNew: false };
     const st = (() => { try { return fs.lstatSync(root); } catch (_) { return null; } })();
     if (!st || st.isSymbolicLink() || !st.isDirectory()) return off;
     const doc = readJson(path.join(root, 'enabled.json'));
     if (!doc) return off;
     if (require('./format').tooNew(doc)) return Object.assign({}, off, { tooNew: true });
     return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null,
-      newConversations: doc.newConversations === true, tooNew: false };
+      newConversations: doc.newConversations === true,
+      removeOneTimeAfterDays: Number.isInteger(doc.removeOneTimeAfterDays) && doc.removeOneTimeAfterDays >= 0 && doc.removeOneTimeAfterDays <= 3650 ? doc.removeOneTimeAfterDays : REMOVE_DAYS,
+      tooNew: false };
   }
 
   function ids() {
@@ -474,4 +481,4 @@ function createStore(opts = {}) {
     archiveDue, putArchive, addArchive, paths: { fileOf, stateOf, runsOf, historyOf, runningOf, archiveOf } };
 }
 
-module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, HISTORY_PAGE, ID_RE };
+module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, REMOVE_DAYS, HISTORY_PAGE, ID_RE };

@@ -1,0 +1,24 @@
+{
+ "agent": "codex",
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "PLUGIN_DATA": "",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CODEX_HOME": "{ROOT}/codex-home"
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true}"
+ },
+ "stdin": {
+  "session_id": "5e000000-0000-0000-0000-0000000000a1",
+  "turn_id": "turn-1",
+  "transcript_path": "{ROOT}/rollout-5e000000-0000-0000-0000-0000000000a1.jsonl",
+  "cwd": "/work/repo",
+  "hook_event_name": "UserPromptSubmit",
+  "model": "gpt-x",
+  "prompt": "show me a chart"
+ }
+}

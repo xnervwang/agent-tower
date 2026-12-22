@@ -11,9 +11,12 @@
  * the host of its own, made while the setting is on (remote.js connectWindow, which never starts a host: a host runs
  * while a conversation does).
  *
- * The setting's value, with agentTower.chat.runInBackground's and agentTower.chat.scheduledNewConversations's, goes to
- * <base>/schedules/enabled.json (enabled.js), which the host reads, each time one changes and each time this window
- * reaches a host. A trusted window writes it; in Restricted Mode the window only reads.
+ * The setting's value, with agentTower.chat.runInBackground's, agentTower.chat.scheduledNewConversations's and
+ * agentTower.chat.scheduledTasksRemoveOneTimeAfterDays's (REMOVE_SETTING: the days a one-time task stays once it has run
+ * or was missed, after which the host's scheduler removes it), goes to <base>/schedules/enabled.json (enabled.js), which
+ * the host reads, each time one changes and each time this window reaches a host. A trusted window writes it; in
+ * Restricted Mode the window only reads. The view and the chat pages are given VS Code's display language (text.js),
+ * which the words that follow it are written in.
  *
  * A task that starts a new conversation each time (NEW_SETTING on): the form offers the folders of this window and the
  * ones this machine's windows recorded as trusted (src/agent-host/trust.js trustedFolders), and asks the host what each
@@ -44,8 +47,8 @@
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
  * Agent Tower may write it (ASK_TEXTS: crontab lines on Linux, a LaunchAgent on macOS, a scheduled task on Windows, the
  * last two saying that tasks then run only once the user has logged in); the answer is kept in the editor's global state (CONSENT_KEY) and in
- * enabled.json, which the host keeps the entry by. A task is made either way; refused or unanswered, the view says
- * tasks run only while VS Code is open and offers to allow it later. Each time this window reaches a host or writes
+ * enabled.json, which the host keeps the entry by. A task is made either way. The view's toggle button Run While Closed
+ * shows the answer, pressed for yes, and a click on it gives the other one (onlyOpen, allowClosed). Each time this window reaches a host or writes
  * enabled.json, and after an answer, it makes the entry be as the list and the answer want it, naming the extensions
  * folder it runs from (extensionDirs) for the launcher's check that Agent Tower is still installed, and asks the host
  * to do the same (schedules.entry); the view shows the result. The summary also tells what the launcher could not do
@@ -79,6 +82,7 @@ const enabledFile = require('./enabled');
 const { createClient } = require('./client');
 const { machineId } = require('./from-core');
 const pagePart = require('./page');
+const { langOf } = require('./text');
 const historyPart = require('./history');
 const noticeTime = require('../notice-time');
 const { withoutMarks } = require('../title-marks');
@@ -86,6 +90,9 @@ const { withoutMarks } = require('../title-marks');
 const SETTING = 'agentTower.chat.scheduledTasks';
 /* Whether a task may start a new conversation each time; used only while SETTING is on. */
 const NEW_SETTING = 'agentTower.chat.scheduledNewConversations';
+/* The days a one-time task stays once it has run or was missed; 0 keeps them. */
+const REMOVE_SETTING = viewPart.REMOVE_SETTING;
+const REMOVE_DAYS = 3;
 /* What the user confirms for a task whose new conversations run every tool without asking. */
 const UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
   + 'and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.';
@@ -136,6 +143,8 @@ function create(deps) {
   const on = () => { try { return conf().get('scheduledTasks', false) === true; } catch (_) { return false; } };
   const background = () => { try { return conf().get('runInBackground', true) !== false; } catch (_) { return true; } };
   const newOn = () => { try { return conf().get('scheduledNewConversations', false) === true; } catch (_) { return false; } };
+  const removeDays = () => { try { const v = conf().get('scheduledTasksRemoveOneTimeAfterDays', REMOVE_DAYS); return Number.isInteger(v) && v >= 0 ? v : REMOVE_DAYS; } catch (_) { return REMOVE_DAYS; } };
+  const lang = () => { try { return langOf(vscode.env && vscode.env.language); } catch (_) { return 'en'; } };
   const machine = deps.machine || machineId();
   const engineOf = (sourceId) => { try { return require('../agent-host/module-api').engineOfSource(sourceId); } catch (_) { return ''; } };
   const sourceOf = (engine) => { try { return require('../agent-host/module-api').sourceIdOf(engine); } catch (_) { return ''; } };
@@ -180,7 +189,8 @@ function create(deps) {
     const e = entry || (list && list.autostart) || null;
     return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
   };
-  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown(), platform });
+  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown(),
+    consent: consentOf(), platform, lang: lang() });
   const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
   view.onDidShow(() => { refresh(); });
 
@@ -265,7 +275,8 @@ function create(deps) {
   const writeEnabled = (always = false) => {
     if (!trusted()) return;
     if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
-    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn() });
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn(),
+      removeOneTimeAfterDays: removeDays() });
     if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
     else entryDue = true;
   };
@@ -503,7 +514,7 @@ function create(deps) {
 
   /* ── The chat pages ── */
   const pageOf = (key) => pagePart.pageOf(on() ? list : null, key, { on: on(), now: now(), machine, trusted: trusted(), background: background(), host, titleOf,
-    readerZone: readerZone() });
+    readerZone: readerZone(), lang: lang() });
   const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
   async function pageAct(id, action, revision) {
     if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
@@ -550,7 +561,7 @@ function create(deps) {
 
   /* ── The setting ── */
   const changes = vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(NEW_SETTING) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
+    if ((e.affectsConfiguration(NEW_SETTING) || e.affectsConfiguration(REMOVE_SETTING)) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
       if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
@@ -585,4 +596,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, REMOVE_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

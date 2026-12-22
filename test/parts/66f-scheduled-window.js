@@ -130,7 +130,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.answer('While you were away', 'Show Scheduled Tasks');
   const w = W.create(deps);
   await settle();
-  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true, newConversations: false }, 1, ['list', 'retitle']],
+  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true, newConversations: false, removeOneTimeAfterDays: 3 }, 1, ['list', 'retitle']],
     'turned on, the setting is written for the host and the list is read, on one link; the title the list gives a task\'s conversation, which the task does not keep, is kept');
   const said = control.state.said.filter((x) => /While you were away/.test(x.message));
   eq(said.map((x) => [x.message, x.buttons]), [['While you were away, scheduled tasks ran 1 time and 1 did not succeed.', ['Show Scheduled Tasks']]],
@@ -193,12 +193,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.state.config['agentTower.chat.runInBackground'] = false;
   control.changeConfig(['agentTower.chat.runInBackground']);
   await settle();
-  eq([enabled.read(base), /Scheduled tasks do not run\./.test(view.webview.html + view.posted.map((p) => p.html).join(''))], [{ enabled: true, runInBackground: false, newConversations: false }, true],
+  eq([enabled.read(base), /Scheduled tasks do not run\./.test(view.webview.html + view.posted.map((p) => p.html).join(''))], [{ enabled: true, runInBackground: false, newConversations: false, removeOneTimeAfterDays: 3 }, true],
     'background running turned off is written for the host, and the view says no task runs');
   control.state.config['agentTower.chat.runInBackground'] = true;
   control.changeConfig(['agentTower.chat.runInBackground']);
   await settle();
-  eq(enabled.read(base), { enabled: true, runInBackground: true, newConversations: false }, 'and turned on again');
+  eq(enabled.read(base), { enabled: true, runInBackground: true, newConversations: false, removeOneTimeAfterDays: 3 }, 'and turned on again');
 
   /* ── No host ── */
   sch.gone = true;
@@ -243,7 +243,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.state.config['agentTower.chat.scheduledTasks'] = false;
   control.changeConfig(['agentTower.chat.scheduledTasks']);
   await settle();
-  eq([enabled.read(base), sch.disposed >= 1], [{ enabled: false, runInBackground: true, newConversations: false }, true], 'turned off, the setting is written and the link let go');
+  eq([enabled.read(base), sch.disposed >= 1], [{ enabled: false, runInBackground: true, newConversations: false, removeOneTimeAfterDays: 3 }, true], 'turned off, the setting is written and the link let go');
   w.dispose();
   undo();
   fake.fresh(root);

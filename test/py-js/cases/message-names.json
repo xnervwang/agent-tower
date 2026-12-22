@@ -1,0 +1,105 @@
+{
+  "module": "message",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "5e000000-0000-4000-8000-00000000c0d1",
+    "ANTIGRAVITY_CONVERSATION_ID": "",
+    "CODEX_THREAD_ID": ""
+  },
+  "calls": [
+    {
+      "get": "USAGE"
+    },
+    {
+      "get": "HOW"
+    },
+    {
+      "get": "DONE"
+    },
+    {
+      "get": "AGENT"
+    },
+    {
+      "get": "SELF_ENV"
+    },
+    {
+      "function": "utf8_output"
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "listed",
+          "max": 5,
+          "conversations": [
+            {
+              "key": "codex:a",
+              "title": "Alpha",
+              "agent": "Codex",
+              "open": true,
+              "channel": "agent-tower"
+            },
+            {
+              "key": "claude-code:b",
+              "title": "Beta",
+              "agent": "Claude Code",
+              "open": true,
+              "channel": "claude-code-send-message",
+              "instruction": "Send it with SendMessage to \"Beta\"."
+            },
+            {
+              "key": "old:d",
+              "title": "Delta",
+              "agent": "Old Plus",
+              "channel": "",
+              "reason": "Old Plus's extension does not take messages"
+            }
+          ]
+        },
+        "run the send tool with %s"
+      ]
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "submitted",
+          "to": "codex:a",
+          "title": "Alpha",
+          "count": 2,
+          "max": 5
+        },
+        "x %s"
+      ]
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "notReceived",
+          "reason": "it is waiting for approval"
+        },
+        "x %s"
+      ]
+    },
+    {
+      "function": "request_message",
+      "args": [
+        "bogus",
+        "5e000000-0000-4000-8000-00000000c0d1"
+      ]
+    },
+    {
+      "function": "request_message",
+      "args": [
+        "list",
+        "5e000000-0000-4000-8000-00000000c0d1"
+      ],
+      "kwargs": {
+        "home": "{ROOT}/awp",
+        "wait": 0.5,
+        "claimed_wait": 0
+      }
+    }
+  ]
+}

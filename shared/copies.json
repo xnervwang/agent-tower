@@ -12,7 +12,7 @@
       "hooks": ["*"],
       "except": ["message.py", "message.js"],
       "own": ["codex/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js"],
       "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
       "vendor": ["skillfind"]
     },
@@ -21,7 +21,7 @@
       "hooks": ["*"],
       "except": ["hook_runner.py", "hook_runner.js", "message.py", "message.js", "retitle.py", "retitle.js"],
       "own": ["opencode/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js"],
       "skills": ["messages", "retitle", "skill-search", "supervisor"],
       "skillsTo": "chat/opencode-plugin/skills",
       "vendor": ["skillfind"]
@@ -31,8 +31,8 @@
       "hooks": ["*"],
       "except": ["retitle.py", "retitle.js", "skill-search.py", "skill-search.js", "tell-skill-search.py", "tell-skill-search.js"],
       "own": ["antigravity/*"],
-      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
-        "claude/steward-peek.py"],
+      "extra": ["claude/agent_states.py", "claude/agent_states.js", "claude/proc_alive.py", "claude/proc_alive.js", "claude/steward.py", "claude/steward.js", "claude/steward_table.py", "claude/steward_table.js", "claude/steward-relay.py", "claude/steward-relay.js",
+        "claude/steward-peek.py", "claude/steward-peek.js"],
       "skills": ["maintain", "messages", "supervisor"],
       "skillsMax": 24000,
       "skillsMove": { "maintain": ["The file"] }

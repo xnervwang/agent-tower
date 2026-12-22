@@ -1,0 +1,9 @@
+{"module": "changes", "calls": [
+  {"get": "READS"},
+  {"get": "WRITES"},
+  {"get": "PS_READS"},
+  {"get": "PS_WRITES"},
+  {"get": "AGENT"},
+  {"get": "CHANGING_TOOLS"},
+  {"get": "SHELL_TOOLS"}
+]}

@@ -1,0 +1,23 @@
+{
+  "script": "steward-send-guard",
+  "files": "steward-send-guard-world",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/nowhere",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "session_id": "22222222-2222-4222-8222-222222222222",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "SendMessage",
+    "tool_input": {
+      "to": "fix-build",
+      "message": "How is it going?"
+    }
+  }
+}

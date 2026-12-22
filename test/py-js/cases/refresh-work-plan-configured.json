@@ -1,0 +1,22 @@
+{
+  "module": "refresh-work-plan",
+  "files": "refresh-work-plan-configured",
+  "calls": [
+    { "function": "configured_models", "args": [null, {}] },
+    { "function": "configured_models", "args": ["{ROOT}/proj", {
+      "CLAUDE_CONFIG_DIR": "{ROOT}/cfg", "ANTHROPIC_MODEL": "  a  ", "ANTHROPIC_DEFAULT_OPUS_MODEL": "",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": "\u3000", "ANTHROPIC_DEFAULT_HAIKU_MODEL": 5, "ANTHROPIC_DEFAULT_FABLE_MODEL": "f\u0085" }] },
+    { "function": "configured_models", "args": ["{ROOT}/bad", { "CLAUDE_CONFIG_DIR": "{ROOT}/empty" }] },
+    { "function": "configured_models", "args": ["{ROOT}/dirs", { "CLAUDE_CONFIG_DIR": "" }] },
+    { "function": "configured_models", "args": ["{ROOT}/p\u0000q", { "CLAUDE_CONFIG_DIR": "{ROOT}/nowhere" }] },
+    { "function": "configured_models", "args": [{}, { "CLAUDE_CONFIG_DIR": "{ROOT}/cfg" }] },
+    { "function": "configured_models", "args": ["", { "CLAUDE_CONFIG_DIR": "{ROOT}/cfg" }] },
+    { "function": "configured_models", "args": [["x"], { "CLAUDE_CONFIG_DIR": "{ROOT}/cfg" }] },
+    { "function": "configured_models", "args": [5, { "CLAUDE_CONFIG_DIR": "{ROOT}/cfg" }] },
+    { "function": "configured_models", "args": ["{ROOT}/proj/", { "CLAUDE_CONFIG_DIR": "{ROOT}/cfg/" }] },
+    { "function": "configured_models", "kwargs": { "project": "{ROOT}/proj", "env": { "CLAUDE_CONFIG_DIR": "{ROOT}/empty" } } },
+    { "function": "configured_models" }
+  ],
+  "env": { "ANTHROPIC_MODEL": "env-model", "ANTHROPIC_DEFAULT_OPUS_MODEL": "", "ANTHROPIC_DEFAULT_SONNET_MODEL": "",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "", "ANTHROPIC_DEFAULT_FABLE_MODEL": "", "CLAUDE_CONFIG_DIR": "" }
+}

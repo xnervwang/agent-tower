@@ -1,0 +1,7 @@
+{
+  "pid": 1,
+  "sessionId": "77777777-7777-4777-8777-777777777777",
+  "name": "orphan",
+  "messagingSocketPath": "/run/cc/orphan.sock",
+  "status": "idle"
+}

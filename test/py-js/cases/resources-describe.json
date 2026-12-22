@@ -1,0 +1,94 @@
+{
+ "module": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "calls": [
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": "/p",
+     "kind": "dir"
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": "/p",
+     "kind": "dir",
+     "machine": "m"
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": "/p",
+     "kind": "dir",
+     "machine": "other"
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": "{ROOT}",
+     "kind": "dir",
+     "note": "n",
+     "from": "codex:x",
+     "machine": "m"
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": "{ROOT}/nope",
+     "kind": "dir",
+     "machine": "m"
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {
+     "path": 3,
+     "kind": [
+      1,
+      "a"
+     ],
+     "note": {
+      "b": null
+     },
+     "from": false,
+     "machine": 7
+    },
+    "m"
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    {},
+    "m"
+   ]
+  }
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

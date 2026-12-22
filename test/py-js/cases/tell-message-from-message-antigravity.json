@@ -1,0 +1,15 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "agent": "antigravity",
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "turn_id": "msg_1",
+  "cwd": "{ROOT}/w",
+  "in_panel": true,
+  "prompt": "Message from \"OpenCode session\" (opencode-plus:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nHello from opencode."
+ }
+}

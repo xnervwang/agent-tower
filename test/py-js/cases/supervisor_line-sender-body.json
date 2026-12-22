@@ -1,0 +1,205 @@
+{
+ "module": "supervisor_line",
+ "calls": [
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nRun the tests.\nThen push."
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "\n \t Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:\r\nGo on."
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Please read:\nSent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nNot this."
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor \"A\" (opencode-plus:ses_SuperVisor01) for the user: and more\nbody"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "　Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nx"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "\u000b\f Sent by the steward \"B\" (11111111-0000-4000-8000-111111111111) for the user:\n\nbody\n"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor (codex:019a-Thread1) for the user:\n"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "\n\n\n"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "   "
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Just a message from the user."
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor (codex:019a-Thread1) for the user:\nx"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    "Sent by the supervisor \"😀\" (codex:019a-Thread1) for the user:\r\n😀 body"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nRun the tests.\nThen push."
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "\n \t Sent by the supervisor (11111111-0000-4000-8000-111111111111) for the user:\r\nGo on."
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Please read:\nSent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nNot this."
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor \"A\" (opencode-plus:ses_SuperVisor01) for the user: and more\nbody"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "　Sent by the supervisor \"A\" (codex:019a-Thread1) for the user:\nx"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "\u000b\f Sent by the steward \"B\" (11111111-0000-4000-8000-111111111111) for the user:\n\nbody\n"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor (codex:019a-Thread1) for the user:\n"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "\n\n\n"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "   "
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Just a message from the user."
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor (codex:019a-Thread1) for the user:\nx"
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    "Sent by the supervisor \"😀\" (codex:019a-Thread1) for the user:\r\n😀 body"
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "sender_of",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "body_of",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  }
+ ]
+}
