@@ -1,0 +1,882 @@
+{
+ "module": "plan_common",
+ "env": {
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg"
+ },
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.title.json": "{\"format\": 1, \"title\": \"User title\", \"by\": \"user\", \"at\": 1768469400000, \"steward\": \"ABCDEF01-X\"}\n",
+  "data/5e000000-0000-0000-0000-000000000001.title.json": "{\"format\": 1, \"title\": \"Self\", \"by\": \"self\", \"at\": 1768465800000}\n",
+  "data/5e000000-0000-0000-0000-000000000002.title.json": "{\"format\": 1, \"title\": \"Sup\", \"by\": \"supervisor\", \"at\": 1768379400000, \"steward\": \"codex:AbC\"}\n",
+  "data/5e000000-0000-0000-0000-000000000003.title.json": "{\"format\": 1, \"title\": \"Ext\", \"by\": \"extension\", \"at\": 1768469400000}\n",
+  "data/5e000000-0000-0000-0000-000000000004.title.json": "{\"format\": 1, \"by\": \"bogus\", \"at\": \"x\", \"title\": 5}\n",
+  "data/5e000000-0000-0000-0000-000000000005.title.json": "{\"format\": 2}\n",
+  "data/5e000000-0000-0000-0000-000000000006.title.json": "{\"format\": 0}\n",
+  "data/5e000000-0000-0000-0000-000000000007.title.json": "{\"format\": true}\n",
+  "data/5e000000-0000-0000-0000-000000000008.title.json": "{\"title\": \"no format\"}\n",
+  "data/5e000000-0000-0000-0000-000000000009.title.json": "[1]\n",
+  "data/ffloat.title.json": "{\"format\": 1.0, \"title\": \"f\"}\n",
+  "home/.agent-work-plan/attention/win-a.json": "{\"at\": 1768469399000, \"items\": [{\"sourceId\": \"codex\", \"sessionId\": \"AbC\", \"title\": \"  Codex   conv \"}, {\"sourceId\": \"claude-code\", \"sessionId\": \"5e000000-0000-0000-0000-000000000001\", \"title\": \"5e000000-0000-0000-0000-000000000001\"}, {\"sourceId\": \"opencode\", \"sessionId\": \"ses_q\", \"title\": \"Open\\tconv\"}, \"junk\", {\"sourceId\": \"codex\", \"sessionId\": \"long\", \"title\": \"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"}]}\n",
+  "home/.agent-work-plan/attention/win-b.json": "{\"at\": 1768469280000, \"items\": [{\"sourceId\": \"codex\", \"sessionId\": \"old\", \"title\": \"Stale\"}]}\n",
+  "home/.agent-work-plan/attention/win-c.txt": "{\"at\": 1768469400000, \"items\": [{\"sourceId\": \"codex\", \"sessionId\": \"txt\", \"title\": \"Txt\"}]}\n",
+  "home/.agent-work-plan/attention/win-d.json": "{\"at\": 1768469400000, \"items\": \"x\"}\n",
+  "cfg/plugins/data/agent-work-plan-agent-tower/5e000000-0000-0000-0000-000000000020.title.json": "{\"format\": 1, \"title\": \"From claude data\", \"by\": \"user\", \"at\": 1}\n",
+  "data/5e000000-0000-0000-0000-000000000032.titling.json": "{\"format\": 1, \"last\": {\"at\": 1768469395000, \"kind\": null, \"key\": 5}, \"suggested\": [{\"key\": \"k0\", \"to\": \"t0\", \"at\": 1767225600000.0}, {\"key\": \"k1\", \"to\": \"t1\", \"at\": 1}, {\"key\": \"k2\", \"to\": \"t2\", \"at\": 2}, {\"key\": \"k3\", \"to\": \"t3\", \"at\": 3}, {\"key\": \"k4\", \"to\": \"t4\", \"at\": 4}, {\"key\": \"k5\", \"to\": \"t5\", \"at\": 5}, {\"key\": \"k6\", \"to\": \"t6\", \"at\": 6}, {\"key\": \"k7\", \"to\": \"t7\", \"at\": 7}, {\"key\": \"k8\", \"to\": \"t8\", \"at\": 8}, {\"key\": \"k9\", \"to\": \"t9\", \"at\": 9}, {\"key\": \"k10\", \"to\": \"t10\", \"at\": 10}, {\"key\": \"k11\", \"to\": \"t11\", \"at\": 11}, {\"key\": \"k12\", \"to\": \"t12\", \"at\": 12}, {\"key\": \"k13\", \"to\": \"t13\", \"at\": 13}, {\"key\": \"k14\", \"to\": \"t14\", \"at\": 14}, {\"key\": \"k15\", \"to\": \"t15\", \"at\": 15}, {\"key\": \"k16\", \"to\": \"t16\", \"at\": 16}, {\"key\": \"k17\", \"to\": \"t17\", \"at\": 17}, {\"key\": \"k18\", \"to\": \"t18\", \"at\": 18}, {\"key\": \"k19\", \"to\": \"t19\", \"at\": 19}, {\"key\": \"k20\", \"to\": \"t20\", \"at\": 20}, {\"key\": \"k21\", \"to\": \"t21\", \"at\": 21}, {\"key\": \"k22\", \"to\": \"t22\", \"at\": 22}, {\"key\": \"k23\", \"to\": \"t23\", \"at\": 23}, {\"key\": \"k24\", \"to\": \"t24\", \"at\": 24}, {\"key\": \"k25\", \"to\": \"t25\", \"at\": 25}, {\"key\": \"k26\", \"to\": \"t26\", \"at\": 26}, {\"key\": \"k27\", \"to\": \"t27\", \"at\": 27}, {\"key\": \"k28\", \"to\": \"t28\", \"at\": 28}, {\"key\": \"k29\", \"to\": \"t29\", \"at\": 29}, {\"key\": \"k30\", \"to\": \"t30\", \"at\": 30}, {\"key\": \"k31\", \"to\": \"t31\", \"at\": 31}, {\"key\": \"k32\", \"to\": \"t32\", \"at\": 32}, {\"key\": \"k33\", \"to\": \"t33\", \"at\": 33}, {\"key\": \"k34\", \"to\": \"t34\", \"at\": 34}, {\"key\": \"k35\", \"to\": \"t35\", \"at\": 35}, {\"key\": \"k36\", \"to\": \"t36\", \"at\": 36}, {\"key\": \"k37\", \"to\": \"t37\", \"at\": 37}, {\"key\": \"k38\", \"to\": \"t38\", \"at\": 38}, {\"key\": \"k39\", \"to\": \"t39\", \"at\": 39}, {\"key\": \"k40\", \"to\": \"t40\", \"at\": 40}, {\"key\": \"k41\", \"to\": \"t41\", \"at\": 41}, {\"key\": \"k42\", \"to\": \"t42\", \"at\": 42}, {\"key\": \"k43\", \"to\": \"t43\", \"at\": 43}, {\"key\": \"k44\", \"to\": \"t44\", \"at\": 44}, {\"key\": \"k45\", \"to\": \"t45\", \"at\": 45}, {\"key\": \"k46\", \"to\": \"t46\", \"at\": 46}, {\"key\": \"k47\", \"to\": \"t47\", \"at\": 47}, {\"key\": \"k48\", \"to\": \"t48\", \"at\": 48}, {\"key\": \"k49\", \"to\": \"t49\", \"at\": 49}, {\"key\": \"k50\", \"to\": \"t50\", \"at\": 50}, {\"key\": \"k51\", \"to\": \"t51\", \"at\": 51}, {\"key\": \"k52\", \"to\": \"t52\", \"at\": 52}, {\"key\": \"k53\", \"to\": \"t53\", \"at\": 1767225600000.0}, {\"key\": \"k54\", \"to\": \"t54\", \"at\": 54}, {\"key\": 1, \"to\": \"x\"}, \"junk\"]}\n",
+  "data/5e000000-0000-0000-0000-000000000033.titling.json": "not json\n"
+ },
+ "calls": [
+  {
+   "function": "stale_in",
+   "args": [
+    "Fix the build"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Fix the build (done)"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Release 2026-11-30"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Release 2026/1/3"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Notes 12026-11-300"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "2026年11月"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "11月 30日 plan"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Plan for Nov 30"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Plan for 3 March"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "nov 30"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Novel 30"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Up 50%"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Up 50％"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "百分之五十"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "WIP refactor"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "wiping disks"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Refactor [Done]"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Refactor （已完成）"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Done: refactor"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "refactor - done"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "refactor — finished."
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Show done rows"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Refactor (3/5)"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "step 2 of 4 now"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Steps 2 of 4"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Check ✅"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "✓ mark"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "in progress: x"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "x | In-Progress"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "２０２６-11-30 x"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "a　-　done"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    42
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Ship it — completed!"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "【进行中】重构"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "done"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "done:"
+   ]
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "x  |  unfinished  "
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "Short",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "中中中中中中中中中中中中中中中中",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "中中中中中中中中中中中中中中中中中",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "  ",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "Release 2026-11-30",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "Release 2026-11-30",
+    true
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    null,
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    false
+   ]
+  },
+  {
+   "function": "title_fault",
+   "args": [
+    "WIP"
+   ],
+   "kwargs": {
+    "asked": true
+   }
+  },
+  {
+   "function": "utc_minute",
+   "args": [
+    1768469400000
+   ]
+  },
+  {
+   "function": "utc_minute",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "utc_minute",
+   "args": [
+    1768469459999
+   ]
+  },
+  {
+   "function": "utc_minute",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "function": "utc_minute",
+   "args": [
+    1.5
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000000.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000002.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000003.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000004.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000005.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000006.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000007.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000008.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000009.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    "{ROOT}/data/ffloat.json"
+   ]
+  },
+  {
+   "function": "read_title",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "user",
+     "at": 1768469400000,
+     "steward": ""
+    },
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "self",
+     "at": 1768465800000,
+     "steward": ""
+    },
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "supervisor",
+     "at": 1768379400000,
+     "steward": ""
+    },
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "self",
+     "at": 0,
+     "steward": ""
+    },
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "extension",
+     "at": 1768469400000,
+     "steward": ""
+    },
+    1768469400000
+   ]
+  },
+  {
+   "function": "title_rule",
+   "args": [
+    {
+     "title": "t",
+     "by": "self",
+     "at": 1768469399000,
+     "steward": ""
+    }
+   ],
+   "kwargs": {
+    "now_ms": 1768469400000
+   }
+  },
+  {
+   "function": "title_plan",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001",
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "title_plan",
+   "args": [
+    5,
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000000",
+    "Good title",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001",
+    "Good title",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "Good title",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000003",
+    "Good title",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000009",
+    "Good title",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000000",
+    "Good title",
+    "{ROOT}/data",
+    true,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000003",
+    "Release 2026-11-30",
+    "{ROOT}/data",
+    false,
+    1768469400000
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000003",
+    "Release 2026-11-30"
+   ],
+   "kwargs": {
+    "directory": "{ROOT}/data",
+    "asked": true
+   }
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000003",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "{ROOT}/data",
+    true
+   ]
+  },
+  {
+   "function": "check_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000003",
+    "Fine",
+    "{ROOT}/data"
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:AbC",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "opencode-plus:ses_q",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000001",
+    "{ROOT}/data/x.json",
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:long",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:old",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:txt",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000020",
+    null,
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "5e000000-0000-0000-0000-000000000002",
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000009.json",
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:none",
+    "{ROOT}/data/x.json",
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "claude-code:5e000000-0000-0000-0000-000000000003",
+    "{ROOT}/data/x.json",
+    null,
+    1768469400000
+   ]
+  },
+  {
+   "function": "conversation_title",
+   "args": [
+    "codex:AbC",
+    null
+   ],
+   "kwargs": {
+    "home": "{ROOT}/nohome",
+    "now_ms": 1768469400000
+   }
+  },
+  {
+   "function": "read_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json"
+   ]
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    1768469400000
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    "codex:k1",
+    "Old  title",
+    " New   title ",
+    "  because  ",
+    1768468800000
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    "codex:k1",
+    "Old",
+    "New title",
+    "again",
+    1768468900000
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    "codex:k2",
+    null,
+    "新标题",
+    null,
+    1768469000000,
+    false
+   ]
+  },
+  {
+   "function": "read_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json"
+   ]
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    1768469400000
+   ]
+  },
+  {
+   "function": "note_renamed",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    "codex:k3",
+    1768469340000
+   ]
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    1768469400000
+   ]
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    1768471200000
+   ]
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json",
+    1768469330000
+   ]
+  },
+  {
+   "function": "read_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000030.json"
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/fresh/dir/5e000000-0000-0000-0000-000000000031.json",
+    "k",
+    "a",
+    "b",
+    "c"
+   ],
+   "kwargs": {
+    "now_ms": 1768469400000,
+    "latest": false
+   }
+  },
+  {
+   "function": "recent_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000032.json",
+    1768469400000
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000032.json",
+    "k60",
+    "",
+    "t60",
+    "",
+    1768469400000
+   ]
+  },
+  {
+   "function": "note_suggestion",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000032.json",
+    "k54",
+    "",
+    " t54 ",
+    "",
+    1768469400000
+   ]
+  },
+  {
+   "function": "read_titling",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000033.json"
+   ]
+  },
+  {
+   "function": "note_renamed",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000033.json",
+    "k",
+    1768469400000
+   ]
+  }
+ ]
+}

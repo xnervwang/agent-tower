@@ -109,7 +109,7 @@ test('PowerShell: steward-relay.py with its text piped in', () => {
     [{ kind: 'open', text: 'Start with the tests.', fields: { folder: 'C:\\work\\proj', temp: false } }]);
   assert.deepEqual(relayRequests(`py ${RELAY} --take ${OC}`, PS), [{ kind: 'manage', text: '', fields: { op: 'take', key: OC, value: '' } }]);
   assert.deepEqual(relayRequests(`py ${RELAY} --new off C:\\Users\\dev\\data`, PS), [{ kind: 'manage', text: '', fields: { op: 'new', key: '', value: 'off' } }]);
-  assert.deepEqual(scriptRuns(`'x' | py ${RELAY} ${CX}`, 'steward-relay.py', PS), [{ args: [CX], stdin: 'x\n' }]);
+  assert.deepEqual(scriptRuns(`'x' | py ${RELAY} ${CX}`, 'steward-relay', PS), [{ args: [CX], stdin: 'x\n' }]);
 });
 
 test('a POSIX shell reads the same forms as before', () => {

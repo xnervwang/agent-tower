@@ -58,7 +58,8 @@
  * (schedule-temps.js, `temps` of what the module returns), which registers each as temporary, counts it down from the
  * end of its turn by the minutes the windows wrote (enabled.json deleteAfterMinutes) and deletes it, with or without a
  * window, until a window makes it the user's. schedules.list gives each run of such a task what became of its
- * conversation (`temporary`: { state, deleteAt }, runState()); the user's delete of the task has the keeper delete
+ * conversation (`temporary`: { state, deleteAt }, runState()); removing the task, by the user's Delete (with nothing to
+ * archive) or as a one-time task the core removes days after it ran (scheduler.js onRemoved), has the keeper delete
  * those counting down at once and one still in its turn once it ends.
  *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
@@ -186,6 +187,9 @@ function create(opts = {}) {
       dispatch: opts.dispatch || delivery || undefined,
       blocked,
       onWant: () => { entrySoon(); },
+      /* A task whose new conversations are temporary has them deleted when it goes, by the user's Delete or on its own
+         as a one-time task days after it ran. */
+      onRemoved: (task) => { if (task && task.target && task.target.temporary === true) temps.taskDeleted(task.id); },
       onRetire: (task, keys) => {
         try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
         say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
@@ -320,13 +324,13 @@ function create(opts = {}) {
       }
       return r;
     };
-    /* The user's delete: a task whose conversations are temporary has them deleted. */
+    /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
+       deleted. */
     const removed = (a) => {
       const id = String((a && a.id) || '');
       const before = store.task(id);
-      const r = scheduler.remove(a || {});
-      if (r && r.deleted === true && before && before.target && before.target.temporary === true) temps.taskDeleted(id);
-      return r;
+      const temporary = !!before && !!before.target && before.target.temporary === true;
+      return temporary ? scheduler.remove(a || {}, user, { archive: false, why: 'removed; its temporary conversations are deleted' }) : scheduler.remove(a || {});
     };
     const subs = [
       api.handle('schedules.list', (a) => Object.assign(withTemps(scheduler.list(a || {})), { autostart: entryOut() })),

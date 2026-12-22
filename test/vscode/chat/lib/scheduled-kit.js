@@ -42,6 +42,9 @@
  *   again(f)           has the view read the list again, by hiding it (the bottom panel closed) and showing it again;
  *                      its new frame
  *   act(f, id, act)    the button `act` of task `id`, the pointer over its row first, as a user reaches it
+ *   closedToggle(f)    clicks the top row's toggle button Run While Closed
+ *   panelWidth(want)   the bottom panel moved to the right of the editor and dragged by its edge to about `want` pixels
+ *                      wide, for a narrow view; its width. panelBottom() puts it back at the bottom
  *   toggle(f, id)      the task's arrow
  *   conversation()     a new OpenCode conversation with a turn of its own, listed in the session list, in a tab
  *   form(title)        the frame of the form's page titled `title`; fill(f, fields), readForm(f), save(f, label)
@@ -71,7 +74,7 @@ const VIEW_PAGE = '#body > .top button[data-act="pauseAll"]';
 /* What a rough look is in the view's page and in the form's (problems()). */
 const VIEW_LOOK = Object.freeze({
   cut: ['#body > .top button', '.banner button', 'li.task .name', '.ghead .gname', '.decide button'],
-  inside: ['#body > .top button', '.banner', 'li.task', '.next', '.last', '.status', '.why', '.decide button', '.runs li'],
+  inside: ['#body > .top button', '.banner', 'li.task', '.next', '.freq', '.last', '.status', '.removal', '.why', '.decide button', '.runs li'],
   apart: ['#body > .top', '.l1', '.l2', '.l3', '.decide', '.group > ul', '.runs'],
 });
 const FORM_LOOK = Object.freeze({
@@ -176,6 +179,8 @@ function readView() {
       return {
         id: r.dataset.task || '', name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
         target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: next ? next.title : '',
+        freq: text(r.querySelector('.freq')), freqTitle: (r.querySelector('.freq') || {}).title || '',
+        removal: text(r.querySelector('.removal')), removalTitle: (r.querySelector('.removal') || {}).title || '',
         status: text(r.querySelector('.status')), statusTone: tone(r.querySelector('.status')), last: text(last), lastTone: tone(last),
         why: text(r.querySelector('.l3 .why')), ro: text(r.querySelector('.ro')), decide: buttons(r, '.decide button'), acts: buttons(r, '.acts button'),
         actsShown: !!acts && getComputedStyle(acts).visibility === 'visible', open: !!r.querySelector('.twist.open'),
@@ -185,9 +190,17 @@ function readView() {
       };
     }),
   }));
+  /* The toggle button Run While Closed: whether it is pressed, and which of its words and its icon shows. */
+  const tg = document.querySelector('#body > .top button.toggle');
+  const showing = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const toggle = tg ? { act: tg.dataset.act || '', pressed: tg.getAttribute('aria-pressed'), label: tg.getAttribute('aria-label') || '', title: tg.title || '', disabled: tg.disabled,
+    words: showing(tg.querySelector('.label')), icon: showing(tg.querySelector('.ico')), sameLine: Math.abs(tg.getBoundingClientRect().top - document.querySelector('#body > .top button').getBoundingClientRect().top) < 2,
+    width: Math.round(tg.getBoundingClientRect().width), view: document.documentElement.clientWidth } : null;
   return {
     banners: [...document.querySelectorAll('#body .banner')].map((b) => ({ tone: tone(b), text: text(b), buttons: buttons(b, 'button') })),
-    top: buttons(document, '#body > .top button'), groups, rows: groups.flatMap((g) => g.rows), empty: text(document.querySelector('#body .empty')),
+    /* The line right under the top row: a banner, or none. */
+    under: (() => { const n = document.querySelector('#body > .top'); const x = n && n.nextElementSibling; return x && x.classList.contains('banner') ? text(x) : ''; })(),
+    top: buttons(document, '#body > .top button'), toggle, groups, rows: groups.flatMap((g) => g.rows), empty: text(document.querySelector('#body .empty')),
     light: document.body.classList.contains('vscode-light'),
   };
 }
@@ -300,6 +313,28 @@ function kit(w, t, prof) {
     const ok = await b.click({ timeout: 5000 }).then(() => true, () => false);
     if (!ok) await f.evaluate(([i, a]) => { const x = document.querySelector(`li.task[data-task="${i}"] button[data-act="${a}"]`); if (x) x.click(); }, [id, act]).catch(() => {});
   };
+  k.closedToggle = async (f) => {
+    const ok = await f.locator('#body > .top button.toggle').first().click({ timeout: 5000 }).then(() => true, () => false);
+    if (!ok) await f.evaluate(() => { const x = document.querySelector('#body > .top button.toggle'); if (x) x.click(); }).catch(() => {});
+  };
+  k.panelWidth = async (want) => {
+    await exec('workbench.action.positionPanelRight');
+    await sleep(800);
+    const edge = await page.evaluate(() => {
+      const p = document.getElementById('workbench.parts.panel').getBoundingClientRect();
+      const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+        .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - p.left) < 4);
+      return s && { x: (s.left + s.right) / 2, y: p.top + p.height / 2, width: p.width };
+    }).catch(() => null);
+    if (!edge) return 0;
+    await page.mouse.move(edge.x, edge.y);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + (edge.width - want), edge.y, { steps: 10 });
+    await page.mouse.up();
+    await sleep(600);
+    return page.evaluate(() => Math.round(document.getElementById('workbench.parts.panel').getBoundingClientRect().width)).catch(() => 0);
+  };
+  k.panelBottom = async () => { await exec('workbench.action.positionPanelBottom'); await sleep(800); };
   k.hovered = async (f, id) => {
     await f.locator(`li.task[data-task="${id}"] .name`).first().hover({ timeout: 5000 }).catch(() => {});
     await sleep(200);

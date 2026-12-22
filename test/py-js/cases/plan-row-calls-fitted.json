@@ -1,0 +1,95 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "fitted",
+   "args": [
+    "summary",
+    "  a  b \n",
+    false
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "doing",
+    "  a  b ",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "next",
+    "",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "next",
+    null,
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "next",
+    5,
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "nope",
+    "x",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "nope",
+    "",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "next",
+    "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "next",
+    "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+    true
+   ]
+  },
+  {
+   "function": "fitted",
+   "args": [
+    "progress",
+    0,
+    true
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

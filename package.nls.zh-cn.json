@@ -9,5 +9,6 @@
   "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一样：第一段边写边显示，之后每段等它后面的空行出现才显示，列表几项几项地出。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.lines": "按行：一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.asItArrives": "逐字：回复每来一段就显示一段。",
+  "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays.description": "一次性定时任务运行过或错过之后，在定时任务视图里留几天，取 0 到 3650。到期后 Agent Tower 的后台进程把这个任务连同它的运行记录删掉，和点 **Delete** 一样，没有 VS Code 窗口开着时也删。任务发过提示的对话、或它开的对话不动。只管一次性任务：周期任务，以及还没到点、在等你批准或已暂停的一次性任务，都不会这样删。设成 `0` 就一直留着，直到你自己删。",
   "agentTower.supervisors.noticeBatchMinutes.description": "主管的常规变化通知（例如对话回完一轮、后台作业结束）按 N 分钟合成一条，N 取 0 到 60。主管距上次收到通知还不满 N 分钟，就等满了再把攒下的一起发，否则立刻发。`0` 表示不攒，有变化就发。"
 }

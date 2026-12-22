@@ -1,0 +1,303 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "opencode"
+  },
+  "calls": [
+    {
+      "function": "parse",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode-plus:ses_AbCdEf1234"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode-plus:ses_x"
+      ]
+    },
+    {
+      "function": "parse",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "managed_id",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "is_other",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "allowed",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "uses_tools",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "steward_key",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "file_name",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "label_of",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "_k",
+      "args": [
+        "opencode:x"
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        {
+          "opencode-plus:ses_AbCdEf1234": "old",
+          "opencode:ses_AbCdEf1234": "new"
+        }
+      ]
+    },
+    {
+      "function": "keyed",
+      "args": [
+        {
+          "opencode:ses_AbCdEf1234": "new",
+          "opencode-plus:ses_AbCdEf1234": "old"
+        }
+      ]
+    },
+    {
+      "get": "OTHER_SOURCES"
+    },
+    {
+      "get": "LABELS"
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+ "module": "plan-row",
+ "calls": [
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "other"
+    },
+    {
+     "nodes": [
+      {
+       "title": " A  b "
+      }
+     ]
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "other",
+    "1",
+    null
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "session"
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "session",
+    "5e000000-0000-0000-0000-0000000000b2",
+    "T"
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "session"
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "session",
+    "5e000000-0000-0000-0000-0000000000a1",
+    null
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "todo"
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    null,
+    "1",
+    null
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "other",
+     "awaits": {
+      "row": "1"
+     }
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    true,
+    "other",
+    null,
+    null
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "session",
+     "awaits": {
+      "row": "1"
+     }
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "session",
+    null,
+    null
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "other"
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "other",
+    null,
+    "T"
+   ]
+  },
+  {
+   "function": "aim",
+   "args": [
+    {
+     "state": "waiting",
+     "waitingOn": "session"
+    },
+    {
+     "nodes": []
+    },
+    "/x/5e000000-0000-0000-0000-0000000000a1.json",
+    "2",
+    false,
+    "session",
+    "",
+    null
+   ]
+  }
+ ],
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awph",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CLAUDE_PLUGIN_DATA": "",
+  "COLUMNS": "80",
+  "TZ": "UTC"
+ },
+ "mask": [
+  "\\b20(?:2[6-9]|[3-9]\\d)-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\+00:00"
+ ]
+}

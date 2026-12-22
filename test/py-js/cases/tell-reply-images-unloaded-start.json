@@ -1,0 +1,23 @@
+{
+ "script": "tell-reply-images",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "files": {
+  "data/config.json": "{\"replyImages\":true,\"unloaded\":true}",
+  "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": true, \"folder\": \"{ROOT/}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1\"}"
+ },
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "session_id": "5e000000-0000-0000-0000-0000000000a1",
+  "transcript_path": "{ROOT}/projects/-work-repo/5e000000-0000-0000-0000-0000000000a1.jsonl",
+  "cwd": "/work/repo",
+  "source": "compact"
+ }
+}

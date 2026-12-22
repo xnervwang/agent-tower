@@ -1,0 +1,169 @@
+{
+ "module": "plan_common",
+ "files": "plan_common-settings",
+ "calls": [
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/given"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/bad-search"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/broken"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/list"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/gone"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/kept"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/none-named"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/nan"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/infinite"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/bom"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/latin1"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/dir-not-file"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/float"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/missing"
+   ]
+  },
+  {
+   "function": "settings",
+   "kwargs": {
+    "directory": "{ROOT}/given"
+   }
+  },
+  {
+   "function": "settings",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "settings"
+  },
+  {
+   "function": "settings",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "data_dir"
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": [
+      "/nonexistent/m"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": []
+    }
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": "/x"
+    }
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    {
+     "extensionMarkers": [
+      "{ROOT}"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "extension_gone",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/given",
+    "extra"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "hook_event_name": "SessionStart",
+    "session_id": "11111111-2222-4333-8444-555555555555",
+    "source": "compact"
+  },
+  "files": {
+    "data/config.json": "{\"skillSearch\":\"off\"}",
+    "data/11111111-2222-4333-8444-555555555555.skill-search-told": "{\"told\": true"
+  }
+}

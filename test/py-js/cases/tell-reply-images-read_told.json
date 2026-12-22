@@ -1,0 +1,167 @@
+{
+ "module": "tell-reply-images",
+ "files": "tell-reply-images-read_told",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-home",
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "calls": [
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/good.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/crlf.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/false.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/nested.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/list.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/string.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/number.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/null.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/empty.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/broken.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/bom.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/latin1.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/nan-key.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/extra.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/control.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/escapes.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/single-quotes.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/trailing-comma.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/leading-zero.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/dir"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    "{ROOT}/missing.json"
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "read_told",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "read_told"
+  },
+  {
+   "function": "read_told",
+   "kwargs": {
+    "path": "{ROOT}/good.json"
+   }
+  }
+ ]
+}

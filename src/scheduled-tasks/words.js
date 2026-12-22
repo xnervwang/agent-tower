@@ -14,6 +14,15 @@
  *                         scheduler made itself
  *   unsuccessful(run)     whether a run's outcome is one the summary counts as not succeeded
  *   timeText(ms, tz, now) "Mon, Dec 21, 09:03 PST" in zone `tz`, with the year when it is not `now`'s; '' for no time
+ *   frequencyOf(schedule, tz, { lang, now })
+ *                         { text, title }: how often a task runs, in the language `lang` (text.js): "Every day at 09:00 ·
+ *                         0 9 * * *", "Every 30 minutes", "Once · Dec 22, 14:17"; the words of a cron line come before the
+ *                         line as written, and only for its common shapes (cronWords), a line of another shape being
+ *                         written alone. The times are wall times in the task's zone `tz`, the zone of its next run.
+ *                         `title`, the hover text, is the whole schedule and the zone. Both '' with no schedule.
+ *   removalText(at, now, lang)
+ *                         how long a one-time task that has run has left before the scheduler removes it at `at`:
+ *                         "Removed automatically in 3 days", in days, then hours, then minutes
  *   reasonText(reason)    a reason "<word>: <detail>" in words
  *   closedText(engine, kind)
  *                         why a task of that agent cannot run while VS Code is closed, as the form says it by its
@@ -37,6 +46,8 @@
  */
 const registry = require('../engines/registry');
 const { placeOf } = require('../schedules/protected-folder');
+const { parseCron, wallOf, zoneOk, MACROS } = require('./from-core');
+const { textFor } = require('./text');
 
 /* What the scheduler's fixed words for a reason mean (SPEC: the run record's `reason`, the state's `pausedReason`). */
 const REASONS = Object.freeze({
@@ -196,4 +207,83 @@ function timeText(ms, tz, now = Date.now()) {
   return f.format(new Date(ms));
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, REASONS };
+/*
+ * The shapes of a cron line that have words (cronWords), the month always *: every minute (a minute field of *, or a
+ * step of N on * for an N that divides the hour, so that the gap is the same across each hour's end), every hour at a
+ * minute, and at one minute of one hour every day, on some days of the week (named by number, name or range; the five
+ * weekdays and the weekend have words of their own), or on some days of the month (by number). A line with both its
+ * days restricted, a range or step anywhere else, a list of minutes or hours, or a month has none: what it does in words
+ * would need more than these few forms, and a wrong paraphrase of a schedule is worse than none.
+ */
+const NUM = /^\d{1,2}$/;
+const DATES = /^\d{1,2}(?:,\d{1,2})*$/;
+const pad2 = (n) => String(n).padStart(2, '0');
+function cronWords(line, t) {
+  const full = MACROS[line.toLowerCase()] || line;
+  const c = parseCron(full);
+  if (c.error) return '';
+  const [mi, hr, dom, mon, dow] = full.split(' ');
+  if (mon !== '*') return '';
+  if (hr === '*' && dom === '*' && dow === '*') {
+    if (mi === '*') return t.everyMinute;
+    const step = /^\*\/(\d{1,2})$/.exec(mi);
+    if (step && Number(step[1]) >= 1 && 60 % Number(step[1]) === 0) return Number(step[1]) === 1 ? t.everyMinute : t.everyMinutes(Number(step[1]));
+    if (NUM.test(mi)) return t.hourlyAt(Number(mi));
+    return '';
+  }
+  if (!NUM.test(mi) || !NUM.test(hr)) return '';
+  const time = `${pad2(hr)}:${pad2(mi)}`;
+  if (dom === '*' && dow === '*') return t.daily(time);
+  if (dom === '*' && !dow.startsWith('*')) {
+    const days = [...c.dow].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+    const key = [...c.dow].sort().join();
+    if (days.length === 7) return t.daily(time);
+    if (key === '1,2,3,4,5') return t.weekdays(time);
+    if (key === '0,6') return t.weekends(time);
+    return t.weekly(days, time);
+  }
+  if (dow === '*' && DATES.test(dom)) return t.monthly([...c.dom].sort((a, b) => a - b), time);
+  return '';
+}
+
+const AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+function frequencyOf(schedule, tz, { lang = 'en', now = Date.now() } = {}) {
+  const s = schedule && typeof schedule === 'object' ? schedule : null;
+  const none = { text: '', title: '' };
+  if (!s) return none;
+  const t = textFor(lang);
+  const zone = String(tz || '') || 'UTC';
+  if (s.type === 'every') {
+    const n = Math.floor(Number(s.minutes)) || 0;
+    if (!(n > 0)) return none;
+    const words = n === 1 ? t.everyMinute : n === 60 ? t.everyHour : n % 60 === 0 ? t.everyHours(n / 60) : t.everyMinutes(n);
+    return { text: words, title: t.zoneTitle(words, zone) };
+  }
+  if (s.type === 'at') {
+    const m = AT.exec(String(s.at || ''));
+    if (!m) return none;
+    const [year, month, day] = [m[1], m[2], m[3]].map(Number);
+    const thisYear = zoneOk(zone) ? wallOf(now, zone).year : new Date(now).getUTCFullYear();
+    return { text: t.once({ year, month, day, time: `${m[4]}:${m[5]}` }, year !== thisYear), title: t.zoneTitle(t.onceTitle(`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`), zone) };
+  }
+  if (s.type === 'cron') {
+    const line = String(s.cron || '').trim().replace(/\s+/g, ' ');
+    if (!line) return none;
+    const words = cronWords(line, t);
+    return { text: words ? `${words} · ${line}` : line, title: t.zoneTitle(t.cronTitle(line), zone) };
+  }
+  return none;
+}
+
+const MINUTE_MS = 60e3, HOUR_MS = 60 * MINUTE_MS, DAY_MS = 24 * HOUR_MS;
+function removalText(at, now = Date.now(), lang = 'en') {
+  const r = textFor(lang).removesIn;
+  const left = Number(at) - Number(now);
+  if (!(left >= MINUTE_MS)) return r.soon;
+  /* Hours that round to a whole day are a day. */
+  if (left >= DAY_MS || Math.round(left / HOUR_MS) >= 24) return r.days(Math.max(1, Math.round(left / DAY_MS)));
+  if (left >= HOUR_MS) return r.hours(Math.round(left / HOUR_MS));
+  return r.minutes(Math.ceil(left / MINUTE_MS));
+}
+
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, tempText, tempRunText, protectedText, frequencyOf, removalText, REASONS };

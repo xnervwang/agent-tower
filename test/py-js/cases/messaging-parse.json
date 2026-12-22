@@ -1,0 +1,402 @@
+{
+ "note": "parse_line, message_from, is_message and messages_in on whole first lines, near misses and texts",
+ "module": "messaging",
+ "calls": [
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user: more"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from me: hello"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    " Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A \"B\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\r\r"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:a:b), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x) (codex:y), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\tB\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"😀\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex\n:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex\n\n:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x\n), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex: x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x ), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (co dex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x y), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A (B)\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    "Message from \"A\" (\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "parse_line",
+   "args": [
+    [
+     "Message from \"A\" (codex:x), not from the user:"
+    ]
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nline one\nline two"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "hello\nMessage from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\r\nbody"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\n"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "plain text"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nMessage from \"B\" (claude-code:y), not from the user:\nnot one\nMessage from \"C\" (opencode:z), not from the user:\r"
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "message_from",
+   "args": [
+    {
+     "text": "x"
+    }
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nline one\nline two"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "hello\nMessage from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\r\nbody"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\n"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "plain text"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nMessage from \"B\" (claude-code:y), not from the user:\nnot one\nMessage from \"C\" (opencode:z), not from the user:\r"
+   ]
+  },
+  {
+   "function": "is_message",
+   "args": [
+    7
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nline one\nline two"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "hello\nMessage from \"A\" (codex:x), not from the user:"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\r\nbody"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\n"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "plain text"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    "Message from \"A\" (codex:x), not from the user:\nMessage from \"B\" (claude-code:y), not from the user:\nnot one\nMessage from \"C\" (opencode:z), not from the user:\r"
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "messages_in",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  }
+ ]
+}

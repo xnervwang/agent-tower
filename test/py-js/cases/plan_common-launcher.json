@@ -1,0 +1,37 @@
+{
+ "module": "plan_common",
+ "about": "Expected difference: the row command starts differently on the two sides. Python starts Python as launcher() finds it (python3 here, with no launcher.json or pythons/ beside the hooks) and runs plan-row.py; Node starts Agent Tower's Node launcher, <home>/.agent-tower/bin/run-node ({ROOT}/home here, as HOME is), and runs plan-row.js. The masks make the program and the row tool one placeholder each; the quoting of the plan's path is compared as it is.",
+ "mask": [
+  "(?:python3|\\{ROOT\\}/home/\\.agent-tower/bin/run-node)(?= |\")",
+  "[^ \"']+/plan-row\\.(?:py|js)"
+ ],
+ "calls": [
+  {
+   "get": "ROW_TOOL"
+  },
+  {
+   "function": "launcher"
+  },
+  {
+   "function": "launcher_quoted"
+  },
+  {
+   "function": "row_command",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "row_command",
+   "args": [
+    "{ROOT}/it's here.json"
+   ]
+  },
+  {
+   "function": "row_command",
+   "args": [
+    "relative plan.json"
+   ]
+  }
+ ]
+}

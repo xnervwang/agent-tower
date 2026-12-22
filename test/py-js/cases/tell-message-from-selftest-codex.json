@@ -1,0 +1,7 @@
+{
+ "agent": "codex",
+ "script": "tell-message-from",
+ "args": [
+  "--selftest"
+ ]
+}

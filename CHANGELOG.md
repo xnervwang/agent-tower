@@ -12,6 +12,9 @@
   - The conversation stays out of the **Conversations** list. Agent Tower deletes it after its turn ends, even if no VS Code window is open. `agentTower.temporaryConversations.deleteAfterMinutes` sets the delay (default: 10 minutes). Agent Tower keeps the conversation while its turn runs or waits for your approval or an answer.
   - In the **Scheduled tasks** tab, the run shows how long the conversation has left. After deletion, the run shows `The temporary conversation was deleted` and keeps its result and summary.
   - **Open Conversation** under the run opens the conversation in a tab. From then on, it works like a temporary conversation you started yourself. After you close it, choose **Keep** in the notice to make it an ordinary conversation.
+- Each scheduled task's row in the **Scheduled tasks** tab and its card in the **Agent map** say how often it runs, such as `Every day at 09:00 · 0 9 * * *`. Hover over it for the full schedule and its time zone.
+  - A one-time task is deleted 3 days after it runs or is missed, with its run history. `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` sets the days, and `0` keeps them. **Run now** on a one-time task is its one run.
+  - The **Run While Closed** button at the top of the tab turns running tasks while VS Code is closed on and off, in place of the line that said so.
 
 ### Changes
 

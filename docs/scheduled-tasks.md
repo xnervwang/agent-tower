@@ -50,7 +50,7 @@ Choose a schedule under **When**. A new task starts with **Weekdays** at 09:00 i
 | **Every day** | The time | `0 9 * * *` for 09:00 |
 | **Weekdays** | The time, Monday to Friday | `0 9 * * 1-5` |
 | **Every week** | The day and the time | `30 17 * * 5` for Friday at 17:30 |
-| **Once** | The date and the time | One run, then the task is finished |
+| **Once** | The date and the time | One run, then the task is finished; it is deleted 3 days later: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
 | **Custom (cron)** | A cron line | Any five-field line, such as `0 8,13 * * *` |
 | **Every N minutes** | The number of minutes | Shown only when you edit a task that runs every so many minutes, as a model can ask for: [Tasks a model asks for](scheduled-tasks-models.md) |
 
@@ -76,6 +76,7 @@ Choose **Create**. The form flags missing or invalid values. A blank name gives 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
+| `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` | `3` | Deletes a one-time task and its run history this many days after it ran or was missed; `0` keeps them: [What a row shows](scheduled-tasks-manage.md#what-a-row-shows) |
 | `agentTower.chat.scheduledNewConversations` | `true` | Lets a task start a new conversation, ordinary or temporary, each time it runs: [Tasks that start a new conversation](scheduled-tasks-new-conversations.md) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background process, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](scheduled-tasks-models.md) |

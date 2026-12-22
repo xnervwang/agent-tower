@@ -10,8 +10,8 @@
  *
  *   FORMAT, writerStamp(info, now), tooNew(doc)          format.js
  *   machineId(), machineLabel()                         machine.js
- *   zoneOk(tz), wallOf(ms, tz), atLocal(text), instantOf(local, tz), checkSchedule(schedule, tz), upcoming(task, after, n)
- *                                                       time.js
+ *   zoneOk(tz), wallOf(ms, tz), atLocal(text), instantOf(local, tz), checkSchedule(schedule, tz), upcoming(task, after, n),
+ *   parseCron(text), MACROS                             time.js
  *   nextRuns(task, { from, count })   the times (epoch ms) of upcoming()'s runs, earliest first: when the task runs,
  *                                     its offset included
  *   scheduleError(schedule, tz)       checkSchedule's reason, '' for a schedule a task can have
@@ -30,5 +30,5 @@ module.exports = {
   FORMAT: format.FORMAT, writerStamp: format.writerStamp, tooNew: format.tooNew,
   machineId: machine.machineId, machineLabel: machine.machineLabel,
   zoneOk: time.zoneOk, wallOf: time.wallOf, atLocal: time.atLocal, instantOf: time.instantOf, checkSchedule: time.checkSchedule, upcoming: time.upcoming,
-  nextRuns, scheduleError: time.checkSchedule, cronError,
+  parseCron: time.parseCron, MACROS: time.MACROS, nextRuns, scheduleError: time.checkSchedule, cronError,
 };

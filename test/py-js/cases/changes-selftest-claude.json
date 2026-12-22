@@ -1,0 +1,1 @@
+{"agent": "claude", "script": "changes", "args": ["--selftest"]}

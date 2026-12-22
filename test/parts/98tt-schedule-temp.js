@@ -278,6 +278,23 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await call('schedules.delete', { id: made.id });
       await part.temps.pass();
       eq([part.temps.runState(made.id, `${made.id}-1000`).state, part.holdsHost()], ['deleted', false], 'deleting the task deletes it at once');
+
+      /* A one-time task the scheduler removes on its own, days after it ran (agentTower.chat.scheduledTasksRemoveOneTimeAfterDays):
+         its temporary conversation goes at once too, and none is archived. */
+      writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, newConversations: true, deleteAfterMinutes: 25, removeOneTimeAfterDays: 1 });
+      const at = new Date(clock + 3600e3).toISOString().slice(0, 16);
+      const one = await call('schedules.create', { task: { name: 'Throwaway once', prompt: 'Look.', target: { kind: 'new', engine: 'codex', cwd, settings: {}, temporary: true }, schedule: { type: 'at', at }, tz: 'UTC' } });
+      store.putRun(one.id, 2000, 1, { runId: `${one.id}-2000`, slot: 2000, catchUp: false, claimedAt: 1, dispatchedAt: 1, endedAt: 2, outcome: 'done', reason: null, conversationKey: 'codex:m2', summary: '', seen: true });
+      recs.set('codex:m2', { key: 'codex:m2', state: 'stopped', attached: 0 });
+      part.temps.add(store.task(one.id), { runId: `${one.id}-2000`, slot: 2000 }, { key: 'codex:m2', id: 'm2', engine: 'codex', cwd });
+      part.temps.settled('codex:m2', { sent: true });
+      await part.temps.pass();
+      const counting = part.temps.runState(one.id, `${one.id}-2000`);
+      store.putState(one.id, Object.assign({}, store.state(one.id), { status: 'done', endedAt: clock - 2 * 24 * 3600e3 }));
+      await part.scheduler.tick();
+      await part.temps.pass();
+      eq([counting && counting.state, !!store.task(one.id), (part.temps.runState(one.id, `${one.id}-2000`) || {}).state, part.holdsHost()], ['counting', false, 'deleted', false],
+        'a one-time task the scheduler removes days after it ran has its temporary conversation deleted at once, as the user\'s Delete does');
     } finally { part.dispose(); }
   }
   await wait(1);

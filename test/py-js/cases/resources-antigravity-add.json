@@ -1,0 +1,22 @@
+{
+ "agent": "antigravity",
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "args": [
+  "{ROOT}/plans/a9000000-0000-4000-8000-0000000000f6.json",
+  "add",
+  "{ROOT}/data",
+  "--kind",
+  "dir"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "data/keep.txt": "x"
+ }
+}

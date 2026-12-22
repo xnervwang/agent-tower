@@ -63,6 +63,10 @@ module.exports = async ({ eq, tmp, root }) => {
       V.body(V.model(null, { ...ctx, host: { state: 'gone' } })),
       V.body(V.model({ machine: 'm-here', tasks: [] }, ctx)),
       V.shell('', 'nonce', 'csp'),
+      /* The line under the top row of an entry that failed, and a one-time task that ran, which says when it goes. */
+      V.body(V.model(list, { ...ctx, consent: true, entry: { needed: true, consent: true, state: 'failed', reason: 'denied: no' } })),
+      V.body(V.model({ machine: 'm-here', removeOneTimeAfterDays: 3, tasks: [{ task: task('g00000000008', { schedule: { type: 'at', at: '2026-12-01T09:00' } }),
+        state: { status: 'done', endedAt: NOW - 60e3 }, removeAt: NOW + 3 * 86400e3, unseen: 0, lastRuns: [] }] }, ctx)),
     ];
     const start = F.startOf(null, { readerZone: 'UTC', now: NOW });
     const choice = { key: 'opencode\ns1', sourceId: 'opencode', sessionId: 's1', engine: 'opencode', title: 'Conversation', cwd: '/w/ws', agent: 'OpenCode', here: true };

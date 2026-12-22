@@ -1,0 +1,10 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": "",
+  "files": {
+    "data/config.json": "{\"skillSearch\":\"on\"}"
+  }
+}
