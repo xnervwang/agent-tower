@@ -61,7 +61,7 @@ function anchorsOf(file) {
 }
 
 test('every tip has its words in English, Simplified and Traditional Chinese, each one line of at most about 70 characters', () => {
-  assert.equal(TT.TIPS.length, 33);
+  assert.equal(TT.TIPS.length, 34);
   assert.equal(new Set(TT.TIPS.map((t) => t.id)).size, TT.TIPS.length, 'ids are unique');
   for (const t of TT.TIPS) {
     for (const lang of TT.LANGS) {

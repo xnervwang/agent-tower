@@ -180,6 +180,10 @@
       en: ['Hover the plan bar\'s arrow-out-of-a-box bubble for rows handed off.'],
       zh: ['鼠标停在计划栏带箭头的气泡上，看哪些行在等别的对话。'],
       'zh-tw': ['滑鼠停在計畫列帶箭頭的泡泡上，看哪些行在等別的對話。'] }),
+    tip('try-again', 'chat.md#while-a-conversation-opens', [], {
+      en: ['Stuck on Opening\u2026? Try again reopens it, no trip back to the list.'],
+      zh: ['标签页卡在 Opening\u2026 时点 Try again，就地重新打开，不用回列表。'],
+      'zh-tw': ['分頁卡在 Opening\u2026 時點 Try again，就地重新開啟，不用回清單。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
