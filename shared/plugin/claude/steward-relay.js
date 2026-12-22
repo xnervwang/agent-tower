@@ -226,7 +226,7 @@ const fs = require('fs');
 const tty = require('tty');
 
 const { match, os_path, oserror, sleep, run_cli, is_object: is_dict, strip,
-  repr_str: str_repr } = require('./pycompat');
+  repr_str: str_repr, float_repr } = require('./pycompat');
 const { SESSION_NAME, listed } = require('./plan_path');
 const { epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output } = require('./plan_common');
 const A = require('./plan_agent');
@@ -402,17 +402,11 @@ function join(sep, v) {
   return items.join(sep);
 }
 
-function number_str(n) {
-  if (Number.isInteger(n)) return String(n);
-  const a = Math.abs(n);
-  if (a !== 0 && (a >= 1e16 || a < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    return `${m}e${e[0] === '-' ? '-' : '+'}${e.replace(/^[+-]/, '').padStart(2, '0')}`;
-  }
-  return String(n);
-}
+/* str() of a number: an int as String() writes it, anything else (nan, inf and -inf among them) as pycompat's
+   float_repr writes it. */
+const number_str = (n) => (Number.isInteger(n) ? String(n) : float_repr(n));
 /* repr(v), and str(v) below. Unlike pycompat's py_repr and py_str, a whole number from 1e21 up is written as String()
-   writes it, NaN as NaN, an infinity throws, and a PyFloat or any object but a list is a dict of its own keys. */
+   writes it, and a PyFloat or any object but a list is a dict of its own keys. */
 const repr = (v) => (typeof v === 'string' ? str_repr(v) : str(v));
 function str(v) {
   if (v === null || v === undefined) return 'None';

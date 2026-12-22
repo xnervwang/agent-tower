@@ -22,7 +22,7 @@
  */
 const fs = require('fs');
 const os = require('os');
-const { PyFloat, py_float, json_dumps, match, strip, repr_str: reprString } = require('./pycompat');
+const { PyFloat, float_repr, match, strip, repr_str: reprString } = require('./pycompat');
 
 /* Set, it is this process's pid domain: the checks play two machines sharing one home folder on one machine with it. */
 const PID_DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
@@ -33,18 +33,17 @@ const MACHINE_ID = /^[0-9a-fA-F]{32}$/;
 const LINUX_DOMAIN = /^(linux|linux-host):([^\n]*):pid:\[(\p{Nd}+)\]\n?$/u;
 let own = null;
 
-/* Python's str() of number `n`, read from JSON: an int when it is whole, else a float. */
+/* Python's str() of number `n`, read from JSON: an int when it is whole and below 1e21, else a float. The records
+   whose domain can be a number are written by Agent Tower and Claude Code with JSON.stringify, which writes a whole
+   number below 1e21 in full, read by Python as an int, and one from 1e21 up in exponent form, read as a float. */
 function numberString(n) {
   const v = Number(n);
-  if (Number.isNaN(v)) return 'nan';
-  if (v === Infinity) return 'inf';
-  if (v === -Infinity) return '-inf';
-  if (!(n instanceof PyFloat) && Number.isInteger(v) && Math.abs(v) < 1e16) return String(v);
-  return json_dumps(py_float(v));
+  if (!(n instanceof PyFloat) && Number.isInteger(v) && Math.abs(v) < 1e21) return String(v);
+  return float_repr(v);
 }
 
-/* Python's repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e16 up is written in
-   exponent form (1e+16), and any object but a list (a Set, an Error) as a dict of its own keys. */
+/* Python's repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e21 up is written as a
+   float (1e+21), and any object but a list (a Set, an Error) as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';

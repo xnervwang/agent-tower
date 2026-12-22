@@ -40,7 +40,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex,
-  repr_str: strRepr } = require('./pycompat');
+  repr_str: strRepr, float_repr } = require('./pycompat');
 const { isdir, islink, normpath } = os_path;
 
 const FORMAT = 1;
@@ -99,26 +99,13 @@ function typeName(v) {
   return Array.isArray(v) ? 'list' : 'dict';
 }
 
-/* Python's repr of float `n`: the shortest form that reads back as `n`, ".0" on a whole one, Python's exponent form.
-   Unlike pycompat's float_repr, a zero is written as 0e+00. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
-/* str() of a number read from JSON: an int when it is whole, else a float (pycompat's json_dumps draws the same line). */
-const numberStr = (n) => (Number.isInteger(n) && Math.abs(n) < 1e16 ? String(n) : floatRepr(n));
+/* str() of a number read from JSON. The numbers come from the host's answer (request()'s callers give it `op` only as
+   one of OPS), which the host writes with JSON.stringify: a whole number below 1e21 in full, which Python reads as an
+   int, and anything else in the form Python reads as a float (1e+21, 0.5). */
+const numberStr = (n) => (Number.isInteger(n) && Math.abs(n) < 1e21 ? String(n) : float_repr(n));
 
-/* repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e16 up is written in exponent
-   form, and a PyFloat, a bigint or any object but a list as a dict of its own keys. */
+/* repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e21 up is written as a float
+   (numberStr() above), and a PyFloat, a bigint or any object but a list as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';

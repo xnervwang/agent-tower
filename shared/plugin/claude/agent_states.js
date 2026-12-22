@@ -19,7 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, py_float, match, os_path } = require('./pycompat');
+const { PyFloat, py_float, py_str, match, os_path } = require('./pycompat');
 const { normpath } = os_path;
 const { alive } = require('./proc_alive');
 const source_ids = require('./source_ids');
@@ -92,12 +92,10 @@ function typeName(v) {
   return 'dict';
 }
 
-/* Python's "%s" % v for a string, a bool or a number. Unlike pycompat's py_str, only a bool is written as Python
-   writes it; any other value as String() writes it (null, 1e+21, NaN). */
-function pyStr(v) {
-  if (typeof v === 'boolean') return v ? 'True' : 'False';
-  return String(v);
-}
+/* Python's "%s" % v: pycompat's py_str, except that a whole number from 1e21 up is written as String() writes it
+   (1e+21). A value of the states Agent Tower writes, or of a caller's JSON, is a float there: JSON.stringify writes such
+   a number in exponent form. */
+const pyStr = (v) => (typeof v === 'number' && Number.isInteger(v) ? String(v) : py_str(v));
 
 /* Python's `x in d` for dict `d` with string keys: a list or a dict, which Python cannot hash, raises its TypeError. */
 function has(d, x) {

@@ -41,7 +41,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { SystemExit, json_dumps, json_loads, py_float, os_path, run_cli, py_error: pyError, is_object: isDict, strip,
+const { SystemExit, json_dumps, json_loads, float_repr, os_path, run_cli, py_error: pyError, is_object: isDict, strip,
   repr_str: reprStr } = require('./pycompat');
 
 // Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
@@ -57,13 +57,13 @@ const has = (o, k) => o !== null && typeof o === 'object' && Object.prototype.ha
 const get = (o, k) => (has(o, k) ? o[k] : undefined);
 
 /* repr() of a value read from JSON. A number that is a safe integer is taken for an int and any other for a float:
-   once read, JSON's 2 and 2.0 are one number. Unlike pycompat's py_repr, NaN and the infinities are written as JSON
-   writes them, and a PyFloat or any object but a list as a dict of its own keys. */
+   once read, JSON's 2 and 2.0 are one number. Unlike pycompat's py_repr, a whole number past a safe integer is
+   written as a float, and a PyFloat or any object but a list as a dict of its own keys. */
 function repr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
   if (v === false) return 'False';
-  if (typeof v === 'number') return Number.isSafeInteger(v) ? String(v) : json_dumps(py_float(v));
+  if (typeof v === 'number') return Number.isSafeInteger(v) ? String(v) : float_repr(v);
   if (typeof v === 'string') return reprStr(v);
   if (Array.isArray(v)) return `[${v.map(repr).join(', ')}]`;
   if (typeof v === 'object') return `{${Object.keys(v).map((k) => `${reprStr(k)}: ${repr(v[k])}`).join(', ')}}`;
