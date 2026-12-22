@@ -62,12 +62,27 @@ function hooksIn(file) {
 }
 const namesPy = (h) => /\.py(?![A-Za-z0-9_])|run-python\.sh/.test(`${h.command} ${(h.args || []).join(' ')}`);
 
+/* Git Bash, as Claude Code looks for it: CLAUDE_CODE_GIT_BASH_PATH, else beside a git.exe on PATH (Git's cmd\ and bin\
+   folders are the ones its installer puts there), else where Git for Windows installs; '' for none. WSL's bash.exe in
+   System32 is not Git Bash. */
+function gitBash(env = process.env) {
+  const named = env.CLAUDE_CODE_GIT_BASH_PATH;
+  if (named && fs.existsSync(named)) return named;
+  const found = [];
+  for (const dir of String(env.PATH || env.Path || '').split(';').filter(Boolean)) {
+    if (/\\system32\\?$/i.test(dir)) continue;
+    if (fs.existsSync(path.join(dir, 'git.exe'))) found.push(path.join(dir, '..', 'bin', 'bash.exe'), path.join(dir, 'bash.exe'));
+  }
+  const pf = env.ProgramFiles || 'C:\\Program Files';
+  found.push(path.join(pf, 'Git', 'bin', 'bash.exe'), path.join(env.LOCALAPPDATA || '', 'Programs', 'Git', 'bin', 'bash.exe'));
+  return found.find((f) => f && fs.existsSync(f)) || '';
+}
+
 /* The shells Claude Code runs a hook's line in here: [{ name, program, args(line) }]. */
 function shells() {
   if (process.platform !== 'win32') return [{ name: 'sh', program: '/bin/sh', args: (line) => ['-c', line] }];
   const out = [];
-  const pf = process.env.ProgramFiles || 'C:\\Program Files';
-  const bash = [path.join(pf, 'Git', 'bin', 'bash.exe'), path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'bin', 'bash.exe')].find((f) => f && fs.existsSync(f));
+  const bash = gitBash();
   if (bash) out.push({ name: 'Git Bash', program: bash, args: (line) => ['-c', line] });
   const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   if (fs.existsSync(ps)) out.push({ name: 'PowerShell', program: ps, args: (line) => ['-NoProfile', '-NonInteractive', '-Command', line] });
@@ -93,6 +108,7 @@ async function run(t) {
   const domain = prof.env[pythons.DOMAIN_ENV] || pythons.ownDomain({});
   const shellList = shells();
   report.shells = shellList.map((s) => s.name);
+  if (process.platform === 'win32' && !report.shells.includes('Git Bash')) console.log(`  note  ${NAME}: no Git Bash here, so the hooks' lines run in PowerShell alone, as Claude Code runs them without it`);
   let w = null, kid = null;
   try {
     // U1. The release stages a copy whose hooks run Python; a conversation starts with it, and its hooks run.
@@ -174,4 +190,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, FROM, hooksIn, shells };
+module.exports = { run, FROM, hooksIn, shells, gitBash };
