@@ -1,0 +1,13 @@
+{
+ "agent": "codex",
+ "script": "run-event",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": "[]",
+ "files": {},
+ "stderr": "ignore",
+ "mask": [
+  "\"at\": \\d+"
+ ]
+}

@@ -27,6 +27,7 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/hooks/plan-mcp.py',
   'chat/codex-plugin/agent-work-plan/hooks/refresh-work-plan.js',
   'chat/codex-plugin/agent-work-plan/hooks/refresh-work-plan.py',
+  'chat/codex-plugin/agent-work-plan/hooks/run-event.js',
   'chat/codex-plugin/agent-work-plan/hooks/run-event.py',
   'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.py',
 ]);
