@@ -189,7 +189,7 @@ module.exports = {
       sidebarBox());
     /* Hovered, a row's box says what each count it shows counts, in the words of the count's own tooltip. */
     await slRowLoc(T.csv).hover();
-    const csvLines = ['1: 1 row of its plan wait on you, including any asked before you last wrote in it and not yet closed','\u21923: 3 rows of its plan wait on other conversations', '\u21902: 2 rows of other conversations\' plans wait on it'];
+    const csvLines = ['1: 1 row of its plan waits on you, including any asked before you last wrote in it and not yet closed','\u21923: 3 rows of its plan wait on other conversations', '\u21902: 2 rows of other conversations\' plans wait on it'];
     const csvHover = await until(async () => { const t = await slHover(); return csvLines.every((l) => t.split('\n').includes(l)) && t; }, 5000, 200);
     check(!!csvHover, 'hovered, Add CSV export\'s row has a line in its hover box for each of its counts, 1, →3 and ←2', csvHover || await slHover());
     await page.mouse.move(5, 5);
