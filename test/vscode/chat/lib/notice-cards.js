@@ -17,6 +17,14 @@
  *   happened, the lines about it under it, indented, and none of the words meant for the supervisor's model.
  * - A waiting message and hand-off are that conversation's messages, its mark and its name as a link over the words,
  *   without their first line, "passed on by" or "What it wrote:".
+ * On a Codex page what waits is Codex's own queue, which the page lists as Codex's own page does, over Work locally and
+ * the message box (chat.js cxQueuedRow, codex-chrome.css #dock > #queued): a line for each, Agent Tower's mark and
+ * "Agent Tower notice" before a notice's words, a conversation's round letter mark and name before a message's or a
+ * hand-off's, the words on that one line and the queue's buttons after them, with none of the words above.
+ * The extension sends the page its own head as it hears from the stand-in app-server, whose conversation is idle and
+ * has no queue: one that comes after the step's takes the running turn and the queue away. The step's head is sent
+ * again then, at most SENDS times, and how many it took is noted with what the page showed each time; a page that
+ * draws none of the queue from it still fails.
  */
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -84,9 +92,25 @@ function readCards() {
     return { card: !!r.querySelector('details.tower-notice'), peer: r.classList.contains('peer'), state: said(state), name: said(r.querySelector('a.peer-name')),
       all: r.textContent, clear: !state || !shown(state) || (!overlap(rect(state), head && rect(head.querySelector('.tn-name') || head)) && !overlap(rect(state), line && rect(line))) };
   });
+  /* A Codex page's queue, a line for each message: its mark, the name before its words, its words on one line, its
+     buttons after them inside the line, and whether it is in the bar over the message box rather than in the log. */
+  const lines = [...document.querySelectorAll('#queued > .cx-queued')].filter(shown).map((r) => {
+    const lead = r.querySelector('.cx-queued-lead');
+    const text = r.querySelector('.cx-queued-text');
+    const acts = r.querySelector('.queued-actions');
+    const rr = r.getBoundingClientRect(), tr = text ? text.getBoundingClientRect() : null, ar = shown(acts) ? acts.getBoundingClientRect() : null;
+    const high = text ? parseFloat(getComputedStyle(text).lineHeight) || 20 : 20;
+    return { notice: r.classList.contains('queued-notice'), peer: r.classList.contains('peer'), from: said(r.querySelector('.cx-queued-from')), words: said(text),
+      all: r.textContent, tower: !!lead && !!lead.querySelector(':scope > svg:not(.cx-queued-mark)'), mark: said(lead && lead.querySelector('.peer-mark')),
+      inBar: !!r.closest('#dock') && !r.closest('#log'), oneLine: !!tr && tr.height > 0 && tr.height <= high * 1.5,
+      buttons: ar ? acts.querySelectorAll('button').length : 0, clear: !!tr && !!ar && tr.right <= ar.left + 0.5 && ar.right <= rr.right + 0.5 };
+  });
+  const running = shown(document.getElementById('stop'));
   const theme = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
-  return { cards, waiting, theme };
+  return { cards, waiting, lines, running, theme };
 }
+/* How many times the step's view is sent again where the page's own came after it (see the head of this file). */
+const SENDS = 4;
 function openDelivered() {
   const d = [...document.querySelectorAll('#log details.aside.tower-notice')].find((x) => !x.closest('#queued'));
   const s = d && d.querySelector('summary');
@@ -117,20 +141,56 @@ async function run(t) {
       try {
         const chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
         if (!check(!!chat, `notice cards: the ${p.agent} page loads`)) continue;
-        await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
+        const codex = p.engine === 'codex';
+        const view = viewFor(p.engine);
+        /* The step's view whole ('reset'), or its head alone ('update'), which leaves the log's rows as they are. */
+        const send = (type) => chat.evaluate((x) => window.postMessage({ type: x.type, items: x.items, head: x.head, now: Date.now() }, '*'),
+          { type, items: type === 'reset' ? view.items : [], head: view.head });
+        await send('reset');
         const read = () => chat.evaluate(readCards).catch(() => null);
-        const r = await until(async () => { const v = await read(); return v && v.theme === 'dark' && v.cards.length === 3 && v.waiting.length === 3 ? v : null; }, 20000, 200) || await read();
+        /* The two notices delivered in the log, and what waits: on a Codex page the three lines of its queue, elsewhere
+           the notice's card and the two messages after it. */
+        const delivered = (v) => v.cards.filter((c) => !c.queued).length === 2;
+        const drawn = (v) => !!v && v.theme === 'dark' && (codex ? delivered(v) && v.lines.length === 3 : v.cards.length === 3 && v.waiting.length === 3);
+        /* What the page showed each time the step's view was sent again. */
+        const resent = [];
+        let sentAt = Date.now();
+        const settle = (ms) => until(async () => {
+          const v = await read();
+          if (drawn(v)) return v;
+          if (v && v.theme === 'dark' && Date.now() - sentAt > 2000 && resent.length < SENDS) {
+            const again = delivered(v) ? 'update' : 'reset';
+            resent.push({ sent: again, after: Date.now() - sentAt, cards: v.cards.length, waiting: v.waiting.length, lines: v.lines.length, running: v.running });
+            await send(again);
+            sentAt = Date.now();
+          }
+          return null;
+        }, ms, 200);
+        const r = await settle(20000) || await read();
         const cards = r ? r.cards : [];
-        check(cards.length === 3 && cards.every((c) => c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
-          `${p.agent}: the two notices delivered and the one waiting are Agent Tower's cards, with none of a notice's opening words, its end line or a conversation's key`, r);
-        const queued = r ? r.waiting : [];
-        /* A Claude Code and an OpenCode page draw the message the agent holds before the page's own copies. */
-        const card = queued.find((w) => w.card);
-        const others = queued.filter((w) => !w.card);
-        check(!!card && card.state === 'Queued' && card.clear,
-          `${p.agent}: the notice waiting is Agent Tower's card that says Queued at its top right, clear of its name and its line`, card);
-        check(others.length === 2 && others.every((w) => w.peer && !w.card && !leaks(w.all)) && others.map((w) => w.name).sort().join() === 'Build helper,Release checks',
-          `${p.agent}: the message and the hand-off waiting are those conversations' messages, their names as links, without their first line`, others);
+        if (codex) {
+          check(cards.length === 2 && cards.every((c) => !c.queued && c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
+            `${p.agent}: the two notices delivered are Agent Tower's cards in the log, with none of a notice's opening words, its end line or a conversation's key`, r);
+          const lines = r ? r.lines : [];
+          const notice = lines.find((l) => l.notice);
+          check(lines.length === 3 && lines.every((l) => l.inBar && l.oneLine && l.buttons >= 3 && l.clear && !leaks(l.all))
+            && !!notice && notice.tower && notice.from === 'Agent Tower notice' && /Plan review/.test(notice.words),
+          `${p.agent}: what waits is Codex's queue over the message box, a line each with its words on that line and its buttons after them; the notice's line has Agent Tower's mark and name before its words, with none of a notice's opening words, its end line or a conversation's key`, r && { lines, running: r.running });
+          const peers = lines.filter((l) => l.peer);
+          check(peers.length === 2 && peers.every((l) => !l.notice && /^[A-Z]$/.test(l.mark)) && peers.map((l) => l.from).sort().join() === 'Build helper,Release checks',
+            `${p.agent}: the message and the hand-off waiting are lines of that queue, each with its conversation's round letter mark and name before its words, without their first line`, peers);
+        } else {
+          check(cards.length === 3 && cards.every((c) => c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
+            `${p.agent}: the two notices delivered and the one waiting are Agent Tower's cards, with none of a notice's opening words, its end line or a conversation's key`, r);
+          const queued = r ? r.waiting : [];
+          /* A Claude Code and an OpenCode page draw the message the agent holds before the page's own copies. */
+          const card = queued.find((w) => w.card);
+          const others = queued.filter((w) => !w.card);
+          check(!!card && card.state === 'Queued' && card.clear,
+            `${p.agent}: the notice waiting is Agent Tower's card that says Queued at its top right, clear of its name and its line`, card);
+          check(others.length === 2 && others.every((w) => w.peer && !w.card && !leaks(w.all)) && others.map((w) => w.name).sort().join() === 'Build helper,Release checks',
+            `${p.agent}: the message and the hand-off waiting are those conversations' messages, their names as links, without their first line`, others);
+        }
         await chat.evaluate(openDelivered);
         const o = await until(async () => { const v = await read(); const d = v && v.cards.find((c) => !c.queued && c.open); return d && d.rows.length ? { v, d } : null; }, 10000, 200);
         const d = o ? o.d : null;
@@ -139,8 +199,14 @@ async function run(t) {
         `${p.agent}: the delivered notice opened has a line for each conversation, a round letter mark, its title as a link and what happened`, d);
         check(!!d && d.rows[1].subs.length === 2 && d.rows[1].subs.every((x) => x.indent >= 12) && !leaks(d.all) && !/Read one with/.test(d.all),
           `${p.agent}: the lines about a conversation are under it, indented, and the words meant for the supervisor's model are not shown`, d);
+        /* What waits still drawn for the picture, its head sent again where the page's own came in between. */
+        await settle(6000);
+        if (resent.length) console.log(`  note  notice cards, ${p.agent}: the step's view sent again ${resent.length} time(s), the page showing then ${JSON.stringify(resent)}`);
+        const waits = codex
+          ? 'At the end, over "Work locally" and the message box, Codex\'s queue in a rounded panel, a line each: Agent Tower\'s mark, "Agent Tower notice" and \'"Plan review" has a question for the user in its plan\'; a round letter "B", "Build helper" and "The build of the upload client is green again."; a round letter "R", "Release checks" and "The docs need the new flag before the release."; each line\'s words on that one line, cut with an ellipsis where they do not fit, and its small buttons at its right.'
+          : 'At the end, waiting: Agent Tower\'s notice \'"Plan review" has a question for the user in its plan\' with a dashed edge and "Queued" at its top right, then "Build helper"\'s message and "Release checks"\'s hand-off, each with its round letter mark and name over its words, each with Queued.';
         await picture(p.engine, { features: ['notice-cards'], part: EDITOR,
-          expect: `A ${p.agent} page in a dark theme. Near the top Agent Tower's notice opened: Agent Tower's mark (a dark rounded square with three coloured parts), "Agent Tower notice" and a time, then a grey bubble with two lines, a small round letter "R" and the link "Release notes" then "finished its turn", and under it, indented in smaller grey words, "Its plan says: …"; a round "D", the link "Docs pass", "is waiting for the user", and under it "Now: idle" and "Question for the user: Ship the guide today?". Then Agent Tower's notice of the session "Index the logs", folded to one line. At the end, waiting: Agent Tower's notice '"Plan review" has a question for the user in its plan' with a dashed edge and "Queued" at its top right, then "Build helper"'s message and "Release checks"'s hand-off, each with its round letter mark and name over its words, each with Queued. Not: "Supervisor notice from Agent Tower, not a message from the user", "[End of this Agent Tower notice", "Read one with …", "passed on by", "What it wrote:", an id like 00000000-…, or "Queued" over a name or a line.` });
+          expect: `A ${p.agent} page in a dark theme. Near the top Agent Tower's notice opened: Agent Tower's mark (a dark rounded square with three coloured parts), "Agent Tower notice" and a time, then a grey bubble with two lines, a small round letter "R" and the link "Release notes" then "finished its turn", and under it, indented in smaller grey words, "Its plan says: …"; a round "D", the link "Docs pass", "is waiting for the user", and under it "Now: idle" and "Question for the user: Ship the guide today?". Then Agent Tower's notice of the session "Index the logs", folded to one line. ${waits} Not: "Supervisor notice from Agent Tower, not a message from the user", "[End of this Agent Tower notice", "Read one with …", "passed on by", "What it wrote:", an id like 00000000-…, or "Queued" over a name or a line.` });
       } finally {
         await opened.done();
       }
