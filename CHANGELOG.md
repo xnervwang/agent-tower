@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.1.1 - 2026-12-22
+
+### Fixes
+
+- Long setting names in the notes above the **Conversations** list now move to the next line instead of being cut off in the middle of a word.
+- After you reload the window with the side bar closed, the activity bar again shows how many conversations need you.
+- After you pick an item in the status or agent filter of the **Conversations** list, the menu stays next to its button even when the list's scroll bar goes away.
 
 ### Changes
 
