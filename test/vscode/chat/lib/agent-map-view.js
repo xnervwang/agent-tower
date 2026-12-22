@@ -298,12 +298,21 @@ async function onePage(t, p, theme) {
   };
   const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
   const entries = () => f.evaluate(readEntries).catch(() => null);
-  /* The view's buttons where the view stands now, read with the pointer off them. */
+  /* The view's buttons where the view stands now, read with the pointer off them. A view that has just changed its width
+     (the details pane opened beside it) moves its buttons in the next frame and lays the picture out again for the
+     narrower canvas a moment later (agent-map-view.js placeSide, PAINT_MS), so the reading is the first clean one within
+     3 s, or the last one. */
   const sideCheck = async (at) => {
     await page.mouse.move(2, 2);
-    const r = await read();
-    const s = await f.evaluate(readSide).catch(() => null);
-    const bad = sideFaults(s, r);
+    let r = null;
+    let s = null;
+    let bad = [];
+    await until(async () => {
+      r = await read();
+      s = await f.evaluate(readSide).catch(() => null);
+      bad = sideFaults(s, r);
+      return !bad.length;
+    }, 3000, 150).catch(() => {});
     check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, List and Dependencies stand in a column at the view's right halfway down the picture, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
       { faults: bad.slice(0, 8), view: s && s.view && s.view.width, up: s && s.up, buttons: s && s.buttons });
     return s;
