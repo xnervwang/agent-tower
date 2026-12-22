@@ -124,8 +124,9 @@
       if (!built || !svg) return;
       const room = Math.max(0, canvas.clientWidth - 2);
       const scale = room > 0 && built.width > room ? Math.max(MIN_SCALE, room / built.width) : 1;
-      svg.setAttribute('width', String(Math.round(built.width * scale)));
-      svg.setAttribute('height', String(Math.round(built.height * scale)));
+      const w = String(Math.round(built.width * scale)), h = String(Math.round(built.height * scale));
+      if (svg.getAttribute('width') !== w) svg.setAttribute('width', w);
+      if (svg.getAttribute('height') !== h) svg.setAttribute('height', h);
     }
     function paint() {
       if (!on || !G || !GC) return;
@@ -247,14 +248,21 @@
     listBtn.addEventListener('click', (e) => { e.stopPropagation(); if (typeof list === 'function') list(); });
     answerBtn.addEventListener('click', () => { if (typeof answer === 'function') answer(); });
     /* A new width sizes the picture again, and lays it out again when it crosses the width that takes two columns. */
+    /* In the next frame, not in the observer's own call: sizing the picture can change the view's scroll bars and so its
+       size, which in the same call the browser reports as a loop it could not finish. */
+    let sizing = 0;
     if (typeof root.ResizeObserver === 'function') {
       new root.ResizeObserver(() => {
-        if (!on || !built) return;
-        const room = canvas.clientWidth;
-        const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
-        const want = room > 0 && wide.width * MIN_SCALE > room && wide.headings.some((h) => h.col === 'left');
-        if (want !== narrow) paint(); else size(canvas.querySelector('svg'));
+        if (!on || !built || sizing) return;
+        sizing = root.requestAnimationFrame(() => { sizing = 0; resized(); });
       }).observe(canvas);
+    }
+    function resized() {
+      if (!on || !built) return;
+      const room = canvas.clientWidth;
+      const wide = G.build({ map: data.map, links: data.links, me: data.me || {}, showAll: all.checked, lang: data.lang, now: data.now || Date.now() });
+      const want = room > 0 && wide.width * MIN_SCALE > room && wide.headings.some((h) => h.col === 'left');
+      if (want !== narrow) paint(); else size(canvas.querySelector('svg'));
     }
     words();
 

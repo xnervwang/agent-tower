@@ -5,17 +5,27 @@
 /* The agent map as a view in the conversation's place (media/agent-map-view.js): while it shows, the log, the welcome
    page, the rail and the outline are hidden and the message box stays under it. A map item's details open beside the
    picture rather than over the page: the dialog the pill used to open stands at the right of the view, with no shade
-   over the rest, and the page's keys keep working. */
-body.map-view #log,
-body.map-view #welcome,
+   over the rest, and the page's keys keep working. The view covers the log, the welcome page, the rail and the
+   outline, which chat.js makes inert meanwhile, rather than taking them out of the layout: nothing the page lays out
+   from the log's size changes as the view comes and goes (its observers would lay the page out again, which the
+   browser reports as a loop of theirs), and the log comes back where it was scrolled to. It stands under the bottom
+   bar (z-index 20), whose map dialog, menus and boxes open over it, and its bottom is the message box's top; the rail
+   and the outline, which stand over the bottom bar (21), are hidden meanwhile, as they take no room of the log's. */
 body.map-view #rail,
 body.map-view #outline,
 body.map-view #toBottom {
-  display: none !important;
+  visibility: hidden !important;
+}
+/* The bottom bar's top strip, where the bar fades the log out (chat-composer.css #bottom, --fade), takes the page's
+   ground while the view shows: the view ends at the bar, and the log it covers would show through the strip. */
+body.map-view #bottom {
+  background: var(--page-bg, var(--vscode-editor-background)) !important;
 }
 #mapView {
   position: absolute;
   inset: 0;
+  z-index: 19;
+  background: var(--page-bg, var(--vscode-editor-background));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -211,4 +221,22 @@ body.map-view.map-pane #background > .bg-list > .map-dialog {
 }
 body.map-view.map-pane #mapView {
   right: min(440px, 50vw);
+}
+
+/* The map button beside Focus view goes where the extension's other own buttons go as the message box's row runs out
+   of room (composer-fit.js OWN; chat-look.css, claude-map-look.css and codex-chrome.css place those): up with the
+   menu's, and on a Codex page's two lines after the model's. */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body[data-agent] #tools[data-lowered~="menu"] #mapBtn {
+    order: 3;
+  }
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] #mapBtn {
+    order: 4;
+  }
+}
+body.cx-chrome #tools[data-cx-line] #mapBtn {
+  order: 2;
+}
+body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
 }

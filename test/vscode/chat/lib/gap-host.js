@@ -54,7 +54,7 @@ const FOCUS_KEY = process.platform === 'darwin' ? 'Meta+Escape' : 'Control+Escap
 const FOCUS_NAME = FOCUS_KEY.replace('Escape', 'Esc');
 const MOD = MAC ? 'Meta' : 'Control';
 
-async function run(ctx) {
+async function steps(ctx) {
   const { page, call, ext, check, shot, until, sleep, frameWith, real, line, folder, out, chatUris, front, home } = ctx;
   const note = (text) => console.log(`  note  ${text}`);
   const { setting, exec, viaUi } = require('./window').helpers(call);
@@ -679,6 +679,21 @@ async function run(ctx) {
   /* The setting restarts OpenCode each time; the next step needs it running. */
   await until(async () => ((await ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
   void ID;
+}
+
+/* The step, and after it, whether it ran to its end or stopped at a failure, the text editors it opened are closed: a
+   chat page whose editor in front is one of them takes that file as what goes with its next message, ahead of its
+   words, which a later step's stand-in program then does not read as the turn it names. */
+async function run(ctx) {
+  try {
+    await steps(ctx);
+  } finally {
+    const opened = ['codeword.txt', 'notes.txt'].map((n) => path.join(ctx.folder, n));
+    const left = await ctx.call(`const named = (t) => t.input instanceof vscode.TabInputText && arg.some((p) => t.input.uri.fsPath.toLowerCase() === p.toLowerCase());
+      await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named));
+      return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named).length;`, opened).catch((e) => String(e && e.message));
+    ctx.check(left === 0, 'at its end the text editors the step opened, codeword.txt and notes.txt, are closed', left);
+  }
 }
 
 module.exports = { run };
