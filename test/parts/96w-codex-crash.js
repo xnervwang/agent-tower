@@ -103,16 +103,18 @@ module.exports = async ({ eq, bad, wait, root, tmp }) => {
       const kept = clone(prog.state);
       eq([kept.suspended, kept.threads[x.id].mark], [false, ja.mark(x.id)],
         'the checkpoint the host writes as it goes, not as it hands over, has the journal\'s mark past the last event of the turn');
-      const written = prog.states.length;
       /* Codex names the conversation twice after that checkpoint; the host gives both and stops before it writes the
-         next one. */
+         next one. A title is followed by a checkpoint within the saver's SOON_MS (checkpoint.js saveSoon), which this
+         host may or may not reach before it goes: the next host takes on `kept` (gone() below), the checkpoint written
+         before both names, whatever was written after it. */
       await x._server.request('fake/notify', { notifications: [
         { method: 'thread/name/updated', params: { threadId: x.id, threadName: 'Renamed' } },
         { method: 'thread/name/updated', params: { threadId: x.id, threadName: 'Renamed again' } },
       ] });
       const told = ja.entries(x.id);
-      eq([titles(told.map((e) => e.ev)).slice(-2), prog.states.length === written], [['Renamed', 'Renamed again'], true],
-        'the host gave both names, and wrote no checkpoint after them before it went');
+      const after = told.filter((e) => e.seq > kept.threads[x.id].mark.seq).map((e) => e.ev);
+      eq([titles(told.map((e) => e.ev)).slice(-2), titles(after)], [['Renamed', 'Renamed again'], ['Renamed', 'Renamed again']],
+        'the host gave both names, after the mark of the checkpoint the next host takes on');
       const child = gone(runners, prog, kept, x);
       b = make({ journalMark: jb.mark });
       const r = await b.adopt([child]);
