@@ -25,9 +25,12 @@
  *
  * The name of one of the plugin's scripts is the one place the two forms differ on purpose: each names the scripts in its
  * own form. A command that runs one, "<python> <hooks>/<name>.py" from Python and "<Agent Tower's launcher>
- * <hooks>/<name>.js" from Node, is put back as "<run <name>>", quoted or not, with the "& " PowerShell needs before a
- * quoted program (the launcher is a path that Windows writes with backslashes, which are quoted, and Python here a bare
- * python3, which is not); a launcher with a .py script, or Python with a .js one, is left as it is. Any other "<name>.py" or "<name>.js", for a script the hooks folder has a .py of, is
+ * <hooks>/<name>.js" from Node, is put back as "<run <name>>", quoted or not; a launcher with a .py script, or Python
+ * with a .js one, is left as it is. On Windows the launcher is a path written with backslashes, which shlex.quote()
+ * quotes, where Python here is a bare python3, which it does not: the Node form then asks PowerShell for "& " before
+ * the quoted program (plan_common.launcher_quoted()) and the Python form does not, so there the "& " in front of a
+ * quoted launcher and the sentence that asks for it ("In PowerShell, put & and a space in front of ...") are taken out
+ * of what either side wrote. Any other "<name>.py" or "<name>.js", for a script the hooks folder has a .py of, is
  * put back as "<name>.<script>"; from Node, "<name>.py" only while the folder has no <name>.js yet, as that script still
  * runs only in Python, so a Node script that names another script's Python form once that has a Node one is found.
  *
@@ -199,9 +202,13 @@ function rootForms(root) {
 
 /* A script run by Python, or by Agent Tower's Node launcher, each word quoted or not. */
 const RUNS = [
-  /(?:& (?=['"]))?(['"]?)([^\s'"]*\bpython[0-9.]*(?:\.exe)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.py\3(?![A-Za-z0-9_.-])/g,
-  /(?:& (?=['"]))?(['"]?)([^\s'"]*\brun-node(?:\.cmd)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.js\3(?![A-Za-z0-9_.-])/g,
+  /(['"]?)([^\s'"]*\bpython[0-9.]*(?:\.exe)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.py\3(?![A-Za-z0-9_.-])/g,
+  /(['"]?)([^\s'"]*\brun-node(?:\.cmd)?)\1 (['"]?)([^\s'"]*[\\/])?([A-Za-z0-9_-]+)\.js\3(?![A-Za-z0-9_.-])/g,
 ];
+
+/* On Windows: the "& " in front of a quoted launcher, and the sentence asking PowerShell for it (see above). */
+const PS_CALL = /& (?=(['"])[^\s'"]*\b(?:python[0-9.]*(?:\.exe)?|run-node(?:\.cmd)?)\1 )/g;
+const PS_ASKED = / In PowerShell, put & and a space in front of (?:either command line|that command line|the command)\./g;
 
 /* The scripts of hooks folder `hooks`: `py`, the names with a .py there, and `js`, those of them with a .js too. */
 function scriptsOf(hooks) {
@@ -220,6 +227,7 @@ function norm(text, root, masks, side, scripts) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
+  if (process.platform === 'win32') t = t.replace(PS_CALL, '').replace(PS_ASKED, '');
   for (const re of RUNS) t = t.replace(re, (all, q1, prog, q2, dir, name) => `<run ${name}>`);
   t = t.replace(SCRIPT_NAME, (all, name, ext) => {
     const own = side === 'py' || ext === 'js' || !scripts.js.has(name);
