@@ -20,8 +20,9 @@
  *   - A file is read as open(path, encoding="utf-8") reads it: strict UTF-8, its BOM kept, \r\n and \r read as \n; and
  *     JSON as json.load reads it, NaN and Infinity included. A file is written with os.linesep for each \n, and text that
  *     holds a lone surrogate is refused as Python's UTF-8 codec refuses it.
- *   - An error of the file system is raised and handed on as OSError below, with Python's class name, errno, strerror
- *     and message.
+ *   - An error of the file system is raised, and handed to plan_lock()'s on_error, as Node's own error (its code, errno,
+ *     path and dest), which a caller words as Python did; where this module words one itself, it gives Python's words
+ *     (OSError below).
  *   - A pattern in Python's syntax that uses \s, \d, \w or \b, or comes from a setting, is compiled by py_compile(),
  *     which gives those their Unicode meaning and $ its meaning before a final newline. A pattern of ASCII classes only
  *     keeps Python's source; one that ends in $ is applied through match_end() wherever the text can end in a newline.
@@ -427,8 +428,8 @@ const OS_CLASSES = {
   ETIMEDOUT: 'TimeoutError',
 };
 
-/* An error of the file system as Python raises it: `name` the subclass (FileNotFoundError, PermissionError, ...),
-   `errno` and `strerror` the C library's, `filename` and `filename2` the paths, and the message str() gives:
+/* An error of the file system as Python words it: `name` the subclass of OSError (FileNotFoundError, PermissionError,
+   ...), `errno` and `strerror` the C library's, `filename` and `filename2` the paths, and the message str() gives:
    "[Errno 2] No such file or directory: 'path'". `code` is Node's name for the error. */
 class OSError extends Error {
   constructor(code, errno, strerror, filename = null, filename2 = null) {
@@ -449,7 +450,7 @@ class OSError extends Error {
 const isOSError = (e) => e instanceof OSError || (!!e && typeof e.code === 'string' && typeof e.errno === 'number'
   && Object.prototype.hasOwnProperty.call(os.constants.errno, e.code));
 
-/* `e`, an error Node's fs raised, as OSError; anything else unchanged. */
+/* Python's words for `e`, an error Node's fs raised, as OSError; anything else unchanged. */
 function oserror(e) {
   if (e instanceof OSError || !isOSError(e)) return e;
   const darwin = process.platform === 'darwin' ? STRERROR_DARWIN[e.code] : undefined;
@@ -469,14 +470,13 @@ function makedirs(name, exist_ok = false) {
     try {
       makedirs(head, exist_ok);
     } catch (e) {
-      if (!(e instanceof OSError && e.name === 'FileExistsError')) throw e;
+      if (!(isOSError(e) && e.code === 'EEXIST')) throw e;
     }
     if (tail === '.') return;
   }
   try {
     fs.mkdirSync(name);
-  } catch (raw) {
-    const e = oserror(raw);
+  } catch (e) {
     if (!exist_ok || !isdir(name)) throw e;
   }
 }
@@ -496,9 +496,7 @@ function decodeUtf8(buf) {
 
 /* open(path, encoding="utf-8").read(): strict UTF-8, \r\n and \r read as \n. */
 function readText(path) {
-  let buf;
-  try { buf = fs.readFileSync(fspath(path)); } catch (e) { throw oserror(e); }
-  return decodeUtf8(buf).replace(/\r\n?/g, '\n');
+  return decodeUtf8(fs.readFileSync(fspath(path))).replace(/\r\n?/g, '\n');
 }
 
 const JSON_SPACE = /[ \t\n\r]*/y;
@@ -919,8 +917,9 @@ function awaits_of(node) {
 // A row waiting on the user carries the one question they have to answer, in `question`, on one line. Long enough for
 // a real question and short enough to read in a list of them across conversations.
 const MAX_QUESTION_CHARS = 200;
-// A row carries one question; questions_in counts question marks, ASCII or full-width.
-const QUESTION_MARK = /[?\uff1f]/;
+// A row carries one question; questions_in counts question marks, ASCII or full-width. Written from a string, so that
+// its source holds the character itself, as the pattern Python compiles does.
+const QUESTION_MARK = new RegExp('[?\uff1f]');
 const QUESTION_MARKS = new RegExp(QUESTION_MARK.source, 'g');
 
 function questions_in(text) {
@@ -1133,9 +1132,7 @@ const lastNewline = (data, cut) => (cut <= 0 ? -1 : data.lastIndexOf(0x0a, cut -
 class Tail {
   constructor(path) {
     this.path = path;
-    let st;
-    try { st = fs.statSync(fspath(path)); } catch (e) { throw oserror(e); }
-    this.size = st.size;
+    this.size = fs.statSync(fspath(path)).size;
     this.start = this.size;
     this.data = Buffer.alloc(0);
   }
@@ -1210,7 +1207,7 @@ function open_tail(path) {
   try {
     return new Tail(path);
   } catch (e) {
-    if (e instanceof OSError) return null;
+    if (isOSError(e)) return null;
     throw e;
   }
 }
@@ -1475,7 +1472,7 @@ function write_atomic(path, text) {
     fs.renameSync(tmp, path);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* never made, or gone */ }
-    throw oserror(e);
+    throw e;
   }
 }
 
@@ -1589,16 +1586,16 @@ class PlanLock {
         held = true;
         break;
       } catch (raw) {
+        if (!isOSError(raw)) throw raw;
         const e = oserror(raw);
-        if (!(e instanceof OSError)) throw e;
         if (e.name === 'FileExistsError') denied = null;
         // No directory, so no plan in it for anyone else to be changing.
         else if (e.name === 'FileNotFoundError') break;
         else if (e.name === 'PermissionError' && WINDOWS) {
           // Windows refuses to make it again while the removed one is still open somewhere, as access denied.
-          denied = e;
+          denied = raw;
         } else {
-          failed(e);
+          failed(raw);
           missed(`could not make ${lock} (${e.strerror || e.message})`);
           break;
         }
@@ -1607,7 +1604,8 @@ class PlanLock {
         if (truthy(this.on_miss)) {
           if (denied !== null) {
             failed(denied);
-            this.on_miss(`could not make ${lock} for ${pyG(LOCK_WAIT)} seconds (${denied.strerror || denied.message})`);
+            const words = oserror(denied);
+            this.on_miss(`could not make ${lock} for ${pyG(LOCK_WAIT)} seconds (${words.strerror || words.message})`);
           } else this.on_miss(`${lock} was still held after ${pyG(LOCK_WAIT)} seconds`);
         }
         break;
@@ -1620,7 +1618,7 @@ class PlanLock {
       try {
         stale = Date.now() / 1000 - fs.statSync(lock).mtimeMs / 1000 > LOCK_STALE;
       } catch (raw) {
-        if (oserror(raw) instanceof OSError) continue;
+        if (isOSError(raw)) continue;
         throw raw;
       }
       if (stale) {
@@ -1628,7 +1626,7 @@ class PlanLock {
           fs.rmdirSync(lock);
           continue;
         } catch (raw) {
-          if (!(oserror(raw) instanceof OSError)) throw raw;
+          if (!isOSError(raw)) throw raw;
         }
       }
       sleep(LOCK_POLL);
@@ -1885,7 +1883,7 @@ function _read_object(path) {
   try {
     got = readJson(path);
   } catch (e) {
-    if (e instanceof OSError || ['JSONDecodeError', 'UnicodeDecodeError'].includes(e.name)) return null;
+    if (isOSError(e) || ['JSONDecodeError', 'UnicodeDecodeError'].includes(e.name)) return null;
     throw e;
   }
   return isDict(got) ? got : null;
@@ -2100,7 +2098,7 @@ function _retitle_answer(path) {
   try {
     got = readJson(path);
   } catch (e) {
-    if (e instanceof OSError || ['JSONDecodeError', 'UnicodeDecodeError'].includes(e.name)) return null;
+    if (isOSError(e) || ['JSONDecodeError', 'UnicodeDecodeError'].includes(e.name)) return null;
     throw e;
   }
   try { fs.unlinkSync(path); } catch (_) { /* taken away already */ }
@@ -2141,8 +2139,8 @@ const request_retitle = kw(['session_id', 'title', 'directory', 'via', 'wait', '
       makedirs(folder, true);
       write_atomic(request, json_dumps(asking, { ensure_ascii: false }));
     } catch (e) {
-      if (!(e instanceof OSError)) throw e;
-      return { outcome: 'failed', reason: `the request could not be written (${e.message})`, title: '' };
+      if (!isOSError(e)) throw e;
+      return { outcome: 'failed', reason: `the request could not be written (${oserror(e).message})`, title: '' };
     }
     let end = Date.now() / 1000 + num(wait);
     while (Date.now() / 1000 < end) {
@@ -2154,7 +2152,7 @@ const request_retitle = kw(['session_id', 'title', 'directory', 'via', 'wait', '
     try {
       fs.renameSync(request, withdrawn);
     } catch (raw) {
-      if (!(oserror(raw) instanceof OSError)) throw raw;
+      if (!isOSError(raw)) throw raw;
       end = Date.now() / 1000 + num(claimed_wait);
       while (Date.now() / 1000 < end) {
         const got = _retitle_answer(answer);
@@ -2188,7 +2186,7 @@ module.exports = {
   _read_object, utc_minute, read_title, attention_home, conversation_title, read_titling, _change_titling,
   note_suggestion, note_renamed, recent_titling, title_fault, title_rule, title_plan, check_title, RETITLE_DIR,
   RETITLE_KEY, RETITLE_WAIT, RETITLE_CLAIMED_WAIT, RETITLE_POLL, _retitle_answer, request_retitle,
-  OSError, PlanLock, py_compile, match_end,
+  PlanLock, py_compile, match_end,
 };
 // Compiled by the first stale_in call: read when it is asked for, as plan_common.STALE gives the module's value then.
 Object.defineProperty(module.exports, 'STALE', { enumerable: true, get: () => STALE });
