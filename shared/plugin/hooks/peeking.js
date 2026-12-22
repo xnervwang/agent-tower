@@ -40,7 +40,7 @@ const { is_message } = require('./messaging');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const agent_states = require('./agent_states');
 const steward_table = require('./steward_table');
-const { is_object: isDict } = require('./pycompat');
+const { is_object: isDict, strip, cp_head: cpHead } = require('./pycompat');
 
 const TAIL_BYTES = 4 * 1024 * 1024;
 const MAX_REPLY_CHARS = 6000;
@@ -72,15 +72,12 @@ const SEPS = WINDOWS ? '\\/' : '/';
 
 const WS = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const WS_RUN = new RegExp(`[${WS}]+`);
-const WS_ENDS = new RegExp(`^[${WS}]+|[${WS}]+$`, 'g');
 const WS_HEAD = new RegExp(`^[${WS}]+`);
-/* str.strip(), str.lstrip() and " ".join(str.split()). */
-const strip = (s) => s.replace(WS_ENDS, '');
+/* str.lstrip() and " ".join(str.split()). */
 const lstrip = (s) => s.replace(WS_HEAD, '');
 const words = (s) => s.split(WS_RUN).filter(Boolean).join(' ');
 /* len(s), s[:n] and s[-n:], counted in code points as Python counts a str. */
 const cpLen = (s) => [...s].length;
-const cpHead = (s, n) => [...s].slice(0, n).join('');
 const cpTail = (s, n) => [...s].slice(-n).join('');
 /* Python's order of two str: by code point, where JavaScript's < compares UTF-16 units. */
 function cmpStr(a, b) {

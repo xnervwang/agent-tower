@@ -28,8 +28,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName,
-  py_error: pyError } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName, py_error: pyError,
+  hex } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -58,8 +58,6 @@ function dictGet(d, key, dflt = null) {
   if (!isDict(d)) throw pyError('AttributeError', `'${typeName(d)}' object has no attribute 'get'`);
   return Object.prototype.hasOwnProperty.call(d, key) ? d[key] : dflt;
 }
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* repr() of a str. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;

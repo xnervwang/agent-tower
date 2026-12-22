@@ -28,7 +28,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, cp_length: cpLength,
+  cp_head: cpHead } = require('./pycompat');
 
 const WINDOWS = process.platform === 'win32';
 
@@ -62,18 +63,6 @@ function pget(d, key) {
 
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  let out = '';
-  let count = 0;
-  for (const c of s) {
-    if (count >= n) break;
-    out += c;
-    count += 1;
-  }
-  return out;
-}
 
 const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
 
@@ -139,13 +128,6 @@ const JSON_PLAIN = /[^"\\\x00-\x1f]*/y;
 const JSON_ESCAPES = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 const JSON_CONSTANTS = [['null', () => null], ['true', () => true], ['false', () => false], ['NaN', () => new PyFloat(NaN)],
   ['Infinity', () => new PyFloat(Infinity)], ['-Infinity', () => new PyFloat(-Infinity)]];
-
-/* The number of code points in `s`. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
 
 /* json.loads(text), as Python's decoder reads it: a whole number as a number, one written with a fraction or an
    exponent, and NaN, Infinity and -Infinity, as PyFloat, so that str() of each is what Python gives; anything else

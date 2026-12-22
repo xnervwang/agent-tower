@@ -78,6 +78,7 @@ const claude_data = require('./claude_data');
 
 /* os.path.join() and os.path.isabs(). */
 const { join, isabs } = require('./pycompat').os_path;
+const { isdigit, hex } = require('./pycompat');
 
 /**
  * True for the hook form (no --key) when it is given an absolute data directory with no supervisors' table: then no
@@ -276,7 +277,6 @@ function py_set(values) {
   return new Set(values);
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 // Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
 /* repr() of a str. */
@@ -330,13 +330,6 @@ const py_split = (s) => s.split(SPACES).filter((w) => w !== '');
 const py_strip = (s) => s.replace(EDGES, '');
 /* s[:n], counted in code points. */
 const cut = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
 
 /* `s`, which is to be written as UTF-8: a lone surrogate in it raises UnicodeEncodeError, as Python's encoder does. */
 function encodable(s) {

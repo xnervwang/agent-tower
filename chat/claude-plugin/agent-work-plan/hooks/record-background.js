@@ -21,7 +21,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { SystemExit, json_dumps, run_cli, is_dict: isDict } = require('./pycompat');
+const { SystemExit, json_dumps, run_cli, is_dict: isDict, isdigit } = require('./pycompat');
 const planCommon = require('./plan_common');
 
 const IMPORTED = ['data_dir', 'plan_file', 'read_payload', 'side_file', 'write_quietly'];
@@ -118,14 +118,6 @@ class ValueError extends Error {
 
 /* Whether `e` is what Python raised as ImportError: a module that is not there, or a name it does not have. */
 const isImportError = (e) => Boolean(e) && (e.code === 'MODULE_NOT_FOUND' || e.name === 'ImportError');
-
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
 
 const DECIMAL = /^\p{Nd}$/u;
 /* The value of decimal digit `cp`, or -1. Unicode keeps every script's digits in runs of ten from zero. */

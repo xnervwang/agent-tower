@@ -13,7 +13,7 @@
  * right.
  */
 const fs = require('fs');
-const { PyFloat, py_float, json_dumps, search, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, run_cli, hex } = require('./pycompat');
 
 // Tools that change something by definition, and the names a shell call goes by, as the agent names them (plan_agent).
 // Everything else - reading, searching, fetching, measuring - is a turn looking at the world rather than altering it,
@@ -239,7 +239,6 @@ function floatRepr(n) {
 /* The characters repr() writes as an escape outside ASCII: controls, formats, surrogates, private use, unassigned, and
    the separators. */
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-const hex = (c, width) => c.toString(16).padStart(width, '0');
 
 /* repr() of string `s`: in single quotes, or double ones when it holds a single quote and no double one. */
 function strRepr(s) {

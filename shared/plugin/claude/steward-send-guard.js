@@ -38,6 +38,7 @@ const P = require('./pycompat');
 const { data_dir, read_payload, py_compile } = require('./plan_common');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const steward_table = require('./steward_table');
+const { isdigit, hex } = require('./pycompat');
 
 const CLAUDE = steward_table.CLAUDE;
 
@@ -92,7 +93,6 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 // Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
 /* repr() of a str. */
@@ -143,13 +143,6 @@ const EDGES = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, 'gu');
 const py_split = (s) => s.split(SPACES).filter((w) => w !== '');
 /* s.strip(). */
 const py_strip = (s) => s.replace(EDGES, '');
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
 
 // Unicode's full case folding is the lower case but for the characters below, which fold further once lowered: the
 // sharp s and the ligatures to their letters, the Greek symbol forms and final sigma to the plain letters, a letter with

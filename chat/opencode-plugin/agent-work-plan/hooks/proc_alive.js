@@ -22,7 +22,7 @@
  */
 const fs = require('fs');
 const os = require('os');
-const { PyFloat, py_float, json_dumps, match } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, match, strip } = require('./pycompat');
 
 /* Set, it is this process's pid domain: the checks play two machines sharing one home folder on one machine with it. */
 const PID_DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
@@ -32,17 +32,6 @@ const MACHINE_ID = /^[0-9a-fA-F]{32}$/;
    any decimal digit, and its `$` also matches before a final '\n'. */
 const LINUX_DOMAIN = /^(linux|linux-host):([^\n]*):pid:\[(\p{Nd}+)\]\n?$/u;
 let own = null;
-
-/* The characters Python's str.strip() takes for white space. */
-const SPACE = '\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a'
-  + '\u2028\u2029\u202f\u205f\u3000';
-function strip(s) {
-  let a = 0;
-  let b = s.length;
-  while (a < b && SPACE.includes(s[a])) a += 1;
-  while (b > a && SPACE.includes(s[b - 1])) b -= 1;
-  return s.slice(a, b);
-}
 
 /* Python's repr() of string `s`: in single quotes unless it holds one and no double quote, with \\, the quote, \t, \n,
    \r and every character Python does not print escaped. */

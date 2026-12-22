@@ -39,6 +39,13 @@ module.exports = async ({ eq, root, note }) => {
   eq([{}, [], null, P.py_float(1)].map(P.is_object), [true, false, false, true], 'is_object: any object but a list');
   const e = P.py_error('ValueError', 'bad value');
   eq([e.name, e.message, e instanceof Error], ['ValueError', 'bad value', true], "py_error as ValueError('bad value')");
+  eq([P.strip('  \u3000a b\u0085\n'), P.strip('\ufeffx ')], ['a b', '\ufeffx'], 'strip as str.strip(): white space is what str.isspace() takes');
+  eq(P.str_split(' a\u00a0b\tc\u200bd\x1c'), ['a', 'b', 'c\u200bd'], 'str_split as str.split()');
+  eq(['\x1c', '\u200b', '\ufeff', ' ', '\u3000', 'a', '\x85'].map(P.is_space), [true, false, false, true, true, false, true], 'is_space as str.isspace()');
+  eq([P.cp_length('a\u{1f600}b'), P.cp_head('a\u{1f600}bc', 2), P.cp_head('a\u{1f600}bc', -1)], [3, 'a\u{1f600}', 'a\u{1f600}b'],
+    'cp_length and cp_head count code points, as len(s) and s[:n]');
+  eq(['12', '\u00b2', '\u0661\u0662', '\u00bd', '', '1a', '\u2460'].map(P.isdigit), [true, true, true, false, false, false, true], 'isdigit as str.isdigit()');
+  eq(P.hex(255, 4), '00ff', "hex as format(n, '04x')");
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });

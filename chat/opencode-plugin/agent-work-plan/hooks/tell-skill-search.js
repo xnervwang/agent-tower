@@ -22,7 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { json_dumps, py_float, PyFloat, shlex_quote, run_cli, is_dict: isDict, truthy } = require('./pycompat');
+const { json_dumps, py_float, PyFloat, shlex_quote, run_cli, is_dict: isDict, truthy, strip } = require('./pycompat');
 
 const planPath = require('./plan_path');
 const { _read_object } = require('./plan_common');
@@ -50,19 +50,6 @@ const {
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, fallback). */
 const dget = (d, key, fallback = null) => (has(d, key) && d[key] !== undefined ? d[key] : fallback);
-
-/* The characters str.isspace() is true of, which strip() takes away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && SPACE.includes(s[i])) i += 1;
-  while (j > i && SPACE.includes(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
 
 /* str(v) of the values that can reach a session id or a note here: a str, None, a bool, an int or a float. */
 function pyStr(v) {

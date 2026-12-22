@@ -60,7 +60,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, json_loads, os_path, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, json_loads, os_path, is_os_error, given_paths, oserror, run_cli, strip,
+  isdigit } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -165,21 +166,7 @@ const PY_SPACE = new Set('\t\n\u000b\f\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1
 /* The same characters as the inside of a regular expression's class. */
 const SPACE_CLASS = '\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 
-/* str.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && PY_SPACE.has(s[i])) i += 1;
-  while (j > i && PY_SPACE.has(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
 const DECIMAL = /^\p{Nd}$/u;
-/* The characters str.isdigit() is true of besides the decimal digits: superscripts, circled digits and the like. */
-const DIGIT_ONLY = [[0xb2, 0xb3], [0xb9, 0xb9], [0x1369, 0x1371], [0x19da, 0x19da], [0x2070, 0x2070], [0x2074, 0x2079],
-  [0x2080, 0x2089], [0x2460, 0x2468], [0x2474, 0x247c], [0x2488, 0x2490], [0x24ea, 0x24ea], [0x24f5, 0x24fd],
-  [0x24ff, 0x24ff], [0x2776, 0x277e], [0x2780, 0x2788], [0x278a, 0x2792], [0x10a40, 0x10a43], [0x10e60, 0x10e68],
-  [0x11052, 0x1105a], [0x1f100, 0x1f10a]];
 
 /* The value of decimal digit `cp`, or -1. Unicode keeps every script's digits in runs of ten from zero. */
 function decimalValue(cp) {
@@ -187,12 +174,6 @@ function decimalValue(cp) {
   let k = 0;
   while (cp - k - 1 >= 0 && DECIMAL.test(String.fromCodePoint(cp - k - 1))) k += 1;
   return k % 10;
-}
-
-/* str.isdigit(). */
-function isdigit(s) {
-  const cps = [...s].map((c) => c.codePointAt(0));
-  return cps.length > 0 && cps.every((cp) => decimalValue(cp) >= 0 || DIGIT_ONLY.some(([a, b]) => cp >= a && cp <= b));
 }
 
 /* What int() and float() read of `s`: each whitespace character as a space, each decimal digit as its ASCII digit,

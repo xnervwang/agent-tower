@@ -56,8 +56,8 @@
  */
 const fs = require('fs');
 
-const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict,
-  py_error: pyError } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict, py_error: pyError, strip,
+  cp_head: cpHead, hex } = require('./pycompat');
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -185,26 +185,11 @@ function iterate(v) {
 const SPACE = new Set('\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005'
   + '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000');
 
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && SPACE.has(s[i])) i += 1;
-  while (j > i && SPACE.has(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
 /* s.lstrip(). */
 function lstrip(s) {
   let i = 0;
   while (i < s.length && SPACE.has(s[i])) i += 1;
   return s.slice(i);
-}
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  if (s.length <= n) return s;
-  return [...s].slice(0, n).join('');
 }
 
 /* Two strings compared as Python compares them, code point by code point. */
@@ -217,8 +202,6 @@ function cpCompare(a, b) {
   }
   return x.length - y.length;
 }
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* Characters str.isprintable() refuses: the Other and Separator categories, the ASCII space excepted. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;

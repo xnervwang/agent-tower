@@ -52,7 +52,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli,
-  is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
+  is_dict: isDict, truthy, py_error: pyError, is_space: isSpace, cp_length: cpLength, cp_head: cpHead, isdigit,
+  hex } = require('./pycompat');
 const plan_path = require('./plan_path');
 
 const {
@@ -107,15 +108,11 @@ function merged(a, b) {
   return out;
 }
 
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
 /* Python's AttributeError for method `name` of str called on `v`, which is not a str (a value the MCP server passed). */
 const notStr = (v, name) => pyError('AttributeError', `'${typeName(v)}' object has no attribute '${name}'`);
 
-/* s.strip(), and s.strip(chars) for a set of characters. */
+/* s.strip(), and s.strip(chars) for a set of characters. Kept here rather than pycompat's strip(), which takes no
+   `chars` and raises no AttributeError for a value that is not a str. */
 function strip(s, chars = null) {
   if (typeof s !== 'string') throw notStr(s, 'strip');
   const out = (c) => (chars === null ? isSpace(c) : chars.includes(c));
@@ -141,18 +138,8 @@ function collapse(s) {
   return words.join(' ');
 }
 
-/* len(s), in code points. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
-
-/* s[:n] and s[n:], in code points. */
-const cpHead = (s, n) => [...s].slice(0, Math.max(0, n)).join('');
+/* s[n:], in code points. */
 const cpTail = (s, n) => [...s].slice(Math.max(0, n)).join('');
-
-const hex = (n, w) => n.toString(16).padStart(w, '0');
 
 /* repr() of a str. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
@@ -199,13 +186,7 @@ function pyRepr(v) {
 /* str() of a value json.loads can give. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
-/* The characters str.isdigit() is true of that are not decimal digits (superscripts, circled digits and the like),
-   which int() does not take. */
-const DIGIT_ONLY = /[\u{b2}-\u{b3}\u{b9}\u{1369}-\u{1371}\u{19da}\u{2070}\u{2074}-\u{2079}\u{2080}-\u{2089}\u{2460}-\u{2468}\u{2474}-\u{247c}\u{2488}-\u{2490}\u{24ea}\u{24f5}-\u{24fd}\u{24ff}\u{2776}-\u{277e}\u{2780}-\u{2788}\u{278a}-\u{2792}\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}\u{1f100}-\u{1f10a}]/u;
 const DECIMAL = /\p{Nd}/u;
-
-/* s.isdigit(). */
-const isdigit = (s) => s.length > 0 && [...s].every((c) => DECIMAL.test(c) || DIGIT_ONLY.test(c));
 
 /* The value of decimal digit `c`: decimal digits come in runs of ten, 0 to 9, so it is its distance from the start of
    its run, counted in tens. */

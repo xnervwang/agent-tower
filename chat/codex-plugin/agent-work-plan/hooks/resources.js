@@ -65,8 +65,8 @@ const os = require('os');
 const nodePath = require('path');
 const tty = require('tty');
 
-const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli, is_dict: isDict,
-  truthy } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli, is_dict: isDict, truthy,
+  strip, str_split: split, cp_length: cpLength, cp_head: cpHead, hex } = require('./pycompat');
 const A = require('./plan_agent');
 const planCommon = require('./plan_common');
 
@@ -124,34 +124,6 @@ const get = (d, key) => (isDict(d) && hasOwn(d, key) && d[key] !== undefined ? d
 /* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt. */
 const isInt = (v) => (typeof v === 'number' && Number.isInteger(v)) || typeof v === 'bigint';
 
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
-/* s.split(). */
-function split(s) {
-  const out = [];
-  let word = '';
-  for (const c of s) {
-    if (isSpace(c)) {
-      if (word) out.push(word);
-      word = '';
-    } else word += c;
-  }
-  if (word) out.push(word);
-  return out;
-}
-
 /* s.rstrip(chars). */
 function rstripChars(s, chars) {
   let j = s.length;
@@ -165,10 +137,6 @@ function partition(s, sep) {
   return i < 0 ? [s, '', ''] : [s.slice(0, i), sep, s.slice(i + sep.length)];
 }
 
-/* len(s), in code points. */
-const cpLength = (s) => [...s].length;
-/* s[:n], in code points. */
-const cpHead = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
 /* Python's order of two strings: by code point. */
 function cpCompare(a, b) {
   const x = [...a];
@@ -200,7 +168,6 @@ function splitlines(s) {
   return out;
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
 /* repr() of a str. */
 function reprStr(s) {

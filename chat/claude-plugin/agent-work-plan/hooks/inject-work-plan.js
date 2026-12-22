@@ -60,7 +60,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 const zlib = require('zlib');
-const { PyFloat, py_float, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, strip, str_split: split,
+  cp_length: cpLength, cp_head: cpHead } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -158,44 +159,6 @@ function hashKey(v) {
 
 /* `v in seq` for a tuple of strings: only a str equals a str. */
 const among = (v, seq) => typeof v === 'string' && seq.includes(v);
-
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
-/* s.split(). */
-function split(s) {
-  const out = [];
-  let word = '';
-  for (const c of s) {
-    if (isSpace(c)) {
-      if (word) out.push(word);
-      word = '';
-    } else word += c;
-  }
-  if (word) out.push(word);
-  return out;
-}
-
-/* len(s), in code points. */
-const cpLength = (s) => [...s].length;
-
-/* s[:end], in code points; a negative `end` counts from the end, as Python's does. */
-function cpHead(s, end) {
-  const points = [...s];
-  const n = end < 0 ? Math.max(0, points.length + end) : Math.min(end, points.length);
-  return points.slice(0, n).join('');
-}
 
 const NOT_PRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
 

@@ -41,7 +41,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict } = require('./pycompat');
+const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict, strip, hex } = require('./pycompat');
 const { check_title, listed, model_choice, model_name, note_renamed, read_model, read_title, recent_titling,
   refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX } = require('./plan_common');
 const steward_table = require('./steward_table');
@@ -134,7 +134,6 @@ function iter_of(v) {
 
 // The characters str.isprintable() refuses, other than the ones repr() escapes by name.
 const NOT_PRINTABLE = /^[\p{C}\p{Z}]$/u;
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* repr() of string `s`: in single quotes, or double ones when it holds a single quote and no double one; a backslash,
    the quote and characters that are not printable escaped. */
@@ -190,10 +189,8 @@ function pct(fmt, ...args) {
 
 // The characters str.strip() takes for white space.
 const SPACE = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const LEADING = new RegExp(`^[${SPACE}]+`);
 const TRAILING = new RegExp(`[${SPACE}]+$`);
 const rstrip = (s) => s.replace(TRAILING, '');
-const strip = (s) => rstrip(s.replace(LEADING, ''));
 
 /* s[start:end] counted in characters, as Python counts them. */
 const cut = (s, start, end) => [...s].slice(start, end).join('');

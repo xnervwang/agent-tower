@@ -33,7 +33,9 @@
  *     have none.
  *   - What Python makes of a value is written once below and taken from here: isinstance(v, dict) (is_dict, or the
  *     looser is_object some modules use), bool(v) (truthy), the type name Python's messages give (type_name) and an
- *     exception of one of Python's classes (py_error). A module that keeps one of its own says beside it how it differs.
+ *     exception of one of Python's classes (py_error); and a str's white space and digits as Python reads them (SPACE,
+ *     is_space, strip, str_split, isdigit), its length and head in code points (cp_length, cp_head) and hex. A module
+ *     that keeps one of its own says beside it how it differs.
  */
 const fs = require('fs');
 const os = require('os');
@@ -199,6 +201,58 @@ function shlex_quote(s) {
   return `'${t.replace(/'/g, "'\"'\"'")}'`;
 }
 
+/* ── Text as Python reads it ──
+   A str is a run of code points where a JavaScript string is one of UTF-16 units, so lengths and slices below count
+   code points. */
+
+/* The characters str.isspace() is true of, which str.strip() and str.split() take away. */
+const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
+  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
+/* c.isspace() of a single character `c`. */
+const is_space = (c) => c.length === 1 && SPACE.includes(c);
+
+/* s.strip(). */
+function strip(s) {
+  let i = 0;
+  let j = s.length;
+  while (i < j && is_space(s[i])) i += 1;
+  while (j > i && is_space(s[j - 1])) j -= 1;
+  return s.slice(i, j);
+}
+
+/* s.split(): the words between runs of white space. */
+function str_split(s) {
+  const out = [];
+  let word = '';
+  for (const c of s) {
+    if (is_space(c)) {
+      if (word) out.push(word);
+      word = '';
+    } else word += c;
+  }
+  if (word) out.push(word);
+  return out;
+}
+
+/* len(s), in code points. */
+function cp_length(s) {
+  let n = 0;
+  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
+  return n;
+}
+
+/* s[:n], in code points; a negative `n` counts from the end. */
+const cp_head = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
+
+/* The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit. */
+const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
+  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
+  + '\u{1f100}-\u{1f10a}';
+const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
+/* s.isdigit(). */
+const isdigit = (s) => DIGITS.test(s);
+
+/* Number `n` in hexadecimal, padded with zeros to `width` digits. */
 const hex = (n, width) => n.toString(16).padStart(width, '0');
 /* The characters str.isprintable() refuses, which repr() writes as escapes. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
@@ -534,6 +588,7 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 }
 
 module.exports = {
-  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, json_dumps, json_loads, match, fullmatch, search,
-  shlex_quote, repr_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
+  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, json_dumps, json_loads, match,
+  fullmatch, search, shlex_quote, SPACE, is_space, strip, str_split, cp_length, cp_head, isdigit, hex, repr_str,
+  os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
 };

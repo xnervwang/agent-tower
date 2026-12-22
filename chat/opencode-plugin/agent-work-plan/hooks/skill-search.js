@@ -19,7 +19,8 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, py_float, run_cli, is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
+const { PyFloat, json_dumps, py_float, run_cli, is_dict: isDict, truthy, py_error: pyError, is_space: isSpace,
+  hex } = require('./pycompat');
 const { SKILLS_SUFFIX, plan_file, read_skills, side_file } = require('./plan_path');
 
 const WINDOWS = process.platform === 'win32';
@@ -81,8 +82,6 @@ function numeric(v) {
 }
 /* Whether `v` is an int to Python (a bool is one). */
 const isInt = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v));
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* repr() of a str. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
@@ -151,12 +150,7 @@ function joinWords(words) {
 
 /* ── str's whitespace ── */
 
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(), raising what Python raised when `s` is not a str. */
+/* s.strip(), raising what Python raised when `s` is not a str, which pycompat's strip() does not. */
 function strip(s) {
   if (typeof s !== 'string') throw pyError('AttributeError', `'${typeName(s)}' object has no attribute 'strip'`);
   let i = 0;
@@ -173,7 +167,7 @@ function rstrip(s) {
   return s.slice(0, j);
 }
 
-/* s.split(), raising what Python raised when `s` is not a str. */
+/* s.split(), raising what Python raised when `s` is not a str, which pycompat's str_split() does not. */
 function split(s) {
   if (typeof s !== 'string') throw pyError('AttributeError', `'${typeName(s)}' object has no attribute 'split'`);
   const out = [];

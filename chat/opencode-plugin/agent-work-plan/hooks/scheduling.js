@@ -39,7 +39,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict } = require('./pycompat');
+const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex } = require('./pycompat');
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -96,8 +96,6 @@ function typeName(v) {
   if (typeof v === 'string') return 'str';
   return Array.isArray(v) ? 'list' : 'dict';
 }
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* Python's repr of float `n`: the shortest form that reads back as `n`, ".0" on a whole one, Python's exponent form. */
 function floatRepr(n) {

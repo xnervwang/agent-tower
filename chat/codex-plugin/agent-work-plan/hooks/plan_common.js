@@ -32,7 +32,8 @@ const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
 const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror,
-  isoformat, sleep, is_dict: isDict, truthy, type_name: typeName, py_error: pyError } = require('./pycompat');
+  isoformat, sleep, is_dict: isDict, truthy, type_name: typeName, py_error: pyError, strip, str_split: split,
+  cp_length: cpLength, cp_head: cpHead, hex } = require('./pycompat');
 const claude_data = require('./claude_data');
 const A = require('./plan_agent');
 const source_ids = require('./source_ids');
@@ -59,57 +60,11 @@ const num = (v) => (v instanceof PyFloat ? v.value : v);
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* The characters str.isspace() is true of, which strip() and split() take away and re's \s matches. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
+/* The characters str.isspace() is true of (pycompat's SPACE), as a class of a pattern: what re's \s matches. */
 const SPACE_CLASS = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
-/* s.split(). */
-function split(s) {
-  const out = [];
-  let word = '';
-  for (const c of s) {
-    if (isSpace(c)) {
-      if (word) out.push(word);
-      word = '';
-    } else word += c;
-  }
-  if (word) out.push(word);
-  return out;
-}
 
 /* " ".join(s.split()). */
 const collapse = (s) => split(s).join(' ');
-
-/* len(s), in code points. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  if (s.length <= n) return s;
-  let out = '';
-  let count = 0;
-  for (const c of s) {
-    if (count >= n) break;
-    out += c;
-    count += 1;
-  }
-  return out;
-}
 
 /* Two strings compared as Python compares them, code point by code point. */
 function cpCompare(a, b) {
@@ -121,8 +76,6 @@ function cpCompare(a, b) {
   }
   return x.length - y.length;
 }
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* repr() of a str. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;

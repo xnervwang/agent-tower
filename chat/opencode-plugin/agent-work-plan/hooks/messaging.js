@@ -37,7 +37,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const { PyFloat, py_float, json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict: isDict, truthy,
-  type_name: typeName, py_error: pyError } = require('./pycompat');
+  type_name: typeName, py_error: pyError, cp_length: cpLength, cp_head: cpHead, hex, SPACE } = require('./pycompat');
 const A = require('./plan_agent');
 const { LOCK_SUFFIX, SESSION_NAME, refused_write, write_atomic, match_end } = require('./plan_common');
 
@@ -112,11 +112,7 @@ function sortNumbers(values) {
   return [...values].sort((x, y) => (num(x) < num(y) ? -1 : num(x) > num(y) ? 1 : 0));
 }
 
-/* The characters str.isspace() is true of, which strip() takes away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-
-/* s.strip(), or s.strip(chars). */
+/* s.strip(), or s.strip(chars). Kept here rather than pycompat's strip(), which takes no `chars`. */
 function strip(s, chars = SPACE) {
   let i = 0;
   let j = s.length;
@@ -124,28 +120,6 @@ function strip(s, chars = SPACE) {
   while (j > i && chars.includes(s[j - 1])) j -= 1;
   return s.slice(i, j);
 }
-
-/* len(s), in code points. */
-function cpLength(s) {
-  let n = 0;
-  for (const _ of s) n += 1; // eslint-disable-line no-unused-vars
-  return n;
-}
-
-/* s[:n], in code points. */
-function cpHead(s, n) {
-  if (s.length <= n) return s;
-  let out = '';
-  let count = 0;
-  for (const c of s) {
-    if (count >= n) break;
-    out += c;
-    count += 1;
-  }
-  return out;
-}
-
-const hex = (n, width) => n.toString(16).padStart(width, '0');
 
 /* repr() of a str. */
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;

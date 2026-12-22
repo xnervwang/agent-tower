@@ -22,7 +22,7 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError, hex } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -105,7 +105,6 @@ function floatStr(n) {
 
 /* Characters str.isprintable() refuses: Unicode's Other and Separator categories, the ASCII space excepted. */
 const UNPRINTABLE = /[\p{C}\p{Z}]/u;
-const hex = (c, width) => c.toString(16).padStart(width, '0');
 
 /* repr() of str `s`: in single quotes unless it holds one and no double quote, with the escapes Python writes. */
 function strRepr(s) {
@@ -145,13 +144,13 @@ const str = (v) => (typeof v === 'string' ? v : repr(v));
 const strOr = (v) => (truthy(v) ? str(v) : '');
 
 /* What str.strip() takes off: the characters str.isspace() accepts, which include \x1c-\x1f and \x85 and leave out
-   \ufeff. */
+   \ufeff. It takes the number of a UTF-16 unit, where pycompat's is_space takes a one-character string. */
 function isSpace(c) {
   return (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) || c === 0x85 || c === 0xa0 || c === 0x1680
     || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000;
 }
 
-/* s.strip(), or s.lstrip() with { right: false }. */
+/* s.strip(), or s.lstrip() with { right: false }, which pycompat's strip() has no form of. */
 function strip(s, { right = true } = {}) {
   let i = 0;
   let j = s.length;
