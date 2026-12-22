@@ -72,7 +72,7 @@ No notification or line at the top of the **Conversations** list appears when th
 
 Agent Tower's background process deletes the conversation even if no VS Code window is open. It keeps running until it has deleted the conversations that are due. If the process isn't running when a conversation is due, for example because the machine was off, it deletes the conversation when it runs again.
 
-For the items Agent Tower removes, see [What is deleted](temporary-conversations.md#what-is-deleted). After deletion, the run keeps its result and summary in the **Scheduled tasks** view. It shows `The temporary conversation was deleted` in place of **Open Conversation**.
+For the items Agent Tower removes, see [What is deleted](temporary-conversations.md#what-is-deleted). After deletion, the run keeps its result and summary in the **Scheduled tasks** view and on the task's **Show All Runs** tab. It shows `The temporary conversation was deleted` in place of **Open Conversation**.
 
 ### If you open it
 

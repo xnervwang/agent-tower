@@ -66,7 +66,7 @@ The view's badge counts run results you have not seen. A bar in the theme's warn
 
 Choose **Show All Runs** on a task's row to open `Runs of "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation.
 
-Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it.
+Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it. If it uses a new temporary conversation, the entry shows the time left before that conversation is deleted, or `The temporary conversation was deleted` once it has been.
 
 You can use **Show All Runs** in an untrusted workspace. It also works for read-only tasks. The tab reads the runs from the background process on this machine, so **Show All Runs** is greyed out while that process is unresponsive.
 
