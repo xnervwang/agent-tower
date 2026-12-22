@@ -60,6 +60,15 @@
  * that still runs (a turn, a wait for the user, work in the background) waits for its end, one no open window lists
  * waits for one that does, and one archived already is done with. Nothing is archived while no window is open.
  *
+ * One whose new conversations are temporary (target `temporary`) archives none: its conversations are the keeper's
+ * (schedule-temps.js, `temps` of what the module returns), which registers each as temporary, counts it down from the
+ * end of its turn by the minutes the windows wrote (enabled.json deleteAfterMinutes) and deletes it, with or without a
+ * window, until a window makes it the user's. schedules.list gives each run of such a task what became of its
+ * conversation (`temporary`: { state, deleteAt }, runState()), and schedules.history each run of the page, one older
+ * than those the keeper has told from the session list's record (runStateOf()); removing the task, by the user's Delete (with nothing to
+ * archive) or as a one-time task the core removes days after it ran (scheduler.js onRemoved), has the keeper delete
+ * those counting down at once and one still in its turn once it ends.
+ *
  * A run is handed to dispatch(task, run, api), which opts.dispatch or setDispatch() replace. With opts.deliver (main.js
  * gives it) the dispatch is schedule-dispatch.js's, which sends the prompt to the conversation; without, the default
  * records the run as done (reason dispatch-stub) and touches no conversation, as the checks of the core want it.
@@ -73,8 +82,9 @@
  * conversations of its agent and not it; with no conversation of that agent listed, or LIST_CUT_AT or more of them (a
  * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
  *
- * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, dispose() }
- * (archive() looks at the conversations to archive now): holdsHost() is true
+ * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), archive(), scheduler, requests, temps, dispose() }
+ * (archive() looks at the conversations to archive now): holdsHost() is true while the keeper has a temporary
+ * conversation to count down or delete, and
  * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent
  * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), unless the
  * user chose to run the tasks only while VS Code is open (enabled.json `autostart` false), or a run is waiting or under
@@ -105,7 +115,8 @@
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
  * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
  * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
- * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs.
+ * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf, archiveMs, tempPassMs (the keeper's passMs;
+ * 0 for none) and tempShared (the session list's folder the keeper writes in).
  *
  * No editor API here.
  */
@@ -132,6 +143,15 @@ function create(opts = {}) {
     const holders = new Set();
     const trustOf = opts.trustOf || ((p) => require('./trust').trustOf(p, { base }));
     let scheduler = null;
+    /* The temporary conversations of the tasks that start one. */
+    const temps = require('./schedule-temps').createScheduleTemps({ api, store, now: opts.now, log: say,
+      graceMs: () => store.enabled().deleteAfterMinutes * 60e3, ...(opts.tempPassMs !== undefined ? { passMs: opts.tempPassMs } : {}),
+      ...(opts.tempShared ? { shared: opts.tempShared } : {}),
+      emit: (id) => { if (typeof api.emit === 'function') api.emit('schedules.changed', { id }); } });
+    /* Whether the host is held, by a task or by a temporary conversation to delete, told to each listener. */
+    const holdsNow = () => { try { return scheduler.holdsHost() || temps.holds(); } catch (_) { return temps.holds(); } };
+    const tellHold = () => { const h = holdsNow(); for (const fn of [...holders]) { try { fn(h); } catch (_) { /* the others still hear it */ } } };
+    const tempHold = temps.onHolds(() => { if (scheduler) tellHold(); });
 
     /* A host no window has reached in its life, once no editor keeps a copy of Agent Tower. */
     let windowSeen = false;
@@ -162,7 +182,7 @@ function create(opts = {}) {
       return !mine.some((r) => r.sessionId === t.sessionId || (typeof api.hostKeyOf === 'function' && api.hostKeyOf(r.sourceId, r.sessionId) === t.key));
     }
 
-    const delivery = !opts.dispatch && opts.deliver ? require('./schedule-dispatch').create(Object.assign({ api, base, log: say, trustOf,
+    const delivery = !opts.dispatch && opts.deliver ? require('./schedule-dispatch').create(Object.assign({ api, base, log: say, trustOf, temps,
       onlyWhileOpen: () => store.enabled().autostart === false,
       onRecorded: (task, mode) => { if (scheduler.notePermission(task.id, task.revision, mode)) say(`scheduled tasks: task ${task.id} keeps the permission mode its first run found, ${mode}`); } },
     typeof opts.deliver === 'object' ? opts.deliver : {})) : null;
@@ -174,6 +194,9 @@ function create(opts = {}) {
       dispatch: opts.dispatch || delivery || undefined,
       blocked,
       onWant: () => { entrySoon(); },
+      /* A task whose new conversations are temporary has them deleted when it goes, by the user's Delete or on its own
+         as a one-time task days after it ran. */
+      onRemoved: (task) => { if (task && task.target && task.target.temporary === true) temps.taskDeleted(task.id); },
       onRetire: (task, keys) => {
         try { store.addArchive(task.id, keys); } catch (e) { say(`scheduled tasks: keeping the conversations of task ${task.id} to archive: ${(e && e.message) || e}`); return; }
         say(`scheduled tasks: ${keys.length} conversation${keys.length === 1 ? '' : 's'} of task ${task.id} to archive`);
@@ -187,7 +210,7 @@ function create(opts = {}) {
       limits: opts.limits,
       log: say,
       emit: (id) => { if (typeof api.emit === 'function') api.emit('schedules.changed', { id }); },
-      onHold: (h) => { for (const fn of [...holders]) { try { fn(h); } catch (_) { /* the others still hear it */ } } },
+      onHold: () => { tellHold(); },
     });
 
     /* ---------- the system's entry ---------- */
@@ -300,11 +323,32 @@ function create(opts = {}) {
     const user = { kind: 'user' };
     /* A request that may change what the entry should be: the entry is made again after it. */
     const changing = (fn) => async (a, who) => { const r = await fn(a, who); entrySoon(); return r; };
+    /* Each run of a task whose new conversations are temporary, with what became of its conversation. */
+    const withTemps = (r) => {
+      for (const x of (r && Array.isArray(r.tasks) ? r.tasks : [])) {
+        if (!x || !x.task || !x.task.target || x.task.target.temporary !== true || !Array.isArray(x.lastRuns)) continue;
+        x.lastRuns = x.lastRuns.map((run) => { const st = run && temps.runState(x.task.id, run.runId); return st ? Object.assign({}, run, { temporary: st }) : run; });
+      }
+      return r;
+    };
+    /* The same for a page of a task's whole history, whose older runs the keeper tells from the session list's record. */
+    const historyWithTemps = (r) => {
+      if (!r || !r.task || !r.task.target || r.task.target.temporary !== true || !Array.isArray(r.rows)) return r;
+      return Object.assign({}, r, { rows: r.rows.map((run) => { const st = run && temps.runStateOf(r.task, run); return st ? Object.assign({}, run, { temporary: st }) : run; }) });
+    };
+    /* The user's delete: a task whose conversations are temporary archives none of them; the core's onRemoved has them
+       deleted. */
+    const removed = (a) => {
+      const id = String((a && a.id) || '');
+      const before = store.task(id);
+      const temporary = !!before && !!before.target && before.target.temporary === true;
+      return temporary ? scheduler.remove(a || {}, user, { archive: false, why: 'removed; its temporary conversations are deleted' }) : scheduler.remove(a || {});
+    };
     const subs = [
-      api.handle('schedules.list', (a) => Object.assign(scheduler.list(a || {}), { autostart: entryOut() })),
+      api.handle('schedules.list', (a) => Object.assign(withTemps(scheduler.list(a || {})), { autostart: entryOut() })),
       api.handle('schedules.create', changing((a) => { const f = filled(a || {}); return f && f.refused ? f : scheduler.create(f, user); })),
       api.handle('schedules.update', changing((a) => { const f = changed(a || {}); return f && f.refused ? f : scheduler.update(f, user); })),
-      api.handle('schedules.delete', changing((a) => scheduler.remove(a || {}))),
+      api.handle('schedules.delete', changing((a) => removed(a))),
       api.handle('schedules.pause', changing((a) => scheduler.pause(a || {}))),
       api.handle('schedules.resume', changing((a) => resumed(a || {}))),
       api.handle('schedules.runNow', (a) => scheduler.runNow(a || {})),
@@ -312,7 +356,7 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
-      api.handle('schedules.history', (a) => scheduler.history(a || {})),
+      api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
       api.handle('schedules.retitle', (a) => scheduler.retitle(a || {})),
       api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
@@ -424,12 +468,15 @@ function create(opts = {}) {
       targetGone,
       entry: () => entryNow(),
       blocked,
-      holdsHost: () => scheduler.holdsHost(),
+      holdsHost: () => holdsNow(),
       onHoldsHost(fn) { holders.add(fn); return { dispose: () => holders.delete(fn) }; },
       setDispatch: (fn) => scheduler.setDispatch(fn),
       archive: () => archiveSoon(),
+      temps,
       dispose() {
         clearInterval(archiveTimer);
+        tempHold.dispose();
+        temps.dispose();
         for (const s of subs) s.dispose();
         holders.clear();
         requests.dispose();

@@ -80,6 +80,9 @@ const COPIED = Object.freeze([
   'src/title-marks.js',
   /* The title colors a Codex conversation's earlier ones take (src/engines/codex/earlier-colors.js). */
   'src/session-store.js',
+  /* What a conversation registered as its own, which the host removes with a scheduled task's temporary conversation
+     (temp-delete.js). */
+  'src/resources.js',
   /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
   'src/temp-words.js',
   /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */

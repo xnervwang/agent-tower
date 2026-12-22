@@ -102,9 +102,11 @@ function inUse(d) {
   return Object.assign(d, { s, imported });
 }
 
-/* Who made a conversation temporary: the user from the New bar, its source, a supervisor, or the user with Make
-   Temporary on an open conversation. */
-const TEMP_BY = ['user', 'source', 'supervisor', 'convert'];
+/* Who made a conversation temporary: the user from the New bar, its source, a supervisor, the user with Make
+   Temporary on an open conversation, or a scheduled task's run, whose conversation the conversation host counts down
+   and deletes until a window shows it (src/agent-host/schedule-temps.js), when it becomes the user's ('user'). A build
+   that does not know 'schedule' reads it as 'user'. */
+const TEMP_BY = ['user', 'source', 'supervisor', 'convert', 'schedule'];
 function tempOf(v) {
   if (!v || typeof v !== 'object') return null;
   const ms = (x) => (Number.isFinite(+x) && +x > 0 ? +x : 0);
@@ -441,4 +443,16 @@ function tempsIn(dir = path.join(sharedHome(), STORE_DIR)) {
   return out;
 }
 
-module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, tempsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+/*
+ * What project `key`'s record under `dir` has of one conversation, read from the file as it is now, without a store:
+ * { found, temp }, `found` false when the record has nothing for it (as once a window deleted it and dropped its
+ * record), `temp` its temporary record, null when it is ordinary (as once the user kept it). The conversation host,
+ * which keeps no store, reads its scheduled runs' temporary conversations so.
+ */
+function recordIn(dir, key, sourceId, sessionId) {
+  const r = readFile(path.join(dir, `${key}.json`)).s[storeKey(sourceId, sessionId)];
+  if (!r || typeof r !== 'object') return { found: false, temp: null };
+  return { found: true, temp: Array.isArray(r.t) ? tempOf(r.t[0]) : null };
+}
+
+module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, tempsIn, recordIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };

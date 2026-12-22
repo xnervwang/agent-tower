@@ -27,9 +27,10 @@
  *     `sendsTo` the name of the task's conversation ('' for a task that starts a new one); `state` 'ok',
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
- *   createHistory({ vscode, client, now(), say, openKey(key), nameOf(task) }) -> { open(item), changed(id), renamed(),
- *     isOpen(id), dispose }: `client` client.js's (history, markSeen), `item` an entry of schedules.list, `openKey`
- *     opens the conversation of a host key, `nameOf` names a task's conversation ('' for none)
+ *   createHistory({ vscode, client, now(), say, openKey(key), openRun(taskId, run), nameOf(task) }) -> { open(item),
+ *     changed(id), renamed(), isOpen(id), dispose }: `client` client.js's (history, markSeen), `item` an entry of
+ *     schedules.list, `openKey` opens the conversation of a host key, `openRun` the one a run started, as the view's
+ *     Open Conversation does (by default openKey of its key), `nameOf` names a task's conversation ('' for none)
  */
 const crypto = require('crypto');
 const viewPart = require('./view');
@@ -105,7 +106,8 @@ function shell(content, nonce, cspSource) {
 <style>${STYLE}</style></head><body><div id="body">${content}</div><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
-function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {}, nameOf = () => '' }) {
+function createHistory({ vscode, client, now = () => Date.now(), say = () => {}, openKey = async () => {}, openRun = null, nameOf = () => '' }) {
+  const openOf = typeof openRun === 'function' ? openRun : (taskId, r) => openKey(r.conversationKey);
   const open = new Map();
 
   /* Reads tab `e`'s page again: from its top when `top`. A read asked for while one is under way follows it. */
@@ -171,7 +173,7 @@ function createHistory({ vscode, client, now = () => Date.now(), say = () => {},
         if (msg.type === 'openRun' && typeof msg.runId === 'string') {
           const rows = e.answer && Array.isArray(e.answer.rows) ? e.answer.rows : [];
           const r = rows.find((x) => x && x.runId === msg.runId && typeof x.conversationKey === 'string' && x.conversationKey);
-          if (r) await openKey(r.conversationKey);
+          if (r) await openOf(e.id, r);
         }
       }).catch((err) => say(`scheduled task history: ${(err && err.message) || err}`));
     });

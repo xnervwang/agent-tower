@@ -33,6 +33,10 @@
  * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
  * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
+ * One a scheduled task's run started (`by` 'schedule') the conversation host counts down and deletes while no window
+ * has shown it (src/agent-host/schedule-temps.js): the list leaves it out as any temporary conversation and leaves it
+ * alone, closing, counting down, telling of and deleting nothing of it; once this window shows it, it becomes the
+ * user's (`by` 'user'), its countdown cancelled, and goes as any other from then on.
  *
  * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
  * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
@@ -1152,6 +1156,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Open again once closed: shown here or in another VS Code window, or open in a terminal or the desktop app. A program
      of its own that is still finishing, or the agent's background process, does not count. */
   const tempBack = (r) => r.here || r.elsewhere.some((x) => x.background !== true && ['vscode', 'terminal', 'desktop'].includes(x.kind));
+  /* A scheduled run's temporary conversation that no window has shown: the conversation host's to count down and
+     delete. */
+  const hostHeld = (t) => !!t && t.by === 'schedule';
   /* Closes temporary row `r` now: its closing time, due time and title go into the record that keeps it; one never sent
      a message is due at once and deleted without a word, as there is nothing in it to keep. `told`: this window showed
      it, and tells the user. `why` is for the log. */
@@ -1160,7 +1167,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const empty = !(r.lastUserAt > 0) && !(r.lastReplyAt > 0) && !rules.busy(r);
     /* The row from the last build still says it is shown here; closeTempsNow() has just found it is not. */
     r.here = false;
-    r.temp = Object.assign({}, r.temp, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
+    r.temp = Object.assign({}, r.temp, hostHeld(r.temp) ? { by: 'user' } : {}, { closedAt: at, deleteAt: empty ? at : at + ms, title: withoutMarks(r.title) || '' });
     setRowTemp(r, r.temp);
     tempSeenHere.delete(r.key);
     if (empty) {
@@ -1189,7 +1196,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function closeTempsNow() {
     if (closed || (host.trusted && !host.trusted())) return;
     for (const r of [...rows.values()]) {
-      if (!r.temp || r.temp.closedAt || !look.here.has(r.key) || shownNow(r)) continue;
+      /* A scheduled run's one the host counts down was shown here, and closing it now is the user's. */
+      if (!r.temp || (r.temp.closedAt && !hostHeld(r.temp)) || !look.here.has(r.key) || shownNow(r)) continue;
       if ((r.alsoIn || []).some((x) => x.background !== true)) continue;
       closeTemp(r, { told: true, why: 'this window stopped showing it' });
     }
@@ -1205,6 +1213,16 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     for (const [sourceId, sessionId] of store.temps()) { const k = keyOf(sourceId, sessionId); if (look.here.has(k)) tempSeenHere.add(k); }
     for (const r of rows.values()) {
       if (!r.temp) continue;
+      /* A scheduled run's one: the host's until this window shows it, then the user's, its countdown cancelled. */
+      if (hostHeld(r.temp)) {
+        if (!r.here) continue;
+        const t = Object.assign({}, r.temp, { by: 'user', closedAt: 0, deleteAt: 0, title: '' });
+        setRowTemp(r, t);
+        r.temp = t;
+        tempSeenHere.add(r.key);
+        say(`session list: "${r.title || r.sessionId}", a scheduled task's temporary conversation, is shown here; it is the user's now, and its countdown is cancelled`);
+        continue;
+      }
       if (r.here) tempSeenHere.add(r.key);
       else if (tempSeenHere.has(r.key) && r.elsewhere.some((x) => x.kind === 'vscode')) {
         tempSeenHere.delete(r.key);
@@ -1238,7 +1256,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     for (const [sourceId, sessionId, t] of store.temps()) {
       const st = lists.get(sourceId);
-      if (!st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
+      if (hostHeld(t) || !st || !st.complete || rows.has(keyOf(sourceId, sessionId))) continue;
       if (now() - Math.max(t.addedAt, t.closedAt) > TEMP_GONE_MS) { setTemp([[sourceId, sessionId]], null); tempSeenHere.delete(keyOf(sourceId, sessionId)); }
     }
     armTempTimer();
@@ -1250,7 +1268,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function countdowns() {
     const out = [];
     const add = (sourceId, sessionId, t) => {
-      if (!(t.closedAt > 0) || !(t.deleteAt > 0)) return;
+      if (!(t.closedAt > 0) || !(t.deleteAt > 0) || hostHeld(t)) return;
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
       const title = tempTitle(k, { temp: t });
@@ -1277,7 +1295,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (closed) return;
     armTick();
     const due = [...store.temps().map(([sourceId, sessionId, t]) => [keyOf(sourceId, sessionId), t]), ...[...rows.values()].filter((r) => r.tempIn && r.temp).map((r) => [r.key, r.temp])];
-    const next = due.filter(([, t]) => t.deleteAt > 0).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
+    const next = due.filter(([, t]) => t.deleteAt > 0 && !hostHeld(t)).reduce((m, [k, t]) => Math.min(m, Math.max(t.deleteAt, tempRetry.at(k))), Infinity);
     if (!Number.isFinite(next)) return;
     tempTimer = setTimeout(() => { tempTimer = null; schedule(0); }, Math.min(Math.max(0, next - now()) + 50, 2 ** 31 - 1));
     if (tempTimer.unref) tempTimer.unref();
@@ -1293,7 +1311,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const due = [];
     const take = (sourceId, sessionId, t, r) => {
       const k = keyOf(sourceId, sessionId);
-      if (!(t.deleteAt > 0) || t.deleteAt > now() || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
+      if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
       due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId });

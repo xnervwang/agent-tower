@@ -78,7 +78,9 @@
  * that stops then leaves the record unknown with the conversation named. Of the conversations its runs started, those
  * of the latest KEEP_NEW runs are kept; each one older is handed once to deps.onRetire(task, keys), to be archived, and
  * its record marked `retired`. The user's delete of such a task hands every conversation of it not handed yet; a
- * model's delete, which only stops the task, hands none.
+ * model's delete, which only stops the task, hands none. A task whose new conversations are temporary (target
+ * `temporary`, only of an agent that can delete its conversations, registry.js deletes; else temporary-unsupported)
+ * hands none at all: its conversations are deleted, not archived (src/agent-host/schedule-temps.js).
  *
  * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, permission?,
  * trust? }, `key` the host key of the conversation the host found made the request, and `permission` and `trust` what
@@ -105,7 +107,8 @@
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
  * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), onRetire(task, keys)
- * (the conversations of a task that starts new ones to archive), log(line), limits (to override LIMITS).
+ * (the conversations of a task that starts new ones to archive), onRemoved(task, { archive, why }) (a task removed, by
+ * the user's Delete or as a one-time task days after it ran), log(line), limits (to override LIMITS).
  *
  * No editor API here.
  */
@@ -639,7 +642,7 @@ function createScheduler(deps = {}) {
   function retire(id, all = false) {
     if (typeof deps.onRetire !== 'function') return [];
     const task = store.task(id);
-    if (!task) return [];
+    if (!task || (task.target && task.target.temporary === true)) return [];
     const started = store.runs(id).filter((x) => typeof x.doc.conversationKey === 'string' && x.doc.conversationKey && (all || x.doc.outcome !== 'dispatched'));
     const old = (all ? started : started.slice(0, Math.max(0, started.length - KEEP_NEW))).filter((x) => x.doc.retired !== true);
     if (!old.length) return [];
@@ -708,7 +711,8 @@ function createScheduler(deps = {}) {
       const engine = text(t.engine, 40);
       if (!/^[a-z][a-z0-9-]*$/.test(engine) || !cwd) return null;
       const st = t.settings && typeof t.settings === 'object' ? t.settings : {};
-      return { kind: 'new', engine, cwd, settings: { model: text(st.model, 200), effort: text(st.effort, 40), permissionMode: text(st.permissionMode, 60) } };
+      return Object.assign({ kind: 'new', engine, cwd, settings: { model: text(st.model, 200), effort: text(st.effort, 40), permissionMode: text(st.permissionMode, 60) } },
+        t.temporary === true ? { temporary: true } : {});
     }
     return null;
   }
@@ -735,6 +739,9 @@ function createScheduler(deps = {}) {
       out.target = cleanTarget(src.target);
       if (!out.target) return refuse('the target is neither an existing conversation (key, engine, sessionId) nor a new one in a folder');
       if (!knownAgent(out.target.engine)) return refuse(`agent-unknown: ${JSON.stringify(out.target.engine)} is no agent this version of Agent Tower knows`);
+      if (out.target.temporary === true && registry.byId(out.target.engine).deletes !== true) {
+        return refuse(`temporary-unsupported: ${registry.labelOf(out.target.engine) || out.target.engine} cannot start temporary conversations`);
+      }
     }
     if ('schedule' in src) out.schedule = cleanSchedule(src.schedule, before && before.schedule);
     if ('tz' in src) out.tz = text(src.tz, 64);
@@ -966,6 +973,8 @@ function createScheduler(deps = {}) {
     if (running.has(id)) deleted.add(id);
     store.remove(id);
     say(`task ${id} ${why}`);
+    /* What else goes with it is the host's: the temporary conversations of a task that starts one (schedules.js). */
+    if (typeof deps.onRemoved === 'function') { try { deps.onRemoved(task, { archive, why }); } catch (e) { say(`task ${id} removed: ${(e && e.message) || e}`); } }
     emit(id);
     reckon();
     return { deleted: true };

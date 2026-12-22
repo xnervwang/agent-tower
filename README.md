@@ -100,7 +100,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Manage scheduled tasks](docs/scheduled-tasks-manage.md): the Scheduled tasks view, a task's latest runs and all of them, and the tasks on a conversation's chat page
 - [How scheduled tasks run](docs/scheduled-tasks-runs.md): busy conversations, missed times, tasks that pause themselves, and where run records are kept
 - [Run tasks while VS Code is closed](docs/scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
-- [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
+- [Tasks that start a new conversation](docs/scheduled-tasks-new-conversations.md): a new conversation, ordinary or temporary, in a folder you choose on each run
 - [Tasks a model asks for](docs/scheduled-tasks-models.md): approving or rejecting the tasks a model asks for
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
