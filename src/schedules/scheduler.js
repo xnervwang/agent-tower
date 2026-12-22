@@ -55,6 +55,14 @@
  * task paused so is given its slot again when the user resumes it (the state's `retrySlot`): it runs at its time, or,
  * that time gone, is caught up or discarded as a slot missed while no host ran; one whose run went already is done.
  *
+ * Run now on a one-time task, active or paused by the user, is its one run: the state keeps that run's slot
+ * (`runNowSlot`) in place of its time, so its time starts no run, and that run ends it as a run at its time would (`once`
+ * on the queued run). A host that stopped with it sent leaves it done; one whose record a host never wrote runs it
+ * again as a slot missed while no host ran. Resumed, a one-time task whose run now went is done; one whose run now did
+ * not go, nor waits, has its time again, as does one whose behavior is changed before its run now went. Run now on a
+ * repeating task is one run more, its next time and state as they were, its outcome counted toward the failures in a
+ * row as any run's.
+ *
  * A one-time task done or missed (REMOVED_AFTER) keeps the time it became so (the state's `endedAt`; one an earlier
  * build left without it is given its last run's time, else its last change's) and is removed as many days after that
  * as the windows write to enabled.json (removeOneTimeAfterDays, agentTower.chat.scheduledTasksRemoveOneTimeAfterDays; 0
@@ -251,12 +259,15 @@ function createScheduler(deps = {}) {
   const inFlight = (id) => running.has(id) || queue.some((q) => q.id === id);
   /* Whether a record of a slot is of a run that went, or may have: a one-time task is done once it has one. */
   const went = (r) => Number(r.doc.dispatchedAt) > 0 && (r.doc.outcome === 'dispatched' || RAN.includes(r.doc.outcome));
+  /* Whether queued run `q` of one-time task `task` in state `s` is its one run: one at its time while it is active, or
+     its run now (`once`) while it is active or paused by the user. */
+  const endsOnce = (task, s, q) => oneShot(task) && (q.manual ? q.once === true && (s.status === 'active' || s.status === 'paused') : s.status === 'active');
   /* How a run that ended leaves state `s` of `task`: paused at once for a reason of PAUSE_AT_ONCE (`word`), else a
-     one-time task's slot done with when it was not a run now: done when it went, missed when not. */
+     one-time task's one run done with: done when it went, missed when not. */
   function ended(s, task, q, word, outcome) {
     if (s.retrySlot === q.slot) delete s.retrySlot;
     if (s.status === 'active' && PAUSE_AT_ONCE.includes(word)) { s.status = 'paused'; s.pausedReason = word; return true; }
-    if (oneShot(task) && !q.manual && s.status === 'active') { s.status = RAN.includes(outcome) ? 'done' : 'missed'; return true; }
+    if (endsOnce(task, s, q)) { s.status = RAN.includes(outcome) ? 'done' : 'missed'; return true; }
     return false;
   }
   const slotOfRun = (runId, id) => { const s = String(runId || ''); return s.startsWith(`${id}-`) ? Number(s.slice(id.length + 1)) || 0 : 0; };
@@ -360,7 +371,7 @@ function createScheduler(deps = {}) {
   /* ---------- due slots ---------- */
 
   /* Puts the run of slot `slot` in the queue, or records why not. */
-  function offer(task, s, slot, { catchUp = false, extra = {}, manual = false } = {}) {
+  function offer(task, s, slot, { catchUp = false, extra = {}, manual = false, once = false } = {}) {
     const id = task.id;
     /* A slot runs once; a one-time task's resumed slot (retrySlot) once more. */
     const had = store.runsOfSlot(id, slot).length;
@@ -371,7 +382,7 @@ function createScheduler(deps = {}) {
       if (oneShot(task) && !manual) s.status = 'missed';
       return null;
     }
-    const q = { id, slot, catchUp, manual, extra, queuedAt: now(), had: manual ? 0 : had };
+    const q = { id, slot, catchUp, manual, once, extra, queuedAt: now(), had: manual ? 0 : had };
     queue.push(q);
     return q;
   }
@@ -396,7 +407,7 @@ function createScheduler(deps = {}) {
       }
       /* A one-time task is done once its slot was sent, missed once it was recorded otherwise; one never recorded (its
          host stopped while it waited in the queue) is due by the rules below. */
-      const slot = time.nextSlot(task.schedule, task.tz, 0);
+      const slot = Number(s.runNowSlot) > 0 ? Number(s.runNowSlot) : time.nextSlot(task.schedule, task.tz, 0);
       const recs = slot ? store.runsOfSlot(id, slot) : [];
       if (recs.some(went)) { s.status = 'done'; return true; }
       if ((recs.length && s.retrySlot !== slot) || !slot) { s.status = 'missed'; delete s.retrySlot; return true; }
@@ -434,7 +445,7 @@ function createScheduler(deps = {}) {
       if (now() - q.queuedAt <= limits.queueMs) continue;
       queue.splice(queue.indexOf(q), 1);
       const r = note(q.id, q.slot, 'skipped', `queue-timeout: it waited more than ${Math.round(limits.queueMs / 60e3)} minutes for its turn`, q.extra);
-      patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (oneShot(task) && !q.manual && s.status === 'active') s.status = 'missed'; });
+      patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (endsOnce(task, s, q)) s.status = 'missed'; });
     }
   }
 
@@ -806,7 +817,8 @@ function createScheduler(deps = {}) {
       const runs = store.runs(id);
       const lastRuns = runs.slice(-5).reverse().map((r) => r.doc);
       const unseen = runs.filter((r) => r.doc.seen !== true && r.doc.outcome !== 'dispatched').length;
-      const next = !readOnly && executable(task) && state.status === 'active' ? time.upcoming(task, now(), 3) : [];
+      /* A one-time task whose run now is its run has no time to come. */
+      const next = !readOnly && executable(task) && state.status === 'active' && !(oneShot(task) && Number(state.runNowSlot) > 0) ? time.upcoming(task, now(), 3) : [];
       const removeAt = readOnly ? 0 : removeAtOf(task, state, days);
       tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id), ...(removeAt ? { removeAt } : {}) });
     }
@@ -904,7 +916,11 @@ function createScheduler(deps = {}) {
       if (model && !['cancelled', 'paused'].includes(s.status)) { s.status = 'pending'; s.pausedReason = 'approval-needed'; } else if (!model && s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
       /* A task that ran its course runs again once its time or expiry is changed to one still to come. */
       if (['done', 'missed', 'expired'].includes(s.status) && !(task.expiresAt && t >= task.expiresAt)) { s.status = model ? 'pending' : 'active'; s.pausedReason = model ? 'approval-needed' : null; }
-      if (!same(before.schedule, task.schedule) || !same(before.tz, task.tz) || s.status !== was) {
+      /* A run now that has not gone is not its run any more: the task has its time again. */
+      const ranNow = Number(s.runNowSlot) > 0 && s.status === was && (running.has(id) || store.runsOfSlot(id, Number(s.runNowSlot)).some(went));
+      const dropRunNow = Number(s.runNowSlot) > 0 && !ranNow;
+      if (dropRunNow) delete s.runNowSlot;
+      if (!same(before.schedule, task.schedule) || !same(before.tz, task.tz) || s.status !== was || dropRunNow) {
         s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: anchorOf(task) });
         if (!s.nextDueAt && oneShot(task) && s.status === 'active') s.status = 'missed';
       }
@@ -984,6 +1000,12 @@ function createScheduler(deps = {}) {
     s.pausedReason = approvedNow(task) ? null : 'approval-needed';
     s.status = approvedNow(task) ? 'active' : 'pending';
     delete s.retrySlot;
+    /* A one-time task run now while paused: done once that run went, waiting while it waits or runs, else its time again. */
+    if (oneShot(task) && Number(s.runNowSlot) > 0) {
+      if (store.runsOfSlot(task.id, Number(s.runNowSlot)).some(went)) { s.status = 'done'; s.nextDueAt = 0; return null; }
+      if (inFlight(task.id)) { s.nextDueAt = 0; return null; }
+      delete s.runNowSlot;
+    }
     /* A one-time task paused because its run could not go has its slot again: run at its time, or caught up or
        discarded once that time has gone (advance()); one whose run went is done. */
     if (oneShot(task) && PAUSE_AT_ONCE.includes(why)) {
@@ -1009,7 +1031,16 @@ function createScheduler(deps = {}) {
     if (inFlight(id)) return refuse('busy: a run of this task is under way or waiting');
     let slot = now();
     while (store.runsOfSlot(id, slot).length) slot += 1;
-    offer(task, s, slot, { manual: true });
+    /* A one-time task's run now is its one run: its time is let go for it. */
+    const once = oneShot(task) && (s.status === 'active' || s.status === 'paused');
+    if (once) {
+      s.runNowSlot = slot;
+      s.nextDueAt = 0;
+      delete s.retrySlot;
+      writeState(id, s);
+      emit(id);
+    }
+    offer(task, s, slot, { manual: true, once });
     reckon();
     pump();
     return { runId: `${id}-${slot}` };
@@ -1101,7 +1132,7 @@ function createScheduler(deps = {}) {
     for (const q of queue.splice(0)) {
       try {
         const r = note(q.id, q.slot, 'skipped', 'host-stopped: the conversation host stopped before its turn came', q.extra);
-        patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (oneShot(task) && !q.manual && s.status === 'active') s.status = 'missed'; });
+        patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (endsOnce(task, s, q)) s.status = 'missed'; });
       } catch (e) { say(`recording the run of task ${q.id} left in the queue: ${(e && e.message) || e}`); }
     }
   }
