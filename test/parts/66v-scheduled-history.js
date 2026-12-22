@@ -73,7 +73,7 @@ module.exports = async ({ eq, root, wait }) => {
   eq(/<span class="count">2,034 runs · 3 newer<\/span>/.test(Hist.pageHtml(Hist.pageModel(answer({ total: 2037, anchor: 2034, newer: 3, page: 3, pages: 41 }), { now: NOW }))), true,
     'a page read while new runs came says how many are newer than its pages');
   eq(/<p class="runs none">No runs yet\.<\/p>/.test(Hist.pageHtml(Hist.pageModel(answer({ rows: [], total: 0, anchor: 0, page: 1, pages: 1 }), { now: NOW }))), true, 'a task that never ran says so');
-  eq(/This task is not there any more/.test(Hist.pageHtml(Hist.pageModel({ refused: 'there is no such task' }, { now: NOW, name: 'Morning triage' }))), true, 'nor one that was deleted');
+  eq(/This task was deleted\./.test(Hist.pageHtml(Hist.pageModel({ refused: 'there is no such task' }, { now: NOW, name: 'Morning triage' }))), true, 'nor one that was deleted');
   const goneHtml = Hist.pageHtml(Hist.pageModel({ gone: true }, { now: NOW, name: 'Morning triage' }));
   eq([/The background process is not running, so the runs cannot be read\./.test(goneHtml), /<button data-page="again">Try Again<\/button>/.test(goneHtml)], [true, true], 'while no host answers it says so, with Try Again');
   eq(/<h1>Morning triage<\/h1>/.test(ph), true, 'the task\'s name heads the page');

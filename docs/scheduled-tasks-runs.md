@@ -1,12 +1,14 @@
 # How scheduled tasks run
 
-Agent Tower's [background process](background.md) sends each scheduled task's prompt to its conversation at set times. If the conversation is busy, a run can wait or be skipped.
+Agent Tower's [background process](background.md) sends each scheduled task's prompt to its conversation at the times you set. If the conversation is busy, a run can wait or be skipped.
 
 ## When a task runs
 
 Each task starts a few seconds after its scheduled time so tasks set for the same minute don't all start at once. The delay varies between tasks, but each task has the same delay on every run, always under 45 seconds.
 
-Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times). Choosing **Run now** schedules the run for that moment. When its turn comes, it starts without the task's usual delay of a few seconds. For a repeating task, this adds one run and leaves the next scheduled time unchanged. For a one-time task, even one you've paused, this is its one run. The scheduled time does not start another run while this one waits or runs, or after it ends.
+Up to three runs can be under way across all tasks, with only one per conversation. Of the runs waiting, the one with the earliest scheduled time goes first. If the background process was stopped at the scheduled time, see [Missed times](#missed-times).
+
+Choosing **Run now** queues a run that's due now. It waits its turn but skips the task's usual delay of a few seconds. A repeating task gets an extra run without changing its next scheduled time. If the task runs only once, the **Run now** run is its only run, even if you've paused it.
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
@@ -27,11 +29,11 @@ The scheduler does not retry a skipped run.
 
 ## Missed times
 
-A task misses its scheduled time if your machine is off or asleep, or if the background process is stopped. For details on when your system starts the background process on its own, see [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
+A task misses its scheduled time if your machine is off or asleep, or if the background process is stopped. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
 When the background process runs again, it checks the latest missed time. With **Catch up on a missed time** on, the background process runs the task once if the latest missed time was more than 2 minutes ago and no more than 7 days ago. The run is marked **caught up** and covers any earlier missed times.
 
-A missed time that is not caught up is recorded as **Not run**. A one-time task then ends as **Missed: too late to catch up** because its prompt was not sent. A one-time task that has run ends as **Ran once; finished**, whether the run is done, failed, timed out or has an unknown result. The same states apply when you choose **Run now**.
+If the task doesn't catch up on a missed time, its list of runs shows **Not run** for that time. A one-time task then ends as **Missed: too late to catch up** because its prompt was not sent. If the task ran, its final state is **Ran once; finished**, whatever the result of the run. The same states apply when you choose **Run now**.
 
 Turn off **Catch up on a missed time** if your prompt makes sense only at its scheduled time, such as a morning summary. Even with this option on, the background process ignores scheduled times that pass while you have the task paused or while either `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off.
 
@@ -49,7 +51,7 @@ The task shows `Paused:` with the reason in red.
 | `its folder moved or changed` | Whether the folder is still at its path, and is the same folder, not a link to another | Records the folder as it is now |
 | `its folder is not trusted` | Trust the folder in VS Code, in a window that opens it | Runs the task again once a window has recorded the folder as trusted |
 | `the conversation now runs with wider permissions than when the task was made` | The conversation's permission mode, for example whether it was switched to bypass permissions | Takes the conversation's current mode as the task's mode from then on |
-| `it failed three times in a row` and the failure's reason, `it timed out three times in a row`, or `it was skipped three times in a row because the conversation was waiting for you to approve or answer something` | The reasons of the latest runs, under the task's arrow | Runs the task again, counting failures from zero |
+| `it failed three times in a row` and the failure's reason, `it timed out three times in a row`, or `it was skipped three times in a row because the conversation was waiting for you to approve or answer something` | The reasons of the latest runs, under the task's arrow | Runs the task again, starting the count from zero |
 
 Resuming a one-time task restores its scheduled time unless the scheduler already sent the prompt, in which case it marks the task as finished. The task runs at the restored time if it's still ahead; otherwise, the rules for [Missed times](#missed-times) apply.
 
@@ -69,7 +71,7 @@ The background process keeps every task's run records in `~/.agent-tower/schedul
 
 The background process moves runs that have ended and are older than the latest 200 into `<task id>.history`. Each run takes one line in the file for the month it ended, in UTC. For example, a run that ended in December 2026 goes in `2026-12.jsonl`. The history has no size limit. The [**Show All Runs** tab](scheduled-tasks-manage.md#see-all-of-a-tasks-runs) shows the latest 200 runs from their own files, followed by older runs from the monthly history files. Deleting a task deletes its run records and its history.
 
-At the average line size measured below, a task that runs every 5 minutes adds about 40 MB of history a year for about 105k runs. A daily task adds about 140 KB a year for 365 runs. The size of each line depends on whether the run started a conversation and how much of the reply the line keeps: up to 300 characters from the first paragraph.
+A task that runs every 5 minutes has about 105k runs a year. At the average line size of 375 bytes, those runs add about 40 MB of history. A year's history for a daily task takes about 140 KB. Each line includes a summary of the reply: up to 300 characters from its first paragraph. Its size depends on the length of that summary and whether the run started a conversation.
 
 | Run | Approximate bytes per history line |
 |---|---:|
@@ -77,9 +79,9 @@ At the average line size measured below, a task that runs every 5 minutes adds a
 | 150-character reply summary | 350 |
 | 300-character reply summary (the longest kept) | 500 |
 | 300-character reply summary and a conversation started by the run | 590 |
-| Average over reply summaries of 0 to 300 characters, as measured | 375 |
+| Average over reply summaries of 0 to 300 characters | 375 |
 
-Agent Tower 2.0.0 is an earlier version that has no run history and keeps only the latest 200 runs of each task. While a 2.0.0 background process runs your tasks, it deletes runs as they fall outside the latest 200. If you delete a task in 2.0.0, any `<task id>.history` folder a later version created for that task stays on disk.
+Agent Tower 2.0.0 is an earlier version that has no run history and keeps only the latest 200 runs of each task. As its background process runs your tasks, it deletes each run that falls outside its task's latest 200. If you delete a task in 2.0.0, any `<task id>.history` folder a later version created for that task stays on disk.
 
 ## See also
 

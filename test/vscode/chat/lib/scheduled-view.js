@@ -146,7 +146,7 @@ async function run(t) {
       `${NAME}: with New Task to make one, Pause All greyed out with no task active, and Run While Closed`, top);
     const tg = tried ? tried.toggle : null;
     check(!!tg && tg.pressed === 'false' && tg.act === 'allowClosed' && !tg.disabled && tg.sameLine && tg.words && !tg.icon
-      && /^Runs scheduled tasks while VS Code is closed too.*Off now: tasks run only while VS Code is open\.$/.test(tg.title),
+      && /^Runs scheduled tasks even while VS Code is closed.*Off now: tasks run only while VS Code is open\.$/.test(tg.title),
     `${NAME}: Run While Closed is not pressed while the user has not allowed it, on the row with its words, its hover text saying how the system starts the background process`, tg);
     await k.toastsAway();
     await k.away();

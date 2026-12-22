@@ -32,9 +32,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   const placed = { state: 'installed', needed: true, consent: true };
   eq([V.closedToggle(placed, true, 'linux').title, V.closedToggle(placed, true, 'darwin').title, V.closedToggle(placed, true, 'win32').title],
-    ['Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. On now.',
-      'Runs scheduled tasks while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute. On now.',
-      'Runs scheduled tasks while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes. On now.'],
+    ['Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that. On now.',
+      'Runs scheduled tasks even while VS Code is closed: the system starts the background process when you log in and every minute after that. On now.',
+      'Runs scheduled tasks even while VS Code is closed: Windows starts the background process when you sign in and every 5 minutes after that. On now.'],
     'the toggle button\'s hover text says when the system starts the background host, as it is on each system');
   eq(['linux', 'darwin', 'win32'].map((p) => [V.entryLine(placed, p), V.closedToggle(placed, true, p).act, V.closedToggle(placed, true, p).label]),
     [[null, 'onlyOpen', 'Run While Closed'], [null, 'onlyOpen', 'Run While Closed'], [null, 'onlyOpen', 'Run While Closed']],
