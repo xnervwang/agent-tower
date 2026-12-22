@@ -5,12 +5,24 @@
 'use strict';
 /*
  * Tests for src/host/sign-in.js: which engine and channel Sign In to an Agent uses, asked or named by the
- * command's arguments, and the terminal it opens.
+ * command's arguments, and the terminal it opens. Antigravity is asked first whether agy is signed in on the channel:
+ * through the window's engines (src/engines/index.js) to the Antigravity engine, which runs the stand-in agy
+ * (test/fake-agy.js) with `login --status`, and with stand-in engines for what the engine can answer.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const fake = require('./fake-vscode');
 const { createSignIn } = require('../../src/host/sign-in');
+const { createBackend } = require('../../../src/engines');
+const remote = require('../../../src/agent-host/remote');
+const { dirs } = require('../../../src/agent-host/dirs');
+
+const FAKE_AGY = path.join(__dirname, '..', '..', '..', 'test', 'fake-agy.js');
+const AGAIN = 'Sign In Again';
+const flush = () => new Promise((r) => setImmediate(r));
 
 const engine = (id, label, channels, program = `/bin/${id}`) => ({ id, label, loginArgs: ['login'], program: async () => program, channels: () => channels });
 const CLAUDE = engine('claude', 'Claude Code', [{ name: 'Default', program: '', args: [], env: {} }]);
@@ -103,4 +115,100 @@ test("Antigravity signs in as the other agents do, with agy acp --login on its c
   s = setup([CLAUDE]);
   assert.equal(await s.signIn('antigravity'), false);
   assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is not available here.']);
+});
+
+/* The window's engines with Antigravity's alone, its one channel `name` running the stand-in agy through node, `env`
+   the channel's environment. */
+function windowWithAgy(t, name, env = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-signin-agy-'));
+  const channels = () => [{ name, program: process.execPath, args: [FAKE_AGY], env }];
+  const backend = createBackend({ engines: { antigravity: { channels, onDidChangeChannels: () => ({ dispose() {} }), dataDir: path.join(dir, 'data'), env: { PATH: '' }, home: dir } } });
+  t.after(async () => { await backend.dispose(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const { vscode, control } = fake.create();
+  const terminals = [];
+  vscode.window.createTerminal = (o) => { terminals.push(o); return { show() {} }; };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines() });
+  return { signIn, control, terminals };
+}
+
+test('Antigravity signed in on the channel opens no terminal: it says so, with Sign In Again, which opens it', async (t) => {
+  const s = windowWithAgy(t, 'Stand-in agy');
+  assert.equal(await s.signIn('antigravity'), false, 'no terminal opens');
+  assert.deepEqual(s.terminals.map((x) => [x.name, x.shellPath, x.shellArgs]), [], 'agy login --status said the channel is signed in, so no sign-in runs');
+  assert.deepEqual(s.control.state.said.map((x) => [x.kind, x.message, x.buttons]), [['info', 'Antigravity is already signed in on the "Stand-in agy" channel.', [AGAIN]]]);
+  s.control.state.answers.push(['already signed in', AGAIN]);
+  assert.equal(await s.signIn('antigravity'), false);
+  await flush();
+  assert.deepEqual(s.terminals.map((x) => [x.name, x.shellPath, x.shellArgs]), [['Antigravity: Sign In (Stand-in agy)', process.execPath, [FAKE_AGY, 'acp', '--login']]],
+    'Sign In Again opens the sign-in as before, to sign in with another account');
+});
+
+test('Antigravity not signed in on the channel opens the terminal as before', async (t) => {
+  const s = windowWithAgy(t, 'Stand-in agy', { FAKE_AGY_SIGNED_IN: '0' });
+  assert.equal(await s.signIn('antigravity'), true);
+  assert.deepEqual(s.terminals.map((x) => [x.name, x.shellPath, x.shellArgs]), [['Antigravity: Sign In (Stand-in agy)', process.execPath, [FAKE_AGY, 'acp', '--login']]]);
+  assert.deepEqual(s.control.state.said, [], 'nothing is said');
+});
+
+/* An Antigravity engine as the window's engines give it, whose signedIn(channel) is `signedIn`. */
+const agyAsking = (signedIn) => ({ id: 'antigravity', label: 'Antigravity', loginArgs: ['acp', '--login'], program: async () => '/bin/agy',
+  channels: () => [{ name: 'Antigravity', program: '', args: [], env: {} }, { name: 'Work', program: '', args: ['--profile', 'work'], env: {} }], signedIn });
+
+test('Antigravity is asked on the channel picked or named, and one it cannot answer for, or not in time, still opens the terminal', async () => {
+  const asked = [];
+  let s = setup([agyAsking(async (name) => { asked.push(name); return { signedIn: name === 'Work', command: '/bin/agy login --status', failed: name === 'Work' ? '' : 'exited with code 1' }; })]);
+  assert.equal(await s.signIn('antigravity', 'Work'), false, 'signed in on Work');
+  assert.equal(await s.signIn('antigravity', 'Antigravity'), true, 'not signed in on the other');
+  assert.deepEqual(asked, ['Work', 'Antigravity']);
+  assert.deepEqual(s.terminals.map((x) => [x.name, x.shellArgs]), [['Antigravity: Sign In (Antigravity)', ['acp', '--login']]]);
+  assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is already signed in on the "Work" channel.']);
+
+  for (const [what, ask, opts] of [
+    ['an engine that rejects', async () => { throw new Error('Antigravity is not installed'); }],
+    ['an answer with no signedIn', async () => null],
+    ['an engine that does not answer in time', () => new Promise(() => {}), { signedInWaitMs: 50 }],
+  ]) {
+    const { vscode, control } = fake.create();
+    const terminals = [];
+    vscode.window.createTerminal = (o) => { terminals.push(o); return { show() {} }; };
+    const signIn = createSignIn({ vscode, engines: () => [agyAsking(ask)], ...(opts || {}) });
+    assert.equal(await signIn('antigravity', 'Work'), true, what);
+    assert.deepEqual([terminals.map((x) => x.name), control.state.said], [['Antigravity: Sign In (Work)'], []], `${what}: the terminal opens as before`);
+  }
+  s = setup([{ ...agyAsking(undefined) }]);
+  assert.equal(await s.signIn('antigravity', 'Work'), true, 'an engine with no such call, as a host of an earlier build, signs in as before');
+});
+
+test("with the engines in the conversation host, the window's Antigravity asks the host's engine once the host lists the call", async (t) => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-signin-host-'));
+  const calls = [];
+  let note = () => {};
+  const client = {
+    connected: true, hello: {},
+    ensure: () => Promise.resolve(),
+    request: async (method, params) => {
+      if (method === 'program') return '/bin/agy';
+      if (method === 'engineCall') { calls.push([params.engine, params.name, params.args]); return { signedIn: true, command: '/bin/agy login --status', failed: '' }; }
+      return null;
+    },
+    notify() {},
+    onNotification(fn) { note = fn; return { dispose() {} }; },
+    onReconnect() { return { dispose() {} }; },
+    onDisconnect() { return { dispose() {} }; },
+    nudge() {}, close() {},
+  };
+  const backend = remote.createBackend({ dirs: dirs(base), version: 't', build: '', installed: 0, makeClient: () => client,
+    engines: { antigravity: { channels: () => [{ name: 'Antigravity', program: '', args: [], env: {} }], storageDir: base } } });
+  t.after(async () => { await backend.dispose(); fs.rmSync(base, { recursive: true, force: true }); });
+  const { vscode, control } = fake.create();
+  const terminals = [];
+  vscode.window.createTerminal = (o) => { terminals.push(o); return { show() {} }; };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines() });
+
+  assert.equal(await signIn('antigravity'), true, 'before the host says which calls its engine has, the terminal opens as before');
+  assert.deepEqual([calls, terminals.map((x) => x.name)], [[], ['Antigravity: Sign In (Antigravity)']]);
+  note('meta', { engines: [{ id: 'antigravity', label: 'Antigravity', loginArgs: ['acp', '--login'] }], caps: { antigravity: { remoteCalls: ['statusRows', 'mcpListing', 'signedIn'] } }, info: null, fallback: 'antigravity' });
+  assert.equal(await signIn('antigravity'), false);
+  assert.deepEqual(calls, [['antigravity', 'signedIn', ['Antigravity']]], "the host's engine is asked, on the window's channel");
+  assert.deepEqual([terminals.length, control.state.said.map((x) => x.message)], [1, ['Antigravity is already signed in on the "Antigravity" channel.']]);
 });

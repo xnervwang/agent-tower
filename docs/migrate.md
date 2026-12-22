@@ -269,7 +269,7 @@ If you have the Claude Code or Codex extension installed, Agent Tower runs the `
 
 The **Conversations** sidebar lists this workspace's Claude Code and Codex conversations, including those you started in either extension's panel. Select a conversation to continue it in an Agent Tower chat page.
 
-A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Retry** to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
+A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Try again** (**Retry** for Codex) to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
 
 When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks `Open these conversations in Agent Tower?` The prompt shows how many conversations are open and how many are running a turn. You see this prompt once per workspace, with one exception.
 

@@ -77,13 +77,13 @@ The placeholder uses your VS Code theme colors in light, dark and high contrast 
 
 Claude Code, Codex, Antigravity and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link, and when VS Code restores a tab after you reload the window; the **Agent Tower Chat** view in the sidebar shows it too.
 
-After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took.
+After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took. If the conversation still hasn't opened after 10 seconds, **Try again** appears below that line. Clicking it has the same effect as choosing the conversation again from a list.
 
 ### A conversation open somewhere else
 
 A chat tab can't run a Claude Code or Codex conversation while it's open in the agent's own panel, a terminal running the agent, `codex exec` or another VS Code window. You can read the conversation history below a banner in the tab.
 
-For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Retry** in the banner or pick the conversation again from a list or with **Open Conversation**.
+For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Try again** in the banner (**Retry** for Codex) or pick the conversation again from a list or with **Open Conversation**.
 
 ### Chat tabs after you reopen a window
 
@@ -387,7 +387,7 @@ At first, this line shows the page's usual prompt. For Claude Code, the prompt i
 
 Wherever you open an Agent Tower chat page in VS Code, you see the same tip for the day. Agent Tower uses your computer's date to move to the next tip each day, even in a Remote-SSH window. It follows a fixed order, skips tips for features you've turned off and starts over after the last tip.
 
-With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The [scheduled tasks](scheduled-tasks.md) tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
+With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. Tips about [scheduled tasks](scheduled-tasks.md) appear only when both `agentTower.chat.scheduledTasks` and `agentTower.chat.runInBackground` are on. One of those tips describes how a scheduled task starts a temporary conversation on each run. You see that tip only when `agentTower.chat.scheduledNewConversations` is also on. Turning off Antigravity in `agentTower.sessions.newConversationAgents` hides the tip about starting an Antigravity conversation. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
 
 #### Bookmarks
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 - 2026-12-22
+
+### New
+
+- **Try again** (**Retry** on Codex pages) now appears on a chat tab whose conversation didn't open, and after 10 seconds on one that is still opening. The tab also tries once more on its own when Agent Tower's background process comes back or another VS Code window lets go of the conversation. See [While a conversation opens](docs/chat.md#while-a-conversation-opens).
+- There are 10 new daily tips, 34 in all, about features added since 2.0, such as the dependency graph, the **Agent map** and **Try again**.
+
+### Changes
+
+- **Sign In to an Agent** no longer opens a sign-in terminal for Antigravity when `agy` is already signed in on the channel. A notification with a **Sign In Again** button appears instead.
+
 ## 2.1.2 - 2026-12-22
 
 ### Fixes

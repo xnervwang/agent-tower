@@ -125,7 +125,7 @@ async function run(t) {
     check(!!held && BANNER.test(held.banner) && held.inert, 'the open tab shows the history under a banner that says where the conversation runs, and its message box is out of use', held && { banner: held.banner, inert: held.inert });
     await page.mouse.move(2, 450);
     await shot('or1-held-tab', { part: '#workbench\\.parts\\.editor', features: ['outside-run'],
-      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in ${PLACE}. This tab opens it here once it is closed there." and a Retry button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
+      expect: `The chat tab of "${FIRST.slice(5)}" in front: above the log a yellow-edged banner with a lock, "Open in ${PLACE}. This tab opens it here once it is closed there." and a Try again button; the log shows the message "${FIRST}" and its reply; the message box below is dimmed and takes no input.` });
 
     // R4. Its row runs: the green dot of a turn, not the green ring of a detached command. Shown in this window, it has
     // the solid stripe of a row open here, which the list draws in place of the one of a row open elsewhere.

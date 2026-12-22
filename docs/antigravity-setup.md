@@ -48,7 +48,11 @@ Sign in to `agy` to list, start or open Antigravity conversations. The error `Si
 
 If you have more than one channel, **Agent Tower: Sign In to an Agent** asks which one to sign in to.
 
-The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
+The command first runs `agy login --status` with the channel's program, arguments and environment variables. If `agy` is already signed in on that channel, no terminal opens and a notification tells you that Antigravity is already signed in on the channel. Choose **Sign In Again** to open the sign-in terminal, for example to sign in with another account.
+
+Otherwise, the command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. It does this even if `agy login --status` cannot run or does not answer within 10 seconds.
+
+Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
 The sign-in page also opens automatically in a browser on the machine running `agy acp --login`. The browser inherits the environment variables from the channel's `env`. If the channel's `env` sets `USERPROFILE` (on Windows) or `HOME` to a folder other than your usual home folder on that machine, the browser starts with a new profile there.
 
