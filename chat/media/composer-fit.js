@@ -260,7 +260,7 @@
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
   const whole = document.body.dataset.look !== 'codex';
   /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
-  const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
+  const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'mapBtn', 'sound']);
   const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
   const mark = (e, name, on) => { if (on) { if (!e.hasAttribute(name)) e.setAttribute(name, ''); } else if (e.hasAttribute(name)) e.removeAttribute(name); };
 
@@ -274,7 +274,7 @@
    */
   /* The names are short enough for the menu in a box 200px wide, its check after them. */
   const MORE_WORDS = 'More actions';
-  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' });
+  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', mapBtn: 'Agent map', sound: 'Chime when done' });
   const more = document.createElement('button');
   more.id = 'toolsMore';
   more.className = 'tool-btn';

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * How each conversation is shown: whether it shows Focus view, and which line its subagent filter shows ('all', 'main'
- * or a subagent's id). Once set, this is kept per conversation in VS Code's global storage, so it stays the same across
+ * How each conversation is shown: whether it shows Focus view, which line its subagent filter shows ('all', 'main'
+ * or a subagent's id), and whether its page shows the agent map in the place of the conversation. Once set, this is kept per conversation in VS Code's global storage, so it stays the same across
  * a reload, in another tab, editor group or the sidebar, and in another window. A conversation with
  * no Focus view stored takes agentTower.chat.focusView, which is how a new conversation starts; changing that setting
  * does not change the ones stored here. One with no filter stored shows all. Only the newest MAX conversations are
@@ -16,6 +16,8 @@
  *     setFocus(id, on)   keeps `on` for it; false when there is no id to keep it under
  *     sub(id)            its subagent filter, 'all' when none is kept
  *     setSub(id, view)   keeps the filter; false for no id or an invalid filter
+ *     map(id)            true while its page shows the agent map view (media/agent-map-view.js), else false
+ *     setMap(id, on)     keeps that; false when there is no id to keep it under
  *     drop(ids)          forgets an id, or each of a list of them
  */
 
@@ -44,7 +46,7 @@ function createViewRecord({ memo, key = KEY, max = MAX } = {}) {
     const next = { ...(entry(all, id) || {}), ...patch, at: Date.now() };
     for (const k of Object.keys(patch)) if (patch[k] === undefined) delete next[k];
     const list = Object.entries({ ...all, [id]: next })
-      .filter(([, e]) => e && typeof e === 'object' && (typeof e.on === 'boolean' || typeof e.sub === 'string'))
+      .filter(([, e]) => e && typeof e === 'object' && (typeof e.on === 'boolean' || typeof e.sub === 'string' || e.map === true))
       .sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0)).slice(0, max);
     write(Object.fromEntries(list));
   };
@@ -65,6 +67,15 @@ function createViewRecord({ memo, key = KEY, max = MAX } = {}) {
     setSub(id, view) {
       if (!usable(id) || typeof view !== 'string' || !SUB.test(view)) return false;
       put(id, { sub: view === 'all' ? undefined : view });
+      return true;
+    },
+    map(id) {
+      const e = usable(id) ? entry(read(), id) : null;
+      return !!e && e.map === true;
+    },
+    setMap(id, on) {
+      if (!usable(id)) return false;
+      put(id, { map: on === true ? true : undefined });
       return true;
     },
     drop(ids) {

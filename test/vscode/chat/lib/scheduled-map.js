@@ -25,6 +25,7 @@
  * - Schedule a task for this conversation closes the map and opens the form with this conversation chosen;
  * - the setting turned off, the section and the pill go.
  */
+const MAP_DIALOG = require('./map-dialog');
 const fs = require('fs');
 const path = require('path');
 const oc = require('./opencode-turns');
@@ -126,7 +127,7 @@ async function run(t) {
     // S2. The pill, the map's section and the card.
     const pill = await when((r) => /2 timers/.test(r.pill));
     check(!!pill, 'scheduled-map: the pill counts the two tasks as timers', pill || await now());
-    await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
+    await MAP_DIALOG.open(c.f);
     const listed = await when((r) => r.open && r.rows.length === 2 && r.entry);
     const mine = listed && listed.rows.find((x) => x.key === `schedule:${MINE}`);
     const model = listed && listed.rows.find((x) => x.key === `schedule:${MODEL}`);
@@ -182,7 +183,7 @@ async function run(t) {
     await c.f.evaluate(() => { const b = document.querySelector('#dock > .task-ask-wrap .task-ask-reject'); if (b) b.click(); });
     const rejected = await when((r) => !r.card);
     check(!!rejected, 'scheduled-map: Reject answers it, and the card goes', rejected || await now());
-    await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
+    await MAP_DIALOG.open(c.f);
     const left = await when((r) => r.open && r.rows.length === 1 && r.rows[0].key === `schedule:${MINE}`);
     check(!!left, 'scheduled-map: the rejected task leaves the map', left || await now());
 

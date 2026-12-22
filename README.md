@@ -43,13 +43,14 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 ### View title bars and rows
 
-- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
 - [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, **Agent Tower: Write About This Row in Its Conversation**
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
 
 ### Editor area
 
 - [Chat tabs](docs/chat.md): each conversation opens in an editor tab whose icon has the agent's colour and a dot that is green while it runs and red while it waits for you.
+- [Dependency graph](docs/conversations.md#see-who-waits-on-whom): one tab per window that draws which conversations wait on which, and on you, around the conversations the window shows; drag its cards to arrange them.
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**

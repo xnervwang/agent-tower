@@ -22,6 +22,7 @@
  *     opens the map, which still lists the subagent, whose details still have its report.
  * The theme and the tab are put back as they were.
  */
+const MAP_DIALOG = require('./map-dialog');
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
@@ -97,7 +98,7 @@ async function run(t) {
   const now = () => c.f.evaluate(read);
   const when = (ok, ms = 20000) => until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const sub = (r) => r.cards.find((x) => x.name === RUN.agent.description) || null;
-  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && !!sub(r)); };
+  const openMap = async () => { await MAP_DIALOG.open(c.f); return when((r) => r.open && !!sub(r)); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   /* Shows the subagent's details from the map's list `m` and checks its report there; whether they show it. */
   const report = async (tag, m) => {

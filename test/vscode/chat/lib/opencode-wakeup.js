@@ -14,6 +14,7 @@
  * the session (<chat home>/fake-backend.json), because the page also shows the prompt's own words, and the reply's word
  * is among them.
  */
+const MAP_DIALOG = require('./map-dialog');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -73,7 +74,7 @@ async function run(t) {
       expect: 'An OpenCode chat tab: after the reply "Second.", one folded grey line "Scheduled wake-up: Look at the build. ..." with a chevron, then the reply "Woke up and looked at the build."; a "1 timer" pill under the message box. No error is shown.' });
 
     // W3. The map lists it, with Remove; Remove takes it away, and no other message is sent.
-    await c.f.evaluate(() => { const s = document.querySelector('#background > summary'); if (s) s.click(); });
+    await MAP_DIALOG.open(c.f);
     const listed = await when((r) => r.open && /Look at the build/.test(r.wakeups) && r.remove);
     check(!!listed, "the conversation's Agent map lists its wake-up under Wake-ups, with Remove", listed || await now());
     await shot('opencode-wakeup-01-map', { features: ['opencode-wakeups'], part: oc.EDITOR,
