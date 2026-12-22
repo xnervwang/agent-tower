@@ -1,0 +1,19 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "${CLAUDE_PLUGIN_DATA}"
+  ],
+  "stdin": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "11111111-2222-4333-8444-555555555555",
+    "turn_id": "t1",
+    "prompt": "hi",
+    "cwd": "/w"
+  },
+  "env": {
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/env"
+  },
+  "files": {
+    "env/config.json": "{\"skillSearch\":\"on\"}"
+  }
+}
