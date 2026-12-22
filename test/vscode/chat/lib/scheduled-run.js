@@ -8,7 +8,7 @@
  * of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on, on a task made through the form for an
  * OpenCode conversation on the run's fake backend.
  *
- * - The row's buttons show while the pointer is over it.
+ * - The row's buttons (Run now, Pause, Show All Runs, Edit, Delete) show while the pointer is over it.
  * - Run now: the conversation host sends the prompt to the conversation, whose fake backend answers (the prompt's last
  *   line has it play a reply). Its record ends done with the reply as its summary; the row says Done with a count of one
  *   result not seen, and its arrow shows the run, which marks it seen. On the conversation's page the message is folded
@@ -56,8 +56,8 @@ async function run(t) {
     await k.away();
     const still = k.row(await k.read(f), task.id);
     const over = await k.hovered(f, task.id);
-    check(!!still && !still.actsShown && !!over && over.actsShown && over.acts.map((b) => b.act).join() === 'run,pause,edit,remove' && over.acts.every((b) => !b.disabled),
-      `${NAME}: Run now, Pause, Edit and Delete show while the pointer is over the task's row, and not otherwise`, { still, over });
+    check(!!still && !still.actsShown && !!over && over.actsShown && over.acts.map((b) => b.act).join() === 'run,pause,history,edit,remove' && over.acts.every((b) => !b.disabled),
+      `${NAME}: Run now, Pause, Show All Runs, Edit and Delete show while the pointer is over the task's row, and not otherwise`, { still, over });
 
     // R2. Run now.
     await k.act(f, task.id, 'run');
