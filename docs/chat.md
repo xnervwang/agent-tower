@@ -475,11 +475,11 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
+To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. While the map is open, the pill and the icon button look pressed.
 
 ![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for.](../images/shots/chat-agent-map-view.png)
 
-To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+The map's own buttons are a column at its right, halfway down: **Back to conversation** (a back arrow), **List** and **Dependencies**. To return, click **Back to conversation**, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
@@ -493,7 +493,9 @@ Click another conversation's card to open that conversation. Click a subagent or
 
 If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
 
-Click **List** at the top of the map to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+Click **Dependencies** to open the [dependency graph](conversations.md#see-who-waits-on-whom) with this conversation's card selected in the middle of it.
+
+Click **List** to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
 In Claude Code and OpenCode conversations, the list shows these items in order:
 
@@ -601,7 +603,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
-| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too |
+| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too, and `off` also leaves out the dependency graph's button beside it |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, rows for completed operations such as tool calls show their start and end times, as in `08:41:47→08:42:48`. A question the agent asks you shows both times after you answer or dismiss it. Other reply rows show how many seconds after your message they appeared |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |

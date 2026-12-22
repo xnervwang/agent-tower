@@ -15,6 +15,12 @@
  * agent map view (src/dep-graph-host.js wantMap); 'pin' { key, x, y }, a card the user dragged and dropped there;
  * 'resetPositions', which forgets every dragged card.
  *
+ * show(target) with { sourceId, sessionId } (a chat page's agent map view, chat/src/ui/chat-panel.js
+ * 'openDependencyGraph') opens the tab on that conversation: the next model sent once the page is ready carries
+ * `focus`, the conversation's key, and the page selects its card and puts it in the middle of the view. One the graph
+ * folds into "N more" is drawn with Show all on, so that its card is there; one the graph does not draw, and any other
+ * target (an editor title bar's button hands its command the editor's file), carries none.
+ *
  * Where the user dropped a card is kept per workspace (`memento`, the extension's workspace state), keyed by the
  * conversation's key, so it survives closing the tab and reloading the window; another window on another folder keeps
  * its own. A kept place whose conversation is gone from both the graph and the session list is dropped.
@@ -22,6 +28,7 @@
 const crypto = require('crypto');
 const { pageUri } = require('./page-mark');
 const keys = require('./supervisors/keys');
+const { sourceOf } = require('./dep-graph-host');
 
 const VIEW_TYPE = 'agentTower.dependencyGraph';
 const PAGE_FILES = ['dep-graph-page.js', 'dep-graph-page.css'];
@@ -88,6 +95,14 @@ function readPositions(memento) {
   return out;
 }
 
+/* The graph's key of the conversation `target` names ({ sourceId, sessionId }, the source id or the engine's), or ''. */
+function keyOfTarget(target) {
+  if (!target || typeof target !== 'object' || typeof target.sessionId !== 'string' || !target.sessionId) return '';
+  return keys.keyOf(sourceOf(String(target.sourceId || '').slice(0, 80)), target.sessionId.slice(0, 200));
+}
+/* Whether view model `m` (src/dep-graph.js viewOf) draws a card for `key`. */
+const draws = (m, key) => !!m && [m.center, m.ring, m.outer].some((list) => (list || []).some((n) => n && n.key === key));
+
 /* The keys a kept place may stay for: every conversation the graph has, and every row of the session list. */
 function liveKeys(graph, rows) {
   const keep = new Set();
@@ -111,6 +126,9 @@ function createDepGraphView(host) {
   let panel = null;
   let opts = { all: false, manage: true };
   let sent = '';
+  /* The key of the conversation the page is to select (show(target)), until the page is ready to be told. */
+  let focus = '';
+  let ready = false;
   let sub = null;
   let positions = readPositions(memento);
   const store = () => {
@@ -136,11 +154,22 @@ function createDepGraphView(host) {
     if (!panel || !panel.visible) return;
     let model;
     try { model = graph.view(opts); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); return; }
+    let picked = '';
+    if (focus && ready) {
+      picked = focus;
+      focus = '';
+      if (!draws(model, picked) && !opts.all) {
+        let every = null;
+        try { every = graph.view({ ...opts, all: true }); } catch (_) { every = null; }
+        if (draws(every, picked)) { opts = { ...opts, all: true }; model = every; }
+      }
+      if (!draws(model, picked)) picked = '';
+    }
     const pinned = pinnedOut();
     const body = JSON.stringify([model, pinned]);
-    if (!force && body === sent) return;
+    if (!force && !picked && body === sent) return;
     sent = body;
-    Promise.resolve(panel.webview.postMessage({ type: 'graph', model, at: (graph.graph().at || Date.now()), opts, pinned })).catch(() => {});
+    Promise.resolve(panel.webview.postMessage({ type: 'graph', model, at: (graph.graph().at || Date.now()), opts, pinned, ...(picked ? { focus: picked } : {}) })).catch(() => {});
   };
   const pin = (msg) => {
     const k = typeof msg.key === 'string' ? msg.key : '';
@@ -183,8 +212,10 @@ function createDepGraphView(host) {
 </body>
 </html>`;
   }
-  function show() {
+  function show(target) {
+    focus = keyOfTarget(target);
     if (panel) { panel.reveal(panel.viewColumn, false); post(true); return panel; }
+    ready = false;
     positions = readPositions(memento);
     prune();
     const dir = vscode.Uri.joinPath(host.extensionUri, 'src', 'page');
@@ -197,7 +228,7 @@ function createDepGraphView(host) {
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg !== 'object') return;
       const target = { sourceId: String(msg.sourceId || ''), sessionId: String(msg.sessionId || ''), title: String(msg.title || '') };
-      if (msg.type === 'ready') { post(true); return; }
+      if (msg.type === 'ready') { ready = true; post(true); return; }
       if (msg.type === 'options') { opts = { all: msg.all === true, manage: msg.manage !== false }; post(true); return; }
       if (msg.type === 'pin') { try { pin(msg); } catch (e) { say(`dependency graph: ${(e && e.message) || e}`); } return; }
       if (msg.type === 'resetPositions') { positions = {}; store(); post(true); return; }
@@ -208,7 +239,7 @@ function createDepGraphView(host) {
       }
     });
     panel.onDidChangeViewState(() => { if (panel && panel.visible) post(false); });
-    panel.onDidDispose(() => { panel = null; sent = ''; });
+    panel.onDidDispose(() => { panel = null; sent = ''; ready = false; focus = ''; });
     if (!sub) sub = graph.onDidChange(() => { prune(); post(false); });
     return panel;
   }

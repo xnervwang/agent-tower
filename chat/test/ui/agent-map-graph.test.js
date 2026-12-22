@@ -446,10 +446,12 @@ test("on a page as narrow as the step's, the narrow picture fits the view made s
   const step = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'agent-map-view.js'), 'utf8');
   const page = Number((/const NARROW = (\d+);/.exec(step) || [])[1]);
   assert.ok(page > 0, 'the step names its narrow width');
-  /* The canvas spans the page; the view keeps 2 px and room for a scroll bar down its side. */
-  const room = page - 2 - MV.SCROLL_ROOM;
+  /* The canvas spans the page, but for the column of the view's buttons at its right in a page as wide as SIDE_MIN or
+     wider (narrower, they are in the bar at the top); the view keeps 2 px and room for a scroll bar down its side. */
+  const canvas = page < MV.SIDE_MIN ? page : page - MV.SIDE_ROOM;
+  const room = canvas - 2 - MV.SCROLL_ROOM;
   for (const engine of ['claude', 'codex', 'opencode']) {
-    const r = G.build({ map: stepMap(engine), links: stepLinks(), me: { title: 'Agent map view', dot: 'waiting', engine }, narrow: true, maxWidth: MV.widthFor(page) });
+    const r = G.build({ map: stepMap(engine), links: stepLinks(), me: { title: 'Agent map view', dot: 'waiting', engine }, narrow: true, maxWidth: MV.widthFor(canvas) });
     assert.ok(r.width * MV.MIN_SCALE <= room + 0.01, `${engine}: ${r.width} px made smaller by ${MV.MIN_SCALE} is ${r.width * MV.MIN_SCALE} px, wider than the ${room} px the view has`);
     for (const e of r.edges.filter((x) => x.label)) {
       const rect = { x1: e.mid.x - G.countW(e.label) / 2, x2: e.mid.x + G.countW(e.label) / 2, y1: e.mid.y - G.COUNT_H / 2, y2: e.mid.y + G.COUNT_H / 2 };

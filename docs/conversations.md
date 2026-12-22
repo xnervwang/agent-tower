@@ -301,7 +301,7 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 
 ## See who waits on whom
 
-**Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front.
+**Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar, and the same button in every editor's title bar after the Agent Tower button) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front. **Dependencies** at the right of a conversation's [Agent map](chat.md#agent-map) opens the graph too, with that conversation's card selected in the middle of the view. If the card is in the `N more` box, the graph turns on **Show all** first.
 
 ![The Conversation dependencies tab: this window's conversations in the middle, surrounded by the conversations they wait on or that wait on them, with yellow badges for plan rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
 

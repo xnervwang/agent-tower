@@ -216,5 +216,34 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq((made.sentMsgs.filter((m) => m.type === 'graph').pop() || {}).pinned, { [KA]: { x: 120, y: -40 } }, 'a tab made anew, as after a window reload, reads the same places back');
   made.send({ type: 'resetPositions' });
   eq([store.has(POSITIONS), (made.sentMsgs.filter((m) => m.type === 'graph').pop() || {}).pinned], [false, {}], 'Reset layout forgets every kept place and tells the page');
+
+  /* Asked for a conversation (the agent map view's Dependencies), the tab tells its page once which card to select, by
+     the graph's key, from an engine id or a source id, once the page is there to hear it; one folded into "N more" is
+     drawn with Show all; what is not a conversation, such as the file an editor title bar's button hands its command,
+     or one the graph does not draw, opens the tab on nothing in particular. */
+  const KC = 'codex:5a5a5a5a-0001-4000-8000-0000000000c3';
+  const fg3 = Object.assign(fakeGraph([KA, KC]), {
+    view: (o) => ({ center: [{ key: KA }], ring: [], outer: o && o.all ? [{ key: KC }] : [], others: { count: o && o.all ? 0 : 1, waitsUser: 0 }, more: 0, edges: [] }) });
+  const tab3 = createDepGraphView({ vscode: fakeVscode, extensionUri: 'ext', graph: fg3, say() {}, open() {}, memento, rows: () => [] });
+  const lastGraph = () => made.sentMsgs.filter((m) => m.type === 'graph').pop() || {};
+  tab3.show({ sourceId: 'claude', sessionId: KA.toUpperCase() });
+  fg3.fire();
+  eq(made.sentMsgs.filter((m) => m.type === 'graph').some((m) => 'focus' in m), false, 'a model sent before the page is ready carries no card to select');
+  made.send({ type: 'ready' });
+  eq(lastGraph().focus, KA, 'once the page is ready, it is told to select the conversation\'s card, keyed as the graph keys it');
+  made.send({ type: 'options', all: false, manage: true });
+  eq('focus' in lastGraph(), false, 'and told once only');
+  tab3.show({ sourceId: 'codex', sessionId: KC.slice('codex:'.length) });
+  eq([lastGraph().focus, lastGraph().opts.all, (lastGraph().model.outer || []).map((n) => n.key)], [KC, true, [KC]],
+    'a conversation folded into "N more" is drawn with Show all, its card selected; the tab open already');
+  tab3.show({ scheme: 'file', path: '/w/notes.md', fsPath: '/w/notes.md' });
+  eq('focus' in lastGraph(), false, 'the file an editor title bar\'s button hands the command is no conversation');
+  tab3.show({ sourceId: 'codex', sessionId: 'not-in-the-graph' });
+  eq('focus' in lastGraph(), false, 'nor is one the graph does not draw');
+  tab3.show();
+  eq('focus' in lastGraph(), false, 'and without a conversation the tab opens as before');
+  eq(page.centred({ k: 0.8, x: 5, y: 7 }, { x: 100, y: -50 }, 600, 400), { k: 0.8, x: 220, y: 240 },
+    'the card asked for goes to the middle of the view, at the zoom the view has');
+  tab3.dispose();
   tab.dispose(); tab2.dispose();
 };
