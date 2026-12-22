@@ -1,0 +1,10 @@
+{
+  "agent": "antigravity",
+  "module": "plan_agent",
+  "env": {"HOME": "{ROOT}/home//", "USERPROFILE": "{ROOT}/home", "AGENT_TOWER_CHAT_HOME": "", "PYTHONIOENCODING": "utf-8"},
+  "calls": [
+    {"function": "gemini_home"},
+    {"get": "FALLBACK"},
+    {"function": "chat_home"}
+  ]
+}
