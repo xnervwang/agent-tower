@@ -116,7 +116,7 @@ async function run(t) {
     v = (await k.view()) || v;
     await k.act(v, task.id, 'remove');
     const asked = await until(() => k.dialog(), 10000);
-    check(!!asked && /The conversations it started are archived/.test(asked.detail) && asked.buttons.includes('Delete'),
+    check(!!asked && /Each conversation it started is archived once nothing is running in it\./.test(asked.detail) && asked.buttons.includes('Delete'),
       `${NAME}: Delete says that the conversations the task started are archived`, asked);
     if (asked) await k.pressDialog('Delete');
     const gone = await until(() => (!store.task(task.id) ? true : null), 15000);
