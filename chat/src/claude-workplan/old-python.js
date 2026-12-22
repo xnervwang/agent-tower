@@ -34,9 +34,13 @@
  *   or until nothing has written the record for RECORD_TTL_MS, as a machine that went away leaves it. With nothing
  *   holding them, the files and the notes go from the copy in place.
  *
- * A copy whose Python files are only the machines' records or launcher.json, with no .py left, has them removed at
- * once: nothing runs them. A copy that holds .py files with no SINCE_FILE, which only a failed write leaves, is given
- * one from now, so the conversations running then are waited for.
+ * A copy whose Python files are only the machines' records or launcher.json, with no .py left, has them removed: nothing
+ * runs them. A window of an earlier build that is still open writes its machine's record into the copy in place again
+ * at its next pass when the record is missing, and marks it as rewritten once it is an hour old (pythons.js), so such a
+ * copy keeps the records something rewrote in the last RECORD_KEEP_MS: removing one would only have that window make
+ * it again at every pass for as long as it stays open. It loses the rest at once, and a kept record once nothing has
+ * rewritten it for RECORD_KEEP_MS. A copy that holds .py files with no SINCE_FILE, which only a failed write leaves, is
+ * given one from now, so the conversations running then are waited for.
  */
 const fs = require('fs');
 const path = require('path');
@@ -52,6 +56,9 @@ const LAUNCHER_JSON = 'launcher.json';
 /* How long a record of another machine's conversation counts after it was last written: as long as a machine's Python
    record does (pythons.js). */
 const RECORD_TTL_MS = pythons.RECORD_TTL_MS;
+/* How long a machine's record with no .py beside it stays after it was last rewritten: twice the time after which a
+   window of a build that writes it marks it as rewritten (pythons.js MARK_EVERY_MS). */
+const RECORD_KEEP_MS = 2 * pythons.MARK_EVERY_MS;
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 const parts = (rel) => String(rel).split(/[\\/]+/).filter(Boolean);
@@ -139,9 +146,14 @@ function writeNote(file, value) {
 /** Notes in marketplace folder `dir` that a copy registering Node took the place of one registering Python at `at`. */
 const noteSince = (dir, at) => writeNote(path.join(dir, SINCE_FILE), { at });
 
-/* Removes the Python files and the notes from marketplace folder `dir`, and the folders left empty. */
-function drop(dir) {
-  const files = [...leftovers(dir), ...walk(dir, isNote)];
+/* Whether `rel`, a path relative to the marketplace folder, is a machine's record (pythons.js). */
+const isRecord = (rel) => { const p = parts(rel); return p.length === 4 && p[0] === PLUGIN && p[1] === 'hooks' && p[2] === pythons.DIR; };
+
+/* Removes the Python files but those of `keep` (paths relative to `dir`) and the notes from marketplace folder `dir`,
+   and the folders left empty. Returns how many Python files went. */
+function drop(dir, keep = []) {
+  const kept = new Set(keep);
+  const files = [...leftovers(dir).filter((r) => !kept.has(r)), ...walk(dir, isNote)];
   for (const rel of files) { try { fs.unlinkSync(path.join(dir, rel)); } catch (_) { /* gone */ } }
   for (const sub of ['hooks', 'vendor']) {
     const base = path.join(dir, PLUGIN, sub);
@@ -192,10 +204,11 @@ function before(configs, at, own) {
 /**
  * Settles the Python files of the copy in marketplace folder `dir` (see above), with Claude Code's folders `configs`
  * and this machine's pid domain `domain` (pythons.js ownDomain()). Returns { state, removed }: `state` 'python
- * registered', 'none', 'recorded', 'running' (a conversation of this machine holds them), 'other machines', or
- * 'removed' (this call removed them); `removed` how many Python files went.
+ * registered', 'none', 'recorded', 'running' (a conversation of this machine holds them), 'other machines', 'rewritten'
+ * (the only ones left are machines' records something rewrote in the last `keep`, which stay), or 'removed' (this call
+ * removed them); `removed` how many Python files went.
  */
-function settle(dir, { configs = [], domain = pythons.ownDomain(), now = Date.now(), ttl = RECORD_TTL_MS } = {}) {
+function settle(dir, { configs = [], domain = pythons.ownDomain(), now = Date.now(), ttl = RECORD_TTL_MS, keep = RECORD_KEEP_MS } = {}) {
   if (!fs.existsSync(path.join(dir, PLUGIN))) return { state: 'none', removed: 0 };
   if (registersPython(dir)) return { state: 'python registered', removed: 0 };
   const left = leftovers(dir);
@@ -203,7 +216,12 @@ function settle(dir, { configs = [], domain = pythons.ownDomain(), now = Date.no
     drop(dir);
     return { state: 'none', removed: 0 };
   }
-  if (!left.some((r) => r.endsWith('.py'))) return { state: 'removed', removed: drop(dir) };
+  if (!left.some((r) => r.endsWith('.py'))) {
+    const mtime = (r) => { try { return fs.statSync(path.join(dir, r)).mtimeMs; } catch (_) { return -Infinity; } };
+    const fresh = left.filter((r) => isRecord(r) && now - mtime(r) < keep);
+    const removed = drop(dir, fresh);
+    return { state: fresh.length ? 'rewritten' : 'removed', removed };
+  }
   const rec = readJson(path.join(dir, SINCE_FILE));
   const at = rec && Number(rec.at) > 0 ? Number(rec.at) : 0;
   if (!at) {
@@ -218,5 +236,5 @@ function settle(dir, { configs = [], domain = pythons.ownDomain(), now = Date.no
   return { state: 'removed', removed: drop(dir) };
 }
 
-module.exports = { PLUGIN, SINCE_FILE, CLEAR_PREFIX, clearFile, RUN_PYTHON, LAUNCHER_JSON, RECORD_TTL_MS, isLeftover, isNote, leftovers, registersPython, carry,
-  noteSince, settle };
+module.exports = { PLUGIN, SINCE_FILE, CLEAR_PREFIX, clearFile, RUN_PYTHON, LAUNCHER_JSON, RECORD_TTL_MS, RECORD_KEEP_MS, isLeftover, isNote, leftovers,
+  registersPython, carry, noteSince, settle };

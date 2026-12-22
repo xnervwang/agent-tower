@@ -57,8 +57,8 @@
  *
  * The plugin's hooks run on Node through Agent Tower's launcher, so the plugin needs no Python. While Claude Code
  * conversations that started with a copy whose hooks ran Python may still run, the staged copy keeps that copy's
- * Python files, and the pass that finds none of them left removes them (src/claude-workplan/old-python.js); the log
- * says when they went.
+ * Python files, and the pass that finds none of them left removes them (src/claude-workplan/old-python.js), but for the
+ * machines' Python records a window of an earlier build still rewrites; the log says when they went.
  *
  * Once a day, on the first pass of the day, the files of conversations whose transcript is gone and that nothing wrote
  * for a week are deleted (src/claude-workplan sweepOrphans()).
@@ -80,6 +80,7 @@ const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const pythons = require('../claude-workplan/pythons');
+const oldPython = require('../claude-workplan/old-python');
 const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
@@ -266,6 +267,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const what = { 'python registered': 'the staged copy still registers Python hooks', none: '', recorded: 'the copy keeps the Python files of the copy it replaced',
       running: 'the copy keeps the Python files of the copy it replaced while a Claude Code conversation of this machine that started with that copy runs',
       'other machines': 'the copy keeps the Python files of the copy it replaced until each machine sharing this home folder has none of its Claude Code conversations left that started with that copy',
+      rewritten: `the copy keeps the machines' Python records that a window of an earlier build still rewrites, until nothing has rewritten them for ${Math.round(oldPython.RECORD_KEEP_MS / 3600000)} hours`,
       removed: `the Python files of an earlier copy, ${p.removed}, were removed from the staged copy: no Claude Code conversation that started with that copy runs any more`,
       failed: `looking at the Python files of an earlier copy failed: ${p.error || ''}` }[p.state];
     if (what) log(`Claude Code work plan: ${what}`);

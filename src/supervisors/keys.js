@@ -7,7 +7,7 @@
  * How the supervisors table (src/supervisors/table.js) and the relay (src/supervisors/relay.js) name a conversation, a
  * managed one and a supervisor alike. A Claude Code conversation is its session id in lower case, as every build has written it; a
  * conversation of another agent that registers with Agent Tower is `<source id>:<session id>`, the session id unchanged,
- * since OpenCode's ids are case sensitive. hooks/steward_table.py checks keys with the same pattern.
+ * since OpenCode's ids are case sensitive. hooks/steward_table.js checks keys with the same pattern.
  *
  * A Windows file name cannot contain a colon. The plan of a conversation is the path its source gives (planPathOf), and
  * the table keeps that path: Claude Code Plus keeps one only for another agent's conversation, Agent Tower for every
@@ -62,12 +62,12 @@ function parse(key) {
 const isClaude = (key) => typeof key === 'string' && SESSION.test(key);
 const isOther = (key) => typeof key === 'string' && !SESSION.test(key) && KEY.test(key) && !key.startsWith(CLAUDE + ':');
 const allowed = (key) => isOther(key) && OTHER_SOURCES.includes(parse(key).sourceId);
-/* The other agents whose supervisors ask with steward-relay.py from a shell tool, as Claude Code's do, and have no
+/* The other agents whose supervisors ask with steward-relay.js from a shell tool, as Claude Code's do, and have no
    supervise_* tools. */
 const SCRIPT_SOURCES = Object.freeze(['antigravity']);
-/* The relay script a supervisor named by `key` runs, as its skill names it: a Claude Code supervisor's plugin runs its
-   scripts on Node, and the others of SCRIPT_SOURCES run its Python form. */
-const relayScript = (key) => (isClaude(key) ? 'steward-relay.js' : 'steward-relay.py');
+/* The relay script a supervisor named by `key` runs, as its skill names it: the plugins of Claude Code and of the
+   others of SCRIPT_SOURCES run their scripts on Node. */
+const relayScript = () => 'steward-relay.js';
 /* Whether supervisor `key` asks with the supervise_* tools: another agent's, other than those of SCRIPT_SOURCES. */
 const usesTools = (key) => isOther(key) && !SCRIPT_SOURCES.includes(parse(key).sourceId);
 
@@ -90,7 +90,7 @@ function planFileOk(key, file) {
 const labelOf = (key) => { const p = parse(key); return p ? LABELS[p.sourceId] || p.sourceId : ''; };
 
 /* File name for conversation `key`: its session id for a Claude Code conversation, `<source id>__<session id>` for
-   another agent's, '' for a key that is not well formed. hooks/steward_table.py file_name,
+   another agent's, '' for a key that is not well formed. hooks/steward_table.js file_name(),
    copied from Agent Tower, names them the same way. */
 function fileNameOf(key) {
   const k = managedId(key);

@@ -75,14 +75,18 @@ const HEARTBEATS = [
   { what: 'locks', re: /(^|\/)locks\//, everyMs: 0 },
 ];
 /*
- * A machine's Python record in the Claude Code plugin's copy (chat/src/claude-workplan/pythons.js), which the released
- * build marks as rewritten, its time changed and nothing else, on each of its passes, every OLD_PASS_MS
- * (chat/src/host/claude-work-plan.js EVERY_MS); the build under test marks it once it is an hour old. Such marks, as
- * many as the released build's passes in the watch, are its own and are not counted against the copies.
+ * A machine's Python record in the Claude Code plugin's copy (chat/src/claude-workplan/pythons.js), and the folder
+ * that holds the records, which the released build writes at each of its passes, every OLD_PASS_MS
+ * (chat/src/host/claude-work-plan.js EVERY_MS): it makes the record when it is missing and marks it as rewritten, its
+ * time changed and nothing else, once it is an hour old. The build under test removes the copy's Python files once no
+ * Claude Code conversation that started with an earlier copy runs, the record with them, and then keeps a record
+ * something rewrote lately (chat/src/claude-workplan/old-python.js): so the released build makes it again at most once,
+ * and nothing removes it. Such writes, the making once and as many marks as the released build's passes in the watch,
+ * are its own and are not counted against the copies.
  */
-const OLD_MARK = /(^|\/)marketplace\/claude\/agent-work-plan\/hooks\/pythons\/[^/]+$/;
+const OLD_MARK = /(^|\/)marketplace\/claude\/agent-work-plan\/hooks\/pythons(\/[^/]+)?$/;
 const OLD_PASS_MS = 10 * 60000;
-const oldMarks = (rel, c, ms) => OLD_MARK.test(rel) && !c.made && !c.removed && !c.replaced && c.written <= Math.ceil(ms / OLD_PASS_MS);
+const oldMarks = (rel, c, ms) => OLD_MARK.test(rel) && c.made <= 1 && !c.removed && !c.replaced && c.written <= Math.ceil(ms / OLD_PASS_MS);
 const allowed = (rel, ms) => {
   const h = HEARTBEATS.find((x) => x.re.test(rel));
   if (!h) return 2;
