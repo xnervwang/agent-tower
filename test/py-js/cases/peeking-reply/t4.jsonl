@@ -1,0 +1,9 @@
+{"type": "user", "timestamp": "2026-12-04T10:00:00Z", "message": {"role": "user", "content": "Start the run."}, "uuid": "s1"}
+{"type": "assistant", "timestamp": "2026-12-04T10:01:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Started."}]}}
+{"type": "attachment", "timestamp": "2026-12-04T10:02:00Z", "attachment": {"type": "queued_command", "prompt": "Also check the logs.", "timestamp": "2026-12-04T10:02:00Z", "source_uuid": "s2"}}
+{"type": "attachment", "timestamp": "2026-12-04T10:02:10Z", "attachment": {"type": "queued_command", "prompt": "A task's notice", "timestamp": "2026-12-04T10:02:10Z", "source_uuid": "s3", "rowSource": "recorded"}}
+{"type": "attachment", "timestamp": "2026-12-04T10:02:20Z", "attachment": {"type": "queued_command", "prompt": "A peer's message", "timestamp": "2026-12-04T10:02:20Z", "source_uuid": "s4", "origin": {"kind": "peer"}}}
+{"type": "attachment", "timestamp": "2026-12-04T10:02:30Z", "attachment": {"type": "queued_command", "prompt": [{"type": "image"}], "timestamp": "2026-12-04T10:02:30Z", "source_uuid": "s5"}}
+{"type": "assistant", "timestamp": "2026-12-04T10:03:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Checking the logs."}]}}
+{"type": "user", "timestamp": "2026-12-04T10:03:30Z", "message": {"role": "user", "content": "Also check the logs."}, "uuid": "s2"}
+{"type": "assistant", "timestamp": "2026-12-04T10:04:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "The logs are clean."}]}}

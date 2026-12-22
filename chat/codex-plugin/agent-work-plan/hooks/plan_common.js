@@ -989,23 +989,23 @@ const DEFAULTS = {
   // is either relayed to a model that cannot act on it or obeyed by breaking the relay. Empty matches nothing.
   quietWhenReplyMatches: '',
   // Whether the model is told the time zone the user reads the panel in when it differs from this machine's
-  // (tell-time-zone.py). Separate from `enabled`: it has nothing to do with the plan.
+  // (tell-time-zone.js). Separate from `enabled`: it has nothing to do with the plan.
   tellTimeZone: true,
   // Whether the model is told that the panel shows images in its replies, and how to write them
-  // (tell-reply-images.py). Off unless the extension writes it on, which it does only while its own option for images
+  // (tell-reply-images.js). Off unless the extension writes it on, which it does only while its own option for images
   // in replies is on and its panel really draws them, so a model is never told to write image links nothing will show.
   replyImages: false,
   // Whether the Stop hook asks the agent for the brief (see BRIEF_WIDTH below) and the injected block shows it. The
   // two commands that write it work either way.
   brief: true,
   // Whether the conversation may register the files, folders and worktrees it made for Agent Tower to offer to remove
-  // with it (resources.py). Reading and dropping registrations work either way.
+  // with it (resources.js). Reading and dropping registrations work either way.
   resources: true,
   // Whether the conversation is offered the tools that ask Agent Tower for a scheduled task, a prompt sent to it at
-  // the times it names (scheduling.py). Off unless the extension says so: a task waits for the user's approval in a
+  // the times it names (scheduling.js). Off unless the extension says so: a task waits for the user's approval in a
   // view that only scheduled tasks being on shows.
   scheduleTools: false,
-  // In which conversations the model is told it can search the skills here (tell-skill-search.py): "on" in all of
+  // In which conversations the model is told it can search the skills here (tell-skill-search.js): "on" in all of
   // them, "off" in none, "auto" only where the skill list (SKILLS_SUFFIX below) says the agent's own listing leaves
   // skills out or cuts their descriptions.
   skillSearch: 'auto',
@@ -1278,18 +1278,18 @@ const SESSION_NAME = new RegExp(`^${SESSION_ID}$`);
 const PLAN_NAME = new RegExp(`^${SESSION_ID}\\.json$`);
 
 const TURN_SUFFIX = '.turn'; // the turn now running (see below)
-const NUDGED_SUFFIX = '.nudged'; // what the end-of-turn reminder last spoke about (nudge-work-plan.py)
-const SETTLED_SUFFIX = '.settled'; // which `doing` rows the end of a turn last asked to move on (nudge-work-plan.py)
-const OFFERED_SUFFIX = '.offered'; // that a conversation with no plan was offered one (nudge-work-plan.py)
-const WATERMARK_SUFFIX = '.watermark'; // which context marks have asked (refresh-work-plan.py)
-const TOLD_SUFFIX = '.tz'; // what the user's time zone was last told as (tell-time-zone.py)
-const IMAGES_TOLD_SUFFIX = '.images-told'; // whether the model was last told the panel shows images (tell-reply-images.py)
-const COMPACTED_SUFFIX = '.compacted'; // when the context was last compacted (resume-work-plan.py)
-const BRIEFED_SUFFIX = '.briefed'; // what the end of a turn last asked about the brief (nudge-work-plan.py)
-const INJECTED_SUFFIX = '.injected'; // what the plan looked like when it was last injected (inject-work-plan.py)
+const NUDGED_SUFFIX = '.nudged'; // what the end-of-turn reminder last spoke about (nudge-work-plan.js)
+const SETTLED_SUFFIX = '.settled'; // which `doing` rows the end of a turn last asked to move on (nudge-work-plan.js)
+const OFFERED_SUFFIX = '.offered'; // that a conversation with no plan was offered one (nudge-work-plan.js)
+const WATERMARK_SUFFIX = '.watermark'; // which context marks have asked (refresh-work-plan.js)
+const TOLD_SUFFIX = '.tz'; // what the user's time zone was last told as (tell-time-zone.js)
+const IMAGES_TOLD_SUFFIX = '.images-told'; // whether the model was last told the panel shows images (tell-reply-images.js)
+const COMPACTED_SUFFIX = '.compacted'; // when the context was last compacted (resume-work-plan.js)
+const BRIEFED_SUFFIX = '.briefed'; // what the end of a turn last asked about the brief (nudge-work-plan.js)
+const INJECTED_SUFFIX = '.injected'; // what the plan looked like when it was last injected (inject-work-plan.js)
 const SKILLS_SUFFIX = '.skills'; // the skills the agent can use in the conversation, which the extension writes (below)
 const SKILLS_SEEN_SUFFIX = '.skills-seen'; // how far the extension has read the agent's record to write SKILLS_SUFFIX
-const SKILL_SEARCH_TOLD_SUFFIX = '.skill-search-told'; // whether the model was told about skill search (tell-skill-search.py)
+const SKILL_SEARCH_TOLD_SUFFIX = '.skill-search-told'; // whether the model was told about skill search (tell-skill-search.js)
 const MODEL_SUFFIX = '.model.json'; // the model and effort the conversation uses next, which the extension writes (read_model)
 const LOCK_SUFFIX = '.lock'; // appended to the plan's own name, not put in place of .json (see plan_lock)
 

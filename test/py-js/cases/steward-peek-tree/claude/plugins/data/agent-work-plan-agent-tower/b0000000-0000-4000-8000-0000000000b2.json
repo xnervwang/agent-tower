@@ -1,0 +1,41 @@
+{
+ "nodes": [
+  {
+   "title": "Publish the docs",
+   "state": "doing",
+   "children": [
+    {
+     "title": "Fix the links",
+     "state": "done"
+    },
+    {
+     "title": "Pick a host",
+     "state": "waiting",
+     "waitingOn": "user",
+     "question": "Which host should serve them?"
+    },
+    {
+     "title": "Check the redirects",
+     "state": "todo"
+    }
+   ]
+  },
+  {
+   "title": "An old idea",
+   "state": "dropped"
+  },
+  "not a row",
+  {
+   "title": "Write the notes",
+   "state": "parked"
+  }
+ ],
+ "brief": {
+  "summary": "Docs   for the v2\nrelease",
+  "status": {
+   "doing": "building the site",
+   "progress": "3 of 5 pages",
+   "next": ""
+  }
+ }
+}

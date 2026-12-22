@@ -1,0 +1,4 @@
+{"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "Fix the flaky build test."}, "uuid": "u1"}
+{"type": "user", "timestamp": "2026-12-01T10:05:00Z", "message": {"role": "user", "content": "Sent by the supervisor \"Codex supervisor\" (codex:019a-Thread1) for the user:\nRun it again on Windows."}, "uuid": "u2"}
+{"type": "assistant", "timestamp": "2026-12-01T10:06:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Running it on Windows now."}, {"type": "tool_use", "name": "Bash", "input": {}}]}}
+{"type": "assistant", "timestamp": "2026-12-01T10:07:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "It passes there."}]}}

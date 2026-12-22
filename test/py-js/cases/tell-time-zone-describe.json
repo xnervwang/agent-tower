@@ -1,0 +1,133 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    1797612060
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Asia/Kolkata",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Asia/Dubai",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Asia/Kathmandu",
+    1797612060
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Pacific/Chatham",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/St_Johns",
+    1797612060
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Australia/Lord_Howe",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Etc/GMT-14",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Etc/UTC",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "Mars/Olympus_Mons",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    null,
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    5,
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "right/America/New_York",
+    1792341660
+   ]
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles",
+    32503680000
+   ]
+  },
+  {
+   "function": "describe",
+   "kwargs": {
+    "zone": "America/Los_Angeles",
+    "now": 1792341660
+   }
+  },
+  {
+   "function": "describe",
+   "args": [
+    "America/Los_Angeles"
+   ]
+  }
+ ]
+}

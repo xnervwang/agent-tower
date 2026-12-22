@@ -1,0 +1,18 @@
+{
+  "script": "message",
+  "agent": "antigravity",
+  "args": [
+    "send",
+    "--to",
+    "claude-code:5e00000000"
+  ],
+  "stdin": {
+    "file": "message-send-too-long-antigravity/stdin.txt"
+  },
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "ANTIGRAVITY_CONVERSATION_ID": "a9000000-0000-4000-8000-00000000a6d2",
+    "CODEX_THREAD_ID": ""
+  }
+}

@@ -1,0 +1,19 @@
+{
+ "script": "resources",
+ "args": [
+  "{ROOT}/plans/aa000000-0000-4000-8000-0000000000a1.json",
+  "list"
+ ],
+ "files": {
+  "data/keep.txt": "x",
+  "chat/resources/claude-code/aa000000-0000-4000-8000-0000000000a1.json": "{\"format\": 123456789012345678901234567890, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"dir\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}}]}\n"
+ },
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ]
+}

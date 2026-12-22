@@ -1,0 +1,13 @@
+{
+  "script": "message",
+  "args": [
+    "send"
+  ],
+  "stdin": "hi",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+    "CLAUDE_CODE_SESSION_ID": "5e000000-0000-4000-8000-00000000c0d1",
+    "ANTIGRAVITY_CONVERSATION_ID": "",
+    "CODEX_THREAD_ID": ""
+  }
+}
