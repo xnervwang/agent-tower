@@ -161,7 +161,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* ── the plugin's line: the version shipped, the launcher its hooks start, and the token mode ── */
+  /* ── the plugin's line: the version shipped, the Python found now, and the token mode ── */
   {
     const plugin = require(path.join(dir, 'plugin.js'));
     const names = require(path.join(dir, 'plugin-names.js'));
@@ -173,18 +173,10 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.cpSync(path.join(stage, 'agent-work-plan'), cache, { recursive: true });
     fs.writeFileSync(path.join(home, 'config.toml'), `[plugins."${ID}"]\nenabled = true\n`);
     const at = { platform: 'linux', machine: 'machine-one' };
-    const fitFile = path.join(cache, plugin.DIGEST_FILE);
-    const fitted = fs.readFileSync(fitFile, 'utf8');
-    const lines = [status.pluginLine(home, { ...at, python: null }), status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON })];
-    /* As an earlier build fitted its copy, to start Python. */
-    fs.writeFileSync(fitFile, `${fitted.split('\n')[0]}\nrun-python.sh\n`);
-    lines.push(status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON }));
-    fs.writeFileSync(fitFile, fitted);
-    eq(lines,
+    eq([status.pluginLine(home, { ...at, python: null }), status.pluginLine(home, { ...at, python: plugin.SHIPPED_PYTHON })],
       [`Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`,
-        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`,
-        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); NOT the copy Agent Tower ships (hooks that start another program than this build's launcher, reinstall to update it: Agent Tower ships ${shipped})`],
-      'Codex\'s copy names the version Agent Tower ships when it is that copy, with or without a Python found, and one an earlier build fitted to start Python is not current');
+        `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); NOT the copy Agent Tower ships (files fitted to another Python than the one found now, reinstall to update it: Agent Tower ships ${shipped})`],
+      'Codex\'s copy names the version Agent Tower ships when it is that copy, and a copy fitted with no Python is not current once a Python is found');
     const e2 = createEngine({ channels: () => [{ name: 'P', program: path.join(tmp('codex-status-plugin-none'), 'codex'), args: [], env: { CODEX_HOME: home } }],
       env: { PATH: '' }, home: tmp('codex-status-plugin-user'), platform: 'linux', findPython: () => plugin.SHIPPED_PYTHON });
     try {

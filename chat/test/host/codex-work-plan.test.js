@@ -403,12 +403,11 @@ test('outside Custom, a switch only Codex conversations have says once that it h
   t.plan.dispose();
 });
 
-test('with no Python the plugin goes in all the same and the row says nothing of Python; a Python found later is passed on, for this machine\'s record', async () => {
+test('with no Python the plugin goes in without its hooks and the row offers Python; the first pass after one turns up installs it with them', async () => {
   let python = null;
   const t = make({ find: async () => python });
   await t.plan.start();
-  const row = t.plan.planNotice();
-  assert.deepEqual([t.f.calls.find((c) => c[0] === 'installPlugin')[1].python, !!row && /Python/.test(row.title)], [null, false]);
+  assert.deepEqual([t.f.calls.find((c) => c[0] === 'installPlugin')[1].python, /Python/.test(t.plan.planNotice().title)], [null, true]);
   python = PY;
   await t.control.state.handlers[COMMANDS.install]();
   await t.plan.whenIdle();
@@ -529,25 +528,25 @@ test('in a Codex home with nothing of the plugin, the window\'s pass installs it
   plan.dispose();
 });
 
-test('Show Status lines: who looks after the plugin, what to fix first, the launcher its hooks start and the plans folder', async () => {
+test('Show Status lines: who looks after the plugin, what to fix first, the Python for the hooks and the plans folder', async () => {
   const t = make();
-  const launcher = path.join(t.home, 'bin', process.platform === 'win32' ? 'run-node.cmd' : 'run-node');
   assert.deepEqual((await t.plan.statusLines({ planDir: '/plans' })).slice(2),
-    [`Codex work plan, the hooks start: ${launcher}, Agent Tower's Node launcher`, 'Codex plans: /plans'], 'before any pass');
+    [`Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`, 'Codex plans: /plans'],
+    'before any pass, Show Status looks for Python itself');
   await t.plan.start();
   await t.plan.whenIdle();
   const lines = await t.plan.statusLines({ planDir: '/plans' });
   assert.equal(lines[0], 'Codex work plan: Agent Tower looks after the plugin');
   assert.match(lines[1], /^Codex work plan, to fix first: /);
-  assert.equal(lines[2], `Codex work plan, the hooks start: ${launcher}, Agent Tower's Node launcher`);
+  assert.equal(lines[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
   assert.equal(lines[3], 'Codex plans: /plans');
   t.plan.dispose();
   const none = make({ find: async () => null });
   await none.plan.start();
   await none.plan.whenIdle();
   const n = await none.plan.statusLines();
-  assert.equal([/Python/.test(n[1]), n[2]].join('\n'), [false, `Codex work plan, the hooks start: ${path.join(none.home, 'bin', process.platform === 'win32' ? 'run-node.cmd' : 'run-node')}, Agent Tower's Node launcher`].join('\n'),
-    'with no Python found, nothing about Python is to be fixed first');
+  assert.match(n[1], /^Codex work plan, to fix first: Work plans need Python 3\. /, 'the missing Python is what to fix first');
+  assert.match(n[2], /^Codex work plan, Python for the hooks: none found, tried \S/);
   assert.equal(n.length, 3, 'without a plans folder there is no line for it');
   none.plan.dispose();
 });
@@ -738,30 +737,57 @@ test('while the work plan does not run, the pass at start installs nothing and a
 test('in Restricted Mode each work plan command says that nothing is installed or changed', async () => {
   const t = make();
   t.vscode.workspace.isTrusted = false;
-  for (const id of [COMMANDS.install, COMMANDS.stop, COMMANDS.trust]) assert.equal(await t.control.state.handlers[id](), false, id);
-  assert.equal(said(t, 'In Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 3);
+  for (const id of [COMMANDS.install, COMMANDS.stop, COMMANDS.trust, COMMANDS.download]) assert.equal(await t.control.state.handlers[id](), false, id);
+  assert.equal(said(t, 'In Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
   assert.equal(t.f.opens, 0);
   t.plan.dispose();
 });
 
-test('with no Python found, the Codex work plan shows no Python row and offers no download: its hooks and MCP server start Node', async () => {
-  for (const none of [true, false]) {
-    await withBuild(async () => {
-      const t = make({ find: async () => null, download: async () => { throw new Error('not asked for'); } });
-      await t.plan.start();
-      await t.plan.whenIdle();
-      const row = t.plan.planNotice();
-      assert.equal(!row || !/Python/.test(`${row.title} ${row.description} ${row.detail}`), true, `the row above the plan says nothing of Python: ${row && row.title}`);
-      assert.deepEqual(t.f.calls.filter((c) => c[0] === 'installPlugin').map((c) => c[1].python), [null], 'the pass installs the plugin all the same');
-      t.f.st.current = false;
-      await t.control.state.handlers[COMMANDS.install]();
-      assert.deepEqual([said(t, 'Work plans need Python 3').length, t.control.state.said.filter((x) => x.options && x.options.modal).length,
-        t.control.state.progress.length, t.f.calls.filter((c) => c[0] === 'installPlugin').length],
-      [0, 0, 0, 2], 'the Install command installs it with no question about Python and no download');
-      assert.equal(Object.keys(t.control.state.handlers).some((id) => /downloadPython/.test(id)), false, 'there is no command to download Python for Codex');
-      t.plan.dispose();
-    }, none ? { none: true } : undefined);
-  }
+test('with no Python the row runs Codex\'s own commands: Install where python.org has no build, else a download that asks first, as the other work plans\' Download Python asks, then fetches it and installs the plugin', async () => {
+  await withBuild(async () => {
+    const t = make({ find: async () => null });
+    await t.plan.start();
+    await t.plan.whenIdle();
+    assert.equal(t.plan.planNotice().command, COMMANDS.install);
+    t.plan.dispose();
+  }, { none: true });
+  await withBuild(async () => {
+    let python = null;
+    let fetched = 0;
+    const w = make({ find: async () => python, download: async () => { fetched++; python = PY; return { ok: true, said: 'fetched' }; } });
+    await w.plan.start();
+    await w.plan.whenIdle();
+    assert.equal(w.plan.planNotice().command, COMMANDS.download);
+    assert.equal(await w.control.state.handlers[COMMANDS.download](), false, 'the question closed without an answer: nothing fetched');
+    const asked = w.control.state.said.filter((s) => s.options && s.options.modal);
+    assert.deepEqual([fetched, asked.length, asked[0] && asked[0].message, asked[0] && /^11 MB, saved in /.test(asked[0].options.detail)],
+      [0, 1, `Download Python ${runtime.VERSION} from python.org?`, true], 'asked in a dialog, as the other work plans\' Download Python command asks');
+    w.control.state.answers.push(['from python.org?', 'Download']);
+    assert.equal(await w.control.state.handlers[COMMANDS.download](), true);
+    assert.deepEqual([fetched, w.control.state.progress.length,
+      w.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1], w.plan.planNotice()], [1, 1, { load: true, python: PY }, null],
+    'with Download picked, downloaded under a progress notification and installed with that Python');
+    w.plan.dispose();
+  });
+});
+
+test('the Install command with no Python, where python.org has a build, first asks to download one and installs with it; "Not now" installs without', async () => {
+  await withBuild(async () => {
+    let python = null;
+    let fetched = 0;
+    const t = make({ find: async () => python, download: async () => { fetched++; python = PY; return { ok: true, said: 'fetched' }; } });
+    t.control.state.answers.push(['Work plans need Python 3, and none was found.', 'Download Python']);
+    assert.equal(await t.control.state.handlers[COMMANDS.install](), true);
+    const asked = said(t, 'Work plans need Python 3, and none was found.')[0];
+    assert.deepEqual([asked.buttons, /^Download Python \d+\.\d+\.\d+ from python\.org \(11 MB\), saved in .+\? Nothing is installed system-wide\.$/.test(asked.options.detail),
+      fetched, t.f.calls.filter((c) => c[0] === 'installPlugin').pop()[1].python], [['Download Python', 'Not now'], true, 1, PY]);
+    t.plan.dispose();
+    const n = make({ find: async () => null, download: async () => { throw new Error('not asked for'); } });
+    n.control.state.answers.push(['Work plans need Python 3, and none was found.', 'Not now']);
+    assert.equal(await n.control.state.handlers[COMMANDS.install](), false);
+    assert.deepEqual([n.f.calls.find((c) => c[0] === 'installPlugin')[1].python, said(n, 'is not ready in Codex').length], [null, 1]);
+    n.plan.dispose();
+  });
 });
 
 test('Stop Loading says the plugin stays installed with its hooks still trusted', async () => {
@@ -829,6 +855,16 @@ test('the row for a failed install says "<step> failed. <reason>", that there wa
   assert.deepEqual(await rowOf((st) => { st.installFails = new Error(''); }), [title, `Installing it into Codex failed. It gave no reason. ${until}`, COMMANDS.install]);
   assert.deepEqual(await rowOf((st) => { st.statusFails = Object.assign(new Error('no codex program'), { code: 'ENOCODEX' }); }),
     [title, `Finding the codex program of the Codex extension failed. It is looked for in that extension's bin folder, and on PATH. ${until}`, COMMANDS.install]);
+});
+
+test('Show Status looks for Python each time, so one installed since the last pass is named', async () => {
+  let python = null;
+  const t = make({ find: async () => python });
+  await t.plan.start();
+  await t.plan.whenIdle();
+  python = PY;
+  assert.equal((await t.plan.statusLines())[2], `Codex work plan, Python for the hooks: ${PY.version} as ${PY.launcher.join(' ')} (${PY.executable})`);
+  t.plan.dispose();
 });
 
 test('the MCP server\'s header says the window checks a call against the conversation\'s events', () => {

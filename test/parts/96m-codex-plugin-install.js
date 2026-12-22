@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The work plan plugin for Codex (src/engines/codex/plugin.js and plugin-plans.js): staging it and fitting it to the
- * Node launcher, telling whether Codex holds this copy, installing it through the engine into a CODEX_HOME that has nothing of
+ * The work plan plugin for Codex (src/engines/codex/plugin.js and plugin-plans.js): staging it and fitting it to a
+ * Python, telling whether Codex holds this copy, installing it through the engine into a CODEX_HOME that has nothing of
  * it and reading config.toml back, trusting its hooks, following the token mode, the settings its hooks read, holding
  * back while Codex loads the same plugin from another marketplace, copying the plans aside and removing it. Against a
  * plugin tree made here and the stand-in app-server with the answers for plugins (test/fake-codex/plugin.js), which
@@ -37,7 +37,6 @@ function makeTree(dir, { marketplace = 'agent-tower', version = '1.0.0', line = 
   w('agent-work-plan/hooks/inject.py', `import sys\n${line}`);
   w('agent-work-plan/hooks/run-event.py', 'import sys\n');
   w('agent-work-plan/hooks/plan-mcp.py', 'import sys\n');
-  for (const n of ['inject', 'run-event', 'plan-mcp']) w(`agent-work-plan/hooks/${n}.js`, `'use strict';\n${line ? `// ${line}` : ''}`);
   w('agent-work-plan/hooks/run-python.sh', RUN_PYTHON);
   w('agent-work-plan/.mcp.json', JSON.stringify({ mcpServers: { work_plan: { command: 'python3', args: ['./hooks/plan-mcp.py'], cwd: '.' } } }, null, 2) + '\n');
   w('agent-work-plan/skills/maintain/SKILL.md', '---\nname: maintain\ndescription: test\n---\nBody.\n');
@@ -72,8 +71,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const extra = path.join(root, 'test', 'fake-codex', 'plugin.js');
   const OTHER = { launcher: ['py', '-3'], executable: 'C:/Python/python.exe', version: '3.12' };
 
-  /* ── staging and fitting to the Node launcher ── */
+  /* ── staging and fitting to a Python ── */
   const tree = makeTree(path.join(tmp('codex-plugin-tree'), 'codex-plugin'));
+  const shippedHooks = read(path.join(tree, 'agent-work-plan', 'hooks', 'hooks.json'));
   {
     const wrong = makeTree(path.join(tmp('codex-plugin-wrong'), 'codex-plugin'), { marketplace: 'elsewhere' });
     const stage = path.join(tmp('codex-stage-wrong'), 'codex');
@@ -82,54 +82,63 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/named "elsewhere", not agent-tower/.test(said), fs.existsSync(stage)], [true, false],
       'a plugin tree whose marketplace is not agent-tower is refused before anything is staged');
 
-    /* Every hook and the MCP server start the Node form of their script through the launcher in the Agent Tower folder,
-       whatever the Python found here, and the copy holds no file the plugin does not ship (no launcher.json). */
-    const aph = path.join(tmp('codex-stage-aph'), 'u s', '.agent-tower');
-    const copyFor = (platform, python) => {
-      const at = path.join(tmp(`codex-stage-${platform}`), 'codex');
-      plugin.stageMarketplace(at, { source: tree, python, platform, agentTowerHome: aph });
+    const shipped = path.join(tmp('codex-stage'), 'codex');
+    plugin.stageMarketplace(shipped, { source: tree, python: plugin.SHIPPED_PYTHON, platform: 'win32' });
+    const digest = read(path.join(shipped, 'agent-work-plan', plugin.DIGEST_FILE)).split('\n');
+    eq([digest[0] === plugin.sourceDigest(tree), digest[1], read(path.join(shipped, 'agent-work-plan', 'hooks', 'hooks.json')) === shippedHooks,
+      fs.existsSync(path.join(shipped, '.agents', 'plugins', 'marketplace.json'))], [true, 'python3', true, true],
+    'on Windows, staged for python3, the copy keeps the hooks exactly as shipped and carries the digest of the plugin\'s files and the Python');
+
+    /* On Linux and macOS every hook and the MCP server go through run-python.sh, whatever the Python found here. */
+    const posixCopy = (python) => {
+      const at = path.join(tmp('codex-stage-posix'), 'codex');
+      plugin.stageMarketplace(at, { source: tree, python, platform: 'linux' });
       const p = path.join(at, 'agent-work-plan');
-      return { at, hooks: read(path.join(p, 'hooks', 'hooks.json')), mcp: read(path.join(p, '.mcp.json')), digest: read(path.join(p, plugin.DIGEST_FILE)).split('\n'),
+      return { hooks: read(path.join(p, 'hooks', 'hooks.json')), mcp: read(path.join(p, '.mcp.json')), fit: read(path.join(p, plugin.DIGEST_FILE)).split('\n')[1],
         files: listing(p).map((l) => l.split('=')[0]).filter((f) => f !== plugin.DIGEST_FILE) };
     };
+    const p3 = posixCopy(plugin.SHIPPED_PYTHON), pOther = posixCopy(OTHER);
+    const h3 = JSON.parse(p3.hooks).hooks;
     const shippedFiles = listing(path.join(tree, 'agent-work-plan')).map((l) => l.split('=')[0]);
-    for (const platform of ['win32', 'linux']) {
-      const launcher = plugin.launcherFor({ agentTowerHome: aph, platform });
-      const c3 = copyFor(platform, plugin.SHIPPED_PYTHON), cOther = copyFor(platform, OTHER), cNone = copyFor(platform, null);
-      const h3 = JSON.parse(c3.hooks).hooks;
-      const word = plugin.programWord(launcher, platform);
-      eq([c3.digest[0] === plugin.sourceDigest(tree), c3.digest[1], h3.UserPromptSubmit[0].hooks[0].command, h3.Stop[0].hooks[0].command,
-        JSON.parse(c3.mcp).mcpServers.work_plan, c3.files, fs.existsSync(path.join(c3.at, '.agents', 'plugins', 'marketplace.json'))],
-      [true, `node ${launcher}`, `${word} "\${PLUGIN_ROOT}/hooks/inject.js" "\${PLUGIN_DATA}"`, `${word} "\${PLUGIN_ROOT}/hooks/run-event.js" "\${PLUGIN_DATA}"`,
-        { command: launcher, args: ['./hooks/plan-mcp.js'], cwd: '.' }, shippedFiles, true],
-      `on ${platform} each hook starts the launcher with the Node form of its script and the MCP server is the launcher with its script; the digest is that of the shipped files and the fit names the launcher`);
-      eq([cOther.hooks === c3.hooks, cOther.mcp === c3.mcp, cOther.digest[1], cNone.hooks === c3.hooks, cNone.files], [true, true, `node ${launcher}`, true, shippedFiles],
-        `on ${platform} another Python, or none, gives the very same copy, with its hooks, MCP server and skills`);
-    }
-    eq([plugin.programWord('C:\\Users\\a b\\.agent-tower\\bin\\run-node.cmd', 'win32'), plugin.programWord('C:\\Users\\ab\\.agent-tower\\bin\\run-node.cmd', 'win32'),
-      plugin.programWord("/home/o'b/.agent-tower/bin/run-node", 'linux'), plugin.programWord('/home/ob/.agent-tower/bin/run-node', 'darwin')],
-    ['C":\\Users\\a b\\.agent-tower\\bin\\run-node.cmd"', 'C:\\Users\\ab\\.agent-tower\\bin\\run-node.cmd', "'/home/o'\"'\"'b/.agent-tower/bin/run-node'", '/home/ob/.agent-tower/bin/run-node'],
-    'a launcher path of plain characters is written bare; on Windows another is quoted from its second character, which PowerShell and cmd.exe both run, and elsewhere in single quotes');
+    eq([h3.UserPromptSubmit[0].hooks[0].command, h3.Stop[0].hooks[0].command, JSON.parse(p3.mcp).mcpServers.work_plan, p3.fit, p3.files],
+      ['/bin/sh "${PLUGIN_ROOT}/hooks/run-python.sh" --pythons "${PLUGIN_DATA}/pythons" "${PLUGIN_ROOT}/hooks/inject.py" "${PLUGIN_DATA}"',
+        '/bin/sh "${PLUGIN_ROOT}/hooks/run-python.sh" --pythons "${PLUGIN_DATA}/pythons" "${PLUGIN_ROOT}/hooks/run-event.py" "${PLUGIN_DATA}"',
+        { command: '/bin/sh', args: ['./hooks/run-python.sh', '--pythons', '../../../../data/agent-work-plan-agent-tower/pythons', './hooks/plan-mcp.py'], cwd: '.' },
+        'run-python.sh', shippedFiles],
+      'on Linux, each hook and the MCP server start run-python.sh with the script and the data directory\'s pythons folder, and the copy holds no file the plugin does not ship (no launcher.json)');
+    eq([pOther.hooks === p3.hooks, pOther.mcp === p3.mcp, pOther.fit, pOther.files], [true, true, 'run-python.sh', shippedFiles],
+      'and another Python gives the very same copy');
 
-    const noNode = makeTree(path.join(tmp('codex-plugin-no-node'), 'codex-plugin'));
-    fs.unlinkSync(path.join(noNode, 'agent-work-plan', 'hooks', 'inject.js'));
-    let unstaged = '';
-    try { plugin.stageMarketplace(path.join(tmp('codex-stage-no-node'), 'codex'), { source: noNode, agentTowerHome: aph }); } catch (e) { unstaged = e.message; }
-    eq(/no Node form of the scripts its hooks start: hooks\/inject\.js/.test(unstaged), true, 'a hook whose script has no Node form stops the staging rather than registering a script that is not there');
+    const fitted = path.join(tmp('codex-stage-fitted'), 'codex');
+    plugin.stageMarketplace(fitted, { source: tree, python: OTHER, platform: 'win32' });
+    const hooks = JSON.parse(read(path.join(fitted, 'agent-work-plan', 'hooks', 'hooks.json'))).hooks;
+    const mcp = JSON.parse(read(path.join(fitted, 'agent-work-plan', '.mcp.json')));
+    eq([hooks.UserPromptSubmit[0].hooks[0].command, hooks.Stop[0].hooks[0].command, mcp.mcpServers.work_plan.command,
+      JSON.parse(read(path.join(fitted, 'agent-work-plan', 'hooks', 'launcher.json'))).row,
+      read(path.join(fitted, 'agent-work-plan', plugin.DIGEST_FILE)).split('\n').slice(0, 2)],
+    ['py -3 "${PLUGIN_ROOT}/hooks/inject.py" "${PLUGIN_DATA}"', 'py -3 "${PLUGIN_ROOT}/hooks/run-event.py" "${PLUGIN_DATA}"',
+      'C:/Python/python.exe', ['py', '-3'], [plugin.sourceDigest(tree), 'py -3 -> C:/Python/python.exe']],
+    'on Windows, fitted to another Python, each hook names its launcher, the MCP server its interpreter, and the digest stays that of the shipped files');
+
+    const none = path.join(tmp('codex-stage-none'), 'codex');
+    plugin.stageMarketplace(none, { source: tree, python: null });
+    eq([JSON.parse(read(path.join(none, 'agent-work-plan', 'hooks', 'hooks.json'))), JSON.parse(read(path.join(none, 'agent-work-plan', '.mcp.json'))),
+      fs.existsSync(path.join(none, 'agent-work-plan', 'skills')), plugin.fitOf(null)],
+    [{ hooks: {} }, { mcpServers: {} }, false, 'no python'], 'with no Python the staged plugin has no hooks, no MCP server and no skills');
 
     const odd = makeTree(path.join(tmp('codex-plugin-odd'), 'codex-plugin'));
     const f = path.join(odd, 'agent-work-plan', 'hooks', 'hooks.json');
     fs.writeFileSync(f, read(f).replace('python3 \\"${PLUGIN_ROOT}/hooks/inject.py', 'env python3 \\"${PLUGIN_ROOT}/hooks/inject.py'));
     let thrown = '';
     try { plugin.stageMarketplace(path.join(tmp('codex-stage-odd'), 'codex'), { source: odd, python: OTHER }); } catch (e) { thrown = e.message; }
-    if (/not in the form/.test(thrown)) ok('a hook command of another shape stops the fitting rather than leaving it naming a program the launcher does not replace');
+    if (/not in the form/.test(thrown)) ok('a hook command of another shape stops the fitting rather than leaving it naming a Python that is not there');
     else bad(`a hook command of another shape was fitted anyway: ${thrown}`);
 
     fs.mkdirSync(path.join(tree, 'agent-work-plan', 'hooks', '__pycache__'), { recursive: true });
     fs.writeFileSync(path.join(tree, 'agent-work-plan', 'hooks', '__pycache__', 'x.pyc'), 'bytes');
     const again = path.join(tmp('codex-stage-pyc'), 'codex');
     plugin.stageMarketplace(again, { source: tree });
-    eq([plugin.sourceDigest(tree), fs.existsSync(path.join(again, 'agent-work-plan', 'hooks', '__pycache__'))], [read(path.join(again, 'agent-work-plan', plugin.DIGEST_FILE)).split('\n')[0], false],
+    eq([plugin.sourceDigest(tree), fs.existsSync(path.join(again, 'agent-work-plan', 'hooks', '__pycache__'))], [digest[0], false],
       'Python\'s bytecode beside the scripts is neither staged nor counted in the digest');
     fs.rmSync(path.join(tree, 'agent-work-plan', 'hooks', '__pycache__'), { recursive: true, force: true });
   }
@@ -144,12 +153,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const why = (o) => plugin.installState(home, { source: tree, platform, ...o }).why;
     const seen = [why()];
     into('1.0.0');
-    seen.push(why(), why({ python: plugin.SHIPPED_PYTHON }), why({ python: OTHER }), why({ python: null }), why({ python: null, agentTowerHome: path.join(home, 'elsewhere') }));
-    const fitFile = path.join(cache('1.0.0'), plugin.DIGEST_FILE);
-    const fitted = read(fitFile);
-    fs.writeFileSync(fitFile, `${fitted.split('\n')[0]}\nrun-python.sh\n`);
-    seen.push(why(), why({ python: plugin.SHIPPED_PYTHON }));
-    fs.writeFileSync(fitFile, fitted);
+    seen.push(why(), why({ python: plugin.SHIPPED_PYTHON }), why({ python: OTHER }), why({ python: null }));
     const changed = makeTree(path.join(tmp('codex-plugin-changed'), 'codex-plugin'), { line: '# one more line\n' });
     seen.push(plugin.installState(home, { source: changed, platform }).why);
     fs.unlinkSync(path.join(cache('1.0.0'), plugin.DIGEST_FILE));
@@ -157,8 +161,13 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.rmSync(cache('1.0.0'), { recursive: true, force: true });
     into('0.9.0');
     seen.push(why());
-    eq(seen, ['not installed', 'current', 'current', 'current', 'current', 'launcher differs', 'current', 'launcher differs', 'files differ', 'no digest', 'other version'],
-      `on ${platform}, Codex's copy is current with the same version and files whatever Python is found now, and not when it starts another launcher or, as an earlier build's copy, Python`);
+    if (platform === 'win32') {
+      eq(seen, ['not installed', 'current', 'current', 'python differs', 'python differs', 'files differ', 'no digest', 'other version'],
+        'on Windows, Codex\'s copy is current only with the same version, the same files and the Python found now');
+    } else {
+      eq(seen, ['not installed', 'current', 'current', 'current', 'python differs', 'files differ', 'no digest', 'other version'],
+        'on Linux, Codex\'s copy is current with the same version and files whatever Python is found now, and not when none is and no other machine has one');
+    }
   }
 
   /* ── the settings the hooks read ── */
@@ -342,9 +351,9 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     /* With no Python. */
     await engine.installPlugin({ source: tree, python: null });
     const v = path.join(names.cacheDir(home), '1.0.0');
-    eq([Object.keys(JSON.parse(read(path.join(v, 'hooks', 'hooks.json'))).hooks), fs.existsSync(path.join(v, 'skills')), (await engine.pluginHooks()).total,
+    eq([JSON.parse(read(path.join(v, 'hooks', 'hooks.json'))), fs.existsSync(path.join(v, 'skills')), (await engine.pluginHooks()).total,
       (await engine.pluginStatus({ source: tree, python: null })).installed.why, (await engine.pluginStatus({ source: tree, python: S })).installed.why],
-    [['UserPromptSubmit', 'Stop'], true, 3, 'current', 'current'], 'with no Python Codex holds the plugin with its hooks and skills, which start Node, and a Python found later changes nothing');
+    [{ hooks: {} }, false, 0, 'current', 'python differs'], 'with no Python Codex holds the plugin without hooks or skills, and a Python found later makes it out of date');
     await engine.installPlugin({ source: tree, python: S });
     await engine.trustPluginHooks({ shown: (await engine.pluginHooks()).review });
 
@@ -420,22 +429,19 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       await e3.installPlugin({ source: tree, python: null, load: true });
       const cache3 = path.join(names.cacheDir(h3), '1.0.0');
       const hooksNow = () => JSON.parse(read(path.join(cache3, 'hooks', 'hooks.json'))).hooks;
-      /* As an earlier build fitted its copy, to start Python. */
-      const fit3 = path.join(cache3, plugin.DIGEST_FILE);
-      fs.writeFileSync(fit3, `${read(fit3).split('\n')[0]}\nrun-python.sh\n`);
-      const before3 = [(await e3.pluginStatus({ source: tree, python: null })).installed.why, await e3.pluginTokenMode({ unload: true, source: tree })];
+      const before3 = [Object.keys(hooksNow()).length, await e3.pluginTokenMode({ unload: true, source: tree })];
       const asked3 = readJsonLines(log3).length;
       const back = await e3.pluginTokenMode({ unload: false, source: tree, python: plugin.SHIPPED_PYTHON });
       const sent3 = readJsonLines(log3).slice(asked3).map((r) => r.method);
       eq([before3, back, sent3.includes('plugin/install'), Object.keys(hooksNow()).length > 0, (await e3.pluginStatus({ source: tree, python: plugin.SHIPPED_PYTHON })).installed.why,
         (await e3.pluginStatus({ source: tree })).load],
-      [['launcher differs', 'unloaded'], 'loaded', true, true, 'current', 'loaded'],
-      'a copy that starts another program, unloaded by Interface features: the way back installs this build\'s copy again with its hooks and loads it');
+      [[0, 'unloaded'], 'loaded', true, true, 'current', 'loaded'],
+      'installed with no Python and unloaded by Interface features, the way back with a Python found now installs it again with its hooks and loads it');
       const asked4 = readJsonLines(log3).length;
       await e3.pluginTokenMode({ unload: true, source: tree });
       const again = await e3.pluginTokenMode({ unload: false, source: tree, python: plugin.SHIPPED_PYTHON });
       eq([again, readJsonLines(log3).slice(asked4).map((r) => r.method).includes('plugin/install')], ['loaded', false],
-        'with Codex\'s copy current, the way back only loads it again');
+        'with Codex\'s copy current for that Python, the way back only loads it again');
     } finally { await e3.dispose(); }
   }
 

@@ -7,19 +7,20 @@ module.exports = {
   window: 'codex',
   needs: [],
   run: (context) => { with (context) return (async () => { 'use strict';
-    /* The Codex work plan's hooks and MCP server start Node through Agent Tower's launcher, so the window offers no
-       download of Python for it: no command for one is registered, on any system, and the Command Palette lists none. */
-    const ids = await call('return (await vscode.commands.getCommands(true)).filter((c) => /python/i.test(c) && /codex/i.test(c));');
-    check(Array.isArray(ids) && ids.length === 0, 'the Codex work plan registers no command to download Python, which its hooks do not need', { got: ids });
-    await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quickOpen", ">Python"), 0); return true;');
-    await until(() => page.evaluate(() => !!document.querySelector('.quick-input-widget .quick-input-list')), 10000, 100);
-    const rows = await until(async () => {
-      const got = await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].map((r) => r.textContent || ''));
-      return got.length ? got : null;
-    }, 5000, 200) || [];
-    check(!rows.some((r) => /codex/i.test(r)), 'the Command Palette, given "Python", lists no command of the Codex work plan', { rows });
-    await look('cx-python-download', { expect: 'The Command Palette at the top of the window with ">Python" typed in its box, and under it a list of commands whose names mention Python. None of them names Codex.' },
-      page.locator('.quick-input-widget'));
-    await page.keyboard.press('Escape');
+    /* python.org publishes an embeddable Python for Windows only; elsewhere the row's download says so and asks nothing. */
+    if (process.platform !== 'win32') { note('cx-python-download: python.org has a build of Python to download for Windows only; not run here'); return; }
+    await clearToasts();
+    await start('agentTower.chat.downloadPythonForCodexWorkPlan');
+    const ask = await dialogWith('from python.org?');
+    /* The folder is the shared one under this profile's home, in this system's own separators. */
+    const runtime = require(path.join(REPO, 'chat', 'src', 'shared', 'python-runtime.js'));
+    const want = { message: `Download Python ${runtime.VERSION} from python.org?`, detail: `11 MB, saved in ${runtime.home(profile.shared)}.` };
+    check(!!ask && ask.message === want.message && ask.detail === want.detail && ask.buttons.includes('Download') && ask.buttons.includes('Cancel'),
+      'the download of the Codex work plan\'s no-Python row asks first, Download Python <version> from python.org?, with its size and folder, Download and Cancel',
+      { want, got: ask || await dialog() });
+    await look('cx-python-download', { expect: 'A dialog in the middle of the window: Download Python followed by a version number and from python.org? in bold, under it 11 MB, saved in followed by a folder, and the buttons Download and Cancel. No download has started: no progress notification.' },
+      page.locator('.monaco-dialog-box').first());
+    await dialogPress('Cancel');
+    check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
   })(); },
 };

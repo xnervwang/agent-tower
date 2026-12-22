@@ -8,9 +8,8 @@
  * Codex engine's work plan methods (src/engines/codex/plugin.js). It runs against an app-server started for each pass
  * (localOpener, below), so it works the same whether the conversations run in this window or in the host.
  *
- * A pass runs once in each window, at activation, and again from the Install command: Python is looked for (for this
- * machine's record beside the plans, src/engines/codex/plugin.js keepRecord; the plugin's hooks and MCP server start
- * Node through Agent Tower's launcher and need no Python), the plugin is installed when Codex's copy is not this one; the pass then follows the token mode, lists the hooks, and writes
+ * A pass runs once in each window, at activation, and again from the Install command: Python is looked for, the plugin
+ * is installed when Codex's copy is not this one; the pass then follows the token mode, lists the hooks, and writes
  * config.json and the reader's time zone for the hooks. A pass asks nothing. Codex skips the hooks it does not trust
  * and runs the turn without them, and its own panel only shows Review hooks by the message box. The trust is asked
  * once a turn is about to run the hooks, over the message boxes of the window's Codex pages (trustAsk(), below), and
@@ -55,8 +54,8 @@
  * from and never writes in, and onDidChangePlansFrom fires when that changes.
  *
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: another copy of
- *                 the plugin is loaded, the plugin is not installed, its hooks are not trusted; null when none
- *                 applies
+ *                 the plugin is loaded, the plugin is not installed, no Python, its hooks are not trusted; null when
+ *                 none applies
  *   trustAsk()    what the window's Codex pages ask over their message boxes, { title, detail, busy }, or null:
  *                 raised by beforeTurn() while hooks wait for trust, once in the window for each list of them (and
  *                 Codex home), and answered with answerTrustAsk() (codex-trust-ask.js); it follows the list the
@@ -82,6 +81,7 @@ const brand = require('../brand');
 const tokenMode = require('../../../src/token-mode');
 const planOffer = require('./plan-offer');
 const runtime = require('../shared/python-runtime');
+const pythonOffer = require('../shared/python-offer');
 const noticeTime = require('../../../src/notice-time');
 const codexSettings = require('./codex-settings');
 const codexStrays = require('./codex-strays');
@@ -97,8 +97,11 @@ const SCHEDULED = 'agentTower.chat.scheduledTasks';
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Codex it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
+/* `download` is the row's way to Python where python.org has a build for this machine: it downloads at once and then
+   installs the plugin, as the Install command does. It is not in the Command Palette; the chat pages' own download
+   command is. */
 const COMMANDS = Object.freeze({ install: `${brand.prefix}.installCodexWorkPlanPlugin`, stop: `${brand.prefix}.stopLoadingCodexWorkPlanPlugin`,
-  trust: `${brand.prefix}.trustCodexWorkPlanHooks` });
+  trust: `${brand.prefix}.trustCodexWorkPlanHooks`, download: `${brand.prefix}.downloadPythonForCodexWorkPlan` });
 /* True while the commands above can act: the workspace is trusted (package.json). */
 const CONTEXT = `${brand.prefix}.codexWorkPlan`;
 const EVERY_MS = 10 * 60 * 1000;
@@ -163,6 +166,9 @@ const FIND_STEP = 'Finding the codex program of the Codex extension';
 const FIND_WHERE = 'It is looked for in that extension\'s bin folder, and on PATH.';
 const INSTALL_STEP = 'Installing it into Codex';
 const READ_STEP = 'Reading what Codex holds of the plugin';
+const GET_PYTHON = 'Download Python';
+
+const WITHOUT_PYTHON = 'Until then the plugin is in Codex without its hooks, MCP server and skill, so nothing writes a work plan.';
 const NOT_TRUSTED = Object.freeze({ title: 'Codex does not run the work plan hooks yet', description: 'click to trust them',
   detail: 'Codex runs a plugin\'s hooks only after you trust them, and the work plan plugin\'s are not trusted. Until they are, the open '
     + 'rows of a plan are not put in front of the model each turn and nothing reminds it at the end of one.',
@@ -309,8 +315,8 @@ function olderNotice(versions) {
  *                        Python may have been downloaded, and where a pass's findings are kept)
  *   log(line), zone()    optional: the log, and the reader's time zone
  *   channels()           Codex's channels, for the opener
- *   open(fn), find, env, home   for tests: in place of localOpener's, python-runtime's findPython, the environment, and
- *                        <home>/.agent-tower
+ *   open(fn), find, download, env, home   for tests: in place of localOpener's, python-runtime's findPython and
+ *                        download, the environment, and <home>/.agent-tower
  *   cacheStarts          for tests: in place of codex-starts.js codexStarts, for the look at Codex's cache
  *   everyMs              for tests: in place of EVERY_MS
  *   onTrusted()          optional: called once the hooks turn out trusted, whether the user said yes in a trust
@@ -324,7 +330,7 @@ function olderNotice(versions) {
  *   olderBuilds()        for tests: in place of olderInstalled(build), the versions the back-off notification names
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts,
+  download = runtime.download, env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts,
   build = buildOrder(path.join(__dirname, '..', '..', '..')), backOffMs = BACK_OFF_MS, olderBuilds = () => olderInstalled(build) } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
@@ -380,7 +386,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let oursLoaded = true;
   let lastSaid = '';
   let disposed = false;
-  const problems = { others: null, install: null, trust: null };
+  const problems = { others: null, install: null, python: null, trust: null };
   /* The findings of passes, kept between window loads (codex-plan-store.js), and how many steps of the pass under way
      failed: a pass with any is not kept. */
   const store = planStore.createStore(storage);
@@ -426,7 +432,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   function planNotice() {
     if (!trusted()) return null;
-    return problems.others || problems.install || problems.trust || null;
+    return problems.others || problems.install || problems.python || problems.trust || null;
   }
   /* The other copies' data folders the plans are read from while Codex loads them and not this one. */
   function plansFrom() {
@@ -457,11 +463,22 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     command: COMMANDS.install, arguments: [] });
   /* The row for a step that failed with `err`: with no codex program to start, that is the step that failed. */
   const failedAt = (step, err) => (err && err.code === NO_CODEX ? notInstalled(FIND_STEP, FIND_WHERE) : notInstalled(step, reasonOf(err)));
+  const noPython = () => pythonOffer.notice(runtime.pythons(storage), { download: COMMANDS.download, install: COMMANDS.install, without: WITHOUT_PYTHON });
 
   async function locate() {
     try { python = (await find(undefined, runtime.pythons(storage))) || null; } catch (e) { say(`looking for Python failed: ${msgOf(e)}`); python = null; }
     say(python ? `Python ${python.executable} (${python.version})` : 'no Python found');
   }
+
+  /* python.org's build into the shared folder, one download at a time in this window; resolves to null when it failed,
+     which is said. */
+  const getPython = pythonOffer.single(async () => {
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Downloading Python ${runtime.VERSION} from python.org` },
+      () => download(undefined, { userAgent: brand.packageName }));
+    say(`python download: ${r.said}`);
+    if (!r.ok) { ask('error', `Downloading Python failed. ${r.said}`); return null; }
+    return r;
+  });
 
   /* Runs fn() after the sessions before it. */
   function queued(fn) {
@@ -618,6 +635,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const versions = st && st.installed && st.installed.versions;
       heldOff = !Array.isArray(versions) || !versions.length;
       problems.install = null;
+      problems.python = null;
       problems.trust = null;
       review = [];
       sayOnce(`the work plan does not run (${tokenMode.labelOf(tokenMode.modeNow(vscode))}), so the plugin is not installed and its hooks are not offered for trust`);
@@ -645,6 +663,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         problems.install = null;
       } catch (err) { problems.install = failedAt(INSTALL_STEP, err); say(`installing the plugin failed: ${msgOf(err)}`); }
     } else problems.install = null;
+    problems.python = python ? null : noPython();
     for (const step of [(en) => followMode(en, { picked: load === true }), listFresh, writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
       if (disposed) return;
       await step(e);
@@ -683,6 +702,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     review = heldOff ? [] : f.review.slice();
     trustable = f.trustable !== false;
     if (f.listed) listed = true;
+    problems.python = heldOff || python ? null : noPython();
     problems.trust = trustRow();
     shownHooks = hooksKey();
     return true;
@@ -940,10 +960,16 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return false;
   }
 
-  /* Looks at Codex again, whatever the last look found, and installs the plugin and has Codex load it. */
+  /* Looks at Codex again, whatever the last look found, and installs the plugin and has Codex load it. With no Python,
+     where python.org has a build for this machine, it first offers to download one. */
   async function installCommand() {
     if (restricted()) return false;
     await locate();
+    if (!python && runtime.build()) {
+      const pick = await ask('info', 'Work plans need Python 3, and none was found.', { detail: `Download Python ${runtime.VERSION} from python.org `
+        + `(11 MB), saved in ${runtime.home()}? Nothing is installed system-wide.` }, GET_PYTHON, 'Not now');
+      if (pick === GET_PYTHON && await getPython()) await locate();
+    }
     try { await run(changing((e) => keep(e, { load: true }))); } catch (err) { problems.install = failedAt(INSTALL_STEP, err); }
     note();
     const problem = planNotice();
@@ -954,6 +980,21 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (review.length) return trustFlow({ installed: true, list: review });
     tell(INSTALLED_NOTE);
     return true;
+  }
+
+  /* The row's download, asked first as the other work plans' Download Python command asks: python.org's build, then
+     the plugin installed as the Install command installs it. */
+  async function downloadCommand() {
+    if (restricted()) return false;
+    if (!runtime.build()) {
+      tell(`python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run `
+        + `"${brand.displayName}: Install the Work Plan Plugin into Codex".`);
+      return false;
+    }
+    const pick = await ask('info', `Download Python ${runtime.VERSION} from python.org?`, { modal: true, detail: `11 MB, saved in ${runtime.home()}.` }, 'Download');
+    if (pick !== 'Download') return false;
+    if (!(await getPython())) return false;
+    return installCommand();
   }
 
   async function stopCommand() {
@@ -1023,9 +1064,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     vscode.commands.registerCommand(COMMANDS.install, () => installCommand()),
     vscode.commands.registerCommand(COMMANDS.stop, () => stopCommand()),
     vscode.commands.registerCommand(COMMANDS.trust, () => trustCommand()),
+    vscode.commands.registerCommand(COMMANDS.download, () => downloadCommand()),
     /*
-     * A change of the token mode: the plugin follows it, installed again when it comes back from Interface features and
-     * Codex's copy is not this one, and once loaded again its hooks are listed, to be asked about before the next turn.
+     * A change of the token mode: the plugin follows it, fitted to the Python found now when it comes back from
+     * Interface features, and once loaded again its hooks are listed, to be asked about before the next turn.
      */
     vscode.workspace.onDidChangeConfiguration((e) => {
       const mode = e.affectsConfiguration(tokenMode.SETTING);
@@ -1069,18 +1111,20 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     plansFrom,
     onDidChangePlansFrom: fromChanged.event,
     /* Show Status's lines about the work plan in Codex as this window has it (src/engine-status.js): who looks after the
-       plugin, what is to be fixed first (the row above the plan), the launcher its hooks and MCP server start
-       (src/engines/codex/plugin.js launcherFor), and `planDir`, the folder of the plans, or the other copy's that they
-       are read from. */
+       plugin, what is to be fixed first (the row above the plan), the Python for its hooks, and `planDir`, the folder of
+       the plans, or the other copy's that they are read from. Python is looked for again each time. */
     async statusLines({ planDir = '' } = {}) {
+      await locate();
       const held = !trusted() ? '; Restricted Mode: nothing is written' : '';
       const n = planNotice();
       const from = plansFrom();
-      const launcher = require('../../../src/engines/codex/plugin').launcherFor({ agentTowerHome: home || undefined });
+      const tried = runtime.pythons(storage).map((l) => l.join(' ')).join(', ');
+      const py = python ? `${python.version} as ${python.launcher.join(' ')} (${python.executable})`
+        : `none found, tried ${tried}${runtime.build() ? `; "${brand.displayName}: Download Python for Work Plans" fetches one` : ''}`;
       return [
         `Codex work plan: ${brand.displayName} looks after the plugin${held}`,
         `Codex work plan, to fix first: ${n ? `${n.title}. ${n.detail || n.description || ''}`.trim() : 'nothing'}`,
-        `Codex work plan, the hooks start: ${launcher}, Agent Tower's Node launcher`,
+        `Codex work plan, Python for the hooks: ${py}`,
         ...(from.length ? [`Codex plans: ${from.join(', ')}, read from the other copy`] : planDir ? [`Codex plans: ${planDir}`] : []),
       ];
     },
