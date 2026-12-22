@@ -11,7 +11,8 @@
  * after no such conversation runs removes them all. A conversation is read from Claude Code's record of it,
  * <config>/sessions/<pid>.json: one of this machine holds the files while its process runs, one that started after the
  * switch does not, and one of another machine holds them until that machine notes it has none left or nothing has
- * written its record for a month. Copies whose only Python files are the machines' records lose them at once.
+ * written its record for a month. Copies whose only Python files are the machines' records lose them once nothing has
+ * rewritten them for two hours, as an earlier build's window still open rewrites its own.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -109,10 +110,24 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(cw.stage({ from: tree, home: home3, build: NEW, configs: [config3] }).python.state, 'removed', 'a record of another machine nothing wrote for a month no longer holds them');
 
   /* A copy whose only Python files are the machines' records, which an earlier build's window still writes into the
-     copy in place, loses them at once. */
+     copy in place, keeps those something rewrote in the last RECORD_KEEP_MS, so that window does not make its record
+     again at each pass; launcher.json and a record nothing rewrote for that long go at once. */
   const home4 = path.join(tmp('old-py-home4'), '.agent-tower');
   cw.stage({ from: tree, home: home4, build: NEW, configs: [] });
-  pythons.writeRecord(path.join(cw.marketDir(home4), 'agent-work-plan', 'hooks'), pythons.nameOf(own), { launcher: ['python3'], executable: '/usr/bin/python3' });
-  eq([cw.stage({ from: tree, home: home4, build: NEW, configs: [] }).python.state, pyFiles(cw.marketDir(home4))], ['removed', []],
-    'a machine\'s Python record with no .py beside it is removed at once');
+  const hooks4 = path.join(cw.marketDir(home4), 'agent-work-plan', 'hooks');
+  const mine4 = path.join(hooks4, pythons.DIR, pythons.nameOf(own));
+  const gone4 = path.join(hooks4, pythons.DIR, 'linux-host-gone-1');
+  pythons.writeRecord(hooks4, pythons.nameOf(own), { launcher: ['python3'], executable: '/usr/bin/python3' });
+  write(gone4, 'python3\npython3\n');
+  write(path.join(hooks4, old.LAUNCHER_JSON), '{"row": ["python3"]}\n');
+  const long = new Date(Date.now() - old.RECORD_KEEP_MS - 60000);
+  fs.utimesSync(gone4, long, long);
+  const kept4 = cw.stage({ from: tree, home: home4, build: NEW, configs: [] }).python;
+  eq([kept4.state, kept4.removed, pyFiles(cw.marketDir(home4))], ['rewritten', 2, [`agent-work-plan/hooks/${pythons.DIR}/${pythons.nameOf(own)}`]],
+    'a machine\'s Python record with no .py beside it that was rewritten lately stays, and launcher.json and a record nothing rewrote for longer go');
+  eq([cw.stage({ from: tree, home: home4, build: NEW, configs: [] }).python.state, exists(mine4)], ['rewritten', true], 'and it stays at the next staging');
+  fs.utimesSync(mine4, long, long);
+  eq([cw.stage({ from: tree, home: home4, build: NEW, configs: [] }).python, pyFiles(cw.marketDir(home4))], [{ state: 'removed', removed: 1 }, []],
+    'once nothing has rewritten it for RECORD_KEEP_MS it goes');
+  eq(old.RECORD_KEEP_MS, 2 * pythons.MARK_EVERY_MS, 'twice the time after which a window of a build that writes the record marks it as rewritten');
 };

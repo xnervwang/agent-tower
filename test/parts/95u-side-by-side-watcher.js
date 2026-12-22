@@ -9,6 +9,9 @@
  * each new folder as it comes and reports a folder removed before that read as an 'error' event on the watch, as the
  * staging folders of the plugin's copies are; with nothing to take it, that event would end the window test. Here a
  * watch that gives such an event leaves the watcher counting, and the counts say what was made, written and removed.
+ * The writes the step takes as the released build's own (oldMarks()) are those of the machines' Python records in
+ * Claude Code's copy and of their folder: marks within its passes and making each once, never a removal or a
+ * replacement, and nothing else of the copy.
  */
 const { EventEmitter } = require('events');
 const fs = require('fs');
@@ -34,4 +37,15 @@ module.exports = async ({ eq, tmp, root }) => {
   const got = w.stop();
   eq([watches.length, threw, got[path.join(dir, 'made.json')] && got[path.join(dir, 'made.json')].made, got[kept] && got[kept].written, got[kept] && got[kept].events],
     [1, '', 1, 1, 1], 'a watch\'s error event leaves the watcher counting: the file made, the file written, and the event beside it');
+
+  const { oldMarks, WATCH_MS } = require(path.join(root, 'test', 'vscode', 'chat', 'lib', 'version-side-by-side.js'));
+  const folder = '.agent-tower/marketplace/claude/agent-work-plan/hooks/pythons';
+  const record = `${folder}/linux-a-1`;
+  const n = (o) => ({ written: 0, made: 0, removed: 0, replaced: 0, events: 0, ...o });
+  eq([oldMarks(record, n({ written: 2 }), WATCH_MS), oldMarks(record, n({ made: 1 }), WATCH_MS), oldMarks(folder, n({ made: 1 }), WATCH_MS),
+    oldMarks(record, n({ made: 1, removed: 1 }), WATCH_MS), oldMarks(folder, n({ made: 1, removed: 1 }), WATCH_MS), oldMarks(record, n({ made: 2 }), WATCH_MS),
+    oldMarks(record, n({ replaced: 1 }), WATCH_MS), oldMarks(record, n({ written: 3 }), WATCH_MS),
+    oldMarks('.agent-tower/marketplace/claude/agent-work-plan/hooks/plan-row.js', n({ written: 1 }), WATCH_MS)],
+  [true, true, true, false, false, false, false, false, false],
+  'the released build\'s own writes are its Python record\'s and their folder\'s: marks within its passes and making each once, not a removal, a replacement or another file of the copy');
 };
