@@ -244,6 +244,12 @@ async function run(t) {
           await t.shot('hc1-after-handover', { on: w.page, part: EDITOR, features: ['host handover codex'],
             expect: `A Codex chat tab in front, after an update stopped the conversations of the earlier version: its page has the message "${HOLD}" with no reply "Done: ${HOLD}" (that turn was stopped), then the message "${QUEUED}" with the reply "Done: ${QUEUED}", once; no queue bar and no word that the queue is paused; its message box at the foot is empty and idle. No blank page, no error notice.` });
         }
+        /* Every tab opened while the host changed hands ends with its conversation open, or with a page that offers to
+           open it again. */
+        const endings = await tabEndings(t, w);
+        mark(`${how}: the tabs then: ${endings.map((e) => e.ending).join(', ')}`);
+        check(endings.length >= 4 && endings.every((e) => e.ending === 'open' || e.ending === 'try again'),
+          `${tag}: each tab opened while the host changed hands ended with its conversation open, or with Try again on its page`, endings);
         results.push({ how, counts });
         await w.call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
         continue;
