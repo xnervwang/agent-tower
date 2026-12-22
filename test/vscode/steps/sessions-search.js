@@ -40,7 +40,11 @@ module.exports = {
     });
     await slChoose();
     const firstEdges = await menuEdges();
+    /* The button moved as a scrollbar's coming or going moves it, then a pick: the menu drawn again follows it. */
+    await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = '20px'; });
     await slChoose('needs');
+    const movedEdges = await menuEdges();
+    await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = ''; });
     const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
     await slChoose('needs', 'working');
     const working = await slWait((r) => { const s = shownNow(r); return s.length && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm].includes(t)); });
@@ -49,8 +53,9 @@ module.exports = {
     const either = await slWait((r) => { const s = shownNow(r); return s.includes(SLT.perm) && s.includes(SLT.run) && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm, SLT.askrun, SLT.ask, SLT.perm].includes(t)); });
     check(!!either, 'with Needs input ticked as well, the list keeps the conversations of either', either && shownNow(either));
     const pickedEdges = await menuEdges();
-    check(!!firstEdges && !!pickedEdges && Math.abs((pickedEdges.menu - pickedEdges.button) - (firstEdges.menu - firstEdges.button)) <= 2,
-      'after the picks the filter menu keeps its place against its button, whether the list\'s scrollbar went or not', { first: firstEdges, now: pickedEdges });
+    const keptBy = (e) => !!firstEdges && !!e && Math.abs((e.menu - e.button) - (firstEdges.menu - firstEdges.button)) <= 2;
+    check(keptBy(movedEdges) && keptBy(pickedEdges) && !!movedEdges && Math.abs(movedEdges.button - firstEdges.button) >= 15,
+      'after a pick the filter menu keeps its place against its button, also when the button has moved, as when the list\'s scrollbar goes', { first: firstEdges, moved: movedEdges, now: pickedEdges });
     /* A ticked box against an empty one, three pixels in from its corner, clear of the tick; the filter button, with a
        choice on, against the list beside it. */
     const filterDrawn = async () => {
