@@ -49,6 +49,17 @@ process.stdout.write(JSON.stringify({ row: C.row_command(process.argv[1]), help:
   eq([help.includes(`To change a row: ${vs.row} set <row>`), help.includes(`$env:ELECTRON_RUN_AS_NODE='1'; & '${program}' '${vs.tool}' '${plan}'`), help.includes('run-node.cmd')],
     [true, true, false], 'the help gives the Bash line, and the PowerShell line that sets the variable first and calls the program with &');
 
+  /* The skill search command (tell-skill-search.js) on Windows starts the recorded Node the same way. */
+  const search = cp.spawnSync(process.execPath, ['-e', `Object.defineProperty(process, 'platform', { value: 'win32' });
+const T = require(${JSON.stringify(path.join(hooks, 'tell-skill-search.js'))});
+process.stdout.write(JSON.stringify({ got: T.command_for('00000000-0000-4000-8000-0000000000a1'), tool: T.SEARCH_TOOL }));`],
+  { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, COMPUTERNAME: 'RowBox', AGENT_TOWER_NODE: '' } });
+  let found = null;
+  try { found = JSON.parse(search.stdout); } catch (_) { found = { failed: `${search.stdout}${search.stderr}`.slice(-600) }; }
+  eq([found.failed, found.got && found.got[0], found.got && found.got[1]],
+    [undefined, `ELECTRON_RUN_AS_NODE=1 ${q(program)} ${q(found.tool || '')} 00000000-0000-4000-8000-0000000000a1`, false],
+    'the skill search command starts VS Code\'s program on record as Node too, not the launcher');
+
   record('node');
   const plain = ask();
   eq([plain.row, (plain.help || []).join(' ').includes(`instead, followed by the same set or add`) && (plain.help || []).join(' ').includes(`& '${program}' '${plain.tool}'`)],

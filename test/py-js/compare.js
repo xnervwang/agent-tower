@@ -41,6 +41,8 @@
  *             imports it, required as <dir>/skillfind/core.js) and `script` a package run as a program (python -m
  *             <script>, node <dir>/<script>/__main__.js)
  *   files     a folder beside the case copied as each root, or an object { "<path under the root>": "<text>" }
+ *   rename    with a folder: { "<path in the folder>": "<path under the root>" }, files moved once copied, so that a
+ *             name the repository keeps out of its own paths (not ASCII) can still be tested
  *   env       { NAME: value } added to the environment
  *   mask      [pattern, ...]: regular expressions whose matches in any output or file become "<masked>" on both sides
  *             (a time, a pid)
@@ -159,7 +161,14 @@ function fill(value, root) {
 function rootFor(c, caseDir) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'py-js-'));
   fs.mkdirSync(path.join(root, 'home'), { recursive: true });
-  if (typeof c.files === 'string') fs.cpSync(path.join(caseDir, c.files), root, { recursive: true });
+  if (typeof c.files === 'string') {
+    fs.cpSync(path.join(caseDir, c.files), root, { recursive: true });
+    for (const [from, to] of Object.entries(c.rename || {})) {
+      const dest = path.join(root, fill(to, root));
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.renameSync(path.join(root, from), dest);
+    }
+  }
   else if (c.files && typeof c.files === 'object') {
     for (const [rel, text] of Object.entries(c.files)) {
       const f = path.join(root, fill(rel, root));
