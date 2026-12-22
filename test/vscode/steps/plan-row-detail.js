@@ -8,6 +8,7 @@ module.exports = {
   needs: ['plan-follows-tab'],
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('plan-follows-tab');
+    await openConv('asks-new');
     await showPlanView();
     await viaUi('agentTower.showWorkPlanDetail', () => clickRow('agentTower.workPlan', '2. Rewrite the parser'));
     const d = await until(dialog, 10000, 300);
