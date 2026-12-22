@@ -1,0 +1,82 @@
+{
+ "module": "plan_path",
+ "calls": [
+  {
+   "get": "AGENT"
+  },
+  {
+   "get": "SOURCE_ID"
+  },
+  {
+   "get": "SESSION_ID"
+  },
+  {
+   "get": "EXAMPLE_SESSION_ID"
+  },
+  {
+   "get": "TURN_FIELD"
+  },
+  {
+   "get": "STATES"
+  },
+  {
+   "get": "DEFAULTS"
+  },
+  {
+   "get": "STALE"
+  },
+  {
+   "get": "PLAN_NAME"
+  },
+  {
+   "get": "NOTICE_END"
+  },
+  {
+   "get": "WAITING_ON_WORD"
+  },
+  {
+   "get": "SESSION_HINT"
+  },
+  {
+   "function": "stale_in",
+   "args": [
+    "Fix (done)"
+   ]
+  },
+  {
+   "get": "STALE"
+  },
+  {
+   "function": "conversation_key",
+   "args": [
+    "CODEX:x"
+   ]
+  },
+  {
+   "function": "fixture_reply",
+   "args": [
+    "hi"
+   ]
+  },
+  {
+   "function": "row_gist",
+   "args": [
+    "/p.json",
+    "cmd"
+   ]
+  },
+  {
+   "function": "side_file",
+   "args": [
+    "/a/b.json",
+    ".turn"
+   ]
+  },
+  {
+   "function": "reply_text",
+   "args": [
+    "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"x\"}]}}"
+   ]
+  }
+ ]
+}
