@@ -1,0 +1,17 @@
+{
+  "script": "tell-skill-search",
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "hook_event_name": "SessionStart",
+    "session_id": "11111111-2222-4333-8444-555555555555",
+    "source": "compact",
+    "transcript_path": "{ROOT}/t.jsonl"
+  },
+  "files": {
+    "data/config.json": "{\"skillSearch\":\"on\",\"quietWhenReplyMatches\":\"^Done\"}",
+    "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n",
+    "data/11111111-2222-4333-8444-555555555555.skill-search-told": "{\"told\":false}"
+  }
+}

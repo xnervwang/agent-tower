@@ -1,0 +1,9 @@
+{
+  "agent": "opencode",
+  "module": "tell-skill-search",
+  "calls": [
+    {
+      "get": "SEARCH_TOOL"
+    }
+  ]
+}
