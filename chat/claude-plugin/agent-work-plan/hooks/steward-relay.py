@@ -24,6 +24,7 @@
     <a message for it, sent once it is open>
     EOF]
     python3 steward-relay.py --windows [<plugin data directory>]
+    python3 steward-relay.py --list [<plugin data directory>]
     python3 steward-relay.py --handoff [<plugin data directory>] <<'EOF'
     <the user's words, where they should go, and why>
     EOF
@@ -94,6 +95,10 @@ made temporary from here. The new conversation is one of this steward's own agen
 cannot be temporary (plan_agent.TEMPORARY false, as for Antigravity, whose agy cannot delete one), the script refuses
 --temp before it writes a request, and nothing is opened.
 --windows prints the open windows and their folders.
+
+--list prints this steward's whole list as steward.py --list gives it: a line for each conversation on it, the active
+ones first and then the others, each of those marked inactive. The list at the start of each turn gives at most 30
+active ones and counts the rest. It changes nothing and needs no message from the user.
 
 --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
 sends it the message, if one is given. One that is not running at all starts again that way, with no tab: in Agent
@@ -308,6 +313,9 @@ DRAFT_NOT = {
 HANDED = ("Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave "
           "the rest to the supervisor.")
 NOT_HANDED = " Say in your reply where it seems to belong, so the user decides."
+# --list for a conversation with nothing on its list.
+NOTHING_LISTED = ("No conversation is on your list now. The user ticks conversations for you in Agent Tower's Supervisor "
+                  "panel, or asks you in this conversation to take one with --take.")
 
 
 windows = steward_table.open_windows
@@ -447,6 +455,7 @@ USAGE = ("usage: steward-relay.py [--rename | --close [--confirmed] | --open [--
          " <session id, key or folder> [<plugin data directory>] < text\n"
          "       steward-relay.py --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n"
          "       steward-relay.py --suggest-title <session id or key> [<plugin data directory>] < title and reason\n"
+         "       steward-relay.py --list [<plugin data directory>]\n"
          "       steward-relay.py --handoff [<plugin data directory>] < text\n"
          "       steward-relay.py --take-lead <session id or key> [--ask] [<plugin data directory>]\n"
          "       steward-relay.py --hand-over <session id or key> [<plugin data directory>] < note\n"
@@ -811,6 +820,26 @@ def suggest_title(args):
     return 0
 
 
+def whole_list(args):
+    """--list: the whole list of the steward running this, as steward.py --list gives it."""
+    rest = [a for a in args if a != "--list"]
+    if len(rest) > 1 or any(not os.path.isabs(a) for a in rest):
+        print(USAGE)
+        return 2
+    me = caller()
+    if not me:
+        print(not_run())
+        return 1
+    data, sup = folders(rest[0] if rest else "")
+    if me not in stewards_table(sup):
+        print(NOTHING_LISTED)
+        return 0
+    import steward
+    own = data if A.SOURCE_ID == steward_table.CLAUDE else steward.own_dir(rest)
+    print(steward.turn_text(me, sup, own, record=False) or NOTHING_LISTED)
+    return 0
+
+
 def main(argv):
     utf8_output()
     args = argv[1:]
@@ -818,6 +847,8 @@ def main(argv):
     if said:
         print(said)
         return 2
+    if "--list" in args:
+        return whole_list(args)
     if "--archive" in args:
         return archive(args)
     if "--transfer" in args:

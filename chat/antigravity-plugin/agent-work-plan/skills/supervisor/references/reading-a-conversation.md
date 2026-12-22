@@ -14,10 +14,10 @@ python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-peek.py --said <s
 Read with it rather than opening transcripts yourself. Keep what you learn in your answer, not in your plan: the
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.
 
-You can print the list you get at the start of each turn as it stands now. The command records nothing, so the list at
-the start of your next turn still shows what changed since this turn's list. Run `steward.py` with `--key` set to this
-conversation's key and `--list`:
+You can print your whole list as it stands now: a line for each conversation on it, the active ones first as in the
+list you get at the start of each turn, then the inactive ones, each marked inactive. The command records nothing, so
+the list at the start of your next turn still shows what changed since this turn's list:
 
 ```bash
-python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --list
 ```

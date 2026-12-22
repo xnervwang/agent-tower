@@ -20,7 +20,9 @@ conversation's plan is where the table recorded it, else in the folder of Claude
 (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.py for a supervisor that
 runs it, a Claude Code or an Antigravity conversation (steward_table.SCRIPT_SOURCES), and the supervise_* tools for a
 Codex or an OpenCode one (steward_table.uses_tools). With --list it gives the whole list whatever the last turn saw and
-records nothing.
+records nothing: every conversation on it gets its line, the active ones first and then the others, each of those marked
+inactive, with no MAX_LISTED and no sentence that counts them. steward-relay.py --list prints the same text for a
+supervisor that runs it, as supervise_list does for one with the supervise_* tools.
 
 Agent Tower's Supervisor panel keeps who manages whom in stewards.json in its supervisors folder
 (src/supervisors/table.js).
@@ -29,7 +31,7 @@ Each active conversation on the list gets one line, in the list's order and at m
 Claude Code's session records, what its plan has in progress, whether it has background work running, and how many
 questions it has for the user. The line ends with the model and effort it uses next. Background work is what a window
 last wrote in WORKING_FILE, used only while that window still runs. The others, and the active ones past MAX_LISTED, are
-counted in one line (unlisted()). Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
+counted in one sentence (unlisted()), which says how to see the whole list. Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
 this hook can see (active_of()). Then what changed since the steward's previous turn, kept in <steward>.steward-seen in
 the plugin's data directory, the steward named by steward_table.file_name().
 
@@ -110,6 +112,12 @@ ACTIVE_MS = 3600 * 1000
 BUSY_WORDS = ("working", "running a command", "waiting for the user", "running")
 BUSY_ACTIVITIES = ("working", "waiting", "background")
 INACTIVE = "not open, with nothing running, no question for the user and no activity in the last hour"
+# How the sentence that counts what the list leaves out says where to see the whole list: with the relay script, or with
+# the supervise_* tools (steward_table.uses_tools).
+SEE_ALL = "run %s --list to see the whole list"
+SEE_ALL_TOOLS = "supervise_list gives the whole list"
+# The part of a line that marks a conversation that is not active, in the whole list.
+IDLE_PART = "inactive"
 MAX_DOING = 2
 TITLE_CHARS = 80
 STATE_WORDS = {"busy": "working", "shell": "running a command", "waiting": "waiting for the user", "idle": "idle"}
@@ -284,20 +292,26 @@ def active_of(table, sid, ids, now, directory, paths=None, claude=None, found=No
     return out
 
 
-def unlisted(more, idle):
+def unlisted(more, idle, see=""):
     """The sentence that counts what the list leaves out: `more` active conversations past MAX_LISTED and `idle`
-    inactive ones; "" when there are none."""
+    inactive ones, ending with `see`, how to see the whole list; "" when there are none."""
     def n(k, word):
         return "%d %s%s" % (k, word, "" if k == 1 else "s")
+    tail = "; %s." % see if see else "."
     if more and idle:
-        return "%s and %s (%s) on your list are not listed." % (
-            n(more, "more active conversation"), n(idle, "inactive one"), INACTIVE)
+        return "%s and %s (%s) on your list are not listed%s" % (
+            n(more, "more active conversation"), n(idle, "inactive one"), INACTIVE, tail)
     if more:
-        return "%s on your list %s not listed." % (n(more, "more active conversation"), "is" if more == 1 else "are")
+        return "%s on your list %s not listed%s" % (n(more, "more active conversation"), "is" if more == 1 else "are", tail)
     if idle:
-        return "%s on your list %s inactive (%s) and %s not listed." % (
-            n(idle, "other conversation"), "is" if idle == 1 else "are", INACTIVE, "is" if idle == 1 else "are")
+        return "%s on your list %s inactive (%s) and %s not listed%s" % (
+            n(idle, "other conversation"), "is" if idle == 1 else "are", INACTIVE, "is" if idle == 1 else "are", tail)
     return ""
+
+
+def see_all(sid):
+    """How supervisor `sid` sees its whole list (unlisted())."""
+    return SEE_ALL_TOOLS if steward_table.uses_tools(sid) else SEE_ALL % os.path.basename(RELAY)
 
 
 def lead_open(directory, lead):
@@ -431,9 +445,9 @@ def model_words(rec):
     return model_name(rec["label"], rec["model"])[:TITLE_CHARS] + (" " + effort if effort else "")
 
 
-def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None, claude=None):
+def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), models=None, claude=None, idle=()):
     """`models`, when given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's
-    plans, `directory` when not given."""
+    plans, `directory` when not given. The line of a conversation in `idle` says it is inactive."""
     lines = []
     running = background(directory)
     paths = paths or {}
@@ -455,6 +469,8 @@ def lines_of(ids, names, now, directory, paths=None, roles=None, joined=(), mode
             parts.append("%d question%s for the user" % (questions, "" if questions == 1 else "s"))
         if m in joined:
             parts.append(JOINED)
+        if m in idle:
+            parts.append(IDLE_PART)
         where = "%s, %s" % (m, steward_table.label_of(m)) if other else m
         said = model_words(rec) if rec else ""
         if rec and models is not None:
@@ -660,11 +676,22 @@ def turn_text(sid, directory, own=None, record=True):
     joined = set(steward_table.by_new(table, sid))
     models = {}
     active = active_of(table, sid, ids, now, directory, paths, claude, found, times)
-    shown = active[:MAX_LISTED]
-    lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude)
-    left = unlisted(len(active) - len(shown), len(ids) - len(active))
-    if left:
-        lines.append(left)
+    # What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
+    # names the relay script in this script's own form, so that the digest kept is the same from either form.
+    told = None
+    if record:
+        shown = active[:MAX_LISTED]
+        lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude)
+        more, idle = len(active) - len(shown), len(ids) - len(active)
+        if more or idle:
+            told = lines + [unlisted(more, idle, see_all(sid))]
+            lines.append(unlisted(more, idle))
+    else:
+        # The whole list: the active ones, then the others, each marked.
+        on = set(active)
+        rest = [m for m in ids if m not in on]
+        shown = active + rest
+        lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude, set(rest))
     # A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
     seen_models = {m: v for m, v in steward_table.keyed(last.get("models")).items()
                    if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v)}
@@ -672,7 +699,7 @@ def turn_text(sid, directory, own=None, record=True):
     if last.get("digest") == digest and last.get("compacted", "") == compacted:
         text = lead(ids, roles, tools) + " Nothing has changed since your previous turn."
     else:
-        text = block(ids, names, now, seen, lines, roles, was, table, elsewhere, models, seen_models, tools)
+        text = block(ids, names, now, seen, told or lines, roles, was, table, elsewhere, models, seen_models, tools)
     # Without a seen file this is the steward's first turn, which reads the skill anyway.
     version = skill_version()
     if version and known and last.get("skill") != version:

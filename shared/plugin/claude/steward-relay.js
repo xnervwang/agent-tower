@@ -28,6 +28,7 @@
  *     <a message for it, sent once it is open>
  *     EOF]
  *     run-node steward-relay.js --windows [<plugin data directory>]
+ *     run-node steward-relay.js --list [<plugin data directory>]
  *     run-node steward-relay.js --handoff [<plugin data directory>] <<'EOF'
  *     <the user's words, where they should go, and why>
  *     EOF
@@ -98,6 +99,10 @@
  * cannot be temporary (plan_agent.TEMPORARY false, as for Antigravity, whose agy cannot delete one), the script refuses
  * --temp before it writes a request, and nothing is opened.
  * --windows prints the open windows and their folders.
+ *
+ * --list prints this steward's whole list as steward.js --list gives it: a line for each conversation on it, the active
+ * ones first and then the others, each of those marked inactive. The list at the start of each turn gives at most 30
+ * active ones and counts the rest. It changes nothing and needs no message from the user.
  *
  * --resume opens a conversation that no window shows, through Agent Tower, which picks the window (see below), and then
  * sends it the message, if one is given. One that is not running at all starts again that way, with no tab: in Agent
@@ -308,6 +313,9 @@ const DRAFT_NOT = {
 const HANDED = 'Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave '
   + 'the rest to the supervisor.';
 const NOT_HANDED = ' Say in your reply where it seems to belong, so the user decides.';
+/* --list for a conversation with nothing on its list. */
+const NOTHING_LISTED = 'No conversation is on your list now. The user ticks conversations for you in Agent Tower\'s Supervisor '
+  + 'panel, or asks you in this conversation to take one with --take.';
 
 const windows = steward_table.open_windows;
 /* The name a request's call gives this script: Agent Tower's window confirms a request only when its call names one of
@@ -617,6 +625,7 @@ const USAGE = 'usage: steward-relay.js [--rename | --close [--confirmed] | --ope
   + ' <session id, key or folder> [<plugin data directory>] < text\n'
   + '       steward-relay.js --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n'
   + '       steward-relay.js --suggest-title <session id or key> [<plugin data directory>] < title and reason\n'
+  + '       steward-relay.js --list [<plugin data directory>]\n'
   + '       steward-relay.js --handoff [<plugin data directory>] < text\n'
   + '       steward-relay.js --take-lead <session id or key> [--ask] [<plugin data directory>]\n'
   + '       steward-relay.js --hand-over <session id or key> [<plugin data directory>] < note\n'
@@ -1058,6 +1067,29 @@ function suggest_title(args) {
 }
 
 /* main()'s work: `argv` is the command line's words after the script. */
+/* --list: the whole list of the steward running this, as steward.js --list gives it. */
+function whole_list(args) {
+  const rest = args.filter((a) => a !== '--list');
+  if (rest.length > 1 || rest.some((a) => !isabs(a))) {
+    print(USAGE);
+    return 2;
+  }
+  const me = caller();
+  if (!me) {
+    print(not_run());
+    return 1;
+  }
+  const [data, sup] = folders(rest.length ? rest[0] : '');
+  if (!in_table(stewards_table(sup), me)) {
+    print(NOTHING_LISTED);
+    return 0;
+  }
+  const steward = require('./steward');
+  const mine = A.SOURCE_ID === steward_table.CLAUDE ? data : steward.own_dir(rest);
+  print(steward.turn_text(me, sup, mine, { record: false }) || NOTHING_LISTED);
+  return 0;
+}
+
 function run(argv) {
   utf8_output();
   let args = [...argv];
@@ -1066,6 +1098,7 @@ function run(argv) {
     print(said);
     return 2;
   }
+  if (args.includes('--list')) return whole_list(args);
   if (args.includes('--archive')) return archive(args);
   if (args.includes('--transfer')) return transfer(args);
   if (args.includes('--suggest-title')) return suggest_title(args);
@@ -1323,10 +1356,10 @@ function shared(action, me, given, text, data, said_at_ms, asking, other, named 
 Object.assign(module.exports, {
   WAIT_SECONDS, OPEN_WAIT_SECONDS, RESUME_WAIT_SECONDS, OTHER_WAIT_SECONDS, SUGGESTED, WINDOWS_DIR, FLAGS, ROW, ARCHIVE_MAX,
   TRANSFER_MAX, MAX_REASON, LIST, SWITCHES, VALUED, MODIFIERS, GONE, SHARED, NOT_MANAGED, BARE_HINT, TEMPORARY, NOT_TEMPORARY,
-  NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED,
+  NO_TEMPORARY, SHOWN, LEADS, NOT_TICKED, NOT_TICKED_UNSAID, MADE_ROOM, DONE, DRAFTED_HERE, DRAFT_NOT, HANDED, NOT_HANDED, NOTHING_LISTED,
   windows, SCRIPT, caller, not_run, folders, stamped, window_lines, stewards_table, handoff_check, made_room, ticked_said,
   input_given, resume_said, written, read_input, USAGE, gone, named_key, hinted, archive, said_at, transfer, model,
-  suggest_title, main, shared,
+  suggest_title, whole_list, main, shared,
 });
 
 if (require.main === module) run_cli(main);

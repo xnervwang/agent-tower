@@ -580,6 +580,15 @@ node <this plugin>/hooks/steward-peek.js <session id>
 Read with it rather than opening transcripts yourself. Keep what you learn in your answer, not in your plan: the
 conversation's own plan is where its work is recorded, and a copy in yours would go stale.
 
+To print your whole list as it stands now, a line for each conversation on it, the active ones first as in the list
+you get at the start of each turn and then the inactive ones, each marked inactive, run:
+
+```bash
+node <this plugin>/hooks/steward-relay.js --list
+```
+
+It records nothing, so the list at the start of your next turn still shows what changed since this turn's list.
+
 === other-agents
 Agent Tower also runs Codex, OpenCode and Antigravity conversations, and you can manage them too.
 

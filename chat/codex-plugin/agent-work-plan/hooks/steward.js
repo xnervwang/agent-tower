@@ -21,7 +21,9 @@
  * (steward_table.claude_plans()). The words that name what a supervisor runs name steward-relay.js for a supervisor that
  * runs it, a Claude Code or an Antigravity conversation (steward_table.SCRIPT_SOURCES), and the supervise_* tools for a
  * Codex or an OpenCode one (steward_table.uses_tools). With --list it gives the whole list whatever the last turn saw and
- * records nothing.
+ * records nothing: every conversation on it gets its line, the active ones first and then the others, each of those
+ * marked inactive, with no MAX_LISTED and no sentence that counts them. steward-relay.js --list prints the same text for
+ * a supervisor that runs it, as supervise_list does for one with the supervise_* tools.
  *
  * Agent Tower's Supervisor panel keeps who manages whom in stewards.json in its supervisors folder
  * (src/supervisors/table.js).
@@ -30,7 +32,7 @@
  * Claude Code's session records, what its plan has in progress, whether it has background work running, and how many
  * questions it has for the user. The line ends with the model and effort it uses next. Background work is what a window
  * last wrote in WORKING_FILE, used only while that window still runs. The others, and the active ones past MAX_LISTED, are
- * counted in one line (unlisted()). Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
+ * counted in one sentence (unlisted()), which says how to see the whole list. Which are active follows Agent Tower's src/supervisors/service.js isActive() with what
  * this hook can see (active_of()). Then what changed since the steward's previous turn, kept in <steward>.steward-seen in
  * the plugin's data directory, the steward named by steward_table.file_name().
  *
@@ -118,6 +120,12 @@ const ACTIVE_MS = 3600 * 1000;
 const BUSY_WORDS = ['working', 'running a command', 'waiting for the user', 'running'];
 const BUSY_ACTIVITIES = ['working', 'waiting', 'background'];
 const INACTIVE = 'not open, with nothing running, no question for the user and no activity in the last hour';
+// How the sentence that counts what the list leaves out says where to see the whole list: with the relay script, or with
+// the supervise_* tools (steward_table.uses_tools).
+const SEE_ALL = 'run %s --list to see the whole list';
+const SEE_ALL_TOOLS = 'supervise_list gives the whole list';
+// The part of a line that marks a conversation that is not active, in the whole list.
+const IDLE_PART = 'inactive';
 const MAX_DOING = 2;
 const TITLE_CHARS = 80;
 const STATE_WORDS = { busy: 'working', shell: 'running a command', waiting: 'waiting for the user', idle: 'idle' };
@@ -720,14 +728,21 @@ function active_of(table, sid, ids, now, directory, ...rest) {
   return out;
 }
 
-/* The sentence that counts what the list leaves out: `more` active conversations past MAX_LISTED and `idle` inactive
-   ones; "" when there are none. */
-function unlisted(more, idle) {
+/* unlisted(more, idle, see=''): the sentence that counts what the list leaves out: `more` active conversations past
+   MAX_LISTED and `idle` inactive ones, ending with `see`, how to see the whole list; "" when there are none. */
+function unlisted(more, idle, ...rest) {
+  const { see } = args_of(rest, ['see'], { see: '' });
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
-  if (more && idle) return `${n(more, 'more active conversation')} and ${n(idle, 'inactive one')} (${INACTIVE}) on your list are not listed.`;
-  if (more) return `${n(more, 'more active conversation')} on your list ${more === 1 ? 'is' : 'are'} not listed.`;
-  if (idle) return `${n(idle, 'other conversation')} on your list ${idle === 1 ? 'is' : 'are'} inactive (${INACTIVE}) and ${idle === 1 ? 'is' : 'are'} not listed.`;
+  const tail = see ? `; ${see}.` : '.';
+  if (more && idle) return `${n(more, 'more active conversation')} and ${n(idle, 'inactive one')} (${INACTIVE}) on your list are not listed${tail}`;
+  if (more) return `${n(more, 'more active conversation')} on your list ${more === 1 ? 'is' : 'are'} not listed${tail}`;
+  if (idle) return `${n(idle, 'other conversation')} on your list ${idle === 1 ? 'is' : 'are'} inactive (${INACTIVE}) and ${idle === 1 ? 'is' : 'are'} not listed${tail}`;
   return '';
+}
+
+/* How supervisor `sid` sees its whole list (unlisted()). */
+function see_all(sid) {
+  return steward_table.uses_tools(sid) ? SEE_ALL_TOOLS : fmt(SEE_ALL, path.basename(RELAY));
 }
 
 /**
@@ -878,14 +893,14 @@ function model_words(rec) {
 }
 
 /**
- * lines_of(ids, names, now, directory, paths=null, roles=null, joined=[], models=null, claude=null). `models`, when
- * given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's plans, `directory`
- * when not given.
+ * lines_of(ids, names, now, directory, paths=null, roles=null, joined=[], models=null, claude=null, idle=[]). `models`,
+ * when given, gets each conversation's [model, effort, words]. `claude` is the folder of Claude Code's plans,
+ * `directory` when not given. The line of a conversation in `idle` says it is inactive.
  */
 function lines_of(ids, names, now, directory, ...rest) {
-  const given = args_of(rest, ['paths', 'roles', 'joined', 'models', 'claude'],
-    { paths: null, roles: null, joined: [], models: null, claude: null });
-  const { joined, models, claude } = given;
+  const given = args_of(rest, ['paths', 'roles', 'joined', 'models', 'claude', 'idle'],
+    { paths: null, roles: null, joined: [], models: null, claude: null, idle: [] });
+  const { joined, models, claude, idle } = given;
   const lines = [];
   const running = background(directory);
   const paths = or(given.paths, {});
@@ -902,6 +917,7 @@ function lines_of(ids, names, now, directory, ...rest) {
     if (doing.length) parts.push(`doing: ${doing.join(' / ')}`);
     if (questions) parts.push(`${questions} question${questions === 1 ? '' : 's'} for the user`);
     if (contains(joined, m)) parts.push(JOINED);
+    if (contains(idle, m)) parts.push(IDLE_PART);
     const where = other ? `${m}, ${steward_table.label_of(m)}` : m;
     const said = py_truthy(rec) ? model_words(rec) : '';
     if (py_truthy(rec) && models !== null && models !== undefined) models[m] = [rec.model, rec.effort, said];
@@ -1158,10 +1174,27 @@ function turn_text(sid, directory, ...rest) {
   const joined = new Set(steward_table.by_new(table, sid));
   const models = {};
   const active = active_of(table, sid, ids, now, directory, paths, claude, found, times);
-  const shown = active.slice(0, MAX_LISTED);
-  const lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude);
-  const left = unlisted(active.length - shown.length, ids.length - active.length);
-  if (left) lines.push(left);
+  // What the list says, the counting sentence with how to see the whole list: `lines` without that last part, which
+  // names the relay script in this script's own form, so that the digest kept is the same from either form.
+  let shown;
+  let lines;
+  let told = null;
+  if (py_truthy(record)) {
+    shown = active.slice(0, MAX_LISTED);
+    lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude);
+    const more = active.length - shown.length;
+    const idle = ids.length - active.length;
+    if (more || idle) {
+      told = lines.concat([unlisted(more, idle, see_all(sid))]);
+      lines.push(unlisted(more, idle));
+    }
+  } else {
+    // The whole list: the active ones, then the others, each marked.
+    const on = new Set(active);
+    const rest_ = ids.filter((m) => !on.has(m));
+    shown = active.concat(rest_);
+    lines = lines_of(shown, names, now, directory, paths, roles, joined, models, claude, new Set(rest_));
+  }
   // A seen file from an older build has no models: a change of model or effort is reported once both turns have one.
   const seen_models = {};
   for (const [m, v] of items(steward_table.keyed(get(last, 'models')))) {
@@ -1171,7 +1204,7 @@ function turn_text(sid, directory, ...rest) {
   let text;
   if (get(last, 'digest') === digest && py_eq(get(last, 'compacted', ''), compacted)) {
     text = `${lead(ids, roles, tools)} Nothing has changed since your previous turn.`;
-  } else text = block(ids, names, now, seen, lines, roles, was, table, elsewhere, models, seen_models, tools);
+  } else text = block(ids, names, now, seen, told || lines, roles, was, table, elsewhere, models, seen_models, tools);
   // Without a seen file this is the steward's first turn, which reads the skill anyway.
   const version = skill_version();
   if (version && known && !py_eq(get(last, 'skill'), version)) text += `\n${fmt(elsewhere ? SKILL_CHANGED_ELSEWHERE : SKILL_CHANGED, version)}`;
@@ -1255,11 +1288,11 @@ function main(argv, io) {
 if (!EARLY) load();
 
 module.exports = {
-  nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
+  nothing_to_say, SEEN_SUFFIX, MAX_LISTED, ACTIVE_MS, BUSY_WORDS, BUSY_ACTIVITIES, INACTIVE, SEE_ALL, SEE_ALL_TOOLS, IDLE_PART, MAX_DOING, TITLE_CHARS, STATE_WORDS, STOPPED,
   HOOKS, RELAY, SKILLS, SKILL_CHANGED,
   SKILL_CHANGED_ELSEWHERE, WORKING_FILE, OTHERS_HINT, RELAYED, RELAYED_ELSEWHERE, ONLY_SENDS, NO_PROMPT, OBSERVED, TOLD_DIR, NO_LEAD,
   DECISIONS, FIRST_LINE, FIRST_LINE_KEY, TOLD_NOTE, JOINED, ROUTE_NEW, NO_OTHERS, NO_SUMMARY, MAX_SUMMARY, MAX_ROUTED, claude_dir, states,
-  background, plan_summary, managed_by, plan_of, active_of, unlisted, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
+  background, plan_summary, managed_by, plan_of, active_of, unlisted, see_all, lead_open, POWERSHELL_SINGLE, handoff_command, watched, still_led, told_file, tell_key,
   managed_note, roles_of, model_words, lines_of, folder_of, summary_of, route_note, skill_version, lead, block, compacted_mark,
   turn_text, own_dir, main,
 };
