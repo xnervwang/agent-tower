@@ -1,0 +1,17 @@
+{
+ "format": 1,
+ "at": 1699999990000,
+ "items": [
+  {
+   "sourceId": "opencode-plus",
+   "sessionId": "ses_000000000001Abc",
+   "activity": "working",
+   "here": true
+  },
+  {
+   "sourceId": "opencode",
+   "sessionId": "ses_000000000002Def",
+   "state": "unread"
+  }
+ ]
+}

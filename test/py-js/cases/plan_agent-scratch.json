@@ -1,0 +1,236 @@
+{
+ "module": "plan_agent",
+ "env": {
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg"
+ },
+ "calls": [
+  {
+   "get": "FALLBACK"
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "/h/.claude/projects/-work-repo/5e000000-0000-0000-0000-000000000001.jsonl",
+     "cwd": "/work/repo",
+     "hook_event_name": "Stop"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "/h/projects/-p/",
+     "cwd": "/work/repo"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "s.jsonl",
+     "cwd": "/work/r\u00e9po \ud83d\ude00"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "/s.jsonl",
+     "cwd": "/work/repo"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "//a//b//c",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "///s.jsonl",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": ""
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": null,
+     "cwd": ""
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": 5,
+     "cwd": 7
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "/x/projects/-p/sub/../s.jsonl"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000-0000-0000-0000-000000000001",
+     "transcript_path": "C:\\Users\\x\\.claude\\projects\\-p\\s.jsonl",
+     "cwd": "C:\\work\\repo"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": " 5e000000-0000 \n",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "\u00855E000000-AAAA\u3000",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e00000",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "xyz00000000",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "-5e000000",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "5e000000\nx",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": 12345678,
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": 1234567.5,
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": true,
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "session_id": "",
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {
+     "cwd": "/w"
+    }
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "scratch_dir",
+   "args": [
+    null
+   ]
+  }
+ ]
+}

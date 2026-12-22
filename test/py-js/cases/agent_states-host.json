@@ -1,0 +1,137 @@
+{
+  "note": "hosted() reads run/<this machine's name>/instances: this case exercises it only on a machine named testhost, e.g. unshare -r -u sh -c 'hostname testhost && node test/py-js/compare.js <case>'; elsewhere both sides find no host",
+  "module": "agent_states",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "files": "agent_states-host",
+  "calls": [
+    {
+      "function": "hosted"
+    },
+    {
+      "function": "hosted",
+      "args": [
+        "{ROOT}/host"
+      ]
+    },
+    {
+      "function": "hosted",
+      "kwargs": {
+        "home": "{ROOT}/host"
+      }
+    },
+    {
+      "function": "hosted",
+      "args": [
+        "{ROOT}/nohost"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "C1A0D000-1111-4222-8333-444400000001"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "claude-code:c1a0d000-1111-4222-8333-444400000001"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "opencode:ses_000000000002Def"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "ses_000000000002Def"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "antigravity:ag00000010"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "codex:older001"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "codex:floatpid"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "nope"
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "in_host",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1"
+      ],
+      "kwargs": {
+        "home": "{ROOT}/nohost"
+      }
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000
+      ]
+    },
+    {
+      "function": "read",
+      "args": [
+        1700000000000,
+        "{ROOT}/shared/attention",
+        "{ROOT}/host"
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:01a20000-0000-7000-8000-00000000c0d1",
+        1700000000000
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:winonly01",
+        1700000000000
+      ]
+    },
+    {
+      "function": "open_now",
+      "args": [
+        "codex:dead0001",
+        1700000000000
+      ]
+    }
+  ]
+}

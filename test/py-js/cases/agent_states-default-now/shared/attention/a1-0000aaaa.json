@@ -1,0 +1,12 @@
+{
+ "format": 1,
+ "at": 10000000000000000,
+ "items": [
+  {
+   "sourceId": "codex",
+   "sessionId": "future01",
+   "activity": "working",
+   "here": true
+  }
+ ]
+}

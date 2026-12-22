@@ -1,0 +1,644 @@
+{
+ "module": "steward-relay",
+ "files": "steward-relay-table",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude",
+  "CLAUDE_CODE_SESSION_ID": "a0000000-0000-4000-8000-000000000001"
+ },
+ "calls": [
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "--to"
+    ]
+   ]
+  },
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "--anyway"
+    ]
+   ]
+  },
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "--toe"
+    ]
+   ]
+  },
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "--"
+    ]
+   ]
+  },
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "gone",
+   "args": [
+    [
+     "b0000000-0000-4000-8000-000000000002",
+     "--constructor"
+    ]
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "2026-01-15 09:30:00 UTC"
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "2026-01-15T09:30:00"
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "2026-01-15 09:30:00+0200"
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "  2026-01-15 09:30:00.250Z "
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "x UTC"
+   ]
+  },
+  {
+   "function": "said_at",
+   "args": [
+    "1760000000000"
+   ]
+  },
+  {
+   "function": "hinted",
+   "args": [
+    "Not done: not one this supervisor manages",
+    "b0000000-0000-4000-8000-000000000002",
+    "b0000000-0000-4000-8000-000000000002"
+   ]
+  },
+  {
+   "function": "hinted",
+   "args": [
+    "Not done: not one this supervisor manages",
+    "codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61",
+    "codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61"
+   ]
+  },
+  {
+   "function": "hinted",
+   "args": [
+    "Not done: it is gone",
+    "b0000000-0000-4000-8000-000000000002",
+    "b0000000-0000-4000-8000-000000000002"
+   ]
+  },
+  {
+   "function": "hinted",
+   "args": [
+    "Not done: not one this supervisor manages",
+    "b0000000-0000-4000-8000-000000000002",
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "none",
+     "ticked": true
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "none",
+     "ticked": true
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "background",
+     "ticked": true,
+     "madeRoom": {
+      "key": "c0000000-0000-4000-8000-000000000003",
+      "title": "Shared build"
+     }
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "background",
+     "ticked": true,
+     "madeRoom": {
+      "key": "c0000000-0000-4000-8000-000000000003",
+      "title": "Shared build"
+     }
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "front",
+     "ticked": false,
+     "tickedReason": "your list is full."
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "front",
+     "ticked": false,
+     "tickedReason": "your list is full."
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "other",
+     "ticked": false,
+     "tickedReason": "  "
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "submitted",
+     "shown": "other",
+     "ticked": false,
+     "tickedReason": "  "
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "opened": true,
+     "reason": "it did not answer"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "opened": true,
+     "reason": "it did not answer"
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "notReceived",
+     "opened": true,
+     "reason": ""
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "notReceived",
+     "opened": true,
+     "reason": ""
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "reason": "no window said"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "uncertain",
+     "reason": "no window said"
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "refused",
+     "reason": "a window shows it"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "outcome": "refused",
+     "reason": "a window shows it"
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "reason": null
+    },
+    ""
+   ]
+  },
+  {
+   "function": "resume_said",
+   "args": [
+    {
+     "reason": null
+    },
+    "Carry on."
+   ]
+  },
+  {
+   "function": "ticked_said",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "ticked_said",
+   "args": [
+    {
+     "ticked": 1
+    }
+   ]
+  },
+  {
+   "function": "made_room",
+   "args": [
+    {
+     "madeRoom": {
+      "key": "c0000000-0000-4000-8000-000000000003"
+     }
+    }
+   ]
+  },
+  {
+   "function": "made_room",
+   "args": [
+    {
+     "madeRoom": {
+      "key": 3,
+      "title": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "made_room",
+   "args": [
+    {
+     "madeRoom": [
+      "c0000000-0000-4000-8000-000000000003"
+     ]
+    }
+   ]
+  },
+  {
+   "function": "made_room",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "window_lines",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "window_lines",
+   "args": [
+    [
+     {
+      "name": "A",
+      "folders": [
+       "/a",
+       "/b"
+      ]
+     },
+     {
+      "folders": []
+     },
+     {
+      "name": 0,
+      "folders": "/c"
+     }
+    ]
+   ]
+  },
+  {
+   "function": "window_lines",
+   "args": [
+    [
+     {
+      "name": "A",
+      "folders": [
+       "/a",
+       2
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "function": "stamped",
+   "args": [
+    {
+     "id": "x",
+     "action": "close"
+    },
+    "a0000000-0000-4000-8000-000000000001",
+    ""
+   ],
+   "kwargs": {
+    "to": "b0000000-0000-4000-8000-000000000002",
+    "confirmed": false
+   }
+  },
+  {
+   "function": "stamped",
+   "args": [
+    {
+     "id": "x"
+    },
+    "a0000000-0000-4000-8000-000000000001",
+    "text"
+   ]
+  },
+  {
+   "function": "not_run"
+  },
+  {
+   "function": "not_run",
+   "kwargs": {
+    "supervisor": false
+   }
+  },
+  {
+   "function": "not_run",
+   "args": [
+    false
+   ]
+  },
+  {
+   "function": "caller"
+  },
+  {
+   "function": "folders",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "folders",
+   "args": [
+    "/plans/here"
+   ]
+  },
+  {
+   "function": "named_key",
+   "args": [
+    "20000000-0000-4000-8000-000000000008",
+    "{ROOT}/shared/supervisors"
+   ]
+  },
+  {
+   "function": "named_key",
+   "args": [
+    "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61",
+    "{ROOT}/shared/supervisors"
+   ]
+  },
+  {
+   "function": "named_key",
+   "args": [
+    "Docs",
+    "{ROOT}/shared/supervisors"
+   ]
+  },
+  {
+   "function": "handoff_check",
+   "args": [
+    "{ROOT}/shared/supervisors",
+    "b0000000-0000-4000-8000-000000000002",
+    {}
+   ]
+  },
+  {
+   "function": "handoff_check",
+   "args": [
+    "{ROOT}/shared/supervisors",
+    "b0000000-0000-4000-8000-000000000002",
+    {
+     "a0000000-0000-4000-8000-000000000001": {
+      "manages": [
+       "b0000000-0000-4000-8000-000000000002"
+      ],
+      "all": false,
+      "allSkip": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "input_given"
+  },
+  {
+   "get": "WAIT_SECONDS"
+  },
+  {
+   "get": "OPEN_WAIT_SECONDS"
+  },
+  {
+   "get": "RESUME_WAIT_SECONDS"
+  },
+  {
+   "get": "OTHER_WAIT_SECONDS"
+  },
+  {
+   "get": "SUGGESTED"
+  },
+  {
+   "get": "WINDOWS_DIR"
+  },
+  {
+   "get": "FLAGS"
+  },
+  {
+   "get": "ROW"
+  },
+  {
+   "get": "ARCHIVE_MAX"
+  },
+  {
+   "get": "TRANSFER_MAX"
+  },
+  {
+   "get": "MAX_REASON"
+  },
+  {
+   "get": "LIST"
+  },
+  {
+   "get": "SWITCHES"
+  },
+  {
+   "get": "VALUED"
+  },
+  {
+   "get": "MODIFIERS"
+  },
+  {
+   "get": "GONE"
+  },
+  {
+   "get": "SHARED"
+  },
+  {
+   "get": "NOT_MANAGED"
+  },
+  {
+   "get": "BARE_HINT"
+  },
+  {
+   "get": "TEMPORARY"
+  },
+  {
+   "get": "NOT_TEMPORARY"
+  },
+  {
+   "get": "NO_TEMPORARY"
+  },
+  {
+   "get": "SHOWN"
+  },
+  {
+   "get": "LEADS"
+  },
+  {
+   "get": "NOT_TICKED"
+  },
+  {
+   "get": "NOT_TICKED_UNSAID"
+  },
+  {
+   "get": "MADE_ROOM"
+  },
+  {
+   "get": "DONE"
+  },
+  {
+   "get": "DRAFTED_HERE"
+  },
+  {
+   "get": "DRAFT_NOT"
+  },
+  {
+   "get": "HANDED"
+  },
+  {
+   "get": "NOT_HANDED"
+  },
+  {
+   "get": "SCRIPT"
+  },
+  {
+   "get": "USAGE"
+  }
+ ]
+}

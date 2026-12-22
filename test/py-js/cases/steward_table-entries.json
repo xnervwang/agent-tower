@@ -1,0 +1,1210 @@
+{
+  "module": "steward_table",
+  "env": {
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": ""
+  },
+  "calls": [
+    {
+      "function": "entries_of",
+      "args": [
+        {
+          "version": 5,
+          "stewards": {
+            "11111111-1111-4111-8111-111111111111": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB",
+                "11111111-1111-4111-8111-111111111111",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                42,
+                null,
+                "bad",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee",
+                "opencode:ses_AbCdEf1234",
+                "cccccccc-3333-4333-8333-cccccccccccc\n"
+              ],
+              "ticked": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "bad"
+              ],
+              "names": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "Build",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": 7,
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "Agy",
+                "other": "x"
+              },
+              "paths": {
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "/plans/dddddddd-4444-4444-8444-dddddddddddd.json",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "plans/eeeeeeee-5555-4555-8555-eeeeeeeeeeee.json",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/",
+                "opencode:ses_AbCdEf1234": "/p/ses_AbCdEf1234.json"
+              },
+              "since": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": 5,
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": -1,
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "3",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": 2.5,
+                "opencode-plus:ses_AbCdEf1234": 9
+              },
+              "allSince": 4,
+              "at": 3,
+              "all": true,
+              "allSkip": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "22222222-2222-4222-8222-222222222222",
+                "bad"
+              ],
+              "title": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "newSince": 10,
+              "newSkip": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "x"
+              ],
+              "newBefore": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "byNew": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "bad"
+              ]
+            },
+            "22222222-2222-4222-8222-222222222222": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "33333333-3333-4333-8333-333333333333"
+              ],
+              "at": 1,
+              "all": "yes",
+              "allSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "title": 5,
+              "newSince": -4,
+              "newSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "byNew": "x",
+              "ticked": "x"
+            },
+            "abcdef12": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": "soon"
+            },
+            "33333333-3333-4333-8333-333333333333": {
+              "manages": [],
+              "at": 2,
+              "newSince": 6
+            },
+            "codex:Sup-Thread_01": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "dddddddd-4444-4444-8444-dddddddddddd"
+              ],
+              "at": 2,
+              "title": "Codex supervisor"
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "at": 0,
+              "title": "earlier"
+            },
+            "opencode:ses_AbCdEf1234": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+              ],
+              "at": 0,
+              "title": "in use"
+            },
+            "nope": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ]
+            },
+            "44444444-4444-4444-8444-444444444444": "not an entry",
+            "claude-code:44444444-4444-4444-8444-444444444444": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": 9
+            }
+          },
+          "leads": {
+            "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": {
+              "lead": "11111111-1111-4111-8111-111111111111",
+              "term": "3",
+              "at": -1,
+              "why": "unknown",
+              "was": "22222222-2222-4222-8222-222222222222",
+              "pending": {
+                "to": "x",
+                "at": 1
+              },
+              "tell": {
+                "kind": "shout",
+                "text": "x"
+              }
+            },
+            "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": {
+              "lead": "22222222-2222-4222-8222-222222222222",
+              "term": 2.7,
+              "at": 10.5,
+              "why": "takeover",
+              "was": "bad",
+              "pending": {
+                "to": "codex:Sup-Thread_01",
+                "at": 5,
+                "by": "panel"
+              },
+              "tell": {
+                "kind": "handover",
+                "from": "11111111-1111-4111-8111-111111111111",
+                "text": "📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "at": 7
+              }
+            },
+            "codex:dddddddd-4444-4444-8444-dddddddddddd": {
+              "lead": "codex:Sup-Thread_01",
+              "term": 1,
+              "why": [
+                "first"
+              ],
+              "pending": {
+                "to": "33333333-3333-4333-8333-333333333333",
+                "by": "other"
+              },
+              "tell": {
+                "kind": "intro",
+                "text": 5
+              }
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "lead": "opencode:ses_AbCdEf1234",
+              "term": 4,
+              "at": 1,
+              "why": "first",
+              "tell": {
+                "kind": "farewell",
+                "from": "opencode-plus:ses_AbCdEf1234",
+                "text": ""
+              }
+            },
+            "bad": {
+              "lead": "11111111-1111-4111-8111-111111111111"
+            },
+            "cccccccc-3333-4333-8333-cccccccccccc": "not an entry",
+            "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": {
+              "lead": 7,
+              "term": true,
+              "at": true,
+              "why": null,
+              "was": null,
+              "pending": "x",
+              "tell": null
+            }
+          },
+          "tickets": {
+            "11111111-1111-4111-8111-111111111111 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 40,
+              "term": 3
+            },
+            "22222222-2222-4222-8222-222222222222 BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": {
+              "at": 1.5,
+              "term": 2.9
+            },
+            "11111111-1111-4111-8111-111111111111": {
+              "at": 1,
+              "term": 1
+            },
+            "nobody aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 1,
+              "term": 1
+            },
+            "11111111-1111-4111-8111-111111111111 cccccccc-3333-4333-8333-cccccccccccc extra": {
+              "at": 2,
+              "term": 2
+            },
+            "11111111-1111-4111-8111-111111111111  cccccccc-3333-4333-8333-cccccccccccc": {
+              "at": 3
+            },
+            "codex:Sup-Thread_01 codex:dddddddd-4444-4444-8444-dddddddddddd": "x",
+            "opencode:ses_AbCdEf1234 opencode-plus:ses_AbCdEf1234": {
+              "at": -5,
+              "term": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "leads_of",
+      "args": [
+        {
+          "version": 5,
+          "stewards": {
+            "11111111-1111-4111-8111-111111111111": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB",
+                "11111111-1111-4111-8111-111111111111",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                42,
+                null,
+                "bad",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee",
+                "opencode:ses_AbCdEf1234",
+                "cccccccc-3333-4333-8333-cccccccccccc\n"
+              ],
+              "ticked": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "bad"
+              ],
+              "names": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "Build",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": 7,
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "Agy",
+                "other": "x"
+              },
+              "paths": {
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "/plans/dddddddd-4444-4444-8444-dddddddddddd.json",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "plans/eeeeeeee-5555-4555-8555-eeeeeeeeeeee.json",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/",
+                "opencode:ses_AbCdEf1234": "/p/ses_AbCdEf1234.json"
+              },
+              "since": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": 5,
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": -1,
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "3",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": 2.5,
+                "opencode-plus:ses_AbCdEf1234": 9
+              },
+              "allSince": 4,
+              "at": 3,
+              "all": true,
+              "allSkip": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "22222222-2222-4222-8222-222222222222",
+                "bad"
+              ],
+              "title": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "newSince": 10,
+              "newSkip": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "x"
+              ],
+              "newBefore": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "byNew": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "bad"
+              ]
+            },
+            "22222222-2222-4222-8222-222222222222": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "33333333-3333-4333-8333-333333333333"
+              ],
+              "at": 1,
+              "all": "yes",
+              "allSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "title": 5,
+              "newSince": -4,
+              "newSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "byNew": "x",
+              "ticked": "x"
+            },
+            "abcdef12": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": "soon"
+            },
+            "33333333-3333-4333-8333-333333333333": {
+              "manages": [],
+              "at": 2,
+              "newSince": 6
+            },
+            "codex:Sup-Thread_01": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "dddddddd-4444-4444-8444-dddddddddddd"
+              ],
+              "at": 2,
+              "title": "Codex supervisor"
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "at": 0,
+              "title": "earlier"
+            },
+            "opencode:ses_AbCdEf1234": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+              ],
+              "at": 0,
+              "title": "in use"
+            },
+            "nope": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ]
+            },
+            "44444444-4444-4444-8444-444444444444": "not an entry",
+            "claude-code:44444444-4444-4444-8444-444444444444": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": 9
+            }
+          },
+          "leads": {
+            "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": {
+              "lead": "11111111-1111-4111-8111-111111111111",
+              "term": "3",
+              "at": -1,
+              "why": "unknown",
+              "was": "22222222-2222-4222-8222-222222222222",
+              "pending": {
+                "to": "x",
+                "at": 1
+              },
+              "tell": {
+                "kind": "shout",
+                "text": "x"
+              }
+            },
+            "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": {
+              "lead": "22222222-2222-4222-8222-222222222222",
+              "term": 2.7,
+              "at": 10.5,
+              "why": "takeover",
+              "was": "bad",
+              "pending": {
+                "to": "codex:Sup-Thread_01",
+                "at": 5,
+                "by": "panel"
+              },
+              "tell": {
+                "kind": "handover",
+                "from": "11111111-1111-4111-8111-111111111111",
+                "text": "📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "at": 7
+              }
+            },
+            "codex:dddddddd-4444-4444-8444-dddddddddddd": {
+              "lead": "codex:Sup-Thread_01",
+              "term": 1,
+              "why": [
+                "first"
+              ],
+              "pending": {
+                "to": "33333333-3333-4333-8333-333333333333",
+                "by": "other"
+              },
+              "tell": {
+                "kind": "intro",
+                "text": 5
+              }
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "lead": "opencode:ses_AbCdEf1234",
+              "term": 4,
+              "at": 1,
+              "why": "first",
+              "tell": {
+                "kind": "farewell",
+                "from": "opencode-plus:ses_AbCdEf1234",
+                "text": ""
+              }
+            },
+            "bad": {
+              "lead": "11111111-1111-4111-8111-111111111111"
+            },
+            "cccccccc-3333-4333-8333-cccccccccccc": "not an entry",
+            "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": {
+              "lead": 7,
+              "term": true,
+              "at": true,
+              "why": null,
+              "was": null,
+              "pending": "x",
+              "tell": null
+            }
+          },
+          "tickets": {
+            "11111111-1111-4111-8111-111111111111 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 40,
+              "term": 3
+            },
+            "22222222-2222-4222-8222-222222222222 BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": {
+              "at": 1.5,
+              "term": 2.9
+            },
+            "11111111-1111-4111-8111-111111111111": {
+              "at": 1,
+              "term": 1
+            },
+            "nobody aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 1,
+              "term": 1
+            },
+            "11111111-1111-4111-8111-111111111111 cccccccc-3333-4333-8333-cccccccccccc extra": {
+              "at": 2,
+              "term": 2
+            },
+            "11111111-1111-4111-8111-111111111111  cccccccc-3333-4333-8333-cccccccccccc": {
+              "at": 3
+            },
+            "codex:Sup-Thread_01 codex:dddddddd-4444-4444-8444-dddddddddddd": "x",
+            "opencode:ses_AbCdEf1234 opencode-plus:ses_AbCdEf1234": {
+              "at": -5,
+              "term": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "tickets_of",
+      "args": [
+        {
+          "version": 5,
+          "stewards": {
+            "11111111-1111-4111-8111-111111111111": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB",
+                "11111111-1111-4111-8111-111111111111",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                42,
+                null,
+                "bad",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee",
+                "opencode:ses_AbCdEf1234",
+                "cccccccc-3333-4333-8333-cccccccccccc\n"
+              ],
+              "ticked": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                "bad"
+              ],
+              "names": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "Build",
+                "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": 7,
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "Agy",
+                "other": "x"
+              },
+              "paths": {
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "/plans/dddddddd-4444-4444-8444-dddddddddddd.json",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "plans/eeeeeeee-5555-4555-8555-eeeeeeeeeeee.json",
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/",
+                "opencode:ses_AbCdEf1234": "/p/ses_AbCdEf1234.json"
+              },
+              "since": {
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": 5,
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": -1,
+                "codex:dddddddd-4444-4444-8444-dddddddddddd": "3",
+                "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": 2.5,
+                "opencode-plus:ses_AbCdEf1234": 9
+              },
+              "allSince": 4,
+              "at": 3,
+              "all": true,
+              "allSkip": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "22222222-2222-4222-8222-222222222222",
+                "bad"
+              ],
+              "title": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "newSince": 10,
+              "newSkip": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "x"
+              ],
+              "newBefore": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "byNew": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "bad"
+              ]
+            },
+            "22222222-2222-4222-8222-222222222222": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                "33333333-3333-4333-8333-333333333333"
+              ],
+              "at": 1,
+              "all": "yes",
+              "allSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "title": 5,
+              "newSince": -4,
+              "newSkip": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "byNew": "x",
+              "ticked": "x"
+            },
+            "abcdef12": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": "soon"
+            },
+            "33333333-3333-4333-8333-333333333333": {
+              "manages": [],
+              "at": 2,
+              "newSince": 6
+            },
+            "codex:Sup-Thread_01": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc",
+                "dddddddd-4444-4444-8444-dddddddddddd"
+              ],
+              "at": 2,
+              "title": "Codex supervisor"
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ],
+              "at": 0,
+              "title": "earlier"
+            },
+            "opencode:ses_AbCdEf1234": {
+              "manages": [
+                "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+              ],
+              "at": 0,
+              "title": "in use"
+            },
+            "nope": {
+              "manages": [
+                "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+              ]
+            },
+            "44444444-4444-4444-8444-444444444444": "not an entry",
+            "claude-code:44444444-4444-4444-8444-444444444444": {
+              "manages": [
+                "cccccccc-3333-4333-8333-cccccccccccc"
+              ],
+              "at": 9
+            }
+          },
+          "leads": {
+            "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": {
+              "lead": "11111111-1111-4111-8111-111111111111",
+              "term": "3",
+              "at": -1,
+              "why": "unknown",
+              "was": "22222222-2222-4222-8222-222222222222",
+              "pending": {
+                "to": "x",
+                "at": 1
+              },
+              "tell": {
+                "kind": "shout",
+                "text": "x"
+              }
+            },
+            "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": {
+              "lead": "22222222-2222-4222-8222-222222222222",
+              "term": 2.7,
+              "at": 10.5,
+              "why": "takeover",
+              "was": "bad",
+              "pending": {
+                "to": "codex:Sup-Thread_01",
+                "at": 5,
+                "by": "panel"
+              },
+              "tell": {
+                "kind": "handover",
+                "from": "11111111-1111-4111-8111-111111111111",
+                "text": "📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "at": 7
+              }
+            },
+            "codex:dddddddd-4444-4444-8444-dddddddddddd": {
+              "lead": "codex:Sup-Thread_01",
+              "term": 1,
+              "why": [
+                "first"
+              ],
+              "pending": {
+                "to": "33333333-3333-4333-8333-333333333333",
+                "by": "other"
+              },
+              "tell": {
+                "kind": "intro",
+                "text": 5
+              }
+            },
+            "opencode-plus:ses_AbCdEf1234": {
+              "lead": "opencode:ses_AbCdEf1234",
+              "term": 4,
+              "at": 1,
+              "why": "first",
+              "tell": {
+                "kind": "farewell",
+                "from": "opencode-plus:ses_AbCdEf1234",
+                "text": ""
+              }
+            },
+            "bad": {
+              "lead": "11111111-1111-4111-8111-111111111111"
+            },
+            "cccccccc-3333-4333-8333-cccccccccccc": "not an entry",
+            "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": {
+              "lead": 7,
+              "term": true,
+              "at": true,
+              "why": null,
+              "was": null,
+              "pending": "x",
+              "tell": null
+            }
+          },
+          "tickets": {
+            "11111111-1111-4111-8111-111111111111 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 40,
+              "term": 3
+            },
+            "22222222-2222-4222-8222-222222222222 BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": {
+              "at": 1.5,
+              "term": 2.9
+            },
+            "11111111-1111-4111-8111-111111111111": {
+              "at": 1,
+              "term": 1
+            },
+            "nobody aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+              "at": 1,
+              "term": 1
+            },
+            "11111111-1111-4111-8111-111111111111 cccccccc-3333-4333-8333-cccccccccccc extra": {
+              "at": 2,
+              "term": 2
+            },
+            "11111111-1111-4111-8111-111111111111  cccccccc-3333-4333-8333-cccccccccccc": {
+              "at": 3
+            },
+            "codex:Sup-Thread_01 codex:dddddddd-4444-4444-8444-dddddddddddd": "x",
+            "opencode:ses_AbCdEf1234 opencode-plus:ses_AbCdEf1234": {
+              "at": -5,
+              "term": -1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "function": "entries_of",
+      "args": [
+        [
+          {
+            "version": 5,
+            "stewards": {
+              "11111111-1111-4111-8111-111111111111": {
+                "manages": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                  "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB",
+                  "11111111-1111-4111-8111-111111111111",
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                  42,
+                  null,
+                  "bad",
+                  "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                  "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee",
+                  "opencode:ses_AbCdEf1234",
+                  "cccccccc-3333-4333-8333-cccccccccccc\n"
+                ],
+                "ticked": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                  "codex:dddddddd-4444-4444-8444-dddddddddddd",
+                  "bad"
+                ],
+                "names": {
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "Build",
+                  "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                  "codex:dddddddd-4444-4444-8444-dddddddddddd": 7,
+                  "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "Agy",
+                  "other": "x"
+                },
+                "paths": {
+                  "codex:dddddddd-4444-4444-8444-dddddddddddd": "/plans/dddddddd-4444-4444-8444-dddddddddddd.json",
+                  "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": "plans/eeeeeeee-5555-4555-8555-eeeeeeeeeeee.json",
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "/plans/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json/",
+                  "opencode:ses_AbCdEf1234": "/p/ses_AbCdEf1234.json"
+                },
+                "since": {
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": 5,
+                  "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": -1,
+                  "codex:dddddddd-4444-4444-8444-dddddddddddd": "3",
+                  "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": 2.5,
+                  "opencode-plus:ses_AbCdEf1234": 9
+                },
+                "allSince": 4,
+                "at": 3,
+                "all": true,
+                "allSkip": [
+                  "cccccccc-3333-4333-8333-cccccccccccc",
+                  "22222222-2222-4222-8222-222222222222",
+                  "bad"
+                ],
+                "title": "👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑👑xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "newSince": 10,
+                "newSkip": [
+                  "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                  "x"
+                ],
+                "newBefore": [
+                  "cccccccc-3333-4333-8333-cccccccccccc"
+                ],
+                "byNew": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                  "cccccccc-3333-4333-8333-cccccccccccc",
+                  "bad"
+                ]
+              },
+              "22222222-2222-4222-8222-222222222222": {
+                "manages": [
+                  "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+                  "33333333-3333-4333-8333-333333333333"
+                ],
+                "at": 1,
+                "all": "yes",
+                "allSkip": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+                ],
+                "title": 5,
+                "newSince": -4,
+                "newSkip": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+                ],
+                "byNew": "x",
+                "ticked": "x"
+              },
+              "abcdef12": {
+                "manages": [
+                  "cccccccc-3333-4333-8333-cccccccccccc"
+                ],
+                "at": "soon"
+              },
+              "33333333-3333-4333-8333-333333333333": {
+                "manages": [],
+                "at": 2,
+                "newSince": 6
+              },
+              "codex:Sup-Thread_01": {
+                "manages": [
+                  "cccccccc-3333-4333-8333-cccccccccccc",
+                  "dddddddd-4444-4444-8444-dddddddddddd"
+                ],
+                "at": 2,
+                "title": "Codex supervisor"
+              },
+              "opencode-plus:ses_AbCdEf1234": {
+                "manages": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+                ],
+                "at": 0,
+                "title": "earlier"
+              },
+              "opencode:ses_AbCdEf1234": {
+                "manages": [
+                  "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+                ],
+                "at": 0,
+                "title": "in use"
+              },
+              "nope": {
+                "manages": [
+                  "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+                ]
+              },
+              "44444444-4444-4444-8444-444444444444": "not an entry",
+              "claude-code:44444444-4444-4444-8444-444444444444": {
+                "manages": [
+                  "cccccccc-3333-4333-8333-cccccccccccc"
+                ],
+                "at": 9
+              }
+            },
+            "leads": {
+              "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA": {
+                "lead": "11111111-1111-4111-8111-111111111111",
+                "term": "3",
+                "at": -1,
+                "why": "unknown",
+                "was": "22222222-2222-4222-8222-222222222222",
+                "pending": {
+                  "to": "x",
+                  "at": 1
+                },
+                "tell": {
+                  "kind": "shout",
+                  "text": "x"
+                }
+              },
+              "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb": {
+                "lead": "22222222-2222-4222-8222-222222222222",
+                "term": 2.7,
+                "at": 10.5,
+                "why": "takeover",
+                "was": "bad",
+                "pending": {
+                  "to": "codex:Sup-Thread_01",
+                  "at": 5,
+                  "by": "panel"
+                },
+                "tell": {
+                  "kind": "handover",
+                  "from": "11111111-1111-4111-8111-111111111111",
+                  "text": "📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩📩yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                  "at": 7
+                }
+              },
+              "codex:dddddddd-4444-4444-8444-dddddddddddd": {
+                "lead": "codex:Sup-Thread_01",
+                "term": 1,
+                "why": [
+                  "first"
+                ],
+                "pending": {
+                  "to": "33333333-3333-4333-8333-333333333333",
+                  "by": "other"
+                },
+                "tell": {
+                  "kind": "intro",
+                  "text": 5
+                }
+              },
+              "opencode-plus:ses_AbCdEf1234": {
+                "lead": "opencode:ses_AbCdEf1234",
+                "term": 4,
+                "at": 1,
+                "why": "first",
+                "tell": {
+                  "kind": "farewell",
+                  "from": "opencode-plus:ses_AbCdEf1234",
+                  "text": ""
+                }
+              },
+              "bad": {
+                "lead": "11111111-1111-4111-8111-111111111111"
+              },
+              "cccccccc-3333-4333-8333-cccccccccccc": "not an entry",
+              "antigravity:eeeeeeee-5555-4555-8555-eeeeeeeeeeee": {
+                "lead": 7,
+                "term": true,
+                "at": true,
+                "why": null,
+                "was": null,
+                "pending": "x",
+                "tell": null
+              }
+            },
+            "tickets": {
+              "11111111-1111-4111-8111-111111111111 aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+                "at": 40,
+                "term": 3
+              },
+              "22222222-2222-4222-8222-222222222222 BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB": {
+                "at": 1.5,
+                "term": 2.9
+              },
+              "11111111-1111-4111-8111-111111111111": {
+                "at": 1,
+                "term": 1
+              },
+              "nobody aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": {
+                "at": 1,
+                "term": 1
+              },
+              "11111111-1111-4111-8111-111111111111 cccccccc-3333-4333-8333-cccccccccccc extra": {
+                "at": 2,
+                "term": 2
+              },
+              "11111111-1111-4111-8111-111111111111  cccccccc-3333-4333-8333-cccccccccccc": {
+                "at": 3
+              },
+              "codex:Sup-Thread_01 codex:dddddddd-4444-4444-8444-dddddddddddd": "x",
+              "opencode:ses_AbCdEf1234 opencode-plus:ses_AbCdEf1234": {
+                "at": -5,
+                "term": -1
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "function": "leads_of",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "tickets_of",
+      "args": [
+        "x"
+      ]
+    },
+    {
+      "function": "entries_of",
+      "args": [
+        {
+          "stewards": [
+            "11111111-1111-4111-8111-111111111111"
+          ]
+        }
+      ]
+    },
+    {
+      "function": "leads_of",
+      "args": [
+        {
+          "leads": [
+            "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+          ]
+        }
+      ]
+    },
+    {
+      "function": "tickets_of",
+      "args": [
+        {
+          "tickets": 5
+        }
+      ]
+    },
+    {
+      "function": "settle",
+      "args": [
+        {
+          "11111111-1111-4111-8111-111111111111": {
+            "manages": [
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+              "22222222-2222-4222-8222-222222222222",
+              "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+              "44444444-4444-4444-8444-444444444444"
+            ],
+            "ticked": null,
+            "names": {
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "one",
+              "22222222-2222-4222-8222-222222222222": "two",
+              "44444444-4444-4444-8444-444444444444": "four"
+            },
+            "paths": {
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": "/p/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa.json",
+              "44444444-4444-4444-8444-444444444444": "/p/44444444-4444-4444-8444-444444444444.json"
+            },
+            "since": {
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa": 1,
+              "22222222-2222-4222-8222-222222222222": 2,
+              "44444444-4444-4444-8444-444444444444": 3
+            },
+            "allSince": 0,
+            "at": 5,
+            "all": false,
+            "allSkip": [],
+            "title": "first",
+            "newSince": 0,
+            "newSkip": [],
+            "newBefore": [],
+            "byNew": [
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+              "22222222-2222-4222-8222-222222222222",
+              "44444444-4444-4444-8444-444444444444"
+            ]
+          },
+          "22222222-2222-4222-8222-222222222222": {
+            "manages": [
+              "cccccccc-3333-4333-8333-cccccccccccc"
+            ],
+            "ticked": [
+              "cccccccc-3333-4333-8333-cccccccccccc"
+            ],
+            "names": {},
+            "paths": {},
+            "since": {},
+            "allSince": 3,
+            "at": 1,
+            "all": true,
+            "allSkip": [
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+              "cccccccc-3333-4333-8333-cccccccccccc"
+            ],
+            "title": "",
+            "newSince": 0,
+            "newSkip": [],
+            "newBefore": [],
+            "byNew": []
+          },
+          "33333333-3333-4333-8333-333333333333": {
+            "manages": [
+              "22222222-2222-4222-8222-222222222222"
+            ],
+            "ticked": null,
+            "names": {
+              "22222222-2222-4222-8222-222222222222": "x"
+            },
+            "paths": {},
+            "since": {},
+            "allSince": 0,
+            "at": 2,
+            "all": false,
+            "allSkip": [],
+            "title": "late",
+            "newSince": 0,
+            "newSkip": [],
+            "newBefore": [],
+            "byNew": [
+              "22222222-2222-4222-8222-222222222222"
+            ]
+          },
+          "44444444-4444-4444-8444-444444444444": {
+            "manages": [
+              "11111111-1111-4111-8111-111111111111"
+            ],
+            "ticked": null,
+            "names": {},
+            "paths": {},
+            "since": {},
+            "allSince": 0,
+            "at": 5,
+            "all": false,
+            "allSkip": [],
+            "title": "tie",
+            "newSince": 2,
+            "newSkip": [
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+            ],
+            "newBefore": [
+              "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+            ],
+            "byNew": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "settle",
+      "args": [
+        {
+          "11111111-1111-4111-8111-111111111111": {
+            "manages": [
+              "22222222-2222-4222-8222-222222222222"
+            ],
+            "ticked": null,
+            "names": {},
+            "at": 1,
+            "all": false,
+            "newSince": 0
+          },
+          "22222222-2222-4222-8222-222222222222": {
+            "manages": [
+              "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+            ],
+            "ticked": null,
+            "names": {},
+            "at": 2,
+            "all": false,
+            "newSince": 0
+          }
+        }
+      ]
+    },
+    {
+      "function": "settle",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        {
+          "manages": [],
+          "all": false,
+          "newSince": 0
+        }
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        {
+          "manages": [
+            "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+          ],
+          "all": false,
+          "newSince": 0
+        }
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        {
+          "manages": [],
+          "all": true,
+          "newSince": 0
+        }
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        {
+          "manages": [],
+          "all": false,
+          "newSince": 3
+        }
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        {}
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "is_steward",
+      "args": [
+        []
+      ]
+    }
+  ]
+}

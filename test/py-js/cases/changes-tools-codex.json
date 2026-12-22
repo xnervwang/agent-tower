@@ -1,0 +1,22 @@
+{"agent": "codex", "module": "changes", "calls": [
+  {"function": "changes", "args": ["apply_patch", "*** Begin Patch\n*** Add File: a\n+x\n*** End Patch"]},
+  {"function": "changes", "args": ["Write", {}]},
+  {"function": "changes", "args": ["Edit", {}]},
+  {"function": "changes", "args": ["NotebookEdit", {}]},
+  {"function": "changes", "args": ["exec_command", "{\"cmd\": \"git push\"}"]},
+  {"function": "changes", "args": ["exec_command", "{\"cmd\": \"git status\", \"workdir\": \"/w\", \"yield_time_ms\": 1000}"]},
+  {"function": "changes", "args": ["exec_command", "{\"cmd\": [\"bash\", \"-lc\", \"cat > f <<'EOF'\\nx\\nEOF\"]}"]},
+  {"function": "changes", "args": ["shell", "{\"command\": [\"bash\", \"-lc\", \"rm -rf b\"]}"]},
+  {"function": "changes", "args": ["shell", "{\"command\": [\"ls\", \"-la\"]}"]},
+  {"function": "changes", "args": ["local_shell", "{\"command\": [\"ls\"]}"]},
+  {"function": "changes", "args": ["local_shell", {"command": ["touch", "x"]}]},
+  {"function": "changes", "args": ["shell_command", "{\"command\": \"Set-Content a b\", \"workdir\": \"/w\"}"]},
+  {"function": "changes", "args": ["shell_command", "{\"command\": \"git status --short\"}"]},
+  {"function": "changes", "args": ["shell_command", "{\"command\": \"echo x > f\", \"timeout_ms\": 1e3, \"t\": NaN}"]},
+  {"function": "changes", "args": ["exec_command", "rm -rf not-json"]},
+  {"function": "changes", "args": ["exec_command", "{\"cmd\": \"ls\""]},
+  {"function": "changes", "args": ["Bash", {"command": "cp a b"}]},
+  {"function": "changes", "args": ["PowerShell", {"command": "rm x"}]},
+  {"function": "changes", "args": ["update_plan", "{\"plan\": []}"]},
+  {"function": "shell_command", "args": ["{\"command\": [\"powershell.exe\", \"-Command\", \"Get-Content a\"], \"workdir\": \"C:\\\\w\"}"]}
+]}

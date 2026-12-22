@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 67108867,
+ "startedAt": 9,
+ "at": 1,
+ "conversations": {
+  "codex:dead0001": {
+   "engine": "codex",
+   "id": "dead0001",
+   "state": "working",
+   "title": "dead0001",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}
