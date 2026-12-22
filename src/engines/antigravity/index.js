@@ -14,7 +14,8 @@
  * for a conversation reads the channels and environment of the window it is in, and the log names that window
  * (chat/src/antigravity/handle.js). One agy still runs every conversation of the host.
  *
- * agy signs in with `agy acp --login` in a terminal, which works over SSH too. Its conversation ids are UUIDs of
+ * agy signs in with `agy acp --login` in a terminal, which works over SSH too; signedIn(channel) asks agy on a channel
+ * first, with `agy login --status`. Its conversation ids are UUIDs of
  * version 4, the shape of Claude Code's, so owns() goes by what agy listed and what it keeps on disk, never by the
  * shape.
  */
@@ -51,8 +52,9 @@ function createEngine(ctx = {}) {
        as with OpenCode (src/agent-host/host.js leavesNow()). */
     sharedProgram: true,
     /* The engine's own calls a window reaches through the conversation host (src/engines/contract.js): Show Status's
-       lines about agy (src/engine-status.js), and Show MCP Servers' `agy mcp list` (chat/src/host/mcp-servers.js). */
-    remoteCalls: ['statusRows', 'mcpListing'],
+       lines about agy (src/engine-status.js), Show MCP Servers' `agy mcp list` (chat/src/host/mcp-servers.js), and
+       Sign In to an Agent's `agy login --status` (chat/src/host/sign-in.js). */
+    remoteCalls: ['statusRows', 'mcpListing', 'signedIn'],
     loginArgs: ['acp', '--login'],
     program: async () => {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }

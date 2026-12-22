@@ -264,11 +264,13 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     ownerOf: (id) => whose(id),
     /* An engine's own object, for calls only it has, or null */
     engine: (id) => loaded.get(id) || null,
-    /* The engines that loaded: [{ id, label, loginArgs, channels(), program(), askProgram() }]. Both give the engine's
-       program(); where the engine could not say, as a view of the conversation host's engine while no host answers
-       (src/agent-host/remote.js), program() gives '', for what starts the program, and askProgram() rejects, for what
-       tells whether the program is there. askProgram() is the engine's own askProgram() where it has one, as that view
-       has, which also gives up on a host that does not answer in time. */
+    /* The engines that loaded: [{ id, label, loginArgs, channels(), program(), askProgram(), signedIn(channelName) }].
+       Both give the engine's program(); where the engine could not say, as a view of the conversation host's engine
+       while no host answers (src/agent-host/remote.js), program() gives '', for what starts the program, and
+       askProgram() rejects, for what tells whether the program is there. askProgram() is the engine's own askProgram()
+       where it has one, as that view has, which also gives up on a host that does not answer in time. signedIn() is
+       the engine's own answer to whether its program is signed in on that channel where it has one (Antigravity's,
+       which that view reaches once the host lists it among the engine's remoteCalls), else null. */
     engines: () => [...loaded].map(([id, e]) => {
       const run = (name) => () => Promise.resolve().then(() => (typeof e[name] === 'function' ? e[name]() : ''));
       const ask = run('program');
@@ -277,6 +279,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
         channels: () => (contexts[id] && typeof contexts[id].channels === 'function' ? contexts[id].channels() : []),
         program: () => ask().catch(() => ''),
         askProgram: typeof e.askProgram === 'function' ? run('askProgram') : ask,
+        signedIn: (channelName) => Promise.resolve().then(() => (typeof e.signedIn === 'function' ? e.signedIn(channelName) : null)),
       };
     }),
     dispose: async () => {

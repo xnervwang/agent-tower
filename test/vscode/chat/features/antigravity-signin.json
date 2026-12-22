@@ -1,0 +1,17 @@
+{
+  "id": "antigravity-signin",
+  "what": "Sign In to an Agent for Antigravity asks the channel's agy login --status first: signed in, it opens no terminal and says so with Sign In Again, which opens the terminal running agy acp --login; not signed in, it opens that terminal at once",
+  "steps": [
+    "antigravity-signin"
+  ],
+  "looks": [
+    "antigravity-signin-01-signed-in"
+  ],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [
+    "agentTower.chat.signIn"
+  ],
+  "views": []
+}
