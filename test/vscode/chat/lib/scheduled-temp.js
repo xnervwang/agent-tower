@@ -193,13 +193,15 @@ async function run(t) {
       check(!!link, `${NAME}: its new run counts down`, await v.evaluate(runsOf, tasks.opencode.id).catch(() => []));
       const tabsNow = await k.tabs();
       await v.click(`a.open-run[data-run="${again.runId}"]`).catch(() => v.evaluate((runId) => { const a = document.querySelector(`a.open-run[data-run="${runId}"]`); if (a) a.click(); }, again.runId));
-      const opened = await until(async () => { const now = await k.tabs(); return now.length === tabsNow.length + 1 ? now.find((x) => !tabsNow.includes(x)) : null; }, 30000);
-      check(!!opened && opened.startsWith('\u23F3') && opened.includes('Throwaway opencode'), `${NAME}: Open Conversation opens it in a tab whose title starts with the hourglass and names the task`, opened || await k.tabs());
+      const fresh = await until(async () => { const now = await k.tabs(); return now.length === tabsNow.length + 1 ? now.find((x) => !tabsNow.includes(x)) : null; }, 30000);
+      /* The tab can come before its hourglass, which the page draws once the window has the conversation as temporary. */
+      const opened = fresh ? await until(async () => (await k.tabs()).find((x) => x.includes('Throwaway opencode') && x.startsWith('\u23F3')) || null, 30000) : null;
+      check(!!opened, `${NAME}: Open Conversation opens it in a tab whose title starts with the hourglass and names the task`, { fresh, tabs: await k.tabs() });
       const cancelled = await until(async () => { const l = await v.evaluate(runsOf, tasks.opencode.id).catch(() => []); return l[0] && !l[0].temp && l[0].open ? l[0] : null; }, 45000, 1000);
       check(!!cancelled, `${NAME}: and its countdown goes from the run`, await v.evaluate(runsOf, tasks.opencode.id).catch(() => []));
       const rec = S.recordIn(sharedDir, S.projectOf([fs.realpathSync(folder)]).key, 'opencode', id2);
       check(rec.found && rec.temp && rec.temp.by === 'user' && !rec.temp.closedAt, `${NAME}: it is the user's temporary conversation now, its countdown cancelled`, rec);
-      await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.label === arg); if (t) await vscode.window.tabGroups.close(t); return !!t;`, opened).catch(() => false);
+      await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.label.includes(arg)); if (t) await vscode.window.tabGroups.close(t); return !!t;`, 'Throwaway opencode').catch(() => false);
       const notice = await k.notice('Temporary conversation "', 30000);
       check(!!notice && /was closed\. It will be deleted in 1 minute\./.test(notice.text) && notice.buttons.join() === 'Keep,Delete Now,Open',
         `${NAME}: closing its tab shows the notice with Keep, Delete Now and Open`, notice || await k.notices());
