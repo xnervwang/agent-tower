@@ -85,7 +85,7 @@ const dictGet = (d, k, fallback = null) => (hasKey(d, k) ? (d instanceof Map ? d
 const entriesOf = (d) => (d instanceof Map ? [...d.entries()] : Object.keys(d).map((k) => [k, d[k]]));
 
 /* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
-   int (loads() gives an int too large for a number as one) and an object other than a dict or a list is named by its
+   int (loads() gives every int as one) and an object other than a dict or a list is named by its
    typeof (a Set, an Error). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
@@ -109,7 +109,7 @@ function truthy(v) {
   return true;
 }
 
-/* Whether `v` is a Python int: a whole number (a bool is one), or a BigInt, which loads() gives for a large int and
+/* Whether `v` is a Python int: a whole number (a bool is one), or a BigInt, as loads() gives every int, which
    pycompat's is_int does not take. */
 const isInt = (v) => typeof v === 'boolean' || typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
 /* Whether `v` is a Python number. */

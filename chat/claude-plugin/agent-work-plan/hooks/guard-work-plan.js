@@ -30,7 +30,7 @@ const nodePath = require('path');
 
 const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError, cp_length: cpLength, cp_head: cpHead,
   repr_str: reprStr, float_repr: floatRepr, os_path } = require('./pycompat');
-const { split, dirname, basename } = os_path;
+const { split, dirname, basename, normpath } = os_path;
 
 const WINDOWS = process.platform === 'win32';
 
@@ -205,23 +205,8 @@ function joinPosix(a, ...parts) {
   return out;
 }
 
-/* posixpath.normpath(p). Kept here rather than pycompat's os_path.normpath, which is ntpath's on Windows: abspath()
-   below takes the POSIX form there too. */
-function normpath(p) {
-  if (p === '') return '.';
-  let initial = p.startsWith('/') ? 1 : 0;
-  if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-  const comps = [];
-  for (const comp of p.split('/')) {
-    if (comp === '' || comp === '.') continue;
-    if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-    else if (comps.length) comps.pop();
-  }
-  return '/'.repeat(initial) + comps.join('/') || '.';
-}
-
-/* posixpath.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
-   that is not a str its own way. */
+/* posixpath.abspath(p), which realpath() below asks for only on POSIX. Not shared through pycompat: each module's
+   abspath() takes a relative path, Windows or a value that is not a str its own way. */
 const abspath = (p) => normpath(p.startsWith('/') ? p : joinPosix(process.cwd(), p));
 
 /* os.path.islink(p) as the realpath below asks it: a path Node refuses outright (one holding a NUL) raises, as Python's
