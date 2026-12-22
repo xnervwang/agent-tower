@@ -59,7 +59,8 @@ async function run(t) {
     const first = k.row(both, task.id).target;
     check(!!first && first !== NEW && k.row(both, MODEL).target === first, `${NAME}: before the rename both rows name the conversation by the title the session list gives it`,
       both.rows.map((r) => [r.name, r.target]));
-    const asks = async () => { const p = await core('return a.scheduledTasks.of(arg);', key).catch(() => null); return p && Array.isArray(p.asks) ? p.asks.map((x) => x.target) : null; };
+    /* What the card says it sends to, its white space as the page draws it. */
+    const asks = async () => { const p = await core('return a.scheduledTasks.of(arg);', key).catch(() => null); return p && Array.isArray(p.asks) ? p.asks.map((x) => String(x.target || '').replace(/\s+/g, ' ').trim()) : null; };
     check(JSON.stringify(await until(async () => { const a = await asks(); return a && a.length ? a : null; }, 20000)) === JSON.stringify([first]),
       `${NAME}: and the card of the task waiting for approval on the conversation's page says it sends to that title`, await asks());
 
