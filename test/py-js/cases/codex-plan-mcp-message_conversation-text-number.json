@@ -1,0 +1,20 @@
+{
+ "agent": "codex",
+ "script": "plan-mcp",
+ "args": [],
+ "env": {
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CODEX_THREAD_ID": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "stdin": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"message_conversation\",\"arguments\":{\"thread\":\"019a0000-0000-7000-8000-00000000c0d1\",\"to\":\"codex:019a0000-0000-7000-8000-00000000c0d2\",\"text\":5}}}\n"
+}

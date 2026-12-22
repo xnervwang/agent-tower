@@ -2540,6 +2540,14 @@
           "scope": "application",
           "markdownDescription": "Show the **Scheduled tasks** tab in the bottom panel, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose. Tasks run through Agent Tower's background process and require both this setting and `#agentTower.chat.runInBackground#` to be on."
         },
+        "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 3650,
+          "scope": "application",
+          "markdownDescription": "%agentTower.chat.scheduledTasksRemoveOneTimeAfterDays.description%"
+        },
         "agentTower.chat.scheduledNewConversations": {
           "type": "boolean",
           "default": false,

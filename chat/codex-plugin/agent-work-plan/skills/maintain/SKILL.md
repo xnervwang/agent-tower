@@ -316,7 +316,7 @@ a file that is not a plan, and plans switched off. They also refuse a move into 
 without a question, a question on a row not waiting on the user, a question past 200 characters, and `waiting_on` on a
 row that is neither `waiting` nor `discussing`. They leave the file untouched in each case.
 
-The same command exists for a shell, `hooks/plan-row.py <plan file> set|add ...` in this plugin, for a person keeping the
+The same command exists for a shell, `hooks/plan-row.js <plan file> set|add ...` in this plugin, for a person keeping the
 plan by hand; from inside Codex it stops for an approval, and a direct patch or shell write to the plan file is refused
 before it asks.
 

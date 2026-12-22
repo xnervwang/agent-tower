@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+### Fixes
+
+- A scheduled task now shows the same title as the **Conversations** list as soon as you rename its conversation. You see the new title in the **Scheduled tasks** row, on the card above the message box when a task waits for your approval, in the approval dialog, in the edit form and in the new `Runs of "<task name>"` tab. Previously, the title updated the next time the **Scheduled tasks** view read the task list, up to 30 seconds later. A window without the conversation in its **Conversations** list kept showing the title from when you created the task. The task now saves the new title so every window shows it. Saving the title does not count as a task edit, so you can still save an edit form you already have open.
+
 ### New
 
+- You can see every run that Agent Tower keeps for a scheduled task in the `Runs of "<task name>"` editor tab. In **Scheduled tasks**, click **Show All Runs**, the clock button on the task's row.
+  - Runs appear newest first, 50 per page. A new run appears at the top of the first page as soon as it starts. See [Manage scheduled tasks](docs/scheduled-tasks-manage.md#see-all-of-a-tasks-runs).
+  - Agent Tower's background process now keeps every run. Once a run has ended and is no longer among the task's latest 200, the process moves it into a monthly file in `~/.agent-tower/schedules/tasks/<task id>.history/`. A task that runs every 5 minutes adds about 40 MB of history per year. Deleting the task deletes its history files. See [Where run records are kept](docs/scheduled-tasks-runs.md#where-run-records-are-kept).
+  - If the Agent Tower 2.0.0 background process is running your tasks, it still deletes the runs that fall out of each task's latest 200.
 - Agent Tower installs an agent that isn't on your machine. When it can't find Claude Code, Codex or the Antigravity CLI, its dialog's **Install <Agent>** runs the maker's install script in a VS Code terminal named `Install <Agent>`, where you can see what it does. For OpenCode, **Download OpenCode** downloads it. When the command ends, Agent Tower looks for the program again and goes on with what you started, such as the new conversation or the tab that couldn't open. Then Antigravity signs in, and OpenCode connects a model provider if it has none. If the command fails, the dialog shows its exit code and how to install the agent yourself. **How to Install** opens [Install the agents](docs/install-agents.md).
   - The same install starts from **Install** under a conversation's error, from a tab that can't open its conversation, from the note above the **Conversations** list and from **Agent Tower: Install an Agent…**, which lists the four agents and which are installed.
   - Agent Tower finds a `codex` that OpenAI's install script put in `~/.local/bin` or `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` without a restart of VS Code, and also looks in npm's global folder, `/opt/homebrew/bin` and `/usr/local/bin`.
+
+- Each scheduled task's row in the **Scheduled tasks** tab and its card in the **Agent map** say how often it runs, such as `Every day at 09:00 · 0 9 * * *`. Hover over it for the full schedule and its time zone.
+  - A one-time task is deleted 3 days after it runs or is missed, with its run history. `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` sets the days, and `0` keeps them. **Run now** on a one-time task is its one run.
+  - The **Run While Closed** button at the top of the tab turns running tasks while VS Code is closed on and off, in place of the line that said so.
 
 ### Changes
 

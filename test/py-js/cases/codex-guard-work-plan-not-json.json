@@ -1,0 +1,8 @@
+{
+ "agent": "codex",
+ "script": "guard-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": "{\"tool_name\": "
+}

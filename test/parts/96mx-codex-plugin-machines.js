@@ -8,9 +8,10 @@
  * (src/engines/codex/plugin.js). Each is played by an engine whose channel names a pid domain of its own
  * (AGENT_WORK_PLAN_PID_DOMAIN, which the hooks Codex starts read too), all against the stand-in app-server and one home
  * folder, with what a window does on each pass: the plugin's status, and an install when Codex's copy is not current.
- * On Linux and macOS they hold one copy whatever Python each found, and do not take turns staging it; each keeps its
- * Python in a file of its own in the plugin's data directory, which run-python.sh reads on the machine it runs on and
- * the scripts name in the commands they show.
+ * They hold one copy whatever Python each found, or none, and do not take turns staging it: every hook and the MCP
+ * server start the Node launcher in the shared Agent Tower folder, which runs the script with the Node recorded for the
+ * machine it runs on. Each still keeps its Python in a file of its own in the plugin's data directory, which an earlier
+ * copy's run-python.sh reads, and which the scripts' Python form names in the commands they show.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -21,7 +22,7 @@ const ID_A = 'a'.repeat(32), ID_B = 'b'.repeat(32), ID_D = 'd'.repeat(32), ID_E 
 /* Two machines, a container on the first (its machine id, another pid namespace), and one that never staged. */
 const A = `linux:${ID_A}:pid:[4026531836]`, B = `linux:${ID_B}:pid:[4026531836]`, C = `linux:${ID_A}:pid:[4026532901]`, D = `linux:${ID_D}:pid:[4026531836]`;
 const PY3 = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.12' };
-/* How each hook command of the copy for every machine starts. */
+/* How each hook command of an earlier build's copy for every machine started. */
 const RUN_HOOK = '/bin/sh "${PLUGIN_ROOT}/hooks/run-python.sh" --pythons "${PLUGIN_DATA}/pythons" ';
 const ONLY_PYTHON = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.11' };
 
@@ -30,6 +31,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
   const plugin = require(path.join(dir, 'plugin.js'));
   const names = require(path.join(dir, 'plugin-names.js'));
   const pythons = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+  const nodeLauncher = require(path.join(root, 'src', 'node-launcher.js'));
   const { createEngine } = require(path.join(dir, 'index.js'));
   const fakeServer = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'plugin.js');
@@ -89,9 +91,10 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
         'each machine keeps its own Python in the plugin\'s data directory, and the container on the first machine is a machine of its own');
       const inCopy = files(copyOf(home)).map((f) => f.split('\0')[0]);
       const commands = Object.values(JSON.parse(read(path.join(copyOf(home), 'hooks', 'hooks.json'))).hooks).flat().flatMap((g) => g.hooks).map((h) => h.command);
-      eq([inCopy.filter((f) => f.startsWith('hooks/pythons') || f === 'hooks/launcher.json'), inCopy.includes('hooks/run-python.sh'),
-        commands.length > 5 && commands.every((x) => x.startsWith(RUN_HOOK))], [[], true, true],
-      'no machine\'s Python is written into Codex\'s copy, whose every file Codex hashes for the trust in its hooks: every hook starts run-python.sh');
+      const word = plugin.programWord(plugin.launcherFor({ agentTowerHome: home.aph, platform: 'linux' }), 'linux');
+      eq([inCopy.filter((f) => f.startsWith('hooks/pythons') || f === 'hooks/launcher.json'), commands.length > 5 && commands.every((x) => x.startsWith(`${word} "\${PLUGIN_ROOT}/hooks/`))],
+        [[], true],
+      'no machine\'s Python is written into Codex\'s copy, whose every file Codex hashes for the trust in its hooks: every hook starts the launcher in the shared Agent Tower folder');
 
       /* A machine's file no machine rewrote for a month goes; one in use is marked as rewritten on a pass once it is an
          hour old. */
@@ -109,71 +112,81 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
       const home = shared('none');
       const [a, c] = [A, C].map((d) => machine(home, d));
       const alone = await pass(c, null);
-      const stripped = hookCount(home);
+      const count = hookCount(home);
       const then = await pass(a, PY3);
-      const back = hookCount(home);
       const again = await pass(c, null);
-      eq([alone, stripped, then, back > 5, again, hookCount(home) === back, fs.existsSync(path.join(copyOf(home), 'skills', 'maintain', 'SKILL.md')), installs(home)],
-        ['installed', 0, 'installed', true, 'same', true, true, 2],
-        'alone with no Python a machine strips the copy; once another machine has one the copy keeps its hooks and skills, and the first machine leaves them so');
+      eq([alone, count > 5, then, again, hookCount(home) === count, fs.existsSync(path.join(copyOf(home), 'skills', 'maintain', 'SKILL.md')), installs(home)],
+        ['installed', true, 'written', 'same', true, true, 1],
+        'alone with no Python a machine installs the copy with its hooks and skills, and another machine with a Python finds it current');
     });
 
-    await section('an earlier copy fitted to one machine\'s Python', async () => {
-      /* The copy an earlier build staged on Linux is the one this build stages on Windows: hooks naming the Python found
-         there, and its launcher.json. */
+    await section('an earlier copy that started Python', async () => {
+      /* The copy an earlier build staged on Linux: every hook through run-python.sh, trusted by the user. */
       const home = shared('upgrade');
-      const earlier = machine(home, B, 'win32');
+      const earlier = machine(home, B);
       await earlier.installPlugin({ python: ONLY_PYTHON, load: 'keep' });
-      const before = JSON.parse(read(path.join(copyOf(home), 'hooks', 'hooks.json'))).hooks.Stop[0].hooks[0].command;
-      const hadLauncher = fs.existsSync(path.join(copyOf(home), 'hooks', 'launcher.json'));
+      const hooksFile = path.join(copyOf(home), 'hooks', 'hooks.json');
+      const node = JSON.parse(read(hooksFile));
+      for (const groups of Object.values(node.hooks)) for (const g of groups) for (const h of g.hooks) h.command = h.command.replace(/^.* "\$\{PLUGIN_ROOT\}\/hooks\/([^"]+)\.js"/, `${RUN_HOOK}"\${PLUGIN_ROOT}/hooks/$1.py"`);
+      fs.writeFileSync(hooksFile, JSON.stringify(node, null, 2));
+      const fitFile = path.join(copyOf(home), plugin.DIGEST_FILE);
+      fs.writeFileSync(fitFile, `${read(fitFile).split('\n')[0]}\nrun-python.sh\n`);
       await earlier.trustPluginHooks({ shown: (await earlier.pluginHooks()).review });
+      const before = JSON.parse(read(hooksFile)).hooks.Stop[0].hooks[0].command;
       const [a, b] = [A, B].map((d) => machine(home, d));
       const st = await b.pluginStatus({ python: ONLY_PYTHON });
       const upgraded = await pass(b, ONLY_PYTHON);
-      const after = JSON.parse(read(path.join(copyOf(home), 'hooks', 'hooks.json'))).hooks.Stop[0].hooks[0].command;
+      const after = JSON.parse(read(hooksFile)).hooks.Stop[0].hooks[0].command;
       const modified = (await b.pluginHooks()).review.map((h) => h.trustStatus);
       await b.trustPluginHooks({ shown: (await b.pluginHooks()).review });
       const fromA = await pass(a, PY3);
-      eq([/^python "/.test(before), hadLauncher, st.installed.why, upgraded, after.startsWith(RUN_HOOK),
-        fs.existsSync(path.join(copyOf(home), 'hooks', 'launcher.json')), [...new Set(modified)], fromA, (await a.pluginHooks()).review.length, installs(home)],
-      [true, true, 'python differs', 'installed', true, false, ['modified'], 'written', 0, 2],
-      'a copy fitted to one machine\'s Python is replaced whole by the copy for every machine; its hooks are trusted once more, and another machine then leaves it and its trust as they are');
+      const word = plugin.programWord(plugin.launcherFor({ agentTowerHome: home.aph, platform: 'linux' }), 'linux');
+      eq([before.startsWith(RUN_HOOK), st.installed.why, upgraded, after.startsWith(`${word} "\${PLUGIN_ROOT}/hooks/`) && after.endsWith('.js" "${PLUGIN_DATA}"'),
+        [...new Set(modified)], fromA, (await a.pluginHooks()).review.length, installs(home)],
+      [true, 'launcher differs', 'installed', true, ['modified'], 'written', 0, 2],
+      'a copy whose hooks start Python is replaced whole by the copy that starts the launcher; its hooks are trusted once more, and another machine then leaves it and its trust as they are');
     });
 
-    if (process.platform === 'win32') note('run-python.sh in Codex\'s copy was not run: it needs /bin/sh');
+    if (process.platform === 'win32') note('the sh launcher in Codex\'s copy was not run: it needs /bin/sh');
     else {
-      await section('run-python.sh in Codex\'s copy', async () => {
+      await section('the launcher in Codex\'s copy', async () => {
         const home = shared('run');
-        const bin = tmp('codex-machines-bin'), elsewhere = tmp('codex-machines-elsewhere');
-        const fake = (file, said) => { fs.writeFileSync(file, `#!/bin/sh\necho "${said}: $*"\n`); fs.chmodSync(file, 0o755); return file; };
-        fake(path.join(bin, 'python3'), 'python3 on PATH');
-        const bPython = fake(path.join(elsewhere, 'python-b'), 'the Python of machine B');
         await pass(machine(home, A), PY3);
-        await pass(machine(home, B), { launcher: ['python'], executable: bPython, version: '3.11' });
+        await pass(machine(home, B), { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.11' });
         await pass(machine(home, C), null);
-        const E = `linux:${ID_E}:pid:[1]`;
-        fs.writeFileSync(path.join(names.planDir(home.codexHome), pythons.DIR, pythons.nameOf(E)), '/no/such/python\npython\n');
+        const homeFolder = path.dirname(home.aph);
+        /* The launcher each window writes at its start, with the Node of machine A on record, and machine B's a program
+           of its own that says which it is. */
+        const fakeNode = path.join(tmp('codex-machines-node-b'), 'node-b');
+        fs.writeFileSync(fakeNode, '#!/bin/sh\necho "the Node of machine B: $*"\n');
+        fs.chmodSync(fakeNode, 0o755);
+        nodeLauncher.write({ home: homeFolder, platform: 'linux', execPath: process.execPath, electron: false, machine: nodeLauncher.nameOf(A) });
+        nodeLauncher.write({ home: homeFolder, platform: 'linux', execPath: fakeNode, electron: false, machine: nodeLauncher.nameOf(B) });
         const root = copyOf(home), data = names.planDir(home.codexHome);
+        /* A script that says what it was started with, in place of the copy's own in this CODEX_HOME of the check's. */
+        const who = 'process.stdout.write(JSON.stringify({ args: process.argv.slice(2) }));\n';
+        fs.writeFileSync(path.join(root, 'hooks', 'inject-work-plan.js'), who);
+        fs.writeFileSync(path.join(root, 'hooks', 'plan-mcp.js'), who);
         const hook = JSON.parse(read(path.join(root, 'hooks', 'hooks.json'))).hooks.UserPromptSubmit[0].hooks[0].command;
+        const bin = path.dirname(process.execPath);
         /* A hook command as Codex runs it: a shell line with the plugin's folder and data directory in place. */
         const runHook = (domain) => {
           const line = hook.split('${PLUGIN_ROOT}').join(root).split('${PLUGIN_DATA}').join(data);
-          const r = cp.spawnSync('/bin/sh', ['-c', line], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, [pythons.DOMAIN_ENV]: domain } });
+          const r = cp.spawnSync('/bin/sh', ['-c', line], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: homeFolder, [pythons.DOMAIN_ENV]: domain } });
           return [r.status, r.stdout.trim(), r.stderr.trim()];
         };
-        const script = `${root}/hooks/inject-work-plan.py ${data}`;
-        eq([runHook(A), runHook(B), runHook(C), runHook(D), runHook(E)],
-          [[0, `python3 on PATH: ${script}`, ''], [0, `the Python of machine B: ${script}`, ''], [0, '', ''], [0, `python3 on PATH: ${script}`, ''],
-            [0, `python3 on PATH: ${script}`, '']],
-          'a hook starts the Python of the machine it runs on: python3 on the first, the second\'s own, nothing and no error on a machine with none, python3 on one that never staged or whose Python is gone');
+        const script = `${root}/hooks/inject-work-plan.js`;
+        eq([runHook(A), runHook(B), runHook(D)],
+          [[0, JSON.stringify({ args: [data] }), ''], [0, `the Node of machine B: ${script} ${data}`, ''], [0, JSON.stringify({ args: [data] }), '']],
+          'a hook starts the Node recorded for the machine it runs on, and on one with none on record the Node it finds');
         /* The MCP server as Codex starts it: the program and its arguments, in the plugin's folder. */
         const mcp = JSON.parse(read(path.join(root, '.mcp.json'))).mcpServers.work_plan;
         const runMcp = (domain) => {
-          const r = cp.spawnSync(mcp.command, mcp.args, { cwd: path.resolve(root, mcp.cwd || '.'), encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, [pythons.DOMAIN_ENV]: domain } });
+          const r = cp.spawnSync(mcp.command, mcp.args, { cwd: path.resolve(root, mcp.cwd || '.'), encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: homeFolder, [pythons.DOMAIN_ENV]: domain } });
           return [r.status, r.stdout.trim()];
         };
-        eq([runMcp(A), runMcp(B), runMcp(C)], [[0, 'python3 on PATH: ./hooks/plan-mcp.py'], [0, 'the Python of machine B: ./hooks/plan-mcp.py'], [0, '']],
-          'the MCP server starts the same way, reading the machines\' files from the data directory by its path from the plugin\'s folder');
+        eq([runMcp(A), runMcp(B)], [[0, JSON.stringify({ args: [] })], [0, 'the Node of machine B: ./hooks/plan-mcp.js']],
+          'the MCP server starts the same way, the launcher as its program and its script found from the plugin\'s folder, where Codex starts it');
 
         const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
         if (!python) { note('the scripts\' launcher was not read: no Python 3.7 or later here'); return; }

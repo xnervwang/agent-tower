@@ -7,12 +7,17 @@
  * The Scheduled tasks view, a webview alone in a tab of its own in the bottom panel (package.json's container
  * agentTowerScheduledTasks), shown while agentTower.chat.scheduledTasks is on, as it is by default. It lists the tasks the conversation host's scheduler keeps (every project's on
  * this machine), grouped by the folder each runs in, the folders of this window first; under each task the conversation
- * it sends its prompt to, its next time in the task's own zone, and how its last run ended. Each task can be run now,
+ * it sends its prompt to, its next time in the task's own zone, how often it runs (words.js frequencyOf), and how its
+ * last run ended; a one-time task that has run, or was missed, says how long it stays before the scheduler removes it
+ * (schedules.list removeAt; agentTower.chat.scheduledTasksRemoveOneTimeAfterDays). Each task can be run now,
  * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task that waits for the user's
  * approval, as one a model asked for does, has Approve and Reject under it. A task's arrow shows its latest runs,
  * and showing them marks them seen. Runs nobody has seen yet are counted on the task, and a run that failed, was
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
+ *
+ * A task's Show All Runs, with its other buttons, opens the tab of its whole history (history.js), which draws each run
+ * as the arrow does (runOf, runHtml); a window that is not trusted shows it too, and a task this build leaves alone.
  *
  * A task that starts a new conversation each time names the folder and the agent in place of a conversation, and each of
  * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). While the host
@@ -21,10 +26,15 @@
  *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
  * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
- * scheduler; the tasks it listed last stay on the page with their buttons greyed out. While a task is set to run with
- * VS Code closed, a line says whether the system's entry that starts the host does so (src/agent-host/autostart.js):
- * it does, or tasks run only while VS Code is open, because the user chose so or has not answered (a button allows
- * it), or because the entry could not be written (why, and a button to try again).
+ * scheduler; the tasks it listed last stay on the page with their buttons greyed out.
+ *
+ * The top row has, after New Task and Pause All, the toggle button Run While Closed (closedToggle): pressed while the
+ * user allows Agent Tower to have the system start the host while VS Code is closed (src/agent-host/autostart.js), the
+ * answer the window keeps; a click gives the other answer. Its hover text says how the system starts the host there.
+ * While a task wants that entry and it could not be made, a line of its own right under the row says why, with Try
+ * Again (entryLine); there is no line otherwise. In a view too narrow for the row the button shows an icon in place of
+ * its words. The button's words, its hover text, how often a task runs and how long a one-time task stays follow VS
+ * Code's display language (text.js); the rest of the view is English.
  *
  * What it draws comes from model(), which the tests read too; body() makes the page's HTML from it; create() registers
  * the view and hands each click to its owner (src/scheduled-tasks/window.js).
@@ -32,6 +42,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const words = require('./words');
+const { textFor } = require('./text');
 const { FORMAT, nextRuns } = require('./from-core');
 
 const VIEW = 'agentTower.scheduledTasks';
@@ -65,6 +76,33 @@ function dueOf(item, now) {
   return given || nextRuns(task, { from: now, count: 1 })[0] || 0;
 }
 
+/* The name of the conversation `target` sends to: `live`, the title the lists give it by its session id now, else the
+   title the task keeps (the one it had when the task was made, or last renamed to), else its id. Every place that
+   names a task's conversation (the view's row, the chat pages' approval card, the approval dialog, the history tab)
+   names it so. */
+function conversationName(target, live = '') {
+  const t = target && typeof target === 'object' ? target : {};
+  return String(live || '').trim() || String(t.title || '').trim() || (t.sessionId ? `Conversation ${String(t.sessionId).slice(0, 8)}` : 'No conversation');
+}
+
+/* A host key's conversation, as the view opens it: { sourceId, sessionId }, null for a key of no agent known here. */
+function conversationOf(key) {
+  const k = String(key || ''), i = k.indexOf(':');
+  const sourceId = i > 0 ? require('../engines/registry').sourceIdOf(k.slice(0, i)) : '';
+  return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
+}
+
+/* Run record `r` of `task` as a line of its runs shows it at `now`: { runId, when, text, tone, why, summary, catchUp,
+   unseen, conversation }, `conversation` the one a run of a task that starts new ones started, which Open Conversation
+   opens, else null. The runs under a task's arrow and those of its history's tab (history.js) are drawn so alike. */
+function runOf(r, task, now) {
+  const o = words.outcomeOf(r);
+  const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
+  return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
+    summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
+    conversation: task.target && task.target.kind === 'new' ? conversationOf(r.conversationKey) : null };
+}
+
 /*
  * The view's content for `list` (the scheduler's last answer to schedules.list, or null before one came) and `ctx`:
  *   now, folders (this window's folders), machine (this machine's id, when the list does not give it), trusted,
@@ -75,43 +113,58 @@ function dueOf(item, now) {
  *   platform: the system the window runs on, which says when the host is started (entryLine)
  *   entry: the system's entry as it was last made ({ state, reason, needed, consent }: autostart.js reconcile's state and
  *          reason, whether a task wants it, the user's answer), or null
- * Returns { host, background, trusted, loaded, active, unseen, attention, entry, groups: [{ key, name, folder, here, rows }] },
- * `entry` the line about it ({ tone, text, act, label }) or null.
- * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, last: { text, tone, why, ago }
- * or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject }, open,
- * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen, conversation }] }, `conversation` { sourceId, sessionId } of
- * the conversation a run of a task that starts new ones started, else null.
+ *   consent: the user's answer about that entry (true, false, or null before one), else the entry's
+ *   lang: VS Code's display language as text.js langOf() gives it ('en' when not given)
+ * Returns { host, background, trusted, loaded, active, unseen, attention, entry, closed, groups: [{ key, name, folder, here,
+ * rows }] }, `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
+ * ({ pressed, act, label, title }).
+ * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
+ * removal: { text, title } or null, last: { text, tone, why, ago } or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject, history }, open,
+ * runs: [runOf()] }.
  */
-/* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
-/* When the system starts the background host, on each system (src/agent-host/autostart.js). */
-const STARTS = Object.freeze({
-  darwin: 'Tasks run while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute.',
-  win32: 'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes.',
-});
+/* The setting that says how many days a one-time task stays once it has run or was missed. */
+const REMOVE_SETTING = 'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays';
 
 /*
- * An entry the user turned off in the system (Login Items, Task Scheduler) fails with the reason word 'disabled' and is
- * left off, so its line says it is off rather than that it could not be written. A written entry's line offers the way
- * back to running only while VS Code is open, which is the other answer to the question asked the first time.
+ * The line about the system's entry that starts the host while VS Code is closed, for a task that wants it: only when
+ * it could not be made, with Try Again. An entry the user turned off in the system (Login Items, Task Scheduler) fails
+ * with the reason word 'disabled' and is left off, so its line says it is off rather than that it could not be written.
+ * The line's words are the same on every system; `platform` is taken for the callers that pass it.
  */
 function entryLine(e, platform = process.platform) {
-  if (!e || e.needed !== true) return null;
+  void platform;
+  if (!e || e.needed !== true || e.state !== 'failed') return null;
   const why = String(e.reason || '');
   const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
   const word = (why.includes(':') ? why.slice(0, why.indexOf(':')) : why).trim();
   const detail = why.includes(':') ? said : '';
-  if (e.state === 'failed' && word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background process is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
-  if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
-  if (e.consent === false) return { tone: 'warn', text: 'Tasks run only while VS Code is open, as you chose.', act: 'allowClosed', label: 'Run While Closed' };
-  if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background process by itself.', act: 'allowClosed', label: 'Allow' };
-  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.', act: 'onlyOpen', label: 'Only While Open' };
-  return null;
+  if (word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background process is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
+  return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
+}
+
+/*
+ * The toggle button Run While Closed in language `lang`: pressed while the user's answer (`consent`, else the entry's) is
+ * yes. Pressed, a click is onlyOpen, which runs the tasks only while VS Code is open; not pressed, allowClosed, the
+ * answer yes, the window's question asked the first time aside. Its hover text says how the system starts the host on
+ * `platform` (any other than macOS and Windows as on Linux), and whether it is on.
+ */
+function closedToggle(e, consent, platform = process.platform, lang = 'en') {
+  const t = textFor(lang);
+  const answer = typeof consent === 'boolean' ? consent : e && typeof e.consent === 'boolean' ? e.consent : null;
+  const pressed = answer === true;
+  const starts = t.closedStarts[platform] || t.closedStarts.linux;
+  return { pressed, act: pressed ? 'onlyOpen' : 'allowClosed', label: t.closedLabel, title: `${starts}${t.gap}${pressed ? t.closedOn : t.closedOff}` };
 }
 
 function model(list, ctx = {}) {
   const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
   const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
-  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry, ctx.platform || process.platform), groups: [] };
+  const platform = ctx.platform || process.platform;
+  const lang = typeof ctx.lang === 'string' && ctx.lang ? ctx.lang : 'en';
+  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry, platform),
+    closed: closedToggle(ctx.entry, ctx.consent, platform, lang), groups: [] };
+  /* The days a one-time task stays, as the scheduler counts them. */
+  const keepDays = list && Number.isInteger(list.removeOneTimeAfterDays) && list.removeOneTimeAfterDays > 0 ? list.removeOneTimeAfterDays : 3;
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
   /* This machine as the scheduler names it, else as this window works it out. */
   const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';
@@ -122,12 +175,6 @@ function model(list, ctx = {}) {
   /* Whether the tasks that start a new conversation run. */
   const newOn = !!list && list.newConversations === true;
   const registry = require('../engines/registry');
-  /* A host key's conversation, as the view opens it. */
-  const conversationOf = (key) => {
-    const k = String(key || ''), i = k.indexOf(':');
-    const sourceId = i > 0 ? registry.sourceIdOf(k.slice(0, i)) : '';
-    return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
-  };
   const groups = new Map();
   for (const item of items) {
     const task = item.task, state = item.state || {};
@@ -153,6 +200,8 @@ function model(list, ctx = {}) {
       remove: live && !newer && !elsewhere && !unknown,
       approve: live && !readOnly && st === 'pending',
       reject: live && !readOnly && st === 'pending',
+      /* Reading the history changes nothing: a window that is not trusted shows it, and a task left alone here. */
+      history: host.state === 'ok',
     };
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
@@ -166,18 +215,15 @@ function model(list, ctx = {}) {
       id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
         ? { title: `New conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
-        : { title: String(named.title || target.title || '').trim() || (target.sessionId ? `Conversation ${String(target.sessionId).slice(0, 8)}` : 'No conversation'),
+        : { title: conversationName(target, named.title),
           sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
       next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
+      freq: words.frequencyOf(task.schedule, task.tz, { lang, now }),
+      removal: Number(item.removeAt) > 0 && !readOnly ? { text: words.removalText(Number(item.removeAt), now, lang),
+        title: textFor(lang).removalTitle(words.timeText(Number(item.removeAt), task.tz, now), keepDays, REMOVE_SETTING) } : null,
       last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
-      runs: runs.map((r) => {
-        const o = words.outcomeOf(r);
-        const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
-        return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
-          summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
-          conversation: target.kind === 'new' ? conversationOf(r.conversationKey) : null };
-      }),
+      runs: runs.map((r) => runOf(r, task, now)),
     };
     const folder = String(target.cwd || '');
     const key = folder ? realish(folder) : '';
@@ -201,9 +247,10 @@ const ICON = {
   edit: '<path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.1.6.6-3.1z"/><path d="M9.6 3.9l2.5 2.5"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
   arrow: '<path d="M6 4l4 4-4 4"/>',
+  history: '<path d="M3.3 8a4.7 4.7 0 1 0 1.4-3.3"/><path d="M3 2.7v2.5h2.5"/><path d="M8 5.3V8l2 1.3"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name]}</svg>`;
-const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete' };
+const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete', history: 'Show All Runs' };
 /* The buttons under a task that waits for approval, as words. */
 const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
@@ -230,19 +277,32 @@ function banners(m) {
     out.push(`<div class="banner bad">The scheduled tasks could not be read: ${esc(h.reason || 'no reason given')}. <button data-act="retry">Try Again</button></div>`);
   }
   if (!m.trusted) out.push('<div class="banner">This workspace is not trusted, so the tasks are shown but cannot be changed from this window.</div>');
-  const e = m.entry;
-  if (e) out.push(`<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>`);
   return out.join('');
 }
+
+/* The line under the top row about an entry that failed, or ''. */
+function entryBanner(m) {
+  const e = m.entry;
+  return e ? `<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>` : '';
+}
+
+/* Run `x` (runOf()) of task `id` as a line of its runs. */
+const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
+  + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+  + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
+  + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`;
+
+/* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
+const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
 
 function row(m, r) {
   const why = lockWhy(m) || r.readOnly;
   const btn = (act) => {
     const on = r.can[act];
-    const title = on ? ACTS[act] : `${ACTS[act]}: ${why || 'not for this task now'}`;
+    const title = on ? ACTS[act] : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || 'not for this task now'}`;
     return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
   };
-  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('edit'), btn('remove')].join('');
+  const acts = [btn('run'), r.can.resume ? btn('resume') : btn('pause'), btn('history'), btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
   const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
   const target = r.target.sourceId && r.target.sessionId
@@ -250,24 +310,30 @@ function row(m, r) {
   const last = r.last ? `<span class="last ${r.last.tone}"${r.last.why ? ` title="${esc(r.last.why)}"` : ''}>${esc(r.last.text)}</span>`
     + `${r.last.why && r.last.tone !== 'ok' ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
   const status = r.status.text ? `<span class="status ${r.status.tone}">${esc(r.status.text)}</span>` : '';
+  const freq = r.freq && r.freq.text ? `<div class="l2 when"><span class="freq" title="${esc(r.freq.title)}">${esc(r.freq.text)}</span></div>` : '';
+  const removal = r.removal ? `<span class="sep">·</span><span class="removal" title="${esc(r.removal.title)}">${esc(r.removal.text)}</span>` : '';
   const ro = r.readOnly ? `<span class="ro">${esc(r.readOnly)}</span>` : '';
   const decide = r.can.approve || r.can.reject ? `<div class="l3 decide">${['approve', 'reject'].filter((a) => r.can[a])
     .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
-  const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
-    + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
-    + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(r.id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
-    + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
+  const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => runHtml(x, r.id)).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
   return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
     + `<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
-    + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>`
-    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
+    + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>${freq}`
+    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}${removal}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
 }
+
+/* The toggle's icon: a clock, the tasks' times kept with no window open. */
+const CLOSED_ICON = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.3 1.6"/></svg>';
 
 function body(m) {
   const lock = lockWhy(m);
+  const c = m.closed;
+  const toggle = c ? `<button class="toggle" data-act="${esc(c.act)}" aria-pressed="${c.pressed ? 'true' : 'false'}" aria-label="${esc(c.label)}" title="${esc(c.title)}"${m.trusted ? '' : ' disabled'}>`
+    + `${CLOSED_ICON}<span class="label">${esc(c.label)}</span></button>` : '';
   const head = `<div class="top"><button class="primary" data-act="new"${m.trusted ? '' : ' disabled'} title="${esc(m.trusted ? 'New Scheduled Task' : lock)}">New Task</button>`
-    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? 'Pause every active task' : 'No task is active'))}">Pause All</button></div>`;
+    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? 'Pause every active task' : 'No task is active'))}">Pause All</button>${toggle}</div>`
+    + entryBanner(m);
   if (!m.loaded) {
     const wait = m.host.state === 'loading' ? '<p class="empty">Reading the scheduled tasks…</p>' : '';
     return head + banners(m) + wait;
@@ -284,7 +350,10 @@ function body(m) {
    the badge colours for a count. The buttons have the border VS Code draws round its own, with the padding a pixel
    smaller for it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast
    theme marks a button only with its contrast border. A task's buttons show while the pointer is over it or it has the
-   focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. */
+   focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. The toggle
+   button is drawn as VS Code draws a toggle that is on (its input option colours) while pressed; in a view narrower than
+   the top row needs with its words, about 25 times the font size, it shows its icon alone, and its hover text and
+   accessible name stay. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px 8px;container-type:inline-size}
 p{margin:.3em 0}ul,ol{list-style:none;margin:0;padding:0}code{font-family:var(--vscode-editor-font-family);font-size:.92em}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:1px solid var(--vscode-button-secondaryBorder,var(--vscode-button-border,transparent));padding:1px 7px;cursor:pointer;border-radius:2px}
@@ -292,6 +361,10 @@ button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:dis
 button:focus-visible,a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:1px}
 button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
 .top{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+button.toggle{display:inline-flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.toggle .ico{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.toggle[aria-pressed="true"]{color:var(--vscode-inputOption-activeForeground,var(--vscode-button-secondaryForeground));background:var(--vscode-inputOption-activeBackground,var(--vscode-button-secondaryBackground));border-color:var(--vscode-inputOption-activeBorder,var(--vscode-focusBorder))}
+@container (max-width: 25em){.toggle .label{display:none}.toggle .ico{display:inline-block}}
 .banner{margin:0 0 8px;padding:6px 8px;border-radius:2px;border:1px solid var(--vscode-widget-border,transparent);background:var(--vscode-editorWidget-background);overflow-wrap:anywhere}
 .banner.warn{background:var(--vscode-inputValidation-warningBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-warningBorder,var(--vscode-editorWarning-foreground,#cca700))}
 .banner.bad{background:var(--vscode-inputValidation-errorBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-errorBorder,var(--vscode-errorForeground,#f14c4c))}
@@ -314,7 +387,7 @@ button.twist{flex:0 0 auto;display:inline-flex;align-items:center;justify-conten
 button.twist svg{transition:transform .1s}button.twist.open svg{transform:rotate(90deg)}
 .target{color:var(--vscode-textLink-foreground);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 a.target:hover{text-decoration:underline}span.target{color:inherit}
-.sep{opacity:.5}.next{white-space:nowrap}.ago{opacity:.7;white-space:nowrap}.why{opacity:.85;overflow-wrap:anywhere}.ro{opacity:.75;font-style:italic}
+.sep{opacity:.5}.next{white-space:nowrap}.freq{overflow-wrap:anywhere}.removal{opacity:.85}.ago{opacity:.7;white-space:nowrap}.why{opacity:.85;overflow-wrap:anywhere}.ro{opacity:.75;font-style:italic}
 .ok{color:var(--vscode-testing-iconPassed,var(--vscode-charts-green,#89d185))}.busy{color:var(--vscode-charts-blue,#3794ff)}
 .warn{color:var(--vscode-editorWarning-foreground,#cca700)}.bad{color:var(--vscode-errorForeground,#f14c4c)}.none{opacity:.7}
 .banner.warn,.banner.bad{color:var(--vscode-foreground)}
@@ -391,4 +464,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { entryLine, create, model, body, shell, agoOf, dueOf, lockWhy, VIEW, RUNS_SHOWN };
+module.exports = { entryLine, closedToggle, create, model, body, shell, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, esc, VIEW, RUNS_SHOWN, STYLE, REMOVE_SETTING };

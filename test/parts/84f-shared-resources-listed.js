@@ -174,11 +174,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'codexSettings() gives resources as the token mode has it, and a change of agentTower.chat.resources counts as a change of the settings');
   }
 
-  /* ── Codex: the MCP server's tools/list ── */
-  {
-    const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
-    if (!python) { note('no Python 3.7 or later here: the Codex MCP server\'s tools/list was not run'); return; }
-    const base = fs.realpathSync(tmp('res-codex-mcp'));
+  /* ── Codex: the MCP server's tools/list, in Node, which Agent Tower's launcher starts, and in Python, kept for the
+     conversations that started it before ── */
+  const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
+  for (const script of ['plan-mcp.js', 'plan-mcp.py']) {
+    if (script.endsWith('.py') && !python) { note('no Python 3.7 or later here: the Codex MCP server\'s Python form was not run'); continue; }
+    const base = fs.realpathSync(tmp(`res-codex-mcp-${script}`));
     const made = path.join(base, 'made');
     fs.mkdirSync(made);
     const home = path.join(base, 'codex-home');
@@ -191,9 +192,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const call = (id, args) => ({ id, method: 'tools/call', params: { name: 'resources', arguments: args } });
       const lines = [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/list', params: {} },
         call(3, { plan, action: 'add', path: made }), call(4, { plan, action: 'list' })];
-      const r = cp.spawnSync(python, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.py')], {
+      const r = cp.spawnSync(script.endsWith('.js') ? process.execPath : python, [path.join(root, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', script)], {
         cwd: base, input: lines.map((l) => JSON.stringify({ jsonrpc: '2.0', ...l })).join('\n') + '\n',
-        env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: path.join(base, 'chat-home'), PYTHONDONTWRITEBYTECODE: '1' }, encoding: 'utf8', timeout: 60000 });
+        env: { ...process.env, CODEX_HOME: home, AGENT_TOWER_CHAT_HOME: path.join(base, 'chat-home'), PYTHONDONTWRITEBYTECODE: '1', ELECTRON_RUN_AS_NODE: '1' },
+        encoding: 'utf8', timeout: 60000 });
       const answers = String(r.stdout || '').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return {}; } });
       const of = (id) => (answers.find((x) => x.id === id) || {}).result || {};
       const text = (id) => ((of(id).content || [])[0] || {}).text || '';
@@ -204,8 +206,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const on = run({ resources: true });
     const unsaid = run(undefined);
     eq([off.listed, off.others, on.listed, unsaid.listed], [false, true, true, true],
-      'tools/list leaves resources out while config.json\'s resources is false, and lists it while it is true or not written');
+      `tools/list (${script}) leaves resources out while config.json's resources is false, and lists it while it is true or not written`);
     eq([off.added[0], /switched off/.test(off.added[1]), off.list[0]], [true, true, false],
-      'a call of resources while it is off is still refused with the reason, and list still answers');
+      `a call of resources while it is off (${script}) is still refused with the reason, and list still answers`);
   }
 };
