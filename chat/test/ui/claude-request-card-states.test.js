@@ -72,9 +72,9 @@ test('a compaction line has wavy lines that give way under 26px, quiet 12/13 wor
 });
 
 test('the background pill of a Claude Code or OpenCode page is framed as a button, 6px corners, 20px high, and on a Claude Code page has a green three-dot mark', () => {
-  const pill = rule('body[data-look="panel"] #background.pill');
+  const pill = rule('body[data-look="panel"] #background.pill:not(.solo)');
   assert.match(pill, /box-sizing: border-box;\n\s*height: 20px;\n\s*line-height: 18px;\n\s*border: 1px solid transparent;\n\s*border-radius: 6px;\n\s*background: var\(--at-fill-control\);/);
-  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #background.pill'), /border-color: var\(--vscode-contrastBorder\);/, 'its edge drawn in a high contrast theme, which fills nothing');
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #background.pill:not(.solo)'), /border-color: var\(--vscode-contrastBorder\);/, 'its edge drawn in a high contrast theme, which fills nothing');
   assert.match(rule('body[data-agent="Claude Code"] #background.pill'), /color: var\(--vscode-foreground\);/);
   const dot = rule('body[data-agent="Claude Code"] #background[data-dot="working"] > summary::before');
   assert.match(dot, /width: 10px;\n\s*height: 10px;/);

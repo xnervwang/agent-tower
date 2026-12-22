@@ -295,12 +295,13 @@ body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
 }
 /* The pill under the message box is lit as the subagent filter's pill is while it filters (chat-composer.css
    #subBtn.filtered): in a wash of its page's own colour (palette.css --at-page-mark), and in a high contrast theme in
-   the theme's colour of an option that is on. */
-body[data-agent] #background.pill:has(> summary[aria-pressed="true"]) {
+   the theme's colour of an option that is on; not the element of the map /tasks opens with nothing in the background,
+   which draws nothing (#background.solo). */
+body[data-agent] #background.pill:not(.solo):has(> summary[aria-pressed="true"]) {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, inherit);
 }
-body[data-agent]:not(.vscode-high-contrast) #background.pill:has(> summary[aria-pressed="true"]) {
+body[data-agent]:not(.vscode-high-contrast) #background.pill:not(.solo):has(> summary[aria-pressed="true"]) {
   background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
   color: var(--vscode-foreground);
 }

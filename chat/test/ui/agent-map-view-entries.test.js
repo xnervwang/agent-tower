@@ -179,8 +179,8 @@ test('pressed, the map button looks as Focus view\'s does pressed, and the pill 
   assert.match(rule(VIEW_CSS, 'body[data-look="panel"] #mapBtn:not([aria-pressed="true"]) > .codicon') || '', /opacity:\s*0\.6;/,
     'on a Claude Code or OpenCode page its mark is dimmer until pressed, as Focus view\'s is');
   assert.match(rule(VIEW_CSS, 'body[data-look="codex"] #mapBtn:not([aria-pressed="true"])') || '', /opacity:\s*0\.6;/, 'on a Codex page the button is');
-  const own = rule(VIEW_CSS, 'body[data-agent]:not(.vscode-high-contrast) #background.pill:has(> summary[aria-pressed="true"])') || '';
+  const own = rule(VIEW_CSS, 'body[data-agent]:not(.vscode-high-contrast) #background.pill:not(.solo):has(> summary[aria-pressed="true"])') || '';
   assert.match(own, /background:\s*color-mix\(in srgb, var\(--at-page-mark\) 25%, transparent\);/, 'the pill in a wash of its page\'s colour, as the subagent filter is while it filters');
-  assert.match(rule(VIEW_CSS, 'body[data-agent] #background.pill:has(> summary[aria-pressed="true"])') || '', /background:\s*var\(--vscode-inputOption-activeBackground/,
+  assert.match(rule(VIEW_CSS, 'body[data-agent] #background.pill:not(.solo):has(> summary[aria-pressed="true"])') || '', /background:\s*var\(--vscode-inputOption-activeBackground/,
     'and in a high contrast theme in the theme\'s colour of an option that is on');
 });
