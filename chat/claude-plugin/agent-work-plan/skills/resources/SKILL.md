@@ -34,16 +34,17 @@ Register a git worktree with the kind `worktree`. Agent Tower uses `git worktree
 
 ## How to register
 
-Run `hooks/resources.py` from the plugin folder two levels above the base directory this skill was loaded from. Use the
-Python interpreter from the row command in the injected block, and give it the plan file path from that block first,
-whether or not the plan file exists yet.
+Run `hooks/resources.js` from the plugin folder two levels above the base directory this skill was loaded from. Start
+it as the row command in the injected block starts Node, with everything in front of the path of `plan-row.js` there in
+place of `node` below, and give it the plan file path from that block first, whether or not the plan file exists yet.
+In PowerShell, when those words start with `$env:ELECTRON_RUN_AS_NODE='1';`, put that statement first, on a line of its own.
 
 ```bash
-python3 <plugin folder>/hooks/resources.py <plan file> add /tmp/repro-data --note "data for the repro"
-python3 <plugin folder>/hooks/resources.py <plan file> add <worktree path> --kind worktree
-python3 <plugin folder>/hooks/resources.py <plan file> drop <path>
-python3 <plugin folder>/hooks/resources.py <plan file> list
-python3 <plugin folder>/hooks/resources.py <plan file> share <key> [<path> ...] [--move]
+node <plugin folder>/hooks/resources.js <plan file> add /tmp/repro-data --note "data for the repro"
+node <plugin folder>/hooks/resources.js <plan file> add <worktree path> --kind worktree
+node <plugin folder>/hooks/resources.js <plan file> drop <path>
+node <plugin folder>/hooks/resources.js <plan file> list
+node <plugin folder>/hooks/resources.js <plan file> share <key> [<path> ...] [--move]
 ```
 
 `--kind` is guessed as `file` or `dir` when you leave it out; a worktree needs `--kind worktree`. `drop` only stops

@@ -129,8 +129,12 @@ const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u20
   + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
 const isSpace = (c) => c.length === 1 && SPACE.includes(c);
 
+/* Python's AttributeError for method `name` of str called on `v`, which is not a str (a value the MCP server passed). */
+const notStr = (v, name) => pyError('AttributeError', `'${typeName(v)}' object has no attribute '${name}'`);
+
 /* s.strip(), and s.strip(chars) for a set of characters. */
 function strip(s, chars = null) {
+  if (typeof s !== 'string') throw notStr(s, 'strip');
   const out = (c) => (chars === null ? isSpace(c) : chars.includes(c));
   let i = 0;
   let j = s.length;
@@ -141,6 +145,7 @@ function strip(s, chars = null) {
 
 /* " ".join(s.split()). */
 function collapse(s) {
+  if (typeof s !== 'string') throw notStr(s, 'split');
   const words = [];
   let word = '';
   for (const c of s) {

@@ -7,8 +7,8 @@
  * The window's side of the entry that starts the host with VS Code closed (src/scheduled-tasks/window.js, view.js,
  * summary.js) on macOS and Windows, as on Linux: the first task that runs with VS Code closed asks once, the question
  * naming that system's entry and saying that tasks there run only once the user has logged in; an answer is kept and
- * the entry made as it says; the view and the summary name the entry and when it starts the host as they are on that
- * system. The entry is the stand-in table of autostart.js fake(); the editor is test/fake-vscode.js.
+ * the entry made as it says; the view's toggle button Run While Closed says in its hover text when the system starts the
+ * host, and the summary names the entry, as they are on that system. The entry is the stand-in table of autostart.js fake(); the editor is test/fake-vscode.js.
  */
 const path = require('path');
 
@@ -31,13 +31,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.', 'on Windows it names the scheduled task and says tasks run only once the user has signed in');
 
   const placed = { state: 'installed', needed: true, consent: true };
-  eq([V.entryLine(placed, 'linux').text, V.entryLine(placed, 'darwin').text, V.entryLine(placed, 'win32').text],
-    ['Tasks run while VS Code is closed too: the system starts the background process at boot and every minute.',
-      'Tasks run while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute.',
-      'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes.'],
-    'the view says when the system starts the background host, as it is on each system');
-  eq(['linux', 'darwin', 'win32'].map((p) => [V.entryLine(placed, p).act, V.entryLine(placed, p).label]), [['onlyOpen', 'Only While Open'], ['onlyOpen', 'Only While Open'], ['onlyOpen', 'Only While Open']],
-    'on each system the written entry\'s line has the button that goes back to running tasks only while VS Code is open');
+  eq([V.closedToggle(placed, true, 'linux').title, V.closedToggle(placed, true, 'darwin').title, V.closedToggle(placed, true, 'win32').title],
+    ['Runs scheduled tasks while VS Code is closed too: the system starts the background process at boot and every minute. On now.',
+      'Runs scheduled tasks while VS Code is closed too, once you have logged in: the system starts the background process at login and every minute. On now.',
+      'Runs scheduled tasks while VS Code is closed too, once you have signed in: Windows starts the background process at sign-in and every 5 minutes. On now.'],
+    'the toggle button\'s hover text says when the system starts the background host, as it is on each system');
+  eq(['linux', 'darwin', 'win32'].map((p) => [V.entryLine(placed, p), V.closedToggle(placed, true, p).act, V.closedToggle(placed, true, p).label]),
+    [[null, 'onlyOpen', 'Run While Closed'], [null, 'onlyOpen', 'Run While Closed'], [null, 'onlyOpen', 'Run While Closed']],
+    'on each system a written entry has no line of its own, and the pressed button goes back to running tasks only while VS Code is open');
   const offMac = { state: 'failed', needed: true, consent: true, reason: 'disabled: the LaunchAgent io.example.autostart.0123 is turned off (System Settings > General > Login Items); Agent Tower leaves it so' };
   const offWin = { state: 'failed', needed: true, consent: true, reason: 'disabled: the scheduled task AgentTower-autostart-0123 is turned off in Task Scheduler; Agent Tower leaves it so' };
   eq([V.entryLine(offMac, 'darwin'), V.entryLine(offWin, 'win32'), V.entryLine({ state: 'failed', needed: true, consent: true, reason: 'disabled' }, 'darwin').text],
@@ -81,9 +82,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await until(() => calls.includes(true), 3000);
       await settle();
       const asks = control.state.said.filter((m) => /^Scheduled tasks can run while VS Code is closed/.test(m.message));
-      eq([asks.length, asks[0] && asks[0].message === W.askTextOf(platform), calls.includes(true), (await table.state()).state, w.model().entry && w.model().entry.text],
-        [1, true, true, 'installed', V.entryLine(placed, platform).text],
-        `on ${platform === 'darwin' ? 'macOS' : 'Windows'} the first task that runs with VS Code closed asks once, in that system's words; allowed, the entry is made and the view says when it runs`);
+      eq([asks.length, asks[0] && asks[0].message === W.askTextOf(platform), calls.includes(true), (await table.state()).state, w.model().entry, w.model().closed.pressed, w.model().closed.title],
+        [1, true, true, 'installed', null, true, V.closedToggle(placed, true, platform).title],
+        `on ${platform === 'darwin' ? 'macOS' : 'Windows'} the first task that runs with VS Code closed asks once, in that system's words; allowed, the entry is made and the pressed button says when it runs`);
     } finally { w.dispose(); undo(); }
   }
 };

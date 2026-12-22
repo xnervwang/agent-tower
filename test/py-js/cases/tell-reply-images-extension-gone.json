@@ -10,7 +10,7 @@
   "AGENT_WORK_PLAN_PANEL_SESSION": ""
  },
  "files": {
-  "data/config.json": "{\"replyImages\":true,\"extensionMarkers\":[\"{ROOT}/gone\"]}",
+  "data/config.json": "{\"replyImages\":true,\"extensionMarkers\":[\"{ROOT/}/gone\"]}",
   "data/5e000000-0000-0000-0000-0000000000a1.images-told": "{\"told\": true, \"folder\": \"{ROOT/}/claude-home/scratch/-work-repo/5e000000-0000-0000-0000-0000000000a1\"}"
  },
  "stdin": {

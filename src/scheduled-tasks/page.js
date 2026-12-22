@@ -14,13 +14,14 @@
  *   pageOf(list, key, ctx) -> { on, tasks, asks }
  *     list  the scheduler's last answer to schedules.list, or null before one came
  *     key   the conversation's key as a task's target names it, `<engine>:<session id>`
- *     ctx   { on, now, machine, trusted, background, host, titleOf(target), readerZone }: `on` whether
- *           agentTower.chat.scheduledTasks is on, `readerZone` the reader's zone ('' when not known), the rest as the
- *           view's model() takes them
+ *     ctx   { on, now, machine, trusted, background, host, titleOf(target), readerZone, lang }: `on` whether
+ *           agentTower.chat.scheduledTasks is on, `readerZone` the reader's zone ('' when not known), `lang` VS Code's
+ *           display language (text.js), the rest as the view's model() takes them
  *   A task: { id, name, revision, dot, status: { text, tone }, readOnly, next: { text, zone, local, localZone },
- *     last: { text, tone, why, ago } or null, actions, off }. `dot` is 'timer' while it will run, 'failed' once the
- *     scheduler paused it, 'idle' otherwise; `next` is its next run in its own zone and, where the reader's zone reads
- *     otherwise, in the reader's; `actions` are its buttons in order (run, pause or resume, edit, remove), and `off`
+ *     freq: { text, title }, last: { text, tone, why, ago } or null, actions, off }. `dot` is 'timer' while it will
+ *     run, 'failed' once the scheduler paused it, 'idle' otherwise; `next` is its next run in its own zone and, where
+ *     the reader's zone reads otherwise, in the reader's; `freq` how often it runs, as the view's rows say it
+ *     (words.js frequencyOf), in `lang`; `actions` are its buttons in order (run, pause or resume, edit, remove), and `off`
  *     says for each of them that cannot be used now why not. The order is the view's: the one due first, then by name.
  *   An ask: { id, revision, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
  *     catchUp, whenClosed, expires, permission }: all the task will do, for the user to approve revision `revision`
@@ -104,6 +105,7 @@ function taskOf(r, item, { now, zone, lock }) {
     dot: status === 'active' && !r.readOnly ? 'timer' : r.status.auto ? 'failed' : 'idle',
     status: { text: r.status.text, tone: r.status.tone }, readOnly: r.readOnly,
     next: { text: r.next.text, zone: r.next.zone, local, localZone: local ? zone : '' },
+    freq: { text: r.freq.text, title: r.freq.title },
     last: r.last ? { text: r.last.text, tone: r.last.tone, why: r.last.why, ago: r.last.ago } : null,
     actions, off,
   };
@@ -138,7 +140,7 @@ function pageOf(list, key, ctx = {}) {
   const zone = typeof ctx.readerZone === 'string' ? ctx.readerZone : '';
   const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '' });
   const m = viewPart.model({ ...list, tasks: items }, { now, folders: [], machine: ctx.machine || '', trusted: ctx.trusted !== false, background: ctx.background !== false,
-    host: ctx.host, titleOf, open: new Set() });
+    host: ctx.host, titleOf, open: new Set(), lang: typeof ctx.lang === 'string' && ctx.lang ? ctx.lang : 'en' });
   const lock = viewPart.lockWhy(m);
   const byId = new Map(items.map((x) => [x.task.id, x]));
   const tasks = [], asks = [];

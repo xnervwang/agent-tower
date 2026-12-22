@@ -68,6 +68,9 @@ const SAID_MS = 30 * 60000;
 /* How much later than the request the message --said-at names may be stamped: the engine stamps it as it is sent. */
 const SLACK_MS = 2000;
 const SCRIPT = 'steward-relay.py';
+/* The `tool` the call of a request the script writes itself carries: its file name, the Python script's or the
+   JavaScript one's that Agent Tower's Node launcher runs. */
+const SCRIPT_TOOLS = Object.freeze([SCRIPT, 'steward-relay.js']);
 const FLAGS = { rename: '--rename', close: '--close', open: '--open', resume: '--resume', handoff: '--handoff', take: '--take', drop: '--drop',
   all: '--all', new: '--new', archive: '--archive', 'take-lead': '--take-lead', 'hand-over': '--hand-over', transfer: '--transfer',
   draft: '--draft', model: '--model' };
@@ -184,17 +187,17 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
 const toolUser = (who) => keys.usesTools(who);
 /* The agents whose supervisors run steward-relay.py, as a refusal names them: "Claude Code or Antigravity". */
 const SCRIPT_AGENTS = ['Claude Code', ...keys.SCRIPT_SOURCES.map((s) => keys.LABELS[s] || s)].join(' or ');
-const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${SCRIPT} --take-lead ${key} --ask`);
+const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${keys.relayScript(who)} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
-const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${SCRIPT} --take ${key}`);
+const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${keys.relayScript(who)} --take ${key}`);
 const askAgain = (key, who) => (toolUser(who) ? `Ask the user again: call supervise_take_lead with key ${key} and ask true.`
-  : `Ask the user again with ${SCRIPT} --take-lead ${key} --ask.`);
+  : `Ask the user again with ${keys.relayScript(who)} --take-lead ${key} --ask.`);
 const takeFirst = (key, who) => 'Ask the user whether you should take it; once the user has said so in this conversation, '
   + `${takeHow(who, key)}, and then ${askHow(who, key)} if another supervisor still leads it.`;
 /* The notice to lead `lead` asking it to hand conversation `key` over. The Supervisor panel's take-over button sends the
    same one. */
 const handOverAsked = (key, conversation, to, lead = '') => `The user agreed to hand ${conversation} over to ${to}. `
-  + (toolUser(lead) ? `Call supervise_hand_over with key ${key} and, in text, a short note for it` : `Run ${SCRIPT} --hand-over ${key} with a short note for it in a here-document`)
+  + (toolUser(lead) ? `Call supervise_hand_over with key ${key} and, in text, a short note for it` : `Run ${keys.relayScript(lead)} --hand-over ${key} with a short note for it in a here-document`)
   + `: what you had asked it to do, and that ${to} takes over.`;
 const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why === 'moved' ? 'handed you over at the user\'s request'
   : why === 'auto' ? 'moved you here without the user\'s request' : why === 'dropped' ? 'no longer manages you'
@@ -292,7 +295,7 @@ function create(deps) {
     if (kind === 'hand-over') return keys.managedId(trimmed(c.key)) === to && trimmed(c.text) === trimmed(req.text);
     /* The kinds only steward-relay.py makes carry these fields, each always given. */
     const want = SCRIPT_FIELDS[action] ? SCRIPT_FIELDS[action](req, to) : null;
-    if (!want || c.tool !== SCRIPT || trimmed(c.text) !== trimmed(req.text)) return false;
+    if (!want || !SCRIPT_TOOLS.includes(c.tool) || trimmed(c.text) !== trimmed(req.text)) return false;
     const have = Object.keys(c).filter((k) => k !== 'tool' && k !== 'text').sort();
     if (have.join(',') !== Object.keys(want).sort().join(',')) return false;
     return have.every((k) => (k === 'to' ? keys.managedId(String(c.to || '')) === want.to : c[k] === want[k]));
@@ -316,11 +319,12 @@ function create(deps) {
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
       /* A Claude Code or Antigravity supervisor asks with the script, whichever kind; the others with a tool. */
-      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
+      const script = keys.relayScript(asker);
+      const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${script} ${FLAGS[action]}` : script) : TOOL_OF[kind];
       /* A command is recognised from its text (the chat extension's shell-calls.js); when one is not found, the usual
          reason is a form that file cannot parse. */
       const tail = req.via === 'command'
-        ? `no command it ran was recognized as that ${SCRIPT} call: one whose script path is a variable, or that runs the script `
+        ? `no command it ran was recognized as that ${script} call: one whose script path is a variable, or that runs the script `
           + 'behind a wrapper it does not know, is not recognized, so run the script by its full path'
         : 'only its own call counts, and its extension has to be one that confirms requests';
       return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; ${tail}` };
@@ -489,7 +493,7 @@ function create(deps) {
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (transferring) {
-      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs ${SCRIPT} (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
+      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs the relay script (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
       if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
       if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
       if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };

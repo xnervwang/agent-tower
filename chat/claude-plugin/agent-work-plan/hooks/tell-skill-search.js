@@ -135,9 +135,16 @@ function search_on(limits, plan) {
 }
 
 /* The command line that searches the skills of `session`, every word quoted for the shell, and whether its first word
-   needed quoting (PowerShell then wants & in front of it). The first word is the launcher (plan_common.launcher()). */
+   needed quoting (PowerShell then wants & in front of it). The first word is the launcher (plan_common.launcher()).
+   On Windows, an agent whose plan_agent starts the Node recorded for the machine (Claude Code's, as for its row command)
+   gets that line instead: the launcher is a batch file, and the keywords the model adds would go through cmd.exe. */
 function command_for(session) {
   arity('command_for', arguments.length, 1, 1);
+  if (process.platform === 'win32') {
+    const A = require('./plan_agent');
+    const node = typeof A.recorded_node === 'function' && typeof A.bash_line === 'function' ? A.recorded_node() : null;
+    if (node) return [`${A.bash_line([node.program, SEARCH_TOOL], node.electron)} ${quote(session)}`, false];
+  }
   const words = [...launcher().map(shlex_quote), shlex_quote(SEARCH_TOOL), quote(session)];
   return [words.join(' '), launcher_quoted()];
 }

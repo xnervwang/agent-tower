@@ -10,7 +10,7 @@
   "AGENT_WORK_PLAN_PANEL_SESSION": ""
  },
  "files": {
-  "data/config.json": "{\"replyImages\":true,\"extensionMarkers\":[\"{ROOT}/gone\",\"{ROOT}/data\"]}"
+  "data/config.json": "{\"replyImages\":true,\"extensionMarkers\":[\"{ROOT/}/gone\",\"{ROOT/}/data\"]}"
  },
  "stdin": {
   "hook_event_name": "UserPromptSubmit",
