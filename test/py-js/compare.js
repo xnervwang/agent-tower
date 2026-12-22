@@ -99,7 +99,10 @@
  *             the next. A call with "skip_on": [<process.platform>, ...] is not made on those systems: a path written
  *             for POSIX is a different, unusual path on Windows, where each Python version reads it its own way. A
  *             call with "python_below": "<major>.<minor>" is made only when the Python that runs is older than that:
- *             its reading changed in that version of Python, and the Node form keeps the older one.
+ *             its reading changed in that version of Python, and the Node form keeps the older one. A call with
+ *             "unordered": true returns a list in the order a folder is listed in, which the file system chooses
+ *             (os.listdir and glob.glob give no order): its items are compared, and kept as an expected value, in order
+ *             of their JSON text.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -435,6 +438,13 @@ function runSide(c, caseDir, side, { python, calls = null }) {
 /* A TypeError is compared by its class alone (see above). */
 const shape = (r) => (r && r.raised === 'TypeError' ? { raised: 'TypeError' } : r);
 
+/* Result `r` of `call` with the items of its list in order of their JSON text when the call is "unordered" (see above). */
+function inOrder(call, r) {
+  if (!call || call.unordered !== true || !r || !Array.isArray(r.value)) return r;
+  const text = (x) => JSON.stringify(sorted(x));
+  return { ...r, value: [...r.value].sort((a, b) => (text(a) < text(b) ? -1 : text(a) > text(b) ? 1 : 0)) };
+}
+
 /* The differences between the two sides of case `c`, as lines; [] when they agree. `calls` are the calls made. */
 function differences(c, py, js, calls = callsHere(c)) {
   const masks = (c.mask || []).map((m) => new RegExp(m, 'g'));
@@ -453,7 +463,8 @@ function differences(c, py, js, calls = callsHere(c)) {
     let b;
     try { a = JSON.parse(normPy(py.stdout)); } catch (_) { return [`Python's calls did not finish: ${normPy(py.stderr).slice(-2000)}`]; }
     try { b = JSON.parse(normJs(js.stdout)); } catch (_) { return [`Node's calls did not finish: ${normJs(js.stderr).slice(-2000)}`]; }
-    calls.forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(shape(a[i]))), JSON.stringify(sorted(shape(b[i])))));
+    calls.forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(inOrder(call, shape(a[i])))),
+      JSON.stringify(sorted(inOrder(call, shape(b[i]))))));
     return out;
   }
   say('exit status', py.code, js.code);
@@ -479,8 +490,8 @@ function sorted(v) {
 }
 
 /* What the Node form wrote in case `c` (`js`, from runSide()), as an expected value holds it: { value }, or { error }
-   when it did not run or its calls did not finish. */
-function nodeValue(c, js) {
+   when it did not run or its calls did not finish. `calls` are the calls made. */
+function nodeValue(c, js, calls = callsHere(c, false)) {
   if (js.missing) return { error: `Node: ${js.missing} is not there` };
   if (js.error) return { error: `Node: could not run: ${js.error}` };
   const masks = (c.mask || []).map((m) => new RegExp(m, 'g'));
@@ -489,7 +500,7 @@ function nodeValue(c, js) {
   if (c.module) {
     let b;
     try { b = JSON.parse(n(js.stdout)); } catch (_) { return { error: `Node's calls did not finish: ${n(js.stderr).slice(-2000)}` }; }
-    return { value: { calls: b.map((r) => sorted(shape(r))) } };
+    return { value: { calls: b.map((r, i) => sorted(inOrder(calls[i], shape(r)))) } };
   }
   const value = { status: js.code, stdout: n(js.stdout) };
   const mode = c.stderr || 'exact';
@@ -503,6 +514,7 @@ function nodeValue(c, js) {
 /* The differences between expected value `want` of case `c` and what the Node form wrote (`got`, nodeValue()'s value), as
    lines; [] when they are the same. `calls` are the calls made. */
 function expectedDifferences(c, want, got, calls) {
+  if (c.module && want && Array.isArray(want.calls)) want = { ...want, calls: want.calls.map((r, i) => inOrder(calls[i], r)) };
   if (JSON.stringify(sorted(want)) === JSON.stringify(got)) return [];
   const out = [];
   const say = (what, a, b) => {
@@ -596,7 +608,7 @@ function main(argv) {
       }
       const calls = callsHere(c, false);
       const js = runSide(c, dir, 'js', { python, calls });
-      const got = nodeValue(c, js);
+      const got = nodeValue(c, js, calls);
       result(file, got.error ? [got.error] : expectedDifferences(c, want, got.value, calls), ' (expected value)');
       done([js]);
       continue;
@@ -619,7 +631,7 @@ function main(argv) {
       else if (left.length) {
         why = `calls ${left.map((call) => c.calls.indexOf(call) + 1).join(', ')} are made only with an older Python than ${pythonVersion().join('.')}`;
       } else {
-        got = nodeValue(c, js);
+        got = nodeValue(c, js, calls);
         if (got.error) why = got.error;
       }
       if (why) process.stdout.write(`      expected value not written: ${why}\n`);

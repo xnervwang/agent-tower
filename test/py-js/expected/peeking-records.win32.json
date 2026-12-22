@@ -40,14 +40,14 @@
    "value": [
     [
      1,
-     "shell",
-     "/w5",
+     "idle",
+     "/w5b",
      false
     ],
     [
      1,
-     "idle",
-     "/w5b",
+     "shell",
+     "/w5",
      false
     ]
    ]

@@ -94,6 +94,15 @@
    }
   },
   {
+   "sourceId": "codex",
+   "sessionId": "tie00001",
+   "activity": "waiting",
+   "waitingFor": {
+    "kind": "permission",
+    "tool": "Second"
+   }
+  },
+  {
    "sourceId": "antigravity",
    "sessionId": "ag00000005",
    "activity": "waiting",

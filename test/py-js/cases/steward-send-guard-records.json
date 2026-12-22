@@ -14,7 +14,8 @@
   },
   "calls": [
     {
-      "function": "sessions"
+      "function": "sessions",
+      "unordered": true
     },
     {
       "function": "claude_dir"
