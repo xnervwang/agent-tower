@@ -20558,6 +20558,10 @@
         /* The rail is measured in the next frame, once the view is laid out (reset-dock.js). */
         if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
+        /* Each reply was the last row for a moment as the rows were made, and one made while a turn runs was held back
+           then as if it were being written: the rows after it came in the same reset, so it shows now, as after an
+           update. The view's last row stays held while its turn runs. */
+        heldReply.release();
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
