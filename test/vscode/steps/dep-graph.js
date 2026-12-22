@@ -36,6 +36,8 @@ module.exports = {
       ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))]);
     otherWindow(['dg-review']);
     await exec('workbench.action.closeAllEditors');
+    /* The bottom panel an earlier step left open would take half the editor's height. */
+    await exec('workbench.action.closePanel');
     await openConv('dg-sup');
     await openConv('dg-csv');
     await showSessions('agentTower.sessions');
@@ -54,6 +56,8 @@ module.exports = {
     await frontIs(DG_TAB);
     const graphTabs = (await tabs()).filter((t) => t.label === DG_TAB);
     check(graphTabs.length === 1, 'opened again, the same tab comes to the front: one graph tab in the window', await tabs());
+    /* The side bar is folded away while the graph is looked at, so the graph has the window's width. */
+    await exec('workbench.action.closeSidebar');
     /* The flaky test's tab is closed again so that the centre is the two conversations above. */
     await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', T.flaky);
     f = await dgFrame();
@@ -133,6 +137,7 @@ module.exports = {
       page.locator('#workbench\\.parts\\.editor'));
     await theme(THEMES.dark);
     await sleep(800);
+    await showSessions('agentTower.sessions');
     await sideBarWidth(Math.max(300, Math.round((await page.evaluate(() => innerWidth)) - 560)));
     await sleep(600);
     f = await dgFrame();

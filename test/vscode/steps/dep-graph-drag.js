@@ -18,6 +18,8 @@ module.exports = {
     })));
     const same = (a, b, d = 0.6) => !!a && !!b && Math.abs(a.x - b.x) <= d && Math.abs(a.y - b.y) <= d;
     const guides = (fr) => fr.evaluate(() => document.querySelectorAll('#graph .gc-guide').length);
+    await exec('workbench.action.closePanel');
+    await exec('workbench.action.closeSidebar');
     await exec('agentTower.openDependencyGraph');
     await frontIs(DG_TAB);
     let f = await dgFrame();

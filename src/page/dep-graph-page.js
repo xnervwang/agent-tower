@@ -296,9 +296,12 @@
   const state = vscode.getState() || {};
   $('all').checked = state.all === true;
   $('manage').checked = state.manage !== false;
-  /* Showing more or fewer conversations fits the graph to the view again when the new model comes. */
+  /* Showing more or fewer conversations fits the graph to the view again when the model for those options comes; a
+     model for the options before, still on its way, neither fits it for good nor puts the boxes back. */
+  let asked = null;
   const tellOptions = () => {
     fitted = false;
+    asked = { all: $('all').checked, manage: $('manage').checked };
     vscode.setState({ all: $('all').checked, manage: $('manage').checked });
     vscode.postMessage({ type: 'options', all: $('all').checked, manage: $('manage').checked });
   };
@@ -539,6 +542,8 @@
   const MAX_ZOOM = 1.6;
   function fit(bounds) {
     const r = stage.getBoundingClientRect();
+    /* A view not laid out yet, or folded away, is fitted when it has a size: its resize comes then. */
+    if (r.width < 40 || r.height < 40) return;
     const k = Math.min(MAX_ZOOM, Math.max(0.35, Math.min(r.width / bounds.w, r.height / bounds.h)));
     view = { k, x: r.width / 2 - (bounds.x + bounds.w / 2) * k, y: r.height / 2 - (bounds.y + bounds.h / 2) * k };
     fitted = true;
@@ -604,7 +609,20 @@
     const tries = xs.flatMap((x) => ys.map((y) => inView(x, y))).filter((p) => !meets(p, me));
     if (!tries.length) tries.push(inView(me.x + me.w + 10, me.y));
     const covered = (p) => cards.reduce((sum, b) => sum + Math.max(0, Math.min(p.x + pw, b.x + b.w) - Math.max(p.x, b.x)) * Math.max(0, Math.min(p.y + ph, b.y + b.h) - Math.max(p.y, b.y)), 0);
-    const best = tries.map((p) => ({ p, c: covered(p) })).reduce((a, b) => (b.c < a.c ? b : a));
+    let best = tries.map((p) => ({ p, c: covered(p) })).reduce((a, b) => (b.c < a.c ? b : a));
+    /* No room beside the card: the free place in the view nearest to it, if there is one. */
+    if (best.c > 0) {
+      let near = null, nearD = Infinity;
+      for (let y = 6; y <= Math.max(6, s.height - ph - 6); y += 12) {
+        for (let x = 6; x <= Math.max(6, s.width - pw - 6); x += 12) {
+          const p = { x, y };
+          if (meets(p, me) || covered(p) > 0) continue;
+          const d = (x + pw / 2 - me.x - me.w / 2) ** 2 + (y + ph / 2 - me.y - me.h / 2) ** 2;
+          if (d < nearD) { near = p; nearD = d; }
+        }
+      }
+      if (near) best = { p: near, c: 0 };
+    }
     pop.style.left = `${best.p.x}px`;
     pop.style.top = `${best.p.y}px`;
   }
@@ -647,7 +665,11 @@
     if (msg.pinned && typeof msg.pinned === 'object') {
       pinned = new Map(Object.entries(msg.pinned).filter(([, p]) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map(([k, p]) => [k, { x: p.x, y: p.y }]));
     }
-    if (msg.opts) { $('all').checked = msg.opts.all === true; $('manage').checked = msg.opts.manage !== false; }
+    if (msg.opts) {
+      const all = msg.opts.all === true, manage = msg.opts.manage !== false;
+      if (asked && asked.all === all && asked.manage === manage) { asked = null; fitted = false; }
+      if (!asked) { $('all').checked = all; $('manage').checked = manage; }
+    }
     const t = new Date(msg.at || Date.now());
     $('updated').textContent = `${words.updated} ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     if (first) fitted = false;

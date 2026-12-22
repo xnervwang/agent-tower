@@ -9,12 +9,15 @@ body {
   display: flex; flex-direction: column; color: var(--gc-fg); background: var(--vscode-editor-background);
   font-family: var(--vscode-font-family, sans-serif); font-size: 13px;
 }
+/* In a narrow tab the bar's parts go onto a second line whole rather than breaking their words; the heading alone
+   shrinks, cut with an ellipsis. */
 #bar {
-  display: flex; align-items: center; gap: 14px; height: 34px; padding: 0 14px; flex: none; font-size: 12px;
-  border-bottom: 1px solid var(--vscode-panel-border, var(--gc-border));
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px; min-height: 34px; padding: 4px 14px; box-sizing: border-box;
+  flex: none; font-size: 12px; border-bottom: 1px solid var(--vscode-panel-border, var(--gc-border));
 }
-#heading { font-weight: 600; font-size: 13px; }
-#bar .spacer { flex: 1; }
+#bar > * { white-space: nowrap; flex: none; }
+#heading { font-weight: 600; font-size: 13px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#bar .spacer { flex: 1 1 0; min-width: 0; }
 #bar .check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; color: var(--gc-fg); }
 #bar .check input { margin: 0; width: 13px; height: 13px; accent-color: var(--gc-accent); }
 #bar button, #pop button {
@@ -36,6 +39,7 @@ body {
   position: absolute; z-index: 5; width: 284px; padding: 10px 12px 12px; border-radius: 6px; box-sizing: border-box; font-size: 12px;
   background: var(--vscode-editorHoverWidget-background, var(--gc-card)); color: var(--vscode-editorHoverWidget-foreground, var(--gc-fg));
   border: 1px solid var(--vscode-editorHoverWidget-border, var(--gc-border)); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  max-height: calc(100% - 12px); overflow-y: auto;
 }
 #pop[hidden] { display: none; }
 .pop-head { display: flex; align-items: center; gap: 7px; }
