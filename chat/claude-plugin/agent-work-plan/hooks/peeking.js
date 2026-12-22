@@ -40,6 +40,9 @@ const { is_message } = require('./messaging');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const agent_states = require('./agent_states');
 const steward_table = require('./steward_table');
+const { is_object: isDict, strip, cp_head: cpHead, repr_str: reprString, float_repr: floatRepr, kw, os_path,
+  home } = require('./pycompat');
+const { splitdrive } = os_path;
 
 const TAIL_BYTES = 4 * 1024 * 1024;
 const MAX_REPLY_CHARS = 6000;
@@ -71,15 +74,12 @@ const SEPS = WINDOWS ? '\\/' : '/';
 
 const WS = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const WS_RUN = new RegExp(`[${WS}]+`);
-const WS_ENDS = new RegExp(`^[${WS}]+|[${WS}]+$`, 'g');
 const WS_HEAD = new RegExp(`^[${WS}]+`);
-/* str.strip(), str.lstrip() and " ".join(str.split()). */
-const strip = (s) => s.replace(WS_ENDS, '');
+/* str.lstrip() and " ".join(str.split()). */
 const lstrip = (s) => s.replace(WS_HEAD, '');
 const words = (s) => s.split(WS_RUN).filter(Boolean).join(' ');
 /* len(s), s[:n] and s[-n:], counted in code points as Python counts a str. */
 const cpLen = (s) => [...s].length;
-const cpHead = (s, n) => [...s].slice(0, n).join('');
 const cpTail = (s, n) => [...s].slice(-n).join('');
 /* Python's order of two str: by code point, where JavaScript's < compares UTF-16 units. */
 function cmpStr(a, b) {
@@ -95,9 +95,10 @@ function cmpStr(a, b) {
 }
 
 const own = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. Unlike
+   pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false) and a bigint
+   is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;
@@ -115,7 +116,8 @@ const floatAt = (holder, key) => {
 };
 
 /* json.loads(text): JSON as Python reads it, which takes NaN, Infinity and -Infinity for numbers. Each number written as
-   a float is noted in FLOATS. A text Python cannot read throws SyntaxError, Python's ValueError. */
+   a float is noted in FLOATS. A text Python cannot read throws SyntaxError, Python's ValueError. Kept in this module:
+   the floats it notes go to this module's FLOATS, which floatAt() here reads. */
 function load_json(text) {
   const tag = `NaN ${Math.random()}`;
   const nan = `\u0000${tag}`;
@@ -165,7 +167,8 @@ const read_json = (file) => load_json(DECODER.decode(fs.readFileSync(file)));
 const readFailed = (e) => Boolean(e) && (typeof e.syscall === 'string' || e instanceof SyntaxError
   || e.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' || e.code === 'ERR_INVALID_ARG_VALUE');
 
-/* Python's name for the type of `v`, as its messages give it; `isFloat` for a whole number Python read as a float. */
+/* Python's name for the type of `v`, as its messages give it; `isFloat` for a whole number Python read as a float.
+   Unlike pycompat's type_name, a PyFloat is a dict here: this module keeps a float as a number with `isFloat`. */
 function typeName(v, isFloat = false) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -225,45 +228,13 @@ function unpack(v, n) {
   return items;
 }
 
-/* repr() of str `s`. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-function reprString(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (ch !== ' ' && UNPRINTED.test(ch)) {
-      const [mark, width] = c < 0x100 ? ['x', 2] : c < 0x10000 ? ['u', 4] : ['U', 8];
-      out += `\\${mark}${c.toString(16).padStart(width, '0')}`;
-    } else out += ch;
-  }
-  return out + quote;
-}
-/* repr() of float `n`. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  if (Object.is(n, -0)) return '-0.0';
-  const s = String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
 /* str() of number `n`, a float when `isFloat` or not whole. */
 function numberStr(n, isFloat) {
   if (isFloat || !Number.isFinite(n) || !Number.isInteger(n)) return floatRepr(n);
   return Math.abs(n) < 1e21 ? String(n === 0 ? 0 : n) : BigInt(n).toString();
 }
-/* str() of a JSON value `v`; `isFloat` when it is a number Python read as a float. */
+/* str() of a JSON value `v`; `isFloat` when it is a number Python read as a float, where pycompat's py_str takes a
+   PyFloat. */
 function pyStr(v, isFloat = false) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -272,7 +243,8 @@ function pyStr(v, isFloat = false) {
   if (typeof v === 'string') return v;
   return pyRepr(v, isFloat);
 }
-/* repr() of a JSON value `v`, its items' floats told apart by FLOATS. */
+/* repr() of a JSON value `v`, its items' floats told apart by FLOATS. Unlike pycompat's py_repr, a float is told by
+   `isFloat` rather than by being a PyFloat. */
 function pyRepr(v, isFloat = false) {
   if (typeof v === 'string') return reprString(v);
   if (Array.isArray(v)) return `[${v.map((x, i) => pyRepr(x, floatAt(v, i))).join(', ')}]`;
@@ -300,29 +272,14 @@ function osError(e, file) {
   return err;
 }
 
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. */
+/* os.fspath(v) for a string: `v` itself, or the TypeError Python raised for anything else. Unlike pycompat's fspath, it
+   names a PyFloat a dict, as typeName() here does. */
 function fspath(v) {
   if (typeof v === 'string') return v;
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
-/* os.path.join(a, ...parts). */
+/* os.path.join(a, ...parts). Kept here for the TypeError Python raised for a part that is not a str, which pycompat's
+   os_path.join does not raise. */
 function join(a, ...parts) {
   const first = fspath(a);
   parts.forEach(fspath);
@@ -368,22 +325,6 @@ function splitextRoot(p) {
     for (let i = sep + 1; i < dot; i += 1) if (s[i] !== '.') return s.slice(0, dot);
   }
   return s;
-}
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
 }
 /* os.path.getmtime(file): the st_mtime float Python makes of the seconds and nanoseconds. */
 function getmtime(file) {
@@ -444,45 +385,6 @@ function globIn(dir, suffix, dirsOnly) {
     .map((n) => join(dir, n));
 }
 
-/* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default),
-   bound to the parameters as Python binds them: in order, then by name from a last options object. A parameter not given
-   is undefined. */
-function bind(fn, names, required, given) {
-  const args = [...given];
-  const last = args[args.length - 1];
-  let named = {};
-  if (last && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype) {
-    const keys = Object.keys(last);
-    if (keys.length && keys.every((k) => names.includes(k))) {
-      named = last;
-      args.pop();
-    }
-  }
-  if (args.length > names.length) {
-    const takes = required === names.length ? `${names.length} positional argument${names.length === 1 ? '' : 's'}`
-      : `from ${required} to ${names.length} positional arguments`;
-    throw new TypeError(`${fn}() takes ${takes} but ${args.length} were given`);
-  }
-  const out = names.map((_, i) => args[i]);
-  for (const [k, v] of Object.entries(named)) {
-    const i = names.indexOf(k);
-    if (i < args.length) throw new TypeError(`${fn}() got multiple values for argument '${k}'`);
-    out[i] = v;
-  }
-  const missing = names.slice(0, required).filter((k, i) => i >= args.length && !own(named, k));
-  if (missing.length) {
-    const list = missing.map((k) => `'${k}'`);
-    const said = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-    throw new TypeError(`${fn}() missing ${missing.length} required positional argument${missing.length === 1 ? '' : 's'}: ${said}`);
-  }
-  return out;
-}
-/* `impl` taking its parameters `names` in order or by name (bind()). */
-function kw(names, required, impl) {
-  const fn = (...given) => impl(...bind(impl.name, names, required, given));
-  Object.defineProperty(fn, 'name', { value: impl.name });
-  return fn;
-}
 /* A parameter's value: `dflt` when it was not given. */
 const given = (v, dflt) => (v === undefined ? dflt : v);
 

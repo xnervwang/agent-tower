@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "{ROOT}/home\\.gemini"
+  },
+  {
+   "value": "{ROOT}/home\\.gemini\\plugins\\data\\agent-work-plan-agent-tower"
+  },
+  {
+   "value": "{ROOT}/home\\.agent-tower-chat"
+  }
+ ]
+}

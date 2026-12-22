@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: resources.<script> plan share [-h] [--move] key <masked>\nresources.<script> plan share: error: argument --move: ignored explicit argument 'x'\n",
+ "stdout": ""
+}

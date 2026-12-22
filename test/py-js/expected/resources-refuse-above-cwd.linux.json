@@ -1,0 +1,8 @@
+{
+ "files": {
+  "tmpd/keep.txt": "x"
+ },
+ "status": 2,
+ "stderr": "Not registered: {TMP} is the temporary folder itself; register what you made in it.\n",
+ "stdout": ""
+}

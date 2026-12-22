@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 2,
+ "stderr": "usage: skill-search.<script> <session id> <keyword> ...\n'5e1f0000-0000-4000-8000-00000000aa01' is not a session id.\n",
+ "stdout": ""
+}

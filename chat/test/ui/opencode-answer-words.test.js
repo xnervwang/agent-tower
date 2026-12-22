@@ -156,7 +156,7 @@ test("an OpenCode request's diff has the card's three answers in its title bar: 
   /* On every diff a request opens but a Claude Code request's, which has Accept and Reject Proposed Changes. */
   for (const id of ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffDeny']) {
     assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs`]);
-    assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), [`${scheme} && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && isWorkspaceTrusted`]);
+    assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), ['false'], 'left out of the Command Palette: the diff\'s title bar runs it');
   }
   assert.deepEqual(whenOf(title, 'agentTower.chat.diffAllowInProject'), [`${scheme} && resourcePath in agentTower.chat.grantDiffs`]);
   assert.deepEqual(ids.map((id) => title.filter((m) => m.command === id).map((m) => m.group)), [['navigation@1'], ['navigation@2'], ['navigation@3']]);

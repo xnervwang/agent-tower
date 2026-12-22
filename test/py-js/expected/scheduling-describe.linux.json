@@ -1,0 +1,97 @@
+{
+ "calls": [
+  {
+   "value": "Submitted: the task \"Build check\" (id 0123456789ab). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the task \"\" (id ). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the task \"\" (id ). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"Build check\" (id 0123456789ab) is revision 3. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"Build check\" (id 0123456789ab) is revision None. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"\" (id ) is revision 2.5. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"\" (id ) is revision True. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"\" (id ) is revision [1, 'a', None, False]. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the change to \"\" (id ) is revision {'a': None, \"it's\": 'say \"x\"', 'b\\n': []}. It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Submitted: the task \"['x']\" (id 7). It does not run until the user approves it in Agent Tower's Scheduled tasks view, where they may also reject it; say so in your reply."
+  },
+  {
+   "value": "Changed: \"Release notes\" (id fedcba987654). Its schedule and prompt are as they were, so it needs no new approval."
+  },
+  {
+   "value": "Changed: \"\" (id ). Its schedule and prompt are as they were, so it needs no new approval."
+  },
+  {
+   "value": "Stopped: the task (id fedcba987654) is paused and runs no more; it stays in the Scheduled tasks view, where the user can resume or delete it."
+  },
+  {
+   "value": "Stopped: the task (id ) is paused and runs no more; it stays in the Scheduled tasks view, where the user can resume or delete it."
+  },
+  {
+   "value": "Unclear whether it was done: the background process took the request but gave no answer within 20 seconds."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "Not done: unconfirmed: no such call."
+  },
+  {
+   "value": "Not done: too many."
+  },
+  {
+   "value": "Not done: ."
+  },
+  {
+   "value": "Not done: ends with a dot."
+  },
+  {
+   "value": "Not done: refused"
+  },
+  {
+   "value": "Not done: untaken"
+  },
+  {
+   "value": "Not done: ['a', 'b']."
+  },
+  {
+   "value": "Not done: 12."
+  },
+  {
+   "value": "Not done: no answer"
+  },
+  {
+   "value": "Not done: 5"
+  },
+  {
+   "value": "Not done: ['submitted']"
+  },
+  {
+   "value": "Not done: no answer"
+  },
+  {
+   "value": "Not done: no answer"
+  },
+  {
+   "value": "Not done: no answer"
+  },
+  {
+   "value": "Not done: no answer"
+  }
+ ]
+}

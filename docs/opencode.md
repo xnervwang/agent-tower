@@ -6,7 +6,7 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 ## Start an OpenCode conversation
 
-Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again.
+On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the agent's logo, pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another. If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again.
 
 Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
 
@@ -14,7 +14,7 @@ On an OpenCode chat page, use the model button under the message box to open the
 
 ## Install OpenCode
 
-To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). To download it from GitHub, choose **Download OpenCode 2.4.1** in the Command Palette. If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -34,7 +34,7 @@ If Agent Tower finds a copy older than 1.19.6, the **Conversations** sidebar sho
 
 ## Connect OpenCode to a model provider
 
-Choose **Connect a provider…** from a chat tab's model list, or run **Connect a Model Provider**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine, and OpenCode saves the credentials on it.
+Choose **Connect a provider…** from a chat tab's model list. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider and enter its credentials there. In a Remote-SSH window, the terminal runs on the remote machine, and OpenCode saves the credentials on it.
 
 When you close the terminal, OpenCode restarts and each chat tab reloads its model list. If any OpenCode turns are running, you see `OpenCode will restart for the new provider when the OpenCode turns running in this window have ended.` A notification then says whether you connected a new provider, saved new credentials for one you already had, or saved nothing.
 
@@ -98,7 +98,7 @@ If a value differs, for example because you restarted VS Code with another `AWS_
 
 ### Other providers
 
-Run **Connect a Model Provider**, or run `opencode auth login` on the machine where OpenCode runs. Agent Tower's profile, Region and key settings apply only to Amazon Bedrock.
+In a chat tab's model list, choose **Connect a provider…** to run `opencode auth login` in a VS Code terminal. You can also run `opencode auth login` on the machine where OpenCode runs. Agent Tower's profile, Region and key settings apply only to Amazon Bedrock.
 
 To pass environment variables to OpenCode, set `agentTower.chat.opencode.environment` in User or Remote settings, for example `{ "OPENAI_BASE_URL": "https://…" }`. You cannot set it in Workspace settings. The Bedrock profile, Region and stored key take precedence over `AWS_PROFILE`, `AWS_REGION` and `AWS_BEARER_TOKEN_BEDROCK` set there. If you set `OPENCODE_CONFIG_CONTENT` in `agentTower.chat.opencode.environment`, its permission rules replace Agent Tower's.
 
@@ -184,7 +184,7 @@ With OpenCode 1, only **Instructions** is available, and `/mcp` shows the output
 
 ## Commands
 
-In the **Command Palette**, each command title starts with `Agent Tower: `.
+In the **Command Palette**, each command title starts with `Agent Tower: `. [Commands](settings.md#commands) lists which commands are in the **Command Palette** and where else you can use each one.
 
 | Command | What it does |
 | --- | --- |

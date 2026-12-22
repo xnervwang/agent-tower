@@ -28,9 +28,12 @@ test('Ctrl+Alt+Down and Up (Cmd+Alt on macOS) go to the next and previous prompt
     assert.equal(keys[0].when, "isWorkspaceTrusted && activeCustomEditorId == 'agentTower.chat.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus");
     assert.equal(keys[1].when, "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')");
   }
-  for (const [id, title] of [['nextPrompt', 'Go to Next Prompt'], ['previousPrompt', 'Go to Previous Prompt'], ['focusLastMessage', 'Focus Last Message']]) {
+  /* Go to Next and Previous Prompt are left out of the Command Palette, their keys running them; Focus Last Message is
+     in it in a trusted workspace. */
+  for (const [id, title, when] of [['nextPrompt', 'Go to Next Prompt', 'false'], ['previousPrompt', 'Go to Previous Prompt', 'false'],
+    ['focusLastMessage', 'Focus Last Message', 'isWorkspaceTrusted']]) {
     assert.equal(PKG.contributes.commands.find((c) => c.command === `agentTower.chat.${id}`).title, title);
-    assert.ok(PKG.contributes.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === 'isWorkspaceTrusted'), id);
+    assert.ok(PKG.contributes.menus.commandPalette.some((m) => m.command === `agentTower.chat.${id}` && m.when === when), id);
   }
 });
 

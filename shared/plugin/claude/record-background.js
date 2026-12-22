@@ -21,7 +21,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { SystemExit, json_dumps, run_cli } = require('./pycompat');
+const { SystemExit, json_dumps, run_cli, is_dict: isDict, isdigit } = require('./pycompat');
 const planCommon = require('./plan_common');
 
 const IMPORTED = ['data_dir', 'plan_file', 'read_payload', 'side_file', 'write_quietly'];
@@ -46,8 +46,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* Whether `v` is what json.loads gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own (`key in d`). */
 const has = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key): the value at `key`, or null. */
@@ -55,7 +53,8 @@ const get = (d, key) => (has(d, key) && d[key] !== undefined ? d[key] : null);
 /* d[key] = value, as an own key whatever its name ("__proto__" included). */
 const put = (d, key, value) => Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat or any
+   object other than a list or a dict is named by its typeof (object). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -69,7 +68,8 @@ function typeName(v) {
 /*
  * The arguments `given` to function `fn`, whose parameters `names` are all required, as Python binds them: in order, or
  * by name in an options object given last (a plain object with at least one key, every key one of `names`). A call
- * that fits none of them raises the TypeError Python raised for it.
+ * that fits none of them raises the TypeError Python raised for it. Unlike pycompat's bind(), every parameter is
+ * required, and the message for a missing one says "argument(s)" and leaves the names unquoted.
  */
 function bind(fn, names, given) {
   const args = [...given];
@@ -120,14 +120,6 @@ class ValueError extends Error {
 /* Whether `e` is what Python raised as ImportError: a module that is not there, or a name it does not have. */
 const isImportError = (e) => Boolean(e) && (e.code === 'MODULE_NOT_FOUND' || e.name === 'ImportError');
 
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
-
 const DECIMAL = /^\p{Nd}$/u;
 /* The value of decimal digit `cp`, or -1. Unicode keeps every script's digits in runs of ten from zero. */
 function decimalValue(cp) {
@@ -164,6 +156,7 @@ function intText(s) {
  * os.makedirs(dir, exist_ok=True). Node's recursive mkdir walks up the given text as os.makedirs does, without
  * normalizing it, and raises where os.makedirs raised: on a path that is there but is not a folder (EEXIST), and on a
  * parent that is a file (ENOTDIR).
+ * Kept here rather than pycompat's makedirs, which makes each folder itself and takes exist_ok.
  */
 function makedirs(dir) {
   fs.mkdirSync(dir, { recursive: true });

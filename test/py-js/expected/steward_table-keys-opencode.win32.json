@@ -1,0 +1,181 @@
+{
+ "calls": [
+  {
+   "value": [
+    "opencode",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "opencode__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "opencode",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "opencode",
+    "ses_AbCdEf1234"
+   ]
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": "opencode__ses_AbCdEf1234"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode:ses_AbCdEf1234"
+  },
+  {
+   "value": [
+    "opencode",
+    "ses_x"
+   ]
+  },
+  {
+   "value": "opencode:ses_x"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode:ses_x"
+  },
+  {
+   "value": "opencode__ses_x"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode:ses_x"
+  },
+  {
+   "value": [
+    "opencode",
+    "x"
+   ]
+  },
+  {
+   "value": "opencode:x"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": "opencode:x"
+  },
+  {
+   "value": "opencode__x"
+  },
+  {
+   "value": "OpenCode"
+  },
+  {
+   "value": "opencode:x"
+  },
+  {
+   "value": {
+    "opencode:ses_AbCdEf1234": "new"
+   }
+  },
+  {
+   "value": {
+    "opencode:ses_AbCdEf1234": "new"
+   }
+  },
+  {
+   "value": [
+    "opencode",
+    "opencode-plus",
+    "codex",
+    "antigravity"
+   ]
+  },
+  {
+   "value": {
+    "antigravity": "Antigravity",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode",
+    "opencode-plus": "OpenCode"
+   }
+  }
+ ]
+}

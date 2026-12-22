@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/config.json": "{\"unloaded\": true}\n",
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"11111111-0000-4000-8000-111111111111\": {\n   \"manages\": [\n    \"codex:019a0000-0000-7000-8000-00000000c0d1\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"codex:019a0000-0000-7000-8000-00000000c0d1\": \"This thread\"\n   }\n  }\n },\n \"leads\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d1\": {\n   \"lead\": \"11111111-0000-4000-8000-111111111111\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

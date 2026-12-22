@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/antigravity-turns/c0ffee00-0000-4000-8000-0000000000a1.jsonl": "{\"type\": \"tool_call\", \"timestamp\": \"<masked>\", \"name\": \"\", \"input\": {}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{}\n"
+}

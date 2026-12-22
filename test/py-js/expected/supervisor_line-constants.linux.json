@@ -1,0 +1,40 @@
+{
+ "calls": [
+  {
+   "value": "Sent by the supervisor "
+  },
+  {
+   "value": " for the user:"
+  },
+  {
+   "value": [
+    "supervisor",
+    "steward"
+   ]
+  },
+  {
+   "value": 200
+  },
+  {
+   "value": "claude-code"
+  },
+  {
+   "value": {
+    "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$"
+   }
+  },
+  {
+   "value": {
+    "pattern": "(?:👑|🛎|🔔|📩|✉|⏳)[︎️]?"
+   }
+  },
+  {
+   "value": " \t\n\r\u000b\f"
+  }
+ ]
+}

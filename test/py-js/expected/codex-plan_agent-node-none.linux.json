@@ -1,0 +1,23 @@
+{
+ "calls": [
+  {
+   "value": "run-node.cmd"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "& <run plan-row> '{ROOT}/p/plan it''s.json'"
+  },
+  {
+   "value": "& '{ROOT}/elsewhere/RUN-NODE.CMD' 'a'"
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'int' object has no attribute 'rfind'",
+   "raised": "AttributeError"
+  }
+ ]
+}

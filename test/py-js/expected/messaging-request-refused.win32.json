@@ -1,0 +1,163 @@
+{
+ "calls": [
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'nope' is not a kind of request"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "None is not a kind of request"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "['send'] is not a kind of request"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'Send' is not a kind of request"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'not an id' is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "5 is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "None is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'11111111-0000-4000-8000-111111111111\\n\\n' is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "'abc' is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "' 11111111-0000-4000-8000-111111111111' is not a Claude Code conversation id"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is empty"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is empty"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "give the conversation to send to as <source id>:<session id>, the key the list gives"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "give the conversation to send to as <source id>:<session id>, the key the list gives"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "give the conversation to send to as <source id>:<session id>, the key the list gives"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is empty"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is empty"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "give the conversation to send to as <source id>:<session id>, the key the list gives"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is 19001 characters long; at most 19000 fit"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is 19001 characters long; at most 19000 fit"
+   }
+  },
+  {
+   "value": {
+    "outcome": "refused",
+    "reason": "the message is 19001 characters long; at most 19000 fit"
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 0 seconds"
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 0 seconds"
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 0 seconds"
+   }
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "neither a VS Code window nor Agent Tower's conversation host took the request within 0 seconds"
+   }
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

@@ -1,0 +1,443 @@
+{
+ "calls": [
+  {
+   "value": "usage error: --to is gone: a hand-off always goes to the conversation's lead supervisor.\nusage: steward-relay.<script> [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]] <session id, key or folder> [<plugin data directory>] < text\n       steward-relay.<script> --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n       steward-relay.<script> --suggest-title <session id or key> [<plugin data directory>] < title and reason\n       steward-relay.<script> --list [<plugin data directory>]\n       steward-relay.<script> --handoff [<plugin data directory>] < text\n       steward-relay.<script> --take-lead <session id or key> [--ask] [<plugin data directory>]\n       steward-relay.<script> --hand-over <session id or key> [<plugin data directory>] < note\n       steward-relay.<script> --take | --drop <session id, key or title> [<plugin data directory>]\n       steward-relay.<script> --all | --new on|off [<plugin data directory>]\n       steward-relay.<script> --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n       steward-relay.<script> --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> [<plugin data directory>]"
+  },
+  {
+   "value": "usage error: --anyway is gone: only a conversation's lead sends it messages.\nusage: steward-relay.<script> [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]] <session id, key or folder> [<plugin data directory>] < text\n       steward-relay.<script> --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n       steward-relay.<script> --suggest-title <session id or key> [<plugin data directory>] < title and reason\n       steward-relay.<script> --list [<plugin data directory>]\n       steward-relay.<script> --handoff [<plugin data directory>] < text\n       steward-relay.<script> --take-lead <session id or key> [--ask] [<plugin data directory>]\n       steward-relay.<script> --hand-over <session id or key> [<plugin data directory>] < note\n       steward-relay.<script> --take | --drop <session id, key or title> [<plugin data directory>]\n       steward-relay.<script> --all | --new on|off [<plugin data directory>]\n       steward-relay.<script> --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n       steward-relay.<script> --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> [<plugin data directory>]"
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": 1768469400000
+  },
+  {
+   "value": 1768469400000
+  },
+  {
+   "value": 1768462200000
+  },
+  {
+   "value": 1768469400000
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "Not done: not one this supervisor manages b0000000-0000-4000-8000-000000000002 was read as a Claude Code session id; name a Codex conversation codex:<thread id>, an Antigravity one antigravity:<session id> and an OpenCode one opencode:<session id>."
+  },
+  {
+   "value": "Not done: not one this supervisor manages"
+  },
+  {
+   "value": "Not done: it is gone"
+  },
+  {
+   "value": "Not done: not one this supervisor manages"
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened with no tab. It runs in the background, and the user sees it when they open it. It is now ticked for you in the Supervisor panel. You are its lead supervisor.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened with no tab, and the message was sent as the user's message. It runs in the background, and the user sees it when they open it. It is now ticked for you in the Supervisor panel. You are its lead supervisor.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window. Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button. It is now ticked for you in the Supervisor panel. To make room, the window unticked \"Shared build\" (c0000000-0000-4000-8000-000000000003), the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold. You are its lead supervisor.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button. It is now ticked for you in the Supervisor panel. To make room, the window unticked \"Shared build\" (c0000000-0000-4000-8000-000000000003), the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold. You are its lead supervisor.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. Its tab opened in front, and its window was brought to the front. It was not ticked for you in the Supervisor panel (your list is full), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened: the conversation was opened in a VS Code window, and the message was sent as the user's message. It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one.",
+    true
+   ]
+  },
+  {
+   "value": [
+    "Opened in a VS Code window, but it is unclear whether the message was sent: it did not answer.",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Opened in a VS Code window, but it is unclear whether the message was sent: it did not answer.",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Opened in a VS Code window, but the message was not sent: notReceived.",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Opened in a VS Code window, but the message was not sent: notReceived.",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Unclear whether it was opened: no window said",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Unclear whether it was opened: no window said",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Not done: a window shows it",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Not done: a window shows it",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Not done: ",
+    false
+   ]
+  },
+  {
+   "value": [
+    "Not done: ",
+    false
+   ]
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": " To make room, the window unticked c0000000-0000-4000-8000-000000000003, the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold."
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": ""
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": [
+    "No open VS Code window with Agent Tower was found."
+   ]
+  },
+  {
+   "value": [
+    "A: /a, /b",
+    "(untitled): (no folder)",
+    "(untitled): /, c"
+   ]
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": {
+    "action": "close",
+    "call": {
+     "confirmed": false,
+     "text": "",
+     "to": "b0000000-0000-4000-8000-000000000002",
+     "tool": "steward-relay.<script>"
+    },
+    "caller": "a0000000-0000-4000-8000-000000000001",
+    "id": "x",
+    "via": "command"
+   }
+  },
+  {
+   "value": {
+    "call": {
+     "text": "text",
+     "tool": "steward-relay.<script>"
+    },
+    "caller": "a0000000-0000-4000-8000-000000000001",
+    "id": "x",
+    "via": "command"
+   }
+  },
+  {
+   "value": "Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation."
+  },
+  {
+   "value": "Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from a Claude Code conversation."
+  },
+  {
+   "value": "Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from a Claude Code conversation."
+  },
+  {
+   "value": "a0000000-0000-4000-8000-000000000001"
+  },
+  {
+   "value": [
+    "{ROOT}/claude/plugins/data/agent-work-plan-agent-tower",
+    "{ROOT}/shared/supervisors"
+   ]
+  },
+  {
+   "value": [
+    "/plans/here",
+    "{ROOT}/shared/supervisors"
+   ]
+  },
+  {
+   "value": [
+    "",
+    "20000000-0000-4000-8000-000000000008 is on your list both as a Claude Code conversation and as antigravity:20000000-0000-4000-8000-000000000008; name the Antigravity one antigravity:20000000-0000-4000-8000-000000000008"
+   ]
+  },
+  {
+   "value": [
+    "codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "Not done: no supervisor manages this conversation. Say in your reply where it seems to belong, so the user decides.",
+    ""
+   ]
+  },
+  {
+   "value": [
+    "Not done: the supervisors of this conversation only observe it now. Say in your reply where it seems to belong, so the user decides.",
+    ""
+   ]
+  },
+  {
+   "value": false
+  },
+  {
+   "value": 40
+  },
+  {
+   "value": 50
+  },
+  {
+   "value": 110
+  },
+  {
+   "value": 55
+  },
+  {
+   "value": "Not renamed: \"%s\" is kept as a suggestion for %s. Put it to the user once in your reply with the reason. If they agree, rename it with --rename %s --said-at <the time of their message>."
+  },
+  {
+   "value": "windows"
+  },
+  {
+   "value": [
+    "--rename",
+    "--close",
+    "--open",
+    "--resume",
+    "--handoff",
+    "--take",
+    "--drop",
+    "--all",
+    "--new",
+    "--archive",
+    "--take-lead",
+    "--hand-over",
+    "--transfer",
+    "--draft",
+    "--suggest-title",
+    "--model"
+   ]
+  },
+  {
+   "value": {
+    "pattern": "^[0-9]+(\\.[0-9]+)*$"
+   }
+  },
+  {
+   "value": 50
+  },
+  {
+   "value": 100
+  },
+  {
+   "value": 500
+  },
+  {
+   "value": [
+    "--take",
+    "--drop",
+    "--all",
+    "--new"
+   ]
+  },
+  {
+   "value": [
+    "--all",
+    "--new"
+   ]
+  },
+  {
+   "value": [
+    "--all",
+    "--new"
+   ]
+  },
+  {
+   "value": [
+    "--confirmed",
+    "--windows",
+    "--ask",
+    "--temp",
+    "--tab",
+    "--show"
+   ]
+  },
+  {
+   "value": {
+    "anyway": "only a conversation's lead sends it messages",
+    "to": "a hand-off always goes to the conversation's lead supervisor"
+   }
+  },
+  {
+   "value": {
+    "": "relay",
+    "--all": "manage",
+    "--drop": "manage",
+    "--hand-over": "hand-over",
+    "--new": "manage",
+    "--rename": "relay",
+    "--take": "manage",
+    "--take-lead": "take-lead"
+   }
+  },
+  {
+   "value": "not one this supervisor manages"
+  },
+  {
+   "value": " %s was read as a Claude Code session id; name a Codex conversation codex:<thread id>, an Antigravity one antigravity:<session id> and an OpenCode one opencode:<session id>."
+  },
+  {
+   "value": " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
+  },
+  {
+   "value": " It could not be made temporary (%s)."
+  },
+  {
+   "value": "Not done: %s conversations cannot be temporary, and the conversation you open would be one, so nothing was opened. Tell the user, and open it without --temp only if they want an ordinary conversation."
+  },
+  {
+   "value": {
+    "background": " Its tab opened in the background, so the user's window and tab did not change; Agent Tower told the user where it opened, with a Show button.",
+    "front": " Its tab opened in front, and its window was brought to the front.",
+    "none": " No tab was opened for it: it runs in the background, and the user sees it when they open it."
+   }
+  },
+  {
+   "value": " You are its lead supervisor."
+  },
+  {
+   "value": " It was not ticked for you in the Supervisor panel (%s), so you do not manage it. Act on the reason in brackets, then run --take for this one; when your list has 100 active conversations, untick another with --drop first."
+  },
+  {
+   "value": " It was not ticked for you in the Supervisor panel, so you do not manage it; the window gave no reason. If your list has 100 active conversations, untick another with --drop, then run --take for this one."
+  },
+  {
+   "value": " To make room, the window unticked %s, the inactive conversation on your list that had been idle longest: your list held 1000 conversations, the most it can hold."
+  },
+  {
+   "value": {
+    "--close": "Closed: the conversation's tab was closed; it is not deleted and can be opened again from the session list.",
+    "--open": "Opened: a new conversation was started and its first message sent."
+   }
+  },
+  {
+   "value": "Drafted: it is now the draft of that question in Agent Tower's Answer view, in the VS Code window that shows you. Nothing was sent; the user may change it and send it as their own answer. Tell the user in one line that it is there."
+  },
+  {
+   "value": {
+    "kept": "Not drafted: the user has written their own answer to it there, and that stays.",
+    "notAsked": "Not drafted: %s."
+   }
+  },
+  {
+   "value": "Handed off to your lead supervisor %s, marked as not from the user. Tell the user so in one sentence and leave the rest to the supervisor."
+  },
+  {
+   "value": " Say in your reply where it seems to belong, so the user decides."
+  },
+  {
+   "value": "steward-relay.<script>"
+  },
+  {
+   "value": "usage: steward-relay.<script> [--rename | --close [--confirmed] | --open [--temp] [--tab | --show] | --resume [--tab | --show]] <session id, key or folder> [<plugin data directory>] < text\n       steward-relay.<script> --rename <session id or key> [--said-at <time>] [<plugin data directory>] < title\n       steward-relay.<script> --suggest-title <session id or key> [<plugin data directory>] < title and reason\n       steward-relay.<script> --list [<plugin data directory>]\n       steward-relay.<script> --handoff [<plugin data directory>] < text\n       steward-relay.<script> --take-lead <session id or key> [--ask] [<plugin data directory>]\n       steward-relay.<script> --hand-over <session id or key> [<plugin data directory>] < note\n       steward-relay.<script> --take | --drop <session id, key or title> [<plugin data directory>]\n       steward-relay.<script> --all | --new on|off [<plugin data directory>]\n       steward-relay.<script> --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n       steward-relay.<script> --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n       steward-relay.<script> --model <session id or key> <model or ''> [--effort <effort>] --said-at <time> [<plugin data directory>]"
+  }
+ ]
+}

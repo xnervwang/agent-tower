@@ -38,7 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { json_dumps, json_loads, run_cli } = require('./pycompat');
+const { json_dumps, json_loads, run_cli, is_dict: isDict } = require('./pycompat');
 
 const planPath = require('./plan_path');
 // The plan is read as json.load reads it (strict UTF-8, NaN and Infinity taken), which plan_common does in this one
@@ -62,8 +62,6 @@ const {
   listed, now_stamp, open_tail, plan_file, read_payload, settings, side_file, write_quietly,
 } = planPath;
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* d.get(key, fallback) on a dict, which holds only its own keys. */
 const dictGet = (d, key, fallback = null) => (Object.prototype.hasOwnProperty.call(d, key) ? d[key] : fallback);
 /* os.path.isfile(p): false for anything that cannot be stat'ed. */

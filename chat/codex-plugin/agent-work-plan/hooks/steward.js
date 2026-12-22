@@ -78,6 +78,7 @@ const claude_data = require('./claude_data');
 
 /* os.path.join() and os.path.isabs(). */
 const { join, isabs } = require('./pycompat').os_path;
+const { isdigit, hex, repr_str } = require('./pycompat');
 
 /**
  * True for the hook form (no --key) when it is given an absolute data directory with no supervisors' table: then no
@@ -200,7 +201,8 @@ const os_error = (e) => !!e && typeof e.syscall === 'string';
 const value_error = (e) => e instanceof ValueError || (!!e && e.code === 'ERR_INVALID_ARG_VALUE');
 
 const isPyFloat = (v) => v instanceof P.PyFloat;
-/* isinstance(v, dict) for a value read from JSON. */
+/* isinstance(v, dict) for a value read from JSON: any object but a list, a PyFloat, a set, a pattern or a Map (bytes,
+   an Error too), where pycompat's is_dict takes only a plain object. */
 const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !isPyFloat(v) && !(v instanceof Set) && !(v instanceof RegExp)
   && !(v instanceof Map);
 /* isinstance(v, int) for a value read from JSON: a bool is an int, and a number read with a fraction or an exponent is a
@@ -242,7 +244,8 @@ function py_truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (py_truthy(a) ? a : b);
 
-/* The number Python compares `v` as (a bool is 0 or 1), or undefined for anything else. */
+/* The number Python compares `v` as (a bool is 0 or 1), or undefined for anything else, where pycompat's numeric()
+   gives null. */
 function numeric(v) {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
@@ -275,27 +278,6 @@ function py_set(values) {
   return new Set(values);
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-// Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
 /* repr() of a float. */
 function float_repr(n) {
   if (Number.isNaN(n)) return 'nan';
@@ -329,13 +311,6 @@ const py_split = (s) => s.split(SPACES).filter((w) => w !== '');
 const py_strip = (s) => s.replace(EDGES, '');
 /* s[:n], counted in code points. */
 const cut = (s, n) => (s.length <= n ? s : [...s].slice(0, n).join(''));
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
 
 /* `s`, which is to be written as UTF-8: a lone surrogate in it raises UnicodeEncodeError, as Python's encoder does. */
 function encodable(s) {
@@ -365,7 +340,8 @@ const read_text = (file) => decode(fs.readFileSync(file));
 
 const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
 const ESCAPES = new Map([['"', '"'], ['\\', '\\'], ['/', '/'], ['b', '\b'], ['f', '\f'], ['n', '\n'], ['r', '\r'], ['t', '\t']]);
-/* json.loads(text). */
+/* json.loads(text). Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads()
+   gives a large int, a dict and a refusal its own way. */
 function loads(text) {
   const s = String(text);
   const n = s.length;
@@ -575,7 +551,8 @@ const sorted_strings = (list) => [...list].sort((a, b) => (a < b ? -1 : a > b ? 
 
 /* ── The supervisor's list ── */
 
-/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one. */
+/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one.
+   Unlike pycompat's home(), Windows' is os.homedir(). */
 function home() {
   if (process.platform === 'win32' || process.env.HOME === undefined) return os.homedir();
   return process.env.HOME.replace(/\/+$/, '') || '/';

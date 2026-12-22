@@ -1,6 +1,6 @@
 # Claude Code conversations
 
-Agent Tower starts Anthropic's `claude` program and displays your conversation on its own chat page. Whether you view the chat page in an editor tab or in the sidebar's Agent Tower Chat view, you answer Claude Code's permission requests and questions there. With Claude Code installed, you can start a conversation with **New Claude Code Conversation** in the Command Palette or from the New bar in the Conversations sidebar.
+Agent Tower starts Anthropic's `claude` program and displays your conversation on its own chat page. Whether you view the chat page in an editor tab or in the sidebar's Agent Tower Chat view, you answer Claude Code's permission requests and questions there. With Claude Code installed, you can start a conversation from the New bar in the Conversations sidebar.
 
 In Agent Tower, `claude` uses the same settings and files as it does when you work in Claude Code's panel in VS Code. See [Coming from the Claude Code extension](#coming-from-the-claude-code-extension).
 
@@ -34,7 +34,7 @@ When no window has shown a conversation for five minutes and its `claude` proces
 
 ## Start a Claude Code conversation
 
-In the Command Palette, choose **New Claude Code Conversation** to open a new chat tab. If the page asks how you want to sign in, or Claude Code refuses your first turn because you haven't signed in, see [Sign in](#sign-in).
+On the **New** bar at the top of the **Conversations** sidebar, click the button with the agent's logo, pick **Claude Code**, then click **New in tab**. From a Claude Code conversation, you can also use `/new` to start another in a new chat tab. If the page asks how you want to sign in, or Claude Code refuses your first turn because you haven't signed in, see [Sign in](#sign-in).
 
 To use Claude Code with **New Conversation**, pick Claude Code on the **New** bar in the **Conversations** sidebar or set `agentTower.chat.engine` to `claude`. If you leave the setting at `auto` (the default) and haven't picked an agent, Agent Tower checks for the `claude` command first. See [Start a conversation](chat.md#start-a-conversation).
 
@@ -72,7 +72,7 @@ To keep a queued message from being sent, hover over it and select **Remove from
 
 You may see **Learn Claude Code**, a checklist of five things to try. As in the panel, the checklist appears only when Claude Code uses its saved claude.ai account to sign in and analytics are on. Either the `DISABLE_TELEMETRY` or the `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` environment variable turns analytics off. The checklist does not appear with Amazon Bedrock, Google Vertex AI, Microsoft Foundry or an API key.
 
-Choose **Show me** for prompts to start with. The checklist replaces the list of recent conversations. To return to that list, choose **Hide onboarding** or turn on `agentTower.chat.hideOnboarding`. To explore the chat pages, use **Agent Tower: Open Walkthrough**.
+Choose **Show me** for prompts to start with. The checklist replaces the list of recent conversations. To return to that list, choose **Hide onboarding** or turn on `agentTower.chat.hideOnboarding`. To explore the chat pages, open **Get started with Agent Tower** under **Walkthroughs** on VS Code's **Welcome** page.
 
 If the branch checked out in the conversation's folder has an open GitHub pull request, the empty page of a new conversation can show `Review PR #<number>`. Click the line to put `/code-review <number>` in the message box without sending it. Use the close button to dismiss the line.
 
@@ -183,7 +183,7 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 Beside the message box buttons, `+N −M` counts the lines added and removed by the conversation's file tools (`Edit`, `Write`, `MultiEdit` and `NotebookEdit`). The count excludes changes made only by shell commands.
 
-Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it. **Review Session Changes** in the Command Palette opens the same diff for the active chat tab.
+Click `+N −M` to open a multi-file diff named `Changes: <title>`. The diff compares the current version of each file with the version just before the conversation first edited it.
 
 If the files change again, click **Show Latest Changes** in the title bar to reopen the diff.
 
@@ -204,7 +204,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 
 Scheduled prompts don't have the **Fork or rewind** button.
 
-Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To fork the active chat tab's conversation, choose **Fork Conversation** in the Command Palette.
+Each reply also has **Fork from here**, which starts a copy of the conversation with everything up to that reply. To fork the active chat tab's conversation, right-click the tab or the chat page and choose **Fork Conversation**. You can also choose **Fork Conversation** from the **...** menu in the editor title bar.
 
 ### Side questions and suggestions
 
@@ -448,7 +448,7 @@ With the setting off, when you close or reload the window, a turn waiting for yo
 
 **Focus view** keeps your messages, every reply and the notices sent into the conversation visible. It folds the steps between two visible rows into one line, including tool calls and thinking. If the model writes to you between steps, its narration stays visible as in the Claude Code panel. The steps that follow start a new folded line. Requests that need your input stay visible. You get the same Focus view on every agent's chat page.
 
-Your Focus view choice for each conversation survives a window reload and applies in any tab or in the sidebar. `agentTower.chat.focusView` sets the default for new conversations and is off by default. If you've already set Focus view for a conversation, it keeps your choice. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
+Your Focus view choice for each conversation survives a window reload and applies in any tab or in the sidebar. `agentTower.chat.focusView` sets the default for new conversations and is off by default. If you've already set Focus view for a conversation, it keeps your choice. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other two still work.
 
 In Focus view, you still see the output of commands you type, such as the figures from `/cost` or your model choice after `/model`. If a hook blocks a message, the line beneath that message stays visible. The conversation's latest todo list appears below the folded line for its run. As in the Claude Code panel, you see the full tool call card if the call and the model's words share a transcript message. Claude Code writes each part of a reply as a separate message, so other calls fold. Files Claude sends you, charts it draws and findings it reports stay visible. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
@@ -555,7 +555,7 @@ In the Conversations sidebar, the `Account & usage` section has a Claude Code bl
 
 Once Claude Code reports your plan's usage, the block shows a bar for each 5-hour, weekly or Fable limit in the report. Any bar near its limit stays visible while `Account & usage` is folded.
 
-Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the Conversations list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Type `/usage` or run **Claude Code Account and Usage** to open the same dialog on the conversation's page. You see your account right away, with `Loading usage data…` in place of the bars until the figures arrive from Claude Code.
+Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the Conversations list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Type `/usage` to open the same dialog on the conversation's page. You see your account right away, with `Loading usage data…` in place of the bars until the figures arrive from Claude Code.
 
 If Agent Tower finds no sign-in, you see **Sign in** in the block. With a claude.ai account or a Console sign-in, the block shows **Log out**.
 
@@ -597,7 +597,7 @@ These keyboard shortcuts from Claude Code's panel also work in Agent Tower.
 
 Use `agentTower.chat.preferredLocation` to choose between a chat tab and the chat sidebar. The setting for Claude Code's panel is `claudeCode.preferredLocation`.
 
-In the Command Palette, look under the Agent Tower category for commands such as **Agent Tower: Accept Proposed Changes**.
+In the Command Palette, look under the Agent Tower category for commands such as **Agent Tower: Reopen Closed Conversation**. [Commands](settings.md#commands) lists which commands are in the Command Palette and where else you can use each one.
 
 #### Not in Agent Tower
 
@@ -660,7 +660,7 @@ These settings apply only to Claude Code conversations. For the full list, see [
 
 ## Commands
 
-In the Command Palette, each title starts with `Agent Tower: `.
+In the Command Palette, each title starts with `Agent Tower: `. [Commands](settings.md#commands) lists which commands are in the Command Palette and where else you can use each one.
 
 | Command | What it does |
 | --- | --- |

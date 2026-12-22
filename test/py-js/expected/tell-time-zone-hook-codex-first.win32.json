@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"timestamp\": \"<masked>T00:00:00Z\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 20000}, \"model_context_window\": 258400}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

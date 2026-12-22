@@ -1,0 +1,41 @@
+{
+ "calls": [
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'int' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'float' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "raised": "TypeError"
+  }
+ ]
+}

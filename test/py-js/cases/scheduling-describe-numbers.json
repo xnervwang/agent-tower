@@ -1,0 +1,70 @@
+{
+  "module": "scheduling",
+  "calls": [
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "submitted",
+          "name": "n",
+          "id": 10000000000000000,
+          "revision": 123456789012345680000
+        },
+        "update"
+      ]
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "submitted",
+          "name": "n",
+          "id": -10000000000000000,
+          "revision": 1e+21
+        },
+        "update"
+      ]
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "submitted",
+          "name": "n",
+          "id": 2.5e-7,
+          "revision": 0.5
+        },
+        "update"
+      ]
+    },
+    {
+      "function": "describe",
+      "args": [
+        {
+          "outcome": "listed",
+          "tasks": [
+            {
+              "name": 10000000000000000,
+              "id": 100000000000000000000,
+              "revision": 10000000000000000,
+              "approval": "approved",
+              "schedule": "*/5 * * * *",
+              "next": 1.5e+21,
+              "expiresAt": 0.0001,
+              "lastRun": {
+                "outcome": 12345678901234567000,
+                "at": 0.00001
+              },
+              "madeBy": [
+                10000000000000000,
+                0.5
+              ],
+              "prompt": 40000000000000000
+            }
+          ]
+        },
+        "list"
+      ]
+    }
+  ]
+}

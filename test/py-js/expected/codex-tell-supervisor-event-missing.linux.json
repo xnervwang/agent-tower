@@ -1,0 +1,9 @@
+{
+ "files": {
+  "sup/stewards-told/codex__019a0000-0000-7000-8000-00000000c0d1.json": "{\"lead\": \"11111111-0000-4000-8000-111111111111\", \"term\": 1, \"title\": \"Release supervisor\", \"tell\": \"\", \"compacted\": \"\"}",
+  "sup/stewards.json": "{\n \"version\": 5,\n \"stewards\": {\n  \"11111111-0000-4000-8000-111111111111\": {\n   \"manages\": [\n    \"codex:019a0000-0000-7000-8000-00000000c0d1\"\n   ],\n   \"at\": 1,\n   \"title\": \"Release supervisor\",\n   \"names\": {\n    \"codex:019a0000-0000-7000-8000-00000000c0d1\": \"This thread\"\n   }\n  }\n },\n \"leads\": {\n  \"codex:019a0000-0000-7000-8000-00000000c0d1\": {\n   \"lead\": \"11111111-0000-4000-8000-111111111111\",\n   \"term\": 1,\n   \"at\": 1,\n   \"why\": \"first\"\n  }\n }\n}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"Your lead supervisor is \\\"Release supervisor\\\" (11111111-0000-4000-8000-111111111111). It watches this conversation for the user through Agent Tower: it reads your work plan and latest reply, and speaks for the user by sending messages here, which come as the user's own. Each such message starts with the line `Sent by the supervisor \\\"<title>\\\" (<session id>) for the user:`. Release, push a tag, approve, merge or speak for the user in public only on the user's own words: what the user types here, or what your lead supervisor's messages say apart from sentences marked as the supervisor's arrangement. It is not open in a VS Code window now, so put questions for the user in your plan as rows waiting on the user for now. If a message plainly belongs elsewhere (meant for another conversation, unrelated to the work here, or better done by another one), do not start background work for it here: say in your reply where it seems to belong, so the user decides.\"}}\n"
+}

@@ -39,7 +39,9 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep } = require('./pycompat');
+const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict, hex,
+  repr_str: strRepr, float_repr } = require('./pycompat');
+const { isdir, islink, normpath } = os_path;
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -73,11 +75,11 @@ class UnicodeEncodeError extends Error {
 
 /* ── Python's reading of a value from JSON ── */
 
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /* dict.get(key): the value, or null when `d` has no such key of its own. */
 const get = (d, key) => (Object.prototype.hasOwnProperty.call(d, key) ? d[key] : null);
 
-/* Python's truth value: None, False, 0, "" and an empty list or dict are false; NaN is true. */
+/* Python's truth value: None, False, 0, "" and an empty list or dict are false; NaN is true. Unlike pycompat's
+   truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false || v === 0 || v === '') return false;
   if (Array.isArray(v)) return v.length > 0;
@@ -87,7 +89,8 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* The name of the Python type a value read from JSON had (a whole number is taken for an int). */
+/* The name of the Python type a value read from JSON had (a whole number is taken for an int). Unlike pycompat's
+   type_name, a bigint, a PyFloat, a function or a symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';
@@ -96,46 +99,13 @@ function typeName(v) {
   return Array.isArray(v) ? 'list' : 'dict';
 }
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
+/* str() of a number read from JSON. The numbers come from the host's answer (request()'s callers give it `op` only as
+   one of OPS), which the host writes with JSON.stringify: a whole number below 1e21 in full, which Python reads as an
+   int, and anything else in the form Python reads as a float (1e+21, 0.5). */
+const numberStr = (n) => (Number.isInteger(n) && Math.abs(n) < 1e21 ? String(n) : float_repr(n));
 
-/* Python's repr of float `n`: the shortest form that reads back as `n`, ".0" on a whole one, Python's exponent form. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return /[.e]/.test(s) ? s : `${s}.0`;
-}
-/* str() of a number read from JSON: an int when it is whole, else a float (pycompat's json_dumps draws the same line). */
-const numberStr = (n) => (Number.isInteger(n) && Math.abs(n) < 1e16 ? String(n) : floatRepr(n));
-
-/* The characters str.isprintable() is false for past ASCII: categories C* and Z* but the space. */
-const UNPRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-/* repr() of str `s`: single quotes unless it holds one and no double quote; the escapes Python writes. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
-/* repr() of a value read from JSON. */
+/* repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e21 up is written as a float
+   (numberStr() above), and a PyFloat, a bigint or any object but a list as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -145,7 +115,7 @@ function pyRepr(v) {
   if (Array.isArray(v)) return `[${v.map(pyRepr).join(', ')}]`;
   return `{${Object.keys(v).map((k) => `${strRepr(k)}: ${pyRepr(v[k])}`).join(', ')}}`;
 }
-/* str() of a value read from JSON, as "%s" writes it. */
+/* str() of a value read from JSON, as "%s" writes it: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* "%d" of a number: its integer part. */
@@ -174,21 +144,8 @@ function pyIter(v) {
 /* os.path.join(a, *parts) and os.path.dirname(p). */
 const { join: pjoin, dirname: pdirname } = os_path;
 
-/* os.path.normpath(p): POSIX keeps two leading slashes, but not one or three. */
-function normpath(p) {
-  if (p === '') return '.';
-  let initial = p.startsWith('/') ? 1 : 0;
-  if (initial && p.startsWith('//') && !p.startsWith('///')) initial = 2;
-  const comps = [];
-  for (const comp of p.split('/')) {
-    if (comp === '' || comp === '.') continue;
-    if (comp !== '..' || (!initial && !comps.length) || (comps.length && comps[comps.length - 1] === '..')) comps.push(comp);
-    else if (comps.length) comps.pop();
-  }
-  return '/'.repeat(initial) + comps.join('/') || '.';
-}
-
-/* os.path.abspath(p). */
+/* os.path.abspath(p). Not shared through pycompat: each module's abspath() takes a relative path, Windows or a value
+   that is not a str its own way. */
 function abspath(p) {
   if (WIN) return path.resolve(p);
   return normpath(p.startsWith('/') ? p : pjoin(process.cwd(), p));
@@ -205,13 +162,6 @@ function homeDir() {
   }
   const home = env.HOME !== undefined ? env.HOME : os.userInfo().homedir;
   return home.replace(/\/+$/, '') || '/';
-}
-
-function islink(p) {
-  try { return fs.lstatSync(p).isSymbolicLink(); } catch (_) { return false; }
-}
-function isdir(p) {
-  try { return fs.statSync(p).isDirectory(); } catch (_) { return false; }
 }
 
 /* An error of the file system, which Python raised as OSError. */

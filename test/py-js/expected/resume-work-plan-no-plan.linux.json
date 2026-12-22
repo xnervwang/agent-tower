@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/config.json": "{}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"an ordinary reply\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

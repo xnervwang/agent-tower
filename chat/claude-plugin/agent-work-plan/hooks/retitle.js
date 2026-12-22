@@ -33,7 +33,7 @@
  */
 const fs = require('fs');
 
-const { PyFloat, is_os_error, oserror, run_cli } = require('./pycompat');
+const { PyFloat, is_os_error, oserror, run_cli, is_space: isSpace, strip, repr_str: reprStr } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -82,20 +82,6 @@ const DEFAULT_IO = {
 
 /* ── Python's str methods ── */
 
-/* The characters str.isspace() is true of, which strip() and split() take away. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
-  + '\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-const isSpace = (c) => c.length === 1 && SPACE.includes(c);
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s[i])) i += 1;
-  while (j > i && isSpace(s[j - 1])) j -= 1;
-  return s.slice(i, j);
-}
-
 /* " ".join(s.split()). */
 function collapse(s) {
   const out = [];
@@ -116,26 +102,6 @@ function splitlines(s) {
   const out = s.split(LINE_BREAK);
   if (out[out.length - 1] === '') out.pop();
   return out;
-}
-
-/* repr() of a str: in single quotes, or double ones when it holds a single quote and no double one; what
-   str.isprintable() refuses written as an escape. */
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-function reprStr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const c of s) {
-    const n = c.codePointAt(0);
-    if (c === quote || c === '\\') out += `\\${c}`;
-    else if (c === '\t') out += '\\t';
-    else if (c === '\n') out += '\\n';
-    else if (c === '\r') out += '\\r';
-    else if (n < 0x20 || n === 0x7f) out += `\\x${hex(n, 2)}`;
-    else if (n < 0x7f || c === ' ' || !NOT_PRINTABLE.test(c)) out += c;
-    else out += n <= 0xff ? `\\x${hex(n, 2)}` : n <= 0xffff ? `\\u${hex(n, 4)}` : `\\U${hex(n, 8)}`;
-  }
-  return out + quote;
 }
 
 /* `template` % (args...): each %s in turn replaced by the next of `args`. */

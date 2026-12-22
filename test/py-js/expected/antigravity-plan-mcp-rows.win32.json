@@ -1,0 +1,8 @@
+{
+ "files": {
+  "home/.gemini/plugins/data/agent-work-plan-agent-tower/config.json": "{}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 15, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"The arguments are not an object.\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 16, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{ROOT} is not a work plan file: a plan is <conversation id>.json in {ROOT}\\\\home\\\\.gemini\\\\plugins\\\\data\\\\agent-work-plan-agent-tower.\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 17, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"The work plan tool failed: 'list' object has no attribute 'get'\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 21, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"{ROOT} is not a work plan file: a plan is <conversation id>.json in {ROOT}\\\\home\\\\.gemini\\\\plugins\\\\data\\\\agent-work-plan-agent-tower.\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 22, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"There is no plan at {ROOT}\\\\home\\\\.gemini\\\\plugins\\\\data\\\\agent-work-plan-agent-tower\\\\c0ffee00-0000-4000-8000-0000000000a1.json yet. Adding a row starts one.\"}], \"isError\": true}}\n{\"jsonrpc\": \"2.0\", \"id\": 23, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"There is no plan at {ROOT}\\\\home\\\\.gemini\\\\plugins\\\\data\\\\agent-work-plan-agent-tower\\\\c0ffee00-0000-4000-8000-0000000000b2.json yet. Adding a row starts one.\"}], \"isError\": true}}\n"
+}

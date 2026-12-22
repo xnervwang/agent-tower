@@ -1,0 +1,13 @@
+{
+ "calls": [
+  {
+   "value": "/.agent-tower"
+  },
+  {
+   "value": "/.agent-tower/schedules/requests"
+  },
+  {
+   "value": "/.agent-tower"
+  }
+ ]
+}

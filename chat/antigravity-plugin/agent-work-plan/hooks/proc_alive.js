@@ -22,7 +22,7 @@
  */
 const fs = require('fs');
 const os = require('os');
-const { PyFloat, py_float, json_dumps, match } = require('./pycompat');
+const { PyFloat, float_repr, match, strip, repr_str: reprString } = require('./pycompat');
 
 /* Set, it is this process's pid domain: the checks play two machines sharing one home folder on one machine with it. */
 const PID_DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
@@ -33,49 +33,17 @@ const MACHINE_ID = /^[0-9a-fA-F]{32}$/;
 const LINUX_DOMAIN = /^(linux|linux-host):([^\n]*):pid:\[(\p{Nd}+)\]\n?$/u;
 let own = null;
 
-/* The characters Python's str.strip() takes for white space. */
-const SPACE = '\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a'
-  + '\u2028\u2029\u202f\u205f\u3000';
-function strip(s) {
-  let a = 0;
-  let b = s.length;
-  while (a < b && SPACE.includes(s[a])) a += 1;
-  while (b > a && SPACE.includes(s[b - 1])) b -= 1;
-  return s.slice(a, b);
-}
-
-/* Python's repr() of string `s`: in single quotes unless it holds one and no double quote, with \\, the quote, \t, \n,
-   \r and every character Python does not print escaped. */
-const UNPRINTED = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-function reprString(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c < 0x7f || !UNPRINTED.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c <= 0xffff) out += `\\u${c.toString(16).padStart(4, '0')}`;
-    else out += `\\U${c.toString(16).padStart(8, '0')}`;
-  }
-  return out + q;
-}
-
-/* Python's str() of number `n`, read from JSON: an int when it is whole, else a float. */
+/* Python's str() of number `n`, read from JSON: an int when it is whole and below 1e21, else a float. The records
+   whose domain can be a number are written by Agent Tower and Claude Code with JSON.stringify, which writes a whole
+   number below 1e21 in full, read by Python as an int, and one from 1e21 up in exponent form, read as a float. */
 function numberString(n) {
   const v = Number(n);
-  if (Number.isNaN(v)) return 'nan';
-  if (v === Infinity) return 'inf';
-  if (v === -Infinity) return '-inf';
-  if (!(n instanceof PyFloat) && Number.isInteger(v) && Math.abs(v) < 1e16) return String(v);
-  return json_dumps(py_float(v));
+  if (!(n instanceof PyFloat) && Number.isInteger(v) && Math.abs(v) < 1e21) return String(v);
+  return float_repr(v);
 }
 
-/* Python's repr() of a value read from JSON. */
+/* Python's repr() of a value read from JSON. Unlike pycompat's py_repr, a whole number from 1e21 up is written as a
+   float (1e+21), and any object but a list (a Set, an Error) as a dict of its own keys. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -87,7 +55,7 @@ function pyRepr(v) {
   return String(v);
 }
 
-/* Python's str() of a value read from JSON: a string as it is, anything else as its repr(). */
+/* Python's str() of a value read from JSON: a string as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /* This system's name, as Node gives it. */

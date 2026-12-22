@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"Not done: the scheduled-task tools are off. Agent Tower offers them with scheduled tasks on and its token mode at All features, or at Custom with agentTower.chat.scheduleTools on.\"}], \"isError\": true}}\n"
+}

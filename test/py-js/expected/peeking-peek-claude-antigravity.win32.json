@@ -1,0 +1,16 @@
+{
+ "calls": [
+  {
+   "value": "title: \"Fix the build\", set by the supervisor \"Codex supervisor\" (codex:019a-Thread1) at 2023-11-14 22:13 UTC.\nstate: not running\nModel: Model X (model-x)\nbrief:\n  summary: Fixing the build.\n  doing: Testing\n  next: Merge\nplan:\n  1. [doing] Fix the test\n  2. [waiting] Merge?\n     question for the user: Merge it now?\nlatest reply:\nRunning it on Windows now.\n\nIt passes there."
+  },
+  {
+   "value": "2026-12-01 10:00:00 UTC:\n  Fix the flaky build test.\n2026-12-01 10:05:00 UTC (sent by the supervisor \"Codex supervisor\" (codex:019a-Thread1), not typed by the user there):\n  Sent by the supervisor \"Codex supervisor\" (codex:019a-Thread1) for the user:\n  Run it again on Windows."
+  },
+  {
+   "value": "title: \"Fix the build\"; who set it is not recorded.\nstate: not running\nplan:\n  1. [todo] From the given folder\nlatest reply:\nRunning it on Windows now.\n\nIt passes there."
+  },
+  {
+   "value": "title: \"Recorded plan\"; who set it is not recorded.\nstate: not running\nplan:\n  (no work plan)\nlatest reply:\n(none found)"
+  }
+ ]
+}

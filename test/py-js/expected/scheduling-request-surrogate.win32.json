@@ -1,0 +1,26 @@
+{
+ "calls": [
+  {
+   "message": "'utf-8' codec can't encode character '\\ud800' in position 132: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "message": "'utf-8' codec can't encode characters in position 148-149: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "message": "'utf-8' codec can't encode character '\\udfff' in position 92: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "message": "'utf-8' codec can't encode character '\\ud83d' in position 154: surrogates not allowed",
+   "raised": "UnicodeEncodeError"
+  },
+  {
+   "value": {
+    "outcome": "untaken",
+    "reason": "Not done: Agent Tower's background process did not take the request within 0 seconds. Scheduled tasks run in the background process, which runs while agentTower.chat.runInBackground is on."
+   }
+  }
+ ]
+}

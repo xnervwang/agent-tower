@@ -4,7 +4,7 @@ You can see your [scheduled tasks](scheduled-tasks.md) and their latest runs in 
 
 ## Use the Scheduled tasks view
 
-Use **Agent Tower: Show Scheduled Tasks** to open the **Scheduled tasks** view. It lists tasks from every project on this machine, grouped by the folder of each task's conversation. This window's folders come first.
+Select the **Scheduled tasks** tab in VS Code's bottom panel. It lists tasks from every project on this machine, grouped by the folder of each task's conversation. This window's folders come first.
 
 ### What a row shows
 
@@ -61,7 +61,7 @@ Point at a row or move focus to it to see **Run now**, **Pause** or **Resume**, 
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-Choose **Pause** to stop a task until you choose **Resume**. To pause every active task, choose **Pause All** at the top of the view or use **Agent Tower: Pause All Scheduled Tasks**. Neither asks first, and both tell you how many tasks were paused.
+Choose **Pause** to stop a task until you choose **Resume**. To pause every active task, choose **Pause All** at the top of the view. It doesn't ask first, and it tells you how many tasks were paused.
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 

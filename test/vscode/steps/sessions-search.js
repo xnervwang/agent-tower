@@ -32,7 +32,19 @@ module.exports = {
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
     const shownNow = (r) => r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title);
+    /* The filter menu's right edge and its button's: a pick draws the menu again, and one that shortens the list takes
+       its scrollbar away and moves the button right. */
+    const menuEdges = () => sl.evaluate(() => {
+      const m = document.querySelector('.sl-ctx-filter'), b = document.querySelector('.sl-tools .sl-tool');
+      return m && b ? { menu: Math.round(m.getBoundingClientRect().right), button: Math.round(b.getBoundingClientRect().right) } : null;
+    });
+    await slChoose();
+    const firstEdges = await menuEdges();
+    /* The button moved as a scrollbar's coming or going moves it, then a pick: the menu drawn again follows it. */
+    await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = '20px'; });
     await slChoose('needs');
+    const movedEdges = await menuEdges();
+    await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = ''; });
     const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
     await slChoose('needs', 'working');
     const working = await slWait((r) => { const s = shownNow(r); return s.length && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm].includes(t)); });
@@ -40,6 +52,10 @@ module.exports = {
     await slChoose('needs');
     const either = await slWait((r) => { const s = shownNow(r); return s.includes(SLT.perm) && s.includes(SLT.run) && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm, SLT.askrun, SLT.ask, SLT.perm].includes(t)); });
     check(!!either, 'with Needs input ticked as well, the list keeps the conversations of either', either && shownNow(either));
+    const pickedEdges = await menuEdges();
+    const keptBy = (e) => !!firstEdges && !!e && Math.abs((e.menu - e.button) - (firstEdges.menu - firstEdges.button)) <= 2;
+    check(keptBy(movedEdges) && keptBy(pickedEdges) && !!movedEdges && Math.abs(movedEdges.button - firstEdges.button) >= 15,
+      'after a pick the filter menu keeps its place against its button, also when the button has moved, as when the list\'s scrollbar goes', { first: firstEdges, moved: movedEdges, now: pickedEdges });
     /* A ticked box against an empty one, three pixels in from its corner, clear of the tick; the filter button, with a
        choice on, against the list beside it. */
     const filterDrawn = async () => {

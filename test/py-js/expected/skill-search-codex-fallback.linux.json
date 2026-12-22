@@ -1,0 +1,13 @@
+{
+ "files": {
+  "cache/content.json": "{\"version\":1,\"analyzer\":1,\"files\":{\"{ROOT}/skills/log-rotate/SKILL.md\":{\"fm_name\":\"log-rotate\",\"description\":\"Rotate log files and compress the old ones (回收旧日志).\",\"problems\":[],\"features\":{\"description\":{\"text\":\"rotate log files and compress the old ones (回收旧日志).\",\"terms\":{\"rotate\":1,\"log\":1,\"file\":1,\"and\":1,\"compress\":1,\"the\":1,\"old\":1,\"ones\":1},\"len\":13},\"headings\":{\"text\":\"log-rotate\",\"terms\":{\"log\":1,\"rotate\":1},\"len\":2},\"body\":{\"text\":\"# log-rotate\\n\\n\\n\",\"terms\":{\"log\":1,\"rotate\":1},\"len\":2}},<masked>}}}",
+  "cache/searches.jsonl": "{<masked>, \"keywords\": [\"日志\"], \"results\": [[\"log-rotate\", 0.452]]}\n",
+  "codex/plugins/data/agent-work-plan-agent-tower/5e1f0000-0000-4000-8000-00000000aa01.skills": "{\n \"format\": 1,\n \"agent\": \"codex\",\n \"writtenAt\": \"2026-01-01T00:00:00Z\",\n \"fits\": false,\n \"why\": \"made up\",\n \"skills\": [\n  {\n   \"name\": \"log-rotate\",\n   \"path\": \"{ROOT}/skills/log-rotate/SKILL.md\"\n  }\n ]\n}\n",
+  "skills/log-rotate/SKILL.md": "---\nname: log-rotate\ndescription: Rotate log files and compress the old ones (回收旧日志).\n---\n# log-rotate\n\n\n",
+  "skills/pdf-tools/SKILL.md": "---\nname: pdf-tools\ndescription: Extract text and tables from PDF files.\n---\n# pdf-tools\n\nRun pdftotext on the file.\n",
+  "skills/skill-search/SKILL.md": "---\nname: skill-search\ndescription: Search the skills for one that fits the task.\n---\n# skill-search\n\n\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "Best matches for 日志 among the 1 skill this conversation can use:\n1. log-rotate\n   Rotate log files and compress the old ones (回收旧日志).\n   {ROOT}/skills/log-rotate/SKILL.md\n"
+}

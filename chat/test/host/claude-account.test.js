@@ -175,9 +175,10 @@ test('the session list gets the dialog\'s words and figures of the conversation 
 
 test('the two commands are registered, in package.json and by chat/index.js', () => {
   const ids = PKG.contributes.commands.map((c) => c.command);
-  for (const id of ['agentTower.chat.logOutOfClaude', 'agentTower.chat.openClaudeAccountUsage']) {
+  for (const [id, when, where] of [['agentTower.chat.logOutOfClaude', 'isWorkspaceTrusted', 'in the palette of a trusted workspace'],
+    ['agentTower.chat.openClaudeAccountUsage', 'false', 'left out of the palette: View details in Account & usage and /usage run it']]) {
     assert.ok(ids.includes(id), id);
-    assert.equal((PKG.contributes.menus.commandPalette.find((m) => m.command === id) || {}).when, 'isWorkspaceTrusted', `${id} in the palette`);
+    assert.equal((PKG.contributes.menus.commandPalette.find((m) => m.command === id) || {}).when, when, `${id} ${where}`);
   }
   const t = account();
   t.a.register();

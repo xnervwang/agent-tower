@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not sent: the message is 19001 characters long; at most 19000 fit.\n"
+}

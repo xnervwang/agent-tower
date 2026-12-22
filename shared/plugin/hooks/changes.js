@@ -13,7 +13,8 @@
  * right.
  */
 const fs = require('fs');
-const { PyFloat, py_float, json_dumps, search, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, run_cli, hex, repr_str: strRepr,
+  float_repr: floatRepr } = require('./pycompat');
 
 // Tools that change something by definition, and the names a shell call goes by, as the agent names them (plan_agent).
 // Everything else - reading, searching, fetching, measuring - is a turn looking at the world rather than altering it,
@@ -124,6 +125,8 @@ class JSONDecodeError extends Error {}
  * The value of JSON `text` as json.loads gives it: NaN, Infinity and -Infinity are numbers, a whole number is a
  * BigInt and one written with a fraction or an exponent a PyFloat (so that each is written back as it was read), an
  * object is a Map in the order of its keys. Throws JSONDecodeError for text that is not JSON.
+ * Not pycompat's json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a
+ * dict and a refusal its own way.
  */
 function loads(text) {
   const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
@@ -210,7 +213,7 @@ function loads(text) {
   return got;
 }
 
-/* Whether `v` is a dict: a Map, or an object of no class. */
+/* Whether `v` is a dict: a Map, or an object of no class. pycompat's is_dict takes no Map; loads() here gives one. */
 function isDict(v) {
   if (v instanceof Map) return true;
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -220,47 +223,9 @@ function isDict(v) {
 const hasKey = (d, k) => (d instanceof Map ? d.has(k) : Object.prototype.hasOwnProperty.call(d, k));
 const valueOf = (d, k) => (hasKey(d, k) ? (d instanceof Map ? d.get(k) : d[k]) : null);
 
-/* repr() of float `n`: the shortest form that reads back as `n`, in fixed notation from 1e-4 to 1e16. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  const abs = Math.abs(n);
-  if (abs !== 0 && (abs >= 1e16 || abs < 1e-4)) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  if (Object.is(n, -0)) return '-0.0';
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* The characters repr() writes as an escape outside ASCII: controls, formats, surrogates, private use, unassigned, and
-   the separators. */
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-const hex = (c, width) => c.toString(16).padStart(width, '0');
-
-/* repr() of string `s`: in single quotes, or double ones when it holds a single quote and no double one. */
-function strRepr(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + q;
-}
-
-/* repr() of a value read from JSON. A JavaScript number is an int when it is whole. */
+/* repr() of a value read from JSON. A JavaScript number is an int when it is whole. Unlike pycompat's py_repr, a
+   whole number is written with all its digits at any size, a bigint as one, and a Map or any other object as a dict
+   of its entries. */
 function pyRepr(v) {
   if (v === null || v === undefined) return 'None';
   if (v === true) return 'True';
@@ -274,7 +239,7 @@ function pyRepr(v) {
   return `{${entries.map(([k, x]) => `${pyRepr(k)}: ${pyRepr(x)}`).join(', ')}}`;
 }
 
-/* str() of a value read from JSON. */
+/* str() of a value read from JSON: a str as it is, anything else as pyRepr() above writes it. */
 const pyStr = (v) => (typeof v === 'string' ? v : pyRepr(v));
 
 /**

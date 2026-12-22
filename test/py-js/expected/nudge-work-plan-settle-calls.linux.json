@@ -1,0 +1,41 @@
+{
+ "calls": [
+  {
+   "value": "This turn is ending with 1 row still `doing`: 1. A. `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "This turn is ending with 2 rows still `doing`: 1. A; 2. B. `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again."
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "This turn is ending with 1 row still `doing`: 1. On disk. `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> {ROOT}/data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again."
+  },
+  {
+   "value": "This turn is ending with 1 row still `doing`: 1. . `doing` is shown as work in progress, so move each one on now: `done` if finished; `waiting` with --waiting-on (and --question for the user) if it waits on someone; or keep it `doing` and say in --note what is still running for it. To change a row: <run plan-row> {ROOT}/data/other.json set <row> <state> [--note TEXT] [--waiting-on WHO] [--question TEXT]. You will not be asked about these rows again."
+  },
+  {
+   "value": null
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  }
+ ]
+}

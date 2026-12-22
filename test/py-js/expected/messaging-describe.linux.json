@@ -1,0 +1,312 @@
+{
+ "calls": [
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with message.<script> send --to codex:a\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.<script> send --to opencode-plus:c\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with message.<script> send --to claude-code:e\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message. That is message 2 of the 5 the two conversations may send each other in 10 minutes."
+  },
+  {
+   "value": "Not sent yet: the message is in the input box of \"Alpha\" (codex:a), and its user decides whether to send it."
+  },
+  {
+   "value": "Not sent yet: the message is in the input box of \"Alpha\" (codex:a), and its user decides whether to send it. That is message 1 of the 1 the two conversations may send each other in 10 minutes."
+  },
+  {
+   "value": "Not sent: \"Beta\" (claude-code:b) is reached on claude-code-send-message, not through Agent Tower. Send it with SendMessage to \"Beta\"."
+  },
+  {
+   "value": "Not sent: \"claude-code:b\" (claude-code:b) is reached on its own channel, not through Agent Tower. "
+  },
+  {
+   "value": "Not sent: the message is empty."
+  },
+  {
+   "value": "Not sent: it is waiting for approval of bash in its window."
+  },
+  {
+   "value": "Unclear whether \"Alpha\" (codex:a) got the message: no outcome came back in time. Do not send it again; check with the user if it matters."
+  },
+  {
+   "value": "Unclear whether \"the conversation\" got the message: the window closed. Do not send it again; check with the user if it matters."
+  },
+  {
+   "value": "Not sent: neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds. A message needs a VS Code window running Agent Tower and the extension this conversation runs in (Agent Tower itself for a conversation in its chat page), or Agent Tower's conversation host running this conversation in the background."
+  },
+  {
+   "value": "Unclear whether it was sent: a VS Code window took the request but gave no answer within 50 seconds. Do not send it again."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message. That is message 1 of the 1 the two conversations may send each other in 10 minutes."
+  },
+  {
+   "value": "Sent: \"Alpha\" (codex:a) has the message."
+  },
+  {
+   "value": "Sent: \"Only a title\" has the message."
+  },
+  {
+   "value": "Sent: \"the conversation\" has the message."
+  },
+  {
+   "value": "Sent: \"['t']\" (5) has the message."
+  },
+  {
+   "value": "Sent: \"the conversation\" has the message."
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with message.<script> send --to codex:a"
+  },
+  {
+   "value": "Other conversations on this machine (9):\n- \"codex:a\" (codex:a), another agent: cannot be messaged (no way to reach it)\n- \"k:1\" (k:1), another agent, open in a VS Code window: send with message.<script> send --to k:1\n- \"k:2\" (k:2), another agent: send on 7\n- \"k:3\" (k:3), another agent: send on ['c']\n- \"k:4\" (k:4), another agent: send on {'c': 1}\n- \"k:5\" (k:5), another agent: ['do', 'this']\n- \"6\" (6), another agent, not seen open in a VS Code window, so a message may not reach it: send with message.<script> send --to 6\n- \"k:7\" (k:7), another agent: cannot be messaged (no way to reach it)\n- \"Q\"uote\" (k:8), A, running in Agent Tower's background process, not open in a VS Code window: send with message.<script> send --to k:8\n\nTwo conversations may send each other at most 1 messages in any 10 minutes."
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"codex:a\" (codex:a), another agent, not seen open in a VS Code window, so a message may not reach it: send with message.<script> send --to codex:a"
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "value": "Not sent: the request could not be written ([Errno 13] Permission denied). The sandbox refused it."
+  },
+  {
+   "value": "Not sent: the request failed.5"
+  },
+  {
+   "value": "Not sent: ['x']."
+  },
+  {
+   "value": "Not sent: the request failed."
+  },
+  {
+   "value": "Not sent: {'r': 1}."
+  },
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with the message tool with to=codex:a\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with the message tool with to=opencode-plus:c\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with the message tool with to=claude-code:e\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with message_conversation to 'codex:a' and %\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message_conversation to 'opencode-plus:c' and %\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with message_conversation to 'claude-code:e' and %\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with codex:a     |\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with opencode-plus:c|\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with claude-code:e|\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with          cod|\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with          ope|\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with          cla|\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "unsupported format character 'q' (0x71) at index 1",
+   "raised": "ValueError"
+  },
+  {
+   "message": "incomplete format",
+   "raised": "ValueError"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"{'a': 1}\" ({'a': 1}), another agent, not seen open in a VS Code window, so a message may not reach it: send with no placeholder"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"{'a': 1}\" ({'a': 1}), another agent, not seen open in a VS Code window, so a message may not reach it: send with with {'a': 1}"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"{'a': 1}\" ({'a': 1}), another agent, not seen open in a VS Code window, so a message may not reach it: send with by 1"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"[1, 2]\" ([1, 2]), another agent, not seen open in a VS Code window, so a message may not reach it: send with none"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 41\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 41\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 101\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 0x41\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -0x7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 0X41\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -0X7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 0o101\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -0o7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 00065\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -0007"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with +65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with  65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "message": "%c arg not in range(0x110000)",
+   "raised": "OverflowError"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with [   65]\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with [   -7]"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with [65   ]\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with [-7   ]"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with [065]\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with [-007]"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with [00000065]\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with [-0000007]"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with [+65   ]\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with [-7    ]"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with 65\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with -7"
+  },
+  {
+   "value": "Other conversations on this machine (2):\n- \"65\" (65), another agent, not seen open in a VS Code window, so a message may not reach it: send with     6|\n- \"-7\" (-7), another agent, not seen open in a VS Code window, so a message may not reach it: send with     -|"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"é😀\" (é😀), another agent, not seen open in a VS Code window, so a message may not reach it: send with '\\xe9\\U0001f600'"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"é😀\" (é😀), another agent, not seen open in a VS Code window, so a message may not reach it: send with 'é😀'"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"😀\" (😀), another agent, not seen open in a VS Code window, so a message may not reach it: send with [😀]"
+  },
+  {
+   "message": "%c arg not in range(0x110000)",
+   "raised": "OverflowError"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"True\" (True), another agent, not seen open in a VS Code window, so a message may not reach it: send with 1 %"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"k\" (k), another agent, not seen open in a VS Code window, so a message may not reach it: send with k"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"2.5\" (2.5), another agent, not seen open in a VS Code window, so a message may not reach it: send with 2"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "raised": "TypeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'str' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "Other conversations on this machine (5):\n- \"Alpha\" (codex:a), Codex, open in a VS Code window: send with message.<script> send --to codex:a\n- \"Beta\" (claude-code:b), Claude Code: Send it with SendMessage to \"Beta\".\n- \"Gamma\" (opencode-plus:c), OpenCode, not seen open in a VS Code window, so a message may not reach it: send with message.<script> send --to opencode-plus:c\n- \"Echo\" (claude-code:e), Claude Code, running in Agent Tower's background process, not open in a VS Code window: send with message.<script> send --to claude-code:e\n- \"Delta\" (old:d), Old Plus: cannot be messaged (Old Plus's extension does not take messages)\n\nTwo conversations may send each other at most 5 messages in any 10 minutes."
+  },
+  {
+   "value": "Other conversations on this machine (1):\n- \"x:y\" (x:y), another agent: cannot be messaged (no way to reach it)\n\nTwo conversations may send each other at most 3 messages in any 10 minutes."
+  },
+  {
+   "value": "No other conversation on this machine can be messaged now."
+  },
+  {
+   "message": "'int' object has no attribute 'get'",
+   "raised": "AttributeError"
+  },
+  {
+   "value": "\"Alpha\""
+  },
+  {
+   "value": "\"\""
+  },
+  {
+   "value": "\"5\""
+  },
+  {
+   "value": "\"1.5\""
+  },
+  {
+   "value": "\"None\""
+  },
+  {
+   "value": "\"True\""
+  },
+  {
+   "value": "\"['a', \"b'c\"]\""
+  },
+  {
+   "value": "\"{'k': 'v'}\""
+  },
+  {
+   "value": "\"é😀\""
+  }
+ ]
+}

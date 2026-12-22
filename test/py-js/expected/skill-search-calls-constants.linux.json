@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "value": 5
+  },
+  {
+   "value": "skill-search"
+  },
+  {
+   "value": 300
+  },
+  {
+   "value": "usage: skill-search.<script> <session id> <keyword> ..."
+  },
+  {
+   "value": "{REPO}/chat/claude-plugin/agent-work-plan/vendor/skillfind"
+  },
+  {
+   "value": "{REPO}/chat/claude-plugin/agent-work-plan/hooks"
+  }
+ ]
+}

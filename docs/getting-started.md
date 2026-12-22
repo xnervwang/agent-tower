@@ -34,7 +34,7 @@ Open the **Conversations** sidebar from the activity bar; the icon in the **New*
 
 When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the three tabs in the bottom panel.
 
-To open **Get started with Agent Tower**, run **Agent Tower: Open Walkthrough** or select the walkthrough from **Walkthroughs** on VS Code's **Welcome** page.
+To open **Get started with Agent Tower**, select the walkthrough from **Walkthroughs** on VS Code's **Welcome** page.
 
 ![The first step of the walkthrough Get started with Agent Tower](../images/shots/walkthrough.png)
 

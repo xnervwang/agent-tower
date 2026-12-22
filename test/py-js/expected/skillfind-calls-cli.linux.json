@@ -1,0 +1,90 @@
+{
+ "calls": [
+  {
+   "value": [
+    [
+     {
+      "description": "去 AI 味 检查中文 テスト ひらがな 한국어 𠀀𠀁",
+      "matched": [
+       "去AI味"
+      ],
+      "name": "j-cjk",
+      "path": "{ROOT}/s/j-cjk/SKILL.md",
+      "score": 1.5276632613279986,
+      "warnings": []
+     },
+     {
+      "description": "2026 0 10 1 skills class gas 0 2026",
+      "matched": [
+       "test"
+      ],
+      "name": "first",
+      "path": "{ROOT}/s/i-numbers/SKILL.md",
+      "score": 0.9331132352976423,
+      "warnings": []
+     }
+    ],
+    3,
+    [
+     "{ROOT}/s/gone/SKILL.md: not found"
+    ]
+   ]
+  },
+  {
+   "value": [
+    [
+     {
+      "description": "Extract text from PDF files and test them",
+      "matched": [
+       "pdf"
+      ],
+      "name": "a-basic",
+      "path": "{ROOT}/s/a-basic/SKILL.md",
+      "score": 3.8519923571447023,
+      "warnings": []
+     },
+     {
+      "description": "identical tie text",
+      "matched": [
+       "tie"
+      ],
+      "name": "same",
+      "path": "{ROOT}/s/tie-a/SKILL.md",
+      "score": 2.5100365138881946,
+      "warnings": []
+     },
+     {
+      "description": "identical tie text",
+      "matched": [
+       "tie"
+      ],
+      "name": "same",
+      "path": "{ROOT}/s/tie-z/SKILL.md",
+      "score": 2.5100365138881946,
+      "warnings": []
+     }
+    ],
+    16,
+    []
+   ]
+  },
+  {
+   "value": [
+    [],
+    4,
+    [
+     "missing.json: [Errno 2] No such file or directory: 'missing.json'",
+     "{ROOT}/s/gone/SKILL.md: not found"
+    ]
+   ]
+  },
+  {
+   "value": [
+    "skillfind"
+   ]
+  },
+  {
+   "value": 200
+  }
+ ]
+}

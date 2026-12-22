@@ -1,0 +1,44 @@
+{
+ "calls": [
+  {
+   "value": [
+    "/a/b.json"
+   ]
+  },
+  {
+   "value": [
+    "C:/x/y.json",
+    "C:\\\\x\\\\y.json",
+    "C:\\x\\y.json"
+   ]
+  },
+  {
+   "value": [
+    "a\"bé \n",
+    "a\\\"bé \\n"
+   ]
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "//srv/share/x",
+    "\\\\\\\\srv\\\\share/x",
+    "\\\\srv\\share/x"
+   ]
+  },
+  {
+   "message": "'int' object has no attribute 'replace'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'NoneType' object has no attribute 'replace'",
+   "raised": "AttributeError"
+  },
+  {
+   "message": "'list' object has no attribute 'replace'",
+   "raised": "AttributeError"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\n  \"nodes\": [\n    {\n      \"title\": \"First\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    },\n    {\n      \"title\": \"Archived\",\n      \"state\": \"done\",\n      \"archived\": true\n    },\n    {\n      \"title\": \"Kept\",\n      \"state\": \"todo\",\n      \"since\": \"2020-01-01T00:00:00+00:00\",\n      \"children\": []\n    }\n  ]\n}\n",
+  "data/closed/5e000000-0000-0000-0000-0000000000a1.json": "{\"format\": 3, \"nodes\": []}"
+ },
+ "status": 1,
+ "stderr": "Nothing was written: {ROOT}\\data\\closed\\5e000000-0000-0000-0000-0000000000a1.json is in format 3, newer than format 1, the one this copy of the work plan plugin writes. A newer version of Agent Tower wrote it, and changing it here would lose what that format holds. Track what is left in your reply until this editor runs that version.\n",
+ "stdout": ""
+}

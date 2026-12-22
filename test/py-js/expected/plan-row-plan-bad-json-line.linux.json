@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-0000000000a1.json": "{\"nodes\": [\r\n  {\"title\": \"é\", }\n]}"
+ },
+ "status": 1,
+ "stderr": "The plan at {ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json does not parse (Expecting property name enclosed in double quotes: line 2 column 18 (char 29)). Fix it by hand rather than through this.\n",
+ "stdout": ""
+}

@@ -1,0 +1,109 @@
+{
+ "calls": [
+  {
+   "value": [
+    "{ROOT}/w/x/y/r1.v4.json",
+    "{ROOT}/w/x/y/r1.result.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/w/x/y/r2.v4.json",
+    "{ROOT}/w/x/y/r2.result.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/w/r3.v4.json",
+    "{ROOT}/w/r3.result.json"
+   ]
+  },
+  {
+   "value": [
+    "{ROOT}/w/r4.v4.json",
+    "{ROOT}/w/r4.result.json"
+   ]
+  },
+  {
+   "value": {
+    "local": {
+     "answered": true,
+     "id": "fixed-1",
+     "kind": "relay",
+     "notes": [],
+     "via": "tool"
+    },
+    "outcome": "submitted",
+    "reason": "Done",
+    "ticked": true
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "answered": true,
+     "id": "fixed-2",
+     "kind": "relay",
+     "via": "command"
+    },
+    "outcome": "queued",
+    "reason": ""
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "id": "fixed-3",
+     "kind": "relay",
+     "via": "tool"
+    },
+    "outcome": "untaken",
+    "reason": "nothing took the request within 1 second. Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "id": "fixed-4",
+     "kind": "manage",
+     "via": "command"
+    },
+    "outcome": "untaken",
+    "reason": "nothing took the request within 1 second. Agent Tower's background process carries out such requests only while agentTower.chat.runInBackground is on and every conversation on this machine belongs to Agent Tower's own chat pages; otherwise a VS Code window that shows this supervisor carries them out, so it has to be open in a VS Code window."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "id": "f5",
+     "kind": "relay",
+     "via": "tool"
+    },
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 20] Not a directory: '{ROOT}/afile/relay')."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "id": "f6",
+     "kind": "relay",
+     "via": "tool"
+    },
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 20] Not a directory: '{ROOT}/afile/sub')."
+   }
+  },
+  {
+   "value": {
+    "local": {
+     "id": "f7",
+     "kind": "relay",
+     "via": "tool"
+    },
+    "outcome": "failed",
+    "reason": "the request could not be written ([Errno 17] File exists: '{ROOT}/sup3/relay')."
+   }
+  }
+ ]
+}

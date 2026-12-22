@@ -1,0 +1,8 @@
+{
+ "files": {
+  "data/config.json": "{\"unloaded\": true,\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"table\": {\"UserPromptSubmit\": [[\"tell-time-zone.<script>\", 5], [\"tell-reply-images.<script>\", 5], [\"tell-message-from.<script>\", 5], [\"skill-list.<script>\", 5], [\"tell-skill-search.<script>\", 5]], \"PostToolBatch\": [[\"remind-work-plan.<script>\", 15], [\"refresh-work-plan.<script>\", 15]], \"Stop\": [[\"record-background.<script>\", 10], [\"nudge-work-plan.<script>\", 30], [\"refresh-work-plan.<script>\", 15], [\"skill-list.<script>\", 5]], \"SessionStart\": [[\"tell-time-zone.<script>\", 5], [\"tell-reply-images.<script>\", 5], [\"tell-skill-search.<script>\", 5]]}, \"whole\": true}\n"
+}

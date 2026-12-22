@@ -1,0 +1,6 @@
+{
+ "files": {},
+ "status": 0,
+ "stderr": "",
+ "stdout": "Not sent: neither a VS Code window nor Agent Tower's conversation host took the request within 15 seconds. A message needs a VS Code window running Agent Tower and the extension this conversation runs in (Agent Tower itself for a conversation in its chat page), or Agent Tower's conversation host running this conversation in the background.\n"
+}

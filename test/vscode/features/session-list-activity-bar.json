@@ -1,9 +1,10 @@
 {
   "id": "session-list-activity-bar",
-  "what": "The session list's icon in the activity bar, above the Work plan's page of Agent Tower, the two icons the same size and line weight, in dark and light themes",
+  "what": "The session list's icon in the activity bar, above the Work plan's page of Agent Tower, the two icons the same size and line weight, in dark and light themes, with the count of the conversations that need the user on it, also after a reload with the side bar closed",
   "steps": [
     "sessions-rows",
-    "sessions-themes"
+    "sessions-themes",
+    "dep-graph-drag"
   ],
   "looks": [
     "sessions-activity-bar-dark",

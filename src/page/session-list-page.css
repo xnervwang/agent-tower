@@ -106,6 +106,9 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-note { font-size: .9em; color: var(--vscode-descriptionForeground); padding: 2px 2px; }
 .sl-note.sl-warn { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
 .sl-note.sl-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--vscode-foreground); }
+/* A note's words wrap anywhere, so that a setting name or a path longer than the list is wide goes on the next line
+   rather than past the list's edge; its buttons keep their words whole. */
+.sl-note-text, .sl-note:not(.sl-notice) { overflow-wrap: anywhere; }
 .sl-note-text { flex: 1 1 160px; min-width: 0; }
 /* An agent's logo stays beside the first line of its note's words at any width: the words take the rest of the logo's
    line, and the buttons go on below. Without that, in a narrow list the words wrap under the logo and leave it alone on

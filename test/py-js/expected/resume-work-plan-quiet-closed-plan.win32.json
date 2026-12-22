@@ -1,0 +1,11 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000001.compacted": "<masked>",
+  "data/5e000000-0000-0000-0000-000000000001.json": "{\"nodes\": [{\"title\": \"Ship it\", \"state\": \"done\"}, {\"title\": \"Old idea\", \"state\": \"dropped\"}]}\n",
+  "data/config.json": "{\"quietWhenReplyMatches\":\"^\\\\s*\\\\([A-Za-z0-9._-]+-through-[A-Za-z0-9._-]+ \\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}Z\\\\)\"}",
+  "t.jsonl": "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"(gpt-through-opus 2026-09-05T07:16:42Z) relayed\"}]}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": ""
+}

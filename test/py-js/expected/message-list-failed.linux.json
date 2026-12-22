@@ -1,0 +1,8 @@
+{
+ "files": {
+  "blocked": "not a folder\n"
+ },
+ "status": 1,
+ "stderr": "",
+ "stdout": "Not sent: the request could not be written ([Errno 20] Not a directory: '{ROOT}/blocked/messages').\n"
+}

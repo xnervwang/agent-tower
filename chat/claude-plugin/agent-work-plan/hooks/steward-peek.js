@@ -33,7 +33,8 @@
  * each turn: { format, at, lastUserAt, said: [{ text, at }], reply }. A conversation of another agent asking about itself,
  * which no supervisor manages and so has no recorded plan, is read from its plan in its agent's plans folder (own_dir()).
  */
-const { run_cli } = require('./pycompat');
+const { run_cli, os_path } = require('./pycompat');
+const { isabs } = os_path;
 const A = require('./plan_agent');
 const { peek } = require('./peeking');
 const steward_table = require('./steward_table');
@@ -59,35 +60,6 @@ function print(text) {
 function write_err(text) {
   if (IO) IO.err(text);
   else process.stderr.write(text);
-}
-
-const WINDOWS = process.platform === 'win32';
-const SEPS = WINDOWS ? '\\/' : '/';
-
-/* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
-function splitdrive(p) {
-  const c = [...p];
-  if (c.length >= 2) {
-    const n = c.map((x) => (x === '/' ? '\\' : x));
-    if (n[0] === '\\' && n[1] === '\\' && n[2] !== '\\') {
-      const i = n.indexOf('\\', 2);
-      if (i === -1) return ['', p];
-      let j = n.indexOf('\\', i + 1);
-      if (j === i + 1) return ['', p];
-      if (j === -1) j = c.length;
-      return [c.slice(0, j).join(''), c.slice(j).join('')];
-    }
-    if (n[1] === ':') return [c.slice(0, 2).join(''), c.slice(2).join('')];
-  }
-  return ['', p];
-}
-
-/* os.path.isabs(s) for a string: a leading "/" on POSIX; on Windows a \\?\ path, or a root after the drive. */
-function isabs(s) {
-  if (!WINDOWS) return s.startsWith('/');
-  if (s.replace(/\//g, '\\').startsWith('\\\\?\\')) return true;
-  const rest = splitdrive(s)[1];
-  return rest.length > 0 && SEPS.includes(rest[0]);
 }
 
 /**

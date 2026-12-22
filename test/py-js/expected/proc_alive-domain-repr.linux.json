@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "value": "{'k': \"it's\", 'n': [1, 2.5, None, False, True], 'q': 'say \"hi\"', 'b': 'both \\' and \"', 'e': 'é\\x85\\u200b\\t\\x01\\\\', 'x': '😀', 'd': {'z': []}}"
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": "__k_-__it_s____n_-__1__2.5__None__False__True____q_-__say__hi_____b_-__both____and______e_-____x85_u200b_t_x01______x_-_______d_-___z_-_____"
+  },
+  {
+   "value": false
+  }
+ ]
+}

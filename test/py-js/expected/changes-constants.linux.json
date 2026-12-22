@@ -1,0 +1,78 @@
+{
+ "calls": [
+  {
+   "value": [
+    "awk '$3 > 5' f",
+    "grep -n 'p->next' x.c",
+    "jq '.items | length > 3' f",
+    "python3 -c \"open('agents.json').read()\"",
+    "git log | grep 'rm '",
+    "python3 -c \"if n >= 4: print(1)\"",
+    "python3 -c \"if a <= b and c => d: pass\"",
+    "grep -c foo bar | sed 's/^/  /'",
+    "node test/check.js 2>&1 | tail -1",
+    "ls -d ~/x > /dev/null 2>&1; echo ok",
+    "git log --format=\"%h\" -S \"foo\" | tail -3",
+    "git status --short",
+    "echo done >&2",
+    "(( n > 5 )) && echo big",
+    "python3 - <<'EOF'\nimport json\nrows = json.load(open('a.json'))\nprint(len([r for r in rows if r['n'] > 3]))\nEOF",
+    "python3 -c \"print(open('w.txt', 'rb').read())\""
+   ]
+  },
+  {
+   "value": [
+    "echo hi > {TMP}/a",
+    "echo hi >> notes.txt",
+    "git commit -m x",
+    "git add .",
+    "cp a b",
+    "rm -rf build",
+    "sed -i \"s/a/b/\" f",
+    "mkdir -p out && touch out/x",
+    "make 2> err.log",
+    "make &> build.log",
+    "echo x > \"out file.txt\"",
+    "cat > notes.md <<'EOF'\nthe count >= 4 and a > b\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nFix the thing\nEOF\n)\"",
+    "python3 -c \"open('out.txt', 'w').write('x')\"",
+    "python3 -c \"open(os.path.join(d, f), mode='a').write('x')\"",
+    "python3 - <<'EOF'\nfrom pathlib import Path\nPath('x').open('w').write('y')\nEOF",
+    "<run fix> > plan.json"
+   ]
+  },
+  {
+   "value": [
+    "Get-ChildItem -Recurse src | Select-Object -First 5",
+    "Get-Content a.txt",
+    "Select-String -Pattern 'Remove-Item' -Path x.ps1"
+   ]
+  },
+  {
+   "value": [
+    "Remove-Item -Recurse build",
+    "Set-Content notes.txt 'x'",
+    "'x' | Out-File a.txt",
+    "New-Item -ItemType Directory out",
+    "copy-item a b",
+    "git commit -m x"
+   ]
+  },
+  {
+   "value": "Claude Code"
+  },
+  {
+   "value": [
+    "Write",
+    "Edit",
+    "NotebookEdit"
+   ]
+  },
+  {
+   "value": [
+    "Bash",
+    "PowerShell"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "files": {
+  "data/5e000000-0000-0000-0000-000000000000.tz": "{\"offset\": -28800, \"theirDate\": \"<masked>\", \"ourDate\": \"<masked>\", \"context\": 20000}",
+  "data/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"timestamp\": \"<masked>T00:00:00Z\", \"type\": \"response_item\", \"payload\": {\"type\": \"message\", \"role\": \"developer\", \"content\": [{\"type\": \"input_text\", \"text\": \"<codex_apps_client_time_context><timezone>Europe/Paris</timezone> <current_date><masked></current_date> Use this client time context for user-facing dates, times, and schedules instead of the execution host's timezone and current date.</codex_apps_client_time_context>\"}]}}\n{\"timestamp\": \"<masked>T00:00:00Z\", \"type\": \"event_msg\", \"payload\": {\"type\": \"token_count\", \"info\": {\"last_token_usage\": {\"input_tokens\": 20000}, \"model_context_window\": 258400}}}\n"
+ },
+ "status": 0,
+ "stderr": "",
+ "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"The user is in America/Los_Angeles (PST, UTC-08:00), where it is now <masked>. This machine runs on UTC (UTC+00:00): `date`, file times and log lines here are in that zone, and so is the date Codex gives as today. Say times and dates to the user in their zone, converting any you read here.\"}}\n"
+}

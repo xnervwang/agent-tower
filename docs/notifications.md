@@ -53,7 +53,7 @@ When `agentTower.conversationsView` is off, the status bar entry appears only wh
 
 Beside each title is the reason, such as `waiting for you to approve Bash: npm test` or `2 questions`. An unread reply shows `finished`. The same line shows the agent, and the project if it's another one; the folder appears below it.
 
-Pick a conversation to open it. You can open this list at any time with **Agent Tower: Show the Conversations That Need You**. If the list is empty, you see `No conversation needs you now.`
+Pick a conversation to open it. If the list is empty, you see `No conversation needs you now.`
 
 ## When a notification is shown
 

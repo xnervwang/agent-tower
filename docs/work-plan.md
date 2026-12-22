@@ -96,7 +96,7 @@ Click **Agent Tower: Open the Work Plan File** to open the plan's JSON file in a
 
 You can also right-click a row and choose **Agent Tower: Open the Work Plan File**. If there's no plan, you'll see `The conversation in front has no work plan.`
 
-Use **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
+Click **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
 
 ### Where closed rows go
 

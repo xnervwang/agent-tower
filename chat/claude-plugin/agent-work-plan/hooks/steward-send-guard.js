@@ -38,6 +38,7 @@ const P = require('./pycompat');
 const { data_dir, read_payload, py_compile } = require('./plan_common');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const steward_table = require('./steward_table');
+const { isdigit, repr_str } = require('./pycompat');
 
 const CLAUDE = steward_table.CLAUDE;
 
@@ -64,7 +65,8 @@ const os_error = (e) => !!e && typeof e.syscall === 'string';
 const value_error = (e) => e instanceof ValueError || (!!e && e.code === 'ERR_INVALID_ARG_VALUE');
 
 const isPyFloat = (v) => v instanceof P.PyFloat;
-/* isinstance(v, dict) for a value read from JSON. */
+/* isinstance(v, dict) for a value read from JSON: any object but a list, a PyFloat or a pattern (a Set, a Map, bytes,
+   an Error too), where pycompat's is_dict takes only a plain object. */
 const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !isPyFloat(v) && !(v instanceof RegExp);
 /* isinstance(v, int) for a value read from JSON: a bool is an int, a number read with a fraction or an exponent is a
    PyFloat, and a whole number too long for a double (Infinity here) is still an int. */
@@ -77,7 +79,8 @@ const get = (d, k, fallback = null) => (d !== null && typeof d === 'object' && t
 const in_table = (table, k) => typeof k === 'string' && table !== null && typeof table === 'object'
   && Object.prototype.propertyIsEnumerable.call(table, k);
 
-/* bool(v). */
+/* bool(v). Unlike pycompat's truthy, an object other than a list or a PyFloat counts by its own keys (an empty Set or
+   an Error is false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (v === true) return true;
@@ -90,27 +93,6 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-const hex = (n, width) => n.toString(16).padStart(width, '0');
-// Characters str.isprintable() leaves out, the space aside (Py_UNICODE_ISPRINTABLE).
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-/* repr() of a str. */
-function repr_str(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
 /* repr() of a float. */
 function float_repr(n) {
   if (Number.isNaN(n)) return 'nan';
@@ -141,13 +123,6 @@ const EDGES = new RegExp(`^[${SPACE}]+|[${SPACE}]+$`, 'gu');
 const py_split = (s) => s.split(SPACES).filter((w) => w !== '');
 /* s.strip(). */
 const py_strip = (s) => s.replace(EDGES, '');
-// The characters str.isdigit() takes as digits besides the decimal ones: those of Numeric_Type=Digit.
-const DIGIT_TYPE = '\u00b2\u00b3\u00b9\u1369-\u1371\u19da\u2070\u2074-\u2079\u2080-\u2089\u2460-\u2468\u2474-\u247c\u2488-\u2490'
-  + '\u24ea\u24f5-\u24fd\u24ff\u2776-\u277e\u2780-\u2788\u278a-\u2792\u{10a40}-\u{10a43}\u{10e60}-\u{10e68}\u{11052}-\u{1105a}'
-  + '\u{1f100}-\u{1f10a}';
-const DIGITS = new RegExp(`^[\\p{Nd}${DIGIT_TYPE}]+$`, 'u');
-/* s.isdigit(). */
-const isdigit = (s) => DIGITS.test(s);
 
 // Unicode's full case folding is the lower case but for the characters below, which fold further once lowered: the
 // sharp s and the ligatures to their letters, the Greek symbol forms and final sigma to the plain letters, a letter with
@@ -200,7 +175,9 @@ const NUMBER = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
 const ESCAPES = new Map([['"', '"'], ['\\', '\\'], ['/', '/'], ['b', '\b'], ['f', '\f'], ['n', '\n'], ['r', '\r'], ['t', '\t']]);
 const CONSTANTS = [['null', null], ['true', true], ['false', false]];
 const FLOATS = [['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity]];
-/* json.loads(text): what it reads and what it refuses (a byte order mark at the start among them). */
+/* json.loads(text): what it reads and what it refuses (a byte order mark at the start among them). Not pycompat's
+   json_loads (JSON.parse, which tells no float from an int): each module's loads() gives a large int, a dict and a
+   refusal its own way. */
 function loads(text) {
   const s = String(text);
   const n = s.length;
@@ -336,7 +313,8 @@ function listdir(folder) {
 /* os.path.join(). */
 const join = P.os_path.join;
 
-/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one. */
+/* os.path.expanduser("~"): HOME as it is set, without a trailing "/", else the account's home; "/" for an empty one.
+   Unlike pycompat's home(), Windows' is os.homedir(). */
 function home() {
   if (process.platform === 'win32' || process.env.HOME === undefined) return os.homedir();
   return process.env.HOME.replace(/\/+$/, '') || '/';

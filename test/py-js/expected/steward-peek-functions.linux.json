@@ -1,0 +1,22 @@
+{
+ "calls": [
+  {
+   "value": "a0000000-0000-4000-8000-000000000001"
+  },
+  {
+   "value": "/given"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": null
+  },
+  {
+   "value": "usage: steward-peek.<script> <session id> [<plugin data directory>] | --said <session id> [<plugin data directory>]\n"
+  }
+ ]
+}

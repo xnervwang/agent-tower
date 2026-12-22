@@ -65,6 +65,8 @@
  * A listed row gets `hover`, one line for each kind of thing its conversation left running (HOVER_WORDS, in KINDS
  * order), and a row of a conversation not open here, from the last reading, also `leftRunning`, { detached, codexExec,
  * workers, sessions, commands }, how many of each still run (commands: those another Codex process still runs for it).
+ * The session list is told ({}) when a reading changes what its rows of conversations not open here show; the work of
+ * a conversation it has no row of, such as another project's command, changes none of them.
  *
  * stopDetached() signals one of them: SIGTERM to its whole process group when it leads one (a command started with
  * setsid), else to the process alone; a `claude --bg` session is stopped with
@@ -116,6 +118,8 @@ const MAX_TREE = 200;
 /* The rollouts read for launches and verdicts: the open conversations' and those of the listed rows written lately. */
 const ROLLOUTS_MAX = 100;
 const ROLLOUT_RECENT_MS = 2 * 24 * 3600e3;
+/* The conversations the session list's rows were last given of that are kept (sessionInfo), the oldest let go first. */
+const SHOWN_MAX = 5000;
 /* The kinds in the order a row's hover lists them, and what it says of each, one line each. */
 const KINDS = Object.freeze(['subagent', 'command', 'detached', 'codexExec', 'claudeWorker', 'claudeBg']);
 const HOVER_WORDS = Object.freeze({
@@ -600,6 +604,9 @@ function create(api) {
   /* Rows listed lately: id → { path, at }; and the open conversations' asked of their app-server once. */
   const rows = new Map();
   const asked = new Map();
+  /* The conversations the session list was given rows of (sessionInfo), in lower case, the latest last: what a reading
+     finds of any other conversation is on no row (rowsKey). */
+  const rowsShown = new Map();
   function rolloutOf(id) {
     const conv = convOf(id);
     const own = conv && typeof conv.rolloutPath === 'function' ? String(conv.rolloutPath() || '') : '';
@@ -797,12 +804,15 @@ function create(api) {
     }, () => { reading = null; return null; });
     return reading;
   }
-  /* The pids of the work a reading found for the conversations not open here, as one string to compare; no reading yet
-     gives what a reading that found nothing gives. */
+  /* What the session list's rows of the conversations not open here show of the work reading `r` found for them
+     (rowFields), as one string to compare; no reading yet gives what a reading that found nothing gives. Work of a
+     conversation the list has no row of, and other processes doing the same work of one it has, change nothing the
+     list shows: a window then gives its rows again with no app-server (index.js quietRows). */
   const rowsKey = (r) => {
     if (!r) return '[]';
     const open = openIds();
-    return JSON.stringify([...r.found].filter(([id]) => !open.has(id)).map(([id, b]) => [id, ...Object.keys(NO_WORK()).map((k) => (b[k] || []).map((e) => e.pid))]));
+    return JSON.stringify([...r.found].filter(([id]) => rowsShown.has(id) && !open.has(id)).map(([id, b]) => [id, rowFields(b)])
+      .filter(([, f]) => f.hover).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)));
   };
 
   /* Notes what each open conversation has and what ended: from this window's reading younger than KEEP_MS, or the
@@ -915,6 +925,14 @@ function create(api) {
   const kindsOf = (b) => [
     ...(b.commands.length ? ['command'] : []), ...(b.detached.length ? ['detached'] : []), ...(b.codexExec.length ? ['codexExec'] : []),
     ...(b.workers.length ? ['claudeWorker'] : []), ...(b.sessions.length ? ['claudeBg'] : [])];
+  /* What the row of a conversation not open here shows of `b`, what a reading found of its work: a hover line for each
+     kind, and how many of each still run; {} for none. */
+  const rowFields = (b) => {
+    const kinds = b ? kindsOf(b) : [];
+    if (!kinds.length) return {};
+    return { hover: KINDS.filter((k) => kinds.includes(k)).map((k) => HOVER_WORDS[k]),
+      leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length, workers: b.workers.length, sessions: b.sessions.length, commands: b.commands.length } };
+  };
 
   return {
     engine: {
@@ -1010,17 +1028,18 @@ function create(api) {
         rows.set(key, { path: t.path, at: (Number(t.updatedAt) || 0) * 1000 });
         while (rows.size > 2 * ROLLOUTS_MAX) rows.delete(rows.keys().next().value);
       }
+      if (key) {
+        rowsShown.delete(key);
+        rowsShown.set(key, true);
+        while (rowsShown.size > SHOWN_MAX) rowsShown.delete(rowsShown.keys().next().value);
+      }
       const conv = key ? convOf(key) : null;
       const lines = (kinds) => KINDS.filter((k) => kinds.includes(k)).map((k) => HOVER_WORDS[k]);
       if (!conv) {
         if (!can || !key) return {};
         const r = latest();
         if ((!r || now() - r.at > (Number.isFinite(ctx.leftRowMs) ? ctx.leftRowMs : ROW_MS)) && !disposed) readNow();
-        const b = r && r.found.get(key);
-        const kinds = b ? kindsOf(b) : [];
-        if (!kinds.length) return {};
-        return { hover: lines(kinds), leftRunning: { detached: b.detached.length, codexExec: b.codexExec.length, workers: b.workers.length, sessions: b.sessions.length,
-          commands: b.commands.length } };
+        return rowFields(r && r.found.get(key));
       }
       const kinds = [];
       if ((children.get(key) || new Map()).size) kinds.push('subagent');
