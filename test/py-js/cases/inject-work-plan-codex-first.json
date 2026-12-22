@@ -1,0 +1,28 @@
+{
+ "script": "inject-work-plan",
+ "agent": "codex",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "env": {
+  "AGENT_TOWER_SUPERVISORS": "",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/awp",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "AGENT_WORK_PLAN_PANEL_SESSION": ""
+ },
+ "mask": [
+  "\"began\": [-0-9.e+]+",
+  "for \\d+d",
+  "\\d+d ago"
+ ],
+ "files": {
+  "data/1a000000-0000-4000-8000-000000000001.json": "{\"nodes\":[{\"title\":\"Port the parser\",\"state\":\"done\"},{\"title\":\"Ship the release\",\"state\":\"doing\",\"since\":\"2020-01-01T00:00:00+00:00\",\"note\":\"Building the  installer\\nnow\",\"children\":[{\"title\":\"Sign the build\",\"state\":\"todo\"},{\"title\":\"Upload\",\"state\":\"done\"},{\"title\":\"Write notes\",\"state\":\"doing\",\"note\":\"half way\"}]},{\"title\":\"Ask about the name\",\"state\":\"waiting\",\"waitingOn\":\"user\",\"question\":\"Which name do you want?\",\"since\":\"2020-01-01T00:00:00+00:00\",\"note\":\"n\"},{\"title\":\"Wait for CI\",\"state\":\"waiting\",\"waitingOn\":\"build\",\"since\":\"2020-01-01T00:00:00Z\",\"note\":\"hidden\"},{\"title\":\"Decide the layout\",\"state\":\"discussing\",\"waitingOn\":\"user\",\"question\":\"Grid or list?\"},{\"title\":\"Later\",\"state\":\"parked\"},{\"title\":\"Unsaid wait\",\"state\":\"waiting\"},{\"title\":\"Closed parent\",\"state\":\"dropped\",\"children\":[{\"title\":\"Open child\",\"state\":\"todo\"}]},{\"title\":\"   \",\"state\":\"todo\"},\"not a row\",{\"title\":\"Plain todo\",\"state\":\"todo\",\"note\":\"not shown\"}],\"brief\":{\"summary\":\"Shipping the  release\\nfor the team.\",\"summaryAt\":\"2020-01-01T00:00:00+00:00\",\"status\":{\"doing\":\"Building\",\"progress\":\"Half the installers\",\"next\":\"Sign them\",\"extra\":\"ignored\"},\"statusAt\":\"2020-01-01T00:00:00Z\"}}"
+ },
+ "stdin": {
+  "session_id": "1a000000-0000-4000-8000-000000000001",
+  "turn_id": "turn-1",
+  "prompt": "Carry on with the release.",
+  "hook_event_name": "UserPromptSubmit"
+ }
+}

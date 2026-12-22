@@ -1,0 +1,6 @@
+{
+  "pid": 1,
+  "sessionId": "44444444-4444-4444-8444-444444444444",
+  "name": "Upper id",
+  "messagingSocketPath": "/run/a.sock"
+}
