@@ -1,0 +1,91 @@
+{
+ "note": "request_message: a request that cannot be written, worded as Python words the OSError; a text Python cannot encode raises as Python raised it",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1"
+ },
+ "files": {
+  "shared/messages": "a file where the folder goes",
+  "afile": "x"
+ },
+ "calls": [
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "send",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "to": "codex:x",
+    "text": "Hi.",
+    "home": "{ROOT}/shared"
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/afile/h"
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": "{ROOT}/afile"
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "send",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "to": "codex:x",
+    "text": "bad \ud800 text",
+    "home": "{ROOT}/ok",
+    "wait": 0.1,
+    "claimed_wait": 0.1
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "send",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "to": "codex:x",
+    "text": "bad \udc00\ud800 pair",
+    "home": "{ROOT}/ok",
+    "wait": 0.1,
+    "claimed_wait": 0.1
+   }
+  },
+  {
+   "function": "request_message",
+   "args": [
+    "list",
+    "11111111-0000-4000-8000-111111111111"
+   ],
+   "kwargs": {
+    "home": 5
+   }
+  }
+ ]
+}

@@ -1,0 +1,283 @@
+{
+ "note": "_breaks, _usable_session and _plain, code point by code point",
+ "module": "messaging",
+ "calls": [
+  {
+   "function": "_breaks",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\n"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\r"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\t"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\u0000"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\u001f"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    " "
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    " "
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    " "
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    " "
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    " "
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "😀"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "\""
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    "ab"
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_breaks",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    " x"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "x "
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "a b"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "a\tb"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "ab"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "11111111-0000-4000-8000-111111111111"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    "x\n"
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "_usable_session",
+   "args": [
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    "a\"b\nc de"
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    "😀\"😀"
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    [
+     "a",
+     "\"",
+     "\n"
+    ]
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    {
+     "\"": 1,
+     "b": 2
+    }
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    5
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    [
+     "ab"
+    ]
+   ]
+  },
+  {
+   "function": "_plain",
+   "args": [
+    [
+     1
+    ]
+   ]
+  }
+ ]
+}
