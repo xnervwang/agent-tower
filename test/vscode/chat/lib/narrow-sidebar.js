@@ -455,12 +455,20 @@ async function run(t) {
   check(sweep.length >= 15 && !needless.length,
     "squeezed onto one line with the cache warm, from 560 down to 440 pixels, the pill is cut short down to its least width before the watch gives up its mark, and again before it gives up its minutes, as the Claude Code panel counts its chip at its least width at fit stage 1: no squeeze is taken while the pill can still give way", { needless, sweep });
   /* Just over the widest width where the watch is without its mark, 2px at a time: there the pill is cut short, its ×
-     out of sight, beside the whole watch, as the panel's chip is at 396 to 390 pixels before its watch gives up its mark. */
-  const marked = sweep.find((v) => v.fit === '1' && v.warm && /\bclock\b/.test(v.squeeze));
+     out of sight, beside the whole watch, as the panel's chip is at 396 to 390 pixels before its watch gives up its mark.
+     The step widens from the sweep's widest such width until the watch has its mark again, and two steps past that:
+     with wider letters than Linux's (macOS) the watch already gives up its mark at the sweep's widest width, and has it
+     back only further out. At most MARK_REACH pixels over. */
+  const marks = (v) => v.fit === '1' && v.warm && /\bclock\b/.test(v.squeeze);
+  const marked = sweep.find(marks);
+  const MARK_REACH = 120;
   const over = [];
-  for (const d of marked ? [2, 4] : []) {
+  let past = 0;
+  for (let d = 2; marked && d <= MARK_REACH && past < 2; d += 2) {
     const v = await sample(marked.side + d);
-    if (v) over.push(v);
+    if (!v) continue;
+    over.push(v);
+    if (!marks(v)) past += 1;
   }
   const cutBeside = [...over, ...sweep].find((v) => v.fit === '1' && v.warm && !v.squeeze && v.pill && !v.whole);
   check(!!cutBeside, "just over the width where the warm cache's watch first gives up its mark, the pill is cut short, its × out of sight, beside the whole watch", { marked, over });
