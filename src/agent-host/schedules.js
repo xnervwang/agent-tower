@@ -26,6 +26,10 @@
  *   schedules.approve / reject { id, revision }   { state }, { conflict } or { refused }
  *   schedules.pauseAll {}                 { paused: n }
  *   schedules.markSeen { id, runIds }     {}
+ *   schedules.history { id, page?, anchor? }   page `page` (from 1) of the task's whole history, newest first, the
+ *                                         page numbers standing on `anchor` runs (scheduler.js history, store.js
+ *                                         history): { task, running, rows, total, anchor, newer, page, pages, size },
+ *                                         or { refused } for a task that is not there
  *   schedules.entry {}                    the system's entry that starts the host while no window is open, made to be
  *                                         as the tasks and the user's answer want it now (below): { state, reason,
  *                                         wanted, needed, consent }
@@ -306,6 +310,7 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => scheduler.reject(a || {}))),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
+      api.handle('schedules.history', (a) => scheduler.history(a || {})),
       api.handle('schedules.newChoices', (a) => newChoices(String((a && a.engine) || ''))),
       api.handle('schedules.entry', async () => {
         await scheduler.tick();

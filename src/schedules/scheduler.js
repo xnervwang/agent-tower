@@ -80,6 +80,8 @@
  * tasks only while VS Code is open (enabled.json autostart false); a run waiting or under way holds it. Nothing runs while
  * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
  * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
+ * history({ id, page, anchor }) reads a page of a task's whole history (store.js history), the user's to read for any
+ * task listed here, one this host leaves alone included.
  *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
@@ -1041,6 +1043,17 @@ function createScheduler(deps = {}) {
     return {};
   }
 
+  /* Page `page` of task `id`'s history, the page numbers standing on `anchor` runs (0 for all there are), with the
+     task and whether a run of it is under way. */
+  function history(args) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const page = Number.isSafeInteger(args.page) && args.page > 0 ? args.page : 1;
+    const anchor = Number.isSafeInteger(args.anchor) && args.anchor > 0 ? args.anchor : 0;
+    return Object.assign({ task, running: running.has(id) || queue.some((q) => q.id === id) }, store.history(id, { page, anchor }));
+  }
+
   function start() {
     if (started) return;
     started = true;
@@ -1083,6 +1096,7 @@ function createScheduler(deps = {}) {
     reject: guard((a) => decide(a, false)),
     pauseAll: guard(pauseAll),
     markSeen: guard(markSeen),
+    history: guard(history),
     /* For the checks. */
     running: () => [...running.keys()],
     queued: () => queue.map((q) => ({ id: q.id, slot: q.slot })),
