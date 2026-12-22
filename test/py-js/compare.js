@@ -84,11 +84,16 @@ const REPO = path.join(__dirname, '..', '..');
 const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 const hooksOf = (agent) => path.join(REPO, 'chat', `${agent}-plugin`, 'agent-work-plan', 'hooks');
 
-/* Python's side of a calls case: reads the case's calls on stdin, prints one JSON line of results. */
+/* Python's side of a calls case: reads the case's calls on stdin, prints one JSON line of results. It takes its two
+   arguments, the folder and the module, out of sys.argv before it imports the module, so that a function that reads
+   sys.argv sees none of them: run-event's table() takes sys.argv[1] as the plugin's data folder, and would have Python
+   write its bytecode under the plugin's hooks folder in the repository. */
 const PY_CALLS = `
 import json, sys, importlib
-sys.path.insert(0, sys.argv[1])
-mod = importlib.import_module(sys.argv[2])
+base, name = sys.argv[1], sys.argv[2]
+del sys.argv[1:]
+sys.path.insert(0, base)
+mod = importlib.import_module(name)
 def plain(v):
     if isinstance(v, (set, frozenset)):
         return sorted(plain(x) for x in v)
@@ -113,11 +118,12 @@ for c in json.load(sys.stdin):
 print(json.dumps(out))
 `;
 
-/* Node's side of a calls case. */
+/* Node's side of a calls case, which takes its two arguments out of process.argv as Python's side does. */
 const JS_CALLS = `
 const fs = require('fs');
 const path = require('path');
-const mod = require(path.join(process.argv[1], ...process.argv[2].split('.')) + '.js');
+const [base, name] = process.argv.splice(1, 2);
+const mod = require(path.join(base, ...name.split('.')) + '.js');
 const plain = (v) => {
   if (v instanceof Set) return [...v].map(plain).sort();
   if (Array.isArray(v)) return v.map(plain);
@@ -404,4 +410,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, differences, fill, hooksOf, norm };
+module.exports = { main, differences, fill, hooksOf, norm, PY_CALLS, JS_CALLS };
