@@ -22,14 +22,18 @@
  *   made in the form for each of the four gives its session list row the clock before its title, in an element of its
  *   own with its hover, the title itself without it, and its tab's title the clock first; the other conversation has
  *   none.
+ * - The Conversations view in the bottom panel (lib/conversations-panel.js) has the clock as the badge at the end of
+ *   each of the four rows, before the bell of a reply not read, and none on the other conversation's row; the two
+ *   OpenCode conversations are renamed first, so that their titles tell their rows apart there.
  * - The filter menu's Scheduled, ticked, leaves the four rows and counts four.
- * - For each agent in turn: Pause in the Scheduled tasks view takes the clock off the row and the tab, and the row out of
- *   the filtered list; Resume puts both back.
+ * - For each agent in turn: Pause in the Scheduled tasks view takes the clock off the row, the tab and the panel's row,
+ *   and the row out of the filtered list; Resume puts them back.
  * - For each agent in turn: Delete takes them away again; the filter counts none at the end, and is unticked.
  */
 const path = require('path');
-const { windowFor, storeOf, kit, SIDEBAR, EDITOR, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, SIDEBAR, EDITOR, PANEL, ROOT } = require('./scheduled-kit');
 const sessionList = require('./session-list');
+const conversationsPanel = require('./conversations-panel');
 const agy = require('./agy');
 
 const NAME = 'scheduled-alarm';
@@ -40,6 +44,9 @@ const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const CODEX_STAND_IN = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const CORE_ID = 'xnervwang.agent-tower';
 const AGY_FIRST = 'text Ready for a scheduled task.';
+/* The titles the two OpenCode conversations are given, which tell their rows apart in the Conversations view. */
+const OC_TITLE = 'Alarm on OpenCode';
+const PLAIN_TITLE = 'No task sends here';
 /* A number for the stand-in's first conversation, apart from any other stand-in's of the run (lib/agy.js firstId). */
 const firstId = () => String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 7);
 
@@ -177,6 +184,11 @@ async function run(t) {
     for (const [id, source, label] of [...convs.map((c) => [c.id, c.source, c.label]), [plain.id, ocSource, 'other OpenCode']]) {
       if (!check(await openTab(id, source), `${NAME}: the ${label} conversation has a tab`, await tabIds())) return;
     }
+    for (const [id, title] of [[convs[0].id, OC_TITLE], [plain.id, PLAIN_TITLE]]) {
+      const renamed = await w.call('return vscode.commands.executeCommand("agentTower.chat.renameConversation", arg[0], arg[1]);', [id, title]).then(() => true, (e) => String(e));
+      const named = renamed === true ? await h.wait((rs) => (rowOf(rs, id) || {}).title === title, 20000) : null;
+      if (!check(!!named, `${NAME}: the OpenCode conversation is renamed "${title}"`, renamed)) return;
+    }
 
     // S4. A task for each of the four: the clock on its row and its tab.
     const tasks = {};
@@ -215,6 +227,28 @@ async function run(t) {
       expect: `The editor area, its row of tabs showing the chat tabs titled ${all.labels.map((x) => `"${x}"`).join(', ')}: each starts with the alarm clock emoji (⏰), drawn in colour, not as a box, `
         + `then the title; the tab "${all.plainLabel}" has no clock, and one tab starts with the hourglass alone. The OpenCode page is in front.` });
 
+    /* The Conversations view in the bottom panel: each row's badge, by the start of its title as the session list
+       gives it. */
+    const panel = conversationsPanel.create({ page: w.page, call: w.call, sleep });
+    const heads = Object.fromEntries([...convs.map((c, i) => [c.engine, titles[i]]), ['plain', PLAIN_TITLE]].map(([key, x]) => [key, x.slice(0, 20)]));
+    const badges = async () => {
+      const rs = await panel.rows();
+      if (!rs) return null;
+      return Object.fromEntries(Object.entries(heads).map(([key, head]) => { const r = rs.find((x) => x.title.startsWith(head)); return [key, r ? r.badge : null]; }));
+    };
+    const panelSays = async (test) => { await panel.show(); return (await until(async () => { const b = await badges(); return b && test(b) ? b : null; }, 20000, 300)) || await badges(); };
+    const clockBadge = (b) => typeof b === 'string' && b.startsWith(ALARM);
+    const noClock = (b) => typeof b === 'string' && !b.includes(ALARM);
+    const inPanel = await panelSays((b) => convs.every((c) => clockBadge(b[c.engine])) && noClock(b.plain));
+    check(!!inPanel && convs.every((c) => clockBadge(inPanel[c.engine])) && noClock(inPanel.plain),
+      `${NAME}: in the Conversations view of the bottom panel each of the four rows has the alarm clock as its badge, before any bell, and the other conversation's row has none`, inPanel);
+    await calm();
+    await k.toastsAway();
+    await k.away();
+    await shot('scheduled-alarm-04-panel', { on: w.page, features: ['scheduled-tasks', 'scheduled-alarm'], part: PANEL,
+      expect: `The bottom panel on its Conversations tab: the rows titled ${titles.map((x) => `"${x}"`).join(', ')} each end with the alarm clock emoji (⏰), drawn in colour, `
+        + `followed by a bell where the conversation has a reply not read; the row titled "${PLAIN_TITLE}" has no clock. The Answer view may show beside the list.` });
+
     // S5. The filter's Scheduled.
     await calm();
     await h.show();
@@ -231,30 +265,36 @@ async function run(t) {
         + 'then Pinned and Scheduled, each with a checkbox and a count; Scheduled is ticked and counts 4. Under the menu the list shows only the four rows with the alarm clock icon before the title.' });
     await h.done();
 
-    // S6. Pause and Resume, each agent's in turn.
+    // S6. Pause and Resume, each agent's in turn. The Scheduled tasks view and the Conversations view share the bottom
+    // panel, so the view is brought up again before each of its buttons.
     await calm();
-    const v = await k.view();
     const look = async (c) => { const rs = await h.rows().catch(() => null); return { r: rowOf(rs, c.id), l: await labelOf(c.id) }; };
     for (const c of convs) {
       const id = tasks[c.engine].id;
       await calm();
-      await k.act(v, id, 'pause');
+      await k.act(await k.view(), id, 'pause');
       const off = await until(async () => { const x = await look(c); return x.r && !x.r.alarm && !x.r.shown && bare(x.l) ? x : null; }, 20000, 300);
       check(!!off, `${NAME}: ${c.label}: Pause takes the clock off its row and its tab at once, and the filtered list leaves the row out`, await look(c));
-      await k.act(v, id, 'resume');
+      const pOff = await panelSays((b) => noClock(b[c.engine]));
+      check(!!pOff && noClock(pOff[c.engine]), `${NAME}: ${c.label}: and off its row in the Conversations view`, pOff);
+      await k.act(await k.view(), id, 'resume');
       const on = await until(async () => { const x = await look(c); return x.r && x.r.alarm && x.r.shown && clocked(x.l) ? x : null; }, 20000, 300);
       check(!!on, `${NAME}: ${c.label}: Resume puts the clock back on both, and the row back in the filtered list`, await look(c));
+      const pOn = await panelSays((b) => clockBadge(b[c.engine]));
+      check(!!pOn && clockBadge(pOn[c.engine]), `${NAME}: ${c.label}: and back on its row in the Conversations view`, pOn);
     }
 
     // S7. Delete, each agent's in turn.
     for (const c of convs) {
       const id = tasks[c.engine].id;
       await calm();
-      await k.act(v, id, 'remove');
+      await k.act(await k.view(), id, 'remove');
       const asked = await until(() => k.dialog(), 10000);
       if (asked) await k.pressDialog('Delete');
       const gone = await until(async () => { const x = await look(c); return !store.task(id) && x.r && !x.r.alarm && !x.r.shown && bare(x.l) ? x : null; }, 20000, 300);
       check(!!asked && !!gone, `${NAME}: ${c.label}: Delete takes the clock off its row and its tab, and the row out of the filtered list`, { asked, now: await look(c) });
+      const pGone = await panelSays((b) => noClock(b[c.engine]));
+      check(!!pGone && noClock(pGone[c.engine]), `${NAME}: ${c.label}: and off its row in the Conversations view`, pGone);
     }
     await h.show();
     await h.choose();

@@ -15,6 +15,10 @@
  * A conversation's row shows its activity as the row's icon and, while it has a reply the user has not read, an envelope
  * at the row's end. The envelope is a file decoration badge on the row's `resourceUri`, which VS Code
  * draws after the title and keeps in view when a long title is cut; `decorations` is the provider the host registers.
+ * A conversation a scheduled task will send to (`alarm` on the row, which the host sets from
+ * src/scheduled-tasks/alarms.js, as for the session list's rows) has the alarm clock in the same badge, before the
+ * envelope when it has both: two characters, the most VS Code takes. The resource's query names the marks (alarmQuery),
+ * so that each combination has an address of its own, the envelope alone keeping the one it had.
  *
  * Clicking a conversation shows its brief in the Answer view when its source supports briefs, and goes to the
  * conversation otherwise. The arrow at the row's end goes to the conversation either way.
@@ -37,6 +41,12 @@ const LOOK = {
   '': ['blank', ''],
 };
 const UNSEEN_SCHEME = 'agent-tower-unseen';
+/* The query of a row's resource for its marks, '' for the envelope alone; and the marks a query names. */
+const alarmQuery = (c) => (c.alarm === true ? (c.unseen === true ? 'alarm,unseen' : 'alarm') : '');
+const marksOf = (uri) => {
+  const q = String((uri && uri.query) || '').split(',');
+  return { alarm: q.includes('alarm'), unseen: !uri.query || q.includes('unseen') };
+};
 
 /* The row icon states a dot stands for (src/sources.js ROW_ICON_STATES), as the session list's rows read them, and
    those of a conversation that is not running: the framed icon with the same dot, as the session list draws one that is
@@ -100,8 +110,12 @@ class ConversationsProvider {
     this._badges = badges;
     this.decorations = {
       onDidChangeFileDecorations: badges.event,
-      provideFileDecoration: (uri) => (uri && uri.scheme === UNSEEN_SCHEME
-        ? new vscode.FileDecoration(envelope(vscode), textFor(this.lang).unseen) : undefined),
+      provideFileDecoration: (uri) => {
+        if (!uri || uri.scheme !== UNSEEN_SCHEME) return undefined;
+        const t = textFor(this.lang), m = marksOf(uri);
+        return new vscode.FileDecoration((m.alarm ? titleMarks.ALARM : '') + (m.unseen ? envelope(vscode) : ''),
+          [m.alarm ? t.alarm : '', m.unseen ? t.unseen : ''].filter(Boolean).join('\n'));
+      },
     };
     this._theme = onEnvelopeChange(vscode, () => badges.fire(undefined));
   }
@@ -208,12 +222,15 @@ class ConversationsProvider {
       const activity = ['working', 'background', 'waiting'].includes(c.activity) ? c.activity : 'stopped';
       const [icon, color] = LOOK[LOOK[c.dot] ? c.dot : ''];
       item.iconPath = (from && c.icon) || new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
-      if (c.unseen === true) item.resourceUri = vscode.Uri.from({ scheme: UNSEEN_SCHEME, path: '/' + where });
+      if (c.unseen === true || c.alarm === true) {
+        const query = alarmQuery(c);
+        item.resourceUri = vscode.Uri.from({ scheme: UNSEEN_SCHEME, path: '/' + where, ...(query ? { query } : {}) });
+      }
       /* VS Code cuts a description from its end when the row is too narrow, so the counts come first: nothing else on
          the row shows them, and the icon and the envelope already show most of the state. */
       item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
         c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
-      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.unseen === true ? t.unseen : '',
+      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.alarm === true ? t.alarm : '', c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
       item.contextValue = 'agentTowerConversation';
       item.command = c.briefs

@@ -869,7 +869,8 @@ function create(host, opts = {}) {
      for each row's small counts. */
   let depGraph = null;
   /* The scheduled tasks' alarm clocks (src/scheduled-tasks/window.js alarms), made with the scheduled tasks below; a
-     row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps. */
+     row of a conversation a task will send to carries the clock, which the row draws and the filter Scheduled keeps, and
+     so does its row in the Conversations view (refreshConversations). */
   let alarms = null;
   const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     depCounts: (sourceId, sessionId) => (depGraph ? depGraph.countsOf(sourceId, sessionId) : null),
@@ -1162,6 +1163,8 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
+        /* A conversation a scheduled task will send to has the alarm clock at its row's end (src/conversations-view.js). */
+        if (alarms && alarms.has(c.sourceId, c.sessionId) === true) c.alarm = true;
         /* A row has its source's icon of its state, the letter icon its tab and its session list row have
            (src/conversations-view.js rowIcon): a supervisor's always, with its supervisor's icon, any other with more
            than one source registered. With more than one source, a row of a source that gives no such icons has its
@@ -2061,7 +2064,11 @@ function create(host, opts = {}) {
         readerZone: () => scheduled.readerZoneOf() || readerZone() }));
       if (scheduledHere && scheduledHere.alarms) {
         alarms = scheduledHere.alarms;
-        keep(alarms.onDidChange(() => sessionList.list.schedule(0)));
+        keep(alarms.onDidChange(() => {
+          sessionList.list.schedule(0);
+          /* The Conversations view's rows, from the lists the sources gave last. */
+          Promise.resolve().then(() => refreshConversations(false, true)).catch((e) => say(`conversations: ${(e && e.message) || e}`));
+        }));
       }
     } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
   }

@@ -122,7 +122,9 @@ On a temporary conversation's chat tab, the clock follows the hourglass, as in `
 
 The clock is separate from the title, so the rename box shows just the title. When you type a title or the agent gives the conversation one, Agent Tower removes ⏰, ⏳ and 🔔 wherever they appear before saving it.
 
-The sidebar draws the clock as an icon. The chat tab uses the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
+In the **Conversations** view of the bottom panel, the clock is at the end of the row instead, before the bell of an unread reply. Point at it there to see the same words.
+
+The sidebar draws the clock as an icon. The chat tab and the **Conversations** view use the ⏰ character, which needs an emoji font on Linux. See [Marks drawn as text](known-limits.md#marks-drawn-as-text).
 
 ## On the chat page
 
