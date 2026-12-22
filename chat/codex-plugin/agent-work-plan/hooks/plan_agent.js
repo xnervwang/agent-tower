@@ -21,7 +21,7 @@
  */
 const fs = require('fs');
 const os = require('os');
-const { json_dumps, py_float, os_path } = require('./pycompat');
+const { json_dumps, os_path, float_repr: floatRepr, repr_str: strRepr, strip, home } = require('./pycompat');
 
 const WINDOWS = process.platform === 'win32';
 
@@ -105,35 +105,6 @@ const isInt = (holder, key) => {
   return typeof v === 'number' && Number.isInteger(v) && !heldAsFloat(holder, key);
 };
 
-/* Python's repr of a float. */
-function floatRepr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  return json_dumps(py_float(n));
-}
-
-/* The characters str's repr writes as escapes, past ASCII: those Python does not print. */
-const UNPRINTABLE = /^[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]$/u;
-/* repr(s) for a str. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${c.toString(16).padStart(2, '0')}`;
-    else if (c <= 0xffff) out += `\\u${c.toString(16).padStart(4, '0')}`;
-    else out += `\\U${c.toString(16).padStart(8, '0')}`;
-  }
-  return out + quote;
-}
-
 /* repr(v) of a value json.loads gave, `holder[key]` when it is held in an object or list (for its floats). */
 function repr(v, holder, key) {
   if (typeof v === 'string') return strRepr(v);
@@ -159,38 +130,10 @@ function str(v, holder, key) {
 /* `value or fallback`, as str(): holder[key] when it is true, else ''. */
 const strOr = (holder, key) => (truthy(holder[key]) ? str(holder[key], holder, key) : '');
 
-/* Python's str.strip() with no argument: the characters str.isspace() calls space. */
-const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
-function strip(s) {
-  const c = [...s];
-  let a = 0;
-  let b = c.length;
-  while (a < b && SPACE.includes(c[a])) a += 1;
-  while (b > a && SPACE.includes(c[b - 1])) b -= 1;
-  return c.slice(a, b).join('');
-}
-
 /* os.path.join(a, ...parts) for strings. */
 function join(a, ...parts) {
   for (const x of [a, ...parts]) if (typeof x !== 'string') throw typeError(`expected str, bytes or os.PathLike object, not ${typeName(x)}`);
   return os_path.join(a, ...parts);
-}
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home folder
-   of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
 }
 
 /* `given`, the arguments of a call of `fn` whose parameters are `names` (the first `required` of them with no default,

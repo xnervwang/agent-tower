@@ -14,7 +14,7 @@
 const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
-const { json_dumps, os_path } = require('./pycompat');
+const { json_dumps, os_path, repr_str: reprString, strip } = require('./pycompat');
 
 const WIN = process.platform === 'win32';
 
@@ -34,26 +34,6 @@ const get = (o, key) => (o !== null && typeof o === 'object' && Object.prototype
 /* `v or ""`: `v` when Python takes it as true, else ''. */
 const or_empty = (v) => (truthy(v) ? v : '');
 
-/* The characters Python's repr writes as escapes in a string: those str.isprintable() refuses, other than the space. */
-const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
-const hex = (c, n) => c.toString(16).padStart(n, '0');
-
-/* Python's repr of string `s`: in single quotes unless it holds one and no double quote. */
-function reprString(s) {
-  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = q;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === q || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (ch !== ' ' && UNPRINTABLE.test(ch)) out += c < 0x100 ? `\\x${hex(c, 2)}` : c < 0x10000 ? `\\u${hex(c, 4)}` : `\\U${hex(c, 8)}`;
-    else out += ch;
-  }
-  return out + q;
-}
-
 /* repr(v) of a value read from JSON. A number is written as Python wrote it (pycompat.json_dumps), which cannot tell a
    whole float such as 1.0 from an int: JSON.parse reads both as 1. */
 function repr(v) {
@@ -68,13 +48,6 @@ function repr(v) {
 
 /* str(v) of a value read from JSON. */
 const str = (v) => (typeof v === 'string' ? v : repr(v));
-
-/* The characters str.strip() takes off: Python's whitespace, which has the separators U+001C to U+001F and U+0085 and
-   not the U+FEFF that String.prototype.trim() also takes. */
-const PY_SPACE = '\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, 'g');
-/* str.strip() with no argument. */
-const strip = (s) => s.replace(STRIP, '');
 
 /* os.path.join(first, *parts): nothing normalised, as Python joins. */
 const join = os_path.join;
