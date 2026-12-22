@@ -149,9 +149,20 @@ function treeOf(root) {
   return out;
 }
 
+/* The ways this side's root can appear in what it wrote: as it is, resolved, with forward slashes, and each of those
+   as a JSON string holds it (a Windows path's backslashes doubled), longest first. */
+function rootForms(root) {
+  const forms = new Set();
+  for (const r of [fs.realpathSync(root), root]) {
+    for (const p of [r, r.replace(/\\/g, '/')]) { forms.add(p); forms.add(JSON.stringify(p).slice(1, -1)); }
+  }
+  return [...forms].sort((a, b) => b.length - a.length);
+}
+
 /* `text` with this side's root written as "{ROOT}" and the case's masks applied. */
 function norm(text, root, masks) {
-  let t = String(text).split(fs.realpathSync(root)).join('{ROOT}').split(root).join('{ROOT}');
+  let t = String(text);
+  for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
   for (const m of masks) t = t.replace(m, '<masked>');
   return t;
 }

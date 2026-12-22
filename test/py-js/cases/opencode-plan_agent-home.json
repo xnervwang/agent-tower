@@ -1,0 +1,29 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "",
+    "HOME": "{ROOT}/home//",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "calls": [
+    {
+      "get": "FALLBACK"
+    },
+    {
+      "function": "chat_home",
+      "args": []
+    },
+    {
+      "function": "scratch_dir",
+      "args": [
+        {
+          "session_id": "ses_df3c20000ffeFakeSession016"
+        }
+      ]
+    }
+  ]
+}
