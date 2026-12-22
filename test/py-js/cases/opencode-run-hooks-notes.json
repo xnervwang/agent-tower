@@ -1,0 +1,53 @@
+{
+ "agent": "opencode",
+ "script": "run-hooks",
+ "args": [
+  "{ROOT}/chat/plans",
+  "inject-work-plan.py",
+  "tell-time-zone.py",
+  "tell-reply-images.py",
+  "tell-message-from.py",
+  "tell-skill-search.py",
+  "no-such.py",
+  "../plan-row.py",
+  "steward.py"
+ ],
+ "env": {
+  "TZ": "UTC",
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+  "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "CODEX_HOME": "{ROOT}/codexhome",
+  "CLAUDE_PLUGIN_DATA": "",
+  "PLUGIN_DATA": "",
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_OPENCODE_ID": "",
+  "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+ },
+ "files": {
+  "chat/plans/ses_df3c20000ffeFakeSession016.json": "{\n \"format\": 1,\n \"nodes\": [\n  {\n   \"title\": \"Port the reader\",\n   \"state\": \"doing\"\n  },\n  {\n   \"title\": \"Merge it?\",\n   \"state\": \"waiting\",\n   \"waitingOn\": \"user\",\n   \"question\": \"Merge it?\"\n  }\n ]\n}\n",
+  "chat/plans/config.json": "{\"enabled\": true, \"brief\": true, \"tellTimeZone\": true, \"replyImages\": true, \"skillSearch\": \"on\"}",
+  "chat/plans/client-time-zone.json": "{\"timeZone\": \"America/Los_Angeles\"}",
+  "t.jsonl": "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 20000, \"window\": 200000}\n"
+ },
+ "stdin": {
+  "hook_event_name": "UserPromptSubmit",
+  "session_id": "ses_df3c20000ffeFakeSession016",
+  "turn_id": "msg_1",
+  "prompt": "go on",
+  "cwd": "/w",
+  "transcript_path": "{ROOT}/t.jsonl",
+  "in_panel": true
+ },
+ "mask": [
+  "[A-Z][a-z]{2} \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
+  "\\d{4}-\\d\\d-\\d\\d",
+  "\\b1[6-9]\\d{8}(\\.\\d+)?\\b",
+  "\\b1[6-9]\\d{11}\\b",
+  "\"(?:\\.\\./)?[A-Za-z0-9_-]+\\.(?:py|<script>)\": ",
+  "T\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:[+-]\\d\\d:\\d\\d|Z)?"
+ ]
+}
