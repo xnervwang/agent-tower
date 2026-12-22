@@ -312,7 +312,7 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 - Click a card to see the conversation's latest line, what it waits on and its sub-agents, along with **Open conversation** and **Show agent map** (see [Agent map](chat.md#agent-map)). Double-click the card to open the conversation.
 - Select **Fit** to bring the whole graph into view in the tab. **Show all** draws the conversations of the `N more` box as cards. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
 - Drag a card to move it. It snaps to an 8-pixel grid and, near another card's edge or middle, lines up with it while a guide line shows. A card dropped on another card moves to the nearest free spot.
-- Cards you moved keep their places in this workspace, after you close the tab or reload the window too. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
+- Cards you moved keep their places in this workspace, even after you close the tab or reload the window. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
 - A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.
 
 ## Reopen a closed conversation

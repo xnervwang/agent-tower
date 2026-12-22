@@ -316,9 +316,9 @@ function formHtml(m) {
   return `<form id="form" data-preset="${esc(s.preset)}" data-target="${isNew ? 'new' : 'conversation'}" data-temp="${isTemp}" autocomplete="off">
 <h1>${esc(m.title)}</h1>
 <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="${NAME_MAX}" value="${esc(s.name)}" placeholder="Morning triage"></div>
-<div class="field"><label for="target">Conversation</label>${target}<p class="hint p-conversation">The prompt is sent to this conversation as a message, marked as coming from the timer.</p>
-${offerNew ? '<p class="hint p-new p-kept">Each run starts a conversation and sends it the prompt, marked as coming from the timer; the latest 20 are kept and older ones archived.</p>'
-    + `<p class="hint p-new p-temp">Each run starts a temporary conversation and sends it the prompt, marked as coming from the timer. It stays out of the Conversations list and is deleted ${minutes} minute${minutes === 1 ? '' : 's'} after its turn ends, unless you open it from the run.</p>` : ''}</div>
+<div class="field"><label for="target">Conversation</label>${target}<p class="hint p-conversation">The prompt is sent to this conversation as a message, marked as coming from this scheduled task.</p>
+${offerNew ? '<p class="hint p-new p-kept">Each run starts a conversation and sends it the prompt, marked as coming from this scheduled task; the latest 20 are kept and older ones archived.</p>'
+    + `<p class="hint p-new p-temp">Each run starts a temporary conversation and sends it the prompt, marked as coming from this scheduled task. It stays out of the Conversations list and is deleted ${minutes} minute${minutes === 1 ? '' : 's'} after its turn ends, unless you open it from the run.</p>` : ''}</div>
 ${newFields}
 <div class="field"><label for="prompt">Prompt</label><textarea id="prompt" name="prompt" rows="6" maxlength="${PROMPT_MAX}" placeholder="What to ask each time">${esc(s.prompt)}</textarea></div>
 <div class="field"><label for="preset">When</label><div class="when">${when}${subs}</div></div>

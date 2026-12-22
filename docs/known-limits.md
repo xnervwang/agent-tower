@@ -74,7 +74,7 @@ On Linux, [scheduled tasks](scheduled-tasks.md) can run with VS Code closed from
 
 If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user-data-dir`, uninstalling Agent Tower from the command line while VS Code has no window open leaves the system entry that starts the [background process](background.md) in place, and that process keeps running your scheduled tasks until you next start VS Code.
 
-VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [Uninstall](uninstall.md#uninstall-it).
+VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [With portable VS Code or other folders](uninstall.md#with-portable-vs-code-or-other-folders).
 
 ## Limits in other chapters
 

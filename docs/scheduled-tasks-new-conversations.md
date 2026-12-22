@@ -50,7 +50,7 @@ If no VS Code window is open, the background process must have loaded the agents
 
 For ordinary conversations, Agent Tower keeps those from the task's latest 20 runs. Once that limit is reached, each new run archives the oldest conversation. You can still find it under **Archived** in the **Conversations** list.
 
-When you delete the task, the dialog says: `It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found under Archived in the Conversations list.`
+When you delete the task, the dialog says: `It stops running. Each conversation it started is archived once nothing is running in it. You can find them under Archived in the Conversations list.`
 
 To archive a conversation, Agent Tower needs a VS Code window with its folder open. The conversation must also appear in that window's **Conversations** list. Without such a window, Agent Tower tries again every minute.
 
@@ -88,7 +88,7 @@ Opening the previous run's conversation can delay the next run. Until its countd
 
 ### Delete the task
 
-When you delete the task, the dialog says: `It stops running. Its temporary conversations are deleted: those counting down at once, one still in its turn once that turn ends. One you opened from a run is deleted as any temporary conversation, once you close it, unless you keep it.`
+When you delete the task, the dialog says: `It stops running. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends. One you opened from a run is deleted after you close it, like any other temporary conversation, unless you keep it.`
 
 The rule in [Kept and archived conversations](#kept-and-archived-conversations) that keeps conversations from the latest 20 runs and archives older ones doesn't apply to these tasks.
 

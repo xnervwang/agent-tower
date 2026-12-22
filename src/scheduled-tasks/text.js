@@ -51,7 +51,7 @@ const EN = Object.freeze({
   /* How long a one-time task that has run stays, and why. */
   removesIn: { days: (n) => `Removed automatically in ${plural(n, 'day', 'days')}`, hours: (n) => `Removed automatically in ${plural(n, 'hour', 'hours')}`,
     minutes: (n) => `Removed automatically in ${plural(n, 'minute', 'minutes')}`, soon: 'Removed automatically within a minute' },
-  removalTitle: (when, days, setting) => `${when ? `Removed around ${when}: ` : ''}one-time tasks are removed ${plural(days, 'day', 'days')} after they ran or were missed (${setting}).`,
+  removalTitle: (when, days, setting) => `${when ? `Removed around ${when}. ` : ''}One-time tasks stay ${plural(days, 'day', 'days')} after they ran or were missed (${setting}).`,
   /* The button that runs the tasks while VS Code is closed. */
   closedLabel: 'Run While Closed',
   closedStarts: {

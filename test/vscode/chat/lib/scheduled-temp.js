@@ -103,7 +103,7 @@ async function run(t) {
       check(rough.length === 0, `${NAME}: nothing of the form is cut off, overlaps or reaches past its edge`, rough);
       await shot('scheduled-temp-00-form', { on: w.page, features: ['scheduled-tasks', 'scheduled-temp-conversations'], part: EDITOR,
         expect: 'The New Scheduled Task tab: Name "Agy throwaway"; Conversation set to "Start a new temporary conversation", with the line "Each run starts a temporary conversation and sends '
-          + 'it the prompt, marked as coming from the timer. It stays out of the Conversations list and is deleted 1 minute after its turn ends, unless you open it from the run." under it; '
+          + 'it the prompt, marked as coming from this scheduled task. It stays out of the Conversations list and is deleted 1 minute after its turn ends, unless you open it from the run." under it; '
           + 'Folder (this window\'s folder), Agent "Antigravity" with "Antigravity cannot start temporary conversations." under it, empty Model, Effort and Mode. Nothing cut off or overlapping.' });
       await f.click('#save');
       const said = await until(async () => { const r = await k.readForm(f); return r && r.error ? r.error : null; }, 10000);
@@ -214,7 +214,7 @@ async function run(t) {
     v = (await k.view()) || v;
     await k.act(v, tasks.claude.id, 'remove');
     const asked = await until(() => k.dialog(), 10000);
-    check(!!asked && /^It stops running\. Its temporary conversations are deleted: those counting down at once, one still in its turn once that turn ends\./.test(asked.detail),
+    check(!!asked && /^It stops running\. Its temporary conversations are deleted now, except one still in its turn, which is deleted when that turn ends\./.test(asked.detail),
       `${NAME}: Delete says that the task's temporary conversations are deleted`, asked);
     if (asked) await k.pressDialog('Delete');
     check(!!await until(() => (!store.task(tasks.claude.id) ? true : null), 15000), `${NAME}: confirmed, the task goes`, store.task(tasks.claude.id));
