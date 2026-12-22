@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- VS Code's **Command Palette** now lists 33 Agent Tower commands, down from 94.
+  - The **Command Palette** keeps common commands for settings, agent installation, sign-in and logout. You can still start or open a conversation there, or reopen the one you just closed. Commands available only from the **Command Palette** include **Show Logs**, **Restart Background Process** and **Next Conversation**.
+  - Buttons, menus and slash commands still run the other 61 commands. Default and custom keybindings for those commands keep working.
+  - [Commands](docs/settings.md#commands) lists where to find each command.
+
 ## 2.1.0 - 2026-12-22
 
 ### Fixes

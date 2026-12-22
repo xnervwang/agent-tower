@@ -4,7 +4,7 @@ After you [install and sign in to Antigravity CLI (`agy`)](antigravity-setup.md)
 
 ## Start an Antigravity conversation
 
-The **New** bar at the top of the **Conversations** sidebar shows the agent for your next conversation. The agent's logo has the tooltip `Choose the agent of a new conversation`. Click the logo, pick **Antigravity**, then click **New in tab** or **New in sidebar**. See [Start a conversation](chat.md#start-a-conversation). To open an Antigravity conversation in an editor tab whatever the bar shows, run **Agent Tower: New Antigravity Conversation** from the Command Palette.
+The **New** bar at the top of the **Conversations** sidebar shows the agent for your next conversation. The agent's logo has the tooltip `Choose the agent of a new conversation`. Click the logo, pick **Antigravity**, then click **New in tab** or **New in sidebar**. See [Start a conversation](chat.md#start-a-conversation). In an Antigravity conversation, type `/new` to start another Antigravity conversation in an editor tab, whatever agent the **New** bar shows.
 
 Until you pick an agent on the **New** bar, the bar follows the setting `agentTower.chat.engine`. With `auto`, the default, it shows the first agent whose program Agent Tower finds, in this order: Claude Code, Codex, Antigravity, OpenCode.
 
@@ -59,7 +59,7 @@ If `agy` hasn't ended the turn by then, Agent Tower ends it. The conversation sh
 
 ## Commands
 
-In the **Command Palette**, each command title starts with `Agent Tower: `.
+In the **Command Palette**, each command title starts with `Agent Tower: `. [Commands](settings.md#commands) lists which commands are in the **Command Palette** and where else you can use each one.
 
 | Command | What it does |
 | --- | --- |

@@ -173,7 +173,7 @@ On its first start, Agent Tower backs up every file it is about to change to `~/
 
 ### What is different from Codex Plus
 
-You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list. To start a Codex conversation in the sidebar, use **New Chat in ChatGPT Sidebar**. This is the Codex extension's name for the command that Codex Plus calls **New Codex Conversation in the Sidebar**.
+You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list. To start a Codex conversation in the sidebar, select Codex on the **New** bar and click **New in sidebar**. You can also press Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab. The shortcut runs Agent Tower's **New Chat in ChatGPT Sidebar** command. The Codex extension uses the same title. Codex Plus called the command **New Codex Conversation in the Sidebar**.
 
 Agent Tower draws the chat page itself and leaves the Codex extension's files unchanged, so it has no Codex Plus patch commands. It also has no **Check for Codex Updates** command and does not measure how long a Codex page takes to open.
 

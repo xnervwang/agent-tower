@@ -6,7 +6,7 @@ Agent Tower's chat pages set up the plugin in Claude Code, Codex, Antigravity an
 
 ## Choose a token mode
 
-Click the token mode entry on the right of the status bar, next to **Conversations**. It shows a dashboard icon and the short name of your current mode: `Interface`, `Essential`, `All` or `Custom`. You can also open the list with **Agent Tower: Choose the Token Mode** in the Command Palette.
+Click the token mode entry on the right of the status bar, next to **Conversations**. It shows a dashboard icon and the short name of your current mode: `Interface`, `Essential`, `All` or `Custom`.
 
 A line under each mode's name says what it adds. Look for a check mark and `current` beside your current mode. You'll see `no tokens` beside **Interface features** and `default` beside **All features**.
 

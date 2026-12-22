@@ -40,7 +40,7 @@ Right-click a read conversation and choose **Mark as Unread**. For an unread con
 
 A conversation counts as read after it's been in front for 1.5 seconds while your VS Code window has focus. The same timing applies to a conversation showing in the [Agent Tower Chat view](chat.md#open-a-conversation-in-the-sidebar) beside the one in front.
 
-You can also mark a conversation unread from its chat tab. Right-click the tab or the chat page and choose **Mark as Unread**, or run **Agent Tower: Mark as Unread** in the Command Palette. With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked.
+You can also mark a conversation unread from its chat tab. Right-click the tab or the chat page and choose **Mark as Unread**. With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked.
 
 Marking the conversation in front as unread keeps it unread until you switch to another conversation, leave the VS Code window or open the conversation from the list. With another conversation in front, you can mark the one in the **Agent Tower Chat** view unread. It stays unread until you open it from the list, the view stops showing it or the window loses focus.
 
@@ -76,7 +76,7 @@ In the search box, press Down to highlight the first visible row. Enter opens th
 
 ## Group conversations
 
-You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from a group header's menu or run **Agent Tower: New Group** in the Command Palette in a trusted workspace.
+You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from a group header's menu.
 
 The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter or click elsewhere to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
 
@@ -100,7 +100,7 @@ Choose **Archive Conversations** from the header's menu to archive the conversat
 
 ### Add a conversation from its chat page
 
-From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
+From a chat page, right-click and choose **Add to Group...**. The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
 
 If you try to add an archived conversation from its chat page, you'll see `This conversation is archived. Unarchive it to add it to a group.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
 

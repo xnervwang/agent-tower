@@ -8,7 +8,7 @@ After installation, start a conversation from the **New** bar in the **Conversat
 
 Run **Agent Tower: Install an Agent…** in the **Command Palette** to see the four agents and which ones are installed. Choose the agent you want to install. The **New** bar's agent menu lists only installed agents.
 
-You can start a conversation from the **Command Palette** even if the agent isn't installed. Run **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New OpenCode Conversation** or **New Antigravity Conversation**. If Agent Tower can't find the program, a dialog says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
+If no agent is installed, the **New** bar still shows one agent with a grey icon. Start a conversation with that agent and a dialog says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
 
 | Button | What it does |
 | --- | --- |
@@ -62,7 +62,7 @@ Anthropic's install instructions (read on 2026-12-21): [Set up Claude Code](http
 
 If you already signed in to Claude Code in a terminal or in its own VS Code panel, Agent Tower uses that sign-in.
 
-Otherwise, start a conversation with **New Claude Code Conversation** in the **Command Palette** or from the **New** bar in the **Conversations** sidebar. Claude Code's sign-in page opens if Agent Tower can't tell which sign-in method you use.
+Otherwise, start a conversation from the **New** bar in the **Conversations** sidebar. Claude Code's sign-in page opens if Agent Tower can't tell which sign-in method you use.
 
 - **Claude.ai subscription**: Use a paid Claude plan (Pro, Max, Ultra, Team or Enterprise). The free `claude.ai` plan does not include Claude Code.
 - **Anthropic Console**: Choose this if you pay for API usage through a Console account.
@@ -95,7 +95,7 @@ OpenAI documents the install options in the [Codex README](https://github.com/op
 
 You can use a ChatGPT Plus, Pro, Business, Edu or Enterprise plan, or an OpenAI API key.
 
-Run **New Codex Conversation in a Tab** from the **Command Palette**, or start a Codex conversation from the **New** bar in the **Conversations** sidebar. If Codex has no credentials, the conversation opens to the Codex sign-in page. Choose **Sign in with ChatGPT**, **Use API Key** or **Use device code** (sign in with ChatGPT by entering a code in a browser, for a remote machine).
+Start a Codex conversation from the **New** bar in the **Conversations** sidebar. If Codex has no credentials, the conversation opens to the Codex sign-in page. Choose **Sign in with ChatGPT**, **Use API Key** or **Use device code** (sign in with ChatGPT by entering a code in a browser, for a remote machine).
 
 You can also choose **Codex** in **Agent Tower: Sign In to an Agent** in the **Command Palette** to run `codex login` in a VS Code terminal. For details on each sign-in choice, see [Sign in](codex.md#sign-in). You can start a conversation without [choosing a model](codex.md#choose-a-model-and-effort).
 
@@ -111,7 +111,7 @@ Agent Tower needs OpenCode 1.19.6 or later. Install it on the machine where Agen
 | macOS, Linux | Homebrew | `brew install anomalyco/tap/opencode-v2` |
 | macOS, Linux, Windows | npm | `npm install -g @opencode/cli` |
 
-On Windows, you can use npm or download the standalone Windows program from [OpenCode Intro](https://opencode.ai/docs/). If you download the standalone program, put it in a folder on your `PATH` (the list of folders your system searches for programs) or set the `agentTower.chat.opencode.path` setting to the program's full path. You can also choose **Download OpenCode 2.4.1** in the **Command Palette**.
+On Windows, you can use npm or download the standalone Windows program from [OpenCode Intro](https://opencode.ai/docs/). If you download the standalone program, put it in a folder on your `PATH` (the list of folders your system searches for programs) or set the `agentTower.chat.opencode.path` setting to the program's full path. When Agent Tower can't find OpenCode, the **Download OpenCode** button appears in the notice, in the dialog, and in the OpenCode note in the **Conversations** sidebar. Click it to download OpenCode 2.4.1 from GitHub.
 
 OpenCode Intro (read on 2026-12-21) lists the install options and processor requirements. It also has commands for Bun, pnpm, Yarn, Vite+, the Arch User Repository (AUR, with `paru`) and mise.
 
@@ -121,9 +121,9 @@ See [Install OpenCode](opencode.md#install-opencode) for details on **Download O
 
 ### Connect OpenCode to a model provider
 
-Run **Connect a Model Provider** in the **Command Palette**, or choose **Connect a provider…** from a chat tab's model list. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider in the terminal and enter its credentials.
+In a chat tab's model list, select **Connect a provider…**. Agent Tower runs `opencode auth login` in a VS Code terminal. Choose a provider in the terminal and enter its credentials.
 
-Run **New OpenCode Conversation** in the **Command Palette** and send your first message. Unless the `agentTower.chat.model` setting names an OpenCode model, the chat page asks you to choose one. Later OpenCode conversations use the model you chose.
+Click the agent's logo in the **New** bar at the top of the **Conversations** sidebar. Choose OpenCode, then click **New in tab** or **New in sidebar**. Send your first message. Unless the `agentTower.chat.model` setting names an OpenCode model, the chat page asks you to choose one. Later OpenCode conversations use the model you chose.
 
 [Connect OpenCode to a model provider](opencode.md#connect-opencode-to-a-model-provider) includes instructions for Amazon Bedrock.
 
@@ -155,7 +155,7 @@ You can also install the **Google Antigravity** extension for VS Code from the [
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. Agent Tower uses the saved sign-in. |
 | Gemini API key, or Google Cloud credentials set up with `gcloud` | Follow [Sign in](antigravity-setup.md#sign-in) in Set up Antigravity. |
 
-To start a conversation, choose **New Antigravity Conversation** in the **Command Palette** or from the **New** bar in the **Conversations** sidebar. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
+To start a conversation, click the agent's logo in the **New** bar at the top of the **Conversations** sidebar and choose Antigravity. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
 
 ## If Agent Tower still can't find it
 

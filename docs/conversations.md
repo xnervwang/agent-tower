@@ -125,7 +125,7 @@ If no installed agent is on, the three lists offer only the agent shown on the *
 - Otherwise switches to the first installed agent, in the same order.
 - If no agent is installed, keeps its current agent with a grey icon, and shows the install command in a dialog when you try to start a conversation with it.
 
-When you edit a scheduled task whose agent is turned off or not installed, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. Commands that name an agent still work as before: **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation**.
+When you edit a scheduled task whose agent is turned off or not installed, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. If you turn an agent off, you can still type `/new` in one of its conversations to start another conversation with that agent.
 
 ## Sections of the list
 
@@ -267,7 +267,7 @@ Click **Clear filter** to untick all choices and keep your search. Your filter c
 
 ### Search the list
 
-To search, click the search icon in the view's title bar, run **Agent Tower: Search Conversations**, or start typing while the list has focus. The box shows `Search conversations…`. Search matches the title or Git branch, ignoring case. Type four or more characters without spaces to match part of a session ID as well.
+To search, click the search icon in the view's title bar or start typing while the list has focus. The box shows `Search conversations…`. Search matches the title or Git branch, ignoring case. Type four or more characters without spaces to match part of a session ID as well.
 
 Press Down in the search box to move to the rows. Press Enter in the box to open the highlighted row. With no row highlighted, Enter opens the first match outside `Recently closed`.
 
@@ -277,13 +277,13 @@ Click the × button (**Clear search**) or press Escape to empty the box. Press E
 
 ### Show only some agents
 
-To choose which agents' conversations you see, click the funnel in the view's title bar or run **Agent Tower: Choose the Agents Shown**. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex, Antigravity and OpenCode in that order.
+To choose which agents' conversations you see, click the funnel in the view's title bar. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex, Antigravity and OpenCode in that order.
 
 When the search or agent filter leaves no rows, you see `No conversations match`.
 
 ## Jump to a conversation by title or ID
 
-Run **Agent Tower: Find Conversation by Title or ID...** from the view's **...** menu or the Command Palette. Picking a conversation opens it the same way clicking its row does. The box says `Search titles, or four or more characters of a conversation id`.
+Run **Agent Tower: Find Conversation by Title or ID...** from the view's **...** menu. Picking a conversation opens it the same way clicking its row does. The box says `Search titles, or four or more characters of a conversation id`.
 
 You can search across the list regardless of your choices in the filter menu, search box and agent filter. The command leaves out temporary conversations and the background conversations the list hides. It uses the same search rules as the search box and highlights the part you typed in each matching session ID.
 
@@ -321,7 +321,7 @@ Look in `Recently closed` for conversations you closed in this window, either in
 
 `Recently closed` shows up to 10 conversations by default. Set `agentTower.sessions.recentlyClosed` to change the number, or set it to 0 to hide the section. The most recently closed conversation comes first, and each row shows `closed <age>`.
 
-Agent Tower records a conversation as closed when its chat tab closes. In the chat sidebar, you can close the conversation with **Close the Sidebar's Conversation**. Agent Tower also records it as closed if you open another conversation in its place or remove the **Agent Tower Chat** view from the side bar. If you hide the side bar, its conversation stays open in this window. Its row keeps the same solid blue stripe you see for a conversation whose tab is behind another tab.
+Agent Tower records a conversation as closed when its chat tab closes. When the **Agent Tower Chat** view is at least 400 pixels wide, you can close the conversation it shows by clicking the close button in its title bar. Agent Tower also records it as closed if you open another conversation in its place or remove the **Agent Tower Chat** view from the side bar. If you hide the side bar, its conversation stays open in this window. Its row keeps the same solid blue stripe you see for a conversation whose tab is behind another tab.
 
 `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
 
