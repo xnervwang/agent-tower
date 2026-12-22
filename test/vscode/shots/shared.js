@@ -9,7 +9,8 @@
  * header says what a shot is and what the context `t` gives.
  *
  * prepare() leaves on the machine what OpenCode Agent Plus kept for the pack's OpenCode conversations, their work plans
- * among them, and a stand-in of that extension, an empty one with its id: Agent Tower copies the data over when it
+ * and the model list among them, its models the stand-ins of demo-opencode.js standIns() (demo.opencodeModels), and a
+ * stand-in of that extension, an empty one with its id: Agent Tower copies the data over when it
  * first starts and asks whether to uninstall the extension (migrate-notice), and the copied plans are those the
  * OpenCode pages show.
  */
@@ -783,7 +784,7 @@ function prepare(demo) {
         if (e.isDirectory()) { copy(src, path.join(rel, name)); continue; }
         const dest = path.join(to, rel, name);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.writeFileSync(dest, demo.opencodeShift(demo.fix(fs.readFileSync(src, 'utf8'))));
+        fs.writeFileSync(dest, (demo.opencodeModels || ((text) => text))(demo.opencodeShift(demo.fix(fs.readFileSync(src, 'utf8')))));
       }
     };
     copy(demo.opencodeKept, '');
