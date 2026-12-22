@@ -1,0 +1,22 @@
+{
+ "agent": "codex",
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "args": [
+  "{ROOT}/plans/ee000000-0000-4000-8000-0000000000e5.json",
+  "add",
+  "{ROOT}/data",
+  "--note",
+  "from codex"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "data/keep.txt": "x"
+ }
+}

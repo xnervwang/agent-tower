@@ -1,0 +1,20 @@
+{
+ "agent": "opencode",
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config"
+ },
+ "args": [
+  "{ROOT}/plans/ses_0123456789abcdefABCD.json",
+  "share",
+  "opencode:ses_0123456789abcdefABCD"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*"
+ ],
+ "files": {
+  "chat/resources/opencode-plus/ses_0123456789abcdefABCD.json": "{\"format\": 1, \"resources\": [{\"path\": \"{ROOT/}/data\", \"kind\": \"dir\", \"added\": \"2026-01-02T03:04:05+00:00\", \"machine\": \"{HOSTNAME}\", \"stat\": {\"dev\": \"1\", \"ino\": \"2\"}}]}\n"
+ }
+}

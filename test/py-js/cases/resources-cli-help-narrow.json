@@ -1,0 +1,19 @@
+{
+ "script": "resources",
+ "env": {
+  "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+  "COLUMNS": "40"
+ },
+ "args": [
+  "--help"
+ ],
+ "mask": [
+  "(?<=\"(?:dev|ino)\":\\s*\")[0-9]+",
+  "(?<=\"added\":\\s*\")[^\"]*",
+  "(?:optional arguments|options):",
+  "\\[paths (?:\\[paths \\.\\.\\.\\]\\]|\\.\\.\\.\\])",
+  "\\(choose from [^)]*\\)",
+  "required: key(?:, paths)?(?=\\n)"
+ ]
+}
