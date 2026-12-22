@@ -138,9 +138,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   if (keeper.unref) keeper.unref();
   subs.push({ dispose: () => clearInterval(keeper) });
 
-  /* Looked for once, at the start, for the record above alone: nothing is shown or asked whether one is found or not.
-     The look fires onDidChangeNotice, on which a Codex work plan that found no Python while this look found one runs
-     its pass again (chat/index.js). */
+  /* Looked for once, at the start, for the record above alone: nothing is shown or asked whether one is found or not. */
   async function findPython() {
     const tried = runtime.pythons(storage);
     let found = null;
@@ -150,7 +148,6 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     keepRecord();
     if (found) log(`work plan Python: ${found.executable} (${found.version})`);
     else log(`work plan Python: none found (tried ${tried.map((l) => l.join(' ')).join(', ')})`);
-    noticed.fire();
     return found;
   }
 
