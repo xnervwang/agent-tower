@@ -1,0 +1,19 @@
+{
+ "script": "nudge-work-plan",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "files": {
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.json": "{\"nodes\": [{\"title\": \"Write the parser\", \"state\": \"doing\", \"since\": \"2025-12-31T23:59:00+00:00\"}, {\"title\": \"B\", \"state\": \"todo\", \"children\": [{\"title\": \"B.1 d\\u00e9j\\u00e0 \\u2713 \\ud83d\\ude42 it's\", \"state\": \"doing\"}, \"junk\", {\"title\": 5.0, \"state\": \"doing\", \"since\": 3}, {\"title\": \"say \\\"hi\\\"\", \"state\": \"doing\"}, {\"title\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\\u65e5\\u672c\\u8a9e\", \"state\": \"doing\", \"since\": [\"a\", 1]}]}, {\"title\": [\"x\", 1, null, true, 2.5], \"state\": \"doing\"}, {\"title\": \"\", \"state\": \"doing\", \"since\": 0}, {\"title\": {\"k\": \"v\"}, \"state\": \"doing\", \"children\": \"no\"}, {\"title\": \"tab\\there\\nnew \\u007f \\u00a0 \\u2028 \\ud800\", \"state\": \"doing\"}, {\"title\": \"Z\", \"state\": \"done\"}]}",
+  "data/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.turn": "{\"prompt\": \"t1\", \"began\": 1767225600.5}",
+  "data/t.jsonl": "{\"type\": \"user\", \"timestamp\": \"2026-01-01T00:00:01Z\", \"message\": {\"role\": \"user\", \"content\": \"go on\"}}\n"
+ },
+ "stdin": {
+  "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "prompt_id": "t1",
+  "hook_event_name": "Stop",
+  "transcript_path": "{ROOT}/data/t.jsonl",
+  "last_assistant_message": "Done.",
+  "stop_hook_active": false
+ }
+}
