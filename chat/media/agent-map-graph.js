@@ -115,9 +115,10 @@
    * the best found by moving one line at a time beyond that; among orders as good as each other, the one that keeps each
    * line's lane nearest the side its upper end is on, a bus first, then the longest. Each line gets { d, mid, lane },
    * its path, the point where a count goes and the x of its lane. A count goes where nothing else is drawn within
-   * COUNT_CLEAR of it (no other line, count, box, or rect of `avoid`): the place its line's kind gives it if that is
-   * free, else the first free place along the line, from the middle of its level part into its target outwards, then
-   * of its lane, then of its level part out of its source; with no free place, the one farthest from the rest.
+   * COUNT_ROOMY of it, or failing that COUNT_CLEAR (no other line, count, box, or rect of `avoid`): the place its line's
+   * kind gives it if that is free, else the first free place along the line, from the middle of its level part into its
+   * target outwards, then of its lane, then of its level part out of its source; with no free place, the one farthest
+   * from the rest.
    */
   const LANE_MARGIN = 12;
   const LANE_STEP = 8;
@@ -129,10 +130,13 @@
   const COUNT_H = 14;
   const countW = (label) => String(label).length * 6 + 8;
   const COUNT_CLEAR = 3;
+  /* The room a count is given where its line has it: on a page drawn smaller, as the narrow one, COUNT_CLEAR alone
+     comes out under 3 px. */
+  const COUNT_ROOMY = 6;
   /* The distance between the ends of two lines on one side of a box, and between one with a count and the next: its
      pill's half height and the room it keeps, so that the count can sit on its level part. */
   const END_STEP = 8;
-  const COUNT_END_STEP = COUNT_H / 2 + COUNT_CLEAR + 1;
+  const COUNT_END_STEP = COUNT_H / 2 + COUNT_ROOMY + 1;
   /* How much wider a gap is laid out again where a count finds no free place. */
   const COUNT_ROOM = 16;
   /* The level parts of line `e` ({ side: -1 | 1, y }, -1 the gap's left side) and the span of its lane. */
@@ -223,14 +227,17 @@
       const w = countW(e.label);
       const others = [...lines.filter((o) => o !== e).flatMap((o) => o.pieces || []), ...rects, ...pills];
       const room = (p) => Math.min(Infinity, ...others.map((r) => apart(pill(p, w), r)));
-      let best = null, bestRoom = -1;
+      /* The first place with COUNT_ROOMY around it, else the first with COUNT_CLEAR, else the one with the most. */
+      let roomy = null, clear = null, best = null, bestRoom = -1;
       for (const p of [e.mid, ...e.spots(w)]) {
         const r = room(p);
-        if (r >= COUNT_CLEAR) { best = p; break; }
+        if (r >= COUNT_ROOMY) { roomy = p; break; }
+        if (r >= COUNT_CLEAR && !clear) clear = p;
         if (r > bestRoom + 0.01) { best = p; bestRoom = r; }
       }
-      e.mid = { x: Math.round(best.x * 10) / 10, y: Math.round(best.y * 10) / 10 };
-      e.cramped = room(best) < COUNT_CLEAR;
+      const at = roomy || clear || best;
+      e.mid = { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 };
+      e.room = room(at);
       pills.push(pill(e.mid, w));
     }
   }
@@ -686,22 +693,28 @@
       routeAll(placedEdges, boxes, new Set([meId]), curveRects);
       return { headings, cards, chips, boxes, height, width, edges: placedEdges };
     };
-    /* A gap where a count finds no free place on its line is laid out again wider, at most three times: its lanes and
-       level parts spread out and leave the count room. */
-    const gutters = crossing.map(gapFor);
+    /* A gap where a count finds no place with COUNT_ROOMY around it is laid out again wider, at most three times and
+       only while that gives the least roomy count more room: its lanes and level parts spread out. */
+    let gutters = crossing.map(gapFor);
     let laid = lay(gutters);
+    /* The room of the least roomy count of a layout, past which a wider gap gives nothing. */
+    const least = (edges) => Math.min(COUNT_ROOMY, ...edges.filter((e) => e.label && e.room !== undefined).map((e) => e.room));
     for (let k = 0; k < 3; k++) {
       const wider = new Set();
       for (const e of laid.edges) {
         const a = colOf.get(e.from), b = colOf.get(e.to);
-        if (e.cramped && a !== undefined && b !== undefined && Math.abs(a - b) === 1) wider.add(Math.min(a, b));
+        if (e.label && e.room < COUNT_ROOMY && a !== undefined && b !== undefined && Math.abs(a - b) === 1) wider.add(Math.min(a, b));
       }
       if (!wider.size) break;
-      for (const g of wider) gutters[g] += COUNT_ROOM;
-      laid = lay(gutters);
+      const next = gutters.map((g, i) => (wider.has(i) ? g + COUNT_ROOM : g));
+      const tried = lay(next);
+      /* Wider only where that gives a count more room. */
+      if (least(tried.edges) <= least(laid.edges) + 0.01) break;
+      gutters = next;
+      laid = tried;
     }
     const { headings, cards, chips, boxes, height, width, edges: placedEdges } = laid;
-    for (const e of placedEdges) delete e.cramped;
+    for (const e of placedEdges) delete e.room;
     const legend = [...['manage', 'observe', 'start', 'relay', 'wait', 'mutual', 'you', 'row', 'timer'].filter((k) => kinds.has(k)),
       ...['window', 'background', 'none'].filter((k) => places.has(k))].map((kind) => ({ kind, text: W.legend[kind] }));
     return { width, height: height + PAD, headings, cards, chips, edges: placedEdges, curves: curves.filter((c) => boxes[c.from] && boxes[c.to]),
