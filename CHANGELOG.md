@@ -4,11 +4,11 @@
 
 ### Fixes
 
-- When Agent Tower can't find OpenCode, the message it writes to the log now points to the **Download OpenCode** button in the OpenCode note above the **Conversations** list. It used to tell you to run the download from the **Command Palette**, which no longer lists that command.
+- When Agent Tower can't find OpenCode, its log message now points to the **Download OpenCode** button above the **Conversations** list instead of a command the **Command Palette** no longer lists.
 
 ### Changes
 
-- The extension no longer includes the Python versions of the work plan plugin's scripts, so the package has 154 fewer files and is about 0.8 MB smaller. Conversations that were already running on the Python scripts keep them until they end.
+- The extension no longer includes the Python versions of the work plan plugin's scripts, so the package has 154 fewer files and is about 0.8 MB smaller.
 
 ## 2.1.1 - 2026-12-22
 
