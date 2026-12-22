@@ -699,9 +699,14 @@ function start(context, log, gate, channel, core) {
      (test/vscode/chat/lib/opening-splash.js). Nothing is held anywhere else. */
   const holdFile = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? String(process.env.AGENT_TOWER_CHAT_TEST_HOLD_OPEN || '') : '';
   const testHold = async () => { while (holdFile && fs.existsSync(holdFile)) await new Promise((r) => setTimeout(r, 100)); };
+  /* The backend's session object each conversation the manager opens was made over (makeConversation): an opening a
+     tab gave up, as stuck, may end with the very object a later one was handed, which the backend gives each opening
+     of a conversation it has open, and is not disposed then (session-manager.js abandon()). */
+  const innerOf = new WeakMap();
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
+    sameConversation: (a, b) => (innerOf.get(a) || a) === (innerOf.get(b) || b),
     goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.keep(id, items),
@@ -757,6 +762,7 @@ function start(context, log, gate, channel, core) {
         choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),
         tell,
       });
+      innerOf.set(conv, inner);
       if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if (inner.engine === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
@@ -3164,6 +3170,11 @@ function start(context, log, gate, channel, core) {
     focus: (id) => { if (link) link.focus(id); },
     busy: (id) => takeOver(id),
     ownWindow: (id) => locks.ownWindow(id),
+    /* A tab whose conversation another window has opens once that window lets go of it, and every tab that could not
+       open its conversation, or is stuck opening it, tries again once each time the window reaches the conversation
+       host (a new one after a handover, or the same one again). */
+    holderOf: (id) => locks.holder(id),
+    onReconnect: (fn) => backend.onDidReconnect(fn),
     heldPage: (panel, held) => showHeld(panel, held),
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
@@ -3222,6 +3233,7 @@ function start(context, log, gate, channel, core) {
     log,
   });
   gate.useEditor(editor);
+  subs.push({ dispose: () => editor.dispose() });
   /* The history list of the chat pages (src/host/history-list.js): the session list's rows; a pick opens the
      conversation as a chat page does, in the sidebar for the sidebar's page. */
   const history = historyList.createHistoryList({ core, ownId: () => ap.ID, openChat: (id, where) => openSession(id, where, { fromList: true }), log });

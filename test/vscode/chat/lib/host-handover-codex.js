@@ -35,7 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 const { hostProcesses, processesWith, stopHostFirstOnWindows, soleHost } = require('./agent-host');
-const { hostLines } = require('./host-handover');
+const { hostLines, tabEndings } = require('./host-handover');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -303,6 +303,12 @@ async function run(t) {
       if (idle) await sayTo(idle, 'Say after');
       const goesOn = idle ? await idleWith(idle, 'Done: Say after', 1, 30000) : null;
       check(!!goesOn && JSON.stringify(appServers()) === JSON.stringify(servers), `${tag}: the idle conversation answers its next message through the same app-server`, { goesOn, now: appServers() });
+      /* Every tab opened while the host changed hands ends with its conversation open, or with a page that offers to
+         open it again. */
+      const endings = await tabEndings(t, w);
+      mark(`${how}: the tabs then: ${endings.map((e) => e.ending).join(', ')}`);
+      check(endings.length >= 4 && endings.every((e) => e.ending === 'open' || e.ending === 'try again'),
+        `${tag}: each tab opened while the host changed hands ended with its conversation open, or with Try again on its page`, endings);
       results.push({ how, counts });
       await w.call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     }

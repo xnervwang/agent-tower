@@ -42,7 +42,7 @@ For new Claude Code conversations, set `agentTower.chat.model` to `claude/<model
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 
-If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, select the conversation again from a list or use **Open Conversation**.
+If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, click **Try again** in the tab, select the conversation again from a list or use **Open Conversation**.
 
 ### When another program adds turns to an open conversation
 

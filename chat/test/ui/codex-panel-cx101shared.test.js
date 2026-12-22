@@ -401,6 +401,24 @@ test("a Codex conversation open in another app shows its notice in place of the 
   assert.match(box, /border: 1px solid var\(--at-hairline-strong\);\n {2}border-radius: 24px;/);
 });
 
+test("the banner's button says Try again on a Claude Code or OpenCode page, as the Claude Code panel words it, and Retry on a Codex page, as Codex's page does", () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = lockPage(agent);
+    p.applyReadOnly({ text: 'Open in another process.', retry: true });
+    const bar = p.middle.previousElementSibling;
+    assert.equal(bar.querySelector('.held-retry').textContent, 'Try again', agent);
+    assert.equal(bar.querySelector('.held-retry').classList.contains('secondary'), true, `${agent}: the secondary button`);
+    p.applyReadOnly({ text: 'Opening this conversation here…', retry: true, busy: true });
+    assert.equal(bar.querySelector('.held-retry').textContent, 'Try again', `${agent}: while it opens`);
+  }
+  const cx = lockPage('Codex');
+  cx.applyReadOnly({ text: HELD, retry: true });
+  const bar = cx.form.previousElementSibling;
+  assert.equal(bar.querySelector('.held-retry').textContent, 'Retry', 'open in another app');
+  cx.applyReadOnly({ text: 'Failed to resume chat\nno rollout found', retry: true, error: true });
+  assert.equal(bar.querySelector('.held-retry').textContent, 'Retry', 'could not resume');
+});
+
 test('on a Claude Code or OpenCode page the banner stays over the log and the message box stays under it', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     const p = lockPage(agent);
