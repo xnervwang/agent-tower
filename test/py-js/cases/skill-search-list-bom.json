@@ -1,0 +1,18 @@
+{
+ "script": "skill-search",
+ "args": [
+  "5e1f0000-0000-4000-8000-00000000aa01",
+  "pdf"
+ ],
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "files": {
+  "data/5e1f0000-0000-4000-8000-00000000aa01.skills": "﻿{\"format\": 1, \"skills\": []}\n"
+ }
+}

@@ -1,0 +1,196 @@
+{
+ "module": "skill-search",
+ "env": {
+  "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg",
+  "SKILLFIND_CACHE_DIR": "{ROOT}/cache",
+  "SKILLFIND_CONFIG": "{ROOT}/none.json",
+  "SKILLFIND_NO_LOG": "",
+  "TZ": "UTC"
+ },
+ "calls": [
+  {
+   "function": "one_line",
+   "args": [
+    null,
+    10
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "",
+    10
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    0,
+    5
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "  a \t b\n c  ",
+    100
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abcdef ghi",
+    7
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abcdef ghi",
+    10
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "😀😀😀😀",
+    2
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "😀😀😀😀",
+    4
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc def",
+    -2
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc def",
+    -20
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    5,
+    0
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    [
+     "a",
+     "b"
+    ],
+    100
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    {
+     "k": 1
+    },
+    3
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "xy​z\u001cw﻿v",
+    100
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc",
+    true
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc",
+    false
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc",
+    null
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc",
+    "x"
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "abc",
+    2.5
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "ab",
+    2.5
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    1.5,
+    10
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [],
+   "kwargs": {
+    "text": "a  b",
+    "limit": 1
+   }
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "a  b"
+   ],
+   "kwargs": {
+    "limit": 3
+   }
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "function": "one_line",
+   "args": [
+    "a",
+    1,
+    2
+   ]
+  }
+ ]
+}
