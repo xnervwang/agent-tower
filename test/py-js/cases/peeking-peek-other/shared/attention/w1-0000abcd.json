@@ -1,0 +1,30 @@
+{
+ "format": 1,
+ "at": 4102444800000,
+ "items": [
+  {
+   "sourceId": "codex",
+   "sessionId": "Managed2",
+   "activity": "working"
+  },
+  {
+   "sourceId": "codex",
+   "sessionId": "Later6",
+   "activity": "waiting",
+   "waitingFor": {
+    "kind": "question"
+   }
+  },
+  {
+   "sourceId": "codex",
+   "sessionId": "Float7",
+   "activity": "stopped",
+   "here": true
+  },
+  {
+   "sourceId": "opencode-plus",
+   "sessionId": "ses_Managed03",
+   "activity": "background"
+  }
+ ]
+}
