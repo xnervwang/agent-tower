@@ -7,7 +7,11 @@
  * The terminal an agent's install command runs in (src/host/agent-install.js): a terminal of this window named
  * "Install <name>", in the panel, in front, where the command its makers give runs as they write it, pipe and all, so
  * that the user sees what it downloads and what it says. A command that only PowerShell runs (`irm ... | iex`) gets
- * Windows PowerShell there whatever the default shell is.
+ * Windows PowerShell there whatever the default shell is. On Windows the terminal's PATH starts with Windows's own
+ * System32 folder, whose tools the makers' scripts expect: Codex's install.ps1 unpacks its download with `tar`, which
+ * there is Windows's own, while a VS Code started from Git Bash has Git's GNU tar ahead of it on PATH, which reads the C:
+ * of the archive's path as a host to connect to and fails. That PATH is made from `env`, the window's environment (this
+ * process's by default).
  *
  * The command is run once the shell reports its shell integration, which says when the command ends and with which
  * exit code. A shell that reports none within `sendAfterMs` has the command typed into it instead, and never says
@@ -15,7 +19,7 @@
  * a notification says the agent is being installed, with Cancel. The terminal stays open in every case, with what the
  * command printed.
  *
- *   createInstallTerminal({ vscode, platform, log, sendAfterMs, pollMs, waitMs })
+ *   createInstallTerminal({ vscode, platform, env, log, sendAfterMs, pollMs, waitMs })
  *     run({ name, command, shell, found, title }) Promise, never rejected, of { code, how }:
  *       'ended'    the shell said the command ended; `code` its exit code, null when the shell could not tell it
  *       'found'    the command was typed, and found() said the program is there
@@ -33,7 +37,17 @@ const NOTIFICATION = 15;
 
 const terminalName = (name) => `Install ${name}`;
 
-function createInstallTerminal({ vscode, platform = process.platform, log = () => {}, sendAfterMs = SEND_AFTER_MS, pollMs = POLL_MS, waitMs = WAIT_MS } = {}) {
+/* The PATH of an install terminal on Windows, from the window's environment `env`: Windows's System32 folder first,
+   then the folders `env` has; null when System32 heads it already. */
+function systemFirst(env = process.env) {
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
+  const now = key ? String(env[key] || '') : '';
+  const sys = `${String(env.SystemRoot || env.windir || 'C:\\Windows').replace(/[\\/]+$/, '')}\\System32`;
+  const first = (now.split(';')[0] || '').replace(/[\\/]+$/, '');
+  return first.toLowerCase() === sys.toLowerCase() ? null : (now ? `${sys};${now}` : sys);
+}
+
+function createInstallTerminal({ vscode, platform = process.platform, env = process.env, log = () => {}, sendAfterMs = SEND_AFTER_MS, pollMs = POLL_MS, waitMs = WAIT_MS } = {}) {
   return {
     run({ name, command, shell = 'terminal', found = async () => false, title = '' } = {}) {
       return new Promise((resolve) => {
@@ -58,6 +72,10 @@ function createInstallTerminal({ vscode, platform = process.platform, log = () =
         if (vscode.TerminalLocation) opts.location = vscode.TerminalLocation.Panel;
         if (vscode.ThemeIcon) opts.iconPath = new vscode.ThemeIcon('desktop-download');
         if (platform === 'win32' && shell === 'powershell') opts.shellPath = 'powershell.exe';
+        if (platform === 'win32') {
+          const first = systemFirst(env);
+          if (first) opts.env = { PATH: first };
+        }
         let t;
         try { t = vscode.window.createTerminal(opts); } catch (e) {
           log(`${label}: the terminal could not be opened: ${(e && e.message) || e}`);
@@ -117,4 +135,4 @@ function createInstallTerminal({ vscode, platform = process.platform, log = () =
   };
 }
 
-module.exports = { createInstallTerminal, terminalName, SEND_AFTER_MS, POLL_MS, WAIT_MS };
+module.exports = { createInstallTerminal, terminalName, systemFirst, SEND_AFTER_MS, POLL_MS, WAIT_MS };

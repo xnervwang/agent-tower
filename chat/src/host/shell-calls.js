@@ -12,6 +12,11 @@
  * written them, computed from the command line and its here-document the way the script reads its arguments and
  * standard input.
  *
+ * A script runs in one of two forms (scriptAt()): <script>.py by Python, or <script>.js as the first argument of a
+ * Node program: Agent Tower's launcher, run-node or run-node.cmd (src/node-launcher.js), node, or on Windows the
+ * program the launcher recorded for the machine, an .exe, which the plugin's row command and skills start directly
+ * there. Each is read only in its own form: <script>.js run by Python or <script>.py by a Node program is not read.
+ *
  * Only what a shell would pass the script unchanged is read: words with single or double quotes and backslashes, and a
  * here-document on the script's own line. A word with an unquoted $ or backquote is kept as written; it then matches
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
@@ -20,7 +25,7 @@
  * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool, Codex's
  * command string on Windows) is read the way PowerShell reads it instead (psPipelines()): a backslash is a plain
  * character, and the text the script reads is what a here-string or a string piped straight into it holds.
- * src/host/retitle.js and src/agent-host/schedule-calls.js read retitle.py and schedule-task.py commands the same way.
+ * src/host/retitle.js and src/agent-host/schedule-calls.js read retitle and schedule-task commands the same way.
  * A command Codex reports as the line of words it started a shell with is read as that shell reads the script among
  * them (lineScript()).
  *
@@ -271,12 +276,12 @@ function psPipelines(command) {
 /* Whether a word names the script `name`, with or without a folder. */
 const runs = (w, name) => w === name || w.endsWith('/' + name) || w.endsWith('\\' + name);
 const PYTHON = /(^|[\\/])(python[0-9.]*|py)(\.exe)?$/i;
-/* A program that runs a script's Node form: Agent Tower's launcher (src/node-launcher.js), node, or on Windows the
-   program its record names, which is any .exe, such as VS Code's own run with ELECTRON_RUN_AS_NODE=1. */
+/* A program that runs a script's Node form: the launcher, node, or on Windows the program the launcher recorded for
+   the machine, which is an .exe such as VS Code's own (run with ELECTRON_RUN_AS_NODE=1). Python's programs are not. */
 const NODE = /(^|[\\/])(run-node(\.cmd)?|node(\.exe)?|[^\\/]+\.exe)$/i;
-/* The names a script of the work plan plugin is run by: `name`, and for a <script>.py its Node form <script>.js, which
-   an agent whose plugin runs on Node gives the model instead. */
-const namesOf = (name) => (/\.py$/.test(name) ? [name, `${name.slice(0, -3)}.js`] : [name]);
+const isNode = (w) => NODE.test(w) && !PYTHON.test(w);
+/* The shared script's name without .py or .js: callers name it either way. */
+const baseOf = (script) => String(script).replace(/\.(py|js)$/, '');
 /* nice's niceness, and timeout's duration: a number with an optional unit. */
 const NICENESS = /^[+-]?[0-9]+$/;
 const DURATION = /^([0-9]+\.?[0-9]*|\.[0-9]+)[smhd]?$/;
@@ -312,18 +317,22 @@ function wrapperWords(seg, i) {
   }
   return 0;
 }
-/* Where a simple command runs script `name`: its first word, or the first after the interpreter, its options and
-   what comes before a command (variable assignments, env, exec, command, nice and timeout with their options); -1 when
-   it does not run it. The interpreter of a .py is Python, and of a .js a Node program (NODE). A word that is only a
-   variable, such as "$RELAY", is not the script: what the shell runs then cannot be read from the command. */
-function scriptAt(seg, name) {
+/* Where a simple command runs the shared script `script` (its name, with or without .py or .js), after what comes
+   before a command (variable assignments, env, exec, command, nice and timeout with their options): <script>.py as the
+   first word or the first after Python and its options, or <script>.js as the word right after a Node program (NODE);
+   -1 when it does not run it. <script>.js after Python, and <script>.py after a Node program, run nothing the scripts
+   know. A word that is only a variable, such as "$RELAY", is not the script: what the shell runs then cannot be read
+   from the command. */
+function scriptAt(seg, script) {
+  const base = baseOf(script);
+  const py = `${base}.py`, js = `${base}.js`;
   let python = false;
-  const interpreter = /\.js$/.test(name) ? NODE : PYTHON;
   for (let i = 0; i < seg.length; i++) {
     const w = seg[i];
-    if (runs(w, name)) return i;
-    if (interpreter.test(w)) { python = true; continue; }
+    if (runs(w, py)) return i;
+    if (PYTHON.test(w)) { python = true; continue; }
     if (python) { if (/^-/.test(w)) continue; return -1; }
+    if (isNode(w)) return i + 1 < seg.length && runs(seg[i + 1], js) ? i + 1 : -1;
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) continue;
     const n = wrapperWords(seg, i);
     if (!n) return -1;
@@ -333,28 +342,28 @@ function scriptAt(seg, name) {
 }
 
 /*
- * Each run of script `name` in `command`, by that name or, for a <script>.py, by its Node form <script>.js (namesOf()),
- * as { args, stdin }: the words after the script on its line, and the text of
- * the first here-document on that line, or null when it has none. A body without a quoted delimiter is the shell's to
- * expand; it is kept only when it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a
- * string or here-string piped straight into the script holds, with the line break PowerShell ends it with, undefined
- * when PowerShell would expand it, and null when nothing like that is piped in.
+ * Each run of the shared script `script` in `command` (scriptAt(): <script>.py by Python, <script>.js by a Node
+ * program), as { args, stdin }: the words after the script on its line, and the text of the first here-document on
+ * that line, or null when it has none. A body without a quoted delimiter is the shell's to expand; it is kept only when
+ * it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a string or here-string piped
+ * straight into the script holds, with the line break PowerShell ends it with, undefined when PowerShell would expand
+ * it, and null when nothing like that is piped in.
  */
-function scriptRuns(command, name, dialect = 'posix') {
-  const names = namesOf(name);
-  if (typeof command !== 'string' || !names.some((n) => command.includes(n))) return [];
-  if (dialect === 'powershell') return psRuns(command, names);
+function scriptRuns(command, script, dialect = 'posix') {
+  const base = baseOf(script);
+  if (typeof command !== 'string' || !command.includes(base)) return [];
+  if (dialect === 'powershell') return psRuns(command, base);
   const lines = command.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   for (let n = 0; n < lines.length; n++) {
-    if (!names.some((m) => lines[n].includes(m))) continue;
+    if (!lines[n].includes(base)) continue;
     const parsed = lineWords(lines[n]);
     if (!parsed) continue;
     const bodies = parsed.heredocs.length ? heredocBodies(lines, n, parsed.heredocs) : [];
     const first = bodies[0];
     const stdin = first ? (first.quoted || !/[$`\\]/.test(first.text) ? first.text : undefined) : null;
     for (const seg of parsed.segments) {
-      const at = scriptIn(seg, names);
+      const at = scriptAt(seg, base);
       if (at < 0) continue;
       out.push({ args: seg.slice(at + 1), stdin });
     }
@@ -362,17 +371,11 @@ function scriptRuns(command, name, dialect = 'posix') {
   return out;
 }
 
-/* Where a simple command runs a script by one of `names` (scriptAt()), or -1. */
-function scriptIn(seg, names) {
-  for (const name of names) { const at = scriptAt(seg, name); if (at >= 0) return at; }
-  return -1;
-}
-
-function psRuns(command, names) {
+function psRuns(command, script) {
   const out = [];
   for (const pipeline of psPipelines(command)) {
     pipeline.forEach((el, n) => {
-      const at = scriptIn(el.words, names);
+      const at = scriptAt(el.words, script);
       if (at < 0) return;
       const from = n === 1 && el.start === 'pipe' && pipeline[0].start === 'statement' ? pipeline[0].literal : null;
       out.push({ args: el.words.slice(at + 1), stdin: typeof from === 'string' ? `${from}\n` : from });
@@ -385,14 +388,14 @@ function psRuns(command, names) {
 const isAbs = (w) => /^[/\\~]/.test(w) || /^[A-Za-z]:[\\/]/.test(w);
 
 /*
- * The messages `command` sends with message.py send, as [{ to, text }]: `text` is what the script read, or null when it
- * read standard input from something other than a here-document on its line.
+ * The messages `command` sends with message.py send or message.js send, as [{ to, text }]: `text` is what the script
+ * read, or null when it read standard input from something other than a here-document on its line.
  */
 function messageSends(command, dialect = 'posix') {
   const out = [];
   /* message.py drops the line breaks around the text; PowerShell's end in \r\n. */
   const ends = dialect === 'powershell' ? /^[\r\n]+|[\r\n]+$/g : /^\n+|\n+$/g;
-  for (const r of scriptRuns(command, 'message.py', dialect)) {
+  for (const r of scriptRuns(command, 'message', dialect)) {
     const a = r.args;
     if (a.length !== 3 || a[0] !== 'send' || a[1] !== '--to' || !a[2].trim()) continue;
     if (r.stdin === undefined) continue;
@@ -575,9 +578,9 @@ function relayRequest(args, stdin) {
   return null;
 }
 
-/* The supervisor requests `command` writes with steward-relay.py, as relayRequest() gives them. */
+/* The supervisor requests `command` writes with steward-relay.py or steward-relay.js, as relayRequest() gives them. */
 function relayRequests(command, dialect = 'posix') {
-  return scriptRuns(command, 'steward-relay.py', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
+  return scriptRuns(command, 'steward-relay', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
 }
 
 /* The engines whose conversations run these scripts from a shell tool, and so make their requests with `via` 'command'. */
