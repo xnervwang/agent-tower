@@ -138,7 +138,7 @@ module.exports = {
        again while it is open, for one folded into the more box, it shows all and selects that one. */
     const focusOf = (fr, key) => fr.evaluate((k) => {
       const s = document.getElementById('stage').getBoundingClientRect();
-      const g = document.querySelector(`#graph .gc-card[data-key="${CSS.escape(k)}"]`);
+      const g = [...document.querySelectorAll('#graph .gc-card')].find((x) => x.dataset.key === k);
       const pop = document.getElementById('pop');
       const out = { selected: [...document.querySelectorAll('#graph .gc-card.gc-selected')].map((x) => x.dataset.key), all: document.getElementById('all').checked,
         pop: pop && !pop.hidden ? ((pop.querySelector('.pop-title') || {}).textContent || '') : '' };
@@ -159,11 +159,11 @@ module.exports = {
     const onFolded = f ? await until(async () => { const x = await focusOf(f, DGK(foldedId)); return x && x.all && centredOn(x, DGK(foldedId)) ? x : null; }, 15000, 300) : null;
     check(!!onFolded && onFolded.pop === foldedTitle, 'asked again for a conversation folded into the more box, the open tab shows all and selects that one, in the middle of the view',
       onFolded || (f && await focusOf(f, DGK(foldedId))));
-    /* As before: Show all off and no card selected. */
+    /* As before: no card selected (a second click on the selected one) and Show all off. */
     if (f) {
+      if (onFolded) await f.locator(`#graph .gc-card[data-key="${DGK(foldedId)}"]`).click();
       if (await f.locator('#all').isChecked()) await f.locator('#all').click();
-      await until(async () => { const s = await dgState(f); return !s.all && s.cards.others; }, 10000, 300);
-      await f.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+      await until(async () => { const s = await dgState(f); return !s.all && s.cards.others && !s.pop; }, 10000, 300);
     }
 
     /* A light theme and a narrow editor. */
