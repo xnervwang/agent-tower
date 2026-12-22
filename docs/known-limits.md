@@ -72,7 +72,9 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 
 On Linux, [scheduled tasks](scheduled-tasks.md) can run with VS Code closed from the time the machine starts; on macOS and Windows, only after you log in. An Antigravity conversation's tasks run only while VS Code is open. See [When each system runs tasks](scheduled-tasks-closed.md#when-each-system-runs-tasks).
 
-If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, uninstalling Agent Tower from the command line while VS Code has no window open leaves the system entry that starts the [background process](background.md) in place, and the background process keeps running your scheduled tasks until you next start VS Code. VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or within about 5 minutes on Windows. See [Uninstall](uninstall.md#uninstall-it).
+If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user-data-dir`, uninstalling Agent Tower from the command line while VS Code has no window open leaves the system entry that starts the [background process](background.md) in place, and that process keeps running your scheduled tasks until you next start VS Code.
+
+VS Code marks Agent Tower's extension folder for removal within a few seconds of startup; after that, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry is removed within about a minute on Linux and macOS or 5 minutes on Windows. See [Uninstall](uninstall.md#uninstall-it).
 
 ## Limits in other chapters
 
@@ -88,7 +90,7 @@ If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, uninstall
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - A scheduled run with no VS Code window open doesn't receive the keys and tokens from your Agent Tower channel settings: [Scheduled tasks](scheduled-tasks-closed.md#with-no-window-open).
-- If a scheduled run fails or a task pauses itself while no VS Code window is open, you see a notice in the next window you open: [Scheduled tasks](scheduled-tasks-closed.md#when-a-window-opens-again).
+- If a scheduled run fails or a task pauses itself while no VS Code window is open, you see a notice when you next open one: [Scheduled tasks](scheduled-tasks-closed.md#when-a-window-opens-again).
 - If you revoke trust for a folder that no VS Code window has open, its scheduled tasks keep running until a window opens it again: [Scheduled tasks](scheduled-tasks.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
 - Antigravity conversations cannot be renamed, deleted or rewound, and the **Conversations** sidebar lists only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).

@@ -36,13 +36,18 @@ If an agent takes longer than 10 seconds to send its list of conversations, you 
 
 For a missing Codex program, the note reads `Codex was not found. Install it with the button here, or install OpenAI's Codex extension, or set the program to start in agentTower.chat.codex.channels.` **Install Codex** offers to install it (see [Let Agent Tower install it](install-agents.md#let-agent-tower-install-it)), and **Open Settings** opens `agentTower.chat.codex.channels`.
 
-Agent Tower treats Codex as missing if it can't find the program on `PATH`, in OpenAI's Codex extension or where Codex's installers put it, and no channel in `agentTower.chat.codex.channels` names a program. You see the note only if you've started or opened a Codex conversation in this window, `agentTower.chat.engine` is `codex`, `agentTower.chat.model` names a Codex model (starts with `codex/`), or Codex has saved conversations on this machine.
+Agent Tower treats Codex as missing if it can't find the program on `PATH`, in OpenAI's Codex extension or where Codex's installers put it, and no [channel](codex.md#channels) in `agentTower.chat.codex.channels` names a program. You see the note only if one of these is true:
+
+- You've started or opened a Codex conversation in this window.
+- `agentTower.chat.engine` is `codex`.
+- `agentTower.chat.model` names a Codex model (starts with `codex/`).
+- Codex has saved conversations on this machine.
 
 Agent Tower checks for the program each time it reads the list. The note goes away once it finds Codex. For setup, see [Codex conversations](codex.md).
 
 ### When the Antigravity CLI can't be found
 
-For a missing Antigravity CLI, the note reads `The Antigravity CLI (agy) was not found. Install it with the button here, or set the program to start in agentTower.chat.antigravity.channels.` with **Install Antigravity CLI** and **Open Settings**. You see it only if you've started or opened an Antigravity conversation in this window, or `agentTower.chat.engine` is `antigravity`.
+If Agent Tower can't find the Antigravity CLI, the note reads `The Antigravity CLI (agy) was not found. Install it with the button here, or set the program to start in agentTower.chat.antigravity.channels.` The note has two buttons: **Install Antigravity CLI** and **Open Settings**. You see it only if you've started or opened an Antigravity conversation in this window, or `agentTower.chat.engine` is `antigravity`.
 
 ### When OpenCode can't be found or can't be read
 
@@ -58,7 +63,9 @@ For any other error reading OpenCode's conversations, you see `Couldn't list Ope
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the bar moves to an agent whose program it finds (see [Choose which agents are offered](#choose-which-agents-are-offered)). When it finds none, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu you open by clicking the icon.
+At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode.
+
+If Agent Tower can't find the agent's program on your machine, the bar moves to an agent whose program it finds (see [Choose which agents are offered](#choose-which-agents-are-offered)). If Agent Tower finds no agent programs, the agent's letter appears in white on a grey square, both on the bar and in the menu that opens when you click it.
 
 Choose where to start the conversation with the split button next to the icon:
 
@@ -71,7 +78,12 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations, except those you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](#choose-which-agents-are-offered)). Each appears with its icon, filled rather than outlined, in this order: Claude Code, Codex, Antigravity, OpenCode. The agents under **New Conversation in This Group** in a group's menu have the same filled icons. A tick marks the current agent.
+Hover over the icon to see its tooltip:
+
+- `New conversations start in <Agent>. Click to choose another agent`
+- `New conversations start in <Agent>, which is not installed. Click to choose another agent`, while the icon is grey
+
+Click the icon to choose from the agents that can start conversations, except those you turn off in `agentTower.sessions.newConversationAgents` and those whose program Agent Tower can't find (see [Choose which agents are offered](#choose-which-agents-are-offered)). Each appears with its icon, filled rather than outlined, in this order: Claude Code, Codex, Antigravity, OpenCode. The agents under **New Conversation in This Group** in a group's menu have the same filled icons. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex`, `antigravity` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
@@ -103,9 +115,15 @@ If you turn off the agent shown on the **New** bar, the bar switches to the firs
 
 Agent Tower leaves an agent out of all three lists if it can't find the agent's program on your machine, even if its check box is on. For example, Antigravity stays off the lists while `agy` is missing. In **Settings**, the check box stays as you set it. You can still turn it on or off, and your choice takes effect when you install the agent.
 
-If the agent shown on the **New** bar isn't installed, the bar switches to the first installed agent that's on, in the same order as when you turn an agent off. The bar shows the original agent again once you install it. Agent Tower checks for programs when you return to the VS Code window, when you open the agent menu on the **New** bar or open a group's menu, and before a scheduled task's form opens. If you install an agent whose check box is on, it appears without a window reload, even in a menu that's already open when Agent Tower finds it.
+If the agent shown on the **New** bar isn't installed, the bar switches to the first installed agent that's on, in the same order as when you turn an agent off. The bar shows the original agent again once you install it.
 
-If no installed agent is on, the three lists offer only the agent shown on the **New** bar: the bar keeps its current agent if it's installed, switches to the first installed agent in the same order if it can, or, if none is installed, keeps its current agent with a grey icon and shows the install command in a dialog when you try to start a conversation with it.
+Agent Tower checks for programs when you return to the VS Code window, when you open the agent menu on the **New** bar or open a group's menu, and before a scheduled task's form opens. If you install an agent whose check box is on, it appears without a window reload, even in a menu that's already open when Agent Tower finds it.
+
+If no installed agent is on, the three lists offer only the agent shown on the **New** bar. The bar:
+
+- Keeps its current agent if it's installed.
+- Otherwise switches to the first installed agent, in the same order.
+- If no agent is installed, keeps its current agent with a grey icon, and shows the install command in a dialog when you try to start a conversation with it.
 
 When you edit a scheduled task whose agent is turned off or not installed, the **Agent** list still shows that agent and you can save the task with it. The setting doesn't change how existing scheduled tasks run or affect conversations you already have. Commands that name an agent still work as before: **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation**.
 
@@ -125,8 +143,8 @@ Once you narrow the list with a filter or search, you see only sections with mat
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Where it is open. Solid blue: in a tab or the sidebar of this window. Blue outline: somewhere else: another VS Code window, a terminal or another program. No stripe: no tab or window shows it. One whose agent still runs it in the background has no stripe either, but it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again |
-| Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon): filled while the conversation's own program runs, whether a tab or window shows it or its agent runs it in the background, and an outline once nothing runs it, even with its tab still open. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold crown in place of the letter. An agent from another extension shows its own logo |
+| Stripe at the start | Where it is open. Solid blue: in a tab or the sidebar of this window. Blue outline: somewhere else: another VS Code window, a terminal or another program. No stripe: no tab or window shows it. A conversation its agent still runs in the background has no stripe either, but it counts as open and stays out of `Recently closed`; clicking it opens it in this window again |
+| Agent icon | The agent the conversation runs in. For Claude Code, Codex, Antigravity and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon). The icon is filled while the conversation's own program runs, including when a tab or window shows the conversation and when the agent runs it in the background. Once nothing runs the conversation, the icon is an outline even if the tab is still open. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold crown in place of the letter. An agent from another extension shows its own logo |
 | Dot on the icon | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you, or only background work is running. Another extension's logo shows a green ring for background work alone. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
 | Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
@@ -135,8 +153,6 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Pin, in purple | You pinned it |
 | Bell, just before the time | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`. In `Recently closed`, how long ago it closed: `closed 5m`. In `Archived sessions`, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day; at `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead. On a row that waits for you, `Needs input` takes the place of the time unless the conversation is the one in front |
-
-The gold crown marks a [supervisor](supervisor.md) whichever agent it runs in.
 
 Conversation titles highlight the text that matches your search.
 
@@ -186,7 +202,7 @@ Rest your pointer on a row for 600 ms to see its details.
 | `Codex · Ungrouped` | Always: the agent and the section |
 | `Session ID: <id>` | Always |
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them; the time is written like `2026-03-01 09:12` |
-| `Deleted on <date> (in <time>): <days> days after it was archived or last active, whichever is later` | In `Archived sessions`, `<days>` being the `agentTower.sessions.deleteAfterDays` setting; the date is written like `2026-03-01`. For a conversation the list doesn't delete when it's due, the reason instead, such as `Not deleted automatically: it is pinned` |
+| `Deleted on <date> (in <time>): <days> days after it was archived or last active, whichever is later` | In `Archived sessions`, `<days>` being the `agentTower.sessions.deleteAfterDays` setting; the date is written like `2026-03-01`. If the list doesn't delete a conversation when it's due, the line gives the reason instead, such as `Not deleted automatically: it is pinned` |
 | `A dialog waits for you`, `Asked you a question and stopped`, `Asked you a question and is still working`, `A turn is running`, `Background work is running` | When the row has a dot |
 | `Supervisors: <title> (lead); observing: <title>` | When other conversations [supervise](supervisor.md#see-who-leads-a-conversation) it, lead first: `no lead` when it has only observers, and `not open` after a supervisor that is not open: no VS Code window shows it, and its agent does not go on in Agent Tower's background process |
 | `Open in this window`, `Open in this window, in the sidebar`, `Open in the VS Code window "<name>"`, `Runs in <place>`, `Running in the background, no tab open` | Where it is open, and where a turn runs |
@@ -197,7 +213,7 @@ Rest your pointer on a row for 600 ms to see its details.
 
 The details box appears below the row, or above it if there isn't room below.
 
-Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the agent icon, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons also show their names on hover.
+Hover over a button for 400 ms and its name appears in a box like the row's details box. You can see names this way for the agent icon, both halves of the split button and the hourglass in the New bar. The filter-menu button below the bar and each row's buttons show their names the same way.
 
 ## Open a conversation
 
@@ -287,14 +303,14 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 
 **Agent Tower: Show Conversation Dependencies** (the hierarchy button in the list's title bar) opens the dependency graph in an editor tab. Each window has one graph tab, and the command brings it to the front.
 
-![The Conversation dependencies tab: this window's conversations in the middle, the conversations they wait on and that wait on them around them, with yellow badges for rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
+![The Conversation dependencies tab: this window's conversations in the middle, surrounded by the conversations they wait on or that wait on them, with yellow badges for plan rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
 
 - In the middle: the conversations this window shows. Around them: the conversations directly connected to them. The rest: one `N more` box; a click on it shows them too.
 - A line: rows of one conversation's plan in state `waiting` that wait on another conversation, with their count. Red: two conversations wait on each other. Thin and dashed: a supervisor and a conversation it manages.
 - A yellow badge: rows that wait on you (`waits on you n`). `?: n`: rows that wait on a conversation they do not name.
 - Card borders: solid, this window; grey, another window; dashed, Agent Tower's background process; dotted, not open.
-- A click on a card: its latest line, what it waits on and its sub-agents, with **Open conversation** and **Show agent map**. A double click opens it.
-- **Fit** fits the whole graph in the tab. **Show all** draws the conversations of the `N more` box as cards. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
+- Click a card to see the conversation's latest line, what it waits on and its sub-agents, along with **Open conversation** and **Show agent map** (see [Agent map](chat.md#agent-map)). Double-click the card to open the conversation.
+- Select **Fit** to bring the whole graph into view in the tab. **Show all** draws the conversations of the `N more` box as cards. **Supervisor links** shows or hides the supervisors' lines. Drag the background to move the whole graph, and scroll to zoom.
 - Drag a card to move it. It snaps to an 8-pixel grid and, near another card's edge or middle, lines up with it while a guide line shows. A card dropped on another card moves to the nearest free spot.
 - Cards you moved keep their places in this workspace, after you close the tab or reload the window too. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
 - A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.
@@ -313,7 +329,7 @@ This section leaves out a conversation while it's open in this window, while ano
 
 ### The 50 most recently closed
 
-Agent Tower keeps a history of the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps it. Temporary conversations don't appear in that history.
+Agent Tower keeps a history of the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. The history survives reloading or closing a window. Temporary conversations don't appear in that history.
 
 Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or the Command Palette. Of those 50 conversations, the command reopens the one you closed most recently in a window of this [project](#what-the-list-shows). The project is the saved workspace file or the first workspace folder. If you closed none of those conversations in a window of this project, the command reopens the one you closed most recently in any window. It opens where you had it, in a tab or the sidebar. If there's no conversation to reopen, VS Code's **Reopen Closed Editor** runs instead.
 
@@ -329,7 +345,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
+Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 

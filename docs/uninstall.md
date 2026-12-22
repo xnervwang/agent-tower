@@ -23,9 +23,19 @@ If no other editor on the machine still has Agent Tower, the uninstall script al
 
 If the uninstall script cannot remove the entry, the launcher checks, the next time the system runs it, whether any editor still has Agent Tower installed. If none does, the launcher removes the entry and itself. Your scheduled tasks and their run records stay in `~/.agent-tower/schedules/`.
 
-Running `code --uninstall-extension xnervwang.agent-tower` with no VS Code window open removes Agent Tower from the default profile's list of installed extensions on Linux, macOS and Windows, but leaves Agent Tower's folder in the extensions folder without running the uninstall script. The background process and the launcher in `~/.agent-tower/bin/` check this list, which VS Code keeps in the extensions folder. They also check the lists of your other profiles, which VS Code keeps in its user data folder. With the default extensions and user data folders for VS Code (`~/.vscode/extensions` is its default extensions folder), VS Code Insiders, Cursor or the VS Code Server, the background process and the launcher can find the lists and treat Agent Tower as uninstalled if none of these lists names Agent Tower's folder. Even if you leave VS Code closed, the background process stops running your scheduled tasks within about a minute, and the system entry and the launcher are removed within about a minute on Linux and macOS or 5 minutes on Windows.
+### Uninstall with no VS Code window open
 
-If you use portable VS Code, `--extensions-dir`, or `--user-data-dir`, Agent Tower cannot find the lists and counts its folder as installed until you next start VS Code. The system entry stays and the background process keeps running your scheduled tasks. Within a few seconds of startup, VS Code marks Agent Tower's folder for removal; from then on, even if you close VS Code again, the background process stops running your scheduled tasks within about a minute, and the system entry and the launcher are removed within about a minute on Linux and macOS or 5 minutes on Windows. Whichever folders you use, VS Code deletes Agent Tower's folder and runs the uninstall script during the first or second startup after the command.
+Running `code --uninstall-extension xnervwang.agent-tower` with no VS Code window open removes Agent Tower from the default profile's list of installed extensions on Linux, macOS and Windows, but leaves Agent Tower's folder in the extensions folder without running the uninstall script. VS Code deletes Agent Tower's folder and runs the uninstall script during the first or second startup after the command.
+
+The background process and the launcher in `~/.agent-tower/bin/` check the default profile's list, which VS Code keeps in the extensions folder, and the lists of your other profiles in its user data folder. They can find the lists when VS Code, VS Code Insiders, Cursor or the VS Code Server uses its default extensions and user data folders. For VS Code, the default extensions folder is `~/.vscode/extensions`. If none of the lists names Agent Tower's folder, they treat Agent Tower as uninstalled.
+
+Even if you leave VS Code closed, the background process stops running your scheduled tasks within about a minute, and the system entry and the launcher are removed within about a minute on Linux and macOS or 5 minutes on Windows.
+
+#### With portable VS Code or other folders
+
+If you use portable VS Code, or start VS Code with `--extensions-dir` or `--user-data-dir`, Agent Tower cannot find the lists and counts its folder as installed until you next start VS Code. The system entry stays and the background process keeps running your scheduled tasks.
+
+Within a few seconds of startup, VS Code marks Agent Tower's folder for removal. The same time limits described above for stopping scheduled tasks and removing the system entry and launcher apply from that point, even if you close VS Code again.
 
 ## What stays on disk
 
