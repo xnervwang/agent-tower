@@ -33,7 +33,8 @@
 const os = require('os');
 
 const source_ids = require('./source_ids');
-const { PyFloat, json_dumps, match, os_path } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path, py_error: pyError, float_repr: floatStr, repr_str: strRepr, strip,
+  home } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
@@ -60,12 +61,6 @@ function truthy(v) {
   if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
   if (typeof v === 'object') return Object.keys(v).length > 0;
   return Boolean(v);
-}
-
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
 }
 
 /* o.get(key, fallback), raising Python's AttributeError when `o` is not a dict. */
@@ -99,45 +94,6 @@ function items(v) {
   throw new TypeError(`'${typeName(v)}' object is not iterable`);
 }
 
-/* repr() of float `n`. */
-function floatStr(n) {
-  if (Number.isNaN(n)) return 'nan';
-  if (n === Infinity) return 'inf';
-  if (n === -Infinity) return '-inf';
-  if (n === 0) return Object.is(n, -0) ? '-0.0' : '0.0';
-  const abs = Math.abs(n);
-  if (abs >= 1e16 || abs < 1e-4) {
-    const [m, e] = n.toExponential().split('e');
-    const exp = Number(e);
-    return `${m}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  }
-  const s = String(n);
-  return s.includes('.') ? s : `${s}.0`;
-}
-
-/* Characters str.isprintable() refuses: Unicode's Other and Separator categories, the ASCII space excepted. */
-const UNPRINTABLE = /[\p{C}\p{Z}]/u;
-const hex = (c, width) => c.toString(16).padStart(width, '0');
-
-/* repr() of str `s`: in single quotes unless it holds one and no double quote, with the escapes Python writes. */
-function strRepr(s) {
-  const quote = s.includes("'") && !s.includes('"') ? '"' : "'";
-  let out = quote;
-  for (const ch of s) {
-    const c = ch.codePointAt(0);
-    if (ch === quote || ch === '\\') out += `\\${ch}`;
-    else if (ch === '\t') out += '\\t';
-    else if (ch === '\n') out += '\\n';
-    else if (ch === '\r') out += '\\r';
-    else if (c < 0x20 || c === 0x7f) out += `\\x${hex(c, 2)}`;
-    else if (c < 0x7f || !UNPRINTABLE.test(ch)) out += ch;
-    else if (c <= 0xff) out += `\\x${hex(c, 2)}`;
-    else if (c <= 0xffff) out += `\\u${hex(c, 4)}`;
-    else out += `\\U${hex(c, 8)}`;
-  }
-  return out + quote;
-}
-
 /* repr(v). A whole number past 2**53 has already lost digits on its way into JavaScript. */
 function repr(v) {
   if (v === null || v === undefined) return 'None';
@@ -155,22 +111,6 @@ function repr(v) {
 const str = (v) => (typeof v === 'string' ? v : repr(v));
 /* str(v or ""). */
 const strOr = (v) => (truthy(v) ? str(v) : '');
-
-/* What str.strip() takes off: the characters str.isspace() accepts, which include \x1c-\x1f and \x85 and leave out
-   \ufeff. */
-function isSpace(c) {
-  return (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) || c === 0x85 || c === 0xa0 || c === 0x1680
-    || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000;
-}
-
-/* s.strip(). */
-function strip(s) {
-  let i = 0;
-  let j = s.length;
-  while (i < j && isSpace(s.charCodeAt(i))) i += 1;
-  while (j > i && isSpace(s.charCodeAt(j - 1))) j -= 1;
-  return s.slice(i, j);
-}
 
 /* What json.loads raises for a document it refuses (its JSONDecodeError, a ValueError). */
 class Refused extends Error {}
@@ -197,32 +137,12 @@ function loads(s) {
 
 /* Python's os.path. */
 
-const WINDOWS = process.platform === 'win32';
-
 /* os.path.join(a, ...parts) for strings. */
 function join(a, ...parts) {
   for (const p of [a, ...parts]) {
     if (typeof p !== 'string') throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(p)}`);
   }
   return os_path.join(a, ...parts);
-}
-
-/* os.path.expanduser('~'). On POSIX: HOME without its trailing slashes ('/' when nothing is left), else the home
-   folder of the user's password entry, else '~'. On Windows: USERPROFILE, else HOMEDRIVE joined with HOMEPATH, else
-   '~'. */
-function home() {
-  const env = process.env;
-  if (WINDOWS) {
-    if ('USERPROFILE' in env) return env.USERPROFILE;
-    if (!('HOMEPATH' in env)) return '~';
-    return join('HOMEDRIVE' in env ? env.HOMEDRIVE : '', env.HOMEPATH);
-  }
-  let userhome;
-  if ('HOME' in env) userhome = env.HOME;
-  else {
-    try { userhome = os.userInfo().homedir; } catch (_) { return '~'; }
-  }
-  return userhome.replace(/\/+$/, '') || '/';
 }
 
 /* The module. */
