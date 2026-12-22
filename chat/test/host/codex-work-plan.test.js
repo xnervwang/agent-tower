@@ -832,6 +832,8 @@ test('the row for a failed install says "<step> failed. <reason>", that there wa
 });
 
 test('the MCP server\'s header says the window checks a call against the conversation\'s events', () => {
-  const text = fs.readFileSync(path.join(ROOT, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', 'plan-mcp.py'), 'utf8');
-  assert.match(text, /The window checks that this conversation made the call, from its\nevents\./);
+  for (const name of ['plan-mcp.js', 'plan-mcp.py']) {
+    const text = fs.readFileSync(path.join(ROOT, 'chat', 'codex-plugin', 'agent-work-plan', 'hooks', name), 'utf8').replace(/\n \* ?/g, '\n');
+    assert.match(text, /The window checks that this conversation made the call, from its\nevents\./, name);
+  }
 });
