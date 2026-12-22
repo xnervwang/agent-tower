@@ -221,6 +221,9 @@ function scheduledOf(items) {
  *                                 leaves a running turn running; without it, that turn is stopped
  *   unshownMs                     optional: how long a conversation opened with no page (openUnshown) and given no
  *                                 message stays open here when it goes on without a page; UNSHOWN_MS by default
+ *   sameConversation(a, b)        optional: whether session objects `a` and `b` stand for one conversation object of
+ *                                 the backend, which hands a later opening the one it already has open: what an
+ *                                 opening that was given up made is not disposed then (abandon())
  *   now(), log(line)              optional
  */
 function createSessionManager(deps) {
@@ -560,21 +563,46 @@ function createSessionManager(deps) {
     fire(e.id);
   }
 
-  async function start(id) {
+  /* Lets go of what an opening of `id` that was given up (abandon()) made, once it is over: its conversation, unless
+     the conversation open here now is the same one (a backend hands a later opening the conversation it already has
+     open, sameConversation()), and the lock, unless a later opening has the conversation or is opening it. Openings
+     begun after it are waited for first, for the conversation they end with. */
+  async function dropGivenUp(id, conversation, opened) {
+    for (let s = opening.get(id); s; s = opening.get(id)) {
+      await Promise.race([s.run, s.givenUp]).catch(() => null);
+      if (opening.get(id) === s) break;
+    }
+    const current = entries.get(id);
+    let kept = false;
+    try { kept = !!current && !!conversation && (current.conversation === conversation || (typeof deps.sameConversation === 'function' && deps.sameConversation(current.conversation, conversation) === true)); } catch (_) { kept = false; }
+    if (conversation && !kept) { try { if (typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ } }
+    if (locks && !entries.has(id) && !opening.has(id)) locks.release(id);
+    log(opened ? `an opening of ${id} that was given up opened it after all; closed it again` : `an opening of ${id} that was given up has ended`);
+  }
+
+  async function start(id, run = { givenUp: false }) {
     if (locks) {
       const lock = locks.acquire(id);
       if (!lock.ok) return { ok: false, pid: lock.pid || 0, error: lock.error || '' };
     }
     let conversation = null;
     let unsub = null;
+    /* An opening given up meanwhile goes no further: what it made is let go of (dropGivenUp()). */
+    const givenUp = (opened) => {
+      try { if (unsub) unsub(); } catch (_) { /* gone */ }
+      dropGivenUp(id, conversation, opened).catch((e) => log(`letting go of an opening of ${id} that was given up: ${(e && e.message) || e}`));
+      return { ok: false, pid: 0, givenUp: true, error: 'the opening was given up' };
+    };
     try {
       conversation = await deps.makeConversation({ id });
+      if (run.givenUp) return givenUp(true);
       /* Its events from here on: those that come while its info is read are taken once its entry is made, in their
          order, after what conversation.saved holds. */
       const early = [];
       let entry = null;
       unsub = subscribe(conversation, (ev) => { if (entry) onEvent(entry, ev); else early.push(ev); });
       const info = deps.info ? await deps.info(id, conversation) : conversation;
+      if (run.givenUp) return givenUp(true);
       if (!info) throw new Error('there is no such conversation');
       const e = {
         id, conversation, cwd: String(info.cwd || ''), panels: new Set(), asking: new Map(), background: new Map(), ended: new Map(), over: new Set(), scheduled: [], waits: 0, detached: 0,
@@ -614,6 +642,7 @@ function createSessionManager(deps) {
       for (const ev of early.splice(0)) onEvent(e, ev);
       return { ok: true, entry: e };
     } catch (err) {
+      if (run.givenUp) { log(`opening ${id}, which was given up, failed: ${(err && err.message) || err}`); return givenUp(false); }
       try { if (unsub) unsub(); } catch (_) { /* gone */ }
       try { if (conversation && typeof conversation.dispose === 'function') conversation.dispose(); } catch (_) { /* gone */ }
       if (locks) locks.release(id);
@@ -629,8 +658,44 @@ function createSessionManager(deps) {
   function open(id) {
     if (!validId(id)) return Promise.resolve({ ok: false, pid: 0, error: `not a conversation id: ${String(id).slice(0, 80)}` });
     if (entries.has(id)) return Promise.resolve({ ok: true, entry: entries.get(id) });
-    if (!opening.has(id)) opening.set(id, start(id).finally(() => opening.delete(id)));
-    return opening.get(id);
+    return follow(id, opening.get(id) || begin(id));
+  }
+
+  /* An opening of `id`: `run` the start() under way, `givenUp` resolved once abandon() gives it up. Concurrent open()s
+     of one conversation share it. */
+  function begin(id) {
+    const state = { givenUp: false };
+    let giveUp = null;
+    const slot = { state, run: null, givenUp: new Promise((r) => { giveUp = r; }), giveUp: () => { state.givenUp = true; giveUp(); } };
+    slot.run = start(id, state).finally(() => { if (opening.get(id) === slot) opening.delete(id); });
+    opening.set(id, slot);
+    return slot;
+  }
+
+  /* What open() resolves with for an opening: its own result, or, once it was given up, the result of the opening
+     that took its place. */
+  function follow(id, slot) {
+    return Promise.race([slot.run, slot.givenUp]).then((r) => {
+      if (!slot.state.givenUp) return r;
+      if (entries.has(id)) return { ok: true, entry: entries.get(id) };
+      const next = opening.get(id);
+      return next && next !== slot ? follow(id, next) : open(id);
+    });
+  }
+
+  /* Gives up the opening of `id` under way, as one that hangs (its host does not answer): another begins at once,
+     which every open() waiting for the one given up waits for in its place. The one given up goes on where it waits;
+     if it opens the conversation after all, what it opened is closed again and never shows here (dropGivenUp()), and
+     if it fails, nothing comes of that. Only a tab's Try again and the tab's automatic retries do this, never an
+     ordinary open(). False when no opening of `id` is under way. */
+  function abandon(id) {
+    const slot = opening.get(id);
+    if (!slot || entries.has(id)) return false;
+    opening.delete(id);
+    log(`giving up the opening of ${id} under way and opening it again`);
+    slot.giveUp();
+    begin(id);
+    return true;
   }
 
   /* Lets go of a conversation here. The backend keeps it; a turn still running is stopped only with `abort`. A message
@@ -688,6 +753,7 @@ function createSessionManager(deps) {
 
   return {
     open,
+    abandon,
     /* Opens `id` here with no page of it, for a message the window hands it, as open() does; the entry counts as
        unshown until a page attaches. One that goes on without a page (deps.goesOn) is let go of here again once it has
        taken the messages sent to it (send()), or after unshownMs: where it runs, it goes on. */
