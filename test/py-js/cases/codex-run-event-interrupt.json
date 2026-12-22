@@ -1,9 +1,10 @@
 {
  "agent": "codex",
  "script": "run-event",
- "args": [
-  "{ROOT}/data"
- ],
+ "args": [],
+ "env": {
+  "PLUGIN_DATA": "{ROOT}/data"
+ },
  "stdin": {
   "hook_event_name": "Interrupt",
   "session_id": "01a2fa4e-0000-7000-8000-000000000003",
