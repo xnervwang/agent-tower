@@ -1,0 +1,28 @@
+{
+  "module": "refresh-work-plan",
+  "files": "refresh-work-plan-read-state-bytes",
+  "calls": [
+    { "function": "read_state", "args": ["{ROOT}/start.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/continuation.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/continuation1.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/end.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/surrogate.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/overlong.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/beyond.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/short-overlong.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/four.watermark"] },
+    { "function": "read_state", "args": ["{ROOT}/good.watermark"] },
+    { "function": "head_rows", "args": ["{ROOT}/start.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/continuation.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/end.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/surrogate.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/overlong.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/beyond.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/short-overlong.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/four.watermark", 1048576] },
+    { "function": "head_rows", "args": ["{ROOT}/good.watermark", 12] },
+    { "function": "head_rows", "args": ["{ROOT}/good.watermark", 11] },
+    { "function": "head_rows", "args": ["{ROOT}/good.watermark", 0] },
+    { "function": "head_rows", "args": ["{ROOT}/good.watermark", -1] }
+  ]
+}
