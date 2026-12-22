@@ -18,6 +18,7 @@ module.exports = {
     })));
     const same = (a, b, d = 0.6) => !!a && !!b && Math.abs(a.x - b.x) <= d && Math.abs(a.y - b.y) <= d;
     const guides = (fr) => fr.evaluate(() => document.querySelectorAll('#graph .gc-guide').length);
+    await setting('agentTower.webviewRequestLimit', 'leave');
     await exec('workbench.action.closePanel');
     await exec('workbench.action.closeSidebar');
     await exec('agentTower.openDependencyGraph');
@@ -145,5 +146,6 @@ module.exports = {
        not come back. */
     check(!!again && [CSV, REVIEW, FLAKY].every((k) => !same(again[k], kept[k], 8)),
       'opened again after Reset, no card is back where it was dropped: the dropped places are forgotten', again && [CSV, REVIEW, FLAKY].map((k) => [kept[k], again[k]]));
+    await setting('agentTower.webviewRequestLimit', undefined);
   })(); },
 };

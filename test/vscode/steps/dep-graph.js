@@ -35,7 +35,9 @@ module.exports = {
       conv('dg-review', T.review, 'idle', 'stopped', false, { running: false }), conv('dg-flaky', T.flaky, 'idle', 'stopped', false, { running: false }),
       ...FOLDED.map(([id, title]) => conv(id, title, 'idle', 'stopped', false, { running: false, lastActiveAt: at - 2 * HOUR }))]);
     otherWindow(['dg-review']);
-    /* Run without the first steps, this window still asks about the request limit; the question would cover the graph. */
+    /* Run without the first steps, this window would still ask about the request limit, and the question would cover
+       the graph: the setting says to leave it while these steps run, and a question already shown is answered. */
+    await setting('agentTower.webviewRequestLimit', 'leave');
     if ((await toasts()).some((x) => x.text.includes(ASK_LIMIT))) await press(ASK_LIMIT, 'Leave it');
     await exec('workbench.action.closeAllEditors');
     /* The bottom panel an earlier step left open would take half the editor's height. */

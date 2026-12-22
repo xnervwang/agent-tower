@@ -29,7 +29,8 @@ body {
 #pop button.primary:hover { background: var(--vscode-button-hoverBackground); }
 #updated { color: var(--gc-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-#graph { width: 100%; height: 100%; display: block; cursor: grab; }
+/* Dragging a card or the graph selects none of its words. */
+#graph { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; -webkit-user-select: none; }
 #graph:active { cursor: grabbing; }
 #legend { flex: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 7px 14px; border-top: 1px solid var(--vscode-panel-border, var(--gc-border)); }
 #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gc-dim); pointer-events: none; }

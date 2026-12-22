@@ -519,6 +519,10 @@
   function dragStart(e, key) {
     if (e.button !== 0 || !placed.has(key)) return;
     e.stopPropagation();
+    /* No text selection starts with the press; the card still takes its click and its focus. */
+    e.preventDefault();
+    const g = e.target.closest && e.target.closest('.gc-card');
+    if (g && typeof g.focus === 'function') g.focus({ preventScroll: true });
     /* No capture yet: a press that does not move is a click, and a captured pointer's click would go to the page
        rather than the card. */
     dragging = { key, id: e.pointerId, sx: e.clientX, sy: e.clientY, from: { ...placed.get(key) }, moved: false, at: { ...placed.get(key) } };
