@@ -39,12 +39,25 @@ module.exports = {
     const times = await until(async () => { const v = await Promise.all(Object.values(R).map(timeOf)); return v.every((x) => x === '3d') && v; }, 10000, 300);
     check(!!times, 'archived while in use, each row ends with the time since its last message, 3d, not with the time left before it is deleted',
       times || await Promise.all(Object.values(R).map(timeOf)));
-    const hovers = [];
+    /* hover() first scrolls a row that is out of the list's view into it, and the page takes its hover box down on a
+       scroll. That scroll can reach the page after the pointer has reached the row, which it then rests on: no box
+       opens until the pointer moves again. So each row is brought into view before the pointer goes to it, and while
+       no box says why the row is kept, the pointer leaves the rows and comes back, three times at most. */
+    const hovers = [], shown = [];
     for (const [t, why] of [[R.codex, 'it is open in this window'], [R.claude, 'it is open in this window'], [R.opencode, 'it is open in terminal pts/4']]) {
-      await slRowLoc(t, 'archived').hover();
-      hovers.push(await until(async () => { const h = await slHover(); return h.includes(`Not deleted while ${why}`) && h; }, 5000, 200));
+      const row = slRowLoc(t, 'archived');
+      let said = false;
+      for (let i = 0; i < 3 && !said; i++) {
+        if (i) await slAway();
+        await row.scrollIntoViewIfNeeded();
+        await sleep(300);
+        await row.hover();
+        said = await until(async () => { const h = await slHover(); return h.includes(`Not deleted while ${why}`) && h; }, 5000, 200);
+      }
+      hovers.push(said);
+      shown.push(said || { box: await slHover() });
     }
-    check(hovers.every(Boolean), 'and the hover box of each says it is not deleted while it is open, here or in the terminal, with the date it is due', hovers);
+    check(hovers.every(Boolean), 'and the hover box of each says it is not deleted while it is open, here or in the terminal, with the date it is due', shown);
     await page.mouse.move(5, 5);
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
