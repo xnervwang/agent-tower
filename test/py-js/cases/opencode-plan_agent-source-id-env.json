@@ -1,0 +1,18 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "opencode-plus",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools"
+  },
+  "files": {
+    "shared/source-ids.json": "{\"format\": 1, \"opencode\": \"opencode\"}\n"
+  },
+  "calls": [
+    {
+      "get": "SOURCE_ID"
+    }
+  ]
+}

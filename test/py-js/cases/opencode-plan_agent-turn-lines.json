@@ -1,0 +1,354 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools"
+  },
+  "calls": [
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"hi\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 5}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 5.0}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 1e20}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 1E5}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 0.1}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": -0.0}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 0}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": 0.0}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": false}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": true}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": null}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": []}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": {}}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": [1, \"a\", null, true, 2.5]}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": {\"a\": \"it's\", \"b\": [\"x\\\"y\"]}}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": NaN}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": -Infinity}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"say \\\"2.5\\\" now\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"tab\\there\\u00e9\\ud83d\\ude00\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"\\u0001 and \\u007f\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"user_message\", \"text\": \"assistant_text\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"user_message\", \"text\": \"\\\"assistant_text\\\"\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "not json \"assistant_text\""
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "﻿{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"x\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "[\"assistant_text\"]"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"a\"} extra"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"text\": \"x\", \"type\": \"usage\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "  {\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"padded\"}\n"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"text\": 012}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"text\": 1.}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        "{\"type\": \"assistant_text\", \"text\": \"raw\nnewline\"}"
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        [
+          "\"assistant_text\""
+        ]
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        [
+          "x"
+        ]
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        {
+          "\"assistant_text\"": 1
+        }
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        5
+      ]
+    },
+    {
+      "function": "reply_text",
+      "args": [
+        null
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 120, \"window\": 200000}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 120.0, \"window\": 200000}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": true, \"window\": 200000}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": \"120\", \"window\": 200000}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": -5, \"window\": 1}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": NaN, \"window\": 1}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1e3, \"window\": 1}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\", \"note\": \"1.5\", \"tokens\": 3}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"usage\"}"
+      ]
+    },
+    {
+      "function": "usage_of",
+      "args": [
+        "{\"type\": \"assistant_text\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"text\": \"usage\"}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": 200000}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": 0}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": -1}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": 200000.0}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": false}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\", \"timestamp\": \"2026-01-01T00:00:00Z\", \"tokens\": 1, \"window\": 5}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "{\"type\": \"usage\"}"
+      ]
+    },
+    {
+      "function": "window_of",
+      "args": [
+        "nonsense"
+      ]
+    }
+  ]
+}

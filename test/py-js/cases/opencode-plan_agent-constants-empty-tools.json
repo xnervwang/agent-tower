@@ -1,0 +1,21 @@
+{
+  "agent": "opencode",
+  "module": "plan_agent",
+  "env": {
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": ""
+  },
+  "calls": [
+    {
+      "get": "TOOLS"
+    },
+    {
+      "get": "WAITING_ON_WORD"
+    },
+    {
+      "get": "NOTE_WORD"
+    }
+  ]
+}
