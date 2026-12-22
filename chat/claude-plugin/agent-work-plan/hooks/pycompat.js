@@ -22,6 +22,10 @@
  *   - A compiled pattern is a RegExp with the same source, with named groups written (?<name>...); match(),
  *     fullmatch() and search() below give re's three ways of applying it. Python's $ also matches before a final
  *     newline and JavaScript's does not; a pattern that relies on that says so where it is written.
+ *   - Paths are put together with os_path below (posixpath's, or ntpath's on Windows), not with Node's path module,
+ *     which changes the separators and resolves "..". An error of Node's fs is worded as Python's OSError by
+ *     oserror() below, which on Windows is "[WinError n] ..." for the os functions Python ran through Windows itself;
+ *     where Python names the file, the fs call's error carries the path as the caller gave it (given_paths()).
  *   - JSON goes out through json_dumps() below, never JSON.stringify, so that a file written by the Node script has the
  *     bytes the Python one wrote. JavaScript has one number type, so a value Python kept as a float is given as
  *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
@@ -360,7 +364,8 @@ function given_paths(e, filename, filename2 = null) {
 function statOf(p) {
   try { return fs.statSync(p); } catch (_) { return null; }
 }
-/* Whether the folder `p` is in is there, as Windows finds the folder of a missing file. */
+/* Whether the folder that holds `p` is there: Windows says a missing file was not found (2) only then, and that its
+   path was not found (3) otherwise. */
 const folderThere = (p) => { const st = statOf(dirname(p) || '.'); return Boolean(st && st.isDirectory()); };
 
 /* The Windows code Python met where Node's call `syscall` failed with `code` on `file` (and `other`), or null when
@@ -378,7 +383,8 @@ function winerror(code, syscall, file, other) {
     case 'EPERM': case 'EACCES': return 5;
     case 'EBUSY': return 32;
     case 'ENOTEMPTY': return 145;
-    case 'ENOTDIR': return 267;
+    // Node's mkdir with { recursive } meets a file on the way; Python's makedirs makes each folder in turn.
+    case 'ENOTDIR': return syscall === 'mkdir' ? 3 : 267;
     case 'ENAMETOOLONG': return 206;
     case 'ESRCH': return 87;
     case 'EINVAL': return syscall === 'mkdir' ? 123 : syscall === 'readlink' ? 4390 : 87;
