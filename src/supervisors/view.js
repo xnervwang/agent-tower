@@ -179,8 +179,9 @@ function subjectsOf(svc, list, t, isOpen) {
  * offered there (subjectsOf), otherwise about the conversation in front. `choose` is what that box offers and which of
  * it is chosen ('' for "The conversation in front"); null, and no box, while nothing but the conversation in front
  * could be chosen and nothing is.
- * `active` counts the active conversations on the list (svc.activeOf), null from a service without it; `full` is set
- * while the list takes no more conversations (svc.fullFor).
+ * `active` counts the active conversations on the list (svc.activeOf), null from a service without it; the heading
+ * shows it only while some on the list are not active, so that a list of active ones keeps its heading as short as
+ * before. `full` is set while the list takes no more conversations (svc.fullFor).
  * Only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
  * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
@@ -345,7 +346,7 @@ function body(m) {
   }
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. `
     + `One that isn't open counts toward the list's limit of ${table.MAX_ACTIVE} active conversations only while it is active otherwise.`)}">${m.closed} not open</span>` : '';
-  const active = m.count && typeof m.active === 'number' ? `, <span class="active" data-why="${esc(`${m.active} of the ${m.count} conversations on this list ${m.active === 1 ? 'is' : 'are'} active: `
+  const active = m.count && typeof m.active === 'number' && m.active < m.count ? `, <span class="active" data-why="${esc(`${m.active} of the ${m.count} conversations on this list ${m.active === 1 ? 'is' : 'are'} active: `
     + `${ACTIVE_WHAT}. A list can have ${table.MAX_ACTIVE} active conversations at most; the others don't count toward that.`)}">${m.active} active</span>` : '';
   const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;

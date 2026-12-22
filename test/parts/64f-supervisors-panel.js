@@ -70,6 +70,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([ma.active, view.body(ma).includes('<span>: 3, <span class="active" data-why="2 of the 3 conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, '
     + 'running background work it started, put on the list in the last hour, or active in the last hour. A list can have 100 active conversations at most; the others don&#39;t count toward that.">2 active</span>, ')],
   [2, true], 'the heading counts the active ones after the whole list, its hover saying what is active and that the limit of 100 counts only those');
+  const allActive = view.model(svc({ 'codex:S1': sup(['codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
+  eq([allActive.active, view.body(allActive).includes('class="active"'), /<span>: 2(<\/span>|, \d+ observed)/.test(view.body(allActive))], [2, false, true],
+    'with every conversation on the list active, the heading gives the count alone, as before');
   eq([gold('codex') === logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardStopped.light, new RegExp(`<path d="${logo.TAB_STEWARD.crown}" fill="#FFD84A"`).test(gold('codex')), /<circle/.test(gold('codex'))], [true, true, false],
     "the icon is the one of a started conversation with no dot, the same in both themes, in gold");
   /* Its page open, its program stopped (window.js programStopped): the framed supervisor icon, filled again once it
