@@ -1,0 +1,21 @@
+{
+ "script": "schedule-task",
+ "files": "schedule-task-host",
+ "env": {
+  "CLAUDE_CODE_SESSION_ID": "",
+  "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+  "CLAUDE_PLUGIN_DATA": "",
+  "CLAUDE_CONFIG_DIR": "{ROOT}/claude-none",
+  "PYTHONPATH": "{ROOT}/sim",
+  "NODE_OPTIONS": "--require {ROOT}/sim/host.js"
+ },
+ "args": [
+  "create",
+  "{ROOT}/data"
+ ],
+ "stdin": "",
+ "mask": [
+  "\"id\": \"[0-9a-f-]{36}\"",
+  "\"at\": [0-9]+"
+ ]
+}
