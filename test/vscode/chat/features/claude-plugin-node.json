@@ -4,7 +4,9 @@
   "steps": [
     "claude-node-upgrade"
   ],
-  "looks": [],
+  "looks": [
+    "cnu1-python-kept"
+  ],
   "settings": [],
   "commands": [],
   "views": []

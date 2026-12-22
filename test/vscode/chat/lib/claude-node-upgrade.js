@@ -22,12 +22,16 @@
  *       they did. The hooks of a conversation starting now run through the launcher.
  *   U3  The conversation ends; the window opens once more, and its activation removes the Python files from the copy.
  *
+ * Its picture (cnu1-python-kept) is the window's Output panel on the chat pages' log, filtered to the line that says the
+ * copy keeps the release's Python files while a conversation that started with it runs.
+ *
  * What it writes into <out>: claude-node-upgrade.json, with every hook run and what it gave.
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { oldPackage } = require('./host-mix');
+const { withLogFilter } = require('./version-side-by-side');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 /* The release whose hooks ran Python. */
@@ -70,9 +74,9 @@ function shells() {
   return out;
 }
 
-/* t: the step context of run.js ({ check, until, sleep, ownWindow, root, OUT, vsix }) */
+/* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root, OUT }) */
 async function run(t) {
-  const { check, until, sleep, ownWindow, root, OUT } = t;
+  const { check, shot, until, sleep, ownWindow, root, OUT } = t;
   const report = { from: FROM, runs: [] };
   let older = '';
   try { older = await oldPackage(path.join(root, 'old-package'), { env: { ...process.env, AGENT_TOWER_OLD_VERSION: process.env.AGENT_TOWER_OLD_VERSION || FROM } }); } catch (e) {
@@ -140,6 +144,8 @@ async function run(t) {
       const kept = old.leftovers(market);
       check(kept.some((r) => r.endsWith('.py')) && fs.existsSync(path.join(market, old.SINCE_FILE)),
         `${NAME}: while the conversation that started with the release runs, the copy keeps the release's Python files and notes when it took that copy's place`, kept.slice(0, 20));
+      await withLogFilter(w, 'Python files', () => shot('cnu1-python-kept', { on: w.page, part: '#workbench\\.parts\\.panel', features: ['claude plugin node'],
+        expect: 'The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "Python files", and a line ending "Claude Code work plan: the copy keeps the Python files of the copy it replaced while a Claude Code conversation of this machine that started with that copy runs".' }), sleep);
       const after = oldHooks.flatMap((h) => runHook(h, 'after the update, read before it'));
       check(ok(after) && after.length === before.length, `${NAME}: that conversation's hooks, read before the update, still run, each exiting 0`, after.filter((r) => r.status !== 0 || MISSING.test(r.stderr)));
     }

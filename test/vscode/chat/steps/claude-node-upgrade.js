@@ -11,5 +11,5 @@ module.exports = {
   order: 6980,
   needs: [],
   runs: ['fake'],
-  run: ({ check, until, sleep, ownWindow, root, OUT }) => require('../lib/claude-node-upgrade').run({ check, until, sleep, ownWindow, root, OUT }),
+  run: ({ check, shot, until, sleep, ownWindow, root, OUT }) => require('../lib/claude-node-upgrade').run({ check, shot, until, sleep, ownWindow, root, OUT }),
 };
