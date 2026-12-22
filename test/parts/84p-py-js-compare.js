@@ -31,6 +31,14 @@ module.exports = async ({ eq, root, note }) => {
   eq([P.shlex_quote(''), P.shlex_quote('a-b/c.d'), P.shlex_quote("it's"), P.shlex_quote('a b')], ["''", 'a-b/c.d', "'it'\"'\"'s'", "'a b'"], 'shlex.quote');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678)), '2026-01-02T03:04:05+00:00', 'isoformat in seconds, with +00:00');
   eq(P.isoformat(Date.UTC(2026, 0, 2, 3, 4, 5, 678), { timespec: 'microseconds' }), '2026-01-02T03:04:05.678000+00:00', 'isoformat in microseconds');
+  eq([null, false, true, 0, P.py_float(0), P.py_float(-0), NaN, 2.5, '', 'a', [], [0], {}, { a: 1 }].map(P.truthy),
+    [false, false, true, false, false, false, true, true, false, true, false, true, false, true], 'truthy as bool()');
+  eq([null, 'a', true, 1, 2.5, P.py_float(2), [], {}].map(P.type_name), ['NoneType', 'str', 'bool', 'int', 'float', 'float', 'list', 'dict'],
+    'type_name as type(v).__name__');
+  eq([{}, { a: [1] }, [], null, 'x', 1].map(P.is_dict), [true, true, false, false, false, false], 'is_dict as isinstance(v, dict)');
+  eq([{}, [], null, P.py_float(1)].map(P.is_object), [true, false, false, true], 'is_object: any object but a list');
+  const e = P.py_error('ValueError', 'bad value');
+  eq([e.name, e.message, e instanceof Error], ['ValueError', 'bad value', true], "py_error as ValueError('bad value')");
 
   const python = process.env.PYTHON || 'python3';
   const has = cp.spawnSync(python, ['--version'], { encoding: 'utf8' });

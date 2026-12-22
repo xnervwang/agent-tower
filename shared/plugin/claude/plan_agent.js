@@ -22,14 +22,17 @@ const os = require('os');
 const nodePath = require('path');
 
 const claude_data = require('./claude_data');
-const { PyFloat, json_dumps, match, os_path, shlex_quote } = require('./pycompat');
+const { PyFloat, json_dumps, match, os_path, shlex_quote, py_error: pyError } = require('./pycompat');
 
 /* Python's view of JSON values. */
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/* Any object but a list or a PyFloat is a dict here (a Set, an Error too), where pycompat's is_dict takes only a
+   plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint, a
+   function or a symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';
@@ -40,7 +43,8 @@ function typeName(v) {
   return 'dict';
 }
 
-/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. */
+/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. Unlike pycompat's truthy, an
+   object other than a list or a PyFloat counts by its own keys (an empty Set or an Error is false). */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;
@@ -49,12 +53,6 @@ function truthy(v) {
   if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
   if (typeof v === 'object') return Object.keys(v).length > 0;
   return Boolean(v);
-}
-
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
 }
 
 /* o.get(key, fallback), raising Python's AttributeError when `o` is not a dict. */

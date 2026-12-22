@@ -37,7 +37,8 @@ const SUPERVISORS = 'supervisors';
 
 const WINDOWS = process.platform === 'win32';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat is a
+   dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -54,7 +55,8 @@ function fspath(v) {
   throw new TypeError(`expected str, bytes or os.PathLike object, not ${typeName(v)}`);
 }
 
-/* Whether Python takes `v` as true: an empty list or dict is false, as are None, False, 0 and ''. */
+/* Whether Python takes `v` as true: an empty list or dict is false, as are None, False, 0 and ''. Unlike pycompat's
+   truthy, NaN is false, and any object (a PyFloat, a Set, an Error) counts by its own keys. */
 const truthy = (v) => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? Object.keys(v).length > 0 : Boolean(v));
 
 /* os.path.join(a, ...parts) for `parts` that are strings. */

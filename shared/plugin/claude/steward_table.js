@@ -47,7 +47,7 @@
  * "constructor".
  */
 const fs = require('fs');
-const { match, os_path, sleep } = require('./pycompat');
+const { match, os_path, sleep, is_object: isDict } = require('./pycompat');
 const claude_data = require('./claude_data');
 const { LOCK_SUFFIX, listed } = require('./plan_path');
 const { alive, here } = require('./proc_alive');
@@ -96,14 +96,13 @@ const TICKET_SECONDS = 30 * 60;
 
 const WINDOWS = process.platform === 'win32';
 
-/* Whether `v` is what Python reads as a dict: an object that is not a list (a Table is one). */
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /* `key in d` for dict `d`, whose keys are strings: an own key only, never an inherited name. */
 const has = (d, key) => isDict(d) && typeof key === 'string' && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, dflt). */
 const get = (d, key, dflt = null) => (has(d, key) ? d[key] : dflt);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. Unlike
+   pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false). */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'number') return v !== 0;
@@ -202,7 +201,8 @@ const readFailed = (e) => Boolean(e) && (typeof e.syscall === 'string' || e inst
 /* Whether `e` is what Python's OSError would have been. */
 const isOSError = (e) => Boolean(e) && typeof e.syscall === 'string';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat is a
+   dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';

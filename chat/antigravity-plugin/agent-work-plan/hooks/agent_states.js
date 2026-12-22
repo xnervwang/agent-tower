@@ -57,7 +57,8 @@ class AttributeError extends Error {
 
 const own = (d, k) => Object.prototype.hasOwnProperty.call(d, k);
 
-/* A JSON object, Python's dict. */
+/* A JSON object, Python's dict: any object but a list or a PyFloat (a Set, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PyFloat);
 
 /* Python's isinstance(v, (int, float)) and not isinstance(v, bool): load() gives a float as a PyFloat. */
@@ -66,7 +67,8 @@ const isNumber = (v) => typeof v === 'number' || v instanceof PyFloat;
 /* Python's v == 1 for a value read from JSON: True and 1.0 are equal to it. */
 const isOne = (v) => v === 1 || v === true || (v instanceof PyFloat && v.value === 1);
 
-/* Python's bool(v). */
+/* Python's bool(v). Unlike pycompat's truthy, an object other than a list or a PyFloat counts by its own keys (an
+   empty Set or an Error is false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;
@@ -77,7 +79,8 @@ function truthy(v) {
   return true;
 }
 
-/* The name of Python's type for a value read from JSON. */
+/* The name of Python's type for a value read from JSON. Unlike pycompat's type_name, a bigint, a function or a
+   symbol is a dict here. */
 function typeName(v) {
   if (typeof v === 'string') return 'str';
   if (typeof v === 'boolean') return 'bool';

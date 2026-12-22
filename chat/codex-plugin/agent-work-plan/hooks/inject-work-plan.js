@@ -60,7 +60,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 const zlib = require('zlib');
-const { PyFloat, py_float, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, run_cli, is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -87,14 +87,8 @@ const {
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int, as loads() here gives an int too large for a number. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -107,8 +101,6 @@ function typeName(v) {
   return typeof v;
 }
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, fallback) on a dict, raising what Python raised when `d` is not one. */
 function get(d, key, fallback = null) {
@@ -128,17 +120,6 @@ function numeric(v) {
   return undefined;
 }
 const num = (v) => (v instanceof PyFloat ? v.value : v);
-
-/* Whether Python takes `v` as true. */
-function truthy(v) {
-  if (v === null || v === undefined || v === false) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'bigint') return v !== 0n;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return true;
-}
 
 /* a == b as Python compares two values json.load gave: an int, a float and a bool by value, a list and a dict item by
    item; a value is equal to itself first, as Python's containers compare it, so the same NaN is equal to itself. */

@@ -31,6 +31,9 @@
  *     py_float(n) wherever it can be whole (json_dumps writes py_float(2) as 2.0, as Python wrote 2.0). An object whose
  *     keys look like integers is ordered differently by JavaScript (integer keys first, in order); the plugin's files
  *     have none.
+ *   - What Python makes of a value is written once below and taken from here: isinstance(v, dict) (is_dict, or the
+ *     looser is_object some modules use), bool(v) (truthy), the type name Python's messages give (type_name) and an
+ *     exception of one of Python's classes (py_error). A module that keeps one of its own says beside it how it differs.
  */
 const fs = require('fs');
 const os = require('os');
@@ -70,6 +73,47 @@ class PyFloat {
   valueOf() { return this.value; }
 }
 const py_float = (value) => new PyFloat(value);
+
+/* ── A value as Python reads it ──
+   What json.load gives is a dict (a plain object), a list, a str, an int or a float (a number, or a PyFloat), True or
+   False, or None (null, which undefined stands for too). */
+
+/* isinstance(v, dict): a plain object, or one made with no prototype. */
+const is_dict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+/* The looser test some modules take for isinstance(v, dict): any object but a list, so a PyFloat, a Set or an Error
+   as well. For what JSON.parse gives it is is_dict. */
+const is_object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/* bool(v): None, False, 0, '' and an empty list or dict are false, NaN is true; any other object is true. */
+function truthy(v) {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'number') return v !== 0;
+  if (v instanceof PyFloat) return v.value !== 0;
+  if (Array.isArray(v)) return v.length > 0;
+  if (is_dict(v)) return Object.keys(v).length > 0;
+  return Boolean(v);
+}
+
+/* type(v).__name__, as Python's messages name it: NoneType, str, bool, int, float, list, dict, and function for a
+   function; any other object is a dict, and any other value is named by its typeof (bigint, symbol). */
+function type_name(v) {
+  if (v === null || v === undefined) return 'NoneType';
+  if (typeof v === 'string') return 'str';
+  if (typeof v === 'boolean') return 'bool';
+  if (v instanceof PyFloat) return 'float';
+  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
+  if (Array.isArray(v)) return 'list';
+  if (typeof v === 'function') return 'function';
+  if (typeof v === 'object') return 'dict';
+  return typeof v;
+}
+
+/* An exception of Python's class `name` (ValueError, AttributeError, ...): an Error with that name. */
+function py_error(name, message) {
+  const e = new Error(message);
+  e.name = name;
+  return e;
+}
 
 /* Python's repr of float `n`: the shortest form that reads back as `n`, with ".0" on a whole one and Python's exponent
    (1e-07, 1e+16) past the range Python writes in full. */
@@ -490,6 +534,6 @@ function run_cli(main, { argv = process.argv.slice(2) } = {}) {
 }
 
 module.exports = {
-  SystemExit, PyFloat, py_float, json_dumps, json_loads, match, fullmatch, search, shlex_quote, repr_str, os_path,
-  OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
+  SystemExit, PyFloat, py_float, is_dict, is_object, truthy, type_name, py_error, json_dumps, json_loads, match, fullmatch, search,
+  shlex_quote, repr_str, os_path, OSError, is_os_error, given_paths, oserror, STRERROR, STRERROR_DARWIN, OS_CLASSES, isoformat, sleep, run_cli,
 };

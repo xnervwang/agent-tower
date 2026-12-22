@@ -200,7 +200,8 @@ const os_error = (e) => !!e && typeof e.syscall === 'string';
 const value_error = (e) => e instanceof ValueError || (!!e && e.code === 'ERR_INVALID_ARG_VALUE');
 
 const isPyFloat = (v) => v instanceof P.PyFloat;
-/* isinstance(v, dict) for a value read from JSON. */
+/* isinstance(v, dict) for a value read from JSON: any object but a list, a PyFloat, a set, a pattern or a Map (bytes,
+   an Error too), where pycompat's is_dict takes only a plain object. */
 const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !isPyFloat(v) && !(v instanceof Set) && !(v instanceof RegExp)
   && !(v instanceof Map);
 /* isinstance(v, int) for a value read from JSON: a bool is an int, and a number read with a fraction or an exponent is a

@@ -65,7 +65,8 @@ const os = require('os');
 const nodePath = require('path');
 const tty = require('tty');
 
-const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, py_float, is_os_error, given_paths, oserror, run_cli, is_dict: isDict,
+  truthy } = require('./pycompat');
 const A = require('./plan_agent');
 const planCommon = require('./plan_common');
 
@@ -118,23 +119,10 @@ function keysOf(d) {
   return [...read, ...keys.filter((k) => !known.has(k))];
 }
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* d.get(key) on a dict: its value at `key`, or null. */
 const get = (d, key) => (isDict(d) && hasOwn(d, key) && d[key] !== undefined ? d[key] : null);
 /* Whether `v` is a Python int (not a bool): a whole JavaScript number, or a BigInt. */
 const isInt = (v) => (typeof v === 'number' && Number.isInteger(v)) || typeof v === 'bigint';
-
-/* Whether Python takes `v` as true: None, False, 0, 0.0, '' and an empty list or dict are false. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'bigint') return v !== 0n;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 
 /* The characters str.isspace() is true of, which strip() and split() take away. */
 const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'

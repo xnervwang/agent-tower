@@ -28,7 +28,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy, type_name: typeName,
+  py_error: pyError } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -51,39 +52,6 @@ const {
 let in_panel = planPath.in_panel;
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
-
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
-
-/* Python's name for the type of `v`, as its messages give it. */
-function typeName(v) {
-  if (v === null || v === undefined) return 'NoneType';
-  if (typeof v === 'string') return 'str';
-  if (typeof v === 'boolean') return 'bool';
-  if (v instanceof PyFloat) return 'float';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
-  if (Array.isArray(v)) return 'list';
-  if (typeof v === 'function') return 'function';
-  if (typeof v === 'object') return 'dict';
-  return typeof v;
-}
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 
 /* d.get(key, dflt): the value of an own key, else `dflt`; the AttributeError Python raised when `d` is not a dict. */
 function dictGet(d, key, dflt = null) {

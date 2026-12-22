@@ -70,7 +70,7 @@ class OverflowError extends Error {
   constructor(message) { super(message); this.name = 'OverflowError'; }
 }
 
-/* Whether `v` is a dict: a Map (as loads() gives one) or an object of no class. */
+/* Whether `v` is a dict: a Map (as loads() gives one) or an object of no class; pycompat's is_dict takes no Map. */
 function isDict(v) {
   if (v instanceof Map) return true;
   if (v === null || typeof v !== 'object' || Array.isArray(v) || v instanceof PyFloat) return false;
@@ -83,7 +83,9 @@ const dictGet = (d, k, fallback = null) => (hasKey(d, k) ? (d instanceof Map ? d
 /* The entries of dict `d` in order. */
 const entriesOf = (d) => (d instanceof Map ? [...d.entries()] : Object.keys(d).map((k) => [k, d[k]]));
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int (loads() gives an int too large for a number as one) and an object other than a dict or a list is named by its
+   typeof (a Set, an Error). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -96,7 +98,7 @@ function typeName(v) {
   return typeof v;
 }
 
-/* bool(v) as Python gives it. */
+/* bool(v) as Python gives it. Unlike pycompat's truthy, a Map (as loads() gives a dict) counts by its size. */
 function truthy(v) {
   if (v === null || v === undefined || v === false || v === '' || v === 0 || v === 0n) return false;
   if (v instanceof PyFloat) return v.value !== 0;

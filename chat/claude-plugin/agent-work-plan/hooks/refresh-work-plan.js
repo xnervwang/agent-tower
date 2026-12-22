@@ -98,7 +98,8 @@ class UnicodeDecodeError extends ValueError {
 
 const ON_WINDOWS = process.platform === 'win32';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint is an
+   int, a Set a set and a Buffer bytes. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -112,10 +113,14 @@ function typeName(v) {
   return typeof v;
 }
 
+/* Any object but a list, a set, bytes or a PyFloat is a dict here (a Map, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Set) && !Buffer.isBuffer(v)
   && !(v instanceof PyFloat);
 
-/* Whether Python takes `v` as true: None, False, zero and every empty string, list, dict or set are false. */
+/* Whether Python takes `v` as true: None, False, zero and every empty string, list, dict or set are false. Unlike
+   pycompat's truthy, a Set or a Map counts by its size, bytes by their length, and any other object by its own keys
+   (an Error is false). */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;

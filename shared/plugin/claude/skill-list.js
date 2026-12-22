@@ -118,7 +118,8 @@ class AttributeError extends Error {
 const WINDOWS = process.platform === 'win32';
 const SEPS = WINDOWS ? '\\/' : '/';
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a Buffer is
+   bytes. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -131,10 +132,14 @@ function typeName(v) {
   return typeof v;
 }
 
+/* Any object but a list, bytes or a PyFloat is a dict here (a Set, a Map, an Error too), where pycompat's is_dict
+   takes only a plain object. */
 const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !Buffer.isBuffer(v) && !(v instanceof PyFloat);
 const own = (d, k) => Object.prototype.hasOwnProperty.call(d, k);
 
-/* Whether Python takes `v` as true: None, False, zero and every empty string, list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, zero and every empty string, list or dict are false; NaN is true.
+   Unlike pycompat's truthy, bytes count by their length, any other object but a PyFloat by its own keys (an empty
+   Set or an Error is false), and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;

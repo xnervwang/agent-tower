@@ -19,7 +19,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, py_float, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, py_float, run_cli, is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
 const { SKILLS_SUFFIX, plan_file, read_skills, side_file } = require('./plan_path');
 
 const WINDOWS = process.platform === 'win32';
@@ -45,7 +45,8 @@ let stderr = (t) => DEFAULT_IO.err(t);
 
 /* ── Python's values ── */
 
-/* The name Python gives the type of `v`, a value json.load can give. */
+/* The name Python gives the type of `v`, a value json.load can give. Unlike pycompat's type_name, a bigint or a
+   symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -57,15 +58,6 @@ function typeName(v) {
   return 'dict';
 }
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => Object.prototype.hasOwnProperty.call(d, key) && d[key] !== undefined;
 /* d.get(key), raising what Python raised when `d` is not a dict. */
 function pget(d, key) {
@@ -78,16 +70,6 @@ function pitem(d, key) {
   if (!isDict(d)) throw new TypeError(`'${typeName(d)}' object is not subscriptable`);
   if (!has(d, key)) throw pyError('KeyError', reprStr(key));
   return d[key];
-}
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
 }
 
 /* The number Python reads `v` as in arithmetic and comparisons (a bool as 0 or 1), or null for one that is not a number. */

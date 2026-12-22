@@ -31,8 +31,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const nodePath = require('path');
-const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror, isoformat,
-  sleep } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, match, search, shlex_quote, os_path, is_os_error, given_paths, oserror,
+  isoformat, sleep, is_dict: isDict, truthy, type_name: typeName, py_error: pyError } = require('./pycompat');
 const claude_data = require('./claude_data');
 const A = require('./plan_agent');
 const source_ids = require('./source_ids');
@@ -43,28 +43,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* ── Python's reading of values ── */
 
-/* Python's name for the type of `v`, as its messages give it. */
-function typeName(v) {
-  if (v === null || v === undefined) return 'NoneType';
-  if (typeof v === 'string') return 'str';
-  if (typeof v === 'boolean') return 'bool';
-  if (v instanceof PyFloat) return 'float';
-  if (typeof v === 'number') return Number.isInteger(v) ? 'int' : 'float';
-  if (Array.isArray(v)) return 'list';
-  if (typeof v === 'function') return 'function';
-  if (typeof v === 'object') return 'dict';
-  return typeof v;
-}
-
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own. */
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key) on a dict: its value at `key`, or null. */
@@ -78,15 +56,6 @@ function pget(d, key) {
 const isNumber = (v) => typeof v === 'number' || v instanceof PyFloat;
 const num = (v) => (v instanceof PyFloat ? v.value : v);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 

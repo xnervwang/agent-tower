@@ -210,7 +210,7 @@ function loads(text) {
   return got;
 }
 
-/* Whether `v` is a dict: a Map, or an object of no class. */
+/* Whether `v` is a dict: a Map, or an object of no class. pycompat's is_dict takes no Map; loads() here gives one. */
 function isDict(v) {
   if (v instanceof Map) return true;
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;

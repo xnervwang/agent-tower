@@ -40,7 +40,7 @@ const fs = require('fs');
 const path = require('path');
 const tty = require('tty');
 
-const { run_cli } = require('./pycompat');
+const { run_cli, is_dict: isDict } = require('./pycompat');
 const A = require('./plan_agent');
 const { data_dir, read_payload, settings, utf8_output } = require('./plan_common');
 const scheduling = require('./scheduling');
@@ -68,9 +68,6 @@ class UnicodeEncodeError extends Error {
 
 /* The characters str.strip() takes off, those str.isspace() is true for: wider than String.prototype.trim()'s. */
 const ONLY_SPACE = /^[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/u;
-
-/* Whether `v` is what json.loads gives as a dict: a plain object (a float it read is a PyFloat, an object too). */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 
 /* ntpath.splitdrive(p): [drive, rest], the drive a letter and colon or a UNC \\server\share. */
 function splitdrive(p) {

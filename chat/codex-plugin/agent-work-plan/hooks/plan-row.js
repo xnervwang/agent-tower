@@ -51,7 +51,8 @@
  */
 const fs = require('fs');
 const nodePath = require('path');
-const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli } = require('./pycompat');
+const { PyFloat, SystemExit, json_dumps, match, py_float, os_path, is_os_error, given_paths, oserror, run_cli,
+  is_dict: isDict, truthy, py_error: pyError } = require('./pycompat');
 const plan_path = require('./plan_path');
 
 const {
@@ -69,7 +70,8 @@ const WINDOWS = process.platform === 'win32';
 
 const isFloat = (v) => v instanceof PyFloat;
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a bigint, a
+   function or a symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -80,15 +82,6 @@ function typeName(v) {
   return 'dict';
 }
 
-/* An exception under Python's class name `name`. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.loads gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, fallback) on a dict. */
 const getd = (d, key, fallback = null) => (has(d, key) ? d[key] : fallback);
@@ -96,16 +89,6 @@ const getd = (d, key, fallback = null) => (has(d, key) ? d[key] : fallback);
 const attr = (args, name) => (args && args[name] !== undefined ? args[name] : null);
 /* `v` is None. */
 const none = (v) => v === null || v === undefined;
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (none(v)) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (isFloat(v)) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 
 /* d[key] = value, a key "__proto__" kept as a key. */
 const put = (d, key, value) => Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });

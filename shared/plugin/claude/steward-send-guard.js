@@ -64,7 +64,8 @@ const os_error = (e) => !!e && typeof e.syscall === 'string';
 const value_error = (e) => e instanceof ValueError || (!!e && e.code === 'ERR_INVALID_ARG_VALUE');
 
 const isPyFloat = (v) => v instanceof P.PyFloat;
-/* isinstance(v, dict) for a value read from JSON. */
+/* isinstance(v, dict) for a value read from JSON: any object but a list, a PyFloat or a pattern (a Set, a Map, bytes,
+   an Error too), where pycompat's is_dict takes only a plain object. */
 const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !isPyFloat(v) && !(v instanceof RegExp);
 /* isinstance(v, int) for a value read from JSON: a bool is an int, a number read with a fraction or an exponent is a
    PyFloat, and a whole number too long for a double (Infinity here) is still an int. */
@@ -77,7 +78,8 @@ const get = (d, k, fallback = null) => (d !== null && typeof d === 'object' && t
 const in_table = (table, k) => typeof k === 'string' && table !== null && typeof table === 'object'
   && Object.prototype.propertyIsEnumerable.call(table, k);
 
-/* bool(v). */
+/* bool(v). Unlike pycompat's truthy, an object other than a list or a PyFloat counts by its own keys (an empty Set or
+   an Error is false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (v === true) return true;

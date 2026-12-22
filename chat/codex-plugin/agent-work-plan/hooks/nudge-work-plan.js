@@ -56,7 +56,8 @@
  */
 const fs = require('fs');
 
-const { PyFloat, py_float, json_dumps, search, os_path, run_cli } = require('./pycompat');
+const { PyFloat, py_float, json_dumps, search, os_path, run_cli, is_dict: isDict,
+  py_error: pyError } = require('./pycompat');
 const planPath = require('./plan_path');
 const changesModule = require('./changes');
 
@@ -99,19 +100,12 @@ const DEFAULT_IO = {
 
 /* ── The few pieces of Python the code below relies on ── */
 
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
-
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key) on a dict. */
 const get = (d, key) => (has(d, key) && d[key] !== undefined ? d[key] : null);
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a Set is a set,
+   and any value but None, a str, a bool, a number, a list or a dict is an object (a bigint, a function, a Map). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';
@@ -136,7 +130,8 @@ function item(d, key) {
   return d[key];
 }
 
-/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. */
+/* bool(v): None, False, a zero, '' and an empty list or dict are false; NaN is true. Unlike pycompat's truthy, a Set
+   counts by its size and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined) return false;
   if (typeof v === 'boolean') return v;

@@ -27,7 +27,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { PyFloat, json_dumps, run_cli } = require('./pycompat');
+const { PyFloat, json_dumps, run_cli, is_dict: isDict, truthy } = require('./pycompat');
 
 const planPath = require('./plan_path');
 
@@ -58,22 +58,10 @@ const DEFAULT_IO = {
   err: (t) => { fs.writeSync(2, String(t)); },
 };
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own. */
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key): its value at `key`, or null. */
 const get = (d, key) => (has(d, key) && d[key] !== undefined ? d[key] : null);
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 
 /* A count kept in the turn mark: an int as it was written, anything else (a float, a flag, text) as none. The mark's
    reader gives a number written with a fraction or an exponent as PyFloat, so a plain number here is an int. */

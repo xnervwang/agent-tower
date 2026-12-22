@@ -41,7 +41,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 
-const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep } = require('./pycompat');
+const { json_dumps, os_path, is_os_error, given_paths, oserror, sleep, is_dict } = require('./pycompat');
 const { check_title, listed, model_choice, model_name, note_renamed, read_model, read_title, recent_titling,
   refused_write, title_fault, title_rule, write_atomic, TITLING_SUFFIX } = require('./plan_common');
 const steward_table = require('./steward_table');
@@ -90,13 +90,6 @@ const OLD_BUILD = ' The VS Code window "%s" shows it but took no request; it may
 const WIN = process.platform === 'win32';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-function is_dict(v) {
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-}
-
 /* dict.get(key): the value, or null (None) when `o` has no such key. A Map is read as a dict too. */
 function get(o, key) {
   if (o instanceof Map) return o.has(key) ? o.get(key) : null;
@@ -108,7 +101,8 @@ function attr(o, name, dflt) {
   return o !== null && o !== undefined && o[name] !== undefined ? o[name] : dflt;
 }
 
-/* Python's truth of `v`: an empty string, list or dict is false, any other object true. */
+/* Python's truth of `v`: an empty string, list or dict is false, any other object true. Unlike pycompat's truthy, a
+   Set or a Map counts by its size, NaN is false and a PyFloat is true. */
 function truthy(v) {
   if (typeof v === 'string' || Array.isArray(v)) return v.length > 0;
   if (v instanceof Map || v instanceof Set) return v.size > 0;

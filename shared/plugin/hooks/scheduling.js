@@ -39,7 +39,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep } = require('./pycompat');
+const { json_dumps, json_loads, os_path, is_os_error, oserror, sleep, is_object: isDict } = require('./pycompat');
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
@@ -73,11 +73,11 @@ class UnicodeEncodeError extends Error {
 
 /* ── Python's reading of a value from JSON ── */
 
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /* dict.get(key): the value, or null when `d` has no such key of its own. */
 const get = (d, key) => (Object.prototype.hasOwnProperty.call(d, key) ? d[key] : null);
 
-/* Python's truth value: None, False, 0, "" and an empty list or dict are false; NaN is true. */
+/* Python's truth value: None, False, 0, "" and an empty list or dict are false; NaN is true. Unlike pycompat's
+   truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false || v === 0 || v === '') return false;
   if (Array.isArray(v)) return v.length > 0;
@@ -87,7 +87,8 @@ function truthy(v) {
 /* `a or b`. */
 const or = (a, b) => (truthy(a) ? a : b);
 
-/* The name of the Python type a value read from JSON had (a whole number is taken for an int). */
+/* The name of the Python type a value read from JSON had (a whole number is taken for an int). Unlike pycompat's
+   type_name, a bigint, a PyFloat, a function or a symbol is a dict here. */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'boolean') return 'bool';

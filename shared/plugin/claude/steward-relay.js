@@ -225,7 +225,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const tty = require('tty');
 
-const { match, os_path, oserror, sleep, run_cli } = require('./pycompat');
+const { match, os_path, oserror, sleep, run_cli, is_object: is_dict } = require('./pycompat');
 const { SESSION_NAME, listed } = require('./plan_path');
 const { epoch, note_suggestion, read_title, refused_write, title_fault, utc_minute, utf8_output } = require('./plan_common');
 const A = require('./plan_agent');
@@ -347,8 +347,9 @@ function splitlines(s) {
   return out;
 }
 const own = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
-const is_dict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/* bool(v). Unlike pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set
+   false) and a bigint is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;

@@ -41,7 +41,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { SystemExit, json_dumps, json_loads, py_float, os_path, run_cli } = require('./pycompat');
+const { SystemExit, json_dumps, json_loads, py_float, os_path, run_cli, py_error: pyError,
+  is_object: isDict } = require('./pycompat');
 
 // Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
 // Claude Code reads both on every event; Codex and Antigravity read only decision and reason on Stop.
@@ -54,14 +55,6 @@ const GRACE = 0.5;
 
 const has = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const get = (o, k) => (has(o, k) ? o[k] : undefined);
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/* An exception of one of Python's own classes: `name` is the class name a caller and a message show. */
-function pyError(name, message) {
-  const e = new Error(message);
-  e.name = name;
-  return e;
-}
 
 // The characters str.strip() removes: those str.isspace() accepts, which include \x1c-\x1f and \x85 and not \ufeff.
 const EDGES = /^[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;

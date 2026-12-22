@@ -40,6 +40,7 @@ const { is_message } = require('./messaging');
 const { alive, claude_record_elsewhere } = require('./proc_alive');
 const agent_states = require('./agent_states');
 const steward_table = require('./steward_table');
+const { is_object: isDict } = require('./pycompat');
 
 const TAIL_BYTES = 4 * 1024 * 1024;
 const MAX_REPLY_CHARS = 6000;
@@ -95,9 +96,10 @@ function cmpStr(a, b) {
 }
 
 const own = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
-const isDict = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. */
+/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false; NaN is true. Unlike
+   pycompat's truthy, any object but a list counts by its own keys (a PyFloat is true, an empty Set false) and a bigint
+   is true. */
 function truthy(v) {
   if (v === null || v === undefined || v === false) return false;
   if (typeof v === 'number') return v !== 0;
@@ -165,7 +167,8 @@ const read_json = (file) => load_json(DECODER.decode(fs.readFileSync(file)));
 const readFailed = (e) => Boolean(e) && (typeof e.syscall === 'string' || e instanceof SyntaxError
   || e.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' || e.code === 'ERR_INVALID_ARG_VALUE');
 
-/* Python's name for the type of `v`, as its messages give it; `isFloat` for a whole number Python read as a float. */
+/* Python's name for the type of `v`, as its messages give it; `isFloat` for a whole number Python read as a float.
+   Unlike pycompat's type_name, a PyFloat is a dict here: this module keeps a float as a number with `isFloat`. */
 function typeName(v, isFloat = false) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';

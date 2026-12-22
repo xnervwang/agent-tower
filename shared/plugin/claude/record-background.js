@@ -21,7 +21,7 @@
 const fs = require('fs');
 const nodePath = require('path');
 
-const { SystemExit, json_dumps, run_cli } = require('./pycompat');
+const { SystemExit, json_dumps, run_cli, is_dict: isDict } = require('./pycompat');
 const planCommon = require('./plan_common');
 
 const IMPORTED = ['data_dir', 'plan_file', 'read_payload', 'side_file', 'write_quietly'];
@@ -46,8 +46,6 @@ const WINDOWS = process.platform === 'win32';
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* Whether `v` is what json.loads gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own (`key in d`). */
 const has = (d, key) => Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key): the value at `key`, or null. */
@@ -55,7 +53,8 @@ const get = (d, key) => (has(d, key) && d[key] !== undefined ? d[key] : null);
 /* d[key] = value, as an own key whatever its name ("__proto__" included). */
 const put = (d, key, value) => Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
 
-/* Python's name for the type of `v`, as its messages give it. */
+/* Python's name for the type of `v`, as its messages give it. Unlike pycompat's type_name, a PyFloat or any
+   object other than a list or a dict is named by its typeof (object). */
 function typeName(v) {
   if (v === null || v === undefined) return 'NoneType';
   if (typeof v === 'string') return 'str';

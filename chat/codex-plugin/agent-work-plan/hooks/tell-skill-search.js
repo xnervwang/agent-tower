@@ -22,7 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { json_dumps, py_float, PyFloat, shlex_quote, run_cli } = require('./pycompat');
+const { json_dumps, py_float, PyFloat, shlex_quote, run_cli, is_dict: isDict, truthy } = require('./pycompat');
 
 const planPath = require('./plan_path');
 const { _read_object } = require('./plan_common');
@@ -46,22 +46,10 @@ const {
 
 /* --- The few Python semantics the code below relies on ------------------------------------------------------------ */
 
-/* Whether `v` is what json.load gives as a dict: a plain object. */
-const isDict = (v) => v !== null && typeof v === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 /* Whether dict `d` has `key` of its own. */
 const has = (d, key) => isDict(d) && Object.prototype.hasOwnProperty.call(d, key);
 /* d.get(key, fallback). */
 const dget = (d, key, fallback = null) => (has(d, key) && d[key] !== undefined ? d[key] : fallback);
-
-/* Whether Python takes `v` as true: None, False, 0, '' and an empty list or dict are false, NaN is true. */
-function truthy(v) {
-  if (v === null || v === undefined) return false;
-  if (typeof v === 'number') return v !== 0;
-  if (v instanceof PyFloat) return v.value !== 0;
-  if (Array.isArray(v)) return v.length > 0;
-  if (isDict(v)) return Object.keys(v).length > 0;
-  return Boolean(v);
-}
 
 /* The characters str.isspace() is true of, which strip() takes away. */
 const SPACE = '\t\n\u000b\u000c\r\u001c\u001d\u001e\u001f \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006'
