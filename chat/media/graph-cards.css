@@ -3,12 +3,12 @@
    All rights reserved. */
 
 /* The cards and lines of media/graph-cards.js, for the agent map view and the dependency graph tab. Colours come from
-   the theme; the three agents' marks are the colours of Agent Tower's icon, a shade deeper on a light theme. */
+   the theme; the agents' marks are their colours in media/palette.css, the deep ones on a light theme. */
 :root, body {
-  --gc-claude: #ff8a5b;
-  --gc-codex: #3dd68c;
-  --gc-opencode: #5aa9ff;
-  --gc-antigravity: #c792ea;
+  --gc-claude: var(--palette-claude-code-icon);
+  --gc-codex: var(--palette-codex-icon);
+  --gc-opencode: var(--palette-opencode-icon);
+  --gc-antigravity: var(--palette-antigravity-icon);
   --gc-mark-ink: #1b1b1b;
   --gc-fg: var(--vscode-foreground, #cccccc);
   --gc-dim: var(--vscode-descriptionForeground, #9d9d9d);
@@ -28,10 +28,10 @@
   --gc-pill: color-mix(in srgb, var(--gc-fg) 14%, transparent);
 }
 body.vscode-light {
-  --gc-claude: #e5693a;
-  --gc-codex: #1ea865;
-  --gc-opencode: #2f83e6;
-  --gc-antigravity: #9b5fd0;
+  --gc-claude: var(--palette-claude-code-deep);
+  --gc-codex: var(--palette-codex-deep);
+  --gc-opencode: var(--palette-opencode-deep);
+  --gc-antigravity: var(--palette-antigravity-deep);
   --gc-mark-ink: #ffffff;
   --gc-card: color-mix(in srgb, var(--gc-ground) 97%, var(--gc-fg) 3%);
   --gc-card-hover: color-mix(in srgb, var(--gc-ground) 93%, var(--gc-fg) 7%);
