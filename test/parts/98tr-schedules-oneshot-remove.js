@@ -281,9 +281,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const W = require(path.join(root, 'src', 'scheduled-tasks', 'words.js'));
     const at = START + 3 * DAY;
     eq([W.removalText(at, START, 'en'), W.removalText(at, at - 5 * HOUR, 'en'), W.removalText(at, at - 20 * MIN, 'en'), W.removalText(at, at - 10e3, 'en'), W.removalText(at, at + MIN, 'en'),
-      W.removalText(at, at - DAY, 'en')],
+      W.removalText(at, at - DAY, 'en'), W.removalText(at, at - DAY + 5 * MIN, 'en'), W.removalText(at, at - 23 * HOUR, 'en')],
     ['Removed automatically in 3 days', 'Removed automatically in 5 hours', 'Removed automatically in 20 minutes', 'Removed automatically within a minute',
-      'Removed automatically within a minute', 'Removed automatically in 1 day'], 'how long a one-time task has left, in English');
+      'Removed automatically within a minute', 'Removed automatically in 1 day', 'Removed automatically in 1 day', 'Removed automatically in 23 hours'],
+    'how long a one-time task has left, in English; hours that round to a whole day are a day');
     eq([W.removalText(at, START, 'zh-cn'), W.removalText(at, at - 5 * HOUR, 'zh-cn'), W.removalText(at, at - 20 * MIN, 'zh-cn'), W.removalText(at, at - 10e3, 'zh-cn')],
       ['3 天后自动移除', '5 小时后自动移除', '20 分钟后自动移除', '1 分钟内自动移除'], 'and in Simplified Chinese');
     const m = make();

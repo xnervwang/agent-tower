@@ -259,7 +259,8 @@ function removalText(at, now = Date.now(), lang = 'en') {
   const r = textFor(lang).removesIn;
   const left = Number(at) - Number(now);
   if (!(left >= MINUTE_MS)) return r.soon;
-  if (left >= DAY_MS) return r.days(Math.max(1, Math.round(left / DAY_MS)));
+  /* Hours that round to a whole day are a day. */
+  if (left >= DAY_MS || Math.round(left / HOUR_MS) >= 24) return r.days(Math.max(1, Math.round(left / DAY_MS)));
   if (left >= HOUR_MS) return r.hours(Math.round(left / HOUR_MS));
   return r.minutes(Math.ceil(left / MINUTE_MS));
 }
