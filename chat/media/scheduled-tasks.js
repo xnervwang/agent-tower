@@ -70,8 +70,13 @@
     const c = el('div', 'map-card bg-row bg-schedule');
     const line = el('span', 'map-line');
     line.append(el('span', `map-dot dot-${DOTS.includes(t.dot) ? t.dot : 'idle'}`), el('span', 'map-name', name));
-    /* How often it runs, in the host's words (VS Code's language), on a line of its own. */
-    const often = words(freq.text, 200) ? el('span', 'map-meta map-sched-freq', words(freq.text, 200)) : null;
+    /* How often it runs, in the host's words (VS Code's language), on a line of its own, drawn as a part as the other
+       lines are: a line keeps the room left of its parts for their dots out of sight (chat-composer.css .map-meta). */
+    let often = null;
+    if (words(freq.text, 200)) {
+      often = el('span', 'map-meta map-sched-freq');
+      metaParts(often, [words(freq.text, 200)]);
+    }
     const when = el('span', 'map-meta');
     const parts = [];
     if (words(st.text, 300)) parts.push(el('span', `map-sched-status tone-${toneOf(st.tone)}`, words(st.text, 300)));

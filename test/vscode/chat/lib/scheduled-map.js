@@ -45,6 +45,9 @@ function read() {
   const rows = sec ? [...sec.querySelectorAll('.map-item')].map((it) => ({
     key: it.dataset.key || '', name: text(it.querySelector('.map-name')), lines: [...it.querySelectorAll('.map-meta')].map(text), title: (it.querySelector('.map-card') || {}).title || '',
     freq: text(it.querySelector('.map-sched-freq')),
+    /* Whether the frequency's words start inside the card's text column: a line clips the room left of its parts. */
+    freqWhole: (() => { const l = it.querySelector('.map-sched-freq'), p = l && l.querySelector('.map-part'), n = it.querySelector('.map-name');
+      return !!p && !!n && p.getBoundingClientRect().left >= n.getBoundingClientRect().left - 1; })(),
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
   })) : [];
@@ -130,7 +133,7 @@ async function run(t) {
     check(!!mine && /^SCHEDULED TASKS ?2$|^Scheduled tasks ?2$/i.test(listed.heading) && /next .* GMT\+9|next .* JST/.test(mine.lines[1]) && /your time /.test(mine.lines[1])
       && mine.dot.includes('dot-timer') && mine.buttons.map((b) => b.text).join() === 'Run now,Pause,Edit,Delete' && mine.buttons.every((b) => !b.off),
     "scheduled-map: the map's Scheduled tasks section lists the user's task with its next run in its zone and in the reader's, and its four buttons", listed || await now());
-    check(!!mine && mine.freq === 'Weekdays at 09:03 · 3 9 * * 1-5' && mine.lines[0] === mine.freq && mine.title.split('\n')[1] === `Cron: 3 9 * * 1-5 · Time zone: ${ZONE}`,
+    check(!!mine && mine.freq === 'Weekdays at 09:03 · 3 9 * * 1-5' && mine.freqWhole && mine.lines[0] === mine.freq && mine.title.split('\n')[1] === `Cron: 3 9 * * 1-5 · Time zone: ${ZONE}`,
       'scheduled-map: each card says how often its task runs on a line under its name, and its hover text names the whole cron line and the zone', mine || null);
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);

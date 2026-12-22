@@ -103,6 +103,7 @@ test('a task\'s card says how often it runs, on a line of its own under its name
     ['map-meta', 'next Mon, Dec 21, 09:03 EST · your time Mon, Dec 21, 06:03 PST'], ['map-meta map-sched-last', 'last Failed · the agent could not sign in · 2h ago']],
   'how often first, then its next run and its last');
   assert.match(card.title, /^Morning triage\nCron: 3 9 \* \* 1-5 · Time zone: America\/New_York\nNext run: /);
+  assert.deepEqual(lines[0].children.map((p) => p.className), ['map-part'], 'drawn as a part of its line, as the other lines are, so that the line\'s clipped room left of it cuts nothing');
   const zh = ST.mapItems([row({ freq: { text: '工作日 09:03 · 3 9 * * 1-5', title: 'cron：3 9 * * 1-5 · 时区：America/New_York' } })], { el, metaParts, acting: new Set() })[0];
   assert.equal(zh.find(has('map-sched-freq')).textContent, '工作日 09:03 · 3 9 * * 1-5', 'in the words the host gave, VS Code\'s language');
   assert.equal(ST.mapItems([row({ freq: { text: 42 } })], { el, metaParts, acting: new Set() })[0].find(has('map-sched-freq')), null, 'no line for words that are not a string');
