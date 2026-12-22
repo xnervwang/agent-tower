@@ -161,6 +161,15 @@ async function run(t) {
     }
     const listed = (await h.show()) ? await h.wait((rs) => convs.every((c) => rowOf(rs, c.id)) && !!rowOf(rs, plain.id), 45000) : null;
     if (!check(!!listed, `${NAME}: the session list lists the five conversations`, listed || await h.rows().catch(() => null))) return;
+    /* Each of the five in a tab: one whose tab another start closed is opened again here, before any task is made. */
+    const openTab = async (id, source) => {
+      if (await labelOf(id)) return true;
+      await w.call('await vscode.commands.executeCommand("agentTower.openConversation", arg); return true;', { sourceId: source, sessionId: id, title: '' }).catch(() => {});
+      return !!await until(() => labelOf(id), 20000, 300);
+    };
+    for (const [id, source, label] of [...convs.map((c) => [c.id, c.source, c.label]), [plain.id, ocSource, 'other OpenCode']]) {
+      if (!check(await openTab(id, source), `${NAME}: the ${label} conversation has a tab`, await tabIds())) return;
+    }
 
     // S3. A task for each of the four: the clock on its row and its tab.
     const tasks = {};
