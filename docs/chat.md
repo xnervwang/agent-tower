@@ -19,9 +19,11 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 **New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
-Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
+Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs. Setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
 
-A grey agent icon on the **New** bar means Agent Tower couldn't find that agent's program on your machine. If you try to start a conversation with that agent, a dialog says `<Agent> is not installed.` and shows the install command. **Install <Agent>** (for OpenCode, **Download OpenCode**) runs the command in a VS Code terminal named `Install <Agent>`. If you install it yourself, click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it. **How to Install** opens the agent's section of [Install the agents](install-agents.md#let-agent-tower-install-it). If the program is installed but still not found, see [If Agent Tower still can't find it](install-agents.md#if-agent-tower-still-cant-find-it).
+A grey agent icon on the **New** bar means Agent Tower couldn't find that agent's program on your machine. If you try to start a conversation with that agent, a dialog says `<Agent> is not installed.` and shows the install command. **Install <Agent>** (for OpenCode, **Download OpenCode**) runs the command in a VS Code terminal named `Install <Agent>`.
+
+If you install it yourself, click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it. **How to Install** opens the agent's section of [Install the agents](install-agents.md#let-agent-tower-install-it). If the program is installed but still not found, see [If Agent Tower still can't find it](install-agents.md#if-agent-tower-still-cant-find-it).
 
 Other ways to start a conversation use the same agent:
 
@@ -60,7 +62,11 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 A chat tab's icon is a large white letter on a rounded square that fills the icon. Claude Code has a **C** on orange, Codex an **X** on green, Antigravity an **A** on magenta and OpenCode an **O** on blue. The orange, green and blue match the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A tab can stay open after its program stops: Claude Code's program leaves a conversation that has been idle for a while, and starts again with your next message, so the tab's icon turns into the outline and back. An outline with the letter in the agent's colour also marks a conversation that nothing runs in the **Conversations** sidebar, a tab VS Code restored and has not shown yet, and a Codex tab whose conversation could not be resumed. The stripe at the start of a row in the sidebar, not the icon, says whether a tab is open. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
+The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A chat tab can stay open after its program stops. When a Claude Code conversation has been idle for a while, its program exits and the tab's icon changes to an outline. Your next message starts the program again, and the square fills in.
+
+In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears on a tab VS Code has restored but hasn't shown yet, and on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
+
+In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
 For all four agents, a dot on the top right corner of the square shows the conversation's status. A black ring surrounds the dot without shifting the square or the letter.
 
@@ -68,7 +74,7 @@ For all four agents, a dot on the top right corner of the square shows the conve
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
 - No dot: None of these.
 
-A [supervisor](supervisor.md)'s tab has a gold crown in place of the letter, on the same filled square or in the same outline, with the same dots. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
+A [supervisor](supervisor.md)'s tab shows a gold crown in place of the letter. The square's fill or outline and the status dots work as they do on other chat tabs. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
 ### While a conversation opens
 
@@ -478,7 +484,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
 
-![A Claude Code conversation's Agent map in place of the conversation: its supervisor and a conversation waiting on it on the left, the conversation and its plan rows in the middle, what its rows wait on on the right, the message box still below](../images/shots/chat-agent-map-view.png)
+![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for.](../images/shots/chat-agent-map-view.png)
 
 To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
@@ -507,7 +513,7 @@ Click the conversation's row to replace the list with its details: whether the m
 
 In Claude Code, if a working subagent has a request waiting, you see that status in its details. Otherwise, the details show `Now` with the call the subagent is running or `Last` with its most recent call. If neither appears, you see the step Claude Code last reported. When you view the subagent's tool calls, each call involving a file shows the file name without its folder.
 
-In Codex conversations, the list shows the conversation's own card, a section for subagents, and sections for work left running. The Codex list shows subagents under **Sub-agents**. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
+In Codex conversations, the list shows the conversation's own card, a **Sub-agents** section, and sections for work left running. Click a subagent to open it in a chat tab. A bell marks a subagent with a reply you haven't read.
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 
