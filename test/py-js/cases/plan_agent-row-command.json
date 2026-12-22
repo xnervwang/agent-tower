@@ -1,0 +1,184 @@
+{
+ "module": "plan_agent",
+ "about": "row_command() starts the row command differently on the two sides: Python as plan_common.py launcher() finds Python (python3 here) with plan-row.py, Node through Agent Tower's Node launcher ({ROOT}/home/.agent-tower/bin/run-node, as HOME is {ROOT}/home) with plan-row.js. The mask makes those two words one placeholder; the rest of each line is compared as it is.",
+ "env": {
+  "CLAUDE_CONFIG_DIR": "{ROOT}/cfg"
+ },
+ "mask": [
+  "(?:python3|\\{ROOT\\}/home/\\.agent-tower/bin/run-node) [^ \"']+/plan-row\\.(?:py|js)"
+ ],
+ "calls": [
+  {
+   "function": "settle_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "settle_how",
+   "args": [
+    "{ROOT}/it's here.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "ask_how",
+   "args": [
+    "{ROOT}/it's here.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "remind_how",
+   "args": [
+    "{ROOT}/it's here.json"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    true
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "{ROOT}/it's here.json",
+    "yes"
+   ]
+  },
+  {
+   "function": "status_ahead",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "summary",
+     "status"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "status",
+     "summary"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    []
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    "summary"
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    {
+     "summary": 1
+    }
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "summary",
+     "bogus"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "__proto__"
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     "summary",
+     5
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    [
+     null
+    ]
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    5
+   ]
+  },
+  {
+   "function": "brief_how",
+   "args": [
+    "{ROOT}/data/5e000000-0000-0000-0000-000000000001.json",
+    null
+   ]
+  }
+ ]
+}

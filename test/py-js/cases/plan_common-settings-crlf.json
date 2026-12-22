@@ -1,0 +1,21 @@
+{
+ "module": "plan_common",
+ "files": {
+  "crlf/config.json": "{\"enabled\": false,\r\n \"nudgeMinChanges\": 9,\r \"quietWhenReplyMatches\": \"a\"}\r\n",
+  "cr-in-string/config.json": "{\"enabled\": false, \"quietWhenReplyMatches\": \"a\rb\"}\n"
+ },
+ "calls": [
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/crlf"
+   ]
+  },
+  {
+   "function": "settings",
+   "args": [
+    "{ROOT}/cr-in-string"
+   ]
+  }
+ ]
+}
