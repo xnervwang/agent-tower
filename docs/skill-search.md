@@ -6,7 +6,7 @@ With skill search, the model can look up your skills by keyword and load one tha
 
 In Claude Code and Codex, the work plan plugin that Agent Tower sets up for you always includes the `skill-search` skill. In OpenCode, Agent Tower adds `skill-search` to OpenCode's skills only while `agentTower.skillSearch` is `on`. The skill tells the model when to search, how to choose keywords, and how to read the results.
 
-While search is on, the model gets a note with the full search command. The command names the program that runs the work plan plugin's scripts, the plugin's search script, and your conversation's session ID. In Claude Code that program is Agent Tower's Node launcher; in Codex and OpenCode it is Python. The note asks the model to run the command for a new task or before a procedure it doesn't know well, then load the skill that fits.
+While search is on, the model gets a note with the full search command. The command names the program that runs the work plan plugin's scripts, the plugin's search script, and your conversation's session ID. That program is Agent Tower's Node launcher. The note asks the model to run the command for a new task or before a procedure it doesn't know well, then load the skill that fits.
 
 ### Which skills it searches
 
@@ -83,7 +83,7 @@ Setting `agentTower.tokenMode` to `interface` (**Interface features**) turns ski
 
 OpenCode doesn't filter its list by the conversation's permissions, so a result can name a skill it then refuses to load.
 
-In Codex and OpenCode you need Python 3 for skill search, just as you do for the work plan. In Claude Code the work plan plugin runs on the Node that VS Code ships, so it needs no Python. Skill search isn't available on OpenCode 1, where the work plan plugin does nothing, or in Antigravity conversations, for which Agent Tower keeps no skill list: `agy` loads its skills itself.
+In Claude Code, Codex and OpenCode, skill search and the work plan both run on the Node.js that comes with VS Code. Skill search isn't available on OpenCode 1, where the work plan plugin does nothing, or in Antigravity conversations, for which Agent Tower keeps no skill list: `agy` loads its skills itself.
 
 ## See also
 

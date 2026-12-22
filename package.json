@@ -486,16 +486,6 @@
         "category": "Agent Tower"
       },
       {
-        "command": "agentTower.chat.downloadPython",
-        "title": "Download Python for Work Plans",
-        "category": "Agent Tower"
-      },
-      {
-        "command": "agentTower.chat.findPython",
-        "title": "Look for Python Again for Work Plans",
-        "category": "Agent Tower"
-      },
-      {
         "command": "agentTower.chat.installCodexWorkPlanPlugin",
         "title": "Install the Work Plan Plugin into Codex",
         "category": "Agent Tower"
@@ -1242,14 +1232,6 @@
         },
         {
           "command": "agentTower.chat.clearBedrockApiKey",
-          "when": "isWorkspaceTrusted"
-        },
-        {
-          "command": "agentTower.chat.downloadPython",
-          "when": "isWorkspaceTrusted"
-        },
-        {
-          "command": "agentTower.chat.findPython",
           "when": "isWorkspaceTrusted"
         },
         {

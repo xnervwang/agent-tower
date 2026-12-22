@@ -8,8 +8,8 @@
  * its other steps, on the fake backend: New OpenCode Conversation opens a chat tab of OpenCode; Choose Model for New
  * Conversations sets agentTower.chat.model, which the next new conversation starts on; Set and Clear Amazon Bedrock API
  * Key put the key in OpenCode's environment and take it out; agentTower.chat.todoList adds todo to OPENCODE_FLAGS; Test
- * OpenCode Connection reports on the OpenCode found; Look for Python Again finds a Python; Download Python asks first,
- * and Cancel downloads nothing.
+ * OpenCode Connection reports on the OpenCode found. The palette has no command to download Python or to look for it
+ * again: the work plans run their scripts on Node.
  */
 const { helpers } = require('./window');
 
@@ -112,29 +112,10 @@ async function run(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await got();
 
-  // P6. Look for Python Again, and Download Python, answered with Cancel.
-  const found = await exec('agentTower.chat.findPython');
-  check(!!found && typeof found.executable === 'string' && !!found.executable, 'Look for Python Again for Work Plans finds a Python', found);
-  await started('vscode.commands.executeCommand("agentTower.chat.downloadPython")');
-  /* python.org's embeddable build is for Windows only: elsewhere the command says so and offers nothing (work-plan.js). */
-  if (process.platform === 'win32') {
-    const dialog = await until(() => page.evaluate(() => { const d = document.querySelector('.monaco-dialog-box'); return d && /Download Python/.test(d.textContent) ? d.textContent.replace(/\s+/g, ' ').trim() : null; }), 15000);
-    if (dialog) {
-      await shot('palette-04-download-python', { features: ['download python'],
-        expect: 'A dialog in the window asks "Download Python … from python.org?" with its size and the folder it goes to, and has Download and Cancel buttons.' });
-      await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: 'Cancel' }).first().click().catch(() => {});
-    }
-    const downloaded = await got();
-    check(!!dialog && downloaded === false, 'Download Python for Work Plans asks first, and Cancel downloads nothing', { dialog, downloaded });
-  } else {
-    const told = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent)
-      .find((x) => /embeddable Python for Windows only/.test(x) && /Look for Python Again for Work Plans/.test(x)) || null), 15000);
-    const dialog = await page.evaluate(() => !!document.querySelector('.monaco-dialog-box'));
-    const downloaded = await got();
-    check(!!told && !dialog && downloaded === false,
-      'off Windows, Download Python for Work Plans says python.org has an embeddable build for Windows only and how to find a Python, asks nothing and downloads nothing', { told, dialog, downloaded });
-    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-  }
+  // P6. No command for Python: the window registers neither the download nor the look again.
+  const pythonCommands = await call('const all = await vscode.commands.getCommands(true); return arg.filter((c) => all.includes(c));',
+    ['agentTower.chat.downloadPython', 'agentTower.chat.findPython']);
+  check(Array.isArray(pythonCommands) && !pythonCommands.length, 'the window has no command to download Python or to look for it again', pythonCommands);
   await page.mouse.move(5, 5);
   await sleep(300);
 }

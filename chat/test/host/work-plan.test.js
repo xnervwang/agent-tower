@@ -10,14 +10,19 @@ const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
 const workplan = require('../../src/workplan');
-const { createWorkPlan, KEYS, DOWNLOAD, RETRY } = require('../../src/host/work-plan');
+const hostWorkPlan = require('../../src/host/work-plan');
+const runtime = require('../../src/shared/python-runtime');
+const { createWorkPlan, KEYS } = hostWorkPlan;
 
 const ROOT = path.join(__dirname, '..', '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 /* The plan offer and the reminders' quiet pattern at their defaults (src/host/plan-offer.js). */
 const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
+/* Ids of a command to download python.org's build and one to look for Python again, neither of which is offered. */
+const PYTHON_COMMANDS = ['agentTower.chat.downloadPython', 'agentTower.chat.findPython'];
+const recordOf = (home) => path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName());
 
-function make({ trusted = true, find, config = {}, build, download, logs, extensionPath = ROOT } = {}) {
+function make({ trusted = true, find, config = {}, logs, extensionPath = ROOT } = {}) {
   const home = tmp();
   process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
@@ -26,7 +31,7 @@ function make({ trusted = true, find, config = {}, build, download, logs, extens
   const said = [];
   const storage = path.join(home, 'storage');
   const plan = createWorkPlan({ vscode, extensionPath, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
-    ...(build ? { build } : {}), ...(download ? { download } : {}), ...(logs ? { log: (l) => logs.push(l) } : {}) });
+    ...(logs ? { log: (l) => logs.push(l) } : {}) });
   const settingsFile = path.join(home, 'plans', 'config.json');
   const read = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   return { home, vscode, control, plan, said, storage, settingsFile, read };
@@ -89,8 +94,8 @@ test('start copies the plugin and its Node scripts, writes config.json with this
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
   assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, resources: true, scheduleTools: false, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
-  assert.equal(fs.readFileSync(path.join(dir, 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
-    'C:/Py/python.exe\npy\n-3\n', "this machine's Python record names the Python found");
+  assert.equal(fs.readFileSync(recordOf(home), 'utf8'), 'C:/Py/python.exe\npy\n-3\n', "this machine's Python record names the Python found");
+  assert.equal(plan.python.executable, 'C:/Py/python.exe');
   assert.equal(plan.planNotice(), null);
   assert.ok(fired >= 1);
   await plan.start();
@@ -150,24 +155,50 @@ test('our switch changed outside Custom says it has no effect, once, with Switch
   plan.dispose();
 });
 
-test('with no Python the plan has no row above it, as the plugin runs its scripts on Node; the record says so, and the commands to download Python and to look again stay', async () => {
-  let python = null;
-  const { home, control, plan } = make({ find: async () => python });
+test('with no Python, start asks nothing, shows nothing, puts no row above the plan and registers no command for Python; the record says there is none', async () => {
+  /* On a machine python.org has an embeddable build for, too. */
+  const build = runtime.build;
+  const shared = process.env.AGENT_WORK_PLAN_HOME;
+  runtime.build = () => ({ name: 'amd64', sha256: '', size: 1, url: '' });
+  process.env.AGENT_WORK_PLAN_HOME = tmp();
+  try {
+    const { home, control, plan, said } = make({ find: async () => null });
+    await plan.start();
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(control.state.said.map((s) => s.message), [], 'no question and no notification');
+    assert.deepEqual(said, []);
+    assert.deepEqual(control.state.progress, [], 'nothing is downloaded');
+    assert.equal(plan.planNotice(), null, 'no row above the plan');
+    assert.deepEqual(control.state.registered.filter((id) => /python/i.test(id)), [], 'no command for Python');
+    assert.equal(plan.python, null);
+    assert.equal(fs.readFileSync(recordOf(home), 'utf8'), '', "this machine's record says it has no Python");
+    plan.dispose();
+  } finally {
+    runtime.build = build;
+    if (shared === undefined) delete process.env.AGENT_WORK_PLAN_HOME; else process.env.AGENT_WORK_PLAN_HOME = shared;
+  }
+});
+
+test('the work plan gives no row, command or way to look again for Python: only what the look at the start found', async () => {
+  assert.deepEqual(['DOWNLOAD', 'RETRY'].filter((k) => k in hostWorkPlan), [], 'no command ids exported');
+  let looks = 0;
+  const { plan } = make({ find: async () => { looks++; return null; } });
   await plan.start();
-  assert.equal(plan.planNotice(), null, 'no row above the plan');
-  const n = plan.pythonNotice();
-  assert.equal(n.title, 'Work plans need Python 3', 'pythonNotice() still gives the row offering Python');
-  assert.equal(n.command, process.platform === 'win32' ? DOWNLOAD : RETRY);
-  const record = path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName());
-  assert.equal(fs.readFileSync(record, 'utf8'), '', "this machine's record says it has no Python");
-  assert.ok(control.state.registered.includes(DOWNLOAD) && control.state.registered.includes(RETRY));
-  python = { launcher: ['python'], executable: '/opt/py/bin/python', version: '3.9' };
-  await control.state.handlers[RETRY]();
-  assert.equal(plan.planNotice(), null);
-  assert.equal(plan.pythonNotice(), null);
-  assert.equal(plan.python.executable, '/opt/py/bin/python');
-  assert.equal(fs.readFileSync(record, 'utf8'), '/opt/py/bin/python\npython\n', 'looking again writes the Python found into the record');
+  await plan.start();
+  assert.equal(looks, 1, 'Python is looked for once, at the start');
+  assert.deepEqual(['pythonNotice', 'findPython'].filter((k) => k in plan), []);
   plan.dispose();
+});
+
+test('package.json offers no command to download Python or to look for it again, in the palette or any menu', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+  assert.deepEqual(pkg.contributes.commands.filter((c) => PYTHON_COMMANDS.includes(c.command) || /Python/.test(c.title)).map((c) => c.command), []);
+  assert.deepEqual(Object.entries(pkg.contributes.menus).flatMap(([where, items]) => items.filter((i) => PYTHON_COMMANDS.includes(i.command)).map((i) => `${where}: ${i.command}`)), []);
+  assert.deepEqual([].concat(pkg.contributes.keybindings || []).filter((k) => PYTHON_COMMANDS.includes(k.command)), []);
+  for (const f of ['package.nls.json', 'package.nls.zh-cn.json']) {
+    const text = fs.readFileSync(path.join(ROOT, '..', f), 'utf8');
+    assert.deepEqual(PYTHON_COMMANDS.filter((id) => text.includes(id)), [], f);
+  }
 });
 
 test('no Python is no row above the plan, and a plugin that could not be copied still has its row', async () => {
@@ -257,31 +288,6 @@ test('agentTower.chat.replyImages off writes replyImages false, so that the plug
   const on = make({});
   assert.equal(on.plan.values().replyImages, true);
   on.plan.dispose();
-});
-
-test('Download Python on a machine python.org has no embeddable build for says so and downloads nothing', async () => {
-  let fetched = 0;
-  const { control, plan } = make({ find: async () => null, build: () => null, download: async () => { fetched++; return { ok: true, said: '' }; } });
-  await plan.start();
-  control.state.said.length = 0;
-  assert.equal(await control.state.handlers[DOWNLOAD](), false);
-  assert.equal(fetched, 0, 'nothing is downloaded');
-  assert.deepEqual(control.state.said.map((s) => [s.kind, s.message, s.buttons.length]), [['info',
-    'python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run "Agent Tower: Look for Python Again for Work Plans".', 0]],
-  'no question with a Download button, and no modal');
-  plan.dispose();
-});
-
-test('Download Python where there is an embeddable build asks first and downloads once Download is picked', async () => {
-  let fetched = 0;
-  const { control, plan } = make({ find: async () => null, build: () => ({ name: 'amd64' }), download: async () => { fetched++; return { ok: false, said: 'offline' }; } });
-  await plan.start();
-  control.state.said.length = 0;
-  control.state.answers.push(['Download Python', 'Download']);
-  await control.state.handlers[DOWNLOAD]();
-  assert.match(control.state.said[0].message, /^Download Python .* from python\.org\?$/);
-  assert.equal(fetched, 1);
-  plan.dispose();
 });
 
 /* The OpenCode plugin this extension ships with one line added, so that its digest differs from this build's copy. */

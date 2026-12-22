@@ -8,8 +8,8 @@
  * and that none began with "Agent Tower:", which VS Code already shows as the notification's source.
  *
  * The chat pages' notifications that no part before it shows are shown here first, through the same fake VS Code: the
- * work plan's Python download, the OpenCode download, the settings carried over from the extensions Agent Tower
- * replaces, and a supervisor the chat page cannot find. The two that chat/index.js shows from inside activate() are
+ * OpenCode download, the settings carried over from the extensions Agent Tower replaces, and a supervisor the chat page
+ * cannot find. The two that chat/index.js shows from inside activate() are
  * read from its source.
  */
 const fs = require('fs');
@@ -37,21 +37,6 @@ async function showChatNotices({ root, tmp }) {
   const before = process.env.AGENT_TOWER_CHAT_HOME;
   process.env.AGENT_TOWER_CHAT_HOME = tmp('notice-chat-home');
   try {
-    /* The work plan's Python download: where python.org has no embeddable build, a failed download, a finished one.
-       chat/index.js gives it a `tell` that shows an information notification. */
-    const { createWorkPlan, DOWNLOAD } = require(path.join(chat, 'src', 'host', 'work-plan'));
-    for (const [build, download] of [
-      [() => null, async () => ({ ok: true, said: '' })],
-      [() => ({ name: 'amd64' }), async () => ({ ok: false, said: 'offline' })],
-      [() => ({ name: 'amd64' }), async () => ({ ok: true, said: '' })],
-    ]) {
-      const { vscode, control } = windowOf();
-      control.state.answers.push(['from python.org?', 'Download']);
-      const plan = createWorkPlan({ vscode, extensionPath: chat, storage: tmp('notice-storage'),
-        tell: (t) => noticeTime.info(vscode, t), find: async () => null, build, download });
-      try { await control.state.handlers[DOWNLOAD](); await settle(); } finally { plan.dispose(); }
-    }
-
     /* The OpenCode download that failed. */
     const { createOpenCodeDownload } = require(path.join(chat, 'src', 'host', 'opencode-download'));
     {
@@ -119,8 +104,8 @@ function prefixedInIndex(root) {
 
 module.exports = async ({ eq, root, tmp }) => {
   await showChatNotices({ root, tmp });
-  eq([].concat(...shownHere).filter((s) => s.kind !== 'info' || !s.buttons.length).length, 7,
-    'the chat pages\' three Python download notifications, the OpenCode one, the settings one and the two supervisor ones are shown here');
+  eq([].concat(...shownHere).filter((s) => s.kind !== 'info' || !s.buttons.length).length, 4,
+    'the chat pages\' OpenCode download notification, the settings one and the two supervisor ones are shown here');
   eq(fake.unstamped.slice(0, 5), [], 'every notification shown in the parts before this one starts with its time');
   eq(fake.prefixed.slice(0, 5), [], 'and none of them starts with "Agent Tower:", nor do the chat pages\' download, settings and supervisor notifications');
   eq(prefixedInIndex(root), [], 'nor does any notification chat/index.js shows with its text written there');

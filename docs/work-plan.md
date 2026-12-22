@@ -120,7 +120,6 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | --- | --- | --- | --- |
 | `The plugin that writes work plans is not installed`, `click to try again` | Codex | Installing the work plan plugin into Codex failed, so nothing writes a plan | Click the row to install it again |
 | `Codex does not run the work plan hooks yet`, `click to trust them` | Codex | Codex runs a plugin's hooks only once you trust them | Click the row to trust them |
-| `Work plans need Python 3`, `click to download it` (Windows) or `click to try again` | OpenCode | No Python 3.7 or later was found for the plugin | On Windows, click the row to download Python from python.org. Elsewhere, install Python 3, then click the row |
 | `Work plans need OpenCode 2` | OpenCode | The OpenCode in use is older than 2 | Click the row to open `agentTower.chat.opencode.path`, the setting for which OpenCode to start |
 | `The work plan plugin is not in place`, `reload the window to try again` | OpenCode | Copying the plugin for OpenCode failed | Click the row to reload the window |
 | `Another work plan plugin is loaded in Codex`, `click to look again` | Codex | Codex loads another copy of the plugin. With both copies loaded, each Codex conversation runs hooks from both. With only the other copy loaded, the view shows that copy's plans without changing them | Stop one of the two copies. For Agent Tower's, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**; **Agent Tower: Install the Work Plan Plugin into Codex** loads it again |
@@ -130,8 +129,6 @@ You'll see a row with an orange warning icon above the plan or in its place. Hov
 | A grey question mark and `"<state>": this version of Agent Tower does not know this state` on a row | All | A state from a newer version; the row is left out of every count | Update Agent Tower |
 | The plan as it was a moment ago | All | The file was being written | Nothing: it is read again about 2 seconds after it was written |
 | `No work plan for the conversation in front.` although the conversation has a plan file | All | The file is over 8 MB | See [Limits](#limits) |
-
-Antigravity shows no row when Python 3 is missing. Without Python 3, Agent Tower's work plan plugin for Antigravity has no hooks, MCP server or skills. As a result, the model doesn't see the work plan and has no tools to change it. See [When Agent Tower installs the plugin](antigravity-work-plan.md#when-agent-tower-installs-the-plugin).
 
 With both copies loaded, each Codex conversation has two plans, and both plugins send the same reminders to the agent.
 
@@ -173,7 +170,7 @@ The open rows and the plugin's instructions [add to the agent's context](token-c
 
 ## How the agent changes a row
 
-When a row changes state, you'll see the current time recorded for that change by `plan-row.py`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex, Antigravity and OpenCode, the agent uses the plugin's plan tools, which run the same command.
+When a row changes state, you'll see the current time recorded for that change by `plan-row.js`, the work plan plugin's row command. The agent's instructions say to use the command for every state change. In Codex, Antigravity and OpenCode, the agent uses the plugin's plan tools, which run the same command.
 
 To move a row to waiting, the agent must say whom or what it waits on: you, a build, someone such as a reviewer, another conversation or something else. Only waiting and discussing rows can wait on someone, and a discussing row only on you, for a decision the agent needs before you agree to the task.
 

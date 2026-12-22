@@ -483,8 +483,6 @@ In a trusted workspace, Agent Tower checks the folder each time a window opens, 
 
 Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/`. On its first start, Agent Tower copies into that folder the work plans that the extensions it replaces kept. See [Coming from another extension](migrate.md#what-agent-tower-copies).
 
-The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
-
 ### Windows of different Agent Tower builds
 
 All VS Code windows where you run Agent Tower on this machine share one copy of the work plan plugin in the same Codex home. When the shared copy differs from the one a window carries, the window normally installs its own copy. Agent Tower records which build installed the plugin next to that copy. Agent Tower treats the build VS Code installed later as newer. If VS Code has no install time for either or both builds, Agent Tower uses the higher version instead. An older build leaves a newer build's copy in place. If you run **Install the Work Plan Plugin into Codex** from the older build, it only asks Codex to load that copy. If Codex has no copy of the newer build's plugin in the older build's Codex home, the older build installs the shared copy there as it is. This happens, for example, when that Codex home is set in a channel of its own, or when the plugin has since been removed from Codex.
@@ -523,7 +521,6 @@ After you trust the hooks, your next message waits up to 10 seconds while Codex 
 
 - [The Windows sandbox](#the-windows-sandbox).
 - Agent Tower runs the `codex.exe` that npm's `codex.cmd` starts: [The Codex program](#the-codex-program).
-- **Download Python for Work Plans**: [The work plan in Codex](#the-work-plan-in-codex).
 - Agent Tower does not look for commands that left Codex: [Limits](#limits).
 
 ## Coming from the Codex extension

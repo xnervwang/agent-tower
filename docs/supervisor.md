@@ -206,7 +206,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.js` by its path rather than through a variable. Before the Node or Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
 You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff, in which a conversation passes your words on to its lead because they belong elsewhere.
 
@@ -315,7 +315,7 @@ Two conversations can send each other at most `agentTower.messages.maxPerTenMinu
 
 ## Limits
 
-You need Python 3.7 or later on the machine where the agent runs. Agent Tower's work plan plugin supplies the tools for every supervisor and needs Python to run. An OpenCode supervisor also needs OpenCode 2. Without OpenCode 2 or Python, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.
+An OpenCode supervisor needs OpenCode 2. Without it, you can still make an OpenCode conversation a supervisor in the **Supervisor** panel, but it gets no supervisor tools.
 
 When VS Code windows handle requests, each window acts only for the supervisors it shows. When no window shows a supervisor, it gets no notices and nothing handles its requests. In this mode, a supervisor can start a conversation only in the window that shows the supervisor, in that window's first folder.
 

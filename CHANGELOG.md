@@ -5,6 +5,15 @@
 ### Fixes
 
 - A scheduled task now shows the same title as the **Conversations** list as soon as you rename its conversation. You see the new title in the **Scheduled tasks** row, on the card above the message box when a task waits for your approval, in the approval dialog, in the edit form and in the new `Runs of "<task name>"` tab. Previously, the title updated the next time the **Scheduled tasks** view read the task list, up to 30 seconds later. A window without the conversation in its **Conversations** list kept showing the title from when you created the task. The task now saves the new title so every window shows it. Saving the title does not count as a task edit, so you can still save an edit form you already have open.
+- When Agent Tower's background process can't start or its connection drops, starting a new conversation no longer tells you the agent isn't installed. The **New** bar no longer greys out the agent or switches to OpenCode when `agentTower.chat.engine` is set to `auto`.
+- On Windows, you can now start a new Claude Code conversation right after reloading the window without seeing `Claude Code is not installed.` or getting stuck.
+- When Agent Tower's background process takes over Codex conversations after an update, turns now start in the order you requested them, whether the process takes a message back or it's still in Codex's queue.
+- The handoff note now gives you a command that works in PowerShell when a supervisor leads an Antigravity conversation on Windows.
+- On Windows, when the work plan tools are unavailable, the fallback command an Antigravity conversation uses now works in `cmd.exe`, Windows PowerShell and PowerShell 7.
+- When Agent Tower can't reach its background process, the error now reads `The background process could not be reached: …` and gives the reason without showing a path on your machine. If the connection succeeds but the process doesn't reply, a new conversation no longer waits forever.
+- On Windows, if you start VS Code from Git Bash, **Install Codex** no longer fails while unpacking Codex with `tar`.
+- While a turn is running, replies now stay visible when you choose **Show older messages** or the page redraws its layout.
+- On Codex pages, the time and `Thought` no longer run together when no model name follows the thought row.
 
 ### New
 
@@ -23,12 +32,27 @@
 - Each scheduled task's row in the **Scheduled tasks** tab and its card in the **Agent map** say how often it runs, such as `Every day at 09:00 · 0 9 * * *`. Hover over it for the full schedule and its time zone.
   - A one-time task is deleted 3 days after it runs or is missed, with its run history. `agentTower.chat.scheduledTasksRemoveOneTimeAfterDays` sets the days, and `0` keeps them. **Run now** on a one-time task is its one run.
   - The **Run While Closed** button at the top of the tab turns running tasks while VS Code is closed on and off, in place of the line that said so.
+- See which conversations wait on each other with **Agent Tower: Show Conversation Dependencies** or the button in the **Conversations** list's title bar. Each window has one graph tab, with the conversations it shows in the middle and their connected conversations around them. **Show all** expands the **N more** box into cards for the remaining conversations.
+  - Each dependency line shows how many work plan rows in one conversation are waiting on another; two red lines mean the conversations wait on each other.
+  - **Supervisor links** shows or hides dashed lines between supervisors and the conversations they lead.
+  - On a card, a yellow badge counts rows waiting on you, **?: n** counts rows waiting on an unnamed conversation, and the border shows whether the conversation is open in this window, in another window, in Agent Tower's background process, or not open.
+  - Click a card to see the conversation's latest line, what it waits on and its sub-agents, or use **Open conversation** or **Show agent map**.
+  - Drag cards to arrange them on an 8-pixel grid; a guide line appears when a card lines up with a nearby card, and a card dropped on another moves to the nearest free spot.
+  - Cards you move keep their positions in the workspace after you close the tab or reload the window; **Reset layout** restores the automatic layout.
+  - In the **Conversations** list, a yellow number counts rows waiting on you, **→n** counts this conversation's rows waiting on other conversations, and **←n** counts other conversations' rows waiting on this one.
+- On a chat page, open the conversation's **Agent map** from the background pill under the message box or the button after **Focus**. The map takes the place of the conversation, with the message box still below it. Return with **Back to conversation**, the same button, or Esc when you're outside the message box.
+  - The map uses cards and lines across three columns, with conversations that supervise this one, wait on it or send it messages on the left.
+  - The middle shows this conversation and its work plan rows that are in progress or waiting.
+  - The right shows the sub-agents, background work and scheduled prompts this conversation started, the conversations it manages and what its rows wait on.
+  - **List** at the top shows everything the conversation started, with **Stop** buttons; in a Claude Code conversation, `/tasks` and `/workflows` open the same list.
+  - Each conversation remembers whether it shows the map after you close its tab or reload the window.
 
 ### Changes
 
 - `agentTower.chat.scheduledNewConversations` is now on by default, so the **New Scheduled Task** form offers both **Start a new conversation** and **Start a new temporary conversation** under **Each time** without a settings change. Turning the setting off still stops tasks that use either choice from running.
 - Each supervisor's list now holds up to 1000 conversations, and only active conversations count toward the limit of 100, whether you tick a row, the supervisor opens a conversation, or **New conversations** adds it. A Claude Code, Codex, Antigravity or OpenCode conversation counts as active while it's open, at work, waiting for you, asking you a question in its plan or running background work it started; it also counts for an hour after it joins the list and for an hour after its last activity. When one more conversation joins a list of 1000, Agent Tower unticks the inactive conversation that has been idle longest to make room. While some conversations on the list are inactive, the **Supervisor** heading shows `, <A> active` after the list count, and hovering over `<A> active` shows what counts as active and that a list can have at most 100 active conversations. [Conversation limits](docs/supervisor.md#conversation-limits)
-  - At the start of each turn, the supervisor gets one line per active conversation on its list, up to 30 lines, and one sentence counting the others. That sentence names the command that prints the whole list, inactive conversations included: `steward-relay.py --list` for a Claude Code or Antigravity supervisor and `supervise_list` for a Codex or OpenCode one.
+  - At the start of each turn, the supervisor gets one line per active conversation on its list, up to 30 lines, and one sentence counting the others. That sentence names the command that prints the whole list, inactive conversations included: `steward-relay.js --list` for a Claude Code or Antigravity supervisor and `supervise_list` for a Codex or OpenCode one.
+- In Claude Code, Codex, OpenCode and Antigravity conversations, the work plan plugin's hooks and scripts now run on the Node.js that comes with VS Code, so you no longer need to install Python 3 for them. Conversations already running when you update keep using their existing hooks, and Agent Tower removes the old Python files once those conversations have ended. The startup prompt to download Python and the **Download Python for Work Plans** and **Look for Python Again for Work Plans** commands are gone.
 
 ## 2.0.0 - 2026-12-20
 

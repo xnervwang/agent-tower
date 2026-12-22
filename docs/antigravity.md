@@ -72,7 +72,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 - Over ACP, `agy` doesn't let you rename an Antigravity conversation, delete it, or rewind it to an earlier message.
 - An Antigravity conversation's [scheduled tasks](scheduled-tasks.md) run only while VS Code is open. Its model can't request a task.
-- With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), which doesn't let them write to `~/.agent-work-plan` or `~/.gemini`. Messages to other conversations, a supervisor's requests and the work plan plugin's `plan-row.py` command each fail unless `agy` runs the corresponding command outside the sandbox.
+- With `--sandbox` in a channel's `args`, or in Auto mode, `agy` runs the model's commands in its [terminal sandbox](https://antigravity.google/docs/sandbox), which doesn't let them write to `~/.agent-work-plan` or `~/.gemini`. Messages to other conversations, a supervisor's requests and the work plan plugin's `plan-row.js` command each fail unless `agy` runs the corresponding command outside the sandbox.
 - The **Conversations** sidebar lists only the conversations Antigravity CLI keeps in `~/.gemini/antigravity-cli`. The Antigravity app and Antigravity IDE store theirs elsewhere.
 - `agy` doesn't remember **Allow in this project** for an MCP tool, such as `set_status` from the work plan plugin's MCP server: it asks again in the next turn.
 - An Antigravity [supervisor](antigravity-work-plan.md#supervisors-and-skills) starts only Antigravity conversations. It refuses requests for [temporary](temporary-conversations.md) conversations.
