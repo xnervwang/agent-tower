@@ -31,6 +31,8 @@ const COPIED = Object.freeze([
   'src/build-order.js',
   /* The build id the Antigravity copy of the work plan plugin names its build by (src/engines/antigravity/plugin.js). */
   'src/build-id.js',
+  /* The Node launcher the Antigravity copy of the work plan plugin is fitted to (src/engines/antigravity/plugin.js). */
+  'src/node-launcher.js',
   'src/files.js',
   'src/folders.js',
   /* The reads of other processes' command lines and environments, in a child process with a time limit, which the
