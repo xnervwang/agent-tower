@@ -6,7 +6,7 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 ## Start an OpenCode conversation
 
-On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the agent's logo, pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another. If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again.
+On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the current agent's logo (tooltip: `Choose the agent of a new conversation`), pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another. If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again.
 
 Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts. To use another model, run **Choose Model for New Conversations**, which sets `agentTower.chat.model`. If you pick a model for an agent the **New** bar doesn't show, the command switches the bar to that agent for **New Conversation**.
 
@@ -21,7 +21,7 @@ When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` 
 1. Each folder on `PATH`.
 2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
 3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
-4. The copy from **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or `$AGENT_TOWER_CHAT_HOME/opencode/2.4.1/`.
+4. The copy from **Download OpenCode**, in `~/.agent-tower-chat/opencode/2.4.1/`, or `$AGENT_TOWER_CHAT_HOME/opencode/2.4.1/`.
 5. A copy downloaded by an extension that Agent Tower replaces ([where](migrate.md#a-copy-downloaded-with-opencode-agent-plus)).
 
 Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](migrate.md#opencode-next-to-opencode-agent-plus)).
