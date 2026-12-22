@@ -1838,7 +1838,7 @@
             "antigravity": true,
             "opencode": true
           },
-          "markdownDescription": "The agents offered where you choose the agent of a new conversation: the **New** bar's agent menu in the **Conversations** sidebar, **New Conversation in This Group** and a scheduled task's new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. To see which agents are installed and install one, run [Agent Tower: Install an Agent…](command:agentTower.installAgent). If you turn off the agent the **New** bar shows, or it isn't installed, the bar shows the next agent still on and installed; with none left, it keeps its agent, unless that one isn't installed and another agent is. Commands that name an agent, such as **New Codex Conversation in a Tab**, existing conversations and existing scheduled tasks are not affected."
+          "markdownDescription": "Choose which agents appear in the **New** bar's agent menu in the **Conversations** sidebar, in **New Conversation in This Group** and when you set up a scheduled task to start a new conversation. An agent whose program Agent Tower can't find on this machine is left out whether or not it is ticked, and comes back once you install it; the Settings editor can't grey out its check box. Run [Agent Tower: Install an Agent…](command:agentTower.installAgent) to see which agents are installed or add one that's missing. If the **New** bar's current agent is turned off or not installed, the bar shows the next installed agent that's turned on; if there is none, the bar keeps the current agent, unless that agent isn't installed and another agent is. This setting does not affect existing conversations, existing scheduled tasks or commands that name an agent, such as **New Codex Conversation in a Tab**."
         },
         "agentTower.temporaryConversations.deleteAfterMinutes": {
           "type": "number",
@@ -2544,7 +2544,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. The conversation can be an ordinary one or a temporary one, which stays out of the Conversations list and is deleted `#agentTower.temporaryConversations.deleteAfterMinutes#` minutes after its turn ends unless you open it. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, using your choice of folder, agent, model, effort and mode, instead of sending its prompt to an existing conversation. It can start an ordinary conversation or a temporary one, which stays out of the Conversations list and is deleted `#agentTower.temporaryConversations.deleteAfterMinutes#` minutes after its turn ends unless you open it. With this setting off, such tasks stay listed in the Scheduled tasks view and do not run. Used only while `#agentTower.chat.scheduledTasks#` is on."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",

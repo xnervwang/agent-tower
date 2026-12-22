@@ -33,9 +33,9 @@
 - [Scheduled tasks](scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
 - [Manage scheduled tasks](scheduled-tasks-manage.md): the Scheduled tasks view, a task's runs, and the tasks on a conversation's chat page
 - [How scheduled tasks run](scheduled-tasks-runs.md): busy conversations, missed times and tasks that pause themselves
-- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and the entry each system uses to start it
-- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): a new conversation in a folder you choose on each run
-- [Tasks a model asks for](scheduled-tasks-models.md): approving or rejecting the tasks a model asks for
+- [Run tasks while VS Code is closed](scheduled-tasks-closed.md): the background process with no window open, and how macOS, Windows and Linux start it (Login Items, Task Scheduler or crontab)
+- [Tasks that start a new conversation](scheduled-tasks-new-conversations.md): each run starts one in a folder you choose
+- [Tasks a model asks for](scheduled-tasks-models.md): approving or rejecting them
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix
 
