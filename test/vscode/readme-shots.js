@@ -10,10 +10,11 @@
  *
  * Takes the handbook's screenshots in a separate VS Code with Agent Tower alone installed, from --vsix, so that a
  * change shows before it is published. With shot names it takes only those; a name that ends in * takes every shot it
- * begins, such as claude-*. --list prints the shots and takes none. --debug also saves the whole window as each shot is
- * taken, in <out>/debug/<shot>.png, and keeps the demo folder (ROOT) at the end. --fonts gives the window a fontconfig
- * file of its own (FONTCONFIG_FILE), for a machine without a colour emoji font, where the marks the pages put after a
- * title would be drawn as boxes. --locale starts the window in that display language (VS Code's --locale), which
+ * begins, such as claude-*. Without names it takes every shot but those of a module that takes its pictures alone
+ * (`alone` below), whose names it prints. --list prints the shots and takes none. --debug also saves the whole window
+ * as each shot is taken, in <out>/debug/<shot>.png, and keeps the demo folder (ROOT) at the end. --fonts gives the
+ * window a fontconfig file of its own (FONTCONFIG_FILE), for a machine without a colour emoji font, where the marks the
+ * pages put after a title would be drawn as boxes. --locale starts the window in that display language (VS Code's --locale), which
  * vscode.env.language then names. Needs @vscode/test-electron and playwright-core where node finds them (NODE_PATH), as
  * run.js does, python3 and a display (xvfb-run on Linux); the window is 1600 by 1000 CSS pixels at twice the pixel
  * density.
@@ -45,7 +46,8 @@
  * name: the user's own VS Code and Agent Tower may run beside a run.
  *
  * The pictures come from the modules in test/vscode/shots/, in this order: shared.js (what the three kinds of
- * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>). A module exports
+ * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>), and depgraph.js (the
+ * dependency graph tab and the chat pages' agent map view). A module exports
  *
  *   shots     [{ name, file, arrange(t), area(t), restore(t) }, ...], taken in that order. `name` is the picture's file
  *             name without .png. `file`, when a shot has one, is where the picture goes instead, relative to the work
@@ -58,7 +60,12 @@
  *             clears them and moves the pointer away.
  *   prepare   optional, prepare(demo) before the window opens: may write files under demo.home or demo.folder, and
  *             returns nothing or { settings, dev }: VS Code settings the window starts with besides the script's own,
- *             and folders of extensions to load beside Agent Tower (as --extensionDevelopmentPath does).
+ *             and folders of extensions to load beside Agent Tower (as --extensionDevelopmentPath does). What it
+ *             writes, every picture of the run shows.
+ *   alone     optional, true for a module whose prepare() writes what no other module's pictures may show, as
+ *             depgraph.js's supervisor of the demo conversations, which leaves the Supervisor panel's boxes greyed
+ *             out in the README's first picture: its prepare() runs only in a run that takes its shots, and those are
+ *             taken in a run of their own (runPlan()).
  *
  * Each function gets the same context t:
  *   t.demo          { root, home, folder, claude, codex, opencode, pack, fix }: the folders, the demo conversations' ids
@@ -123,8 +130,17 @@ const KINDS = ['claude', 'codex', 'opencode'];
 /* A made-up key, so that Claude Code's conversations count as signed in with an API key. */
 const KEY = 'sk-ant-made-up-for-the-readme-shots-0000';
 const STAND_IN = path.join(__dirname, 'chat', 'helper', 'claude-stand-in.js');
-/* The stand-in's profile that names the models Claude Code lists, not its own (chat/helper/stand-in-profiles/). */
+/* The stand-in's profile that lists the rows Claude Code lists (chat/helper/stand-in-profiles/), and the stand-in model
+   its Default resolves to, which the copied Claude Code records name (standInModels()). */
 const STAND_IN_PROFILE = 'readme-shots';
+const STAND_IN_MODEL = require(path.join(__dirname, 'chat', 'helper', 'stand-in-profiles', `${STAND_IN_PROFILE}.js`)).MODEL;
+/* A Claude model as a record names it: claude-opus-5-5, global.anthropic.claude-sonnet-5-5[1m],
+   claude-3-5-haiku-20241022. */
+const CLAUDE_MODEL = /\b(?:[a-z]{2,6}\.anthropic\.)?claude-(?:(?:opus|sonnet|haiku|fable)-\d+(?:-\d{1,2})?|\d+(?:-\d{1,2})?-(?:opus|sonnet|haiku))(?:-\d{8})?(?:\[1m\])?/gi;
+/* `text`, a Claude Code record, with each Claude model it names replaced by `model`: the copied demo conversation then
+   ran on the model the stand-in resolves Default to, so that neither the model button nor a reply's line of figures
+   names the model the demo was recorded on. */
+const standInModels = (text, model) => String(text).replace(CLAUDE_MODEL, model);
 const FAKE_CODEX = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const CODEX_EXTRA = [path.join(SHOTS_DIR, 'demo-codex.js'), path.join(REPO, 'test', 'fake-codex', 'account.js')];
 /* The programs Agent Tower looks for on PATH, for an engine whose channel names no program of its own or for its work
@@ -172,6 +188,28 @@ function loadShots() {
   return { modules, shots };
 }
 const wanted = (only, name) => !only.length || only.some((w) => (w.endsWith('*') ? name.startsWith(w.slice(0, -1)) : w === name));
+/*
+ * What a run given the names `only` does, from loadShots()'s `modules` and `shots`: `todo`, the shots it takes;
+ * `prepared`, the modules whose prepare() it calls: every one but an `alone` module none of whose shots it takes, since
+ * an alone module's pictures use what the others prepare; `left`, the shots of `alone` modules a run without names
+ * leaves out; and `refused`, '' or why it does not start: names that take an `alone` module's shots with another
+ * module's.
+ */
+function runPlan(modules, shots, only) {
+  const alone = new Set(modules.filter(({ mod }) => mod && mod.alone === true).map(({ name }) => name));
+  let todo = shots.filter((s) => wanted(only, s.name));
+  let left = [];
+  if (!only.length && todo.some((s) => !alone.has(s.module))) {
+    left = todo.filter((s) => alone.has(s.module));
+    todo = todo.filter((s) => !alone.has(s.module));
+  }
+  const kinds = [...new Set(todo.map((s) => s.module))];
+  const lone = kinds.filter((k) => alone.has(k));
+  const refused = lone.length && kinds.length > 1
+    ? `the shots of ${lone.map((k) => `shots/${k}.js`).join(', ')} are taken in a run of their own, as what its prepare() writes would show in the others' pictures: ${todo.filter((s) => alone.has(s.module)).map((s) => s.name).join(' ')}`
+    : '';
+  return { todo, left, refused, prepared: modules.filter(({ name }) => !alone.has(name) || kinds.includes(name)) };
+}
 
 /* How far past its end t.unpin may scroll a chat page's log: little enough that the room it leaves under the last
    row is not seen as room. */
@@ -600,7 +638,7 @@ function seed(pack, manifest, home, folder) {
     customApiKeyResponses: { approved: [KEY.slice(-20)], rejected: [] }, projects: { [folder]: { hasTrustDialogAccepted: true } } }, null, 2));
   for (const [id, as] of ids.claude) {
     const src = path.join(pack, 'claude', id);
-    const text = fix(fs.readFileSync(path.join(src, 'transcript.jsonl'), 'utf8'));
+    const text = standInModels(fix(fs.readFileSync(path.join(src, 'transcript.jsonl'), 'utf8')), STAND_IN_MODEL);
     const delta = now - AGO.claude - newest(text);
     write(path.join(home, '.claude', 'projects', folderName(folder), `${as}.jsonl`), shiftTimes(text, delta), now - AGO.claude);
     if (fs.existsSync(path.join(src, 'plan.json'))) write(path.join(claudePlans(home), `${as}.json`), shiftTimes(fix(fs.readFileSync(path.join(src, 'plan.json'), 'utf8')), delta));
@@ -706,7 +744,9 @@ async function main() {
   }
   const unknown = opt.only.filter((w) => !shots.some((s) => wanted([w], s.name)));
   if (unknown.length) throw new Error(`no such shot: ${unknown.join(', ')} (--list names them)`);
-  const todo = shots.filter((s) => wanted(opt.only, s.name));
+  const { todo, left, refused, prepared } = runPlan(modules, shots, opt.only);
+  if (refused) throw new Error(refused);
+  if (left.length) log(`left out, to be taken in a run of their own: ${left.map((s) => s.name).join(' ')}`);
   const endAt = endLine(pageScript());
   const manifest = JSON.parse(fs.readFileSync(path.join(opt.pack, 'pack.json'), 'utf8'));
   const te = require('@vscode/test-electron');
@@ -763,7 +803,7 @@ async function main() {
     model = await deadModel();
     let extra = {};
     const dev = [];
-    for (const { mod } of modules) {
+    for (const { mod } of prepared) {
       const got = typeof mod.prepare === 'function' ? await mod.prepare(demo) : null;
       if (got && got.settings) extra = { ...extra, ...got.settings };
       if (got && Array.isArray(got.dev)) dev.push(...got.dev);
@@ -1000,4 +1040,5 @@ async function main() {
 if (require.main === module) main().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
 
 /* For the unit checks (test/parts/46r-readme-shots.js). */
-module.exports = { endLine, unpinMove, fontWarning, PAGE_FONT, PAGE_FACES, demoProcess, stopDemo, leftReport, statStart, lockHolder, RUN_MARK };
+module.exports = { endLine, unpinMove, fontWarning, PAGE_FONT, PAGE_FACES, demoProcess, stopDemo, leftReport, statStart, lockHolder, RUN_MARK, runPlan, loadShots,
+  standInModels, STAND_IN_MODEL };
