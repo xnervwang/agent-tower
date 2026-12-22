@@ -2386,9 +2386,9 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and neither the New Codex Conversation in a Tab button nor the dependency graph's button."],
+          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, Codex and hierarchy buttons."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there. After them, the hierarchy button runs Agent Tower: Show Conversation Dependencies; `off` leaves it out too."
+          "markdownDescription": "Controls the Agent Tower button in the editor title bar. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",

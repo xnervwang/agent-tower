@@ -477,23 +477,23 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. Both controls look pressed while the map is open.
+The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. Both controls look pressed while the map is open.
 
-![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
+![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
 About halfway down the map's right edge, you'll see three buttons stacked vertically: **Back to conversation** (a back arrow), **List** and **Dependencies**. To return, click **Back to conversation**, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
-- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. **Messages** shows relayed messages and messages between conversations.
+- Left: **Supervised by** shows the conversations that supervise this one. **Waiting on this** shows conversations with work plan rows waiting on this one. A supervisor sends messages on your behalf to conversations it manages. If a supervisor sent this conversation such a message in the last hour, **Messages** shows that supervisor. If this conversation sent such messages as a supervisor in the last hour, **Messages** shows the conversations that received them. **Messages** also shows conversations that sent this conversation a message or received one from it in the last 10 minutes. Each conversation gets one card. If it sent or received more than one message, its line shows the count.
 - Middle: The conversation's own card sits above its work plan rows that are doing work or waiting.
-- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row does not name the conversation.
+- Right: **Started here** shows the conversation's subagents, background work, and scheduled prompts or timers. **Manages** shows conversations it supervises. **Waits on** shows who each waiting row is waiting for: another conversation, you, or `?` if the row doesn't say which conversation it waits for.
 
-The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations; **Started here** shows up to 10 pieces of running work; and up to 12 work plan rows appear under the conversation's card. A chip shows how many more there are. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
+The map omits empty columns. If the page is too narrow for three columns, the left column's sections appear on the right. **Supervised by**, **Waiting on this**, **Messages**, **Manages**, and **Waits on** each show up to 6 conversations. A conversation appears only once, in the first section where it belongs. In **Messages**, a conversation takes one of the 6 places even if it sent or received several messages. In **Waits on**, **You** and `?` do not count toward the 6. **Started here** shows up to 10 pieces of running work. Up to 12 work plan rows appear under the conversation's card. When a section has more items than it can show, a chip at the end counts the hidden items. The work plan rows under the conversation's card have a separate chip for hidden rows. Work that has ended is folded into one card. Click **Show ended** at the top to see that work.
 
 Click another conversation's card to open that conversation. Click a subagent or a piece of background work to see its details beside the drawing. Click a work plan row to highlight its lines. At the top of the map, a line shows how many requests in this conversation are waiting for your answer. Click **Answer** to open the conversation at the first request.
 
-If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
+If Agent Tower cannot show how this conversation connects to others in this window through supervision, waiting rows, or messages, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
 
 Click **Dependencies** to open the [dependency graph](conversations.md#see-who-waits-on-whom) with this conversation's card selected in the middle of it.
 
@@ -514,13 +514,13 @@ In Codex conversations, the list shows the conversation's own card, a **Sub-agen
 
 On macOS and Windows, the map omits detached commands that the conversation started. See [macOS and Windows](#macos-and-windows).
 
-Each card for work left running has a dot, a title, and a line showing the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
+In the list, each card for work left running starts with a dot followed by the item's title. The dot is green while the item runs. A line below the title shows the item's kind, process ID, and start time. A running item's card also has a **Stop** button. If the page can't stop the item, the button is greyed out and tells you why.
 
-| Agent | Besides subagents, the map lists | More |
+| Agent | Besides a turn's subagents, the map lists | More |
 | --- | --- | --- |
-| Claude Code | Background commands and Monitors, background subagents, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and commands that left Claude Code | [Background work](claude.md#background-work) |
+| Claude Code | Background commands and Monitors, subagents still running after the turn, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and detached commands | [Background work](claude.md#background-work) |
 | Codex | Background terminals, commands it detached, `codex exec` runs, `claude -p` workers, `claude --bg` sessions, its wake-up and its goal | [Wake-ups](codex.md#wake-ups), [Goals](codex.md#goals) |
-| OpenCode | Commands OpenCode moved to the background, commands that left OpenCode, `opencode run`s, and its wake-up | [OpenCode](opencode.md), [Wake-ups](opencode.md#wake-ups) |
+| OpenCode | Commands OpenCode moved to the background, detached commands, `opencode run`s, and its wake-up | [OpenCode](opencode.md), [Wake-ups](opencode.md#wake-ups) |
 
 #### Selections, links, images and the page menu
 
