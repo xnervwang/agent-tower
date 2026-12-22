@@ -173,7 +173,7 @@ function createDepGraphView(host) {
 <link rel="stylesheet" href="${media('graph-cards.css')}">
 <link rel="stylesheet" href="${css}">
 </head>
-<body>
+<body data-look="panel">
 <header id="bar"><span id="heading"></span><span class="spacer"></span><label class="check"><input id="all" type="checkbox"><span id="allWords"></span></label><label class="check"><input id="manage" type="checkbox" checked><span id="manageWords"></span></label><button id="fit" type="button"></button><button id="reset" type="button"></button><span id="updated"></span></header>
 <main id="stage"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg><div id="pop" role="dialog" hidden></div><div id="empty" hidden></div></main>
 <footer id="legend"></footer>
