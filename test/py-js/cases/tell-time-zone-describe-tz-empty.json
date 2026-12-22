@@ -3,6 +3,9 @@
  "env": {
   "TZ": ""
  },
+ "mask": [
+  "(?<=This machine runs on )(?:UTC|Universal)(?= \\(UTC\\+00:00\\))"
+ ],
  "calls": [
   {
    "function": "describe",

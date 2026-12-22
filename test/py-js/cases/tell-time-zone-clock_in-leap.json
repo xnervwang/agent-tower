@@ -1,0 +1,29 @@
+{
+ "module": "tell-time-zone",
+ "env": {
+  "TZ": "UTC"
+ },
+ "skip_on": [
+  "darwin",
+  "win32"
+ ],
+ "needs": [
+  "/usr/share/zoneinfo/right/UTC"
+ ],
+ "calls": [
+  {
+   "function": "clock_in",
+   "args": [
+    "right/UTC",
+    1483228826
+   ]
+  },
+  {
+   "function": "clock_in",
+   "args": [
+    "right/UTC",
+    1483228827
+   ]
+  }
+ ]
+}
