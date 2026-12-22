@@ -142,6 +142,9 @@ async function run(t) {
       if (!oc) return;
       convs.push({ engine: 'opencode', source: ocSource, id: oc.id, label: 'OpenCode' });
     }
+    /* Made before the New bar is turned to another agent: New Conversation starts one of the bar's agent. */
+    const plain = await k.conversation('Nothing scheduled.');
+    if (!plain) return;
     for (const [engine, source, label, words] of [['claude', 'claude-code', 'Claude Code', 'Reply with the single word ready'], ['codex', 'codex', 'Codex', 'hello']]) {
       const id = await newIn(label);
       if (!check(!!id, `${NAME}: the New bar starts a ${label} conversation in a tab`, { tabs: await tabIds(), agent: await h.newAgent() })) return;
@@ -156,8 +159,6 @@ async function run(t) {
       if (!check(!!await until(() => a.answered(AGY_FIRST), 30000), `${NAME}: the Antigravity conversation has a turn of its own, which agy answers`)) return;
       convs.push({ engine: 'antigravity', source: 'antigravity', id: g.id, label: 'Antigravity' });
     }
-    const plain = await k.conversation('Nothing scheduled.');
-    if (!plain) return;
     const listed = (await h.show()) ? await h.wait((rs) => convs.every((c) => rowOf(rs, c.id)) && !!rowOf(rs, plain.id), 45000) : null;
     if (!check(!!listed, `${NAME}: the session list lists the five conversations`, listed || await h.rows().catch(() => null))) return;
 
