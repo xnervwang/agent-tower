@@ -1,5 +1,7 @@
 {
  "script": "plan-row",
+ "about": "From Python 3.11.9, 3.12.3 and 3.13.0 argparse reads -hx as -h followed by -x and shows the help (exit 0); earlier versions, and the Node form, refuse x as an argument -h does not take (exit 2). So the case is made only with Pythons older than 3.11.",
+ "python_below": "3.11",
  "args": [
   "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
   "set",

@@ -817,7 +817,8 @@
             "c"
           ]
         ]
-      ]
+      ],
+      "python_below": "3.14"
     },
     {
       "function": "said_lines",

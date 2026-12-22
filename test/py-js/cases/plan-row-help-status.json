@@ -1,5 +1,7 @@
 {
  "script": "plan-row",
+ "about": "From Python 3.13 argparse wraps a usage line only between whole arguments, keeping an option with its value (--next NEXT) or the choices of an action with its ... on one line; earlier Pythons, and the Node form, break it at any space. So the case is made only with an earlier Python.",
+ "python_below": "3.13",
  "args": [
   "{ROOT}/data/5e000000-0000-0000-0000-0000000000a1.json",
   "status",

@@ -13,7 +13,9 @@
  * first), where <name>.py and <name>.js stand side by side with the agent's own plan_agent. Each side gets a root
  * folder of its own, made fresh from the case's files; "{ROOT}" in the case's arguments, standard input and
  * environment is that folder, and in what a side wrote it is put back as "{ROOT}", so the two can be compared.
- * "{ROOT/}" is the same folder written with forward slashes, which a JSON file can hold as it is on Windows too.
+ * "{ROOT/}" is the same folder written with forward slashes, which a JSON file can hold as it is on Windows too. On
+ * Windows the folder in lower case, as os.path.normcase() writes it, is put back as "{root}", so that a side that
+ * lowered it and one that did not still differ.
  * "{HOSTNAME}" in the same places, and in the paths of the case's files, is this machine's name as
  * socket.gethostname() gives it, and "{HOST}" the name of its folder under the host's run/ (dirs.js hostName()):
  * the first label of that name, every other character than a letter, digit, _ or - as _, at most 64 characters.
@@ -46,6 +48,10 @@
  *   env       { NAME: value } added to the environment
  *   mask      [pattern, ...]: regular expressions whose matches in any output or file become "<masked>" on both sides
  *             (a time, a pid)
+ *   python_below  "<major>.<minor>": the case is run only when the Python that runs is older than that, as a call's
+ *             (below); with a later one it is not run and its line is "skip" rather than "ok" or "FAIL"
+ *   skip_on   [<process.platform>, ...]: the case is not run on those systems, as a call's (below), and its line is
+ *             "skip"
  * and for a script:
  *   script    the script's name without .py or .js, e.g. "plan-row"
  *   args      its arguments
@@ -236,7 +242,10 @@ function norm(text, root, masks, side, scripts) {
   let t = String(text);
   if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
-  if (process.platform === 'win32') t = t.replace(PS_CALL, '').replace(PS_ASKED, '');
+  if (process.platform === 'win32') {
+    for (const form of rootForms(root)) if (form.toLowerCase() !== form) t = t.split(form.toLowerCase()).join('{root}');
+    t = t.replace(PS_CALL, '').replace(PS_ASKED, '');
+  }
   for (const re of RUNS) t = t.replace(re, (all, q1, prog, q2, dir, name) => `<run ${name}>`);
   t = t.replace(SCRIPT_NAME, (all, name, ext) => {
     const own = side === 'py' || ext === 'js' || !scripts.js.has(name);
@@ -360,6 +369,19 @@ function main(argv) {
     try { c = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { process.stderr.write(`${file}: ${e.message}\n`); return 2; }
     if (c.agent && !AGENTS.includes(c.agent)) { process.stderr.write(`${file}: no agent ${c.agent}\n`); return 2; }
     if (!c.module === !c.script) { process.stderr.write(`${file}: a case names a script or a module\n`); return 2; }
+    if (c.python_below !== undefined && !(typeof c.python_below === 'string' && /^\d+\.\d+$/.test(c.python_below))) {
+      process.stderr.write(`${file}: python_below is "<major>.<minor>"\n`);
+      return 2;
+    }
+    if (c.skip_on !== undefined && !Array.isArray(c.skip_on)) { process.stderr.write(`${file}: skip_on is a list of systems\n`); return 2; }
+    if (Array.isArray(c.skip_on) && c.skip_on.includes(process.platform)) {
+      process.stdout.write(`skip  ${file} (not made on ${process.platform})\n`);
+      continue;
+    }
+    if (typeof c.python_below === 'string' && !older(pythonVersion(), c.python_below)) {
+      process.stdout.write(`skip  ${file} (made only with a Python older than ${c.python_below}; this one is ${pythonVersion().join('.')})\n`);
+      continue;
+    }
     const dir = path.dirname(path.resolve(file));
     const py = runSide(c, dir, 'py', { python });
     const js = runSide(c, dir, 'js', { python });
