@@ -15679,7 +15679,12 @@
     document.body.style.setProperty('--mv-top', `${Math.max(0, Math.round(mid.top))}px`);
     document.body.style.setProperty('--mv-bottom', `${room}px`);
   }
-  const mapRoom = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (mapOn) placeMapView(); }) : null;
+  /* In the next frame, as placing the view changes sizes the observer watches. */
+  let placing = 0;
+  const mapRoom = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (!mapOn || placing) return;
+    placing = requestAnimationFrame(() => { placing = 0; if (mapOn) placeMapView(); });
+  }) : null;
   function feedMapView() {
     if (!MV) return;
     const shown = shownMap(agentMap);

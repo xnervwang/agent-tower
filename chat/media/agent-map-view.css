@@ -212,3 +212,21 @@ body.map-view.map-pane #background > .bg-list > .map-dialog {
 body.map-view.map-pane #mapView {
   right: min(440px, 50vw);
 }
+
+/* The map button beside Focus view goes where the extension's other own buttons go as the message box's row runs out
+   of room (composer-fit.js OWN; chat-look.css, claude-map-look.css and codex-chrome.css place those): up with the
+   menu's, and on a Codex page's two lines after the model's. */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body[data-agent] #tools[data-lowered~="menu"] #mapBtn {
+    order: 3;
+  }
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] #mapBtn {
+    order: 4;
+  }
+}
+body.cx-chrome #tools[data-cx-line] #mapBtn {
+  order: 2;
+}
+body[data-look="codex"] #mapBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
+}

@@ -678,6 +678,14 @@ async function run(ctx) {
   check(!!asks, 'and with askPermissions back on, the pill offers Ask before edits and Edit automatically', asks || await pill());
   /* The setting restarts OpenCode each time; the next step needs it running. */
   await until(async () => ((await ext('return api.test.backendInfo();').catch(() => null)) ? true : null), 30000);
+  /* Last, the text editors this step opened are closed: a chat page whose editor in front is one of them takes that file
+     as what goes with its next message, ahead of its words, which a later step's stand-in program then does not read
+     as the turn it names. */
+  const opened = [codeword, notes];
+  const left = await call(`const named = (t) => t.input instanceof vscode.TabInputText && arg.some((p) => t.input.uri.fsPath.toLowerCase() === p.toLowerCase());
+    await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named));
+    return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(named).length;`, opened).catch((e) => String(e && e.message));
+  check(left === 0, 'at its end the text editors the step opened, codeword.txt and notes.txt, are closed', left);
   void ID;
 }
 

@@ -89,6 +89,17 @@ async function feed(f, engine) {
   await f.evaluate((l) => window.postMessage({ type: 'agentLinks', links: l, off: false, now: Date.now() }, '*'), LINKS);
 }
 
+/* Gives the page its view, map and links until the view draws them: the extension sends a page its own map and links
+   as they change, which can come after ours. Resolves to the view's reading, or null. */
+async function fed(f, engine, when) {
+  for (let i = 0; i < 5; i++) {
+    await feed(f, engine);
+    const r = await when((x) => x.on && x.view && !x.log && x.things.length >= 10, 4000);
+    if (r) return r;
+  }
+  return null;
+}
+
 /* In the page: whether the view shows, and how its picture is laid out. */
 function readView() {
   const R = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
@@ -119,7 +130,7 @@ function readView() {
     vw: document.documentElement.clientWidth, theme: (document.body.className.match(/vscode-(dark|light)/) || [])[1] || '',
     /* The request's card: in the log, or over the message box where a page docks it; whether it is in sight, and
        whether it took an answer (its buttons then disabled). */
-    request: (() => { const c = document.querySelector('#log > .permission:not(.settled), #dock > .permission:not(.settled)'); if (!c) return null; const r = R(c); const btn = c.querySelector('button.primary, button');
+    request: (() => { const c = document.querySelector('#log > .permission:not(.settled), #dock > .permission:not(.settled)'); if (!c) return null; const r = R(c); const btn = c.querySelector('button[data-decision]');
       const top = btn ? document.elementFromPoint(R(btn).left + R(btn).width / 2, R(btn).top + R(btn).height / 2) : null;
       return { docked: c.parentElement.id === 'dock', inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0, answered: !!btn && btn.disabled, reachable: !!top && (top === btn || btn.contains(top)) }; })(),
   };
@@ -177,42 +188,57 @@ async function onePage(t, p, theme) {
   const when = (ok, ms = 15000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
-  const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.click('#mapBtn').catch(() => {}); return when((x) => !x.on, 10000); };
+  const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
+  /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
+     itself would not need; one that is not reachable fails its own check and is clicked from the page all the same,
+     so that the rest of the step still runs. */
+  const press = async (fr, sel, what) => {
+    const at = await fr.evaluate((s) => {
+      const b = document.querySelector(s);
+      if (!b) return { found: false };
+      const r = b.getBoundingClientRect();
+      const top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { found: true, shown: r.width > 0 && r.height > 0, reachable: !!top && (top === b || b.contains(top) || top.contains(b)), over: top && top !== b ? `${top.tagName}#${top.id}.${String(top.className).slice(0, 40)}` : '' };
+    }, sel).catch(() => ({ found: false }));
+    check(at.found && at.shown && at.reachable, `agent map view, ${what} is shown and takes a click`, { sel, ...at });
+    if (at.found && at.shown && at.reachable) await fr.click(sel, { timeout: 5000 }).catch(() => fr.evaluate((s) => document.querySelector(s).click(), sel).catch(() => {}));
+    else await fr.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); }, sel).catch(() => {});
+  };
   const clean = (r, at) => {
     const bad = faults(r);
     check(r.things.length >= 10 && r.lines.length >= 6 && !bad.length, `agent map view, ${label}, ${at}: every card's words inside it, nothing overlapping, the cards of each column in line, no line over a card`,
       { things: r.things.length, lines: r.lines.length, faults: bad.slice(0, 8) });
   };
   try {
-    await feed(f, engine);
+    const first = await when((r) => !!r, 10000);
+    check(!!first && !first.on, `agent map view, ${label}: a page of a conversation the view was never turned on in shows the conversation, not the view`, first);
     // The map button: the view in the conversation's place, the box kept, the request counted; again: the conversation.
-    await sleep(500);
-    await f.click('#mapBtn');
-    const on = await when((r) => r.on && r.view && !r.log && r.things.length >= 10);
+    await press(f, '#mapBtn', `${label}: the map button`);
+    const on = await fed(f, engine, when);
     if (!check(!!on && on.box && on.pressed === 'true', `agent map view, ${label}: the map button shows the view in the conversation's place, the message box still under it`, on || await read())) return;
     check(/1 request waits/.test(on.asks) || (!!on.request && on.request.docked), `agent map view, ${label}: its top line counts the request waiting in the conversation, unless the card stands over the message box`, { asks: on.asks, request: on.request });
     check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
-    await f.click('#mapBtn');
+    await press(f, '#mapBtn', `${label}: the map button`);
     check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
 
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
-    await f.click('#background > summary');
+    await press(f, '#background > summary', `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
-    await f.click('#mapView .mv-back:not(.mv-list)');
+    await press(f, '#mapView .mv-back:not(.mv-list)', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
-    await f.click('#background > summary');
+    await press(f, '#background > summary', `${label}: the pill`);
     await when((r) => r.on);
     await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     await page.keyboard.press('Escape');
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Esc out of the box shows the conversation`, await read());
 
     // List: the map's dialog over the view; a subagent's card: its details beside the picture.
-    await f.click('#mapBtn');
+    await press(f, '#mapBtn', `${label}: the map button`);
     await when((r) => r.on && r.things.length >= 10);
     if (await f.$('#mapView .mv-list:not([hidden])')) {
-      await f.click('#mapView .mv-list');
+      await press(f, '#mapView .mv-list', `${label}: List`);
       const listed = await when((r) => !!r.dialog && !r.dialog.pane);
       check(!!listed, `agent map view, ${label}: List opens the map's dialog over the view`, listed || await read());
       await page.keyboard.press('Escape');
@@ -234,15 +260,15 @@ async function onePage(t, p, theme) {
     const now = await read();
     if (now.request && now.request.docked) {
       check(now.on && now.request.inView && now.request.reachable, `agent map view, ${label}: the request's card over the message box stays in sight and takes clicks while the view shows`, now.request);
-      await f.click('#dock > .permission:not(.settled) button.primary').catch(() => f.click('#dock > .permission:not(.settled) button'));
+      await press(f, '#dock > .permission:not(.settled) button[data-decision]', `${label}: the card's first answer`);
       check(!!(await when((r) => !!r.request && r.request.answered, 5000)), `agent map view, ${label}: the card takes the answer while the view shows`, await read());
     } else {
       const asked = await when((r) => /1 request waits/.test(r.asks));
       if (check(!!asked, `agent map view, ${label}: the line at the top still counts the request`, await read())) {
-        await f.click('#mapView .mv-answer');
+        await press(f, '#mapView .mv-answer', `${label}: Answer`);
         const at = await when((r) => !r.on && !!r.request && r.request.inView);
         check(!!at, `agent map view, ${label}: Answer shows the conversation with the request's card in sight`, at || await read());
-        await f.click('#log > .permission:not(.settled) button.primary').catch(() => f.click('#log > .permission:not(.settled) button'));
+        await press(f, '#log > .permission:not(.settled) button[data-decision]', `${label}: the card's first answer`);
         check(!!(await when((r) => !!r.request && r.request.answered, 5000)), `agent map view, ${label}: the card takes the answer`, await read());
       }
     }
@@ -250,9 +276,8 @@ async function onePage(t, p, theme) {
     // Each theme, at the page's width and about a side bar's width: laid out cleanly, and its pictures.
     for (const [name, tag] of THEMES) {
       await theme(name);
-      await feed(f, engine);
-      await f.click('#mapBtn');
-      const r = await when((x) => x.on && x.theme === tag && x.things.length >= 10);
+      await press(f, '#mapBtn', `${label}: the map button`);
+      const r = (await fed(f, engine, when)) ? await when((x) => x.on && x.theme === tag && x.things.length >= 10) : null;
       if (!check(!!r, `agent map view, ${label}, ${tag}: the view shows`, await read())) { await off(); continue; }
       clean(r, tag);
       const n = { claude: [1, 2, 7], codex: [3, 4, 8], opencode: [5, 6, 9] }[engine];
@@ -261,7 +286,7 @@ async function onePage(t, p, theme) {
         expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, the message box still at the bottom. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
-        const nr = await when((x) => x.on && x.things.length >= 10);
+        const nr = await fed(f, engine, when);
         if (check(!!laid.width && !!nr, `agent map view, ${label}: the page is laid out about a side bar wide with the view showing`, { laid, view: !!nr })) clean(nr, `${laid.width}px wide`);
         await pictureOf(shot, `agent-map-view-0${n[2]}-${engine}-narrow`, { features: ['agent-map-view'], part: EDITOR,
           expect: `A ${label} chat page as narrow as a side bar showing the agent map view: two columns, this conversation's card and its rows at the left, every other section in one column at the right, all of it fitting the width without cards cut off, scrolled down if it is taller. Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
@@ -290,7 +315,9 @@ async function run(t) {
     const c = await common.open(t, 'agent-map-view');
     if (c) { try { await onePage(t, { f: c.f, engine: 'claude', label: 'Claude Code' }, theme); } finally { await c.close(); } }
     const cx = await CTR.codexPage(t);
-    if (check(!!cx, 'agent map view: a Codex page opens on the stand-in app-server')) {
+    /* A Codex page settles first: until its own first view has come, a view sent to it can be drawn over. */
+    const settled = cx ? await CTR.pageSettled(t, cx.chat) : null;
+    if (check(!!cx && !!settled && settled.script, 'agent map view: a Codex page opens on the stand-in app-server and settles', settled)) {
       try { await onePage(t, { f: cx.chat, engine: 'codex', label: 'Codex' }, theme); } finally { await closeUri(cx.uri); await CTR.dropStandIn(call); }
     }
     const before = await tabsNow();
@@ -314,7 +341,7 @@ async function run(t) {
         await f.fill('#input', 'Say: kept');
         await f.press('#input', 'Enter');
         await until(async () => ((await f.evaluate(() => document.querySelectorAll('#log .msg.reply').length).catch(() => 0)) >= 1 ? true : null), 30000, 300);
-        await f.click('#mapBtn');
+        await press(f, '#mapBtn', `${label}: the map button`);
         await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 10000, 200);
         await closeUri(uri);
         await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
