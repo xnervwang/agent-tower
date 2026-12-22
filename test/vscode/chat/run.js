@@ -1254,7 +1254,7 @@ async function main() {
 
     if (step('basics')) {
       // 1. The work plan plugin is in place, and Agent Tower's session list has none of this extension's conversations yet.
-      const inPlace = await until(() => ['index.js', 'hooks/plan_common.py', 'hooks/plan_agent.py', 'hooks/inject-work-plan.py'].every((f) => fs.existsSync(path.join(pluginHome, f)))
+      const inPlace = await until(() => ['index.js', 'hooks/plan_common.js', 'hooks/plan_agent.js', 'hooks/inject-work-plan.js'].every((f) => fs.existsSync(path.join(pluginHome, f)))
         && fs.existsSync(path.join(plansDir, 'config.json')), 20000);
       check(inPlace, "the extension's folder has the work plan plugin, its scripts and config.json");
       await sessionList.empty({ page, call, ext, check, shot, until, sleep });
