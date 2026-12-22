@@ -827,7 +827,7 @@ async function run(t) {
       check(!flowOf(s).length, 'the banner and the log do not overlap, nor leave the page', flowOf(s).slice(0, 3));
       await away();
       await shot('lay-07-held', { features: ['read-only banner'], part: EDITOR,
-        expect: 'An OpenCode conversation in its tab, restored after a reload, under a banner with a lock icon saying it runs in the Agent Tower background process and opens here once done, with a Retry button; under the banner the log with "List the host notes.", its list and "Work for a while." with "Working in the background.".' });
+        expect: 'An OpenCode conversation in its tab, restored after a reload, under a banner with a lock icon saying it runs in the Agent Tower background process and opens here once done, with a Try again button; under the banner the log with "List the host notes.", its list and "Work for a while." with "Working in the background.".' });
       const opened = await until(async () => {
         const g = await frameWith(page, '#input', 3000, h.id).catch(() => null);
         return g && await g.evaluate(() => (!document.getElementById('heldBar') && /Done in the background/.test(document.getElementById('log').textContent)) || null).catch(() => null);

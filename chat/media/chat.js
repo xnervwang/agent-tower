@@ -34,7 +34,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action }, scheduleTask, taskAnswer { id, revision, answer },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setMapView { on }, openDependencyGraph, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -15650,6 +15650,8 @@
     answer: () => answerFromMap(),
     back: () => setMapView(false),
     list: () => { paneMode = false; bgEl.open = true; showDetail(''); },
+    /* The dependency graph, this conversation's card selected in it (chat-panel.js 'openDependencyGraph'). */
+    graph: () => api.postMessage({ type: 'openDependencyGraph' }),
   }) : null;
   const mapBtn = el('button', 'tool-btn toggle');
   mapBtn.id = 'mapBtn';
@@ -15661,6 +15663,12 @@
   mapBtn.append(icon('type-hierarchy'));
   focusBtn.after(mapBtn);
   mapBtn.addEventListener('click', () => setMapView(!mapOn));
+  /* The pill under the box turns the view on and off as the map button does, and says so as it does: a summary says
+     pressed only as a button. */
+  if (MV) {
+    bgSum.setAttribute('role', 'button');
+    bgSum.setAttribute('aria-pressed', 'false');
+  }
   /* The requests waiting in the conversation that are not over the message box: those docked there stay in sight. */
   function asksInLog() {
     let n = 0;
@@ -15707,6 +15715,7 @@
     mapBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     mapBtn.title = on ? 'Show the conversation' : 'Show the agent map';
     mapBtn.setAttribute('aria-label', mapBtn.title);
+    bgSum.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (!on && bgEl.open) bgEl.open = false;
     clearInterval(asksTimer);
     asksTimer = null;
@@ -20425,8 +20434,9 @@
 
   /* ---------- a history shown while another program has the conversation ---------- */
 
-  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Retry, which
-     asks the extension to open it here ('retry') and waits while `busy`. The message box is out of use meanwhile; the
+  /* 'readOnly' { text, retry, busy }: a banner above the log says where the conversation is open, with Try again, which
+     asks the extension to open it here ('retry') and waits while `busy`: Retry on a Codex page, as Codex's own page
+     words it for a conversation open in another app, and on the red row of one Codex could not resume (`error`). The message box is out of use meanwhile; the
      extension builds the page anew once the conversation opens here. With `error` the banner is the red row Codex's
      own page shows for a conversation it could not open, its first line the title (src/host/resume-failed.js). With
      `live` the conversation's turn runs on where it is open, which takes what the page sends (src/host/held-page.js):
@@ -20451,7 +20461,7 @@
       heldBar = el('div', 'held-bar');
       heldBar.id = 'heldBar';
       heldBar.setAttribute('role', 'status');
-      const retry = el('button', 'secondary held-retry', 'Retry');
+      const retry = el('button', 'secondary held-retry', 'Try again');
       retry.type = 'button';
       retry.title = 'Open this conversation here';
       retry.addEventListener('click', () => { retry.disabled = true; api.postMessage({ type: 'retry' }); });
@@ -20463,6 +20473,7 @@
     heldBar.classList.toggle('held-error', failed);
     heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
     const retry = heldBar.querySelector('.held-retry');
+    retry.textContent = LOOK === 'codex' || failed ? 'Retry' : 'Try again';
     retry.hidden = m.retry !== true;
     retry.disabled = m.busy === true;
     retry.classList.toggle('secondary', !failed);

@@ -79,13 +79,13 @@ The placeholder uses your VS Code theme colors in light, dark and high contrast 
 
 Claude Code, Codex, Antigravity and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link, and when VS Code restores a tab after you reload the window; the **Agent Tower Chat** view in the sidebar shows it too.
 
-After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took.
+After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took. If the conversation still hasn't opened after 10 seconds, **Try again** appears below that line. Clicking it has the same effect as choosing the conversation again from a list.
 
 ### A conversation open somewhere else
 
 A chat tab can't run a Claude Code or Codex conversation while it's open in the agent's own panel, a terminal running the agent, `codex exec` or another VS Code window. You can read the conversation history below a banner in the tab.
 
-For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Retry** in the banner or pick the conversation again from a list or with **Open Conversation**.
+For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Try again** in the banner (**Retry** for Codex) or pick the conversation again from a list or with **Open Conversation**.
 
 ### Chat tabs after you reopen a window
 
@@ -389,7 +389,7 @@ At first, this line shows the page's usual prompt. For Claude Code, the prompt i
 
 Wherever you open an Agent Tower chat page in VS Code, you see the same tip for the day. Agent Tower uses your computer's date to move to the next tip each day, even in a Remote-SSH window. It follows a fixed order, skips tips for features you've turned off and starts over after the last tip.
 
-With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. The [scheduled tasks](scheduled-tasks.md) tip is skipped while `agentTower.chat.scheduledTasks` or `agentTower.chat.runInBackground` is off. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
+With the [token mode](token-costs.md#choose-a-token-mode) set to **Interface features**, you won't see tips about the work plan, supervisors or messages between conversations. Tips about [scheduled tasks](scheduled-tasks.md) appear only when both `agentTower.chat.scheduledTasks` and `agentTower.chat.runInBackground` are on. One of those tips describes how a scheduled task starts a temporary conversation on each run. You see that tip only when `agentTower.chat.scheduledNewConversations` is also on. Turning off Antigravity in `agentTower.sessions.newConversationAgents` hides the tip about starting an Antigravity conversation. While [**Learn Claude Code**](claude.md#before-your-first-message) is visible, its checklist replaces both the tip and **Recent sessions**. You can turn the tip off with `agentTower.chat.dailyTip` (see [Settings](#settings)).
 
 #### Bookmarks
 
@@ -477,11 +477,11 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation.
+To open **Agent map** in place of the conversation, click the background pill under the message box or the icon button right after **Focus** (tooltip: **Show the agent map**). The message box stays below the map, so you can still write to the conversation. While the map is open, the pill and the icon button look pressed.
 
-![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for.](../images/shots/chat-agent-map-view.png)
+![Agent map in place of a Claude Code conversation, above the message box. The left column shows its supervisor and another conversation waiting on it. The middle column shows the conversation and its work plan rows. The right column shows what those rows are waiting for. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
-To return, click **Back to conversation** at the top of the map, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
+The map's own buttons are a column at its right, halfway down: **Back to conversation** (a back arrow), **List** and **Dependencies**. To return, click **Back to conversation**, click the icon button right after **Focus** again, or press Esc while the message box does not have focus. Each conversation remembers whether its map is open, even after you close its tab or reload the window.
 
 The map draws small cards connected by lines in three columns:
 
@@ -495,7 +495,9 @@ Click another conversation's card to open that conversation. Click a subagent or
 
 If the window cannot read the links to other conversations, the map shows `Links to other conversations are not available in this window.` and draws only what this conversation started.
 
-Click **List** at the top of the map to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
+Click **Dependencies** to open the [dependency graph](conversations.md#see-who-waits-on-whom) with this conversation's card selected in the middle of it.
+
+Click **List** to open a dialog over the page with everything the conversation started and the **Stop** buttons for running work. In a Claude Code conversation, you can also type `/tasks` or `/workflows` in the message box to open the list. Both commands work when nothing is running in the background. In that case, the list shows only the conversation's own row and, if scheduled tasks are on, a **Scheduled tasks** section where you can choose **Schedule a task for this conversation**. See [In the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
 In Claude Code and OpenCode conversations, the list shows these items in order:
 
@@ -603,7 +605,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |
 | `agentTower.chat.preferredLocation` | `panel` | Where **Open** shows the chat: `panel`, a chat tab, or `sidebar`, the [chat sidebar](#open-a-conversation-in-the-sidebar). The **New ... Conversation** commands set it to `panel`; **Open the Chat Sidebar** sets it to `sidebar` |
-| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too |
+| `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too, and `off` also leaves out the dependency graph's button beside it |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, rows for completed operations such as tool calls show their start and end times, as in `08:41:47→08:42:48`. A question the agent asks you shows both times after you answer or dismiss it. Other reply rows show how many seconds after your message they appeared |
 | `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |

@@ -198,6 +198,16 @@ test('package.json: the commands are hidden in Restricted Mode', () => {
   const sidebarButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.chat.openSidebar');
   assert.deepStrictEqual(sidebarButton, { command: 'agentTower.chat.openSidebar', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton == 'sidebar'", group: 'navigation@0.5' },
     'with the setting at sidebar the same place has the button that opens the chat sidebar');
+  const graphButton = c.menus['editor/title'].find((m) => m.command === 'agentTower.openDependencyGraph');
+  assert.deepStrictEqual(graphButton, { command: 'agentTower.openDependencyGraph', when: "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'", group: 'navigation@0.7' },
+    'every editor also has the dependency graph\'s button once the workspace is trusted, with either Open button, unless agentTower.chat.tabBarButton turns them off');
+  const order = (m) => Number(String(m.group).split('@')[1]);
+  const codexButtons = c.menus['editor/title'].filter((m) => ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar'].includes(m.command));
+  assert.ok(codexButtons.length === 2 && [titleButton, sidebarButton, ...codexButtons].every((m) => m.group.startsWith('navigation@') && order(m) < order(graphButton)),
+    'it comes after the Open button and Codex\'s button');
+  const graphCommand = c.commands.find((x) => x.command === 'agentTower.openDependencyGraph');
+  assert.deepStrictEqual([graphCommand.icon, graphCommand.title], ['$(type-hierarchy)', 'Agent Tower: Show Conversation Dependencies'],
+    'its icon is the one of the Conversations list\'s button, and its tooltip the command\'s title');
   assert.deepStrictEqual(c.configuration.properties['agentTower.chat.tabBarButton'].enum, ['tab', 'sidebar', 'off']);
   for (const id of COMMANDS) {
     const entry = c.menus.commandPalette.find((e) => e.command === id);

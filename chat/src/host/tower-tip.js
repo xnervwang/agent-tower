@@ -41,11 +41,15 @@ const NEEDS = Object.freeze({
   reopenShortcut: (v) => read(v, 'agentTower.chat.reopenClosedSessionShortcut', true) !== false,
   conversationNavigation: (v) => read(v, 'agentTower.chat.conversationNavigation', true) !== false,
   replyImages: (v) => read(v, 'agentTower.chat.replyImages', true) !== false,
+  scheduledNewConversations: (v) => read(v, 'agentTower.chat.scheduledNewConversations', true) !== false,
+  /* Antigravity left in the lists of agents for a new conversation (agentTower.sessions.newConversationAgents). */
+  antigravityOffered: (v) => { const on = read(v, 'agentTower.sessions.newConversationAgents', null); return !(on && typeof on === 'object' && on.antigravity === false); },
 });
 /* The settings info() reads, for affects(). */
 const KEYS = Object.freeze([SETTING, tokenMode.SETTING, 'agentTower.chat.workPlan', 'agentTower.chat.conversationBrief', 'agentTower.chat.resources',
   'agentTower.conversationsView', 'agentTower.chat.planBar', 'agentTower.chat.scheduledTasks', 'agentTower.chat.runInBackground',
-  'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.conversationNavigation', 'agentTower.chat.replyImages']);
+  'agentTower.chat.reopenClosedSessionShortcut', 'agentTower.chat.conversationNavigation', 'agentTower.chat.replyImages',
+  'agentTower.chat.scheduledNewConversations', 'agentTower.sessions.newConversationAgents']);
 
 function skipOf(vscode) {
   const off = new Set(Object.keys(NEEDS).filter((k) => { try { return !NEEDS[k](vscode); } catch (_) { return false; } }));

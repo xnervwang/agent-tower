@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -1539,6 +1539,11 @@
           "command": "agentTower.chat.tabBarOpenCodexSidebar",
           "when": "isWorkspaceTrusted && agentTower.chat.codexFound && config.agentTower.chat.tabBarButton == 'sidebar'",
           "group": "navigation@0.6"
+        },
+        {
+          "command": "agentTower.openDependencyGraph",
+          "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
+          "group": "navigation@0.7"
         }
       ],
       "webview/context": [
@@ -2381,9 +2386,9 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and no New Codex Conversation in a Tab button either."],
+          "enumDescriptions": ["The button runs Agent Tower: Open, which uses agentTower.chat.preferredLocation to show the last-used chat tab (or start a conversation in a new tab if none is open) or the chat sidebar.", "The chat sidebar, with the conversation it holds.", "No button, and neither the New Codex Conversation in a Tab button nor the dependency graph's button."],
           "default": "tab",
-          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there."
+          "markdownDescription": "What the Agent Tower button on the editor title bar opens, and Open Codex. Beside it, the button with Codex's logo shows where Codex's program was found: New Codex Conversation in a Tab, except while the Agent Tower button starts Codex too; with `sidebar`, Agent Tower: Open Codex Sidebar, which shows the Codex conversation the sidebar holds, or starts one there. After them, the hierarchy button runs Agent Tower: Show Conversation Dependencies; `off` leaves it out too."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",

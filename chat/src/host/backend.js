@@ -62,6 +62,8 @@
  *   onDidReset(fn)               { dispose }; fn({ id, events }) when the conversation host gave a conversation's
  *                                events anew (after it restarted, or reloaded it for another window): its pages draw
  *                                it again from them
+ *   onDidReconnect(fn)           { dispose }; with the host, fn() each time the window connects to it, the first time
+ *                                too
  *   usesHost                     whether the engines run in the conversation host
  *   hostStarts()                 how many conversation hosts this window started (0 without the host)
  *   endHeldHost({ instanceId, pid })
@@ -145,6 +147,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
   let hooked = null;
   const resets = new Set();
   let resetHooked = null;
+  const reaches = new Set();
+  let reachHooked = null;
   const hook = () => {
     if (hooked) return;
     const b = get();
@@ -165,6 +169,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     if (typeof made.onDidReset === 'function') {
       resetHooked = made.onDidReset((e) => { for (const fn of [...resets]) { try { fn(e); } catch (_) { /* the others still run */ } } });
     }
+    if (typeof made.onDidReconnect === 'function') reachHooked = made.onDidReconnect(() => { for (const fn of [...reaches]) { try { fn(); } catch (_) { /* the others still run */ } } });
     return made;
   };
   const call = (name, ...args) => Promise.resolve().then(() => {
@@ -180,6 +185,9 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     get started() { return !!made; },
     get usesHost() { return host === true; },
     onDidReset(fn) { resets.add(fn); return { dispose: () => resets.delete(fn) }; },
+    /* With the host, fn() each time the window connects to it (src/agent-host/remote.js onDidReconnect); never
+       without it. */
+    onDidReconnect(fn) { reaches.add(fn); return { dispose: () => reaches.delete(fn) }; },
     listSessions: (opts) => call('listSessions', opts).then((l) => (Array.isArray(l) ? l.map(normInfo).filter(Boolean) : [])),
     onDidChangeSessions(fn) {
       listeners.add(fn);
@@ -253,8 +261,10 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     dispose() {
       listeners.clear();
       resets.clear();
+      reaches.clear();
       try { if (hooked && typeof hooked.dispose === 'function') hooked.dispose(); } catch (_) { /* gone */ }
       try { if (resetHooked && typeof resetHooked.dispose === 'function') resetHooked.dispose(); } catch (_) { /* gone */ }
+      try { if (reachHooked && typeof reachHooked.dispose === 'function') reachHooked.dispose(); } catch (_) { /* gone */ }
       return Promise.resolve().then(() => (made && typeof made.dispose === 'function' ? made.dispose() : undefined)).catch(() => {});
     },
   };

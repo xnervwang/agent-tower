@@ -59,6 +59,10 @@
  *   loginArgs                  the arguments that sign in to the program's own account, such as ['auth', 'login']; the
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
+ *   signedIn(channelName)      optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
+ *                              { signedIn, command, failed }, whether the program is signed in on the channel of that
+ *                              name, which Sign In to an Agent asks before it runs loginArgs (chat/src/host/sign-in.js):
+ *                              signed in, no terminal opens unless the user picks Sign In Again
  *   program()                  Promise of the program path used when a channel names none (found on PATH, or inside
  *                              the program's own VS Code extension), or '' when there is none. Codex's is the one its
  *                              VS Code extension ships, which its panel runs, and the first codex on PATH only when no

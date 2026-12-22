@@ -205,6 +205,8 @@ function connectHost(options = {}) {
   let childTimer = null;
   const sessionListeners = new Set();
   const resetListeners = new Set();
+  /* Listeners of onDidReconnect(): each connection to a host, the first one too. */
+  const reachListeners = new Set();
   const proxies = new Map();
   /* Listeners of the engines' remoteEvents, by "<engine>:<name>". */
   const engineEvents = new Map();
@@ -322,6 +324,9 @@ function connectHost(options = {}) {
         if (connected === 0) setTimeout(() => fireSessions({}), 0);
       }
       connected += 1;
+      /* The first connection is told as the later ones are (onReconnect below), once it is ready for requests: what
+         could not reach a host before it may try again now. */
+      if (connected === 1) setTimeout(fireReached, 0);
     },
   });
 
@@ -428,6 +433,7 @@ function connectHost(options = {}) {
   client.onReconnect(() => {
     for (const p of proxies.values()) if (!p.disposed && p.attached) p.resync();
     fireSessions({});
+    fireReached();
   });
 
   /* A window of an older build started a host of its build, as this window's copy was gone (handoff.js behind.json):
@@ -456,6 +462,7 @@ function connectHost(options = {}) {
   if (typeof options.onDidChangeFolders === 'function') { try { subs.push(options.onDidChangeFolders(reconfigure)); } catch (_) { /* no folder events */ } }
 
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
+  function fireReached() { if (disposed) return; for (const fn of [...reachListeners]) { try { fn(); } catch (_) { /* the others still run */ } } }
 
   function onNote(c, method, params) {
     if (relay && typeof relay.onNote === 'function') { try { relay.onNote(method, params || {}); } catch (e) { log(`a notification of the earlier host: ${(e && e.message) || e}`); } }
@@ -1143,6 +1150,13 @@ function connectHost(options = {}) {
       sessionListeners.add(fn);
       return { dispose: () => sessionListeners.delete(fn) };
     },
+    /* fn() each time this window connects to a host, the first time too: another host runs now, or the same one answers
+       again after the connection dropped. Unlike a change of the sessions with no id, which a listing that failed also
+       brings, it says the host is there. */
+    onDidReconnect(fn) {
+      reachListeners.add(fn);
+      return { dispose: () => reachListeners.delete(fn) };
+    },
     createSession: async (cwd, opts = {}) => proxyOf(client, await request('createSession', { cwd, opts: plain(opts) || {} })),
     session,
     canRename: (id) => capOf(id, 'canRename'),
@@ -1391,6 +1405,7 @@ function createBackend(options = {}) {
   return Object.assign({}, router, {
     usesHost: true,
     onDidReset: conn.onDidReset,
+    onDidReconnect: conn.onDidReconnect,
     conversations: conn.conversations,
     stop: conn.stop,
     endHeldHost: conn.endHeldHost,

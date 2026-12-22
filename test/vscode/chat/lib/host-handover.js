@@ -112,6 +112,34 @@ function handover(lines) {
   return { at: h.at, text: h.text, stopped, finishing, leftLive, leftClosed, kept: kept ? Number(kept[1]) : -1 };
 }
 
+/* How each chat tab of window `w` ended once the conversation host changed hands: [{ id, ending }], `ending` 'open'
+   (its chat page, with no banner over it), 'try again' (a page that says the conversation has not opened, or a history
+   page's banner, with its button to open it again: src/host/chat-editor.js) or 'neither' (anything else, such as an
+   opening block left with no way out). Each tab is brought to the front to be read. */
+async function tabEndings(t, w) {
+  const ids = await w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []) || [];
+  const out = [];
+  for (const id of ids) {
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, id).catch(() => {});
+    const read = () => t.until(async () => {
+      const f = await t.frameWith(w.page, '#input, #atTryAgain', 3000);
+      if (!f) return null;
+      /* The chat page takes the opening block away once it has drawn the conversation (media/chat.js); a page still
+         opening is read again. */
+      return f.evaluate(() => {
+        const bar = document.querySelector('#heldBar:not([hidden])');
+        if (document.getElementById('input') && !document.getElementById('atSplash') && !bar) return 'open';
+        if (document.getElementById('atTryAgain') || (bar && bar.querySelector('.held-retry:not([hidden])'))) return 'try again';
+        return null;
+      }).catch(() => null);
+    }, 30000);
+    out.push({ id, ending: (await read()) || 'neither' });
+  }
+  return out;
+}
+
 async function round(t, n, mix) {
   const { check, until, sleep } = t;
   const label = `${mix ? 'host-handover-mix' : 'host-handover'}${n > 1 || t.rounds > 1 ? ` round ${n}` : ''}`;
@@ -321,6 +349,12 @@ async function round(t, n, mix) {
     mark(`the host runs the new build ${!!moved}`);
     check(!!moved, `${label}: once nothing is busy the host runs the new build`, { newBuild, hosts: hostProcesses(base) });
     check(!!(await say(idle.id, 'Say the single word idlemoved')) && !!(await answered(idle.id, 'idlemoved', 2)), `${label}: the idle Claude Code conversation answers through the new host`);
+    /* Every tab opened while the host changed hands ends with its conversation open, or with a page that offers to open
+       it again; none is left on a page with no way out. */
+    const endings = await tabEndings(t, w);
+    mark(`the tabs once the host runs the new build: ${endings.map((e) => e.ending).join(', ')}`);
+    check(endings.length >= 6 && endings.every((e) => e.ending === 'open' || e.ending === 'try again'),
+      `${label}: each tab opened while the host changed hands ended with its conversation open, or with Try again on its page`, endings);
     const fb3 = await front(busy.id);
     const kept = fb3 ? await fb3.evaluate((x) => { const t = document.getElementById('log').textContent; return { started: /Running a long command/.test(t), ended: t.includes(x) }; }, HOLD.done).catch(() => null) : null;
     check(!!kept && kept.started && kept.ended, `${label}: on the new host the command's page still has its whole turn, from its first reply to its last`, kept);
@@ -376,4 +410,4 @@ async function run(t, { mix = false } = {}) {
   }
 }
 
-module.exports = { run, hostLines, handover };
+module.exports = { run, hostLines, handover, tabEndings };

@@ -8,13 +8,18 @@
  * URIs. The session id is in the URI, so each tab knows its conversation and VS Code can reopen the tabs after a reload. There is no
  * file behind the URI; the provider hands each webview panel to the chat panel of src/ui/chat-panel.js.
  *
- * A tab whose conversation did not open keeps a page that says why, and tries again when reopen(id) is called, as when
- * the conversation is picked in a list again, or when reopenFailed() takes its reason, as once OpenCode has been
- * downloaded for a tab that found none. One that another program has open (an `elsewhere` error of
+ * A tab whose conversation did not open keeps a page that says why, with Try again, and tries again when it is pressed
+ * or reopen(id) is called, as when the conversation is picked in a list again, or when reopenFailed() takes its reason,
+ * as once OpenCode has been downloaded for a tab that found none. Each time the conversation host comes back (another
+ * one runs, or the same one answers again: deps.onReconnect), each such tab tries again once on its own (hostBack());
+ * one whose conversation another VS Code window has tries once that window lets go of it (deps.holderOf). Try again
+ * on a page with a button of its own for the reason (deps.failAction) comes after that button. One that another
+ * program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
  * history under a banner that says where it is open, reads that history again as the program there changes the
  * conversation (onHeldChanged), and opens it on its own once that program lets it go (onReleased) or when the banner's
- * Retry is pressed. One the Agent Tower background process has while it is busy there,
+ * Try again is pressed (Retry on a Codex page, as Codex's own page words it). One the Agent Tower background process
+ * has while it is busy there,
  * in a window that runs its conversations itself (src/host/host-let-go.js), shows its history as that process has it
  * under a banner that says what it does there, its icon's dot saying so too as it did while the conversation ran here,
  * answers there a prompt it puts meanwhile (backgroundAnswer), stops there the turn that runs, sends there a message
@@ -24,12 +29,17 @@
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
  * has something to do about gets a button for it under the text. One an earlier Agent Tower background process still
  * has open (the host's leaseHeld, src/host/held-host.js) opens on its own once that process hands it over or has gone
- * (onReleased).
+ * (onReleased). One whose chat page could not be made says so, and its Try again lets go of the conversation here and
+ * opens it again.
  *
  * From the moment a tab is resolved until its chat page is made, it shows the block a chat page opens with
  * (src/ui/opening-splash.js): the agent's logo, its name with the conversation's title, and Opening…; the chat page has
  * the same block first, until it has drawn the conversation. Once the opening has taken SLOW_OPEN_MS, a line under it
- * says what the opening waits for (deps.openingStage), and the log says so too. VS Code shows a custom editor's page
+ * says what the opening waits for (deps.openingStage), and the log says so too; once it has taken TRY_AGAIN_MS, the
+ * block has Try again too, which gives up that opening, as one whose host does not answer (requests through the host
+ * have no time limit), and begins another (session-manager.js abandon()); so does a stuck opening when the host comes
+ * back. The opening after this window takes a conversation back from its own extension host from before a reload is
+ * watched the same way. VS Code shows a custom editor's page
  * only once its resolveCustomEditor has resolved, so VS Code is given resolveShown(), which resolves as soon as the tab
  * has the block, while the conversation goes on opening; settled(id) tells when that opening is over.
  */
@@ -55,6 +65,16 @@ const OPENING = 'Opening this conversation here…';
    meanwhile the block is redrawn for a change in what it says (what the opening waits for, or the conversation's agent
    or title once the window learns them). */
 const SLOW_OPEN_MS = 3000;
+/* TRY_AGAIN_MS: how long a tab waits for its conversation to open before its page offers Try again, which gives up the
+   opening under way, as one whose host does not answer, and begins another (session-manager.js abandon()).
+   HOLDER_LOOK_MS: how often a tab whose conversation another VS Code window has looks whether that window still has it
+   (deps.holderOf). */
+const TRY_AGAIN_MS = 10000;
+const HOLDER_LOOK_MS = 2000;
+/* The codes of an opening that failed for want of the conversation host, as src/agent-host/client.js gives them: the
+   host went away, stopped or was not there, or turned the window away. */
+const HOST_GONE = new Set(['disconnected', 'closed', 'stopping', 'notRunning', 'timedOut', 'denied', 'noSecret', 'tooOld',
+  'ENOENT', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ENOTSOCK']);
 /* How often at most a history page of a conversation another program has open reads its history again as that
    program changes it (onHeldChanged): the changes of a turn there come many a second. */
 const HELD_READ_MS = 1000;
@@ -63,19 +83,22 @@ const SPLASH_TICK_MS = 1000;
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
 <body><p>${esc(text)}</p></body></html>`;
-/* The same page with a button under the text, which posts { type: 'failAction' } when pressed. */
-const actionPage = (text, label, nonce = crypto.randomBytes(16).toString('base64')) => `<!DOCTYPE html><html><head><meta charset="utf-8">
+/* The page of a tab whose conversation did not open: the text, and under it Try again, a secondary button that posts
+   { type: 'tryAgain' } (opening-splash.js, whose script names the page's VS Code API `api`); with `label`, the button
+   that does something about why first, in the theme's primary colours, which posts { type: 'failAction' }. */
+const failPage = (text, label = '', nonce = crypto.randomBytes(16).toString('base64')) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
-button { font: inherit; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+.at-fail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#failAction { font: inherit; margin: 0; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-button:hover { background: var(--vscode-button-hoverBackground); }
-button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+#failAction:hover { background: var(--vscode-button-hoverBackground); }
+#failAction:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+${openingSplash.tryAgainStyle()}
 </style></head>
 <body><p>${esc(text)}</p>
-<p><button id="failAction" type="button">${esc(label)}</button></p>
-<script nonce="${nonce}">const vscode = acquireVsCodeApi();
-document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
+<p class="at-fail-buttons">${label ? `<button id="failAction" type="button">${esc(label)}</button>` : ''}${openingSplash.tryAgainButton()}</p>
+${openingSplash.tryAgainScript(nonce)}${label ? `<script nonce="${nonce}">document.getElementById('failAction').addEventListener('click', () => api.postMessage({ type: 'failAction' }));</script>` : ''}</body></html>`;
 
 /* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
    tab, or null when it does not say within STATE_MS. The stub page shows nothing but the background `look` names
@@ -209,6 +232,12 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
  *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
  *                            (handOver)
+ *   onReconnect(fn)          optional: fn() each time the window reaches the conversation host, the first time too,
+ *                            once another host runs or the same one answers again; returns something with dispose()
+ *   holderOf(id)             optional: the process of the VS Code window that has the conversation now, or 0
+ *                            (src/host/locks.js holder()), looked at every HOLDER_LOOK_MS (deps.holderLookMs) while a
+ *                            tab waits for that window to let go of it
+ *   tryAgainMs               optional: TRY_AGAIN_MS in its place
  *   log(line)                optional
  */
 /* Whether the open conversation `entry` is a Codex one that waits for its first message, with no thread (its
@@ -274,6 +303,16 @@ class ChatEditorProvider {
     this.pending = new Map();
     /* The panel -> { id, tab, release } of the conversation its page shows (attach()). */
     this.shown = new Map();
+    /* How many times the conversation host came back (deps.onReconnect): a tab tries again once each time (hostBack()). */
+    this.hostBacks = 0;
+    this.reconnects = null;
+    try { this.reconnects = typeof deps.onReconnect === 'function' ? deps.onReconnect(() => this.hostBack()) || null : null; } catch (_) { this.reconnects = null; }
+  }
+
+  dispose() {
+    const d = this.reconnects;
+    this.reconnects = null;
+    try { if (d && typeof d.dispose === 'function') d.dispose(); } catch (_) { /* gone */ }
   }
 
   /* Whether a tab other than `tab` that is still open is opening `id`: a tab opened again in the place of one that
@@ -319,7 +358,7 @@ class ChatEditorProvider {
     /* view: a history page from heldPage; released: its onReleased subscription; trying: an attempt to open it
        again; again: another was asked for meanwhile. */
     const named = nameOfUri(document.uri);
-    const tab = { panel, gone: false, view: null, released: null, trying: null, again: false, uriTitle: named === NO_TITLE ? '' : named };
+    const tab = { id, panel, gone: false, view: null, released: null, trying: null, again: false, uriTitle: named === NO_TITLE ? '' : named };
     const key = String(document.uri);
     this.live.set(key, (this.live.get(key) || 0) + 1);
     panel.onDidDispose(() => {
@@ -375,33 +414,64 @@ class ChatEditorProvider {
 
   /* While `id` opens in `tab`. After SLOW_OPEN_MS the tab's page is replaced by the opening block with a line saying
      what the opening waits for (deps.openingStage), unless the tab already has a real page (a history page, a page to
-     be taken over), and the log names the conversation and that stage, again every SLOW_LOG_MS. Every SPLASH_TICK_MS
-     meanwhile, a tab showing the block is redrawn if what the block says has changed. done() ends it and, once the
-     opening was slow, logs how long it took. */
+     be taken over), and the log names the conversation and that stage, again every SLOW_LOG_MS. After TRY_AGAIN_MS
+     the opening counts as stuck (tab.stuck): the block gets Try again under that line, a history page's banner its
+     button again, and either gives up the opening and begins another (restart()). Every SPLASH_TICK_MS meanwhile, a
+     tab showing the block is redrawn if what the block says has changed. restart() starts these times over, the page
+     back to the block (or the banner) as the opening began; done() ends it and, once the opening was slow, logs how
+     long it took. */
   slowOpen(id, tab) {
-    const started = Date.now();
-    let slow = false;
+    const began = Date.now();
+    let started = began, slow = false, wasSlow = false;
+    let first = null, stuck = null, again = null;
     const stageNow = () => { try { return this.deps.openingStage ? String(this.deps.openingStage(id) || '') : ''; } catch (_) { return ''; } };
     const stage = () => { const s = stageNow(); return s ? `, waiting for ${s}` : ''; };
     const pageless = () => !tab.gone && !tab.view && !tab.adopt && !tab.panel.adoptsPage;
-    const first = setTimeout(() => {
-      if (tab.gone) return;
-      slow = true;
-      if (pageless()) this.splash(id, tab, openingSplash.whyOf(stageNow()), true);
-      this.log(`opening ${id} in its tab: nothing yet after ${SLOW_OPEN_MS / 1000} s${stage()}`);
-    }, SLOW_OPEN_MS);
-    const again = setInterval(() => { if (!tab.gone) this.log(`opening ${id} in its tab has waited ${Math.round((Date.now() - started) / 1000)} s${stage()}`); }, SLOW_LOG_MS);
-    const tick = setInterval(() => { if (pageless() && this.showsSplash(tab)) this.splash(id, tab, slow ? openingSplash.whyOf(stageNow()) : ''); }, SPLASH_TICK_MS);
-    for (const x of [first, again, tick]) if (x && typeof x.unref === 'function') x.unref();
-    return {
+    const arm = () => {
+      started = Date.now();
+      slow = false;
+      tab.stuck = false;
+      first = setTimeout(() => {
+        if (tab.gone) return;
+        slow = wasSlow = true;
+        if (pageless()) this.splash(id, tab, openingSplash.whyOf(stageNow()), true);
+        this.log(`opening ${id} in its tab: nothing yet after ${SLOW_OPEN_MS / 1000} s${stage()}`);
+      }, SLOW_OPEN_MS);
+      stuck = setTimeout(() => {
+        if (tab.gone) return;
+        slow = wasSlow = true;
+        tab.stuck = true;
+        if (tab.view) { try { tab.view.banner({ text: OPENING, retry: true, busy: false }); } catch (_) { /* the next attempt tells it again */ } }
+        else if (pageless()) this.splash(id, tab, openingSplash.whyOf(stageNow()), true, true);
+        this.log(`opening ${id} in its tab: nothing yet after ${this.tryAgainMs() / 1000} s${stage()}; its page offers Try again`);
+      }, this.tryAgainMs());
+      again = setInterval(() => { if (!tab.gone) this.log(`opening ${id} in its tab has waited ${Math.round((Date.now() - started) / 1000)} s${stage()}`); }, SLOW_LOG_MS);
+      for (const x of [first, stuck, again]) if (x && typeof x.unref === 'function') x.unref();
+    };
+    const disarm = () => { clearTimeout(first); clearTimeout(stuck); clearInterval(again); };
+    const tick = setInterval(() => { if (pageless() && this.showsSplash(tab)) this.splash(id, tab, slow ? openingSplash.whyOf(stageNow()) : '', false, tab.stuck === true); }, SPLASH_TICK_MS);
+    if (tick && typeof tick.unref === 'function') tick.unref();
+    arm();
+    const waiting = {
+      restart: () => {
+        disarm();
+        arm();
+        if (tab.view) { try { tab.view.banner({ text: OPENING, retry: true, busy: true }); } catch (_) { /* the attempt still runs */ } }
+        else if (pageless()) this.splash(id, tab, '', true);
+      },
       done: () => {
-        clearTimeout(first);
-        clearInterval(again);
+        disarm();
         clearInterval(tick);
-        if (slow) this.log(`opening ${id} in its tab took ${Date.now() - started} ms`);
+        tab.stuck = false;
+        if (tab.waiting === waiting) tab.waiting = null;
+        if (wasSlow) this.log(`opening ${id} in its tab took ${Date.now() - began} ms`);
       },
     };
+    tab.waiting = waiting;
+    return waiting;
   }
+
+  tryAgainMs() { return Number.isFinite(this.deps.tryAgainMs) && this.deps.tryAgainMs > 0 ? this.deps.tryAgainMs : TRY_AGAIN_MS; }
 
   /* What the opening block of `tab` says for `id` now: { engine, title, place, conversation } (src/ui/opening-splash.js). */
   lookOf(id, tab) {
@@ -413,15 +483,19 @@ class ChatEditorProvider {
     return { engine, title, place: tab.panel.inSidebar ? 'sidebar' : 'tab', conversation: id };
   }
 
-  /* Puts the opening block's page in `tab`, with the line `why` under the block: only where it says something the tab
-     does not show yet, unless `force`, which puts it in place of any page. */
-  splash(id, tab, why = '', force = false) {
+  /* Puts the opening block's page in `tab`, with the line `why` under the block and, with `retry`, Try again under that:
+     only where it says something the tab does not show yet, unless `force`, which puts it in place of any page. */
+  splash(id, tab, why = '', force = false, retry = false) {
     if (tab.gone) return;
-    const look = { ...this.lookOf(id, tab), why: String(why || '') };
+    const look = { ...this.lookOf(id, tab), why: String(why || ''), ...(retry ? { retry: true } : {}) };
     const key = JSON.stringify(look);
     if (!force && tab.splashKey === key && this.showsSplash(tab)) return;
     const html = openingSplash.page(look);
-    try { tab.panel.webview.html = html; } catch (_) { return; }
+    try {
+      if (retry) this.scripts(tab);
+      tab.panel.webview.html = html;
+    } catch (_) { return; }
+    if (retry) this.hear(tab);
     tab.splashKey = key;
     tab.splashHtml = html;
   }
@@ -431,22 +505,42 @@ class ChatEditorProvider {
     try { return !!tab.splashHtml && tab.panel.webview.html === tab.splashHtml; } catch (_) { return false; }
   }
 
+  /* take(id) while slowOpen() watches it. */
+  async takeWatched(id, tab) {
+    const waiting = this.slowOpen(id, tab);
+    try { return await this.take(id); } finally { waiting.done(); }
+  }
+
   async openIn(id, tab) {
     const { manager } = this.deps;
     const { panel } = tab;
-    const waiting = this.slowOpen(id, tab);
-    let r;
-    try { r = await this.take(id); } finally { waiting.done(); }
+    /* How many times the host had come back when this opening began: one that fails for want of the host after it
+       came back meanwhile tries again (fail()). */
+    tab.since = this.hostBacks;
+    let r = await this.takeWatched(id, tab);
     if (!tab.gone && !r.ok && r.pid && this.deps.busy) {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
       this.dropView(tab);
       /* The page it would have taken over is gone. */
       tab.adopt = null;
-      panel.webview.html = page(own ? TAKING_BACK_PAGE : BUSY_PAGE);
+      /* This window's own host from before a reload is taken back without asking, which is over within the time a
+         takeover waits. Another window is asked to let go once the user chooses Take over here in the notification
+         (deps.busy); meanwhile the page offers Try again, and the tab tries again on its own once that window lets go
+         of the conversation (watchHolder()). */
       let taken = false;
-      try { taken = (await this.deps.busy(id, r.pid)) === true; } catch (_) { /* told nothing */ }
-      if (taken && !tab.gone) r = await this.take(id);
+      if (own) {
+        panel.webview.html = page(TAKING_BACK_PAGE);
+        try { taken = (await this.deps.busy(id, r.pid)) === true; } catch (_) { /* told nothing */ }
+      } else {
+        this.showFailed(tab, BUSY_PAGE);
+        const asked = Promise.resolve().then(() => this.deps.busy(id, r.pid)).then((v) => v === true, () => false);
+        const nudged = new Promise((resolve) => { tab.nudge = () => resolve(true); });
+        const watch = this.watchHolder(id, r.pid, () => { if (tab.nudge) tab.nudge(); });
+        try { taken = await Promise.race([asked, nudged]); } finally { tab.nudge = null; watch.dispose(); }
+      }
+      /* The opening after it is watched as the first one is: the block once it is slow, Try again once it is stuck. */
+      if (taken && !tab.gone) r = await this.takeWatched(id, tab);
     }
     /* A tab that closed while it opened lets go of the conversation, unless another tab has it or is opening it. */
     if (tab.gone) {
@@ -480,10 +574,15 @@ class ChatEditorProvider {
     if (panel !== tab.panel) manager.detach(id, tab.panel);
     try { if (this.deps.reopened) this.deps.reopened(id); } catch (_) { /* best effort */ }
     let view = null;
+    let unshown = false;
     try { view = this.deps.show(panel, entry) || null; } catch (e) {
       this.log(`showing ${id} failed: ${(e && e.stack) || e}`);
-      panel.webview.html = page(`The chat page could not be shown: ${(e && e.message) || e}`);
+      unshown = true;
+      this.showFailed(tab, `The chat page could not be shown: ${(e && e.message) || e}`);
     }
+    /* A page that was made takes the tab's messages from here on; Try again belongs to the pages that say why there
+       is none. */
+    if (!unshown) this.unhear(tab);
     const front = () => {
       if (!panel.active) return;
       manager.seen(id);
@@ -526,12 +625,22 @@ class ChatEditorProvider {
     /* The page lets go of the conversation: the tab closed, or it was handed over to another (handOver()). */
     const record = { id, tab, panel };
     this.shown.set(tab.panel, record);
-    subs.push(panel.onDidDispose(() => {
+    let gone = false;
+    const letGo = () => {
+      if (gone) return;
+      gone = true;
       if (this.shown.get(tab.panel) === record) this.shown.delete(tab.panel);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       try { if (view && typeof view.dispose === 'function') view.dispose(); } catch (_) { /* gone */ }
       manager.detach(id, panel);
-    }));
+    };
+    subs.push(panel.onDidDispose(letGo));
+    /* A page that could not be shown keeps a page that says so, with Try again, which lets go of the conversation here
+       first (retry()) and opens it again, as picking it in a list again would once its tab is closed. */
+    if (unshown) {
+      tab.unshow = () => { tab.unshow = null; letGo(); };
+      this.listFailed(id, tab, { code: 'notShown', engine: '', pid: 0 });
+    }
     front();
   }
 
@@ -550,7 +659,7 @@ class ChatEditorProvider {
     if (!record || !to || to === from) return null;
     const real = record.tab.panel;
     record.panel.release();
-    const tab = { panel: real, gone: false, view: null, released: null, trying: null, again: false, uriTitle: '', adopt: adopt === false ? null : { text: String(text || '') } };
+    const tab = { id: to, panel: real, gone: false, view: null, released: null, trying: null, again: false, uriTitle: '', adopt: adopt === false ? null : { text: String(text || '') } };
     real.onDidDispose(() => { tab.gone = true; this.settle(to, tab); });
     this.log(adopt === false ? `the tab of ${from} goes to ${to}, picked on its page` : `the tab of ${from} goes to ${to}, started for its first message`);
     await this.open(to, tab);
@@ -558,16 +667,30 @@ class ChatEditorProvider {
     return !!now && now.id === to;
   }
 
-  /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). */
-  fail(id, tab, r) {
-    /* The page says why from now on: no page is there to take over (handOver()). */
-    tab.adopt = null;
+  /* `tab` is listed for reopen(), reopenFailed() and hostBack() as one that shows why `id` did not open, for the reason
+     `failure` ({ code, engine, pid, notInstalled? }). */
+  listFailed(id, tab, failure) {
     let tabs = this.failed.get(id);
     if (!tabs) this.failed.set(id, (tabs = new Set()));
     tabs.add(tab);
+    tab.failure = failure;
+  }
+
+  /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). Each page has
+     Try again, which opens it again as picking it in a list does; one another window has opens once that window lets
+     it go (watchHolder()), and one that failed for want of the host after the host came back meanwhile opens again at
+     once (hostBack()). */
+  fail(id, tab, r) {
+    /* The page says why from now on: no page is there to take over (handOver()). */
+    tab.adopt = null;
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
-    tab.failure = { code: r.code || '', engine, pid: r.pid || 0, ...(r.notInstalled === true ? { notInstalled: true } : {}) };
+    this.listFailed(id, tab, { code: r.code || '', engine, pid: r.pid || 0, ...(r.notInstalled === true ? { notInstalled: true } : {}) });
+    this.dropHolding(tab);
+    if (!r.pid && HOST_GONE.has(r.code) && tab.since !== undefined && tab.since !== this.hostBacks) {
+      /* After its own opening is over, whose end still has this tab among those opening the conversation. */
+      setImmediate(() => { if (!tab.gone) this.again(id, tab); });
+    }
     if (r.code === 'elsewhere' && !r.pid && r.background && this.background(id, tab, r)) return;
     if (r.code === 'elsewhere' && !r.pid && this.held(id, tab, r)) return;
     if (this.resumeFailed(id, tab, r)) return;
@@ -578,16 +701,110 @@ class ChatEditorProvider {
     let action = null;
     try { action = !r.pid && this.deps.failAction ? this.deps.failAction(id, tab.failure, r) || null : null; } catch (_) { action = null; }
     if (r.code === 'leaseHeld') this.followRelease(id, tab);
+    if (r.pid) tab.holding = this.watchHolder(id, r.pid, () => { tab.holding = null; this.retry(id, tab); });
     if (action) {
-      tab.panel.webview.options = { ...(tab.panel.webview.options || {}), enableScripts: true };
-      tab.panel.webview.html = actionPage(`This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label);
+      this.showFailed(tab, `This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label);
       tab.action = tab.panel.webview.onDidReceiveMessage((m) => {
         if (!m || m.type !== 'failAction') return;
         Promise.resolve().then(() => action.run()).catch((e) => this.log(`${action.label} for ${id} failed: ${(e && e.message) || e}`));
       });
       return;
     }
-    tab.panel.webview.html = page(r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
+    this.showFailed(tab, r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
+  }
+
+  /* Puts in `tab` the page that says `text`, with Try again (failPage()), and the button `label` before it. */
+  showFailed(tab, text, label = '') {
+    if (tab.gone) return;
+    try {
+      this.scripts(tab);
+      tab.panel.webview.html = failPage(text, label);
+    } catch (_) { return; }
+    this.hear(tab);
+  }
+
+  /* Lets the page of `tab` run its script, for its buttons. */
+  scripts(tab) {
+    const o = tab.panel.webview.options || {};
+    if (o.enableScripts !== true) tab.panel.webview.options = { ...o, enableScripts: true };
+  }
+
+  /* Listens for Try again on the pages of `tab` (tryAgain()), once. */
+  hear(tab) {
+    if (tab.heard || tab.gone) return;
+    try { tab.heard = tab.panel.webview.onDidReceiveMessage((m) => { if (m && m.type === 'tryAgain') this.tryAgain(tab); }); } catch (_) { tab.heard = null; }
+  }
+
+  unhear(tab) {
+    const d = tab.heard;
+    tab.heard = null;
+    try { if (d) d.dispose(); } catch (_) { /* gone */ }
+  }
+
+  /* Try again on a page of `tab`: an opening that is stuck is given up and begun again (restart()); a tab that shows
+     why its conversation did not open opens it again (retry()); one that waits for another window to let go of it
+     tries now. */
+  tryAgain(tab) {
+    const id = tab.id;
+    if (!id || tab.gone) return;
+    if (tab.stuck && tab.waiting) { this.restart(id, tab); return; }
+    if (tab.nudge) { tab.nudge(); return; }
+    const tabs = this.failed.get(id);
+    if (tabs && tabs.has(tab)) this.retry(id, tab);
+  }
+
+  /* Gives up the opening of `id` that `tab` waits for, which is stuck, and begins another (session-manager.js
+     abandon()); the tab waits for that one as it did for the first, its page back to how it began. */
+  restart(id, tab) {
+    if (!tab.waiting) return;
+    let given = false;
+    try { given = typeof this.deps.manager.abandon === 'function' && this.deps.manager.abandon(id) === true; } catch (e) { this.log(`giving up the opening of ${id}: ${(e && e.message) || e}`); }
+    this.log(given ? `${id}: its tab gave up the opening that was stuck and opens it again` : `${id}: its tab tries again; no opening of it was under way to give up`);
+    tab.waiting.restart();
+  }
+
+  /*
+   * The conversation host came back (deps.onReconnect): another one runs now, or the same one answers again. Each tab
+   * that shows why its conversation did not open tries again, but one another window has, which tries once that window
+   * lets go of it; each tab whose opening is stuck gives it up and begins another. Once each time the host comes back.
+   */
+  hostBack() {
+    this.hostBacks += 1;
+    this.log(`the conversation host is back: the tabs whose conversations did not open, or are stuck opening, try again (${this.hostBacks})`);
+    for (const [id, tabs] of [...this.failed]) for (const tab of [...tabs]) if (!(tab.failure && tab.failure.pid)) this.again(id, tab);
+    for (const [id, tabs] of [...this.opening]) for (const tab of [...tabs]) if (tab.stuck && tab.waiting) this.again(id, tab);
+  }
+
+  /* `tab` tries again on its own, at most once each time the host has come back. */
+  again(id, tab) {
+    if (tab.gone || tab.backAt === this.hostBacks) return;
+    tab.backAt = this.hostBacks;
+    if (tab.stuck && tab.waiting) { this.restart(id, tab); return; }
+    const tabs = this.failed.get(id);
+    if (tabs && tabs.has(tab)) this.retry(id, tab);
+  }
+
+  /* Calls fn() once the VS Code window with process `pid` no longer has conversation `id` (deps.holderOf), looking
+     every HOLDER_LOOK_MS; returns something with dispose(). */
+  watchHolder(id, pid, fn) {
+    if (!pid || typeof this.deps.holderOf !== 'function') return { dispose() {} };
+    const ms = Number.isFinite(this.deps.holderLookMs) && this.deps.holderLookMs > 0 ? this.deps.holderLookMs : HOLDER_LOOK_MS;
+    const timer = setInterval(() => {
+      let now = pid;
+      try { now = Number(this.deps.holderOf(id)) || 0; } catch (_) { return; }
+      if (now === pid) return;
+      clearInterval(timer);
+      this.log(`the VS Code window that had ${id} (process ${pid}) let go of it: its tab opens it`);
+      try { fn(); } catch (e) { this.log(`opening ${id} once the window that had it let go: ${(e && e.message) || e}`); }
+    }, ms);
+    if (timer && typeof timer.unref === 'function') timer.unref();
+    return { dispose: () => clearInterval(timer) };
+  }
+
+  dropHolding(tab) {
+    const d = tab.holding;
+    tab.holding = null;
+    try { if (d) d.dispose(); } catch (_) { /* gone */ }
   }
 
   /* A tab of a conversation an earlier Agent Tower background process still has open opens it once that process lets
@@ -674,7 +891,7 @@ class ChatEditorProvider {
         view = null;
       }
       if (view) tab.view = view;
-      else tab.panel.webview.html = page(text);
+      else this.showFailed(tab, text);
     }
     this.titleHeld(id, tab);
     this.log(`${id} is ${r.background} in the Agent Tower background process: its tab opens it once that lets go of it`);
@@ -753,7 +970,14 @@ class ChatEditorProvider {
   /* Opens `id` in a tab that shows why it did not open. One attempt at a time; one asked for meanwhile follows it. */
   retry(id, tab) {
     if (tab.gone) return Promise.resolve();
-    if (tab.trying) { tab.again = true; return tab.trying; }
+    /* An attempt that is stuck is given up for another; one that is not is followed by the one asked for. */
+    if (tab.trying) {
+      if (tab.stuck && tab.waiting) this.restart(id, tab);
+      else tab.again = true;
+      return tab.trying;
+    }
+    /* A page that could not be shown lets go of its conversation first. */
+    if (tab.unshow) { try { tab.unshow(); } catch (e) { this.log(`letting go of ${id} before opening it again: ${(e && e.message) || e}`); } }
     try {
       if (tab.view) tab.view.banner({ text: OPENING, retry: true, busy: true });
       else this.splash(id, tab, '', true);
@@ -803,6 +1027,7 @@ class ChatEditorProvider {
     this.dropView(tab);
     this.dropReleased(tab);
     this.dropAction(tab);
+    this.dropHolding(tab);
   }
 
   dropView(tab) {

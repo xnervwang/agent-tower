@@ -2048,6 +2048,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      temporary conversations, and the ids of the groups not deleted. */
   const depsOf = (r) => { try { return typeof host.depCounts === 'function' ? host.depCounts(r.sourceId, r.sessionId) || null : null; } catch (_) { return null; } };
   const alarmOf = (r) => { try { return typeof host.alarmed === 'function' && host.alarmed(r.sourceId, r.sessionId) === true; } catch (_) { return false; } };
+  /* The hover's lines for the counts the row shows at its right (src/page/session-row.js), each named by the count and
+     in the words of the count's own tooltip, and none for a count the row does not show. The count of rows waiting on
+     you takes every such row however long ago it was asked, where Needs input (session-rules.js needsYou) is only a
+     dialog or a question asked since you last wrote, so its line says so. */
+  const depLines = (d) => {
+    if (!d) return [];
+    const rows = (n) => `${n} row${n === 1 ? '' : 's'}`;
+    return [d.user > 0 ? `${d.user}: ${rows(d.user)} of its plan wait on you, including any asked before you last wrote in it and not yet closed` : '',
+      d.others > 0 ? `\u2192${d.others}: ${rows(d.others)} of its plan wait on other conversations` : '',
+      d.waitedBy > 0 ? `\u2190${d.waitedBy}: ${rows(d.waitedBy)} of other conversations' plans wait on it` : ''];
+  };
   function rowView(r, sectionLabel, depth, per, deletion) {
     const src = per.sources.get(r.sourceId) || NO_SOURCE;
     const caps = src.caps;
@@ -2064,9 +2075,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
        background process was stopped not at all. */
     for (const x of [...r.elsewhere, ...(r.alsoIn || [])]) { where.push(`${x.running ? 'Runs' : 'Open'} in ${x.label}`); for (const d of processLines.detailNow(x, now())) where.push(`  ${d}`); }
     if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
+    const deps = depsOf(r);
     const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
-      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
+      deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...depLines(deps), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
       r.project ? `Project: ${r.project}` : '', ...processesSaid(r, src.label),
       ...r.badges.map((b) => b.tooltip || b.text), ...r.hover].filter(Boolean);
     return {
@@ -2074,7 +2086,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       due: !!(deletion && deletion.left), dueSoon: !!(deletion && deletion.left && deletion.soon),
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward, ...(alarmOf(r) ? { alarm: true } : {}),
       /* Rows of its plan that wait on the user and on other conversations, and rows of others that wait on it (src/dep-graph.js countsOf). */
-      deps: depsOf(r),
+      deps,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), alive: rules.programRuns(r),

@@ -256,9 +256,12 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     const list = typeof hooks.channels === 'function' ? hooks.channels() : [];
     return Array.isArray(list) && list.length ? list : [{ name: NAME, program: '', args: [], env: {} }];
   };
-  const channelNow = () => {
-    const c = channelsOf()[0];
-    return { name: String(c.name || NAME), program: String(c.program || ''), args: Array.isArray(c.args) ? c.args.slice() : [], env: c.env && typeof c.env === 'object' ? { ...c.env } : {} };
+  const channelOf = (c) => ({ name: String(c.name || NAME), program: String(c.program || ''), args: Array.isArray(c.args) ? c.args.slice() : [], env: c.env && typeof c.env === 'object' ? { ...c.env } : {} });
+  const channelNow = () => channelOf(channelsOf()[0]);
+  /* The channel named `name`, null when none is. */
+  const channelNamed = (name) => {
+    const c = channelsOf().find((x) => x && String(x.name || NAME) === name);
+    return c ? channelOf(c) : null;
   };
   /* Runs fn() with the channels and base environment of the window conversation `id` is in; as it is without
      hooks.inConversation. */
@@ -1282,11 +1285,13 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     },
     /* What a start of the program for conversation `id` would run with, as ensure() reads it in the scope of the
        conversation's window (without `id`, of where it is asked): { found, channel, env }, `found` being runner.find()'s
-       { path, version }, `channel` the channel and `env` its variables over the base environment. Starts nothing;
-       throws runner.find()'s error when there is no program. */
-    launchFor(id) {
+       { path, version }, `channel` the channel and `env` its variables over the base environment. With `channelName`,
+       the channel of that name in place of the first, and null when none has it. Starts nothing; throws
+       runner.find()'s error when there is no program. */
+    launchFor(id, channelName) {
       const read = () => {
-        const channel = channelNow();
+        const channel = typeof channelName === 'string' && channelName ? channelNamed(channelName) : channelNow();
+        if (!channel) return null;
         const env = { ...baseEnv(), ...channel.env };
         return { found: runner.find(channel, env), channel, env };
       };

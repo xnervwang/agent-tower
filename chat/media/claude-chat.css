@@ -573,18 +573,30 @@ body[data-look="panel"] #attachments > .att-chip {
 body[data-look="panel"] #attachments > .att-chip > :not(.att-name) {
   flex-shrink: 0;
 }
-/* On a Claude Code page the pill is the Claude Code panel's: no fill and 6px corners until hovered, as tall as the
-   buttons beside it in the foreground's ink, and while work runs its dot is a 10px mark of three dots, the middle one
-   the largest, in the panel's green in every theme. */
-body[data-agent="Claude Code"] #background.pill {
-  height: 26px;
-  line-height: 26px;
+/* On a Claude Code or OpenCode page the agent map's pill is framed as a button, so that its dot and its words read as
+   one thing to click: drawn as the context chip on the model's line is (claude-composer-footer.css #ctxPill), in the
+   controls' fill with 6px corners and an edge of its own, which a high contrast theme, filling nothing, draws in its
+   contrast border; 20px high among the row's 26px buttons, lit further under the pointer. On a Claude Code page its
+   words are in the foreground's ink, and while work runs its dot is a 10px mark of three dots, the middle one the
+   largest, in the panel's green in every theme. Pressed while the agent map shows, it is lit in its page's own colour
+   (agent-map-view.css). The element of the map /tasks opens with nothing in the background (#background.solo,
+   chat-composer.css) takes no frame: it takes no room and draws nothing. */
+body[data-look="panel"] #background.pill:not(.solo) {
+  box-sizing: border-box;
+  height: 20px;
+  line-height: 18px;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: transparent;
-  color: var(--vscode-foreground);
+  background: var(--at-fill-control);
 }
-body[data-agent="Claude Code"] #background.pill:hover {
+body.vscode-high-contrast[data-look="panel"] #background.pill:not(.solo) {
+  border-color: var(--vscode-contrastBorder);
+}
+body[data-look="panel"] #background.pill:not(.solo):hover {
   background: var(--pill-hover);
+}
+body[data-agent="Claude Code"] #background.pill {
+  color: var(--vscode-foreground);
 }
 body[data-agent="Claude Code"] #background[data-dot="working"] > summary::before {
   width: 10px;

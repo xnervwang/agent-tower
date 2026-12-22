@@ -13,6 +13,12 @@
  *
  * On each page: the map button beside Focus view shows the view and shows the conversation again; the pill under the
  * box shows it, and Back to conversation and Esc out of the box show the conversation again. While the view shows, the
+ * map button and the pill say they are pressed and look it: each looks otherwise than it does back on the conversation
+ * (the button's fill or its mark, the pill's colour), with the pointer off them; not pressed, the pill is framed as a
+ * button. The view's buttons, Back to conversation, List and Dependencies, are a column at its right, halfway down the
+ * picture, clear of every card, line, bar and the legend, at the page's width, about a side bar's width, 262px and
+ * beside the details of an item; Dependencies opens the dependency graph's tab, with this conversation's card
+ * selected where the graph draws it, and with that tab closed the conversation's tab shows the view again. While the view shows, the
  * log is covered, the message box stays, and the line at the top counts the request waiting; its Answer shows the
  * conversation at the request, whose card takes an answer. A Codex page puts a waiting request in the message box's
  * place, with the box's buttons and the pill: there the view keeps Back to conversation and the line leading to the
@@ -23,20 +29,25 @@
  * page about as narrow as a side bar.
  *
  * On the OpenCode page also: the view kept for the conversation, shown again when its tab is closed and the
- * conversation opened again, and after a reload of the window. The theme, the editor layout and the tabs are put back.
+ * conversation opened again, and after a reload of the window, the map button and the pill pressed then too. The theme,
+ * the editor layout and the tabs are put back.
  */
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+const MV = require(path.join(ROOT, 'chat', 'media', 'agent-map-view.js'));
 const common = require('./t3-replies-common');
 const CTR = require('./cx-timeline-rows');
 const { widthTo } = require('./editor-room');
 const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
+const DG_TAB = 'Conversation dependencies';
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
 /* About a side bar's width. */
 const NARROW = 420;
+/* The narrowest page the column of the view's buttons is read at. */
+const TIGHT = 262;
 
 /* Requests given so far: each view with one names a new one, which no earlier answer has settled. */
 let asked = 0;
@@ -135,8 +146,8 @@ function readView() {
   return {
     on: document.body.classList.contains('map-view'), view: shown(view), log: shown(document.getElementById('log')), box: shown(document.getElementById('input')),
     pressed: b ? b.getAttribute('aria-pressed') : null, things, lines, heads: svg ? [...svg.querySelectorAll('.am-head')].map((t) => t.textContent) : [],
-    asks: asks && !asks.hidden ? asks.textContent : '', list: shown(view && view.querySelector('.mv-list')),
-    back: shown(view && view.querySelector('.mv-back:not(.mv-list)')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
+    asks: asks && !asks.hidden ? asks.textContent : '', list: shown(view && view.querySelector('.mv-side .mv-list')),
+    back: shown(view && view.querySelector('.mv-side .mv-back')), legend: view ? view.querySelectorAll('.gc-legend-item').length : 0,
     dialog: (() => { const bg = document.getElementById('background'); const d = bg && bg.querySelector('.map-dialog'); return bg && bg.open && d ? { box: R(d), pane: document.body.classList.contains('map-pane') } : null; })(),
     vw: document.documentElement.clientWidth, theme: (document.body.className.match(/vscode-(dark|light)/) || [])[1] || '',
     /* The request's card: in the log, or over the message box where a page docks it; whether it is in sight, and
@@ -146,6 +157,83 @@ function readView() {
       const top = btn ? document.elementFromPoint(R(btn).left + R(btn).width / 2, R(btn).top + R(btn).height / 2) : null;
       return { docked: !c.closest('#log'), inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.height > 0, answered: !!btn && btn.disabled, reachable: !!top && (top === btn || btn.contains(top)) }; })(),
   };
+}
+
+/* In the page: the two ways into the view, whether each says it is pressed and how it looks: its fill, ink and
+   opacity, and the map button's mark's opacity. The pill's look is the pill's own (#background), its words and its
+   pressed state on the summary it holds. */
+function readEntries() {
+  const look = (n) => { const cs = getComputedStyle(n); const mark = n.querySelector('.codicon');
+    return { bg: cs.backgroundColor, color: cs.color, opacity: cs.opacity, mark: mark ? getComputedStyle(mark).opacity : '', edge: parseFloat(cs.borderTopWidth) > 0 ? cs.borderTopColor : '' }; };
+  const btn = document.getElementById('mapBtn');
+  const bg = document.getElementById('background');
+  const sum = bg && bg.querySelector(':scope > summary');
+  return {
+    map: btn ? Object.assign(look(btn), { pressed: btn.getAttribute('aria-pressed') }) : null,
+    pill: bg && sum ? Object.assign(look(bg), { pressed: sum.getAttribute('aria-pressed'), role: sum.getAttribute('role'), shown: !bg.hidden && bg.getClientRects().length > 0 }) : null,
+  };
+}
+/* Whether a reading of the pill is framed: a fill or an edge that is not transparent. */
+const CLEAR = /^(rgba\(0, 0, 0, 0\)|transparent|)$/;
+const framed = (x) => !!x && (!CLEAR.test(x.bg) || !CLEAR.test(x.edge));
+/* Whether two readings of a way into the view look different. */
+const differs = (a, b) => !!a && !!b && (a.bg !== b.bg || a.color !== b.color || a.opacity !== b.opacity || a.mark !== b.mark);
+/* In the page: the column of the view's buttons at the right of the picture, each button's kind, name, hover, mark and
+   box (null while it does not show), and the boxes it keeps clear of: the view's, the canvas's, the bar at the top,
+   the line of the requests, the legend, the bar of the message box and the details beside the picture. */
+function readSide() {
+  const R = (n) => { if (!n || n.hidden || !n.getClientRects().length) return null; const r = n.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+  const view = document.getElementById('mapView');
+  const side = view && view.querySelector('.mv-side');
+  if (!side) return null;
+  const bg = document.getElementById('background');
+  const dialog = bg && bg.open ? bg.querySelector('.map-dialog') : null;
+  return {
+    buttons: [...side.querySelectorAll('button')].map((b) => ({ kind: [...b.classList].find((c) => c !== 'mv-side-btn') || '', name: b.getAttribute('aria-label') || '', tip: b.title,
+      mark: !!b.querySelector('.codicon'), box: R(b) })),
+    up: side.classList.contains('mv-side-up'), title: R(view.querySelector('.mv-title')), all: R(view.querySelector('.mv-all')),
+    side: R(side), view: R(view), canvas: R(view.querySelector('.mv-canvas')), head: R(view.querySelector('.mv-head')), asks: R(view.querySelector('.mv-asks')),
+    legend: R(view.querySelector('.mv-legend')), bottom: R(document.getElementById('bottom')), pane: document.body.classList.contains('map-pane') ? R(dialog) : null,
+  };
+}
+/* What is wrong with the view's buttons `s` (readSide) over the view `r` (readView), as sentences: Back to
+   conversation, List and Dependencies shown in that order, each with its mark, name and hover. In a view SIDE_MIN wide
+   or wider, a column of 32px buttons at the view's right edge, halfway down the picture, clear of the bar at the top;
+   narrower, 26px buttons at the right end of that bar, clear of its title and Show ended. Clear, either way, of the
+   canvas, every card and line, the line of the requests, the legend, the message box's bar and the details beside the
+   picture. */
+function sideFaults(s, r) {
+  if (!s || !s.side || !s.view) return ['the view has no column of buttons'];
+  const out = [];
+  const up = s.view.width < MV.SIDE_MIN;
+  const size = up ? 26 : 32;
+  if (s.up !== up) out.push(up ? `in a view ${s.view.width}px wide the buttons are not in the bar at the top` : `in a view ${s.view.width}px wide the buttons are not beside the picture`);
+  const shown = s.buttons.filter((b) => b.box);
+  const kinds = shown.map((b) => b.kind).join(', ');
+  if (kinds !== 'mv-back, mv-list, mv-graph') out.push(`the column shows ${kinds || 'nothing'}, not Back to conversation, List and Dependencies`);
+  const meets = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const inside = (a, b) => !!a && !!b && a.left >= b.left - 0.5 && a.right <= b.right + 0.5 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5;
+  if (up) {
+    if (!inside(s.side, s.head)) out.push('the buttons run out of the bar at the top');
+    if (s.head && Math.abs(s.side.right - (s.head.right - 12)) > 1) out.push(`the buttons end at ${s.side.right}, not at the bar's right end, ${s.head.right - 12}`);
+  } else {
+    if (Math.abs(s.side.right - s.view.right) > 1) out.push(`the column ends at ${s.side.right}, not at the view's right edge, ${s.view.right}`);
+    if (shown.length && s.canvas) {
+      const mid = (Math.min(...shown.map((b) => b.box.top)) + Math.max(...shown.map((b) => b.box.bottom))) / 2;
+      if (Math.abs(mid - (s.canvas.top + s.canvas.bottom) / 2) > 2) out.push(`the buttons' middle is at ${mid}, not halfway down the picture, ${(s.canvas.top + s.canvas.bottom) / 2}`);
+    }
+  }
+  for (const b of shown) {
+    const box = b.box;
+    if (Math.abs(box.width - size) > 0.6 || Math.abs(box.height - size) > 0.6) out.push(`${b.kind} is ${box.width} by ${box.height}, not ${size}px square`);
+    if (!b.mark || !b.name || !b.tip) out.push(`${b.kind} has no mark, name or hover`);
+    if (box.left < s.view.left - 0.5 || box.right > s.view.right + 0.5) out.push(`${b.kind} runs out of the view`);
+    for (const [what, other] of [['the canvas', s.canvas], ['the bar at the top', up ? null : s.head], ['the title', up ? s.title : null], ['Show ended', up ? s.all : null],
+      ['the line of the requests', s.asks], ['the legend', s.legend], ['the message box\'s bar', s.bottom], ['the details beside the picture', s.pane]]) if (meets(box, other)) out.push(`${b.kind} overlaps ${what}`);
+    for (const t of (r && r.things) || []) if (t.frame && meets(box, t.frame)) out.push(`${b.kind} overlaps the card ${t.key}`);
+    for (const l of (r && r.lines) || []) if (l.pts.some(([x, y]) => x > box.left && x < box.right && y > box.top && y < box.bottom)) out.push(`a line ${l.from}>${l.to} runs under ${b.kind}`);
+  }
+  return out;
 }
 
 /* What is wrong with how the view is laid out, as sentences; none when it is clean. */
@@ -209,6 +297,27 @@ async function onePage(t, p, theme) {
     return check(false, `agent map view, ${label}: with the turn ended the message box shows again`, await read());
   };
   const off = async () => { const r = await read().catch(() => null); if (r && r.on) await f.evaluate(() => document.getElementById('mapBtn').click()).catch(() => {}); return when((x) => !x.on, 10000); };
+  const entries = () => f.evaluate(readEntries).catch(() => null);
+  /* The view's buttons where the view stands now, read with the pointer off them. A view that has just changed its width
+     (the details pane opened beside it) moves its buttons in the next frame and lays the picture out again for the
+     narrower canvas a moment later (agent-map-view.js placeSide, PAINT_MS), so the reading is the first clean one within
+     3 s, or the last one. */
+  const sideCheck = async (at) => {
+    await page.mouse.move(2, 2);
+    let r = null;
+    let s = null;
+    let bad = [];
+    await until(async () => {
+      r = await read();
+      s = await f.evaluate(readSide).catch(() => null);
+      bad = sideFaults(s, r);
+      return !bad.length;
+    }, 3000, 150).catch(() => {});
+    check(!bad.length, `agent map view, ${label}, ${at}: Back to conversation, List and Dependencies stand in a column at the view's right halfway down the picture, or in a view narrower than ${MV.SIDE_MIN}px at the right end of the bar at the top, clear of every card, line, bar and the legend`,
+      { faults: bad.slice(0, 8), view: s && s.view && s.view.width, up: s && s.up, buttons: s && s.buttons });
+    return s;
+  };
+  const entriesWhen = (ok, ms = 5000) => until(async () => { const e = await entries(); return e && ok(e) ? e : null; }, ms, 200);
   /* Clicks `sel` as a person would, after checking that it is shown and nothing covers it, which a click from the page
      itself would not need; one that is not reachable fails its own check and is clicked from the page all the same,
      so that the rest of the step still runs. */
@@ -246,6 +355,11 @@ async function onePage(t, p, theme) {
     check(on.heads.includes('Supervised by') && on.heads.includes('Under way') && on.heads.includes('Waits on') && on.legend >= 4,
       `agent map view, ${label}: the picture has its sections and a legend of the lines on it`, { heads: on.heads, legend: on.legend });
     clean(on, 'dark');
+    const sided = await sideCheck('dark');
+    const named = (kind) => (sided && sided.buttons.find((b) => b.kind === kind)) || {};
+    check(named('mv-back').name === 'Back to conversation' && named('mv-back').tip === 'Back to conversation' && named('mv-list').name === 'List'
+      && named('mv-graph').name === 'Dependencies' && /dependency graph/i.test(named('mv-graph').tip || ''),
+    `agent map view, ${label}: the column's buttons are named Back to conversation, List and Dependencies, each with a hover that says it`, sided && sided.buttons);
     /* A Codex page puts a waiting request in the message box's place, its own buttons and the pill under the box with
        it, as the Codex panel does: the view's Back to conversation and Answer lead out of the view meanwhile. The map
        button and the pill are tried on it with its turn ended. */
@@ -255,13 +369,24 @@ async function onePage(t, p, theme) {
         `agent map view, ${label}: while a request stands in the message box's place, the view keeps its own way out and the line leading to the request`, gone);
       await calm();
     }
+    /* Both ways into the view pressed while it shows, read with the pointer off them, which lights a hovered button. */
+    await page.mouse.move(2, 2);
+    const pressedNow = await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.shown && e.pill.pressed === 'true' && e.pill.role === 'button');
+    check(!!pressedNow, `agent map view, ${label}: while the view shows, the map button and the pill under the box (a button) say they are pressed`, pressedNow || await entries());
     await press(f, '#mapBtn', `${label}: the map button`);
     check(!!(await when((r) => !r.on && r.log && r.pressed === 'false')), `agent map view, ${label}: the map button again shows the conversation`, await read());
+    await page.mouse.move(2, 2);
+    const released = pressedNow ? await entriesWhen((e) => !!e.map && e.map.pressed === 'false' && !!e.pill && e.pill.pressed === 'false'
+      && differs(e.map, pressedNow.map) && differs(e.pill, pressedNow.pill)) : null;
+    check(!!released, `agent map view, ${label}: back on the conversation neither says it is pressed, and each looked otherwise while it was (the map button's fill or mark, the pill's colour)`,
+      { pressed: pressedNow, now: released || await entries() });
+    check(!!released && framed(released.pill), `agent map view, ${label}: not pressed, the pill under the box is framed as a button, its fill or its edge not transparent`, released && released.pill);
 
     // The pill: the view; Back to conversation: the conversation. The pill, then Esc out of the box: the conversation.
     await press(f, '#background > summary', `${label}: the pill`);
     check(!!(await when((r) => r.on && r.view)), `agent map view, ${label}: the pill under the box shows the view`, await read());
-    await press(f, '#mapView .mv-back:not(.mv-list)', `${label}: Back to conversation`);
+    check(!!(await entriesWhen((e) => !!e.map && e.map.pressed === 'true' && !!e.pill && e.pill.pressed === 'true')), `agent map view, ${label}: the view shown by the pill has both ways into it pressed`, await entries());
+    await press(f, '#mapView .mv-side .mv-back', `${label}: Back to conversation`);
     check(!!(await when((r) => !r.on && r.log)), `agent map view, ${label}: Back to conversation shows the conversation`, await read());
     await press(f, '#background > summary', `${label}: the pill`);
     await when((r) => r.on);
@@ -272,8 +397,8 @@ async function onePage(t, p, theme) {
     // List: the map's dialog over the view; a subagent's card: its details beside the picture.
     await press(f, '#mapBtn', `${label}: the map button`);
     await when((r) => r.on && r.things.length >= 10);
-    if (await f.$('#mapView .mv-list:not([hidden])')) {
-      await press(f, '#mapView .mv-list', `${label}: List`);
+    if (await f.$('#mapView .mv-side .mv-list:not([hidden])')) {
+      await press(f, '#mapView .mv-side .mv-list', `${label}: List`);
       const listed = await when((r) => !!r.dialog && !r.dialog.pane);
       check(!!listed, `agent map view, ${label}: List opens the map's dialog over the view`, listed || await read());
       await page.keyboard.press('Escape');
@@ -284,6 +409,7 @@ async function onePage(t, p, theme) {
         if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
       const pane = await when((r) => !!r.dialog && r.dialog.pane);
       check(!!pane && pane.dialog.box.right >= pane.vw - 2 && pane.view, `agent map view, ${label}: a click on a subagent's card shows its details beside the picture, which stays`, pane || await read());
+      if (pane) await sideCheck('beside the details of an item');
       if (engine === 'claude') await shot('agent-map-view-10-claude-details', { features: ['agent-map-view'], part: EDITOR,
         expect: 'A Claude Code chat tab showing the agent map view with a subagent\'s details in a pane at the right: the picture at the left keeps its compact cards and thin lines, smaller to fit, the card "Explore the parser" outlined in the focus colour; the pane holds the subagent\'s title, its state and a Stop agent button, with a close cross. The message box stays at the bottom. Not: a dark shade over the page, the pane over the message box, cards cut off at the left.' });
       await page.keyboard.press('Escape');
@@ -310,6 +436,42 @@ async function onePage(t, p, theme) {
       }
     }
 
+    // Dependencies, right after List in the bar at the view's top: the dependency graph's tab, with this conversation's
+    // card selected where the graph draws it (a conversation the session list does not list yet has no card); with that
+    // tab closed, the conversation's tab shows the view again.
+    if (engine === 'codex') await calm();
+    if (!(await read()).on) await press(f, '#mapBtn', `${label}: the map button`);
+    const inSide = await until(async () => { const r = await read(); const s = r && r.on ? await f.evaluate(readSide).catch(() => null) : null;
+      const shown = s ? s.buttons.filter((b) => b.box).map((b) => b.kind) : [];
+      return shown.indexOf('mv-graph') > 0 && shown[shown.indexOf('mv-graph') - 1] === 'mv-list' ? s : null; }, 10000, 200);
+    if (check(!!inSide, `agent map view, ${label}: Dependencies stands in the column at the view's right, right after List`, inSide || await f.evaluate(readSide).catch(() => null))) {
+      const id = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      const front = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t ? t.label : "";').catch(() => '');
+      await press(f, '#mapView .mv-side .mv-graph', `${label}: Dependencies`);
+      const opened = await until(async () => ((await front()) === DG_TAB ? true : null), 15000, 300);
+      /* The graph's page once it has drawn a model, and its card of this conversation if it draws one: a conversation's
+         key ends with its id. */
+      const graphNow = async () => {
+        for (const fr of page.frames()) {
+          const g = await fr.evaluate((x) => {
+            if (!document.getElementById('graph') || !document.getElementById('reset') || !document.getElementById('updated').textContent) return null;
+            const mine = (k) => !!x && (k.toLowerCase() === x.toLowerCase() || k.endsWith(`:${x}`));
+            const cards = [...document.querySelectorAll('#graph .gc-card')].map((c) => c.dataset.key || '');
+            return { cards: cards.length, mine: cards.some(mine), selected: [...document.querySelectorAll('#graph .gc-card.gc-selected')].map((c) => mine(c.dataset.key || '')) };
+          }, id).catch(() => null);
+          if (g) return g;
+        }
+        return null;
+      };
+      const picked = (g) => !!g && (!g.mine || (g.selected.length === 1 && g.selected[0]));
+      const graph = opened ? await until(async () => { const g = await graphNow(); return picked(g) ? g : null; }, 15000, 300) : null;
+      check(!!opened && !!graph, `agent map view, ${label}: Dependencies opens the dependency graph's tab, with this conversation's card the one selected where the graph draws it`,
+        { front: await front(), graph: graph || await graphNow() });
+      await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (t.label === arg) await vscode.window.tabGroups.close(t); return true;', DG_TAB).catch(() => false);
+      check(!!(await when((r) => r.on && r.view, 10000)), `agent map view, ${label}: with the graph's tab closed, the conversation's tab shows the view again`, await read());
+    }
+    await off();
+
     // Each theme, at the page's width and about a side bar's width: laid out cleanly, and its pictures.
     for (const [name, tag] of THEMES) {
       await theme(name);
@@ -323,19 +485,27 @@ async function onePage(t, p, theme) {
       await pictureOf(shot, `agent-map-view-0${tag === 'dark' ? n[0] : n[1]}-${engine}-${tag}`, { features: ['agent-map-view'], part: EDITOR,
         expect: `A ${label} chat tab in a ${tag} theme showing the agent map view in the conversation's place, ${engine === 'codex'
           ? 'and at the bottom only the row under the message box (Work locally): a Codex page puts a waiting request in the box\'s place, at the foot of the conversation, which the view covers'
-          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map", Show ended, List and Back to conversation; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
+          : 'the message box still at the bottom'}. A thin bar at the top: "Agent map" and Show ended; at the right, halfway down the picture, a column of three square buttons with an edge, their marks in the page's colour: a back arrow, a list and the dependency graph's mark, clear of every card and line; under it a faint amber line saying 1 request waits, with an Answer button. Then three columns of small rounded cards with small headings: Supervised by (Plugin supervisor with a crown, Release watcher dashed), Waiting on this (Integration); This conversation's card outlined in the focus colour with a small amber "waits on you 3" badge and "?: 1", under it the rows under way as thin pills with coloured dots; Started here (Explore the parser ×2, npm run watch${engine === 'claude' ? ', Look at the CI run again' : ''}) and Waits on (You, ?, Integration). Lines are 1 px with small heads: the three amber rows join one dashed line into You with a small "3"; one red line with heads at both ends to Integration; one lane each, none drawn over a card, crossings broken by a gap. A small legend at the bottom. Judge: not cruder than the official look of the page (no big blocks of colour, thick borders or large empty areas); no lines lying on each other or crossing where they need not; no words cut mid-word or running out of a card; ${tag === 'light' ? 'the light theme as clean as the dark one' : 'the dark theme with no glare'}.` });
       if (tag === 'dark') {
         const laid = await widthTo(t, f, NARROW);
         const nr = await fed(f, engine, when);
-        if (check(!!laid.width && !!nr, `agent map view, ${label}: the page is laid out about a side bar wide with the view showing`, { laid, view: !!nr })) clean(nr, `${laid.width}px wide`);
+        if (check(!!laid.width && !!nr, `agent map view, ${label}: the page is laid out about a side bar wide with the view showing`, { laid, view: !!nr })) {
+          clean(nr, `${laid.width}px wide`);
+          await sideCheck(`${laid.width}px wide`);
+        }
         await pictureOf(shot, `agent-map-view-0${n[2]}-${engine}-narrow`, { features: ['agent-map-view'], part: EDITOR,
           expect: `A ${label} chat page as narrow as a side bar showing the agent map view: two columns, this conversation's card and its rows at the left, every other section in one column at the right, all of it fitting the width without cards cut off, scrolled down if it is taller. Judge as the wide picture: compact cards, thin lines in lanes of their own, no words running out of a card, no line over a card.` });
+        /* Narrower still, the column's buttons are the page's 26px ones. */
+        const tight = await widthTo(t, f, TIGHT);
+        if (check(!!tight.width && !!(await fed(f, engine, when)), `agent map view, ${label}: the page is laid out ${TIGHT}px wide with the view showing`, tight)) {
+          await sideCheck(`${tight.width}px wide`);
+        }
         await layout(0);
       }
       await off();
     }
     await theme(THEMES[0][0]);
-    if (p.reopen) await p.reopen({ read, when });
+    if (p.reopen) await p.reopen({ read, when, unpressed: released });
   } finally {
     await layout(0).catch(() => {});
     await off().catch(() => {});
@@ -375,7 +545,7 @@ async function run(t) {
       };
       /* The view kept for the conversation: its tab closed and the conversation opened again, then the window reloaded.
          A conversation with no message yet is not kept, so one is sent first. */
-      const reopen = async () => {
+      const reopen = async ({ unpressed } = {}) => {
         let f = await pageOf();
         if (!f) return;
         /* The page still holds the view this step gave it, whose rows the conversation's own next ones would be drawn into
@@ -398,11 +568,24 @@ async function run(t) {
         f = await until(pageOf, 30000);
         const back = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 15000, 200) : null;
         check(!!back, 'agent map view, OpenCode: the view is kept for the conversation: its tab closed and the conversation opened again, the view shows', { id });
+        /* Pressed, and lit: the map button looks otherwise than it did back on the conversation in the same theme. */
+        const pressedOn = (fr) => until(async () => { const e = await fr.evaluate(readEntries).catch(() => null); return e && e.map && e.map.pressed === 'true' && e.pill && e.pill.pressed === 'true' ? e : null; }, 10000, 200);
+        const lit = (e) => !!e && !!unpressed && differs(e.map, unpressed.map);
+        if (f) {
+          await page.mouse.move(2, 2);
+          const e = await pressedOn(f);
+          check(!!e && lit(e), 'agent map view, OpenCode: opened again on the view, the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+        }
         if (typeof t.reload === 'function') {
           await t.reload();
           f = await until(pageOf, 90000);
           const after = f ? await until(async () => ((await f.evaluate(() => document.body.classList.contains('map-view')).catch(() => false)) ? true : null), 20000, 200) : null;
           check(!!after, 'agent map view, OpenCode: after a reload of the window the view shows again', { id });
+          if (f) {
+            await page.mouse.move(2, 2);
+            const e = await pressedOn(f);
+            check(!!e && lit(e), 'agent map view, OpenCode: after the reload the map button and the pill say they are pressed, the button lit', e || await f.evaluate(readEntries).catch(() => null));
+          }
         }
         if (f) {
           await f.click('#mapBtn').catch(() => {});
@@ -419,4 +602,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: ownTabsClosed(run), readView, faults, feed, LINKS };
+module.exports = { run: ownTabsClosed(run), readView, readEntries, readSide, sideFaults, faults, feed, LINKS };

@@ -46,6 +46,8 @@ const SHOWN_OPTIONS = Object.freeze([['mode', 'mode'], ['effort', 'thought_level
 /* How long `agy mcp list` may run, and how much it may print. */
 const MCP_LIST_MS = 60000;
 const MCP_LIST_MAX = 1024 * 1024;
+/* How long `agy login --status` may run. */
+const LOGIN_STATUS_MS = 10000;
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
 
 /* The engine's id of the model agy names `v`. */
@@ -115,6 +117,7 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
  *   newSessionTimeoutMs, initializeTimeoutMs, restartFirstMs, restartMostMs, stableMs, stopWaitMs
  *                  override the handle's waits of those names
  *   mcpListMs      how long `agy mcp list` may run (MCP_LIST_MS when not given)
+ *   loginStatusMs  how long `agy login --status` may run (LOGIN_STATUS_MS when not given)
  *   spawn          what starts agy, in place of child_process.spawn (the conversation host's runners)
  *   findAgy, startAcp   test seams
  */
@@ -231,6 +234,32 @@ function createAntigravity(opts = {}) {
       return s ? { file, servers: Object.keys(s), why: '' } : { file, servers: [], why: 'it has no mcpServers object' };
     })();
     return Promise.all([run(['mcp', 'list']), plugins]).then(([own, p]) => ({ command: own.command, output: own.output, failed: own.failed, plugins: p, workspace }));
+  };
+
+  /* Whether agy is signed in on the channel named `channelName`, for Sign In to an Agent (chat/src/host/sign-in.js):
+     `agy login --status` after that channel's own arguments, with the program and environment a start of agy on it
+     would have (handle.js launchFor), among the channels of where it is asked. agy exits 0 when it is signed in and 1
+     when it is not. Resolves { signedIn, command, failed }: whether it exited 0 in time, the command line ('' when no
+     channel has that name), and why not ('' when it did). Rejects with the program's EngineError when there is no agy
+     to run. */
+  const loginStatusMs = opts.loginStatusMs > 0 ? opts.loginStatusMs : LOGIN_STATUS_MS;
+  api.signedIn = function signedIn(channelName) {
+    const name = typeof channelName === 'string' ? channelName : '';
+    let launch;
+    try { launch = name ? api.launchFor('', name) : null; } catch (e) { return Promise.reject(e); }
+    if (!launch) return Promise.resolve({ signedIn: false, command: '', failed: `there is no channel named "${name}" here` });
+    const args = [...launch.channel.args, 'login', '--status'];
+    const command = [launch.found.path, ...args].join(' ');
+    return new Promise((resolve) => {
+      childProcess.execFile(launch.found.path, args, { cwd: fs.existsSync(root) ? root : undefined, env: launch.env, timeout: loginStatusMs, windowsHide: true }, (err) => {
+        let failed = '';
+        if (err && err.killed) failed = `did not finish within ${loginStatusMs / 1000} seconds`;
+        else if (err && typeof err.code === 'number') failed = `exited with code ${err.code}`;
+        else if (err && err.signal) failed = `was stopped by ${err.signal}`;
+        else if (err) failed = `could not be started: ${err.message}`;
+        resolve({ signedIn: !err, command, failed });
+      });
+    });
   };
   return api;
 }

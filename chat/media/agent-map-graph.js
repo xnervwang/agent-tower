@@ -68,7 +68,7 @@
     }),
     zh: Object.freeze({
       supervisedBy: '主管', waitingOnThis: '在等本对话', messages: '消息', thisConversation: '本对话', underWay: '在做、在等',
-      startedHere: '本对话起的', manages: '管着', waitsOn: '在等',
+      startedHere: '本对话起的', manages: '监督', waitsOn: '在等',
       here: '本窗口', window: '别的窗口', background: 'Tower 后台', none: '未打开',
       activity: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲' },
       lead: '主管', observer: '旁观', you: '你', waitsYou: '等你', doing: '在做', unnamed: '?', unnamedTip: '在等别的对话，计划没写是哪个',

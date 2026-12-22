@@ -133,7 +133,7 @@ async function run(t) {
     check(!said.length, 'no notice says to close it there first, or that it is open in another VS Code window', said);
     await page.mouse.move(2, 450);
     await shot('hl1-list-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'session list'],
-      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
+      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Try again button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
     /* The tab has shown the turn running in the host; what follows needs it over. */
     try { fs.writeFileSync(releaseFile, '1'); } catch (_) { /* the turn waits all its seconds */ }
 
