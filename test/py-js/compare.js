@@ -13,8 +13,14 @@
  * first), where <name>.py and <name>.js stand side by side with the agent's own plan_agent. Each side gets a root
  * folder of its own, made fresh from the case's files; "{ROOT}" in the case's arguments, standard input and
  * environment is that folder, and in what a side wrote it is put back as "{ROOT}", so the two can be compared.
+ * "{ROOT/}" is the same folder written with forward slashes, which a JSON file can hold as it is on Windows too.
+ * "{HOSTNAME}" in the same places, and in the paths of the case's files, is this machine's name as
+ * socket.gethostname() gives it, and "{HOST}" the name of its folder under the host's run/ (dirs.js hostName()):
+ * the first label of that name, every other character than a letter, digit, _ or - as _, at most 64 characters.
  * HOME is {ROOT}/home unless the case sets it. Python runs as `python3` (--python or PYTHON to change it) with
- * PYTHONDONTWRITEBYTECODE=1; Node is the program running this check. Exit status 0 when every case agrees, 1 when one
+ * PYTHONDONTWRITEBYTECODE=1 and PYTHONIOENCODING=utf-8 (on Windows Python's pipes are cp1252 otherwise); Node is the
+ * program running this check. On Windows a line end of \r\n counts as \n in what either side wrote: Python writes
+ * text there with \r\n and the Node scripts with \n, and each side reads the other's. Exit status 0 when every case agrees, 1 when one
  * does not, 2 for a case that cannot be read.
  *
  * A case is a JSON file:
@@ -27,13 +33,19 @@
  *   script    the script's name without .py or .js, e.g. "plan-row"
  *   args      its arguments
  *   stdin     its standard input: a string, or { "file": "<file beside the case>" }, or a value written as JSON
+ *   stdin_as  "pipe" (default) or "file": the standard input given through a pipe, or as a file under the root opened
+ *             for reading, which is how a here-document reaches a command and what a script that checks whether it was
+ *             given input sees
  *   stderr    "exact" (default), "ignore", or "empty": whether both wrote nothing there (a traceback and a stack differ)
  * Compared: exit status, standard output, standard error as `stderr` says, and every file under the root afterwards.
  * Or for functions of a module:
  *   module    the module's name, e.g. "plan_common"
  *   calls     [{ "function": "<name>", "args": [...], "kwargs": { ... } } | { "get": "<name>" }, ...], each made in turn
  *             in one process per side; kwargs is the options object the Node form takes last. A value that cannot be
- *             written as JSON is compared by its kind. An exception is compared by its class name and message.
+ *             written as JSON is compared by its kind. An exception is compared by its class name and message, a
+ *             TypeError by its class alone: its wording for an argument of the wrong type changes from one Python to
+ *             the next. A call with "skip_on": [<process.platform>, ...] is not made on those systems: a path written
+ *             for POSIX is a different, unusual path on Windows, where each Python version reads it its own way.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -100,9 +112,16 @@ for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
 process.stdout.write(JSON.stringify(out) + '\\n');
 `;
 
-/* `value` with "{ROOT}" in every string replaced by `root`. */
+/* This machine's name, and the name of its folder under the host's run/ (dirs.js hostName()). */
+const HOSTNAME = os.hostname();
+const HOST = (HOSTNAME.split('.')[0] || 'localhost').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'localhost';
+
+/* `value` with "{ROOT}", "{HOST}" and "{HOSTNAME}" in every string replaced. */
 function fill(value, root) {
-  if (typeof value === 'string') return value.split('{ROOT}').join(root);
+  if (typeof value === 'string') {
+    return value.split('{ROOT/}').join(root.replace(/\\/g, '/')).split('{ROOT}').join(root)
+      .split('{HOSTNAME}').join(HOSTNAME).split('{HOST}').join(HOST);
+  }
   if (Array.isArray(value)) return value.map((v) => fill(v, root));
   if (value && typeof value === 'object') { const o = {}; for (const k of Object.keys(value)) o[k] = fill(value[k], root); return o; }
   return value;
@@ -115,7 +134,7 @@ function rootFor(c, caseDir) {
   if (typeof c.files === 'string') fs.cpSync(path.join(caseDir, c.files), root, { recursive: true });
   else if (c.files && typeof c.files === 'object') {
     for (const [rel, text] of Object.entries(c.files)) {
-      const f = path.join(root, rel);
+      const f = path.join(root, fill(rel, root));
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.writeFileSync(f, fill(typeof text === 'string' ? text : `${JSON.stringify(text, null, 1)}\n`, root));
     }
@@ -141,7 +160,10 @@ function treeOf(root) {
 function rootForms(root) {
   const forms = new Set();
   for (const r of [fs.realpathSync(root), root]) {
-    for (const p of [r, r.replace(/\\/g, '/')]) { forms.add(p); forms.add(JSON.stringify(p).slice(1, -1)); }
+    for (const p of [r, r.replace(/\\/g, '/')]) {
+      const once = JSON.stringify(p).slice(1, -1);
+      forms.add(p); forms.add(once); forms.add(JSON.stringify(once).slice(1, -1));
+    }
   }
   return [...forms].sort((a, b) => b.length - a.length);
 }
@@ -149,23 +171,27 @@ function rootForms(root) {
 /* `text` with this side's root written as "{ROOT}" and the case's masks applied. */
 function norm(text, root, masks) {
   let t = String(text);
+  if (process.platform === 'win32') t = t.replace(/\r\n/g, '\n');
   for (const form of rootForms(root)) t = t.split(form).join('{ROOT}');
   for (const m of masks) t = t.replace(m, '<masked>');
   return t;
 }
 
+/* The calls of case `c` this system makes. */
+const callsHere = (c) => (c.calls || []).filter((call) => !(Array.isArray(call.skip_on) && call.skip_on.includes(process.platform)));
+
 function runSide(c, caseDir, side, { python }) {
   const root = rootFor(c, caseDir);
   const hooks = hooksOf(c.agent || 'claude');
-  const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', ...fill(c.env || {}, root) };
+  const env = { ...process.env, HOME: path.join(root, 'home'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8', ...fill(c.env || {}, root) };
   delete env.ELECTRON_RUN_AS_NODE;
   let r;
   if (c.module) {
     const file = path.join(hooks, `${c.module}.${side === 'py' ? 'py' : 'js'}`);
     if (!fs.existsSync(file)) return { root, missing: file };
     r = side === 'py'
-      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(c.calls || [], root)), env, cwd: root, encoding: 'utf8' })
-      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(c.calls || [], root)), env, cwd: root, encoding: 'utf8' });
+      ? childProcess.spawnSync(python, ['-c', PY_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' })
+      : childProcess.spawnSync(process.execPath, ['-e', JS_CALLS, hooks, c.module], { input: JSON.stringify(fill(callsHere(c), root)), env, cwd: root, encoding: 'utf8' });
   } else {
     const file = path.join(hooks, `${c.script}.${side === 'py' ? 'py' : 'js'}`);
     if (!fs.existsSync(file)) return { root, missing: file };
@@ -174,7 +200,14 @@ function runSide(c, caseDir, side, { python }) {
     else if (c.stdin && typeof c.stdin === 'object' && typeof c.stdin.file === 'string') input = fill(fs.readFileSync(path.join(caseDir, c.stdin.file), 'utf8'), root);
     else if (c.stdin !== undefined) input = JSON.stringify(fill(c.stdin, root));
     const prog = side === 'py' ? python : process.execPath;
-    r = childProcess.spawnSync(prog, [file, ...fill(c.args || [], root)], { input, env, cwd: root, encoding: 'utf8' });
+    const args = [file, ...fill(c.args || [], root)];
+    if (c.stdin_as === 'file') {
+      /* Outside the root, so that the file is not among those compared. */
+      const given = `${root}.stdin`;
+      fs.writeFileSync(given, input);
+      const fd = fs.openSync(given, 'r');
+      try { r = childProcess.spawnSync(prog, args, { stdio: [fd, 'pipe', 'pipe'], env, cwd: root, encoding: 'utf8' }); } finally { fs.closeSync(fd); fs.rmSync(given, { force: true }); }
+    } else r = childProcess.spawnSync(prog, args, { input, env, cwd: root, encoding: 'utf8' });
   }
   if (r.error) return { root, error: r.error.message };
   return { root, code: r.status, stdout: r.stdout, stderr: r.stderr, files: treeOf(root) };
@@ -195,7 +228,9 @@ function differences(c, py, js) {
     let b;
     try { a = JSON.parse(norm(py.stdout, py.root, masks)); } catch (_) { return [`Python's calls did not finish: ${norm(py.stderr, py.root, masks).slice(-2000)}`]; }
     try { b = JSON.parse(norm(js.stdout, js.root, masks)); } catch (_) { return [`Node's calls did not finish: ${norm(js.stderr, js.root, masks).slice(-2000)}`]; }
-    (c.calls || []).forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(a[i])), JSON.stringify(sorted(b[i]))));
+    /* A TypeError is compared by its class alone (see above). */
+    const shape = (r) => (r && r.raised === 'TypeError' ? { raised: 'TypeError' } : r);
+    callsHere(c).forEach((call, i) => say(`call ${i + 1} (${call.get || call.function})`, JSON.stringify(sorted(shape(a[i]))), JSON.stringify(sorted(shape(b[i])))));
     return out;
   }
   say('exit status', py.code, js.code);

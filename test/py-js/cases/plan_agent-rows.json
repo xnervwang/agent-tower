@@ -1,0 +1,834 @@
+{
+ "module": "plan_agent",
+ "env": {
+  "CLAUDE_CONFIG_DIR": ""
+ },
+ "calls": [
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": {
+      "content": [
+       {
+        "type": "tool_use",
+        "name": "Bash",
+        "input": {
+         "command": "ls"
+        }
+       },
+       {
+        "type": "text",
+        "text": "x"
+       },
+       {
+        "type": "tool_use",
+        "name": "Edit",
+        "input": {
+         "file_path": "/a",
+         "old_string": "x",
+         "new_string": "y"
+        }
+       },
+       {
+        "type": "tool_use",
+        "input": {}
+       },
+       {
+        "type": "tool_use",
+        "name": "",
+        "input": null
+       },
+       {
+        "type": "tool_use",
+        "name": 0
+       },
+       {
+        "type": "tool_use",
+        "name": [],
+        "input": [
+         1
+        ]
+       },
+       {
+        "type": "tool_use",
+        "name": [
+         "Write"
+        ],
+        "input": "s"
+       },
+       "tool_use",
+       7
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": {
+      "content": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": {
+      "content": "plain"
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant"
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": null
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": {}
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": 0
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "tool_use",
+        "name": "Bash",
+        "input": {}
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": "x"
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    {
+     "type": "assistant",
+     "message": true
+    }
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    "row"
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "tool_calls",
+   "args": [
+    3
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "Please run the tests."
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": ""
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "[Request interrupted by user]"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "  \n\t[Request interrupted by user for tool use]"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "\u001c\u001d\u001e\u001f\u0085\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\u000b\f\r[Request interrupted"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "\ufeff[Request interrupted by user]"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "\u200b[Request interrupted by user]"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "[request interrupted]"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isMeta": true
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isMeta": 0
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isMeta": ""
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isMeta": []
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isMeta": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isCompactSummary": "yes"
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": "x"
+     },
+     "isCompactSummary": null
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "text",
+        "text": "Look at "
+       },
+       {
+        "type": "image",
+        "source": {}
+       },
+       {
+        "type": "text",
+        "text": "this."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "t1",
+        "content": "ok"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": []
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "text"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "text",
+        "text": 5
+       },
+       {
+        "type": "text",
+        "text": null
+       },
+       {
+        "type": "text",
+        "text": true
+       },
+       {
+        "type": "text",
+        "text": 2.5
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "text",
+        "text": [
+         "Request interrupted"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "text",
+        "text": "  "
+       },
+       {
+        "type": "text",
+        "text": "[Request interrupted"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": {
+       "text": "x"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": 5
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": {
+      "content": null
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user",
+     "message": "x"
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "user"
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "assistant",
+     "message": {
+      "content": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {
+     "type": "USER",
+     "message": {
+      "content": "x"
+     }
+    }
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    "user"
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "spoke",
+   "args": [
+    0
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "hook_event_name": "PostToolBatch",
+     "tool_calls": [
+      {
+       "tool_name": "Bash",
+       "tool_input": {
+        "command": "ls"
+       },
+       "tool_use_id": "t1"
+      },
+      "x",
+      null,
+      {
+       "tool_name": "Edit"
+      },
+      {
+       "tool_input": {
+        "a": 1
+       }
+      },
+      {},
+      [
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_calls": []
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_calls": "Bash"
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_calls": {
+      "tool_name": "Bash"
+     }
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {
+     "tool_calls": null
+    }
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    []
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "function": "event_calls",
+   "args": [
+    null
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Write",
+    {
+     "file_path": "/data/5e000000-0000-0000-0000-000000000001.json",
+     "content": "{}"
+    },
+    "5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "cat /data/other.json"
+    },
+    "5e000000-0000-0000-0000-000000000001.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "plan-row /d/\u00e9t\u00e9.json set 1 done"
+    },
+    "\u00e9t\u00e9.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "say \"5e.json\""
+    },
+    "\"5e.json\""
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "command": "line\nbreak 5e.json"
+    },
+    "\n"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    null,
+    "null"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    "5e.json",
+    "5e.json"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    [
+     1,
+     2.5,
+     true
+    ],
+    "2.5, true"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "n": 1,
+     "m": null
+    },
+    "\"n\": 1, \"m\": null"
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "a": "x"
+    },
+    ""
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "a": "x"
+    },
+    5
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "a": "x"
+    },
+    null
+   ]
+  },
+  {
+   "function": "keeps_plan",
+   "args": [
+    "Bash",
+    {
+     "a": "x"
+    },
+    [
+     "x"
+    ]
+   ]
+  }
+ ]
+}

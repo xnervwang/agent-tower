@@ -1,3 +1,5 @@
 * text=auto eol=lf
 # License texts stay byte for byte as their authors published them.
 chat/licenses/*.txt -text
+# The files a Python and Node comparison case reads stay byte for byte: some hold CRLF or bytes that are not UTF-8.
+test/py-js/cases/*/** -text
