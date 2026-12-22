@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": null,
+ "at": 1,
+ "conversations": {
+  "codex:nulltime": {
+   "engine": "codex",
+   "id": "nulltime",
+   "state": "working",
+   "title": "nulltime",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

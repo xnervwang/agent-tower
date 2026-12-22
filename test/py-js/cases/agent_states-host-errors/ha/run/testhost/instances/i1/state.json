@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 1,
+ "at": 1,
+ "conversations": {
+  "a": {
+   "engine": [],
+   "id": "x1",
+   "state": "working",
+   "title": "x1",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}

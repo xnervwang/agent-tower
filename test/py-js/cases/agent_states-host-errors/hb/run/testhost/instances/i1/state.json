@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "instanceId": "i",
+ "pid": 1,
+ "startedAt": 1,
+ "at": 1,
+ "conversations": {
+  "a": {
+   "engine": "codex",
+   "id": "dictstate",
+   "state": {},
+   "title": "dictstate",
+   "cwd": "/w",
+   "attached": 0,
+   "lastActiveAt": 1
+  }
+ }
+}
