@@ -28,6 +28,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   const remote = H('remote.js');
   const modules = H('modules.js');
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
   const { createBackend } = require(path.join(root, 'src', 'engines', 'index.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -115,7 +116,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     eq([unasked.isError, /Codex does not confirm that this conversation itself ran supervise_relay/.test(unasked.text), userTexts(kC).some((t) => t.endsWith('Never called for.'))],
       [true, true, false], 'a request the supervisor made no call for is refused, and nothing reaches the conversation');
 
-    /* Closing a tab is a request only steward-relay.py makes, so no call of a Codex conversation confirms one. */
+    /* Closing a tab is a request only the relay script makes, so no call of a Codex conversation confirms one. */
     const id = crypto.randomUUID();
     const relayDir = path.join(shared, 'supervisors', 'relay');
     fs.writeFileSync(path.join(relayDir, `${id}.v4.json`), JSON.stringify({ id, action: 'close', to: kC, text: '', at: Date.now(), seq: 1, steward: kS,
@@ -124,7 +125,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     await until(() => fs.existsSync(closeFile));
     let closed = null;
     try { closed = JSON.parse(fs.readFileSync(closeFile, 'utf8')); } catch (_) { closed = null; }
-    eq([closed && closed.outcome, /Codex does not confirm that this conversation itself ran steward-relay\.py --close/.test((closed && closed.reason) || ''), !!api.record(kC)],
+    eq([closed && closed.outcome, new RegExp(`Codex does not confirm that this conversation itself ran ${keys.relayScript().replace(/\./g, '\\.')} --close`).test((closed && closed.reason) || ''), !!api.record(kC)],
       ['refused', true, true], 'a close request in the Codex supervisor\'s name is refused: only a Claude Code or an Antigravity supervisor closes a tab');
 
     /* What the plugin's supervisor skill tells the model, which the above bears out. */
