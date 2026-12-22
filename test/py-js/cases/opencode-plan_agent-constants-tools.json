@@ -5,7 +5,8 @@
     "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
     "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
     "AGENT_TOWER_OPENCODE_ID": "",
-    "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools"
+    "AGENT_TOWER_CHAT_PLAN_TOOLS": "tools",
+    "PYTHONIOENCODING": "utf-8"
   },
   "calls": [
     {
