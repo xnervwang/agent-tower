@@ -41,11 +41,11 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const S = plugin.SHIPPED_PYTHON;
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
-  /* The plugin this extension carries, with `line` added to a hook script, so that it has a digest of its own. */
+  /* The plugin this extension carries, with `line` added to a hook script as a comment, so that it has a digest of its own. */
   const treeOf = (name, line) => {
     const d = path.join(tmp(name), 'codex-plugin');
     fs.cpSync(plugin.SOURCE, d, { recursive: true, filter: (p) => !p.includes(`${path.sep}__pycache__`) });
-    fs.appendFileSync(path.join(d, 'agent-work-plan', 'hooks', 'run-event.py'), `\n${line}\n`);
+    fs.appendFileSync(path.join(d, 'agent-work-plan', 'hooks', 'run-event.js'), `\n// ${line}\n`);
     return d;
   };
   /* A Codex home, an Agent Tower folder and an engine against them, with the requests the app-server got. */
