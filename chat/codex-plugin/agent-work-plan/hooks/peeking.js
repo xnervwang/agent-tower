@@ -6,7 +6,7 @@
 'use strict';
 /*
  * A supervisor's look at one conversation (Agent Tower's docs/protocol.md, "Shared functions"), for a supervisor of any
- * agent: steward-peek.py prints what peek() gives, and the supervise_peek tool of the Codex and OpenCode plugins
+ * agent: steward-peek.js prints what peek() gives, and the supervise_peek tool of the Codex and OpenCode plugins
  * returns it.
  *
  * peek(caller, key) gives the conversation's title and who set it, from the title record beside its plan

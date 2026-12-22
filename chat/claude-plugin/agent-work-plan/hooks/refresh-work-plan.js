@@ -12,7 +12,7 @@
  * stating them. What the next turn needs in order to carry on is narrower than that and has to be written for that moment:
  * for each row being worked on, the exact next step, what not to do, and the user's own words that are written nowhere
  * else. The `detail` of the row is where that goes, and the plan is what gets read after the compaction (see
- * resume-work-plan.py).
+ * resume-work-plan.js).
  *
  * The moment to write it cannot be seen from inside the conversation: how full the context is lives in the client's status
  * line and is never put in front of the model. So this measures it from the transcript and speaks when it crosses a mark.
@@ -50,7 +50,7 @@
  * was written after the request can be judged only once the turn is over, so only Stop repeats the request.
  *
  * A conversation with no plan hears nothing from this. Whether one should keep a plan is the end-of-turn hook's call
- * (nudge-work-plan.py), made once and only for a conversation that branches; a worker handed one task that happens to read
+ * (nudge-work-plan.js), made once and only for a conversation that branches; a worker handed one task that happens to read
  * a lot is exactly what that hook's thresholds keep it from bothering.
  *
  * Fail open on everything: a hook that runs after every batch must never be the reason a session stops working.

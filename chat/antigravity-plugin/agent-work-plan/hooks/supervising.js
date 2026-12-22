@@ -783,7 +783,7 @@ const MAX_MODEL_TEXT = 200;
 // within about 20 seconds.
 const MODEL_CLAIMED_WAIT = 35.0;
 const SAID_FIRST = "change a conversation's model only once the user has asked for it: run it again with --said-at and the "
-  + 'time of the user\'s message, as steward-peek.py --said <your session id> prints it.';
+  + 'time of the user\'s message, as steward-peek.js --said <your session id> prints it.';
 
 /* The reason `value` is not a usable model or effort, or "" when it is. */
 function _model_text(value, what) {
