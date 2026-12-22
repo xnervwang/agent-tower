@@ -8,8 +8,8 @@
  * Antigravity loads from ~/.gemini/config/plugins/. Its shared Python is copied from shared/ (shared/copies.json, node
  * build/copies.js), its skills are the shared templates filled from shared/plugin/antigravity/, and the files in OWN
  * are its own: the manifest, hooks.json, mcp_config.json, and the scripts that translate between Antigravity's hooks
- * and the shared ones (hooks/run-event.py), serve the row tools (hooks/plan-mcp.py) and add the supervisor note
- * (hooks/tell-supervisor.py).
+ * and the shared ones (hooks/run-event), serve the row tools (hooks/plan-mcp) and add the supervisor note
+ * (hooks/tell-supervisor), each as a .py and a .js of the same name.
  *
  * run-event.py is run here as Antigravity runs it: from the plugin's folder, laid out as installed under a .gemini
  * folder, with an event in Antigravity's own fields on standard input. What it prints has only keys Antigravity reads
@@ -27,6 +27,9 @@ const OWN = Object.freeze([
   `${ROOT}/hooks/run-event.py`,
   `${ROOT}/hooks/plan-mcp.py`,
   `${ROOT}/hooks/tell-supervisor.py`,
+  `${ROOT}/hooks/run-event.js`,
+  `${ROOT}/hooks/plan-mcp.js`,
+  `${ROOT}/hooks/tell-supervisor.js`,
 ]);
 /* No retitle skill: Antigravity cannot rename a conversation over ACP, and the chat pages take no rename request from one
    (chat/src/host/retitle.js). No skill-search skill either: agy loads skills by their descriptions itself, and the
