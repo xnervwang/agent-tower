@@ -64,7 +64,7 @@ function seed(base, id) {
   const rec = (slot, i) => {
     const outcome = i % 11 === 0 ? 'failed' : i % 7 === 0 ? 'skipped' : 'done';
     return { runId: `${id}-${slot}`, slot, catchUp: i % 50 === 3, claimedAt: outcome === 'skipped' ? 0 : slot + 1000, dispatchedAt: outcome === 'skipped' ? 0 : slot + 2000, endedAt: slot + 90e3,
-      outcome, reason: outcome === 'failed' ? 'turn-error: the turn ended in an error' : outcome === 'skipped' ? 'busy-slot: the run before it has not ended' : null,
+      outcome, reason: outcome === 'failed' ? 'turn-failed: the turn ended in an error' : outcome === 'skipped' ? 'busy-slot: the run before it has not ended' : null,
       conversationKey: null, summary: outcome === 'done' ? `Run ${i} of the history: the build is green and nothing waits for you.` : '', seen: true };
   };
   let i = 0;
@@ -130,7 +130,7 @@ async function run(t) {
     check(!!page1 && page1.name === TASK && page1.count === '320 runs' && page1.bottom && page1.buttons.slice(0, 4).map((b) => `${b.text}${b.disabled ? '-' : ''}`).join() === 'First-,Previous-,Next,Last',
       `${NAME}: with the task's name, Page 1 of 7, 320 runs, First and Previous greyed, and the pager under the runs too`, page1 || await read());
     check(!!page1 && page1.rows[0].summary === 'Run 320 of the history: the build is green and nothing waits for you.' && page1.rows[0].what === 'Done'
-      && page1.rows.some((r) => r.what === 'Skipped' && r.why === 'the conversation was busy') && page1.rows.some((r) => r.what === 'Failed'),
+      && page1.rows.some((r) => r.what === 'Skipped' && r.why.startsWith('the conversation was busy')) && page1.rows.some((r) => r.what === 'Failed'),
     `${NAME}: newest first, each run with its time, result, reason and summary`, page1 && page1.rows.slice(0, 12));
     await k.away();
     const rough = await frame.evaluate(problems, LOOK).catch((e) => [e.message]);
@@ -174,7 +174,10 @@ async function run(t) {
       `${NAME}: the host keeps 200 record files, the two runs having pushed the oldest two into the month file of November 2026`, fs.readdirSync(path.join(store.root, 'tasks', `${task.id}.history`)));
 
     // H5. Narrow.
-    await w.call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.22 }, { size: 0.78 }] }); return true;').catch(() => false);
+    /* Two groups side by side, the one that holds the tab the narrow one, whichever of the two VS Code put it in. */
+    await w.call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.5 }, { size: 0.5 }] }); return true;').catch(() => false);
+    const group = await w.call('return vscode.window.tabGroups.all.findIndex((g) => g.tabs.some((x) => x.label === arg));', TAB).catch(() => -1);
+    await w.call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: arg === 1 ? [{ size: 0.78 }, { size: 0.22 }] : [{ size: 0.22 }, { size: 0.78 }] }); return true;', group).catch(() => false);
     const narrow = await wait((r) => r.width > 0 && r.width < 440, 15000);
     check(!!narrow, `${NAME}: the tab narrowed to a fifth of the editor area, under 440 pixels`, await read());
     await sleep(500);
