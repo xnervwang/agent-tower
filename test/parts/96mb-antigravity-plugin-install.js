@@ -6,7 +6,10 @@
 /*
  * Installing the work plan plugin into Antigravity (src/engines/antigravity/plugin.js): the whole plugin goes into
  * <Antigravity's folder>/config/plugins/agent-work-plan, put in place by two renames, with a marker file that says it is
- * Agent Tower's; a folder of that name without the marker is someone else's and is left alone. Turning it off writes
+ * Agent Tower's; a folder of that name without the marker is someone else's and is left alone. Its hooks and its MCP
+ * server run the plugin's Node scripts with Agent Tower's Node launcher, and no registration names a .py. A copy fitted
+ * to Python, as 2.0.0 installed it, is replaced at once, keeping the .py files it alone has while an agy process that
+ * ran before may still run them, and those go two installs after the last such process has ended. Turning it off writes
  * `disabled` in its own plugin.json only, the user's config.json is never written by an install, and an uninstall takes
  * out of config.json only the plugin's own entry, and only from a file it can parse.
  *
@@ -25,7 +28,9 @@ const CONV = 'c0ffee00-0000-4000-8000-0000000000d4';
 module.exports = async ({ eq, tmp, root }) => {
   const plugin = require(path.join(root, 'src', 'engines', 'antigravity', 'plugin.js'));
   const { planDirFor, AGENTS } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
-  const PY = Object.freeze({ launcher: Object.freeze(['python3']), executable: '/usr/bin/python3', version: '3.11.4' });
+  /* The launcher's path, as src/node-launcher.js gives it, and agy's processes as agy-processes.js lists them. */
+  const L = '/home/u/.agent-tower/bin/run-node';
+  const NO_AGY = Object.freeze({ list: () => [], running: () => false });
   const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
   const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
   const fresh = (name) => path.join(tmp(name), '.gemini');
@@ -53,8 +58,8 @@ module.exports = async ({ eq, tmp, root }) => {
   /* An install into a home with nothing in it, on Linux. */
   {
     const home = fresh('agy-install');
-    const before = plugin.status({ home, python: PY, platform: 'linux', machine: 'm1' });
-    const r = await plugin.install({ home, python: PY, platform: 'linux', machine: 'm1' });
+    const before = plugin.status({ home, launcher: L, platform: 'linux', agy: NO_AGY });
+    const r = await plugin.install({ home, launcher: L, platform: 'linux', agy: NO_AGY });
     const dir = plugin.pluginDir(home);
     const leftovers = fs.readdirSync(path.dirname(dir)).filter((n) => n !== 'agent-work-plan');
     const marker = json(path.join(dir, plugin.MARKER));
@@ -63,21 +68,25 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([before.installed, r.changed, r.loaded, leftovers, !!marker && marker.by, m && m.name, m && m.disabled, fs.existsSync(path.join(home, 'config', 'config.json'))],
       [false, true, true, [], 'agent-tower', 'agent-work-plan', undefined, false],
       'an install puts the plugin in place with its marker and nothing beside it, starts it enabled, and writes no config.json');
-    eq([commandsOf(dir).every(([, c]) => c === '/bin/sh ./hooks/run-python.sh --pythons ../../../plugins/data/agent-work-plan-agent-tower/pythons ./hooks/run-event.py'),
-      commandsOf(dir).length, mcp.mcpServers.work_plan.command, mcp.mcpServers.work_plan.args,
-      read(path.join(plugin.planDir(home), 'pythons', 'm1')) !== null, fs.existsSync(path.join(dir, 'skills', 'maintain', 'SKILL.md'))],
-    [true, 4, '/bin/sh', ['${PLUGIN_ROOT}/hooks/run-python.sh', '--pythons', '${PLUGIN_ROOT}/../../../plugins/data/agent-work-plan-agent-tower/pythons', '${PLUGIN_ROOT}/hooks/plan-mcp.py'], true, true],
-    'on Linux every hook and the MCP server start run-python.sh, which reads the Python this machine recorded in the plans folder');
-    const st = plugin.status({ home, python: PY, platform: 'linux', machine: 'm1' });
-    eq([st.installed, st.ours, st.current, st.loaded], [true, true, true, true], 'status() then finds this build\'s copy, current and loaded');
+    eq([commandsOf(dir).every(([, c]) => c === `${L} ./hooks/run-event.js`), commandsOf(dir).length, mcp.mcpServers.work_plan.command, mcp.mcpServers.work_plan.args,
+      [r.launcher, marker.runtime, marker.fit, marker.legacy], fs.existsSync(path.join(plugin.planDir(home), 'pythons')),
+      ['run-python.sh', 'launcher.json'].filter((f) => fs.existsSync(path.join(dir, 'hooks', f))), fs.existsSync(path.join(dir, 'skills', 'maintain', 'SKILL.md'))],
+    [true, 4, L, ['${PLUGIN_ROOT}/hooks/plan-mcp.js'], [L, 'node', L, undefined], false, [], true],
+    'on Linux every hook runs its script with the Node launcher, the MCP server is the launcher with plan-mcp.js, and the marker records the launcher');
+    eq([read(path.join(dir, 'hooks.json')).includes('.py'), read(path.join(dir, 'mcp_config.json')).includes('.py'),
+      read(path.join(plugin.SOURCE, 'hooks.json')).includes('.py'), read(path.join(plugin.SOURCE, 'mcp_config.json')).includes('.py')], [false, false, false, false],
+    'no registration names a .py, in the plugin as it ships or in the copy');
+    const st = plugin.status({ home, launcher: L });
+    eq([st.installed, st.ours, st.current, st.loaded, plugin.status({ home, launcher: '/elsewhere/run-node' }).why], [true, true, true, true, 'launcher differs'],
+      'status() then finds this build\'s copy, current and loaded, and says when it was fitted to another launcher');
     const inode = fs.statSync(dir).ino;
-    const again = await plugin.install({ home, python: PY, platform: 'linux', machine: 'm1' });
+    const again = await plugin.install({ home, launcher: L, platform: 'linux', agy: NO_AGY });
     eq([again.changed, fs.statSync(dir).ino === inode], [false, true], 'an install that finds the same copy in place leaves it as it is');
 
     /* Turned off, it stays off through an install that keeps the load setting, and back on again. */
     const off = plugin.setLoaded({ home, enabled: false });
     const offState = plugin.status({ home });
-    await plugin.install({ home, python: { ...PY, executable: '/opt/py/bin/python3' }, platform: 'linux', machine: 'm1' });
+    await plugin.install({ home, launcher: '/opt/u/.agent-tower/bin/run-node', platform: 'linux', agy: NO_AGY });
     const kept = json(path.join(dir, 'plugin.json')).disabled;
     const on = plugin.setLoaded({ home, enabled: true });
     eq([off, offState.loaded, kept, on, json(path.join(dir, 'plugin.json')).disabled, plugin.status({ home }).loaded],
@@ -88,7 +97,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const config = path.join(home, 'config', 'config.json');
     const text = '{\n  "theme": "dark",\n  "plugins": {\n    "agent-work-plan": { "enabled": false },\n    "other": { "enabled": true }\n  }\n}\n';
     fs.writeFileSync(config, text);
-    await plugin.install({ home, python: PY, platform: 'linux', machine: 'm1', load: true });
+    await plugin.install({ home, launcher: L, platform: 'linux', agy: NO_AGY, load: true });
     eq([plugin.status({ home }).loaded, plugin.status({ home }).configEntry, read(config)], [false, false, text],
       'while config.json turns the plugin off, status() says it is not loaded, and an install leaves config.json alone');
 
@@ -110,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const dir = plugin.pluginDir(home);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'plugin.json'), '{"name":"agent-work-plan","version":"9.9.9"}');
-    const r = await plugin.install({ home, python: PY, platform: 'linux', machine: 'm1' });
+    const r = await plugin.install({ home, launcher: L, platform: 'linux', agy: NO_AGY });
     const st = plugin.status({ home });
     const u = plugin.uninstall({ home });
     eq([r.skipped, read(path.join(dir, 'plugin.json')), st.installed, st.ours, u.removed, fs.existsSync(dir)],
@@ -123,38 +132,160 @@ module.exports = async ({ eq, tmp, root }) => {
   /* config.json with comments, or without the plugin's entry, is not rewritten by the uninstall. */
   {
     const home = fresh('agy-hujson');
-    await plugin.install({ home, python: PY, platform: 'linux', machine: 'm1' });
+    await plugin.install({ home, launcher: L, platform: 'linux', agy: NO_AGY });
     const config = path.join(home, 'config', 'config.json');
     const commented = '{\n  // set by me\n  "plugins": { "agent-work-plan": { "enabled": false } },\n}\n';
     fs.writeFileSync(config, commented);
     const u = plugin.uninstall({ home });
     eq([u.removed, u.config, read(config)], [true, 'unparsed', commented], 'a config.json it cannot parse is left as it was, and the uninstall says so');
     const home2 = fresh('agy-no-entry');
-    await plugin.install({ home: home2, python: PY, platform: 'linux', machine: 'm1' });
+    await plugin.install({ home: home2, launcher: L, platform: 'linux', agy: NO_AGY });
     const plain = '{"plugins":{"other":{"enabled":false}}}';
     fs.writeFileSync(path.join(home2, 'config', 'config.json'), plain);
     eq([plugin.uninstall({ home: home2 }).config, read(path.join(home2, 'config', 'config.json'))], ['none', plain], 'and one without its entry is not written either');
   }
 
-  /* No Python here or on any other machine: the copy keeps no hooks, no MCP server and no skills. */
+  /* A launcher in a home folder with a space or a quote is one word for sh. */
   {
-    const home = fresh('agy-no-python');
-    const r = await plugin.install({ home, python: null, platform: 'linux', machine: 'm1' });
+    const home = fresh('agy-launcher-space');
+    const odd = "/home/o'b c/.agent-tower/bin/run-node";
+    await plugin.install({ home, launcher: odd, platform: 'linux', agy: NO_AGY });
     const dir = plugin.pluginDir(home);
-    eq([r.changed, json(path.join(dir, 'hooks.json')), json(path.join(dir, 'mcp_config.json')), fs.existsSync(path.join(dir, 'skills')), r.python],
-      [true, {}, { mcpServers: {} }, false, 'no python'], 'with no Python the copy has no hooks, no MCP server and no skills');
+    eq([commandsOf(dir)[0][1], json(path.join(dir, 'mcp_config.json')).mcpServers.work_plan.command],
+      ["'/home/o'\"'\"'b c/.agent-tower/bin/run-node' ./hooks/run-event.js", odd], 'a launcher path that needs quoting is quoted for sh in a hook, and given as it is to the MCP server');
   }
 
-  /* On Windows the hooks are run with the launcher found, and the MCP server with its interpreter. */
+  /* On Windows cmd.exe runs the launcher's .cmd, for the hooks and for the MCP server, which agy starts as a program. */
   {
     const home = fresh('agy-windows');
-    const py = { launcher: ['py', '-3'], executable: 'C:\\Python312\\python.exe', version: '3.12.1' };
-    await plugin.install({ home, python: py, platform: 'win32', machine: 'm1' });
+    const win = 'C:\\Users\\a b\\.agent-tower\\bin\\run-node.cmd';
+    await plugin.install({ home, launcher: win, platform: 'win32', agy: NO_AGY });
     const dir = plugin.pluginDir(home);
     const mcp = json(path.join(dir, 'mcp_config.json'));
-    eq([commandsOf(dir).map(([, c]) => c), mcp.mcpServers.work_plan.command, mcp.mcpServers.work_plan.args, json(path.join(dir, 'hooks', 'launcher.json'))],
-      [Array(4).fill('py -3 ./hooks/run-event.py'), py.executable, ['${PLUGIN_ROOT}/hooks/plan-mcp.py'], { row: ['py', '-3'] }],
-      'on Windows each hook runs the launcher found, the MCP server its interpreter, and launcher.json names the launcher for the row command');
+    eq([commandsOf(dir).map(([, c]) => c), mcp.mcpServers.work_plan.command, mcp.mcpServers.work_plan.args, fs.existsSync(path.join(dir, 'hooks', 'launcher.json'))],
+      [Array(4).fill(`cmd.exe /d /c call "${win}" ./hooks/run-event.js`), 'cmd.exe', ['/d', '/c', 'call', win, '${PLUGIN_ROOT}/hooks/plan-mcp.js'], false],
+      'on Windows each hook and the MCP server run the launcher through cmd.exe /d /c call, and the copy has no launcher.json');
+  }
+
+  /* ── From 2.0.0's copy, fitted to Python ── */
+  {
+    const domain = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js')).ownDomain();
+    /* agy's processes as a test plays them: `now` the ones listed, `alive` whether the recorded ones still run. */
+    const agyOf = (state) => ({ list: () => state.now, running: (was) => { state.asked.push(was); return state.alive; } });
+    /* A copy as 2.0.0 left it on Linux, with a .py the plugin no longer carries and Python's own records. */
+    const oldCopy = (home) => {
+      const dir = plugin.pluginDir(home);
+      fs.cpSync(plugin.SOURCE, dir, { recursive: true });
+      const hooks = { 'agent-work-plan': { Stop: [{ type: 'command', command: '/bin/sh ./hooks/run-python.sh --pythons ../../../plugins/data/agent-work-plan-agent-tower/pythons ./hooks/run-event.py', timeout: 40 }] } };
+      fs.writeFileSync(path.join(dir, 'hooks.json'), `${JSON.stringify(hooks, null, 2)}\n`);
+      fs.writeFileSync(path.join(dir, 'mcp_config.json'), `${JSON.stringify({ mcpServers: { work_plan: { command: '/bin/sh', args: ['${PLUGIN_ROOT}/hooks/run-python.sh', '${PLUGIN_ROOT}/hooks/plan-mcp.py'] } } }, null, 2)}\n`);
+      for (const f of ['run-python.sh', 'launcher.json', 'only_in_2_0.py']) fs.writeFileSync(path.join(dir, 'hooks', f), 'old\n');
+      fs.mkdirSync(path.join(dir, 'hooks', '__pycache__'), { recursive: true });
+      fs.writeFileSync(path.join(dir, plugin.MARKER), `${JSON.stringify({ by: 'agent-tower', version: '2.0.0', digest: 'old', fit: 'run-python.sh' })}\n`);
+      fs.mkdirSync(path.join(plugin.planDir(home), 'pythons'), { recursive: true });
+      fs.writeFileSync(path.join(plugin.planDir(home), 'pythons', 'm1'), 'python3\n');
+      return dir;
+    };
+    const markerIn = (dir) => json(path.join(dir, plugin.MARKER)) || {};
+    const has = (dir, f) => fs.existsSync(path.join(dir, 'hooks', f));
+
+    const home = fresh('agy-from-python');
+    const dir = oldCopy(home);
+    const agy = { now: [{ pid: 4242, start: '77' }], alive: true, asked: [] };
+    const up = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    const m = markerIn(dir);
+    eq([up.changed, up.fromPython, up.legacy, commandsOf(dir).map(([, c]) => c), json(path.join(dir, 'mcp_config.json')).mcpServers.work_plan,
+      ['run-python.sh', 'launcher.json', 'only_in_2_0.py', 'run-event.py', 'run-event.js'].map((f) => has(dir, f)),
+      [m.runtime, m.fit, m.legacy && m.legacy.agy, m.legacy && m.legacy.domain === domain, m.legacy && m.legacy.none, m.legacy && m.legacy.since > 0], agy.asked.length],
+    [true, true, 'kept', Array(4).fill(`${L} ./hooks/run-event.js`), { command: L, args: ['${PLUGIN_ROOT}/hooks/plan-mcp.js'] },
+      [false, false, true, true, true], ['node', L, [{ pid: 4242, start: '77' }], true, 0, true], 0],
+    'from 2.0.0 the hooks and the MCP server move to Node at once and launcher.json and run-python.sh go; a .py only that copy had stays, '
+    + 'and the marker records the agy processes running then; this install does not yet ask whether they run');
+
+    const still = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    eq([still.changed, still.legacy, has(dir, 'only_in_2_0.py'), markerIn(dir).legacy.none, agy.asked], [false, 'kept', true, 0, [[{ pid: 4242, start: '77' }]]],
+      'the next install asks about the agy processes recorded, finds one still running, and keeps the .py files');
+
+    agy.alive = false;
+    const first = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    eq([first.legacy, has(dir, 'only_in_2_0.py'), markerIn(dir).legacy.none], ['kept', true, 1],
+      'the first install that finds none of them running notes it and still keeps the .py files');
+
+    agy.alive = true;
+    const back = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    eq([back.legacy, has(dir, 'only_in_2_0.py'), markerIn(dir).legacy.none], ['kept', true, 0], 'one found running again starts the count over');
+
+    agy.alive = false;
+    await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    const gone = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    eq([gone.legacy, has(dir, 'only_in_2_0.py'), has(dir, '__pycache__'), fs.existsSync(path.join(plugin.planDir(home), 'pythons')), 'legacy' in markerIn(dir),
+      has(dir, 'run-event.py'), has(dir, 'run-event.js'), plugin.status({ home, launcher: L }).current],
+    ['removed', false, false, false, false, true, true, true],
+    'the second install in a row to find none removes the .py files the plugin does not carry, the Python cache and records, and the marker\'s note');
+    const after = await plugin.install({ home, launcher: L, platform: 'linux', agy: agyOf(agy) });
+    eq([after.changed, after.legacy], [false, undefined], 'after that an install has nothing left to ask about');
+
+    /* A copy replaced while the note stands keeps the .py files and the note, and asks as any install does. */
+    const home2 = fresh('agy-from-python-restage');
+    const dir2 = oldCopy(home2);
+    const agy2 = { now: [{ pid: 4343, start: '1' }], alive: true, asked: [] };
+    await plugin.install({ home: home2, launcher: L, platform: 'linux', agy: agyOf(agy2) });
+    const moved = await plugin.install({ home: home2, launcher: '/moved/.agent-tower/bin/run-node', platform: 'linux', agy: agyOf(agy2) });
+    eq([moved.changed, moved.legacy, has(dir2, 'only_in_2_0.py'), markerIn(dir2).legacy.agy, agy2.asked.length], [true, 'kept', true, [{ pid: 4343, start: '1' }], 1],
+      'a copy replaced for another launcher while an old agy runs keeps the .py files and the record, and asks about them');
+
+    /* A note written on another machine sharing the home folder: its processes cannot be seen here. */
+    const home3 = fresh('agy-from-python-elsewhere');
+    const dir3 = oldCopy(home3);
+    const agy3 = { now: [], alive: false, asked: [] };
+    await plugin.install({ home: home3, launcher: L, platform: 'linux', agy: agyOf(agy3) });
+    fs.writeFileSync(path.join(dir3, plugin.MARKER), `${JSON.stringify({ ...markerIn(dir3), legacy: { ...markerIn(dir3).legacy, domain: 'linux:other-machine' } })}\n`);
+    for (let i = 0; i < 3; i++) await plugin.install({ home: home3, launcher: L, platform: 'linux', agy: agyOf(agy3) });
+    eq([has(dir3, 'only_in_2_0.py'), markerIn(dir3).legacy.none, agy3.asked.length], [true, 0, 0],
+      'a note another machine wrote keeps the .py files: that machine\'s agy processes cannot be seen here');
+
+    /* When the agy processes could not be listed at the move, any agy running later counts. */
+    const home4 = fresh('agy-from-python-unlisted');
+    const dir4 = oldCopy(home4);
+    const agy4 = { now: null, alive: false, asked: [] };
+    await plugin.install({ home: home4, launcher: L, platform: 'linux', agy: agyOf(agy4) });
+    agy4.now = [{ pid: 9, start: '' }];
+    await plugin.install({ home: home4, launcher: L, platform: 'linux', agy: agyOf(agy4) });
+    const kept4 = [has(dir4, 'only_in_2_0.py'), markerIn(dir4).legacy.none];
+    agy4.now = [];
+    await plugin.install({ home: home4, launcher: L, platform: 'linux', agy: agyOf(agy4) });
+    await plugin.install({ home: home4, launcher: L, platform: 'linux', agy: agyOf(agy4) });
+    eq([markerIn(dir4).legacy === undefined, kept4, has(dir4, 'only_in_2_0.py')], [true, [true, 0], false],
+      'with no list of the agy processes at the move, an agy running keeps the .py files, and two installs with none running remove them');
+  }
+
+  /* agy-processes.js on Linux: its processes by command name and start, from /proc/<pid>/stat. */
+  {
+    const A = require(path.join(root, 'src', 'engines', 'antigravity', 'agy-processes.js'));
+    const proc = tmp('agy-proc');
+    const stat = (pid, name, state, start) => {
+      fs.mkdirSync(path.join(proc, String(pid)), { recursive: true });
+      const f = Array(52).fill('0');
+      f[0] = state;
+      f[19] = start;
+      fs.writeFileSync(path.join(proc, String(pid), 'stat'), `${pid} (${name}) ${f.join(' ')}\n`);
+    };
+    stat(10, 'agy', 'S', '500');
+    stat(11, 'node', 'S', '501');
+    stat(12, 'agy', 'Z', '502');
+    stat(13, 'a (b) agy', 'S', '503');
+    fs.mkdirSync(path.join(proc, 'self'), { recursive: true });
+    const listed = A.list({ platform: 'linux', proc });
+    eq([listed, A.running([{ pid: 10, start: '500' }], { platform: 'linux', proc }), A.running([{ pid: 10, start: '499' }], { platform: 'linux', proc }),
+      A.running([{ pid: 12, start: '502' }], { platform: 'linux', proc }), A.running([{ pid: 99, start: '1' }], { platform: 'linux', proc }), A.running([], { platform: 'linux', proc })],
+    [[{ pid: 10, start: '500' }], true, false, false, false, false],
+    'on Linux the agy processes are those named agy and not ended, and a recorded one runs while its pid has the same start');
+    const csv = '"agy.exe","4242","Console","1","12,000 K"\r\n"agy.exe","77","Console","1","9,000 K"\r\n';
+    eq([A.list({ platform: 'win32', run: () => csv }), A.list({ platform: 'win32', run: () => 'INFO: No tasks are running which match the specified criteria.\r\n' }),
+      A.list({ platform: 'win32', run: () => { throw new Error('no tasklist'); } }), A.running([{ pid: 77, start: '' }], { platform: 'win32', run: () => csv }),
+      A.running([{ pid: 78, start: '' }], { platform: 'win32', run: () => csv })],
+    [[{ pid: 4242, start: '' }, { pid: 77, start: '' }], [], null, true, false],
+    'on Windows tasklist lists agy.exe, and a recorded pid runs while an agy.exe has it');
   }
 
   /* ── Two builds that carry different plugins, taking turns ── */
@@ -163,7 +294,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const sourceWith = (name, mark) => {
       const d = path.join(tmp(name), plugin.PLUGIN);
       fs.cpSync(plugin.SOURCE, d, { recursive: true, filter: (f) => !f.includes(`${path.sep}__pycache__`) });
-      if (mark) fs.appendFileSync(path.join(d, 'hooks', 'run-event.py'), `\n# ${mark}\n`);
+      if (mark) fs.appendFileSync(path.join(d, 'hooks', 'run-event.js'), `\n// ${mark}\n`);
       return d;
     };
     const srcA = sourceWith('agy-mix-src-a', '');
@@ -175,7 +306,7 @@ module.exports = async ({ eq, tmp, root }) => {
       tieA: { version: '2.0.0', installed: 0, id: '', root: roots.a },
       tieB: { version: '2.0.0', installed: 0, id: '', root: roots.b },
     };
-    const opts = (home, source, build) => ({ home, source, build, python: PY, platform: 'linux', machine: 'm1' });
+    const opts = (home, source, build) => ({ home, source, build, launcher: L, platform: 'linux', agy: NO_AGY });
     const state = (home) => {
       const dir = plugin.pluginDir(home);
       const m = json(path.join(dir, plugin.MARKER)) || {};

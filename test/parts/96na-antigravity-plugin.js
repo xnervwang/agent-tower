@@ -64,8 +64,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
   const plain = (rel) => listed.filter((c) => !c.fill).map((c) => path.posix.basename(c.path)).includes(rel);
   eq(['plan_agent.py', 'inject-work-plan.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'plan-row.py', 'message.py', 'steward.py',
-    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'run-python.sh']
-    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import, and run-python.sh');
+    'steward-relay.py', 'steward-peek.py', 'steward_table.py', 'agent_states.py', 'proc_alive.py', 'supervising.py', 'peeking.py', 'plan_agent.js', 'pyextra.js']
+    .filter((f) => !plain(f)), [], 'it carries the hooks, the row and message commands, the supervisor\'s scripts and what they import');
+  eq([plain('run-python.sh'), fs.existsSync(path.join(root, ROOT, 'hooks', 'run-python.sh'))], [false, false],
+    'it does not carry run-python.sh: its scripts run with the Node launcher');
   /* Nor the rename command: nothing in the plugin tells the model to run it, and it could only answer that Antigravity
      conversations are not renamed. */
   eq([plain('retitle.py'), fs.existsSync(path.join(root, ROOT, 'hooks', 'retitle.py'))], [false, false],
@@ -98,17 +100,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const g = h[groups[0]] || {};
     const flat = (e) => (Array.isArray(g[e]) ? g[e].map((x) => x.command) : null);
     const wrapped = Array.isArray(g.PostToolUse) ? g.PostToolUse.map((x) => [x.matcher, (x.hooks || []).map((y) => y.command)]) : null;
-    const RUN = 'python3 ./hooks/run-event.py';
+    const RUN = 'node ./hooks/run-event.js';
     eq([groups, Object.keys(g).sort(), flat('SessionStart'), flat('PreInvocation'), flat('Stop'), wrapped],
       [['agent-work-plan'], ['PostToolUse', 'PreInvocation', 'SessionStart', 'Stop'], [RUN], [RUN], [RUN], [['', [RUN]]]],
-      'hooks.json has one named group that runs run-event.py from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
+      'hooks.json has one named group that runs run-event.js with node from the plugin\'s folder on SessionStart, PreInvocation and Stop, and on PostToolUse for every tool');
     const timeouts = ['SessionStart', 'PreInvocation', 'Stop'].map((e) => (g[e] || [])[0] && g[e][0].timeout).concat([((g.PostToolUse || [])[0] || { hooks: [{}] }).hooks[0].timeout]);
     eq(timeouts.every((t) => Number.isInteger(t) && t > 0 && t <= 60), true, 'each handler has a timeout of a minute or less');
   }
   {
     const m = json(`${ROOT}/mcp_config.json`);
     eq([Object.keys(m.mcpServers || {}), m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.command, m.mcpServers && m.mcpServers.work_plan && m.mcpServers.work_plan.args],
-      [['work_plan'], 'python3', ['${PLUGIN_ROOT}/hooks/plan-mcp.py']], 'mcp_config.json runs one server, work_plan, as plan-mcp.py in the plugin\'s folder');
+      [['work_plan'], 'node', ['${PLUGIN_ROOT}/hooks/plan-mcp.js']], 'mcp_config.json runs one server, work_plan, as plan-mcp.js in the plugin\'s folder with node');
   }
 
   const python = ['python3', 'python'].find((p) => cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);

@@ -51,7 +51,6 @@
     ["shared/host/text-width.js", "chat/opencode-plugin/agent-work-plan/hooks/text-width.js"],
     ["shared/host/text-width.js", "chat/antigravity-plugin/agent-work-plan/hooks/text-width.js"],
     ["shared/host/window-entries.js", "chat/src/shared/window-entries.js"],
-    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"],
-    ["chat/src/claude-workplan/run-python.sh", "chat/antigravity-plugin/agent-work-plan/hooks/run-python.sh"]
+    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"]
   ]
 }
