@@ -1,0 +1,15 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "transcript_path": "{ROOT}/home/.claude/projects/-w/0a1b2c3d-1111-4222-8333-444455556666.jsonl",
+  "cwd": "{ROOT}/w",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:\nPlease rebase."
+ },
+ "stdin_as": "file"
+}

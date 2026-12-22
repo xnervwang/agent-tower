@@ -1,0 +1,376 @@
+{
+ "note": "taker_runs at a given moment: attention files fresh, stale, on the edge, of other kinds; host records live, dead, of another machine, malformed. Pid 1 is a running process on Linux and macOS",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "{ROOT}/hostlive",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "test:box-1"
+ },
+ "files": {
+  "none/x": "x",
+  "fresh/attention/w1.json": "{\"format\": 1, \"at\": 999000, \"items\": []}",
+  "stale/attention/w1.json": "{\"format\": 1, \"at\": 900000}",
+  "edge/attention/w1.json": "{\"at\": 940000}",
+  "edge1/attention/w1.json": "{\"at\": 940001}",
+  "bool/attention/w1.json": "{\"at\": true}",
+  "float/attention/w1.json": "{\"at\": 999000.5}",
+  "floatwhole/attention/w1.json": "{\"at\": 999000.0}",
+  "nan/attention/w1.json": "{\"at\": NaN}",
+  "inf/attention/w1.json": "{\"at\": Infinity}",
+  "neginf/attention/w1.json": "{\"at\": -Infinity}",
+  "future/attention/w1.json": "{\"at\": 5000000}",
+  "txt/attention/w1.txt": "{\"at\": 999000}",
+  "bad/attention/w1.json": "{",
+  "bad/attention/w2.json": "[1]",
+  "bad/attention/w3.json": "{\"at\": \"999000\"}",
+  "emptydict/attention/w1.json": "{}",
+  "several/attention/a.json": "{\"at\": 1}",
+  "several/attention/b.json": "{\"at\": 998000}",
+  "attfile/attention": "not a folder",
+  "jsondir/attention/w1.json/inner": "x",
+  "hostlive/host-modules/test-box-1.json": "{\"format\": 1, \"by\": \"host\", \"pid\": 1, \"domain\": \"test:box-1\", \"at\": 0}",
+  "hostother/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1, \"domain\": \"other:box\"}",
+  "hostnodomain/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1}",
+  "hostemptydomain/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1, \"domain\": \"\"}",
+  "hostdead/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 2147483647}",
+  "hostfloat/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1.0}",
+  "hostbool/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": true}",
+  "hostzero/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 0}",
+  "hostneg/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": -5}",
+  "hoststr/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": \"1\"}",
+  "hostby/host-modules/test-box-1.json": "{\"by\": \"window\", \"pid\": 1}",
+  "hostnumdomain/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1, \"domain\": 5}",
+  "hostlist/host-modules/test-box-1.json": "[{\"by\": \"host\", \"pid\": 1}]",
+  "hostbad/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1",
+  "hostothername/host-modules/other-box.json": "{\"by\": \"host\", \"pid\": 1}",
+  "stalehost/attention/w1.json": "{\"at\": 1}",
+  "stalehost/host-modules/test-box-1.json": "{\"by\": \"host\", \"pid\": 1}"
+ },
+ "calls": [
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/none",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/fresh",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/stale",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/edge",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/edge1",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/bool",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/float",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/floatwhole",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/nan",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/inf",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/neginf",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/future",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/txt",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/bad",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/emptydict",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/several",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/attfile",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/jsondir",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostlive",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostother",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostnodomain",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostemptydomain",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostdead",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostfloat",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostbool",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostzero",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostneg",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hoststr",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostby",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostnumdomain",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostlist",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostbad",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/hostothername",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/stalehost",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/missing",
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [],
+   "kwargs": {
+    "home": "{ROOT}/fresh",
+    "now": 1000
+   }
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/fresh",
+    1000.5
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/fresh",
+    true
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/stale"
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": []
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    null,
+    1000
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/fresh",
+    "x"
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/none",
+    "x"
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/fresh",
+    []
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/none",
+    []
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    "{ROOT}/none",
+    {}
+   ]
+  },
+  {
+   "function": "taker_runs",
+   "args": [
+    5,
+    1000
+   ]
+  }
+ ]
+}

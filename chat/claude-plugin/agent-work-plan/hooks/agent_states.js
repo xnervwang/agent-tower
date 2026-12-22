@@ -5,7 +5,7 @@
 
 'use strict';
 /*
- * What other agents' conversations are doing, as steward.js and steward-peek.py report it: the attention files every VS
+ * What other agents' conversations are doing, as steward.js and steward-peek.js report it: the attention files every VS
  * Code window with Agent Tower writes in the shared folder (Agent Tower's docs/protocol.md, "Notifications"), read the
  * same way as in the extension's src/agent-states.js.
  *

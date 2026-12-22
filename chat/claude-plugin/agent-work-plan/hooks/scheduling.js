@@ -7,7 +7,7 @@
 /*
  * A model's requests about Agent Tower's scheduled tasks: make one that sends a prompt to this conversation at the times
  * it names (create), list this conversation's (list), change one (update) or stop one (delete). The Codex plugin's
- * schedule_* tools, the OpenCode plugin's and Claude Code's schedule-task.py call request() with the tool's parameters as
+ * schedule_* tools, the OpenCode plugin's and Claude Code's schedule-task.js call request() with the tool's parameters as
  * the model gave them; Agent Tower's conversation host carries the request out (its src/agent-host/schedule-requests.js),
  * once it has found that very call in the conversation the request names, so a request in another conversation's name
  * is refused there. Nothing here writes a task.

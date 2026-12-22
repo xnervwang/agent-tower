@@ -1,0 +1,12 @@
+{
+ "script": "tell-message-from",
+ "args": [
+  "{ROOT}/data"
+ ],
+ "stdin": {
+  "hook_event_name": "SessionStart",
+  "source": "compact",
+  "session_id": "0a1b2c3d-1111-4222-8333-444455556666",
+  "prompt": "Message from \"Release work\" (claude-code:9f8e7d6c-5555-4444-8333-222211110000), not from the user:"
+ }
+}
