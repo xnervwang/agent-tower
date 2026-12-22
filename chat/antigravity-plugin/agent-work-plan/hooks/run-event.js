@@ -194,8 +194,9 @@ function context_of(merged) {
   return typeof text === 'string' ? strip(text) : '';
 }
 
-/* Antigravity's answer to the event `raw`, as an object ({} for no opinion). */
-function answer(raw, data) {
+/* Antigravity's answer to the event `raw`, as an object ({} for no opinion); `io` is the streams hook_runner's lines on
+   standard error go to. */
+function answer(raw, data, { io = null } = {}) {
   const name = get(raw, 'hookEventName');
   const event = typeof name === 'string' && own(EVENTS, name) ? EVENTS[name] : null;
   const conv = conversation_of(raw);
@@ -222,9 +223,8 @@ function answer(raw, data) {
     if (typeof get(raw, 'result') !== 'string') return {};
   }
   const payload = payload_of(raw, event, conv, record, str(or_empty(get(state, 'turn'))));
-  hook_runner.use_bytecode_cache(data);
-  const merged = hook_runner.run(Buffer.from(json_dumps(payload), 'utf8'), event, scripts_for(event, data), HOST, [data],
-    { budget: TIMEOUTS[name] - MARGIN });
+  const merged = hook_runner.run(Buffer.from(json_dumps(payload), 'utf8'), event, scripts_for(event, data), HOST,
+    { args: [data], budget: TIMEOUTS[name] - MARGIN, io });
   if (name === 'Stop') {
     const keep = get(merged, 'decision') === 'block';
     if (truthy(get(state, 'turn')) && get(state, 'open') !== keep) write_atomic(stateFile, json_dumps({ ...state, open: keep }));
@@ -250,7 +250,7 @@ function main(argv, io) {
   let out = {};
   if (isDict(raw)) {
     try {
-      out = answer(raw, data_dir([__filename, ...argv]));
+      out = answer(raw, data_dir([__filename, ...argv]), { io });
     } catch (e) {
       /* Antigravity drops a hook that fails or prints no JSON; this one says why on standard error and has no
          opinion. */
