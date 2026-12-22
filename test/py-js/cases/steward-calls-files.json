@@ -1,0 +1,1245 @@
+{
+  "module": "steward",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "files": {
+    "sup/stewards.json": {
+      "version": 5,
+      "stewards": {
+        "11111111-0000-4000-8000-111111111111": {
+          "manages": [
+            "44444444-0000-4000-8000-444444444444",
+            "55555555-0000-4000-8000-555555555555",
+            "codex:Managed2",
+            "77777777-0000-4000-8000-777777777777",
+            "opencode-plus:ses_Managed03",
+            "33333333-0000-4000-8000-333333333333"
+          ],
+          "at": 1,
+          "title": "Release supervisor",
+          "newSince": 1000,
+          "byNew": [
+            "77777777-0000-4000-8000-777777777777"
+          ],
+          "names": {
+            "44444444-0000-4000-8000-444444444444": "Fix the build",
+            "55555555-0000-4000-8000-555555555555": "Docs pass with a title long enough to be cut at eighty characters by the list 🎉🎉🎉 end",
+            "codex:Managed2": "Port the parser",
+            "77777777-0000-4000-8000-777777777777": "Engine export test",
+            "opencode-plus:ses_Managed03": "OpenCode docs",
+            "33333333-0000-4000-8000-333333333333": "Superscript record"
+          },
+          "paths": {
+            "codex:Managed2": "{ROOT}/codex/Managed2.json"
+          }
+        },
+        "22222222-0000-4000-8000-222222222222": {
+          "manages": [
+            "55555555-0000-4000-8000-555555555555"
+          ],
+          "at": 2,
+          "title": "Docs supervisor",
+          "names": {
+            "55555555-0000-4000-8000-555555555555": "Docs pass"
+          }
+        },
+        "codex:019a-Thread1": {
+          "manages": [
+            "opencode-plus:ses_Managed03"
+          ],
+          "at": 3,
+          "title": "Codex supervisor",
+          "names": {
+            "opencode-plus:ses_Managed03": "OpenCode docs"
+          },
+          "paths": {
+            "opencode-plus:ses_Managed03": "{ROOT}/oc/ses_Managed03.json"
+          }
+        }
+      },
+      "leads": {
+        "44444444-0000-4000-8000-444444444444": {
+          "lead": "11111111-0000-4000-8000-111111111111",
+          "term": 3,
+          "at": 1,
+          "why": "first"
+        },
+        "55555555-0000-4000-8000-555555555555": {
+          "lead": "22222222-0000-4000-8000-222222222222",
+          "term": 1,
+          "at": 1,
+          "why": "first"
+        },
+        "codex:Managed2": {
+          "lead": "11111111-0000-4000-8000-111111111111",
+          "term": 2,
+          "at": 1,
+          "why": "first"
+        },
+        "77777777-0000-4000-8000-777777777777": {
+          "lead": "11111111-0000-4000-8000-111111111111",
+          "term": 1,
+          "at": 1,
+          "why": "new"
+        },
+        "opencode-plus:ses_Managed03": {
+          "lead": "codex:019a-Thread1",
+          "term": 1,
+          "at": 1,
+          "why": "first"
+        },
+        "33333333-0000-4000-8000-333333333333": {
+          "lead": "11111111-0000-4000-8000-111111111111",
+          "term": 1,
+          "at": 1,
+          "why": "first"
+        }
+      }
+    },
+    "data/44444444-0000-4000-8000-444444444444.json": "{\"nodes\": [{\"title\": \"Fix the test\", \"state\": \"doing\", \"children\": [{\"title\": 2.0, \"state\": \"doing\"}, {\"title\": \"Third\", \"state\": \"doing\"}]},\n {\"title\": \"Merge?\", \"state\": \"waiting\", \"waitingOn\": \"user\"}, {\"title\": \"Ask\", \"state\": \"discussing\", \"waitingOn\": \"user\"},\n {\"title\": \"Build\", \"state\": \"waiting\", \"waitingOn\": \"build\"}, \"not a row\", {\"title\": null, \"state\": \"todo\"}]}\n",
+    "data/44444444-0000-4000-8000-444444444444.model.json": {
+      "format": 1,
+      "agent": "claude-code",
+      "model": "claude-opus-4",
+      "label": " Opus\t 4 ",
+      "effort": " high ",
+      "writtenAt": 1
+    },
+    "data/55555555-0000-4000-8000-555555555555.json": {
+      "nodes": [
+        {
+          "title": 0,
+          "state": "doing"
+        },
+        {
+          "title": [
+            1,
+            "it's"
+          ],
+          "state": "doing"
+        }
+      ]
+    },
+    "data/55555555-0000-4000-8000-555555555555.model.json": {
+      "format": 1,
+      "agent": "claude-code",
+      "model": "claude-sonnet",
+      "label": "",
+      "effort": ""
+    },
+    "data/33333333-0000-4000-8000-333333333333.json": {
+      "nodes": {
+        "not": "a list"
+      }
+    },
+    "codex/Managed2.json": {
+      "nodes": [
+        {
+          "title": "Port",
+          "state": "doing"
+        }
+      ]
+    },
+    "codex/Managed2.model.json": {
+      "format": 1,
+      "agent": "codex",
+      "model": "gpt-5",
+      "label": "GPT-5",
+      "effort": "medium"
+    },
+    "data/22222222-0000-4000-8000-222222222222.json": {
+      "nodes": [],
+      "brief": {
+        "summary": "Docs:\n  the user guide and　the APIreference."
+      }
+    },
+    "config/sessions/101.json": {
+      "pid": 101,
+      "sessionId": "44444444-0000-4000-8000-444444444444",
+      "status": "busy",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/102.json": {
+      "pid": 999999999,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "waiting"
+    },
+    "config/sessions/103.json": {
+      "pid": 103,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "idle",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/107.json": {
+      "pid": 107,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "shell",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/104.json": "{\"pid\": 104.0, \"sessionId\": \"77777777-0000-4000-8000-777777777777\", \"status\": \"busy\", \"pidDomain\": \"linux:ffffffffffffffffffffffffffffffff:pid:[1]\"}\n",
+    "config/sessions/105.json": "not json\n",
+    "config/sessions/106.json": {
+      "pid": true,
+      "sessionId": "77777777-0000-4000-8000-777777777777",
+      "status": "other",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "cwd": "/work/pe-engine"
+    },
+    "config/sessions/x1.json": {
+      "pid": 1,
+      "sessionId": "22222222-0000-4000-8000-222222222222",
+      "status": "busy",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "cwd": "/work/wrong"
+    },
+    "config/sessions/²3.json": {
+      "pid": 5,
+      "sessionId": "33333333-0000-4000-8000-333333333333",
+      "status": "waiting",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/108.json": [
+      1,
+      2
+    ],
+    "config/sessions/110.json": {
+      "pid": 5,
+      "sessionId": 12345678,
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "status": "idle"
+    },
+    "config/projects/-docs/22222222-0000-4000-8000-222222222222.jsonl": "garbage\n{\"type\": \"x\"}\r\n\n{\"cwd\": \"/work/docs\", \"type\": \"user\"}\n",
+    "data/working.json": {
+      "pid": 1,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "sessions": [
+        "55555555-0000-4000-8000-555555555555",
+        "not-a-session",
+        5,
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "sup/working.json": {
+      "pid": 1,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "sessions": [
+        "55555555-0000-4000-8000-555555555555",
+        "not-a-session",
+        5,
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "shared/attention/w1-0000abcd.json": {
+      "format": 1,
+      "at": 9999999999999,
+      "items": [
+        {
+          "sourceId": "codex",
+          "sessionId": "Managed2",
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": "  Bash \n tool "
+          }
+        },
+        {
+          "sourceId": "opencode-plus",
+          "sessionId": "ses_Managed03",
+          "state": "unread"
+        }
+      ]
+    },
+    "plans/Managed2.json": {
+      "nodes": []
+    },
+    "plans/Managed2.compacted": "  mark  \n",
+    "data/44444444-0000-4000-8000-444444444444.compacted": "claude mark",
+    "own/Managed2.compacted": "codex own mark",
+    "skill.md": "A skill.\n",
+    "deep.json": {
+      "nodes": [
+        {
+          "title": "a",
+          "state": "doing",
+          "children": [
+            {
+              "title": "b",
+              "state": "waiting",
+              "waitingOn": "user",
+              "children": [
+                {
+                  "title": "c",
+                  "state": "discussing",
+                  "waitingOn": "user"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "list.json": [
+      1,
+      2
+    ],
+    "w1/working.json": {
+      "pid": 1,
+      "domain": "linux:00000000000000000000000000000001:pid:[4026531836]",
+      "sessions": [
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "w2/working.json": {
+      "pid": 1.5,
+      "sessions": [
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "w3/working.json": "{\"pid\": false, \"domain\": \"linux:ffffffffffffffffffffffffffffffff:pid:[1]\", \"sessions\": [\"44444444-0000-4000-8000-444444444444\"]}",
+    "w4/working.json": {
+      "pid": 1,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "sessions": "not a list"
+    },
+    "sup/windows/w1.json": {
+      "at": 9999999999999,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "pid": 1,
+      "sessions": [
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    }
+  },
+  "calls": [
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/data/44444444-0000-4000-8000-444444444444.json"
+      ]
+    },
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/deep.json"
+      ]
+    },
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/list.json"
+      ]
+    },
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/missing.json"
+      ]
+    },
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "plan_summary",
+      "args": [
+        "{ROOT}/config/sessions/105.json"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/w1"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/w2"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/w3"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/w4"
+      ]
+    },
+    {
+      "function": "background",
+      "args": [
+        "{ROOT}/nothing"
+      ]
+    },
+    {
+      "function": "states"
+    },
+    {
+      "function": "folder_of",
+      "args": [
+        "77777777-0000-4000-8000-777777777777"
+      ]
+    },
+    {
+      "function": "folder_of",
+      "args": [
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "folder_of",
+      "args": [
+        "codex:019a-Thread1"
+      ]
+    },
+    {
+      "function": "folder_of",
+      "args": [
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    {
+      "function": "summary_of",
+      "args": [
+        "{ROOT}/data",
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "summary_of",
+      "args": [
+        "{ROOT}/data",
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    {
+      "function": "summary_of",
+      "args": [
+        "{ROOT}/data",
+        "codex:019a-Thread1"
+      ]
+    },
+    {
+      "function": "summary_of",
+      "args": [
+        "{ROOT}/data",
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/data",
+        "44444444-0000-4000-8000-444444444444",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/sup",
+        "44444444-0000-4000-8000-444444444444",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        null,
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        }
+      ],
+      "kwargs": {
+        "own": "{ROOT}/own"
+      }
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/sup",
+        "opencode-plus:ses_Managed03",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "compacted_mark",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Nothing",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        }
+      ]
+    },
+    {
+      "function": "skill_version",
+      "args": [
+        [
+          "{ROOT}/missing",
+          "{ROOT}/data",
+          "{ROOT}/skill.md"
+        ]
+      ]
+    },
+    {
+      "function": "skill_version",
+      "kwargs": {
+        "paths": []
+      }
+    },
+    {
+      "function": "skill_version"
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/sup",
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    {
+      "function": "told_file",
+      "args": [
+        "{ROOT}/sup",
+        "opencode-plus:ses_Managed03"
+      ]
+    },
+    {
+      "function": "lead_open",
+      "args": [
+        "{ROOT}/sup",
+        "11111111-0000-4000-8000-111111111111"
+      ]
+    },
+    {
+      "function": "lead_open",
+      "args": [
+        "{ROOT}/sup",
+        "22222222-0000-4000-8000-222222222222"
+      ]
+    },
+    {
+      "function": "lead_open",
+      "args": [
+        "{ROOT}/sup",
+        "codex:Managed2"
+      ]
+    },
+    {
+      "function": "lines_of",
+      "args": [
+        [
+          "44444444-0000-4000-8000-444444444444",
+          "codex:Managed2",
+          "opencode-plus:ses_Managed03",
+          "77777777-0000-4000-8000-777777777777"
+        ],
+        {
+          "44444444-0000-4000-8000-444444444444": "Fix",
+          "77777777-0000-4000-8000-777777777777": 5
+        },
+        {
+          "44444444-0000-4000-8000-444444444444": "working",
+          "77777777-0000-4000-8000-777777777777": "idle"
+        },
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "lines_of",
+      "args": [
+        [
+          "44444444-0000-4000-8000-444444444444",
+          "codex:Managed2",
+          "55555555-0000-4000-8000-555555555555"
+        ],
+        {},
+        {},
+        "{ROOT}/data",
+        {
+          "codex:Managed2": "{ROOT}/codex/Managed2.json"
+        },
+        {
+          "44444444-0000-4000-8000-444444444444": [
+            "lead",
+            "lead"
+          ]
+        },
+        [
+          "55555555-0000-4000-8000-555555555555"
+        ],
+        {},
+        "{ROOT}/data"
+      ]
+    },
+    {
+      "function": "lines_of",
+      "args": [
+        [
+          "44444444-0000-4000-8000-444444444444"
+        ],
+        {},
+        {},
+        "{ROOT}/sup"
+      ],
+      "kwargs": {
+        "claude": "{ROOT}/data",
+        "joined": [
+          "44444444-0000-4000-8000-444444444444"
+        ]
+      }
+    },
+    {
+      "function": "route_note",
+      "args": [
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "44444444-0000-4000-8000-444444444444",
+          "codex:Managed2",
+          "77777777-0000-4000-8000-777777777777"
+        ],
+        {
+          "77777777-0000-4000-8000-777777777777": [
+            "lead",
+            "lead"
+          ],
+          "44444444-0000-4000-8000-444444444444": [
+            "observer",
+            "x"
+          ]
+        },
+        {
+          "77777777-0000-4000-8000-777777777777": "New 🎉"
+        },
+        "{ROOT}/data",
+        []
+      ]
+    },
+    {
+      "function": "route_note",
+      "args": [
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "77777777-0000-4000-8000-777777777777"
+        ],
+        {
+          "77777777-0000-4000-8000-777777777777": [
+            "lead",
+            "lead"
+          ]
+        },
+        {},
+        "{ROOT}/sup",
+        [
+          "77777777-0000-4000-8000-777777777777"
+        ]
+      ]
+    },
+    {
+      "function": "route_note",
+      "args": [
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          }
+        },
+        "11111111-0000-4000-8000-111111111111",
+        [
+          "77777777-0000-4000-8000-777777777777"
+        ],
+        {
+          "77777777-0000-4000-8000-777777777777": [
+            "lead",
+            "lead"
+          ]
+        },
+        {},
+        "{ROOT}/sup",
+        []
+      ],
+      "kwargs": {
+        "claude": "{ROOT}/data"
+      }
+    },
+    {
+      "function": "managed_note",
+      "args": [
+        "{ROOT}/sup",
+        "44444444-0000-4000-8000-444444444444",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        ""
+      ]
+    },
+    {
+      "function": "managed_note",
+      "args": [
+        "{ROOT}/sup",
+        "opencode-plus:ses_Managed03",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        "",
+        false
+      ]
+    },
+    {
+      "function": "managed_note",
+      "args": [
+        "{ROOT}/sup",
+        "nobody",
+        {
+          "11111111-0000-4000-8000-111111111111": {
+            "manages": [
+              "44444444-0000-4000-8000-444444444444",
+              "codex:Managed2",
+              "77777777-0000-4000-8000-777777777777"
+            ],
+            "names": {
+              "44444444-0000-4000-8000-444444444444": "Fix the build",
+              "codex:Managed2": "Port",
+              "77777777-0000-4000-8000-777777777777": "New"
+            },
+            "paths": {
+              "codex:Managed2": "{ROOT}/plans/Managed2.json"
+            },
+            "title": "Release supervisor",
+            "all": false,
+            "byNew": [
+              "77777777-0000-4000-8000-777777777777",
+              "44444444-0000-4000-8000-444444444444"
+            ]
+          },
+          "codex:019a-Thread1": {
+            "manages": [
+              "opencode-plus:ses_Managed03"
+            ],
+            "names": {},
+            "paths": {
+              "opencode-plus:ses_Managed03": "{ROOT}/plans/ses_Managed03.json"
+            },
+            "title": "Codex supervisor",
+            "all": false,
+            "byNew": []
+          },
+          "22222222-0000-4000-8000-222222222222": {
+            "manages": [],
+            "names": {},
+            "paths": {},
+            "title": "",
+            "all": true,
+            "byNew": []
+          }
+        },
+        ""
+      ]
+    },
+    {
+      "function": "turn_text",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        "{ROOT}/sup",
+        "{ROOT}/data"
+      ],
+      "kwargs": {
+        "record": false
+      }
+    },
+    {
+      "function": "turn_text",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        "{ROOT}/sup"
+      ],
+      "kwargs": {
+        "own": "{ROOT}/data",
+        "record": false
+      }
+    },
+    {
+      "function": "turn_text",
+      "args": [
+        "44444444-0000-4000-8000-444444444444",
+        "{ROOT}/sup",
+        null,
+        false
+      ]
+    },
+    {
+      "function": "turn_text",
+      "args": [
+        "11111111-0000-4000-8000-111111111111",
+        "{ROOT}/sup",
+        "{ROOT}/data"
+      ]
+    }
+  ]
+}

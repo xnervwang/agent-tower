@@ -1,0 +1,180 @@
+{
+  "script": "steward",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{ROOT}/config",
+    "AGENT_WORK_PLAN_HOME": "{ROOT}/shared",
+    "AGENT_TOWER_SUPERVISORS": "{ROOT}/sup",
+    "AGENT_TOWER_HOST_HOME": "{ROOT}/host",
+    "AGENT_TOWER_CHAT_HOME": "{ROOT}/chat",
+    "CODEX_HOME": "{ROOT}/codexhome",
+    "CLAUDE_PLUGIN_DATA": "{ROOT}/data",
+    "PLUGIN_DATA": "",
+    "CLAUDE_CODE_SESSION_ID": "",
+    "AGENT_TOWER_OPENCODE_ID": "",
+    "AGENT_WORK_PLAN_PID_DOMAIN": "linux:00000000000000000000000000000001:pid:[4026531836]"
+  },
+  "args": [
+    "{ROOT}/data"
+  ],
+  "stdin": {
+    "session_id": "11111111-0000-4000-8000-111111111111",
+    "hook_event_name": "UserPromptSubmit"
+  },
+  "stderr": "ignore",
+  "files": {
+    "sup/stewards.json": "{\"version\":5,\"stewards\":{\"11111111-0000-4000-8000-111111111111\":{\"manages\":[\"44444444-0000-4000-8000-444444444444\",\"55555555-0000-4000-8000-555555555555\",\"codex:Managed2\",\"77777777-0000-4000-8000-777777777777\",\"opencode-plus:ses_Managed03\",\"33333333-0000-4000-8000-333333333333\"],\"at\":1,\"title\":\"Release supervisor\",\"newSince\":1000,\"byNew\":[\"77777777-0000-4000-8000-777777777777\"],\"names\":{\"44444444-0000-4000-8000-444444444444\":\"Fix \\ud800 the build\",\"55555555-0000-4000-8000-555555555555\":\"Docs pass with a title long enough to be cut at eighty characters by the list 🎉🎉🎉 end\",\"codex:Managed2\":\"Port the parser\",\"77777777-0000-4000-8000-777777777777\":\"Engine export test\",\"opencode-plus:ses_Managed03\":\"OpenCode docs\",\"33333333-0000-4000-8000-333333333333\":\"Superscript record\"},\"paths\":{\"codex:Managed2\":\"{ROOT}/codex/Managed2.json\"}},\"22222222-0000-4000-8000-222222222222\":{\"manages\":[\"55555555-0000-4000-8000-555555555555\"],\"at\":2,\"title\":\"Docs supervisor\",\"names\":{\"55555555-0000-4000-8000-555555555555\":\"Docs pass\"}},\"codex:019a-Thread1\":{\"manages\":[\"opencode-plus:ses_Managed03\"],\"at\":3,\"title\":\"Codex supervisor\",\"names\":{\"opencode-plus:ses_Managed03\":\"OpenCode docs\"},\"paths\":{\"opencode-plus:ses_Managed03\":\"{ROOT}/oc/ses_Managed03.json\"}}},\"leads\":{\"44444444-0000-4000-8000-444444444444\":{\"lead\":\"11111111-0000-4000-8000-111111111111\",\"term\":3,\"at\":1,\"why\":\"first\"},\"55555555-0000-4000-8000-555555555555\":{\"lead\":\"22222222-0000-4000-8000-222222222222\",\"term\":1,\"at\":1,\"why\":\"first\"},\"codex:Managed2\":{\"lead\":\"11111111-0000-4000-8000-111111111111\",\"term\":2,\"at\":1,\"why\":\"first\"},\"77777777-0000-4000-8000-777777777777\":{\"lead\":\"11111111-0000-4000-8000-111111111111\",\"term\":1,\"at\":1,\"why\":\"new\"},\"opencode-plus:ses_Managed03\":{\"lead\":\"codex:019a-Thread1\",\"term\":1,\"at\":1,\"why\":\"first\"},\"33333333-0000-4000-8000-333333333333\":{\"lead\":\"11111111-0000-4000-8000-111111111111\",\"term\":1,\"at\":1,\"why\":\"first\"}}}",
+    "data/44444444-0000-4000-8000-444444444444.json": "{\"nodes\": [{\"title\": \"Fix the test\", \"state\": \"doing\", \"children\": [{\"title\": 2.0, \"state\": \"doing\"}, {\"title\": \"Third\", \"state\": \"doing\"}]},\n {\"title\": \"Merge?\", \"state\": \"waiting\", \"waitingOn\": \"user\"}, {\"title\": \"Ask\", \"state\": \"discussing\", \"waitingOn\": \"user\"},\n {\"title\": \"Build\", \"state\": \"waiting\", \"waitingOn\": \"build\"}, \"not a row\", {\"title\": null, \"state\": \"todo\"}]}\n",
+    "data/44444444-0000-4000-8000-444444444444.model.json": {
+      "format": 1,
+      "agent": "claude-code",
+      "model": "claude-opus-4",
+      "label": " Opus\t 4 ",
+      "effort": " high ",
+      "writtenAt": 1
+    },
+    "data/55555555-0000-4000-8000-555555555555.json": {
+      "nodes": [
+        {
+          "title": 0,
+          "state": "doing"
+        },
+        {
+          "title": [
+            1,
+            "it's"
+          ],
+          "state": "doing"
+        }
+      ]
+    },
+    "data/55555555-0000-4000-8000-555555555555.model.json": {
+      "format": 1,
+      "agent": "claude-code",
+      "model": "claude-sonnet",
+      "label": "",
+      "effort": ""
+    },
+    "data/33333333-0000-4000-8000-333333333333.json": {
+      "nodes": {
+        "not": "a list"
+      }
+    },
+    "codex/Managed2.json": {
+      "nodes": [
+        {
+          "title": "Port",
+          "state": "doing"
+        }
+      ]
+    },
+    "codex/Managed2.model.json": {
+      "format": 1,
+      "agent": "codex",
+      "model": "gpt-5",
+      "label": "GPT-5",
+      "effort": "medium"
+    },
+    "data/22222222-0000-4000-8000-222222222222.json": {
+      "nodes": [],
+      "brief": {
+        "summary": "Docs:\n  the user guide and　the APIreference."
+      }
+    },
+    "config/sessions/101.json": {
+      "pid": 101,
+      "sessionId": "44444444-0000-4000-8000-444444444444",
+      "status": "busy",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/102.json": {
+      "pid": 999999999,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "waiting"
+    },
+    "config/sessions/103.json": {
+      "pid": 103,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "idle",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/107.json": {
+      "pid": 107,
+      "sessionId": "55555555-0000-4000-8000-555555555555",
+      "status": "shell",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/104.json": "{\"pid\": 104.0, \"sessionId\": \"77777777-0000-4000-8000-777777777777\", \"status\": \"busy\", \"pidDomain\": \"linux:ffffffffffffffffffffffffffffffff:pid:[1]\"}\n",
+    "config/sessions/105.json": "not json\n",
+    "config/sessions/106.json": {
+      "pid": true,
+      "sessionId": "77777777-0000-4000-8000-777777777777",
+      "status": "other",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "cwd": "/work/pe-engine"
+    },
+    "config/sessions/x1.json": {
+      "pid": 1,
+      "sessionId": "22222222-0000-4000-8000-222222222222",
+      "status": "busy",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "cwd": "/work/wrong"
+    },
+    "config/sessions/²3.json": {
+      "pid": 5,
+      "sessionId": "33333333-0000-4000-8000-333333333333",
+      "status": "waiting",
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]"
+    },
+    "config/sessions/108.json": [
+      1,
+      2
+    ],
+    "config/sessions/110.json": {
+      "pid": 5,
+      "sessionId": 12345678,
+      "pidDomain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "status": "idle"
+    },
+    "config/projects/-docs/22222222-0000-4000-8000-222222222222.jsonl": "garbage\n{\"type\": \"x\"}\r\n\n{\"cwd\": \"/work/docs\", \"type\": \"user\"}\n",
+    "data/working.json": {
+      "pid": 1,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "sessions": [
+        "55555555-0000-4000-8000-555555555555",
+        "not-a-session",
+        5,
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "sup/working.json": {
+      "pid": 1,
+      "domain": "linux:ffffffffffffffffffffffffffffffff:pid:[1]",
+      "sessions": [
+        "55555555-0000-4000-8000-555555555555",
+        "not-a-session",
+        5,
+        "44444444-0000-4000-8000-444444444444"
+      ]
+    },
+    "shared/attention/w1-0000abcd.json": {
+      "format": 1,
+      "at": 9999999999999,
+      "items": [
+        {
+          "sourceId": "codex",
+          "sessionId": "Managed2",
+          "activity": "waiting",
+          "waitingFor": {
+            "kind": "permission",
+            "tool": "  Bash \n tool "
+          }
+        },
+        {
+          "sourceId": "opencode-plus",
+          "sessionId": "ses_Managed03",
+          "state": "unread"
+        }
+      ]
+    }
+  }
+}
