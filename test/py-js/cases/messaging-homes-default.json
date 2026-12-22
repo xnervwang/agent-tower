@@ -1,0 +1,33 @@
+{
+ "note": "shared_home and host_record with AGENT_WORK_PLAN_HOME empty: the folder under HOME, its trailing slashes dropped; a Linux pid domain named",
+ "module": "messaging",
+ "env": {
+  "AGENT_WORK_PLAN_HOME": "",
+  "HOME": "{ROOT}/h//",
+  "AGENT_WORK_PLAN_PID_DOMAIN": "linux:0123456789abcdef0123456789abcdef:pid:[4026531836]"
+ },
+ "calls": [
+  {
+   "function": "shared_home",
+   "args": []
+  },
+  {
+   "function": "messages_dir",
+   "args": []
+  },
+  {
+   "function": "_pairs_path",
+   "args": []
+  },
+  {
+   "function": "host_record",
+   "args": []
+  },
+  {
+   "function": "host_record",
+   "args": [
+    ""
+   ]
+  }
+ ]
+}
