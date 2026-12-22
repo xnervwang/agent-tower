@@ -3,10 +3,10 @@
 # line to the blank line before the next one.
 
 === list
-In `run_command`, start `hooks/message.js list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
+In `run_command` on Linux and macOS, run `~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js list`. On Windows, set `$env:ELECTRON_RUN_AS_NODE = '1'` first, then run `& '<the Node program>' "$HOME\.gemini\config\plugins\agent-work-plan\hooks\message.js" list`, replacing `<the Node program>` with the program that the row command in your injected work plan block starts.
 
 === send
-In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
+On Linux and macOS, run the command below as written. On Windows, run the PowerShell command further down, replacing `<the Node program>` with the same program you used for `list`. Use the full script path and put the message in a here-document in the command itself:
 
 ```sh
 ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js send --to <key> <<'EOF'
@@ -14,7 +14,7 @@ In `run_command`, replace `python3` with the interpreter you used for `list`. Us
 EOF
 ```
 
-On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses `$HOME` because PowerShell passes `~` to the program unexpanded.
+On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses `$HOME` because PowerShell passes `~` to the program unexpanded. Set `$env:ELECTRON_RUN_AS_NODE = '1'` because the Node program can be VS Code's own program, which runs a script as Node only when that variable is set. Set it first on its own line because Windows PowerShell cannot set an environment variable for a single command.
 
 ```powershell
 $OutputEncoding = [Text.UTF8Encoding]::new($false)

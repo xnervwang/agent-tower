@@ -14,7 +14,7 @@ Send a message when the work needs another conversation to know or do something.
 
 ## Find the conversation
 
-In `run_command`, start `hooks/message.js list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
+In `run_command` on Linux and macOS, run `~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js list`. On Windows, set `$env:ELECTRON_RUN_AS_NODE = '1'` first, then run `& '<the Node program>' "$HOME\.gemini\config\plugins\agent-work-plan\hooks\message.js" list`, replacing `<the Node program>` with the program that the row command in your injected work plan block starts.
 
 The list gives the title, agent and key for every other conversation on this machine that is running or shown in a VS Code window. For each conversation, it tells you how to send a message or why you cannot. When it gives Agent Tower as the way to send, it also says whether a VS Code window shows the conversation. Use the full key, `<source id>:<session id>`, for example `codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61`. The source IDs are `claude-code`, `codex`, `antigravity` and `opencode`; a key with `opencode-plus`, OpenCode's earlier ID, names the same conversation.
 
@@ -26,7 +26,7 @@ If a conversation's tab is closed and its agent is still running in Agent Tower'
 
 Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
 
-In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
+On Linux and macOS, run the command below as written. On Windows, run the PowerShell command further down, replacing `<the Node program>` with the same program you used for `list`. Use the full script path and put the message in a here-document in the command itself:
 
 ```sh
 ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/message.js send --to <key> <<'EOF'
@@ -34,7 +34,7 @@ In `run_command`, replace `python3` with the interpreter you used for `list`. Us
 EOF
 ```
 
-On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses `$HOME` because PowerShell passes `~` to the program unexpanded.
+On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses `$HOME` because PowerShell passes `~` to the program unexpanded. Set `$env:ELECTRON_RUN_AS_NODE = '1'` because the Node program can be VS Code's own program, which runs a script as Node only when that variable is set. Set it first on its own line because Windows PowerShell cannot set an environment variable for a single command.
 
 ```powershell
 $OutputEncoding = [Text.UTF8Encoding]::new($false)

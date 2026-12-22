@@ -17,12 +17,16 @@ Run three scripts from the plugin folder `~/.gemini/config/plugins/agent-work-pl
 `hooks/steward.js` to see the conversations you manage and how each stands, and `hooks/steward-peek.js` to read one
 conversation. Use `hooks/steward-relay.js` to pass a message to one, rename, close, open or archive conversations,
 suggest an answer, change your list, move conversations to another supervisor or move the lead of a conversation between
-supervisors (see "Leading and observing"). In the script commands below, replace `python3` with the Python interpreter
-at the start of the row command in your injected work plan block. Write the script's full path in the command. Agent
-Tower reads a `steward-relay.js` command back to confirm its request. If you put the path in a variable and run
-`"$RELAY"`, Agent Tower cannot identify the script and refuses the request. Your conversation's key is `antigravity:`
-followed by its conversation id. Antigravity sets `$ANTIGRAVITY_CONVERSATION_ID` to your id in every shell command you
-run. The scripts read it to identify you as the supervisor.
+supervisors (see "Leading and observing"). On Linux and macOS, run the script commands below as written. In Windows
+PowerShell, set `$env:ELECTRON_RUN_AS_NODE = '1'` first, then replace `~/.agent-tower/bin/run-node` with
+`& '<the Node program>'`, using the program that the row command in your injected work plan block starts. Write the
+script path as `"$HOME\.gemini\config\plugins\agent-work-plan\hooks\<script>.js"` because PowerShell does not expand
+`~`. Do not run `run-node.cmd`: it is a batch file, so its arguments pass through `cmd.exe`, which changes `%`, `^`, `&`
+and `"` in them. Write the script's full path in the command. Agent Tower reads a `steward-relay.js` command back to
+confirm its request. If you put the path in a variable and run `"$RELAY"`, Agent Tower cannot identify the script and
+refuses the request. Your conversation's key is `antigravity:` followed by its conversation id. Antigravity sets
+`$ANTIGRAVITY_CONVERSATION_ID` to your id in every shell command you run. The scripts read it to identify you as the
+supervisor.
 
 Agent Tower keeps the list of which supervisor manages which conversation. It carries out each request
 `steward-relay.js` makes. `steward.js` and `steward-peek.js` read files on this machine and work without a VS Code
@@ -154,7 +158,9 @@ To pass something on to a conversation you lead:
    On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a
    single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows
    PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses
-   `$HOME` because PowerShell passes `~` to the program unexpanded.
+   `$HOME` because PowerShell passes `~` to the program unexpanded. Set `$env:ELECTRON_RUN_AS_NODE = '1'` because the
+   Node program can be VS Code's own program, which runs a script as Node only when that variable is set. Set it first
+   on its own line because Windows PowerShell cannot set an environment variable for a single command.
 
    ```powershell
    $OutputEncoding = [Text.UTF8Encoding]::new($false)
