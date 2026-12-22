@@ -109,6 +109,11 @@ module.exports = {
     f = await dgFrame();
     const reopened = await until(async () => { const c = await centres(f); return [CSV, REVIEW, FLAKY].every((k) => same(c[k], kept[k])) && c; }, 10000, 300);
     check(!!reopened, 'closed and opened again, the tab draws each dragged card where it was dropped', [CSV, REVIEW, FLAKY].map((k) => [kept[k], (reopened || {})[k]]));
+    /* The reload is made with the side bar closed, so that VS Code makes no session list view after it; the side bar is
+       opened again after it when it was open before. */
+    const sideShown = () => page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetParent !== null && s.getBoundingClientRect().width > 0; });
+    const sideWasOpen = await sideShown();
+    await exec('workbench.action.closeSidebar');
     const before = Date.now();
     await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
     await sleep(2000);
@@ -127,6 +132,11 @@ module.exports = {
     f = await dgFrame();
     const reloaded = await until(async () => { const c = await centres(f); return [CSV, REVIEW, FLAKY].every((k) => same(c[k], kept[k])) && c; }, 20000, 400);
     check(!!reloaded, 'after a reload of the window, the dragged cards are still where they were dropped', [CSV, REVIEW, FLAKY].map((k) => [kept[k], (reloaded || {})[k]]));
+    const sideOpen = await sideShown();
+    const counted = await until(async () => { const c = await needCounts(); return c.status > 0 && c.bar === c.status && c; }, 15000, 300) || await needCounts();
+    check(!sideOpen && !!counted && counted.status > 0 && counted.bar === counted.status,
+      'after a reload with the side bar closed, the activity bar\'s Conversations icon counts the conversations that need you, as the status bar does', { sideOpen, counted });
+    if (sideWasOpen && !(await sideShown())) await exec('workbench.action.toggleSidebarVisibility');
 
     /* Reset layout puts every card back on the automatic layout, and keeps it so after closing the tab. */
     await f.locator('#reset').click();

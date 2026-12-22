@@ -32,6 +32,14 @@ module.exports = {
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
     const shownNow = (r) => r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title);
+    /* The filter menu's right edge and its button's: a pick draws the menu again, and one that shortens the list takes
+       its scrollbar away and moves the button right. */
+    const menuEdges = () => sl.evaluate(() => {
+      const m = document.querySelector('.sl-ctx-filter'), b = document.querySelector('.sl-tools .sl-tool');
+      return m && b ? { menu: Math.round(m.getBoundingClientRect().right), button: Math.round(b.getBoundingClientRect().right) } : null;
+    });
+    await slChoose();
+    const firstEdges = await menuEdges();
     await slChoose('needs');
     const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
     await slChoose('needs', 'working');
@@ -40,6 +48,9 @@ module.exports = {
     await slChoose('needs');
     const either = await slWait((r) => { const s = shownNow(r); return s.includes(SLT.perm) && s.includes(SLT.run) && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm, SLT.askrun, SLT.ask, SLT.perm].includes(t)); });
     check(!!either, 'with Needs input ticked as well, the list keeps the conversations of either', either && shownNow(either));
+    const pickedEdges = await menuEdges();
+    check(!!firstEdges && !!pickedEdges && Math.abs((pickedEdges.menu - pickedEdges.button) - (firstEdges.menu - firstEdges.button)) <= 2,
+      'after the picks the filter menu keeps its place against its button, whether the list\'s scrollbar went or not', { first: firstEdges, now: pickedEdges });
     /* A ticked box against an empty one, three pixels in from its corner, clear of the tick; the filter button, with a
        choice on, against the list beside it. */
     const filterDrawn = async () => {
